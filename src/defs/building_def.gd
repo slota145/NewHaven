@@ -22,6 +22,10 @@ extends Resource
 @export var max_cut: int = 2
 @export var max_fill: int = 6
 
+## Dwellings (flats) in the building and how many people each holds (decision D6), e.g. [4] for a small house,
+## [6, 6] for a town house with two flats. Empty = nobody lives there.
+@export var dwellings: PackedInt32Array = []
+
 @export_group("Production")
 ## Workers at full staff (0 = the building does not produce). Until M6 every building is fully staffed.
 @export var workers: int = 0

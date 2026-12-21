@@ -89,7 +89,14 @@ func _refresh() -> void:
 		_bar.visible = true
 		return
 	if not producer:
-		_state.text = "%s\nGotowy." % (def.description if def else "")
+		var lines: PackedStringArray = [def.description if def else ""]
+		for w: Dwelling in _sim.population.dwellings_of(b.id):
+			if w.household_id:
+				lines.append(PopulationPanel.family_text(_sim, _sim.population.households[w.household_id]))
+			else:
+				lines.append("Wolne mieszkanie (%d miejsc) — zamieszka tu nowa para albo rodzina z obozu." % w.capacity)
+		_state.text = "\n".join(lines)
+		_state.remove_theme_color_override("font_color")
 		_bar.visible = false
 		return
 	var lines: PackedStringArray = []

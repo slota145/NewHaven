@@ -1,0 +1,35 @@
+class_name ChronicleText
+extends RefCounted
+## Sentences for chronicle entries ({t, k, p}: tick, kind, names).
+
+
+static func line(entry: Dictionary) -> String:
+	var p: Array = entry.get("p", [])
+	var a: String = str(p[0]) if p.size() > 0 else ""
+	var b: String = str(p[1]) if p.size() > 1 else ""
+	var c: String = str(p[2]) if p.size() > 2 else ""
+	match String(entry.get("k", "")):
+		"founded":
+			return "Przybyli pierwsi osadnicy (rodzin: %s, osób: %s)." % [a, b]
+		"born_girl":
+			return "Urodziła się %s (matka: %s, ojciec: %s)." % [a, b, c]
+		"born_boy":
+			return "Urodził się %s (matka: %s, ojciec: %s)." % [a, b, c]
+		"couple":
+			return "%s i %s zostali parą." % [a, b]
+		"moved_in":
+			return "Rodzina %s zamieszkała w nowym domu." % a
+		"to_camp":
+			return "Rodzina %s straciła dom i wróciła do obozu." % a
+		"grew_up_f":
+			return "%s jest już dorosła." % a
+		"grew_up_m":
+			return "%s jest już dorosły." % a
+		"built":
+			return "Ukończono budowę: %s." % a
+	return String(entry.get("k", ""))
+
+
+static func dated(entry: Dictionary, calendar: GameCalendar) -> String:
+	var t := int(entry.get("t", 0))
+	return "%s, dz. %d — %s" % [GameCalendar.SEASON_NAMES[calendar.season(t)], calendar.day_of_season(t) + 1, line(entry)]

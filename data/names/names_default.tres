@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="NameList" format=3]
+
+[ext_resource type="Script" path="res://src/defs/name_list.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+female = PackedStringArray("Agnieszka", "Anna", "Barbara", "Bogna", "Dobrawa", "Dorota", "Elżbieta", "Ewa", "Helena", "Hanna", "Jadwiga", "Jagna", "Katarzyna", "Ludmiła", "Małgorzata", "Maria", "Marta", "Milena", "Regina", "Sława", "Urszula", "Wanda", "Wiesława", "Zofia", "Zuzanna", "Teodora", "Rozalia", "Klara", "Bronisława", "Stanisława")
+male = PackedStringArray("Adam", "Bartosz", "Bogdan", "Bolesław", "Dobromir", "Florian", "Ignacy", "Jakub", "Jan", "Kacper", "Kazimierz", "Maciej", "Marcin", "Mikołaj", "Mirosław", "Paweł", "Piotr", "Radosław", "Sambor", "Stanisław", "Szymon", "Tomasz", "Wawrzyniec", "Wojciech", "Zbigniew", "Ziemowit", "Leon", "Teodor", "Antoni", "Józef")
+family = PackedStringArray("Kowal", "Cieśla", "Bednarz", "Młynarz", "Rybak", "Kmieć", "Tkacz", "Garncarz", "Szewc", "Kołodziej", "Bartnik", "Smolarz", "Piekarz", "Zduń", "Rataj", "Sołtys", "Dudek", "Wróbel", "Sikora", "Kos", "Jastrząb", "Dąbek", "Jawor", "Brzoza", "Lipka", "Grab", "Gaj", "Bór", "Kamień", "Wodnik", "Żeglarz", "Sternik", "Przewoźnik", "Kotwica", "Morawiec")

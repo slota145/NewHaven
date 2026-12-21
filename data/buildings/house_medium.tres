@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_y7sbn"]
+
+[resource]
+script = ExtResource("1_y7sbn")
+id = &"house_medium"
+display_name = "Średni dom"
+description = "Dom dla rodziny (5 miejsc)."
+category = &"housing"
+footprint = Vector2i(6, 7)
+build_cost = Dictionary[StringName, int]({
+&"planks": 10,
+&"wood": 12
+})
+build_time = 360
+dwellings = PackedInt32Array(5)
+wall_color = Color(0.92, 0.86, 0.72, 1)
+roof_color = Color(0.55, 0.3, 0.2, 1)
+wall_height = 3.4
+chimney = true

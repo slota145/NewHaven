@@ -19,6 +19,10 @@ var balance: BalanceConfig
 var buildings: BuildingSystem
 var production: ProductionSystem
 var logistics: InstantLogistics
+var population: PopulationSystem
+var chronicle: Chronicle
+## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
+var rng := RandomNumberGenerator.new()
 var building_defs: Dictionary[StringName, BuildingDef] = {}
 var terrain_defs: Dictionary[StringName, TerrainDef] = {}
 var _commands: Array[SimCommand] = []
@@ -27,7 +31,7 @@ var _handlers: Dictionary[StringName, Callable] = {}
 
 func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 		p_building_defs: Dictionary[StringName, BuildingDef] = {},
-		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}) -> void:
+		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}, p_names: NameList = null) -> void:
 	balance = p_balance if p_balance != null else BalanceConfig.new()
 	setup = p_setup if p_setup != null else GameSetup.new()
 	building_defs = p_building_defs
@@ -39,7 +43,11 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	buildings = BuildingSystem.new(self)
 	production = ProductionSystem.new(self)
 	logistics = InstantLogistics.new(self)
+	rng.seed = hash(world_seed)
+	chronicle = Chronicle.new(self)
+	population = PopulationSystem.new(self, p_names)
 	stockpile.add_all(setup.starting_goods)
+	population.add_settlers(setup.starting_families, setup.starting_children)
 
 
 ## Queues a player action for the start of the next tick.
@@ -70,6 +78,7 @@ func step() -> void:
 	# 3. production (later before it: workforce; after it: logistics, needs, population, settlements)
 	production.step()
 	logistics.step()
+	population.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -92,6 +101,9 @@ func to_dict() -> Dictionary:
 		"buildings": buildings.to_dict(),
 		"removed_trees": region.removed_trees.keys(),
 		"height_edits": _edits_to_list(),
+		"population": population.to_dict(),
+		"chronicle": chronicle.to_dict(),
+		"rng": str(rng.state),
 	}
 
 
@@ -115,6 +127,7 @@ func from_dict(d: Dictionary) -> void:
 		buildings = BuildingSystem.new(self)
 		production = ProductionSystem.new(self)
 		logistics = InstantLogistics.new(self)
+		population = PopulationSystem.new(self, population.names)
 	region.removed_trees.clear()
 	for cell: Variant in d.get("removed_trees", []):
 		region.removed_trees[int(cell)] = true
@@ -126,3 +139,7 @@ func from_dict(d: Dictionary) -> void:
 	stockpile.from_dict(d.get("stockpile", {}))
 	buildings.from_dict(d.get("buildings", {}))
 	production.after_load()
+	population.from_dict(d.get("population", {}))
+	chronicle.from_dict(d.get("chronicle", []))
+	if d.has("rng"):
+		rng.state = String(d["rng"]).to_int()

@@ -15,6 +15,14 @@ signal building_removed(id: int)
 signal trees_removed(cells: PackedInt32Array)
 ## The ground height changed inside the rectangle of cells (dug out for a building, later earthworks).
 signal terrain_changed(rect: Rect2i)
+## Population (rare: a few per game day).
+signal citizen_born(id: int)
+signal citizen_grew_up(id: int)
+signal couple_formed(household_id: int)
+## A family moved into a dwelling or back to the camp.
+signal household_moved(household_id: int)
+## A new line in the settlement's chronicle ({t, k, p}).
+signal chronicle_added(entry: Dictionary)
 ## Trees that grew back (cell indices).
 signal trees_grown(cells: PackedInt32Array)
 ## A player command could not be done; the text is shown to the player.

@@ -1,25 +1,45 @@
 class_name GoodsBar
 extends PanelContainer
-## The settlement's goods under the time bar (placeholder colours until icons exist).
+## The settlement's people (a button that opens the population panel) and goods under the time bar
+## (placeholder colours until icons exist).
+
+signal population_pressed
 
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _row: HBoxContainer
+var _people: Button
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
 	sim.stockpile.changed.connect(_refresh)
+	for s: Signal in [sim.events.citizen_born, sim.events.household_moved, sim.events.citizen_grew_up]:
+		s.connect(func(_id: int) -> void: _refresh_people())
 	_refresh()
+	_refresh_people()
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	position = Vector2(0, 66)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 18)
+	add_child(UiStyle.margin(line, 6))
+	_people = UiStyle.button("", Vector2(0, 36), 17)
+	_people.tooltip_text = "Ludność i kronika (P)"
+	_people.pressed.connect(population_pressed.emit)
+	line.add_child(_people)
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 18)
-	add_child(UiStyle.margin(_row, 6))
+	line.add_child(_row)
+
+
+func _refresh_people() -> void:
+	var pop := _sim.population
+	var camp := pop.homeless().size()
+	_people.text = "Ludność %d" % pop.count() + (" · w obozie: %d rodz." % camp if camp else "")
 
 
 func _refresh() -> void:

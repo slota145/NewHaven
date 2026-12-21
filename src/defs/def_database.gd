@@ -7,6 +7,7 @@ const GOODS_DIR := "res://data/goods"
 const TERRAIN_DIR := "res://data/terrain"
 const BUILDINGS_DIR := "res://data/buildings"
 const SETUP_DIR := "res://data/setup"
+const NAMES_PATH := "res://data/names/names_default.tres"
 const BALANCE_PATH := "res://data/balance/balance_default.tres"
 
 var goods: Dictionary[StringName, GoodDef] = {}
@@ -15,6 +16,7 @@ var terrains: Dictionary[StringName, TerrainDef] = {}
 var buildings: Dictionary[StringName, BuildingDef] = {}
 ## Ready-made game setups by file name (normal, peaceful, sandbox).
 var setups: Dictionary[StringName, GameSetup] = {}
+var names: NameList
 ## Problems found while loading (empty when all is fine).
 var errors: Array[String] = []
 
@@ -56,6 +58,9 @@ func load_all() -> void:
 			errors.append("building %s harvests without a work radius" % b.id)
 		if b.footprint.x < 1 or b.footprint.y < 1:
 			errors.append("building %s has an empty footprint" % b.id)
+	names = load(NAMES_PATH) as NameList
+	if names == null or names.female.is_empty() or names.male.is_empty() or names.family.is_empty():
+		errors.append("no names in %s" % NAMES_PATH)
 	setups.clear()
 	for path: String in _names(SETUP_DIR):
 		var s := load(SETUP_DIR.path_join(path)) as GameSetup

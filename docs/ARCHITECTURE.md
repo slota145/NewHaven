@@ -481,7 +481,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M2 ✅ | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
 | M3 ✅ | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
 | M4 ✅ | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
-| M5 | Populacja w danych: mieszkańcy **z imionami i więziami rodzinnymi** (D21), gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
+| M5 ✅ | Populacja w danych: mieszkańcy **z imionami i więziami rodzinnymi** (D21), gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
 | M5b | Ekran „Nowa gra”: zestawy (Spokojna / Normalna / Piaskownica) i ręczne ustawienia z `GameSetup` (osadnicy, towary, rozmiar regionu, ziarno, tempo) | każde ustawienie trafia do symulacji; ten sam zestaw + ziarno = ta sama gra |
 | M6 | Workforce: przydział mieszkańców do pracy, produkcja zależna od obsady | brak ludzi = brak produkcji |
 | M7 | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych; **ślady ruchu → wydeptane ścieżki** (D21) | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
@@ -516,5 +516,16 @@ Notatki z realizacji:
   razu z niego (do pojemności bufora = 2 cykle); M10 podmieni ją na tragarzy, produkcja się nie zmieni. Bilans: drwal
   7 drewna/dzień, tartak zużywa ~9 drewna i daje ~18 desek/dzień — jeden tartak potrzebuje dwóch drwali.
   Do M6 każdy gotowy budynek ma pełną obsadę.
+- **M5:** `PopulationSystem` (sim): `Citizen` (imię, nazwisko, nazwisko rodowe, płeć, narodziny, etap, rodzice,
+  partner, gospodarstwo), `Household` (para + dzieci w domu, także dorosłe), `Dwelling` (mieszkanie z
+  `BuildingDef.dwellings`: mały dom 4, średni 5, duży 6 miejsc). Dorastanie zaplanowane w harmonogramie
+  (`childhood_days` 8 ≈ 1 h gry przy 1×, potem `adulthood_days` 48 do etapu „starszy”; nikt nie umiera). Co godzinę
+  rodziny z obozu wprowadzają się do wolnych mieszkań (najmniejsze, w którym się mieszczą). O 21:00 pary (kobieta +
+  mężczyzna z różnych rodzin) — tylko gdy czeka wolne mieszkanie — i narodziny (miejsce w mieszkaniu, najwyżej 3 dzieci,
+  2 dni odstępu, szansa 35%/dzień; płeć lekko wyrównywana). Osadnicy startowi z `GameSetup.starting_families` /
+  `starting_children` mieszkają w obozie, dopóki nie powstaną domy. Losowość z ziarnistego `Simulation.rng`
+  (stan w zapisie) — ta sama gra toczy się tak samo. **Kronika** (`Chronicle`, D21) zapisuje narodziny, pary,
+  dorastanie, przeprowadzki i ukończone budowy; UI składa zdania. Imiona: `data/names/names_default.tres`.
+  Próba: 4 rodziny + domy → po 83 dniach 65 osób w 19 rodzinach, 49% kobiet.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.

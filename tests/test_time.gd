@@ -110,10 +110,11 @@ func _simulation() -> void:
 	sim.events.year_started.connect(func(y: int) -> void: years.append(y))
 	var pings: Array[int] = []
 	sim.on_event(&"ping", func(e: Dictionary) -> void: pings.append(sim.tick))
+	var planned := sim.scheduler.size()  # the settlers' growing up is planned already
 	sim.submit(AddEventCommand.new(400))
-	check(sim.scheduler.size() == 0, "a command waits for the next tick")
+	check(sim.scheduler.size() == planned, "a command waits for the next tick")
 	sim.step()
-	check(sim.scheduler.size() == 1, "the command ran at the start of the tick")
+	check(sim.scheduler.size() == planned + 1, "the command ran at the start of the tick")
 	var year_ticks := 24 * 1440
 	for i: int in year_ticks:
 		sim.step()

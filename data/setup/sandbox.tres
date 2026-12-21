@@ -11,5 +11,7 @@ starting_goods = Dictionary[StringName, int]({
 &"planks": 999,
 &"wood": 999
 })
+starting_families = 6
+starting_children = 4
 build_time_multiplier = 0.1
 free_building = true

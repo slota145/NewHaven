@@ -16,7 +16,7 @@ func _sim(setup_id: StringName = &"normal", seed: int = 1234) -> Simulation:
 	var setup: GameSetup = defs.setup(setup_id)
 	setup.world_seed = seed
 	setup.region_size = 128
-	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains)
+	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
 
 
 ## First origin where the building fits (scanning the region), or (-1, -1).

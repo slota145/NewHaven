@@ -16,6 +16,7 @@ var buildings_view: BuildingsView
 var build_tool: BuildTool
 var rig: CameraRig
 var _debug: Label
+var population_panel: PopulationPanel
 var _message: Label
 var _message_left := 0.0
 
@@ -31,7 +32,8 @@ func _ready() -> void:
 		setup.world_seed = world_seed
 	elif setup.world_seed == 0:
 		setup.world_seed = randi_range(1, 999999)
-	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains)
+	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
+		DefDatabase.names)
 	var sim := runner.simulation
 	var map := sim.region
 
@@ -85,14 +87,20 @@ func _ready() -> void:
 	ui.add_child(panel)
 	panel.setup(sim, DefDatabase.goods)
 	build_tool.selected.connect(panel.show_building)
+	population_panel = PopulationPanel.new()
+	ui.add_child(population_panel)
+	population_panel.setup(sim)
+	goods.population_pressed.connect(population_panel.toggle)
+	sim.events.chronicle_added.connect(_on_chronicle)
 	build_tool.changed.connect(func() -> void:
 		if build_tool.active():
 			panel.show_building(0))
 	_message = UiStyle.label("", 22)
 	_message.add_theme_color_override("font_color", UiStyle.BAD)
-	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.position.y = 120
+	_message.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_message.offset_bottom = -104
 	ui.add_child(_message)
 	sim.events.command_failed.connect(_show_message)
 	_debug = Label.new()
@@ -104,7 +112,14 @@ func _ready() -> void:
 	ui.add_child(_debug)
 
 
-func _show_message(text: String) -> void:
+## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
+func _on_chronicle(entry: Dictionary) -> void:
+	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built"]:
+		_show_message(ChronicleText.line(entry), UiStyle.GOLD)
+
+
+func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
+	_message.add_theme_color_override("font_color", color)
 	_message.text = text
 	_message.visible = true
 	_message_left = 3.0
@@ -135,6 +150,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			runner.clock.toggle_pause()
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			runner.clock.set_speed_index(key.physical_keycode - KEY_1)
+		KEY_P:
+			population_panel.toggle()
 		KEY_F3:
 			_debug.visible = not _debug.visible
 		KEY_ESCAPE:

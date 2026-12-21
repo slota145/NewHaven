@@ -15,7 +15,7 @@ func _sim(seed: int = 1234) -> Simulation:
 	var setup: GameSetup = defs.setup(&"normal")
 	setup.world_seed = seed
 	setup.region_size = 128
-	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains)
+	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
 
 
 ## Places a building at the first free spot (with trees around for harvesters) and finishes it.

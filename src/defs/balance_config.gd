@@ -17,3 +17,16 @@ extends Resource
 ## Days until a cut tree grows back.
 @export var tree_regrow_days: int = 3
 
+@export_group("Population")
+## Days from birth to adulthood (decision D5: about an hour of play at 1×, a day = 7 minutes).
+@export var childhood_days: int = 8
+## Days of adulthood before a citizen counts as an elder (no death: elders stay, D-vision).
+@export var adulthood_days: int = 48
+## Most children a family has.
+@export var max_children: int = 3
+## Daily chance that a family with room gets a child, and the shortest gap between children (days).
+@export var birth_chance: float = 0.35
+@export var birth_gap_days: int = 2
+## Daily chance that a free woman and a free man become a couple (only with a free dwelling for them).
+@export var pairing_chance: float = 0.5
+

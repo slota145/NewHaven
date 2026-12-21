@@ -90,6 +90,13 @@ func _village(game: Node, out: String) -> void:
 	await _frames(5)
 	_save(out, "game_building_panel")
 	tool.selected.emit(0)
+	for i: int in 3 * GameCalendar.MINUTES_PER_DAY:
+		sim.step()
+	var people: PopulationPanel = game.population_panel
+	people.toggle()
+	await _frames(5)
+	_save(out, "game_population")
+	people.toggle()
 
 
 func _place_near(sim: Simulation, id: StringName, centre: Vector2i) -> void:
