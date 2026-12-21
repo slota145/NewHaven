@@ -1,0 +1,184 @@
+# NewHaven — wizja projektu
+
+> Główny dokument wizji. Wracamy do niego przy każdej większej decyzji projektowej.
+> Architektura techniczna: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 1. Ogólna koncepcja gry
+
+Gra strategiczno-ekonomiczna typu City Builder / Colony Simulator z grafiką voxelową (jeden voxel ≈ 10 cm w świecie gry).
+
+Docelowo: PC oraz urządzenia mobilne.
+
+Główne założenie: kolonizacja nieznanego kontynentu, rozwijanie niewielkich osad w rozbudowane miasta, zarządzanie gospodarką, tworzenie łańcuchów produkcyjnych oraz stopniowe odkrywanie nowych technologii i możliwości.
+
+Własna tożsamość poprzez połączenie:
+
+- eksploracji nieznanego świata,
+- rozwoju osad i miast,
+- zarządzania populacją,
+- rozbudowanej gospodarki,
+- produkcji i logistyki,
+- handlu między osadami,
+- długoterminowej progresji,
+- lekkiego aspektu militarnego.
+
+Najważniejszy cel: gracz buduje własny, żyjący świat. Nie chodzi wyłącznie o maksymalną liczbę mieszkańców czy produkcję surowców — gracz ma się przywiązać do swoich osad i obserwować, jak rozwijają się przez wiele godzin rozgrywki.
+
+## 2. Klimat i styl wizualny
+
+Przyjemny, spokojny, **cozy** klimat. Grafika voxelowa, kolorowa i przyjazna dla oka. Świat ma sprawiać wrażenie żywego.
+
+- zmieniające się pory roku,
+- cykl dnia i nocy,
+- zmienne warunki pogodowe,
+- animowani mieszkańcy,
+- zwierzęta,
+- dym unoszący się z kominów,
+- statki wpływające do portów,
+- mieszkańcy spacerujący po ulicach,
+- wizualnie rozwijające się osady.
+
+Gracz powinien mieć przyjemność z obserwowania miasta — czasem po prostu przybliżyć kamerę i oglądać codzienne życie mieszkańców.
+
+Gra nie opiera się na ciągłej presji, karaniu gracza ani agresywnych limitach czasowych.
+
+## 3. Świat i eksploracja
+
+Świat składa się z pól (hexy lub kwadraty); każde pole reprezentuje fragment terenu.
+
+Rodzaje terenu: lasy, łąki, góry, rzeki, jeziora, wybrzeża, bagna, żyzne doliny. Każdy ma własne właściwości i zasoby.
+
+Unikalne cechy pól, np.: szczególnie żyzna gleba, bogate złoża minerałów, rzadkie gatunki drzew, naturalne porty, starożytne ruiny, gorące źródła.
+
+Początkowo gracz zna tylko niewielki fragment mapy; kolejne obszary odkrywa poprzez eksplorację. Odkrywanie jest ważną częścią progresji.
+
+## 4. Kolonizacja i rozwój osad
+
+Start: niewielka ekspedycja ze starego kontynentu — kilku osadników, podstawowe zasoby, ograniczona infrastruktura.
+
+Etapy rozwoju: **Obóz → Wioska → Miasteczko → Miasto**.
+
+Rozwój zależy od: liczby mieszkańców, żywności, infrastruktury, dostępu do surowców, budynków usługowych, zadowolenia mieszkańców, technologii.
+
+Gracz może wracać do wcześniej założonych osad i rozwijać je w dowolnym momencie.
+
+Specjalizacje osad (z lokalizacji i zasobów): rolnicza, górnicza, leśna, rybacka, handlowa, przemysłowa. Osady są od siebie zależne ekonomicznie.
+
+## 5. System populacji — naturalny przyrost
+
+Jeden z najważniejszych elementów projektu.
+
+- **Brak klasycznej migracji.** Populacja rośnie przez rozmnażanie mieszkańców.
+- Każdy mieszkaniec jest widoczną jednostką w świecie.
+- Mieszkaniec: ma dom, zawód, przemieszcza się po osadzie, korzysta z infrastruktury, ma rodzinę, dorasta.
+
+### System rodzin
+
+Podstawowa jednostka populacji: **gospodarstwo domowe**.
+
+1. Dwoje dorosłych tworzy parę.
+2. Para zajmuje wolny dom.
+3. Rodzina może mieć maksymalnie troje dzieci.
+4. Dzieci dorastają.
+5. Dorosłe dzieci mogą tworzyć własne pary.
+6. Nowe pary zajmują wolne domy i zakładają kolejne rodziny.
+
+### Ważne zasady
+
+- **Brak śmierci ze starości.** Starsi mieszkańcy zostają w świecie i mogą nadal pracować.
+- Brak niekontrolowanego wzrostu populacji.
+- **Dostępność mieszkań jest głównym ograniczeniem** liczby rodzin. Brak wolnych domów = brak nowych gospodarstw.
+- Żywność i zadowolenie mogą wpływać na tempo przyrostu.
+- Dzieci są widoczne i z czasem wizualnie przechodzą w dorosłych.
+- Na start nie potrzeba skomplikowanej symulacji życia — populacja ma wydawać się żywa i rosnąć naturalnie.
+
+## 6. Mieszkańcy i codzienne życie
+
+Mieszkańcy są widocznymi jednostkami na mapie, nie tylko liczbą w UI. Chcę widzieć: rolników na polach, drwali przy drzewach, górników w kopalniach, rzemieślników w warsztatach, kupców na rynku, mieszkańców przenoszących towary, dzieci bawiące się przy domach, mieszkańców odpoczywających i spacerujących.
+
+Każdy mieszkaniec ma dom, zawód i miejsce pracy — ale nie musi wykonywać kosztownych obliczeń w każdej klatce.
+
+System projektowany pod wydajność i duże populacje. **Logika symulacji ekonomicznej oddzielona od wizualnych zachowań jednostek.**
+
+## 7. System ekonomiczny i produkcja
+
+Budynki produkują i przetwarzają surowce.
+
+- Las → Drwal → Tartak → Deski → Stolarz → Meble
+- Pole zboża → Młyn → Mąka → Piekarnia → Chleb
+
+Każdy budynek ma: koszt budowy, wymagane surowce, wymaganą liczbę pracowników, czas produkcji, produkowane towary, ewentualne wymagania technologiczne.
+
+Produkcja zależy od dostępności pracowników, surowców i transportu.
+
+## 8. Transport i logistyka
+
+Osady współpracują przez system transportowy: drogi, szlaki handlowe, porty, magazyny, stacje przeładunkowe.
+
+Sama produkcja nie wystarczy — trzeba zadbać o przewóz. W przyszłości: wozy, karawany, statki.
+
+## 9. Stary kontynent i progresja technologiczna
+
+Gracz pozostaje ekonomicznie i technologicznie powiązany ze stolicą. Eksport towarów do starego kontynentu odblokowuje: nowe budynki, technologie, łańcuchy produkcyjne, narzędzia, możliwości transportowe, typy statków, budynki usługowe i dekoracyjne.
+
+Stolica może wysyłać **zamówienia królewskie** — opcjonalne, bez presji, jako dodatkowa ścieżka progresji.
+
+## 10. Aspekt militarny
+
+Obecny, ale nie dominuje. Wojsko służy do: ochrony osad i szlaków handlowych, zabezpieczania ekspedycji, ochrony przed bandytami, eksploracji niebezpiecznych ruin, zabezpieczania nowych terenów.
+
+Możliwe kontakty z lokalnymi frakcjami i konflikty terytorialne — rozwiązywalne także handlem i dyplomacją.
+
+## 11. System czasu
+
+Czas rzeczywisty z możliwością: pauzy, normalnego tempa, kilku poziomów przyspieszenia.
+
+Czas wpływa na: produkcję, potrzeby mieszkańców, rutyny dnia, wzrost dzieci, przyrost naturalny, transport, pory roku, cykl dnia i nocy.
+
+System czasu jest centralnym elementem architektury. **Logika symulacji nie zależy od liczby klatek na sekundę.**
+
+## 12. Architektura i technologia
+
+Godot 4.7.2 + GDScript, z pomocą Claude Code. Projekt modularny, czytelny, łatwy do rozbudowy.
+
+Oddzielenie:
+
+- danych od logiki,
+- symulacji od prezentacji,
+- populacji od budynków,
+- produkcji od transportu,
+- generowania świata od zarządzania osadami.
+
+Preferowane: Godot Resources dla definicji (budynki, surowce, technologie…), modularne systemy, sygnały tam, gdzie uzasadnione, centralny czas, zapis/odczyt stanu, unikanie zbędnych zależności. Wydajność ważna (setki–tysiące mieszkańców): aktualizacje w odstępach czasu, optymalizacja jednostek poza kamerą.
+
+## 13. Platformy
+
+PC i mobile. UI i sterowanie projektowane z myślą o przyszłym dotyku, ale bez poświęcania architektury mobile'owi na starcie.
+
+## 14. Filozofia projektowa
+
+- Swoboda rozwijania świata we własnym tempie.
+- Osady żywe.
+- Naturalny rozwój populacji.
+- Specjalizacje osad.
+- Gospodarka oparta na współpracy osad.
+- Eksploracja przynosi ciekawe odkrycia.
+- Progresja daje długoterminowe cele.
+- Militaria nie dominują nad cozy charakterem.
+- Gra nagradza planowanie.
+- Architektura pozwala stopniowo dodawać mechaniki.
+
+## 15. Pierwszy prototyp
+
+Rozwój iteracyjny, zaczynając od małego działającego prototypu:
+
+- mała mapa (hexy lub kwadraty),
+- kilka rodzajów terenu,
+- stawianie budynków,
+- podstawowe surowce,
+- 1–2 łańcuchy produkcyjne,
+- pierwsi widoczni mieszkańcy,
+- prosty system domów i rodzin,
+- podstawowy system czasu z pauzą i przyspieszaniem.
+
+Kolejne systemy dodajemy dopiero po sprawdzeniu tych mechanik.
