@@ -54,3 +54,16 @@ func produces() -> bool:
 @export var roof_color := Color(0.71, 0.26, 0.18)
 @export var wall_height: float = 3.0
 @export var chimney := false
+## Metres of the depth in front of the walls left open as a yard with work stations.
+@export var yard: float = 0.0
+## A roof on posts without walls: work inside is always visible.
+@export var open_walls := false
+## Where the workers stand (x, z from the middle; the door side is +z) and the direction they look in, in
+## degrees (0 = towards the door side); and what each does there: saw, saw_other, split, bench, stand.
+@export var work_spots: Array[Vector3] = []
+@export var work_poses: Array[String] = []
+
+
+## The worker's station is in the open (yard or shed), so it can be seen without looking inside.
+func spot_in_open(index: int) -> bool:
+	return open_walls or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)

@@ -14,7 +14,6 @@ build_cost = Dictionary[StringName, int]({
 &"wood": 12
 })
 build_time = 420
-dwellings = Array[int]([])
 workers = 3
 job_male = "tracz"
 job_female = "traczka"
@@ -28,3 +27,7 @@ recipe_time = 90
 wall_color = Color(0.75, 0.56, 0.38, 1)
 roof_color = Color(0.66, 0.46, 0.12, 1)
 wall_height = 3.6
+yard = 4.0
+open_walls = true
+work_spots = Array[Vector3]([Vector3(-1.85, 3.5, 180), Vector3(-1.85, 1.7, 0), Vector3(-2.1, -1.4, 180)])
+work_poses = Array[String](["saw", "saw_other", "bench"])

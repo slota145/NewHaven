@@ -14,6 +14,8 @@ const PLAY_RADIUS := 9
 const STROLL_RADIUS := 22
 ## How often someone working outside looks whether the place changed (the next tree).
 const OUTSIDE_WORK_TICKS := 10
+## Woodcutters change between the tree and the hut every so many ticks.
+const HUT_TURN := 120
 const CAMP_GAP := 4
 
 ## Campfire cell (-1 = no camp) and the tent spot of each family living there.
@@ -127,6 +129,11 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		return
 	var left := end - minute
 	if work.target >= 0 and minute >= b.work_start_minute:
+		# by turns: some time at the tree, some at the hut splitting the wood
+		@warning_ignore("integer_division")
+		if (c.id + _sim.tick / HUT_TURN) % 3 == 0:
+			_go(c, Citizen.Act.WORK, door, mini(HUT_TURN - _sim.tick % HUT_TURN, left), work.id)
+			return
 		var cell := _beside(work.target, c.id)
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)

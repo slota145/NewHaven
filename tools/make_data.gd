@@ -16,11 +16,14 @@ func _initialize() -> void:
 		"Drwal ścina drzewa w okolicy i przynosi drewno. Ścięte drzewa odrastają po kilku dniach.",
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,
 		{"workers": 2, "outputs": {&"wood": 1}, "time": 120, "harvest": &"tree", "radius": 18,
-		"jobs": ["drwal", "drwalka"]})
+		"jobs": ["drwal", "drwalka"]}, [],
+		{"yard": 2.0, "spots": [Vector3(-0.35, 1.3, 270), Vector3(1.3, 1.35, 180)], "poses": ["split", "bench"]})
 	_building(&"sawmill", "Tartak", &"production", Vector2i(8, 10), {&"wood": 12, &"planks": 4}, 420,
 		"Przerabia drewno na deski: z jednej kłody dwie deski.", Color(0.75, 0.56, 0.38), Color(0.66, 0.46, 0.12), 3.6, false,
 		{"workers": 3, "inputs": {&"wood": 1}, "outputs": {&"planks": 2}, "time": 90,
-		"jobs": ["tracz", "traczka"]})
+		"jobs": ["tracz", "traczka"]}, [],
+		{"yard": 4.0, "open": true, "poses": ["saw", "saw_other", "bench"],
+		"spots": [Vector3(-1.85, 3.5, 180), Vector3(-1.85, 1.7, 0), Vector3(-2.1, -1.4, 180)]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(7, 9), {&"wood": 10, &"planks": 8}, 360,
 		"Przechowuje towary osady.", Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false)
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
@@ -34,7 +37,7 @@ func _initialize() -> void:
 
 func _building(id: StringName, name: String, category: StringName, footprint: Vector2i, cost: Dictionary,
 		time: int, description: String, wall: Color, roof: Color, height: float, chimney: bool,
-		production: Dictionary = {}, dwellings: Array = []) -> void:
+		production: Dictionary = {}, dwellings: Array = [], look: Dictionary = {}) -> void:
 	var def := BuildingDef.new()
 	def.id = id
 	def.display_name = name
@@ -50,6 +53,10 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.wall_height = height
 	def.chimney = chimney
 	def.dwellings.assign(dwellings)
+	def.yard = look.get("yard", 0.0)
+	def.open_walls = look.get("open", false)
+	def.work_spots.assign(look.get("spots", []))
+	def.work_poses.assign(look.get("poses", []))
 	if not production.is_empty():
 		def.workers = production["workers"]
 		def.job_male = production["jobs"][0]

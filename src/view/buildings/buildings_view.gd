@@ -10,6 +10,10 @@ var _nodes: Dictionary[int, MeshInstance3D] = {}
 var _shown_step: Dictionary[int, int] = {}
 var _marks: Dictionary[int, Label3D] = {}
 var _mark_timer := 0.0
+## The camera (to know which walls are in the way).
+var rig: CameraRig
+## Buildings one can look into now: the chosen one and those just closing.
+var _opened: Dictionary[int, OpenedBuilding] = {}
 
 
 func setup(sim: Simulation, p_material: Material) -> void:
@@ -29,10 +33,44 @@ func _process(delta: float) -> void:
 	if _mark_timer <= 0.0:
 		_mark_timer = 0.25
 		_update_marks()
+	for id: int in _opened:
+		if _opened[id].light:
+			var hours := _sim.calendar.minute_of_day(_sim.tick) / 60.0
+			var dark := maxf(1.0 - smoothstep(5.5, 8.0, hours), smoothstep(16.5, 19.0, hours))
+			_opened[id].light.light_energy = (0.3 + 1.7 * dark) * _opened[id].amount
 	for id: int in _nodes:
 		var b: Building = _sim.buildings.buildings.get(id)
 		if b and not b.done and floori(b.progress(_sim.tick) * 10.0) != _shown_step.get(id, -1):
 			_refresh(id)
+
+
+## Opens the building to look inside and shuts the one open before (0 = only shut).
+func open(id: int) -> void:
+	for other: int in _opened:
+		_opened[other].closing = other != id
+	var b: Building = _sim.buildings.buildings.get(id)
+	var def: BuildingDef = _sim.building_defs.get(b.def_id) if b else null
+	if def == null or not b.done or _opened.has(id):
+		return
+	var o := OpenedBuilding.new()
+	add_child(o)
+	o.setup(def, b, material, rig)
+	o.transform = _nodes[id].transform
+	o.closed.connect(_shut.bind(id))
+	_opened[id] = o
+	_nodes[id].visible = false
+
+
+func is_open(id: int) -> bool:
+	return _opened.has(id)
+
+
+func _shut(id: int) -> void:
+	if _opened.has(id):
+		_opened[id].queue_free()
+		_opened.erase(id)
+	if _nodes.has(id):
+		_nodes[id].visible = true
 
 
 func _refresh(id: int) -> void:
@@ -82,6 +120,7 @@ func _update_marks() -> void:
 
 
 func _remove(id: int) -> void:
+	_shut(id)
 	var mark: Label3D = _marks.get(id)
 	if mark:
 		mark.queue_free()

@@ -1,6 +1,6 @@
 // Ground, trees and (later) buildings: flat vertex colours with a 10 cm voxel pattern and the seasons.
 // COLOR.rgb = base colour, COLOR.a = how the season treats it (see TerrainDef.vegetation):
-//   0 = not alive, 0.5 = evergreen (snow only), 0.75 = grass (mild), 1 = leaves (strong autumn colours).
+//   0 = not alive, 0.25 = not alive and under a roof (no snow), 0.5 = evergreen (snow only), 0.75 = grass (mild), 1 = leaves (strong autumn colours).
 // For MultiMesh trees INSTANCE_CUSTOM.rgb tints the foliage of each tree.
 shader_type spatial;
 render_mode cull_back;
@@ -49,6 +49,7 @@ void fragment() {
 	col *= 0.92 + 0.16 * h;
 
 	// trodden ground: voxel by voxel the grass gives way to bare earth
+	float under_roof = step(0.2, veg) * step(veg, 0.3);  // inside buildings no snow falls
 	float bare = 0.0;
 	if (region_size > 0.0 && veg > 0.4 && world_normal.y > 0.5) {
 		vec2 at = (voxel.xz + 0.5) / 10.0 / region_size;
@@ -73,7 +74,7 @@ void fragment() {
 	col = mix(col, dry_grass, autumn * seasonal * (1.0 - leaves) * 0.7);
 	// winter: snow on everything that faces up
 	float up = smoothstep(0.55, 0.85, world_normal.y);
-	col = mix(col, snow_color * (0.96 + 0.04 * h), winter * up * (1.0 - 0.55 * bare));
+	col = mix(col, snow_color * (0.96 + 0.04 * h), winter * up * (1.0 - 0.55 * bare) * (1.0 - under_roof));
 
 	ALBEDO = to_linear(col);
 	ROUGHNESS = 0.95;

@@ -2,17 +2,26 @@ class_name CitizensView
 extends Node3D
 ## Draws everyone who is outside: two MultiMeshes (men, women) and one of boats for those crossing water.
 ## Positions are worked out from the planned walks every frame; people indoors are not drawn at all, and
-## nobody is when the camera is far away. Children grow with age. Also the camp: tents and the campfire.
+## nobody is when the camera is far away.
+## Indoors means: in a closed building nobody looks into. In yards, sheds and opened buildings people are seen
+## at their work stations, at the table or in bed (decision D22). Children grow with age. Also the camp: tents and the campfire.
 
 const SHADER := preload("res://assets/shaders/citizen.gdshader")
 ## Above this camera distance people are too small to see.
 const MAX_DISTANCE := 150.0
 const STEP_LENGTH := 1.5
 const CHOP_SECONDS := 1.4
+const SAW_SECONDS := 1.1
+## Metres per tick people walk inside buildings.
+const INDOOR_SPEED := 0.7
 const BABY_SIZE := 0.42
 const GROWN_CHILD_SIZE := 0.85
 
+enum Indoors { NO, UNSEEN, WORK, TABLE, BED }
+
 var rig: CameraRig
+## To know which buildings are opened (optional).
+var buildings: BuildingsView
 ## How many figures were drawn in the last frame.
 var shown := 0
 var _sim: Simulation
@@ -21,6 +30,14 @@ var _people: Array[MultiMesh] = []
 var _boats: MultiMesh
 ## Direction each person looks in (turning smoothly).
 var _yaw: Dictionary[int, float] = {}
+## Each worker's number in the team (which station they take).
+var _station: Dictionary[int, int] = {}
+var _stations_old := true
+## Where each person belongs now (without smoothing) and how far behind the figure still is: entering a
+## building and changing places is walked, not jumped.
+var _places: Dictionary[int, Vector3] = {}
+var _behind: Dictionary[int, Vector3] = {}
+var _last_time := 0.0
 var _camp := Node3D.new()
 var _camp_state := 0
 var _wood: Material
@@ -37,6 +54,7 @@ func setup(sim: Simulation, clock: SimClock, wood_material: Material) -> void:
 	_people = [_multimesh(CitizenMeshes.person(false), material, true), _multimesh(CitizenMeshes.person(true), material, true)]
 	_boats = _multimesh(CitizenMeshes.boat(), wood_material, false)
 	add_child(_camp)
+	sim.events.workforce_changed.connect(func() -> void: _stations_old = true)
 
 
 func _process(delta: float) -> void:
@@ -46,26 +64,50 @@ func _process(delta: float) -> void:
 	var visible_now := rig == null or rig.distance < MAX_DISTANCE
 	var counts: Array[int] = [0, 0]
 	var boats := 0
+	if _stations_old:
+		_number_workers()
 	if visible_now:
 		var time := _sim.tick + _clock.alpha() if _clock else float(_sim.tick)
 		var turn := 1.0 - exp(-delta * 10.0)
 		var chop := fmod(Time.get_ticks_msec() / 1000.0 / CHOP_SECONDS, 1.0) if _clock and not _clock.paused else 0.3
+		var beat := fmod(Time.get_ticks_msec() / 1000.0 / SAW_SECONDS, 1.0) if _clock and not _clock.paused else 0.2
+		var passed := clampf(time - _last_time, 0.0, 30.0)
+		_last_time = time
 		var citizens := _sim.population.citizens
 		for id: int in citizens:
 			var c: Citizen = citizens[id]
+			var inside := Indoors.NO
 			if not c.outside():
-				_yaw.erase(id)
-				continue
+				inside = _indoors(c)
+				if inside == Indoors.UNSEEN:
+					_yaw.erase(id)
+					_places.erase(id)
+					_behind.erase(id)
+					continue
 			var kind := 1 if c.female else 0
-			var place := position_of(c, time)
-			var yaw := place.w
+			var place := position_of(c, time) if inside == Indoors.NO else _place_inside(c, inside)
+			var target := Vector3(place.x, place.y, place.z)
+			var behind := _follow(id, target, passed)
+			var yaw := place.w if behind.length_squared() < 0.01 else atan2(-behind.x, -behind.z)
 			if _yaw.has(id):
 				yaw = lerp_angle(_yaw[id], yaw, turn)
 			_yaw[id] = yaw
-			var pos := Vector3(place.x, place.y, place.z)
-			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size_of(c, time))
+			var pos := target + behind
+			var tall := size_of(c, time)
+			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * tall)
 			var pose := 0.0
-			if c.walk:
+			if behind.length_squared() >= 0.01:
+				pose = 1.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
+			elif inside == Indoors.BED:
+				# on the back, head to the wall
+				basis = Basis(Vector3.UP, place.w) * Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3.ONE * tall)
+				pos.y += 0.34  # under the blanket
+			elif inside == Indoors.TABLE:
+				pose = 11.0
+				pos.y += 0.43 - 0.67 * tall
+			elif inside == Indoors.WORK:
+				pose = _work_pose(c, beat, chop)
+			elif c.walk:
 				if _on_water(pos):
 					_grow(_boats, boats + 1)
 					_boats.set_instance_transform(boats, Transform3D(Basis(Vector3.UP, yaw), pos))
@@ -83,6 +125,95 @@ func _process(delta: float) -> void:
 		_people[kind].visible_instance_count = counts[kind]
 	_boats.visible_instance_count = boats
 	shown = counts[0] + counts[1]
+
+
+## How someone who is indoors is shown.
+func _indoors(c: Citizen) -> Indoors:
+	var b: Building = _sim.buildings.buildings.get(c.building_id)
+	if b == null:
+		return Indoors.UNSEEN
+	var def: BuildingDef = _sim.building_defs.get(b.def_id)
+	var open := buildings != null and buildings.is_open(b.id)
+	if c.act == Citizen.Act.WORK:
+		if def.work_spots.is_empty() or not (open or def.spot_in_open(_spot_of(c, def))):
+			return Indoors.UNSEEN
+		return Indoors.WORK
+	if not open or def.dwellings.is_empty():
+		return Indoors.UNSEEN
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	var baby := c.stage == Citizen.Stage.CHILD and c.age_days(_sim.tick) < 1.0
+	return Indoors.BED if baby or minute >= 21 * 60 + 30 or minute < 5 * 60 else Indoors.TABLE
+
+
+func _spot_of(c: Citizen, def: BuildingDef) -> int:
+	return _station.get(c.id, 0) % def.work_spots.size()
+
+
+## Like position_of, for people seen inside or at a work station.
+func _place_inside(c: Citizen, how: Indoors) -> Vector4:
+	var b: Building = _sim.buildings.buildings[c.building_id]
+	var def: BuildingDef = _sim.building_defs[b.def_id]
+	var local := Vector3.ZERO
+	if how == Indoors.WORK:
+		local = def.work_spots[_spot_of(c, def)]
+		local.z = deg_to_rad(local.z)
+	else:
+		var h: Household = _sim.population.households[c.household_id]
+		var index := maxi(h.members().find(c.id), 0)
+		local = BuildingModels.bed(def, index) if how == Indoors.BED else BuildingModels.seat(def, index)
+	var turn := b.rotation * PI * 0.5
+	var p := Vector3(local.x, 0.0, local.y).rotated(Vector3.UP, turn)
+	var centre := ProductionSystem.centre(b)
+	return Vector4(centre.x + p.x, b.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y + 0.02, centre.y + p.z,
+		wrapf(local.z + turn, -PI, PI))
+
+
+func _work_pose(c: Citizen, beat: float, chop: float) -> float:
+	var b: Building = _sim.buildings.buildings[c.building_id]
+	var def: BuildingDef = _sim.building_defs[b.def_id]
+	var spot := _spot_of(c, def)
+	if b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
+		return 0.0
+	match def.work_poses[spot]:
+		"split":
+			return 3.0 + chop
+		"saw":
+			return 5.0 + beat
+		"saw_other":
+			return 7.0 + beat
+		"bench":
+			return 9.0 + beat
+	return 0.0
+
+
+func _number_workers() -> void:
+	_stations_old = false
+	_station.clear()
+	var count: Dictionary[int, int] = {}
+	for id: int in _sim.population.citizens:
+		var place := _sim.population.citizens[id].workplace_id
+		if place:
+			_station[id] = count.get(place, 0)
+			count[place] = _station[id] + 1
+
+
+## How far the figure is behind its place. A jump of the place (into a building, to another station) is
+## walked at a steady pace; a very long one (nobody looked for a while) is not.
+func _follow(id: int, place: Vector3, ticks: float) -> Vector3:
+	var behind: Vector3 = _behind.get(id, Vector3.ZERO)
+	if _places.has(id):
+		var jump := _places[id] - place
+		if jump.length() > ticks * 2.0 + 0.3:
+			behind += jump
+	_places[id] = place
+	if behind.length() > 14.0:
+		behind = Vector3.ZERO
+	behind = behind.move_toward(Vector3.ZERO, ticks * INDOOR_SPEED)
+	if behind == Vector3.ZERO:
+		_behind.erase(id)
+	else:
+		_behind[id] = behind
+	return behind
 
 
 ## Where the person is (x, y, z in metres) and looks to (w, radians).

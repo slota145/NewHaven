@@ -43,6 +43,7 @@ func _run() -> void:
 	await _camp(game, out)
 	await _village(game, out)
 	await _people(game, out)
+	await _inside(game, out)
 	for shot: Array in SHOTS:
 		rig.yaw = deg_to_rad(shot[5])
 		rig.distance = shot[6]
@@ -92,6 +93,45 @@ func _people(game: Node, out: String) -> void:
 				await _frames(20)
 				_save(out, "game_" + want)
 				break
+
+
+## Work at the stations, and houses opened to look inside, by day and by night.
+func _inside(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	while sim.calendar.minute_of_day(sim.tick) != 10 * 60:
+		sim.step()
+	for want: Array in [[&"sawmill", "sawmill", 17.0], [&"woodcutter", "hut", 12.0], [&"storehouse", "store", 17.0],
+			[&"house_small", "house_day", 14.0], [&"house_small", "house_night", 14.0]]:
+		if want[1] == "house_day":
+			while sim.calendar.minute_of_day(sim.tick) != 20 * 60 + 50:
+				sim.step()
+		if want[1] == "house_night":
+			while sim.calendar.minute_of_day(sim.tick) != 23 * 60:
+				sim.step()
+		for id: int in sim.buildings.buildings:
+			var b: Building = sim.buildings.buildings[id]
+			if b.def_id != want[0]:
+				continue
+			_look(game, sim.region.index(int(ProductionSystem.centre(b).x), int(ProductionSystem.centre(b).y)),
+				b.rotation * 90.0 + 35.0, want[2])
+			if want[0] == &"sawmill" or want[0] == &"woodcutter":
+				# wait until enough people are at their stations
+				for i: int in 1500:
+					var busy := 0
+					for c: Citizen in sim.workforce.workers_of(id):
+						busy += 1 if c.walk == null and c.act == Citizen.Act.WORK else 0
+					var hour := sim.calendar.hour(sim.tick)
+					if hour > 7 and hour < 17 and busy >= (3 if want[0] == &"sawmill" else 1):
+						break
+					sim.step()
+				await _frames(60)
+				_save(out, "game_%s" % want[1])
+			game.build_tool.selected.emit(id)
+			await _frames(60)
+			_save(out, "game_%s_open" % want[1])
+			break
+	game.build_tool.selected.emit(0)
+	await _frames(40)
 
 
 ## Sends somebody over the river, so there is a boat to look at.

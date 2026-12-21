@@ -112,7 +112,7 @@ Podstawowa jednostka populacji: **gospodarstwo domowe**.
 
 Mieszkańcy są widocznymi jednostkami na mapie, nie tylko liczbą w UI. Chcę widzieć: rolników na polach, drwali przy drzewach, górników w kopalniach, rzemieślników w warsztatach, kupców na rynku, mieszkańców przenoszących towary, dzieci bawiące się przy domach, mieszkańców odpoczywających i spacerujących.
 
-**Praca ma być widoczna** (życzenie autora, 2026-12-21): chcę móc obserwować osadników przy pracy także w warsztatach — przez otwarte budynki (wiaty), stacje robocze na zewnątrz albo możliwość zajrzenia do środka budynku. Sposób: propozycja D22 w `ARCHITECTURE.md`.
+**Praca ma być widoczna** (życzenie autora, 2026-12-21): chcę móc obserwować osadników przy pracy także w warsztatach — przez otwarte budynki (wiaty), stacje robocze na zewnątrz albo możliwość zajrzenia do środka budynku. Przyjęte wszystkie trzy, zależnie od budynku (D22 w `ARCHITECTURE.md`); w otwartym budynku znika dach i dwie ściany od strony kamery.
 
 Każdy mieszkaniec ma dom, zawód i miejsce pracy — ale nie musi wykonywać kosztownych obliczeń w każdej klatce.
 

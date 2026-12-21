@@ -1,10 +1,11 @@
 // People: one mesh for everyone in a MultiMesh; clothes, hair and the walk come from the instance's data,
 // so there are no skeletons (docs/ARCHITECTURE.md, section 5).
-// COLOR.r = what the part is, in tenths (0 shirt, 1 trousers or skirt, 2 skin, 3 hair, 4 shoes, 5 axe handle, 6 axe head)
-// COLOR.g = how it swings, in tenths (0 not, 1 left leg, 2 right leg, 3 left arm, 4 right arm)
+// COLOR.r = what the part is, in tenths (0 shirt, 1 trousers or skirt, 2 skin, 3 hair, 4 shoes, 5 axe handle, 6 axe head, 7 saw)
+// COLOR.g = how it swings, in tenths (0 not, 1 left leg, 2 right leg, 3 left arm, 4 right arm, 5 slides with the saw)
 // COLOR.b = height of the joint it swings around, in units of 2 m
 // INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour, pose);
-//   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping at that phase
+//   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping, 5..6 = sawing (with the saw), 7..8 = sawing
+//   (the other end), 9..10 = busy at a bench, 11 = sitting
 shader_type spatial;
 render_mode cull_back;
 
@@ -43,7 +44,8 @@ void vertex() {
 		: part == 5 ? vec3(0.48, 0.32, 0.20) : vec3(0.69, 0.67, 0.64);
 	local_pos = VERTEX;
 	float pose = INSTANCE_CUSTOM.w;
-	bool chopping = pose > 2.5;
+	bool chopping = pose > 2.5 && pose < 4.5;
+	bool saw = pose > 4.5 && pose < 6.5;
 	float angle = 0.0;
 	if (chopping) {
 		// slowly up, quickly down
@@ -52,14 +54,25 @@ void vertex() {
 		if (limb == 3 || limb == 4) {
 			angle = -0.7 - 1.9 * lift;
 		}
+	} else if (pose > 10.5) {
+		angle = limb == 1 || limb == 2 ? -1.5 : limb == 3 || limb == 4 ? -0.8 : 0.0;
+	} else if (pose > 8.5) {
+		float s = sin((pose - 9.0) * TAU);
+		angle = limb == 3 ? -1.0 + s * 0.25 : limb == 4 ? -1.0 - s * 0.25 : 0.0;
+	} else if (pose > 4.5) {
+		float s = sin((pose - 5.0) * TAU) * (saw ? 1.0 : -1.0);  // one pulls while the other pushes
+		angle = limb == 3 || limb == 4 ? -1.15 - s * 0.35 : 0.0;
+		if (limb == 5) {
+			VERTEX.z += s * 0.18;
+		}
 	} else if (pose > 0.5) {
 		float s = sin((pose - 1.0) * TAU);
 		angle = limb == 1 ? s * 0.6 : limb == 2 ? -s * 0.6 : limb == 3 ? -s * 0.5 : limb == 4 ? s * 0.5 : 0.0;
 		VERTEX.y += abs(s) * 0.03;
 	}
-	if (part >= 5 && !chopping) {
+	if ((part == 7 && !saw) || ((part == 5 || part == 6) && !chopping)) {
 		VERTEX = vec3(0.0, joint, 0.0);  // the axe is only out while cutting
-	} else if (limb > 0) {
+	} else if (limb > 0 && limb < 5) {
 		float c = cos(angle);
 		float s = sin(angle);
 		float y = VERTEX.y - joint;

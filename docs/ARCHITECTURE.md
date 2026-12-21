@@ -362,7 +362,7 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 | D19 | Budowanie na zboczach | **Teraz:** budynek sam się wyrównuje — wkopuje się w stok do 0,5 m (`max_cut`, teren pod nim zostaje obniżony) i stoi na kamiennym fundamencie do 1,5 m (`max_fill`) po niższej stronie; razem do 2 m różnicy. **Później (propozycja, do potwierdzenia):** płatne prace ziemne — narzędzie „Wyrównaj teren” kosztujące złoto/towary i czas pracy robotników, z limitem nachylenia brzegów. | Zmiany wysokości trzyma `RegionMap.height_edits` (zapis: ziarno + zmiany, jak wycięte drzewa); widok przebudowuje tylko dotknięte kawałki terenu. Prace ziemne po wprowadzeniu złota i robotników (po M6). |
 | D20 | Jeden świat z regionów (zmienia D1, D3, D11; 2026-12-21) | Rozważony jeden wielki otwarty świat — odrzucony (telefon, symulacja wszystkich osad, zapis, rozwój krokami). Zamiast tego **regiony zostają miejscami budowy i symulacji, ale są wycinkami jednego spójnego kontynentu**: teren z jednego szumu świata (rzeka płynie przez kilka regionów, brzegi się zgadzają), **na krawędzi regionu widać uproszczonych sąsiadów** (teren, nocą światła ich osad), a **oddalenie kamery płynnie przechodzi w mapę kontynentu** (statki, karawany w drodze), przybliżenie innej osady przenosi do niej. Podróż i przeprowadzka zostają wydarzeniem. | Generator regionu bierze współrzędne regionu na kontynencie i próbkuje wspólny szum świata (zmiana przed etapem „druga osada”, do tego czasu jeden region). Widok sąsiadów: tanie meshe niskiej szczegółowości. Zostawia możliwość połączenia sąsiednich regionów w przyszłości. |
 | D21 | Co przyciąga do gry (2026-12-21) | Przyjęte wszystkie pomysły z `VISION.md`, sekcja 16: imiona i rodziny, kronika, pomniki, wydeptane ścieżki, domy rosnące z rodziną, zima z mechaniką, **opcjonalne dekorowanie** (jak najwięcej szczegółów), **prestiż** (drogie okręty jako inwestycja, **modułowe zamki**, rezydencja gubernatora, wielkie budowle, gabinet osobliwości), mapa-pergamin, listy ze Starego Kontynentu, flaga i herb, tryb dioramy, ekran powrotu, mody. | Imiona i więzi rodzinne od M5 (dane), ślady ruchu od M7. Reszta po prototypie, każde jako osobny etap. Technicznie: sekcja 8b. |
-| D22 | Widoczna praca (życzenie autora 2026-12-21; **sposób to propozycja, czeka na decyzję**) | Mieszanka: **wiaty** dla ciężkiego rzemiosła (tartak, kuźnia, szkutnia), **stanowiska na zewnątrz** (pola, rąbanie drewna, kram przed piekarnią) i **zdejmowany dach** po wybraniu zamkniętego budynku. | Definicja budynku dostaje listę stanowisk (miejsce, kierunek, animacja), wspólną dla wszystkich trzech sposobów. Wnętrza są częścią modelu, bez osobnych scen. |
+| D22 | Widoczna praca (życzenie autora 2026-12-21, mieszanka przyjęta przez autora) | Mieszanka: **wiaty** dla ciężkiego rzemiosła (tartak, kuźnia, szkutnia), **stanowiska na zewnątrz** (pola, rąbanie drewna, kram przed piekarnią) i **zdejmowany dach** po wybraniu zamkniętego budynku; razem z dachem znikają **dwie ściany między kamerą a wnętrzem** (pomysł autora). | Definicja budynku dostaje listę stanowisk (miejsce, kierunek, animacja), wspólną dla wszystkich trzech sposobów. Wnętrza są częścią modelu, bez osobnych scen. |
 
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
@@ -486,6 +486,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M5b ✅ | Ekran „Nowa gra”: zestawy (Spokojna / Normalna / Piaskownica) i ręczne ustawienia z `GameSetup` (osadnicy, towary, rozmiar regionu, ziarno, tempo) | każde ustawienie trafia do symulacji; ten sam zestaw + ziarno = ta sama gra |
 | M6 ✅ | Workforce: przydział mieszkańców do pracy, produkcja zależna od obsady | brak ludzi = brak produkcji |
 | M7 ✅ | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych; **ślady ruchu → wydeptane ścieżki** (D21) | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
+| M7b ✅ | Widoczna praca (D22): wiaty, stanowiska na zewnątrz, zaglądanie do budynków | pracowników widać na stanowiskach, a rodzinę w otwartym domu |
 | M8 | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
 | M9 | Zapis/odczyt | zapis → odczyt → identyczny stan |
 | M10 | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
@@ -545,6 +546,11 @@ Notatki z realizacji:
   Wodę do czasu mostów pokonuje się łódką (duży koszt trasy). Rodziny bez domu mają namioty wokół ogniska.
   Produkcja liczy zatrudnionych, nie obecnych na miejscu (do rozważenia przy M10). 300 osób i 54 budynki: ok. 1–2 ms
   na tick na desktopie, pojedyncze skoki do ok. 11 ms; na telefonie niesprawdzone.
+- **M7b:** definicja budynku ma podwórze (`yard`), wiatę (`open_walls`) i stanowiska (`work_spots`, `work_poses`).
+  `BuildingModels.parts()` dzieli budynek na podstawę z wnętrzem, cztery ściany i dach; `OpenedBuilding` chowa dach i dwie
+  ściany od strony kamery (obrót kamery je zamienia). Otwiera się budynek wybrany w panelu. Kto w środku i co robi, wynika
+  z rutyny; miejsce w środku i dojście do niego liczy tylko widok (`CitizensView`). Nowe budynki (M8) od razu dostają
+  stanowiska: pilnuje tego `tests/test_visible_work.gd`.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

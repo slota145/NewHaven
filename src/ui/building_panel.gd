@@ -5,6 +5,9 @@ extends PanelContainer
 
 const PRIORITIES: Array[String] = ["niskie", "zwykłe", "wysokie"]
 
+## The panel now shows this building (0 = closed).
+signal shown(building_id: int)
+
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _id := 0
@@ -72,9 +75,12 @@ func _ready() -> void:
 
 
 func show_building(id: int) -> void:
+	var changed := id != _id
 	_id = id
 	visible = id != 0
 	_refresh()
+	if changed:
+		shown.emit(id)
 
 
 func _process(_delta: float) -> void:

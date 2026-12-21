@@ -58,6 +58,8 @@ func _ready() -> void:
 	world.add_child(rig)
 	day_night.rig = rig
 	citizens_view.rig = rig
+	citizens_view.buildings = buildings_view
+	buildings_view.rig = rig
 	var input := CameraInput.new()
 	input.rig = rig
 	add_child(input)
@@ -84,6 +86,7 @@ func _ready() -> void:
 	ui.add_child(panel)
 	panel.setup(sim, DefDatabase.goods)
 	build_tool.selected.connect(panel.show_building)
+	panel.shown.connect(buildings_view.open)
 	population_panel = PopulationPanel.new()
 	ui.add_child(population_panel)
 	population_panel.setup(sim)
