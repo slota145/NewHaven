@@ -3,12 +3,23 @@
 Voxelowy city builder / colony sim w Godot 4.7.2 (GDScript). Rozmowy z autorem po polsku.
 
 - Wizja gry: `docs/VISION.md` — główny punkt odniesienia.
-- Architektura (propozycja, w trakcie dyskusji): `docs/ARCHITECTURE.md`.
+- Architektura i podjęte decyzje: `docs/ARCHITECTURE.md` (sekcja 9).
+- Grafika, koncepty z Gemini: `docs/ART_PIPELINE.md`.
 
-Zasady (obowiązują, gdy zaczniemy kodować):
+Zasady:
 - `src/sim/` nie importuje niczego z `src/view/` ani `src/ui/`. Symulacja działa headless.
 - Akcje gracza to komendy wykonywane przez symulację, nie bezpośrednie modyfikacje stanu.
 - Encje odwołują się przez ID (int), definicje przez StringName ID.
 - Logika na całkowitych tickach z `SimClock`, nigdy na `delta` klatki.
 - Statyczne typowanie GDScript wszędzie.
 - Rozwój iteracyjny: jeden kamień milowy naraz (sekcja 13 ARCHITECTURE.md).
+- Testy: `tests/run_tests.sh` (headless, `tests/test_*.gd` na bazie `tests/test_base.gd`). Uruchom przed commitem.
+  Zmienne pętli też typuj (`for x: int in ...`) — nietypowane deklaracje są błędami.
+
+## Aktualizacje gry
+
+`src/core/updater.gd` (z Voxel RPG): CI publikuje w wydaniu GitHuba `nightly` paczki `game-android.pck`
+i `game-desktop.pck` oraz `version.json`; gra pobiera samą paczkę z menu. Przy zmianach `project.godot`,
+`export_presets.cfg`, samego updatera albo wersji Godota **podbij `BASE_LEVEL`** (gra poprosi wtedy o pełne pobranie;
+CI odmówi publikacji, gdy tego zabraknie). Zmiana `config/version` też jest zmianą `project.godot` — wersję podbijaj
+na koniec etapu razem z `BASE_LEVEL` i `version/name` w presecie Androida.

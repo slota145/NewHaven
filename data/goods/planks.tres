@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"planks"
+display_name = "Deski"
+category = &"material"
+color = Color(0.85, 0.68, 0.42, 1)

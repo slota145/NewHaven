@@ -85,5 +85,5 @@ Obok każdego obrazu plik `.md` z użytym promptem — żeby dało się wrócić
 
 ## 6. Opcjonalnie
 
-- **Generowanie z tego środowiska:** w sesjach Claude Code w chmurze jest podłączone API Gemini, więc Claude może też sam wygenerować serię konceptów według powyższych szablonów i zapisać je w `assets/concepts/`. Wybór modelu i wyniki trzeba sprawdzić przy pierwszej próbie.
+- **Generowanie z tego środowiska:** sesje Claude Code w chmurze mają połączenie z API Gemini, ale klucz podpięty na dzień 2026-12-21 jest zablokowany dla tej usługi po stronie Google (`API_KEY_SERVICE_BLOCKED`). Po odblokowaniu Generative Language API dla tego klucza (albo podpięciu innego) Claude może sam generować koncepty według szablonów i zapisywać je w `assets/concepts/`. Gotowe prompty startowe: `assets/concepts/style/`.
 - **Obraz → model 3D:** narzędzia typu image-to-3D mogą zrobić z arkusza bryłę, którą da się zvoxelizować jako punkt startowy w MagicaVoxel. Do przetestowania — na voxelowym stylu wyniki bywają nierówne.

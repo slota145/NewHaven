@@ -332,11 +332,12 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 | D7 | Kamera | **Swobodny obrót 360°** + zoom + przesuwanie. | Modele voxelowe muszą wyglądać dobrze z każdej strony. Warto dodać przycisk „wyrównaj do północy". Na dotyk: obrót dwoma palcami. |
 | D8 | Ruch mieszkańców | Wszędzie, ale drogi szybsze *(rekomendacja, bez sprzeciwu — do potwierdzenia przy M7)*. | Koszt komórki w `AStarGrid2D` zależny od nawierzchni. |
 | D9 | Renderer | **Mobile.** | Kolory w wierzchołkach, prosty materiał, ograniczone cienie; ten sam renderer na PC i telefonie. |
-| D10 | Narzędzia | gdUnit4 do testów, gotowy importer `.vox` na start, ścisłe typowanie GDScript *(rekomendacja — do potwierdzenia przy M0)*. | — |
+| D10 | Narzędzia | **Własny lekki framework testów** (jak w Voxel RPG, `tests/test_base.gd`) zamiast gdUnit4; gotowy importer `.vox` na start; ścisłe typowanie GDScript (nietypowane deklaracje = błąd). | Testy bez dodatków, ten sam sposób co w drugiej grze autora; `tests/test_project.gd` pilnuje reguł zależności. |
 | D11 | Osady w regionie | **Jeden region = jedna osada/miasto.** | `settlement_id == region_id`; brak granic osad wewnątrz regionu. |
 | D12 | Rozmiar regionu | **Duży: bazowo 1024 × 1024 m**, architektura gotowa na 2048 × 2048 m. Prototyp zaczyna mniejszym regionem. | Chunki terenu z LOD, pathfinding hierarchiczny (graf dróg + lokalne A*), scalanie statycznych meshy. Szczegóły w sekcji 8. |
 | D13 | Porty i statki | **Rozbudowane, modułowe porty i dopracowane wizualnie statki** — jedna z wizytówek gry. | Osobny system `PortSystem`, modułowe definicje, shader wody wysokiej jakości. Szczegóły w sekcji 8a. |
 | D14 | Grafika koncepcyjna | Koncepty i referencje modeli generowane w **Gemini (Nano Banana 3)**. | Proces opisany w [ART_PIPELINE.md](ART_PIPELINE.md). |
+| D15 | Aktualizacje | **Aktualizacja z menu gry od pierwszej wersji** — updater z Voxel RPG: CI publikuje wydanie `nightly`, gra pobiera paczkę `.pck`. | `BASE_LEVEL` w `src/core/updater.gd` przy zmianach, których paczka nie przeniesie. Szczegóły w README. |
 
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
@@ -382,6 +383,7 @@ res://
 │   └── balance/balance_default.tres
 ├── src/
 │   ├── core/                    # bez zależności od reszty projektu
+│   │   ├── updater.gd           # autoload: aktualizacje z menu (paczki .pck z wydania nightly)
 │   │   ├── sim_clock.gd
 │   │   ├── calendar.gd
 │   │   ├── event_scheduler.gd
@@ -424,8 +426,9 @@ res://
 ├── scenes/
 │   ├── main.tscn                # menu / bootstrap
 │   └── game.tscn                # Simulation runner + widoki + UI
-└── tests/
-    └── sim/                     # testy headless symulacji
+├── tests/                       # testy headless: test_*.gd + test_base.gd, run_tests.sh / .ps1
+├── tools/                       # build.sh (eksport), ci/ (Godot, publikacja, BASE_LEVEL), android/ (klucz testowy)
+└── .github/workflows/ci.yml     # testy → build → wydanie nightly (z main)
 ```
 
 Organizacja „po warstwie, potem po funkcji" sprawia, że reguła zależności jest widoczna w ścieżce: plik w `src/sim/` nigdy nie odwołuje się do `src/view/`.
@@ -448,7 +451,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 
 | # | Krok | Co sprawdzamy |
 |---|---|---|
-| M0 | Szkielet projektu: foldery, ustawienia typowania, gdUnit4, `DefDatabase`, pierwsze `GoodDef` | projekt się otwiera, test „hello" przechodzi, baza wykrywa błędne odwołania |
+| M0 ✅ | Szkielet projektu: foldery, ustawienia typowania, testy, `DefDatabase`, pierwsze `GoodDef`, **updater + menu + CI** | projekt się otwiera, test „hello" przechodzi, baza wykrywa błędne odwołania |
 | M1 | `SimClock` + kalendarz + harmonogram + UI prędkości (pauza/1×/2×/4×) + panel debug | czas płynie niezależnie od FPS; test: N ticków = ten sam stan |
 | M2 | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
 | M3 | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
