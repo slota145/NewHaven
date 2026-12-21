@@ -8,12 +8,15 @@ const MENU_SCENE := "res://scenes/main_menu.tscn"
 var runner: SimRunner
 var region_view: RegionView
 var buildings_view: BuildingsView
+var citizens_view: CitizensView
 var build_tool: BuildTool
 var rig: CameraRig
 var _debug: Label
 var population_panel: PopulationPanel
 var _message: Label
 var _message_left := 0.0
+var _wear_shown := -1
+var _wear_timer := 0.0
 
 
 func _ready() -> void:
@@ -39,6 +42,10 @@ func _ready() -> void:
 	buildings_view.name = "Buildings"
 	world.add_child(buildings_view)
 	buildings_view.setup(sim, region_view.ground_material)
+	citizens_view = CitizensView.new()
+	citizens_view.name = "Citizens"
+	world.add_child(citizens_view)
+	citizens_view.setup(sim, runner.clock, region_view.ground_material)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
 	sim.events.trees_removed.connect(region_view.rebuild_trees)
 	sim.events.trees_grown.connect(region_view.rebuild_trees)
@@ -50,6 +57,7 @@ func _ready() -> void:
 	rig.distance = 70.0
 	world.add_child(rig)
 	day_night.rig = rig
+	citizens_view.rig = rig
 	var input := CameraInput.new()
 	input.rig = rig
 	add_child(input)
@@ -115,18 +123,24 @@ func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
 
 
 func _process(delta: float) -> void:
+	_wear_timer -= delta
+	if _wear_timer <= 0.0 and runner.simulation.paths.wear_version != _wear_shown:
+		_wear_timer = 1.0
+		_wear_shown = runner.simulation.paths.wear_version
+		region_view.show_wear(runner.simulation.paths.wear)
 	if _message_left > 0.0:
 		_message_left -= delta
 		_message.visible = _message_left > 0.0
 	if _debug.visible:
 		var sim := runner.simulation
 		_debug.text = ("tick %d\nprędkość %s\nticków/s %.1f (cel %.1f)\nzaplanowane zdarzenia %d\n"
-			+ "region %d × %d m, ziarno %d\nkawałki %d, trójkąty %d, drzewa %d, budynki %d\nFPS %d") % [
+			+ "region %d × %d m, ziarno %d\nkawałki %d, trójkąty %d, drzewa %d, budynki %d\nna zewnątrz %d, ścieżki %d m²\nFPS %d") % [
 			sim.tick, "pauza" if runner.clock.paused else "%d×" % runner.clock.speed(),
 			runner.measured_rate, 0.0 if runner.clock.paused else runner.clock.base_rate * runner.clock.speed(),
 			sim.scheduler.size(), sim.region.size, sim.region.size, sim.world_seed,
 			region_view.chunks, region_view.triangles,
 			sim.region.tree_cells.size() - sim.region.removed_trees.size(), sim.buildings.buildings.size(),
+			citizens_view.shown, sim.paths.levels.size(),
 			Engine.get_frames_per_second()]
 
 

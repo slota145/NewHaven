@@ -1,0 +1,76 @@
+// People: one mesh for everyone in a MultiMesh; clothes, hair and the walk come from the instance's data,
+// so there are no skeletons (docs/ARCHITECTURE.md, section 5).
+// COLOR.r = what the part is, in tenths (0 shirt, 1 trousers or skirt, 2 skin, 3 hair, 4 shoes, 5 axe handle, 6 axe head)
+// COLOR.g = how it swings, in tenths (0 not, 1 left leg, 2 right leg, 3 left arm, 4 right arm)
+// COLOR.b = height of the joint it swings around, in units of 2 m
+// INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour, pose);
+//   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping at that phase
+shader_type spatial;
+render_mode cull_back;
+
+const vec3 SHIRTS[8] = {
+	vec3(0.70, 0.23, 0.19), vec3(0.25, 0.44, 0.69), vec3(0.79, 0.64, 0.24), vec3(0.95, 0.92, 0.84),
+	vec3(0.31, 0.44, 0.24), vec3(0.61, 0.43, 0.27), vec3(0.17, 0.29, 0.48), vec3(0.81, 0.42, 0.27) };
+const vec3 TROUSERS[6] = {
+	vec3(0.35, 0.23, 0.13), vec3(0.37, 0.36, 0.34), vec3(0.17, 0.29, 0.48), vec3(0.48, 0.32, 0.20),
+	vec3(0.56, 0.18, 0.13), vec3(0.24, 0.35, 0.14) };
+const vec3 SKINS[4] = { vec3(0.91, 0.79, 0.63), vec3(0.87, 0.70, 0.54), vec3(0.72, 0.53, 0.38), vec3(0.50, 0.35, 0.25) };
+const vec3 HAIRS[6] = {
+	vec3(0.23, 0.14, 0.08), vec3(0.48, 0.32, 0.20), vec3(0.85, 0.70, 0.35), vec3(0.66, 0.29, 0.12),
+	vec3(0.12, 0.11, 0.12), vec3(0.82, 0.81, 0.79) };  // the last one: grey, for elders
+
+varying vec3 tint;
+varying vec3 local_pos;
+
+vec3 to_linear(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+
+float hash(vec3 p) {
+	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+void vertex() {
+	int part = int(round(COLOR.r * 10.0));
+	int limb = int(round(COLOR.g * 10.0));
+	float joint = COLOR.b * 2.0;
+	int lower = int(round(INSTANCE_CUSTOM.y));
+	tint = part == 0 ? SHIRTS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)]
+		: part == 1 ? TROUSERS[clamp(lower % 16, 0, 5)]
+		: part == 2 ? SKINS[clamp(lower / 16, 0, 3)]
+		: part == 3 ? HAIRS[clamp(int(round(INSTANCE_CUSTOM.z)), 0, 5)]
+		: part == 4 ? vec3(0.23, 0.14, 0.08)
+		: part == 5 ? vec3(0.48, 0.32, 0.20) : vec3(0.69, 0.67, 0.64);
+	local_pos = VERTEX;
+	float pose = INSTANCE_CUSTOM.w;
+	bool chopping = pose > 2.5;
+	float angle = 0.0;
+	if (chopping) {
+		// slowly up, quickly down
+		float t = pose - 3.0;
+		float lift = t < 0.7 ? smoothstep(0.0, 0.7, t) : 1.0 - smoothstep(0.7, 0.85, t);
+		if (limb == 3 || limb == 4) {
+			angle = -0.7 - 1.9 * lift;
+		}
+	} else if (pose > 0.5) {
+		float s = sin((pose - 1.0) * TAU);
+		angle = limb == 1 ? s * 0.6 : limb == 2 ? -s * 0.6 : limb == 3 ? -s * 0.5 : limb == 4 ? s * 0.5 : 0.0;
+		VERTEX.y += abs(s) * 0.03;
+	}
+	if (part >= 5 && !chopping) {
+		VERTEX = vec3(0.0, joint, 0.0);  // the axe is only out while cutting
+	} else if (limb > 0) {
+		float c = cos(angle);
+		float s = sin(angle);
+		float y = VERTEX.y - joint;
+		VERTEX = vec3(VERTEX.x, joint + y * c - VERTEX.z * s, y * s + VERTEX.z * c);
+		NORMAL = vec3(NORMAL.x, NORMAL.y * c - NORMAL.z * s, NORMAL.y * s + NORMAL.z * c);
+	}
+}
+
+void fragment() {
+	float h = hash(floor(local_pos * 10.0 + 0.01));
+	ALBEDO = to_linear(tint * (0.94 + 0.12 * h));
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.2;
+}

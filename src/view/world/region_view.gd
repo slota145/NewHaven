@@ -11,9 +11,12 @@ const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
 var ground_material := ShaderMaterial.new()
 var tree_material := ShaderMaterial.new()
 var water_material := ShaderMaterial.new()
+## The ground's own material: like ground_material (used by buildings too), with the trodden paths.
+var land_material := ShaderMaterial.new()
 var triangles := 0
 var chunks := 0
 var _map: RegionMap
+var _wear_texture: ImageTexture
 var _trees: Node3D
 var _tree_meshes: Array[ArrayMesh] = []
 var _colors: Array[Color] = []
@@ -27,6 +30,7 @@ var _tree_chunks: Dictionary[Vector2i, Node3D] = {}
 func _init() -> void:
 	ground_material.shader = TERRAIN_SHADER
 	tree_material.shader = TERRAIN_SHADER
+	land_material.shader = TERRAIN_SHADER
 	tree_material.set_shader_parameter("use_instance_tint", true)
 	water_material.shader = WATER_SHADER
 
@@ -70,7 +74,7 @@ func _build_chunk(key: Vector2i) -> void:
 		mi.free()
 	var meshes := TerrainMesher.build_chunk(_map, key.x, key.y, CHUNK, _colors, _vegetation)
 	var nodes: Array = []
-	for mi: MeshInstance3D in [_add_mesh(meshes["ground"], ground_material, true),
+	for mi: MeshInstance3D in [_add_mesh(meshes["ground"], land_material, true),
 			_add_mesh(meshes["water"], water_material, false)]:
 		if mi:
 			nodes.append(mi)
@@ -175,6 +179,23 @@ func _add_trees(parent: Node3D, map: RegionMap, cells: PackedInt32Array, mesh: A
 	parent.set_meta("triangles", int(parent.get_meta("triangles", 0)) + tris)
 
 
+## Shows how much walking has worn the ground (PathGrid.wear).
+func show_wear(wear: Dictionary[int, int]) -> void:
+	var data := PackedByteArray()
+	data.resize(_map.size * _map.size)
+	for cell: int in wear:
+		@warning_ignore("integer_division")
+		data[cell] = mini(wear[cell] * 255 / PathGrid.MAX_WEAR, 255)
+	var image := Image.create_from_data(_map.size, _map.size, false, Image.FORMAT_L8, data)
+	if _wear_texture == null or _wear_texture.get_width() != _map.size:
+		_wear_texture = ImageTexture.create_from_image(image)
+		land_material.set_shader_parameter("wear_map", _wear_texture)
+		land_material.set_shader_parameter("region_size", float(_map.size))
+	else:
+		_wear_texture.update(image)
+
+
 func set_season(value: float) -> void:
+	land_material.set_shader_parameter("season", value)
 	ground_material.set_shader_parameter("season", value)
 	tree_material.set_shader_parameter("season", value)

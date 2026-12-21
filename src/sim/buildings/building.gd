@@ -43,6 +43,20 @@ func rect() -> Rect2i:
 	return Rect2i(origin, size)
 
 
+## The cell in front of the door (the model's door faces +z before turning).
+@warning_ignore("integer_division")
+func door() -> Vector2i:
+	var mid := origin + size / 2
+	match rotation:
+		1:
+			return Vector2i(origin.x + size.x, mid.y)
+		2:
+			return Vector2i(mid.x, origin.y - 1)
+		3:
+			return Vector2i(origin.x - 1, mid.y)
+	return Vector2i(mid.x, origin.y + size.y)
+
+
 ## 0..1 construction progress.
 func progress(now: int) -> float:
 	if done:

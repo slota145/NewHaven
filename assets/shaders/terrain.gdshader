@@ -8,6 +8,9 @@ render_mode cull_back;
 // 0 spring, 1 summer, 2 autumn, 3 winter; fractional while blending into the next season.
 uniform float season = 1.0;
 uniform bool use_instance_tint = false;
+// ground only: how worn each cell is by walking (0..1), one texel per 1 m cell; and the region's size
+uniform sampler2D wear_map : filter_linear, repeat_disable, hint_default_black;
+uniform float region_size = 0.0;
 uniform vec3 snow_color : source_color = vec3(0.94, 0.95, 0.97);
 
 varying vec3 world_pos;
@@ -45,6 +48,17 @@ void fragment() {
 	float h = hash(voxel);
 	col *= 0.92 + 0.16 * h;
 
+	// trodden ground: voxel by voxel the grass gives way to bare earth
+	float bare = 0.0;
+	if (region_size > 0.0 && veg > 0.4 && world_normal.y > 0.5) {
+		vec2 at = (voxel.xz + 0.5) / 10.0 / region_size;
+		float worn = texture(wear_map, at).r;
+		bare = smoothstep(0.0, 0.16, worn - 0.08 - 0.42 * hash(voxel + 17.0));
+		vec3 earth = vec3(0.61, 0.44, 0.28) * (0.88 + 0.2 * h);
+		col = mix(col, earth, bare);
+		veg *= 1.0 - bare;
+	}
+
 	float spring = season_weight(0.0);
 	float autumn = season_weight(2.0);
 	float winter = season_weight(3.0);
@@ -59,7 +73,7 @@ void fragment() {
 	col = mix(col, dry_grass, autumn * seasonal * (1.0 - leaves) * 0.7);
 	// winter: snow on everything that faces up
 	float up = smoothstep(0.55, 0.85, world_normal.y);
-	col = mix(col, snow_color * (0.96 + 0.04 * h), winter * up);
+	col = mix(col, snow_color * (0.96 + 0.04 * h), winter * up * (1.0 - 0.55 * bare));
 
 	ALBEDO = to_linear(col);
 	ROUGHNESS = 0.95;

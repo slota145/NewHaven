@@ -21,6 +21,8 @@ var production: ProductionSystem
 var logistics: InstantLogistics
 var population: PopulationSystem
 var workforce: WorkforceSystem
+var paths: PathGrid
+var routine: RoutineSystem
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -45,6 +47,8 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	world_seed = setup.world_seed
 	region = RegionGenerator.generate(world_seed, setup.region_size)
 	buildings = BuildingSystem.new(self)
+	paths = PathGrid.new(self)
+	routine = RoutineSystem.new(self)
 	production = ProductionSystem.new(self)
 	logistics = InstantLogistics.new(self)
 	rng.seed = hash(world_seed)
@@ -89,8 +93,9 @@ func step() -> void:
 			handler.call(event)
 		else:
 			push_warning("Simulation: no handler for event %s" % event["type"])
-	# 3. who works where, production, logistics, population (later: needs, settlements)
+	# 3. who works where, what everyone does, production, logistics, population (later: needs, settlements)
 	workforce.update()
+	routine.step()
 	production.step()
 	logistics.step()
 	population.step()
@@ -118,6 +123,8 @@ func to_dict() -> Dictionary:
 		"removed_trees": region.removed_trees.keys(),
 		"height_edits": _edits_to_list(),
 		"population": population.to_dict(),
+		"routine": routine.to_dict(),
+		"wear": paths.to_dict(),
 		"chronicle": chronicle.to_dict(),
 		"rng": str(rng.state),
 	}
@@ -144,6 +151,8 @@ func from_dict(d: Dictionary) -> void:
 		world_seed = saved_seed
 		region = RegionGenerator.generate(world_seed, saved_size)
 		buildings = BuildingSystem.new(self)
+		paths = PathGrid.new(self)
+		routine = RoutineSystem.new(self)
 		production = ProductionSystem.new(self)
 		logistics = InstantLogistics.new(self)
 		population = PopulationSystem.new(self, population.names)
@@ -159,6 +168,8 @@ func from_dict(d: Dictionary) -> void:
 	buildings.from_dict(d.get("buildings", {}))
 	production.after_load()
 	population.from_dict(d.get("population", {}))
+	routine.from_dict(d.get("routine", {}))
+	paths.from_dict(d.get("wear", []))
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if d.has("rng"):

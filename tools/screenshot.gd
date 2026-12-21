@@ -40,7 +40,9 @@ func _run() -> void:
 	var runner: SimRunner = game.runner
 	var rig: CameraRig = game.rig
 	runner.clock.set_paused(true)
+	await _camp(game, out)
 	await _village(game, out)
+	await _people(game, out)
 	for shot: Array in SHOTS:
 		rig.yaw = deg_to_rad(shot[5])
 		rig.distance = shot[6]
@@ -50,6 +52,85 @@ func _run() -> void:
 		await _frames(5)
 		_save(out, shot[0])
 	quit()
+
+
+## The first morning: the settlers' camp.
+func _camp(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	for i: int in 200:
+		sim.step()
+	_look(game, sim.routine.campfire, -30.0, 26.0)
+	await _frames(20)
+	_save(out, "game_camp")
+	game.rig.target = Vector3(sim.region.size * 0.5, 0.0, sim.region.size * 0.55)
+
+
+## Morning way to work, paths after two weeks, a woodcutter at a tree, a boat on the river.
+func _people(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	for i: int in 10 * GameCalendar.MINUTES_PER_DAY:
+		sim.step()
+	while sim.calendar.minute_of_day(sim.tick) != 17 * 60:
+		sim.step()
+	var mill := 0
+	for id: int in sim.buildings.buildings:
+		if sim.buildings.buildings[id].def_id == &"sawmill":
+			mill = sim.routine.door_cell(sim.buildings.buildings[id])
+	_look(game, mill, -30.0, 50.0)
+	await _frames(70)
+	_save(out, "game_paths")
+	_look(game, mill, 20.0, 18.0)
+	await _frames(20)
+	_save(out, "game_people")
+	_send_across(sim)
+	for want: String in ["boat", "chop"]:
+		for i: int in 2 * GameCalendar.MINUTES_PER_DAY:
+			sim.step()
+			var found := _find(sim, want)
+			if found >= 0:
+				_look(game, found, 20.0, 12.0)
+				await _frames(20)
+				_save(out, "game_" + want)
+				break
+
+
+## Sends somebody over the river, so there is a boat to look at.
+func _send_across(sim: Simulation) -> void:
+	while sim.calendar.minute_of_day(sim.tick) != 9 * 60:
+		sim.step()
+	for z: int in range(40, 90):
+		for x: int in range(2, sim.region.size - 14):
+			if sim.paths.can_stand(x, z) and sim.region.is_water(x + 2, z) and sim.paths.can_stand(x + 12, z):
+				var c: Citizen = sim.population.citizens.values()[0]
+				c.cell = sim.region.index(x, z)
+				c.act = Citizen.Act.STROLL
+				c.walk = sim.paths.walk(sim.paths.route(c.cell, sim.region.index(x + 12, z)), sim.tick)
+				c.until_tick = c.walk.arrive_tick
+				return
+
+
+func _find(sim: Simulation, want: String) -> int:
+	var minute := sim.calendar.minute_of_day(sim.tick)
+	if minute < 8 * 60 or minute > 16 * 60:
+		return -1
+	for id: int in sim.population.citizens:
+		var c: Citizen = sim.population.citizens[id]
+		if want == "chop" and c.walk == null and c.act == Citizen.Act.CHOP:
+			return c.cell
+		if want == "boat" and c.walk:
+			var cell := c.walk.cells[floori(c.walk.progress(sim.tick))]
+			if sim.paths.is_water(cell) and sim.paths.is_water(c.walk.cells[maxi(floori(c.walk.progress(sim.tick)) - 2, 0)]):
+				return cell
+	return -1
+
+
+func _look(game: Node, cell: int, yaw: float, distance: float) -> void:
+	var sim: Simulation = game.runner.simulation
+	var p := Walk.centre(cell, sim.region.size)
+	game.rig.target = Vector3(p.x, 0.0, p.y)
+	game.rig.yaw = deg_to_rad(yaw)
+	game.rig.distance = distance
+	game.rig.snap()
 
 
 ## Builds a small village near the camera target: finished buildings and two construction sites,

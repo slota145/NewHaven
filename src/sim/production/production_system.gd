@@ -20,6 +20,8 @@ const STATUS_TEXT := {
 }
 ## Statuses that need the player's attention (the view marks the building).
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS]
+## Ticks between searches for a tree when there was none.
+const SEARCH_EVERY := 30
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
@@ -109,6 +111,7 @@ func _finish(b: Building, def: BuildingDef) -> void:
 		_reserved.erase(cell)
 		b.target = -1
 		_sim.region.removed_trees[cell] = true
+		_sim.paths.update_cells(PackedInt32Array([cell]))
 		_sim.events.trees_removed.emit(PackedInt32Array([cell]))
 		_sim.scheduler.schedule(_sim.tick + _sim.balance.tree_regrow_days * GameCalendar.MINUTES_PER_DAY,
 			REGROW_EVENT, {"cell": cell})
@@ -119,6 +122,9 @@ func _has_target(b: Building, def: BuildingDef) -> bool:
 	if b.target >= 0 and _sim.region.has_tree(b.target):
 		return true
 	release(b)
+	# with no trees around, look again only now and then: the search is slow
+	if b.status == Status.NO_TREES and (_sim.tick + b.id) % SEARCH_EVERY != 0:
+		return false
 	var cell := nearest_tree(centre(b), def.work_radius)
 	if cell < 0:
 		return false
@@ -175,7 +181,12 @@ func _on_regrow(event: Dictionary) -> void:
 	@warning_ignore("integer_division")
 	if _sim.buildings.at(Vector2i(cell % map.size, cell / map.size)) != 0:
 		return  # something was built there meanwhile
+	if _sim.paths.levels.has(cell):  # a path leads there: look again tomorrow
+		_sim.scheduler.schedule(_sim.tick + GameCalendar.MINUTES_PER_DAY,
+			REGROW_EVENT, {"cell": cell})
+		return
 	if map.removed_trees.erase(cell):
+		_sim.paths.update_cells(PackedInt32Array([cell]))
 		_sim.events.trees_grown.emit(PackedInt32Array([cell]))
 
 

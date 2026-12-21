@@ -17,6 +17,13 @@ extends Resource
 ## Days until a cut tree grows back.
 @export var tree_regrow_days: int = 3
 
+@export_group("Walking")
+## Metres (cells) a person walks in a game minute on a meadow.
+@export var walk_speed: float = 0.6
+## How much one walk wears the ground and how much grows back each day (a path shows from about 40, a beaten one from 110).
+@export var wear_per_walk: int = 6
+@export var wear_regrow_per_day: int = 6
+
 @export_group("Population")
 ## Days from birth to adulthood (decision D5: about an hour of play at 1×, a day = 7 minutes).
 @export var childhood_days: int = 8

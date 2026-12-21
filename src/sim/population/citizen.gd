@@ -1,8 +1,10 @@
 class_name Citizen
 extends RefCounted
-## One person of the settlement (data only; the walking figure comes in M7).
+## One person of the settlement (data only; the figure is drawn by the view).
 
 enum Stage { CHILD, ADULT, ELDER }
+## What a person does (see RoutineSystem). HOME and WORK are indoors, the rest outside.
+enum Act { HOME, WORK, BREAK, CHOP, STROLL }
 
 var id: int
 var given_name: String
@@ -21,6 +23,18 @@ var household_id := 0
 var workplace_id := 0
 ## Look of the figure (clothes, hair), picked once.
 var appearance_seed := 0
+## The activity, until when, in which cell and building (0 = none). While `walk` is set the person is on the
+## way there.
+var act: Act = Act.HOME
+var until_tick := 0
+var cell := -1
+var building_id := 0
+var walk: Walk
+
+
+## Can be seen outside.
+func outside() -> bool:
+	return walk != null or act > Act.WORK
 
 
 func full_name() -> String:
@@ -34,7 +48,8 @@ func age_days(now: int) -> float:
 func to_dict() -> Dictionary:
 	return {"id": id, "n": given_name, "f": family_name, "m": maiden_name, "fem": female, "born": birth_tick,
 		"st": stage, "mo": mother_id, "fa": father_id, "pa": partner_id, "hh": household_id, "wp": workplace_id,
-		"look": appearance_seed}
+		"look": appearance_seed, "act": act, "until": until_tick, "cell": cell, "at": building_id,
+		"walk": walk.to_dict() if walk else {}}
 
 
 static func from_dict(d: Dictionary) -> Citizen:
@@ -52,4 +67,11 @@ static func from_dict(d: Dictionary) -> Citizen:
 	c.household_id = int(d.get("hh", 0))
 	c.workplace_id = int(d.get("wp", 0))
 	c.appearance_seed = int(d.get("look", 0))
+	c.act = int(d.get("act", 0)) as Act
+	c.until_tick = int(d.get("until", 0))
+	c.cell = int(d.get("cell", -1))
+	c.building_id = int(d.get("at", 0))
+	var on_way: Dictionary = d.get("walk", {})
+	if not on_way.is_empty():
+		c.walk = Walk.from_dict(on_way)
 	return c

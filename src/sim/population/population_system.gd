@@ -83,6 +83,7 @@ func on_building_removed(b: Building) -> void:
 		if w.household_id:
 			var h: Household = households[w.household_id]
 			h.dwelling_id = 0
+			_sim.routine.on_household_moved(h)
 			_sim.chronicle.add(&"to_camp", [h.family_name])
 			_sim.events.household_moved.emit(h.id)
 		dwellings.erase(id)
@@ -238,6 +239,7 @@ func _move(h: Household, w: Dwelling) -> void:
 		dwellings[h.dwelling_id].household_id = 0
 	h.dwelling_id = w.id
 	w.household_id = h.id
+	_sim.routine.on_household_moved(h)
 	_sim.events.household_moved.emit(h.id)
 
 

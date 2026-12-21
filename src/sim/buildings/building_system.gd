@@ -104,6 +104,9 @@ func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
 	var trees := _sim.region.remove_trees_in(b.rect())
 	if not trees.is_empty():
 		_sim.events.trees_removed.emit(trees)
+	_sim.paths.clear_wear(b.rect())
+	_sim.paths.update_rect(b.rect())
+	_sim.routine.on_building_placed(b)
 	_sim.events.building_placed.emit(b.id)
 	return b.id
 
@@ -131,6 +134,8 @@ func demolish(id: int) -> void:
 	_sim.stockpile.add_all(b.output)
 	_fill(b, 0)
 	buildings.erase(id)
+	_sim.paths.update_rect(b.rect())
+	_sim.routine.on_building_removed(b)
 	_sim.events.building_removed.emit(id)
 
 

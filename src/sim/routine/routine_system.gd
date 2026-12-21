@@ -1,0 +1,323 @@
+class_name RoutineSystem
+extends RefCounted
+## What everybody does during the day (M7). Workers set out so that they arrive when work starts, woodcutters
+## go to the tree being cut, the others work inside and step out for a breath now and then. Children play
+## around their home, people without work stroll. In the evening everyone goes home.
+## A person decides only when the last activity ends (Citizen.until_tick); a walk is planned as a whole.
+## The choices come from a hash of the person and the tick, so they do not disturb the simulation's rng.
+## Families without a house live in the camp: each has a tent spot around the campfire.
+## Production still counts hired people, not those present (that comes with real transport, M10).
+
+const LEISURE_START := 7 * 60
+const LEISURE_END := 19 * 60
+const PLAY_RADIUS := 9
+const STROLL_RADIUS := 22
+## How often someone working outside looks whether the place changed (the next tree).
+const OUTSIDE_WORK_TICKS := 10
+const CAMP_GAP := 4
+
+## Campfire cell (-1 = no camp) and the tent spot of each family living there.
+var campfire := -1
+var tents: Dictionary[int, int] = {}
+
+var _sim: Simulation
+
+
+func _init(sim: Simulation) -> void:
+	_sim = sim
+
+
+func step() -> void:
+	if _sim.calendar.minute_of_day(_sim.tick) == 0:
+		_sim.paths.on_midnight()
+	var citizens := _sim.population.citizens
+	for id: int in citizens:
+		var c: Citizen = citizens[id]
+		if c.until_tick > _sim.tick:
+			continue
+		if c.walk:
+			_arrive(c)
+		else:
+			_decide(c)
+
+
+## The person's job or home changed: decide again now (someone on the way finishes the walk first).
+func replan(c: Citizen) -> void:
+	if c.walk == null:
+		c.until_tick = 0
+
+
+func on_household_moved(h: Household) -> void:
+	if h.dwelling_id:
+		tents.erase(h.id)
+	for id: int in h.members():
+		replan(_sim.population.citizens[id])
+
+
+## Something was built: whoever has a way through it finds another one, tents move away.
+func on_building_placed(b: Building) -> void:
+	var rect := b.rect()
+	for id: int in _sim.population.citizens:
+		var c: Citizen = _sim.population.citizens[id]
+		if c.walk:
+			var at := floori(c.walk.progress(_sim.tick))
+			for i: int in range(at, c.walk.cells.size()):
+				if _inside(c.walk.cells[i], rect):
+					c.cell = _free_cell(c.walk.cells[at])
+					c.walk = null
+					c.until_tick = 0
+					break
+		elif _inside(c.cell, rect):
+			c.cell = _free_cell(c.cell)
+			c.until_tick = 0
+	if campfire >= 0 and _inside(campfire, rect):
+		campfire = -1
+		tents.clear()
+	for family: int in tents.keys():
+		if rect.grow(1).has_point(_pos(tents[family])):
+			tents.erase(family)
+
+
+func on_building_removed(b: Building) -> void:
+	for id: int in _sim.population.citizens:
+		var c: Citizen = _sim.population.citizens[id]
+		if c.walk == null and c.building_id == b.id:
+			replan(c)
+
+
+## The cell in front of a building's door.
+func door_cell(b: Building) -> int:
+	var d := b.door()
+	return _free_cell(_sim.region.index(clampi(d.x, 0, _sim.region.size - 1), clampi(d.y, 0, _sim.region.size - 1)))
+
+
+## Where the person goes home: the house door or the family's tent.
+func home_cell(c: Citizen) -> int:
+	var home := _sim.population.home_of(c)
+	return door_cell(home) if home else _tent(c.household_id)
+
+
+# --- decisions ------------------------------------------------------------------------------------------
+
+func _decide(c: Citizen) -> void:
+	if c.cell < 0:
+		c.cell = home_cell(c)
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	var work: Building = _sim.buildings.buildings.get(c.workplace_id)
+	if work:
+		_worker(c, work, minute)
+	elif minute >= LEISURE_START + _pick(c, 1, 60, true) and minute < LEISURE_END:
+		_leisure(c, minute)
+	else:
+		_home(c, _until_minute(minute, LEISURE_START + _pick(c, 1, 60, true)))
+
+
+func _worker(c: Citizen, work: Building, minute: int) -> void:
+	var b := _sim.balance
+	var door := door_cell(work)
+	# how long before work this person must leave home
+	var way := _sim.paths.route(home_cell(c), door)
+	var lead := _pick(c, 2, 8, true)
+	if not way.is_empty():
+		lead += _sim.paths.walk(way, 0).arrive_tick
+	var leave := maxi(b.work_start_minute - lead, 0)
+	var end := b.work_end_minute + _pick(c, 3, 12, true)
+	if minute < leave or minute >= end:
+		_home(c, _until_minute(minute, leave))
+		return
+	var left := end - minute
+	if work.target >= 0 and minute >= b.work_start_minute:
+		var cell := _beside(work.target, c.id)
+		if cell >= 0:
+			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
+			return
+	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute:
+		var spot := _spot(c, door, 3)
+		if spot >= 0:
+			_go(c, Citizen.Act.BREAK, spot, mini(10 + _pick(c, 4, 15), left), work.id)
+			return
+	_go(c, Citizen.Act.WORK, door, mini(60 + _pick(c, 5, 90), left), work.id)
+
+
+func _leisure(c: Citizen, minute: int) -> void:
+	var left := LEISURE_END - minute
+	var child := c.stage == Citizen.Stage.CHILD
+	# babies stay at home
+	if (child and c.age_days(_sim.tick) < 1.0) or _pick(c, 6, 4) == 0:
+		_home(c, mini(30 + _pick(c, 7, 60), left))
+		return
+	var spot := _spot(c, home_cell(c), PLAY_RADIUS if child else STROLL_RADIUS)
+	if spot < 0:
+		_home(c, mini(60, left))
+	else:
+		_go(c, Citizen.Act.STROLL, spot, mini(10 + _pick(c, 8, 30), left), 0)
+
+
+func _home(c: Citizen, ticks: int) -> void:
+	var home := _sim.population.home_of(c)
+	_go(c, Citizen.Act.HOME, home_cell(c), ticks, home.id if home else 0)
+
+
+## Starts the activity in the cell, walking there first when needed. Ticks: how long it lasts there.
+func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) -> void:
+	c.act = act
+	c.building_id = building_id
+	if c.cell != cell:
+		var way := _sim.paths.route(c.cell, cell)
+		if not way.is_empty():
+			c.walk = _sim.paths.walk(way, _sim.tick)
+			c.until_tick = c.walk.arrive_tick
+			return
+		c.cell = cell  # no way there (walled in): just be there
+	c.until_tick = _sim.tick + maxi(ticks, 1)
+
+
+func _arrive(c: Citizen) -> void:
+	_sim.paths.tread(c.walk.cells)
+	c.cell = c.walk.cells[-1]
+	c.walk = null
+	# back to the same choice: the activity now starts in place (or something changed on the way)
+	if c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK:
+		c.until_tick = _sim.tick + 10 + _pick(c, 8, 25)
+	elif c.act == Citizen.Act.WORK:
+		c.until_tick = _sim.tick + 30 + _pick(c, 5, 90)
+		var left := _sim.balance.work_end_minute - _sim.calendar.minute_of_day(_sim.tick)
+		if left > 0:
+			c.until_tick = mini(c.until_tick, _sim.tick + left)
+		var place: Building = _sim.buildings.buildings.get(c.building_id)
+		if place == null or c.workplace_id != place.id or place.target >= 0:
+			_decide(c)
+	else:
+		_decide(c)
+
+
+# --- places -----------------------------------------------------------------------------------------------
+
+## A free cell near the given one that can be reached on foot without crossing water (-1 = none found).
+func _spot(c: Citizen, around: int, radius: int) -> int:
+	var centre := _pos(around)
+	for i: int in 4:
+		var x := centre.x + _pick(c, 20 + i, radius * 2 + 1) - radius
+		var z := centre.y + _pick(c, 30 + i, radius * 2 + 1) - radius
+		if not _sim.paths.can_stand(x, z):
+			continue
+		var cell := _sim.region.index(x, z)
+		if cell == c.cell or _sim.region.has_tree(cell):
+			continue
+		var way := _sim.paths.route(c.cell, cell)
+		var dry := not way.is_empty()
+		for step_cell: int in way:
+			if _sim.paths.is_water(step_cell):
+				dry = false
+				break
+		if dry:
+			return cell
+	return -1
+
+
+## A free cell next to a tree; people with different ids take different sides.
+func _beside(tree: int, id: int) -> int:
+	var p := _pos(tree)
+	for i: int in 4:
+		var d := PathGrid.NEIGHBOURS[(id + i) % 4]
+		if _sim.paths.can_stand(p.x + d.x, p.y + d.y):
+			return _sim.region.index(p.x + d.x, p.y + d.y)
+	return -1
+
+
+## The family's tent spot, chosen when first needed: free ground around the campfire.
+func _tent(family: int) -> int:
+	if tents.has(family):
+		return tents[family]
+	var size := _sim.region.size
+	if campfire < 0:
+		@warning_ignore("integer_division")
+		campfire = _camp_spot(Vector2i(size / 2, size * 55 / 100), 1, false)
+		if campfire < 0:
+			campfire = _free_cell(_sim.region.index(size >> 1, size >> 1))
+	var spot := _camp_spot(_pos(campfire), CAMP_GAP, true)
+	tents[family] = spot if spot >= 0 else campfire
+	return tents[family]
+
+
+## The nearest free flat 3 × 3 place around the centre, looking every `gap` cells.
+func _camp_spot(centre: Vector2i, gap: int, for_tent: bool) -> int:
+	var size := _sim.region.size
+	@warning_ignore("integer_division")
+	for r: int in range(1 if for_tent else 0, size / 2 / gap):
+		for dz: int in range(-r, r + 1):
+			for dx: int in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var p := centre + Vector2i(dx, dz) * gap
+				if not for_tent and not _clearing(p):
+					continue
+				if _free_place(Rect2i(p - Vector2i.ONE, Vector2i(3, 3))) \
+						and _sim.region.index(p.x, p.y) not in tents.values():
+					return _sim.region.index(p.x, p.y)
+	return -1
+
+
+## Open ground for a whole camp: dry, no buildings and hardly any trees around.
+func _clearing(p: Vector2i) -> bool:
+	var trees := 0
+	for z: int in range(p.y - 6, p.y + 7):
+		for x: int in range(p.x - 6, p.x + 7):
+			if not _sim.paths.can_stand(x, z):
+				return false
+			if _sim.region.has_tree(_sim.region.index(x, z)):
+				trees += 1
+				if trees > 4:
+					return false
+	return true
+
+
+func _free_place(rect: Rect2i) -> bool:
+	for z: int in range(rect.position.y, rect.end.y):
+		for x: int in range(rect.position.x, rect.end.x):
+			if not _sim.paths.can_stand(x, z) or _sim.region.has_tree(_sim.region.index(x, z)):
+				return false
+	var heights := _sim.region.height_range(rect)
+	return heights.y - heights.x <= 2
+
+
+func _free_cell(cell: int) -> int:
+	var p := _pos(cell)
+	var free := _sim.paths.nearest_free(p.x, p.y)
+	return free if free >= 0 else cell
+
+
+func _inside(cell: int, rect: Rect2i) -> bool:
+	return cell >= 0 and rect.has_point(_pos(cell))
+
+
+@warning_ignore("integer_division")
+func _pos(cell: int) -> Vector2i:
+	return Vector2i(cell % _sim.region.size, cell / _sim.region.size)
+
+
+## Ticks from this minute of the day to the next time it is `target`.
+static func _until_minute(minute: int, target: int) -> int:
+	return target - minute if target > minute else target - minute + GameCalendar.MINUTES_PER_DAY
+
+
+## A number 0..count-1 for this person now (per_person: always the same one).
+func _pick(c: Citizen, salt: int, count: int, per_person := false) -> int:
+	return (hash(Vector3i(c.id, 0 if per_person else _sim.tick, salt)) & 0x7fffffff) % count
+
+
+# --- save ---------------------------------------------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	var list: Array = []
+	for family: int in tents:
+		list.append_array([family, tents[family]])
+	return {"fire": campfire, "tents": list}
+
+
+func from_dict(d: Dictionary) -> void:
+	campfire = int(d.get("fire", -1))
+	tents.clear()
+	var list: Array = d.get("tents", [])
+	for i: int in range(0, list.size() - 1, 2):
+		tents[int(list[i])] = int(list[i + 1])

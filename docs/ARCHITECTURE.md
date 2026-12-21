@@ -484,7 +484,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M5 ✅ | Populacja w danych: mieszkańcy **z imionami i więziami rodzinnymi** (D21), gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
 | M5b ✅ | Ekran „Nowa gra”: zestawy (Spokojna / Normalna / Piaskownica) i ręczne ustawienia z `GameSetup` (osadnicy, towary, rozmiar regionu, ziarno, tempo) | każde ustawienie trafia do symulacji; ten sam zestaw + ziarno = ta sama gra |
 | M6 ✅ | Workforce: przydział mieszkańców do pracy, produkcja zależna od obsady | brak ludzi = brak produkcji |
-| M7 | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych; **ślady ruchu → wydeptane ścieżki** (D21) | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
+| M7 ✅ | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych; **ślady ruchu → wydeptane ścieżki** (D21) | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
 | M8 | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
 | M9 | Zapis/odczyt | zapis → odczyt → identyczny stan |
 | M10 | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
@@ -537,5 +537,12 @@ Notatki z realizacji:
   najbliżej. Gracz ustawia liczbę miejsc i pierwszeństwo (`SetWorkersCommand`), wstrzymany budynek oddaje ludzi.
   Przeliczanie tylko po zmianie (500 dorosłych, 90 budynków: ok. 17 ms, pierwsza obsada ok. 80 ms na desktopie).
   `Simulation.apply_commands()` wykonuje polecenia także podczas pauzy. Budowa na razie nie wymaga robotników.
+- **M7:** `RoutineSystem` planuje dzień (praca, przerwa, ścinka przy drzewie, zabawa, spacer, dom), `PathGrid` liczy
+  trasy (`AStarGrid2D`) i pamięta ślady: przejście +6, odrost −6 na dobę, od 40 ścieżka, od 110 wydeptana (szybsza, więc
+  przyciąga kolejnych). Poziomy ścieżek zmieniają się o północy, żeby wczytana gra wybierała te same trasy.
+  `Walk` zna tylko komórki i czasy; `CitizensView` wylicza pozycje i rysuje ludzi w MultiMeshach (chód w shaderze).
+  Wodę do czasu mostów pokonuje się łódką (duży koszt trasy). Rodziny bez domu mają namioty wokół ogniska.
+  Produkcja liczy zatrudnionych, nie obecnych na miejscu (do rozważenia przy M10). 300 osób i 54 budynki: ok. 1–2 ms
+  na tick na desktopie, pojedyncze skoki do ok. 11 ms; na telefonie niesprawdzone.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.

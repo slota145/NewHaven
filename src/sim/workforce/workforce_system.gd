@@ -71,6 +71,7 @@ func workers_of(building_id: int) -> Array[Citizen]:
 func on_building_removed(b: Building) -> void:
 	for c: Citizen in workers_of(b.id):
 		c.workplace_id = 0
+		_sim.routine.replan(c)
 	b.workers = 0
 	mark_changed()
 
@@ -90,6 +91,9 @@ func _assign() -> void:
 		else:
 			c.workplace_id = 0
 			free.append(c)
+	var before: Dictionary[int, int] = {}
+	for id: int in _sim.population.citizens:
+		before[id] = _sim.population.citizens[id].workplace_id
 	var target := _targets(hands())
 	# buildings with too many people let go those who live farthest
 	for id: int in all:
@@ -107,6 +111,10 @@ func _assign() -> void:
 			hired.workplace_id = id
 			team.append(hired)
 		all[id].workers = team.size()
+	for id: int in before:
+		var c: Citizen = _sim.population.citizens[id]
+		if c.workplace_id != before[id]:
+			_sim.routine.replan(c)
 	_sim.events.workforce_changed.emit()
 
 
