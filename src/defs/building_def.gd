@@ -27,8 +27,11 @@ extends Resource
 @export var dwellings: PackedInt32Array = []
 
 @export_group("Production")
-## Workers at full staff (0 = the building does not produce). Until M6 every building is fully staffed.
+## Work places (0 = the building does not produce).
 @export var workers: int = 0
+## What its workers are called.
+@export var job_male: String = "robotnik"
+@export var job_female: String = "robotnica"
 ## One production cycle: takes recipe_inputs from the building's input buffer, works recipe_time minutes
 ## at full staff (fewer workers = slower; only in working hours) and puts recipe_outputs to its output buffer.
 @export var recipe_inputs: Dictionary[StringName, int] = {}

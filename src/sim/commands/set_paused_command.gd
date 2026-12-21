@@ -17,3 +17,4 @@ func apply(sim: Simulation) -> void:
 		sim.events.command_failed.emit("Nie ma takiego budynku")
 		return
 	b.paused = paused
+	sim.workforce.mark_changed()

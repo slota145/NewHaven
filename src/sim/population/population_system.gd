@@ -125,6 +125,14 @@ func free_dwellings() -> Array[Dwelling]:
 	return out
 
 
+## The building a person lives in (null = the camp).
+func home_of(c: Citizen) -> Building:
+	var h: Household = households.get(c.household_id)
+	if h == null or h.dwelling_id == 0:
+		return null
+	return _sim.buildings.buildings.get(dwellings[h.dwelling_id].building_id)
+
+
 ## Places in all dwellings and how many are taken.
 func places() -> Vector2i:
 	var total := 0
@@ -217,6 +225,7 @@ func _on_grow(event: Dictionary) -> void:
 		_sim.scheduler.schedule(c.birth_tick + (_sim.balance.childhood_days + _sim.balance.adulthood_days)
 			* GameCalendar.MINUTES_PER_DAY, GROW_EVENT, {"id": c.id})
 		_sim.chronicle.add(&"grew_up_f" if c.female else &"grew_up_m", [c.full_name()])
+		_sim.workforce.mark_changed()
 		_sim.events.citizen_grew_up.emit(c.id)
 	elif c.stage == Citizen.Stage.ADULT:
 		c.stage = Citizen.Stage.ELDER

@@ -15,6 +15,8 @@ build_cost = Dictionary[StringName, int]({
 build_time = 180
 dwellings = PackedInt32Array()
 workers = 2
+job_male = "drwal"
+job_female = "drwalka"
 recipe_outputs = Dictionary[StringName, int]({
 &"wood": 1
 })

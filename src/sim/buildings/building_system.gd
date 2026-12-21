@@ -124,6 +124,7 @@ func demolish(id: int) -> void:
 	if not b.done:
 		_sim.scheduler.cancel(b.finish_event)
 	_sim.production.release(b)
+	_sim.workforce.on_building_removed(b)
 	_sim.population.on_building_removed(b)
 	# goods waiting in the building go back to the stock
 	_sim.stockpile.add_all(b.input)
@@ -147,7 +148,8 @@ func _on_finished(event: Dictionary) -> void:
 	b.done = true
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	if def:
-		b.workers = def.workers  # until M6 (workforce) every building is fully staffed
+		b.wanted_workers = def.workers
+		_sim.workforce.mark_changed()
 		_sim.population.on_building_completed(b, def)
 		_sim.chronicle.add(&"built", [def.display_name])
 	_sim.events.building_completed.emit(b.id)

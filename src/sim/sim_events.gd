@@ -19,6 +19,8 @@ signal terrain_changed(rect: Rect2i)
 signal citizen_born(id: int)
 signal citizen_grew_up(id: int)
 signal couple_formed(household_id: int)
+## People were hired, let go or moved between buildings.
+signal workforce_changed
 ## A family moved into a dwelling or back to the camp.
 signal household_moved(household_id: int)
 ## A new line in the settlement's chronicle ({t, k, p}).

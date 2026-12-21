@@ -63,7 +63,8 @@ func _sawmill() -> void:
 	var sim := _sim()
 	var def: BuildingDef = sim.building_defs[&"sawmill"]
 	var b := _build(sim, &"sawmill")
-	check(b.workers == def.workers, "a finished building is fully staffed (until M6)")
+	sim.step()
+	check(b.workers == def.workers, "with enough people a finished building is fully staffed")
 	_until_minute(sim, sim.balance.work_start_minute)
 	var wood := sim.stockpile.amount(&"wood")
 	var planks := sim.stockpile.amount(&"planks")
@@ -81,7 +82,7 @@ func _sawmill() -> void:
 	check(sim.stockpile.amount(&"planks") == planks + 2, "a cycle makes 2 planks")
 
 	# fewer workers = slower
-	b.workers = 1
+	sim.submit(SetWorkersCommand.new(b.id, 1, b.priority))
 	var t0 := sim.tick
 	var p0 := sim.stockpile.amount(&"planks")
 	while sim.stockpile.amount(&"planks") == p0:
@@ -89,7 +90,7 @@ func _sawmill() -> void:
 	var slow := sim.tick - t0
 	check(slow >= def.recipe_time * 2 or sim.calendar.minute_of_day(sim.tick) < sim.balance.work_start_minute + 10,
 		"one worker of three works three times slower (%d)" % slow)
-	b.workers = def.workers
+	sim.submit(SetWorkersCommand.new(b.id, def.workers, b.priority))
 
 	# no work at night
 	_until_minute(sim, sim.balance.work_end_minute)

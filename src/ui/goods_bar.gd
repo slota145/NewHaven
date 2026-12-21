@@ -17,6 +17,7 @@ func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	sim.stockpile.changed.connect(_refresh)
 	for s: Signal in [sim.events.citizen_born, sim.events.household_moved, sim.events.citizen_grew_up]:
 		s.connect(func(_id: int) -> void: _refresh_people())
+	sim.events.workforce_changed.connect(_refresh_people)
 	_refresh()
 	_refresh_people()
 
@@ -39,7 +40,7 @@ func _ready() -> void:
 func _refresh_people() -> void:
 	var pop := _sim.population
 	var camp := pop.homeless().size()
-	_people.text = "Ludność %d" % pop.count() + (" · w obozie: %d rodz." % camp if camp else "")
+	_people.text = "Ludność %d · wolne ręce %d" % [pop.count(), _sim.workforce.unemployed()] + (" · w obozie: %d rodz." % camp if camp else "")
 
 
 func _refresh() -> void:

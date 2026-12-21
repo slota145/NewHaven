@@ -41,6 +41,11 @@ func _init(p_name: String, p_min: int, p_max: int, p_step: int = 1, p_formatter:
 	_show()
 
 
+## Room for the value (narrow panels need less).
+func set_value_width(width: float) -> void:
+	_value_label.custom_minimum_size.x = width
+
+
 ## Sets the value without telling anyone (choosing a preset).
 func set_value(v: int) -> void:
 	value = clampi(v, min_value, max_value)

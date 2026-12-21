@@ -20,6 +20,7 @@ var buildings: BuildingSystem
 var production: ProductionSystem
 var logistics: InstantLogistics
 var population: PopulationSystem
+var workforce: WorkforceSystem
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -49,6 +50,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	rng.seed = hash(world_seed)
 	chronicle = Chronicle.new(self)
 	population = PopulationSystem.new(self, p_names)
+	workforce = WorkforceSystem.new(self)
 	stockpile.add_all(setup.starting_goods)
 	population.add_settlers(setup.starting_families, setup.starting_children)
 
@@ -63,13 +65,22 @@ func on_event(type: StringName, handler: Callable) -> void:
 	_handlers[type] = handler
 
 
-## One tick of the game.
-func step() -> void:
-	# 1. player commands
+## Carries out the waiting commands without moving time. Also called while the game is paused, so the
+## player sees at once what they ordered.
+func apply_commands() -> void:
+	if _commands.is_empty():
+		return
 	var commands := _commands
 	_commands = []
 	for command: SimCommand in commands:
 		command.apply(self)
+	workforce.update()
+
+
+## One tick of the game.
+func step() -> void:
+	# 1. player commands
+	apply_commands()
 	# 2. time and planned events (construction finishing, ...)
 	tick += 1
 	for event: Dictionary in scheduler.pop_due(tick):
@@ -78,7 +89,8 @@ func step() -> void:
 			handler.call(event)
 		else:
 			push_warning("Simulation: no handler for event %s" % event["type"])
-	# 3. production (later before it: workforce; after it: logistics, needs, population, settlements)
+	# 3. who works where, production, logistics, population (later: needs, settlements)
+	workforce.update()
 	production.step()
 	logistics.step()
 	population.step()
@@ -147,6 +159,7 @@ func from_dict(d: Dictionary) -> void:
 	buildings.from_dict(d.get("buildings", {}))
 	production.after_load()
 	population.from_dict(d.get("population", {}))
+	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if d.has("rng"):
 		rng.state = String(d["rng"]).to_int()

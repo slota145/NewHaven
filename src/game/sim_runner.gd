@@ -25,7 +25,9 @@ func _process(delta: float) -> void:
 	var ticks := clock.advance(delta)
 	for i: int in ticks:
 		simulation.step()
-	if ticks > 0:
+	if ticks == 0:
+		simulation.apply_commands()  # paused (or between ticks): orders still show at once
+	else:
 		ticked.emit()
 	_rate_ticks += ticks
 	_rate_time += delta

@@ -15,10 +15,12 @@ func _initialize() -> void:
 	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(5, 5), {&"wood": 6}, 180,
 		"Drwal ścina drzewa w okolicy i przynosi drewno. Ścięte drzewa odrastają po kilku dniach.",
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,
-		{"workers": 2, "outputs": {&"wood": 1}, "time": 120, "harvest": &"tree", "radius": 18})
+		{"workers": 2, "outputs": {&"wood": 1}, "time": 120, "harvest": &"tree", "radius": 18,
+		"jobs": ["drwal", "drwalka"]})
 	_building(&"sawmill", "Tartak", &"production", Vector2i(8, 10), {&"wood": 12, &"planks": 4}, 420,
 		"Przerabia drewno na deski: z jednej kłody dwie deski.", Color(0.75, 0.56, 0.38), Color(0.66, 0.46, 0.12), 3.6, false,
-		{"workers": 3, "inputs": {&"wood": 1}, "outputs": {&"planks": 2}, "time": 90})
+		{"workers": 3, "inputs": {&"wood": 1}, "outputs": {&"planks": 2}, "time": 90,
+		"jobs": ["tracz", "traczka"]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(7, 9), {&"wood": 10, &"planks": 8}, 360,
 		"Przechowuje towary osady.", Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false)
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
@@ -50,6 +52,8 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.dwellings = PackedInt32Array(dwellings)
 	if not production.is_empty():
 		def.workers = production["workers"]
+		def.job_male = production["jobs"][0]
+		def.job_female = production["jobs"][1]
 		var inputs: Dictionary[StringName, int] = {}
 		inputs.assign(production.get("inputs", {}))
 		def.recipe_inputs = inputs

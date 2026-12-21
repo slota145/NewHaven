@@ -1,0 +1,151 @@
+class_name WorkforceSystem
+extends RefCounted
+## Who works where (M6). Every grown-up can work, elders and people from the camp too.
+## Buildings are staffed by themselves: first those with a higher priority; among equals the least staffed
+## one gets the next worker, so with few hands every workshop gets someone. The player sets how many places
+## a building offers and its priority. A paused building sends its people elsewhere.
+## People keep their jobs unless their place is needed elsewhere; a free place goes to whoever lives nearest.
+## Recounted only when something changed, never every tick.
+
+enum Priority { LOW, NORMAL, HIGH }
+
+var _sim: Simulation
+var _dirty := true
+
+
+func _init(sim: Simulation) -> void:
+	_sim = sim
+
+
+## Something that matters for work changed (a building, a setting, someone grew up).
+func mark_changed() -> void:
+	_dirty = true
+
+
+func update() -> void:
+	if _dirty:
+		_dirty = false
+		_assign()
+
+
+## Everyone who can work.
+func hands() -> int:
+	return _sim.population.count() - _sim.population.count(Citizen.Stage.CHILD)
+
+
+func unemployed() -> int:
+	var n := 0
+	for id: int in _sim.population.citizens:
+		var c: Citizen = _sim.population.citizens[id]
+		if c.stage != Citizen.Stage.CHILD and c.workplace_id == 0:
+			n += 1
+	return n
+
+
+## Work places nobody could be found for.
+func vacancies() -> int:
+	var n := 0
+	for id: int in _sim.buildings.buildings:
+		var b: Building = _sim.buildings.buildings[id]
+		n += maxi(places(b) - b.workers, 0)
+	return n
+
+
+## Places a building offers now.
+func places(b: Building) -> int:
+	var def: BuildingDef = _sim.building_defs.get(b.def_id)
+	if not b.done or b.paused or def == null or not def.produces():
+		return 0
+	return clampi(b.wanted_workers, 0, def.workers)
+
+
+func workers_of(building_id: int) -> Array[Citizen]:
+	var out: Array[Citizen] = []
+	for id: int in _sim.population.citizens:
+		if _sim.population.citizens[id].workplace_id == building_id:
+			out.append(_sim.population.citizens[id])
+	return out
+
+
+## The building is gone: its people are free at once.
+func on_building_removed(b: Building) -> void:
+	for c: Citizen in workers_of(b.id):
+		c.workplace_id = 0
+	b.workers = 0
+	mark_changed()
+
+
+func _assign() -> void:
+	var all := _sim.buildings.buildings
+	var staff: Dictionary[int, Array] = {}
+	var free: Array[Citizen] = []
+	for id: int in all:
+		staff[id] = []
+	for id: int in _sim.population.citizens:
+		var c: Citizen = _sim.population.citizens[id]
+		if c.stage == Citizen.Stage.CHILD:
+			continue
+		if c.workplace_id and staff.has(c.workplace_id):
+			staff[c.workplace_id].append(c)
+		else:
+			c.workplace_id = 0
+			free.append(c)
+	var target := _targets(hands())
+	# buildings with too many people let go those who live farthest
+	for id: int in all:
+		var team: Array = staff[id]
+		while team.size() > target.get(id, 0):
+			var leaving := _by_distance(team, all[id], true)
+			team.erase(leaving)
+			leaving.workplace_id = 0
+			free.append(leaving)
+	for id: int in all:
+		var team: Array = staff[id]
+		while team.size() < target.get(id, 0):
+			var hired := _by_distance(free, all[id], false)
+			free.erase(hired)
+			hired.workplace_id = id
+			team.append(hired)
+		all[id].workers = team.size()
+	_sim.events.workforce_changed.emit()
+
+
+## How many workers each building gets out of the given number of hands.
+func _targets(available: int) -> Dictionary[int, int]:
+	var target: Dictionary[int, int] = {}
+	for priority: int in [Priority.HIGH, Priority.NORMAL, Priority.LOW]:
+		var tier: Array[Building] = []
+		for id: int in _sim.buildings.buildings:
+			var b: Building = _sim.buildings.buildings[id]
+			if b.priority == priority and places(b) > 0:
+				tier.append(b)
+				target[id] = 0
+		while available > 0:
+			var next: Building = null
+			var least := 1.0
+			for b: Building in tier:
+				var filled := float(target[b.id]) / places(b)
+				if filled < least:
+					least = filled
+					next = b
+			if next == null:
+				break
+			target[next.id] += 1
+			available -= 1
+	return target
+
+
+## Who of the list lives nearest to (or farthest from) the building; the camp counts as farthest.
+func _by_distance(people: Array, b: Building, farthest: bool) -> Citizen:
+	var best: Citizen = null
+	var best_d := 0.0
+	var site := ProductionSystem.centre(b)
+	for c: Citizen in people:
+		var home := _sim.population.home_of(c)
+		var d := ProductionSystem.centre(home).distance_squared_to(site) if home else 1.0e12
+		# equal distance: the older id keeps or gets the job
+		if best == null or (d > best_d if farthest else d < best_d) \
+				or (is_equal_approx(d, best_d) and (c.id > best.id) == farthest):
+			best = c
+			best_d = d
+	return best

@@ -250,6 +250,9 @@ func _refresh() -> void:
 	if def.harvest == &"tree":
 		var trees := sim.production.trees_in_radius(centre, def.work_radius)
 		hint = "drzewa w zasięgu: %d" % trees
+	if def.produces():
+		hint += "%smiejsca pracy: %d (wolne ręce: %d)" % [" · " if hint != "" else "", def.workers,
+			sim.workforce.unemployed()]
 	_grid.visible = true
 	changed.emit()
 

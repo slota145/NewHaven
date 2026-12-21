@@ -1,7 +1,9 @@
 class_name BuildingPanel
 extends PanelContainer
 ## Info about the chosen building: name, construction progress or production (recipe, state, progress,
-## workers, goods held), "Wstrzymaj / Wznów" and "Rozbierz".
+## workers, goods held), work places and priority, "Wstrzymaj / Wznów" and "Rozbierz".
+
+const PRIORITIES: Array[String] = ["niskie", "zwykłe", "wysokie"]
 
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
@@ -10,6 +12,8 @@ var _title: Label
 var _state: Label
 var _bar: ProgressBar
 var _pause: Button
+var _places: Stepper
+var _priority: Stepper
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -39,6 +43,13 @@ func _ready() -> void:
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
 	stack.add_child(_bar)
+	_places = Stepper.new("Miejsca pracy", 0, 1)
+	_priority = Stepper.new("Pierwszeństwo", 0, PRIORITIES.size() - 1, 1, func(v: int) -> String: return PRIORITIES[v])
+	for s: Stepper in [_places, _priority]:
+		s.set_value_width(76)
+		s.changed.connect(func(_v: int) -> void:
+			_sim.submit(SetWorkersCommand.new(_id, _places.value, _priority.value)))
+		stack.add_child(s)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	stack.add_child(row)
@@ -80,6 +91,8 @@ func _refresh() -> void:
 	_title.text = def.display_name if def else String(b.def_id)
 	var producer := def != null and def.produces()
 	_pause.visible = b.done and producer
+	_places.visible = b.done and producer
+	_priority.visible = b.done and producer
 	if not b.done:
 		var left := b.finish_tick - _sim.tick
 		@warning_ignore("integer_division")
@@ -109,7 +122,13 @@ func _refresh() -> void:
 	lines.append("%s  (%d h %02d min pracy)" % [recipe, def.recipe_time / 60, def.recipe_time % 60])
 	var status := b.status as ProductionSystem.Status
 	lines.append("Stan: %s" % ProductionSystem.STATUS_TEXT.get(status, ""))
-	lines.append("Pracownicy: %d / %d" % [b.workers, def.workers])
+	var team: PackedStringArray = []
+	for c: Citizen in _sim.workforce.workers_of(b.id):
+		team.append(c.given_name)
+	lines.append("Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
+	_places.max_value = def.workers
+	_places.set_value(b.wanted_workers)
+	_priority.set_value(b.priority)
 	if def.harvest == &"tree":
 		lines.append("Drzewa w zasięgu %d m: %d" % [def.work_radius,
 			_sim.production.trees_in_radius(ProductionSystem.centre(b), def.work_radius)])

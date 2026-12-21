@@ -73,9 +73,11 @@ func _refresh() -> void:
 	var pop := _sim.population
 	var places := pop.places()
 	_title.text = _sim.setup.settlement_name
-	_summary.text = ("Mieszkańcy: %d  (dorośli %d, dzieci %d, starsi %d)\nRodziny: %d, w obozie: %d\n"
+	_summary.text = ("Mieszkańcy: %d  (dorośli %d, dzieci %d, starsi %d)\nPracują: %d · wolne ręce: %d · nieobsadzone miejsca pracy: %d\n"
+		+ "Rodziny: %d, w obozie: %d\n"
 		+ "Mieszkania wolne: %d z %d · miejsca zajęte: %d z %d") % [
 		pop.count(), pop.count(Citizen.Stage.ADULT), pop.count(Citizen.Stage.CHILD), pop.count(Citizen.Stage.ELDER),
+		_sim.workforce.hands() - _sim.workforce.unemployed(), _sim.workforce.unemployed(), _sim.workforce.vacancies(),
 		pop.households.size(), pop.homeless().size(), pop.free_dwellings().size(), pop.dwellings.size(),
 		places.x, places.y]
 	for child: Node in _families.get_children():
@@ -118,12 +120,18 @@ static func _person(sim: Simulation, c: Citizen, as_child: bool) -> String:
 	var who := c.given_name
 	if c.maiden_name != "" and not as_child:
 		who += " z d. " + c.maiden_name
-	match c.stage:
-		Citizen.Stage.CHILD:
-			var left := sim.balance.childhood_days - c.age_days(sim.tick)
-			return "%s (%s, dorośnie za %d dni)" % [who, "dziewczynka" if c.female else "chłopiec", ceili(left)]
-		Citizen.Stage.ELDER:
-			return "%s (%s)" % [who, "starsza" if c.female else "starszy"]
-	if as_child:
-		return "%s (%s)" % [who, "dorosła" if c.female else "dorosły"]
-	return who
+	if c.stage == Citizen.Stage.CHILD:
+		var left := sim.balance.childhood_days - c.age_days(sim.tick)
+		return "%s (%s, dorośnie za %d dni)" % [who, "dziewczynka" if c.female else "chłopiec", ceili(left)]
+	var about: PackedStringArray = []
+	if c.stage == Citizen.Stage.ELDER:
+		about.append("starsza" if c.female else "starszy")
+	elif as_child:
+		about.append("dorosła" if c.female else "dorosły")
+	var work: Building = sim.buildings.buildings.get(c.workplace_id)
+	if work:
+		var def: BuildingDef = sim.building_defs[work.def_id]
+		about.append(def.job_female if c.female else def.job_male)
+	else:
+		about.append("bez pracy")
+	return "%s (%s)" % [who, ", ".join(about)]

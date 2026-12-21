@@ -2,11 +2,11 @@ class_name ProductionSystem
 extends RefCounted
 ## Recipes (docs/ARCHITECTURE.md, section 3): a building takes its recipe inputs from its input buffer, works
 ## for the recipe time and puts the outputs into its output buffer. Work goes only in working hours and is
-## counted in worker-minutes, so fewer workers work slower (until M6 every building is fully staffed).
+## counted in worker-minutes, so fewer workers work slower (who works where: WorkforceSystem).
 ## Harvesting buildings take from the land: a woodcutter cuts the nearest free tree within its radius; cut
 ## trees grow back after some days. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -15,7 +15,8 @@ const STATUS_TEXT := {
 	Status.OUTPUT_FULL: "Pełny — czeka na odbiór",
 	Status.PAUSED: "Wstrzymany",
 	Status.OFF_HOURS: "Po godzinach pracy",
-	Status.NO_WORKERS: "Brak pracowników",
+	Status.NO_WORKERS: "Brak rąk do pracy",
+	Status.CLOSED: "Zamknięty (0 miejsc pracy)",
 }
 ## Statuses that need the player's attention (the view marks the building).
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS]
@@ -64,6 +65,8 @@ static func buffer_limit(def: BuildingDef, recipe: Dictionary[StringName, int], 
 func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if b.paused:
 		return Status.PAUSED
+	if b.wanted_workers <= 0:
+		return Status.CLOSED
 	if b.workers <= 0:
 		return Status.NO_WORKERS
 	if not b.cycle_active:

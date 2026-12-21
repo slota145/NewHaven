@@ -20,8 +20,11 @@ var finish_tick: int
 var finish_event: int
 
 # production (see ProductionSystem)
-## Workers at work (until M6 = the def's full staff).
+## Workers employed now (set by WorkforceSystem).
 var workers := 0
+## Places the player wants filled (at most the def's workers) and WorkforceSystem.Priority.
+var wanted_workers := 0
+var priority := 1
 ## Stopped by the player.
 var paused := false
 ## Goods waiting to be used / to be taken away.
@@ -50,7 +53,8 @@ func progress(now: int) -> float:
 func to_dict() -> Dictionary:
 	return {"id": id, "def": def_id, "x": origin.x, "z": origin.y, "rot": rotation, "w": size.x, "d": size.y,
 		"base": base_height, "low": ground_low, "done": done, "start": started_tick, "finish": finish_tick,
-		"event": finish_event, "workers": workers, "paused": paused, "input": input, "output": output,
+		"event": finish_event, "workers": workers, "wanted": wanted_workers, "prio": priority,
+		"paused": paused, "input": input, "output": output,
 		"cycle": cycle_active, "work": work, "target": target, "status": status}
 
 
@@ -68,6 +72,8 @@ static func from_dict(d: Dictionary) -> Building:
 	b.finish_tick = int(d["finish"])
 	b.finish_event = int(d["event"])
 	b.workers = int(d.get("workers", 0))
+	b.wanted_workers = int(d.get("wanted", b.workers))
+	b.priority = int(d.get("prio", 1))
 	b.paused = bool(d.get("paused", false))
 	for good: Variant in (d.get("input", {}) as Dictionary):
 		b.input[StringName(good)] = int(d["input"][good])
