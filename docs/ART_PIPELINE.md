@@ -1,7 +1,7 @@
 # NewHaven — proces tworzenia grafiki
 
 > Koncepty i referencje generujemy w **Gemini (Nano Banana 3)**, modele voxelowe budujemy na ich podstawie.
-> Wizja: [VISION.md](VISION.md) · Architektura: [ARCHITECTURE.md](ARCHITECTURE.md)
+> Wizja: [VISION.md](VISION.md) · Architektura: [ARCHITECTURE.md](ARCHITECTURE.md) · Styl i paleta: [STYLE_GUIDE.md](STYLE_GUIDE.md)
 
 ## 1. Przepływ pracy
 
@@ -81,6 +81,7 @@ assets/concepts/
 └── nature/
 ```
 
+Folder `assets/concepts/` ma plik `.gdignore`, więc Godot go nie importuje i koncepty nie trafiają do gry.
 Obok każdego obrazu plik `.md` z użytym promptem — żeby dało się wrócić i wygenerować wariant w tym samym stylu.
 
 ## 6. Opcjonalnie

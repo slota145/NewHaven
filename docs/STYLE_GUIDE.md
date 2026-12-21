@@ -1,0 +1,55 @@
+# NewHaven — przewodnik po stylu
+
+> Na podstawie pierwszych konceptów z Gemini (`assets/concepts/style/`, 2026-12-21).
+> Proces tworzenia grafiki: [ART_PIPELINE.md](ART_PIPELINE.md).
+
+## Obrazy-kotwice
+
+| Plik | Do czego służy |
+|---|---|
+| `village_summer_v01.jpg` | **główna kotwica stylu** — dołączaj do każdego nowego promptu |
+| `village_spring_v01.jpg`, `village_autumn_v01.jpg`, `village_winter_v01.jpg` | ta sama wioska w czterech porach roku — wzór dla shadera pór roku |
+| `port_day_v01.jpg`, `port_night_v01.jpg` | duże miasto portowe, dzień i noc — wzór oświetlenia nocnego |
+| `ship_arrival_v01.jpg` | statek wpływający do portu, woda, nastrój zachodu słońca |
+| `ship_sheet_v01.jpg` | arkusz referencyjny trójmasztowca (rzuty, żagle rozwinięte/zwinięte, części osobno) |
+| `palette_v01.png` | paleta poniżej |
+
+## Co w konceptach działa i zostaje
+
+- **Budynki:** dom szachulcowy (jasny tynk + ciemnobrązowe belki), kamienna podmurówka, dachy czerwone i ochrowe, kamienne kominy z dymem z voxeli, okiennice, małe ganki, beczki i skrzynie przy domach.
+- **Drzewa** jako „kule" z wyraźnych bloków voxeli, z kilkoma odcieniami w koronie; świerki stożkowe. Wiosną różowe kwitnące drzewa, jesienią pomarańcz/żółć/czerwień.
+- **Detale życia:** płoty, grządki z dyniami i kapustą, pola zboża, owce i krowy, wóz z koniem, dzieci przy drodze, kobieta z koszem. To dokładnie ten poziom „żywego świata", o który chodzi w wizji.
+- **Drogi** to udeptana ziemia z miękkim brzegiem do trawy; w mieście bruk.
+- **Światło:** ciepłe, złote, miękkie cienie, lekki efekt miniatury (tilt-shift). Kamera wysoko, widok 3/4.
+- **Noc:** ciepłe światło w oknach, pochodnie i latarnie, snop latarni morskiej, odbicia na wodzie, chłodne granatowe niebo. W grze: kolory „świecące" w palecie + emisja włączana nocą.
+- **Woda:** turkus na płyciźnie, głęboki niebieski dalej, biała piana przy brzegu, pomostach i dziobie statku. Kolor wody zależny od głębokości — potwierdza plan z ARCHITECTURE.md (8a).
+- **Statek:** ciepły drewniany kadłub, granatowy pas ze złotymi zdobieniami, kremowe żagle, latarnie na rufie. Arkusz już rozdziela kadłub, maszty, żagle i flagi — tak jak będą animowane w grze.
+
+## Na co uważać przy kolejnych konceptach
+
+- **Pory roku zmieniają tylko kolory, nie kształty.** Cztery koncepty wioski to ta sama scena — tak też zrobimy w grze (shader pór roku + śnieg na górnych ścianach voxeli), bez osobnych modeli.
+- **Epoka:** port z konceptu ma średniowieczny zamek z murami i gotycki kościół. To pasuje do późnego etapu „Miasto" albo do ruin, ale klimat kolonialny (XVII–XVIII w.) to raczej forty gwiaździste, palisady, kamienne bastiony i kościoły z drewnianą wieżą. Do ustalenia, jak „średniowieczne" ma być miasto.
+- **Flagi:** w konceptach pojawiają się flagi podobne do prawdziwych państw. Gra potrzebuje **własnej flagi stolicy/kolonii** — warto ją zaprojektować i dodawać do promptów.
+- **Skala statku:** trójmasztowiec 30 m to ok. 300 voxeli długości. Model będzie duży — potrzebne LOD i osobne części (już zaplanowane). Na start warto mieć też mniejsze statki (łódź rybacka, slup, bryg).
+- Obrazy z Gemini to referencje kształtu, proporcji i kolorów — nie są „prawdziwymi" voxelami w skali 10 cm.
+
+## Paleta v01
+
+![paleta](../assets/concepts/style/palette_v01.png)
+
+Ułożona ręcznie według materiałów z konceptów (automatyczne uśrednianie dawało szare, błotniste kolory).
+Na start ok. 54 kolory; w MagicaVoxel trzymamy się tej palety, żeby wszystkie modele do siebie pasowały.
+
+| Grupa | Kolory |
+|---|---|
+| Dachy | `#8e2f22` `#b4432f` `#cf6a45` `#a8761f` `#c99636` `#5d6878` |
+| Drewno | `#3b2415` `#5a3a22` `#7a5232` `#9c6e45` `#c09062` `#ddb98a` |
+| Tynk/kamien | `#f0e3c8` `#dcc9a3` `#5f5b57` `#88837c` `#b0aba2` `#d2cec6` |
+| Trawa/liscie | `#3e5a23` `#5c7f2c` `#7ea83a` `#a6c552` `#2f4a2c` `#4f6f3e` |
+| Jesien/kwiaty | `#d35a1f` `#e8892c` `#f2b933` `#9c2f24` `#e3a3bd` `#f6e7a8` |
+| Ziemia/pola | `#6e4a2c` `#9b7148` `#c49a64` `#d9b25a` `#e6cc7a` `#e8873a` |
+| Woda | `#1f5d73` `#2f8aa0` `#4fb3bf` `#8fd3d0` `#d7f0ee` `#102c45` |
+| Statki/ludzie | `#f3ead6` `#2c4a7a` `#c9a23e` `#b33a30` `#3f6fb0` `#e8c9a0` |
+| Noc/swiatlo | `#141c33` `#26345c` `#ffb84a` `#ffd98a` `#f5f1e6` `#2e3036` |
+
+Kolory z grupy „Noc/światło" (`#ffb84a`, `#ffd98a`) są zarezerwowane dla rzeczy, które świecą nocą (okna, latarnie, pochodnie) — po tym shader rozpozna, gdzie włączyć emisję.

@@ -4,7 +4,7 @@ Voxelowy city builder / colony sim w Godot 4.7.2 (GDScript). Rozmowy z autorem p
 
 - Wizja gry: `docs/VISION.md` — główny punkt odniesienia.
 - Architektura i podjęte decyzje: `docs/ARCHITECTURE.md` (sekcja 9).
-- Grafika, koncepty z Gemini: `docs/ART_PIPELINE.md`.
+- Grafika, koncepty z Gemini: `docs/ART_PIPELINE.md`; styl i paleta: `docs/STYLE_GUIDE.md` (koncepty w `assets/concepts/`).
 
 Zasady:
 - `src/sim/` nie importuje niczego z `src/view/` ani `src/ui/`. Symulacja działa headless.
@@ -15,6 +15,12 @@ Zasady:
 - Rozwój iteracyjny: jeden kamień milowy naraz (sekcja 13 ARCHITECTURE.md).
 - Testy: `tests/run_tests.sh` (headless, `tests/test_*.gd` na bazie `tests/test_base.gd`). Uruchom przed commitem.
   Zmienne pętli też typuj (`for x: int in ...`) — nietypowane deklaracje są błędami.
+
+## Git
+
+- Autor dał **ogólną zgodę na pushowanie do `main` bez pytania** (2026-12-21). Gotową, przetestowaną pracę wypychaj
+  na gałąź roboczą sesji i na `main`. Push na `main` publikuje nową wersję w wydaniu `nightly` (gracze dostaną ją z menu),
+  więc na `main` trafia tylko kod z zielonymi testami.
 
 ## Aktualizacje gry
 
