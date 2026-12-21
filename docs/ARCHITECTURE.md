@@ -308,6 +308,24 @@ W prezentacji (tu jest „wow"):
 
 Wymaganie dla generatora regionów: regiony nadbrzeżne muszą mieć ciekawą linię brzegową z różną głębokością (płycizny, głęboka zatoka = „naturalny port" z wizji).
 
+### 8b. Dekoracje, prestiż, zamki (DECYZJA D21)
+
+- **Dekoracje** to lekkie obiekty bez symulacji: `DecorationDef` (model, koszt, wpływ na zadowolenie w promieniu).
+  Stawiane na **siatce 0,25 m** z obrotem co 15°, osobna siatka zajętości od budynków (dekoracja nie blokuje
+  pola na 1 m, tylko własny ślad). Rysowane jako MultiMesh na rodzaj i kawałek terenu — tysiące drobiazgów
+  bez kosztu wydajności. Zapis: lista (def, pozycja, obrót).
+- **Domy rosnące z rodziną**: warianty modelu wybierane z zadowolenia i zamożności rodziny (sama prezentacja +
+  jedna liczba w sim).
+- **Prestiż**: wartość osady liczona z budowli prestiżowych, okrętów, dekoracji i kolekcji; wpływa na przybycia
+  osadników i statków, zamówienia oraz etapy osady. Liczony rzadko (np. raz na dzień gry), nie co tick.
+- **Okręty**: każdy statek to encja z nazwą, typem, wyglądem (żagle, galion, flaga) i kosztem utrzymania; duże
+  typy są celem na długo. Cumują w porcie modułowym (sekcja 8a).
+- **Zamki** budowane tak jak porty: moduły na siatce — **mury rysowane linią** (segmenty z automatycznym łączeniem
+  narożników i dopasowaniem do terenu), wieże i bramy w węzłach muru, budynki zamkowe wewnątrz, garnizon jako
+  pracownicy. Ten sam mechanizm „rysowania linią” posłuży drogom, płotom i murom miejskim.
+- **Kronika**: lista wpisów (tick, typ, ID osób/budynków) w zapisie gry; tekst składany w UI. Pomniki wskazują
+  osobę z kroniki.
+
 ### Klimat wizualny (później, ale z miejscem w architekturze)
 
 - Dzień/noc: `DirectionalLight3D` + `WorldEnvironment` sterowane czasem z SimClock (czysta prezentacja).
@@ -343,6 +361,7 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 | D18 | Ustawienia nowej gry | Gracz **dostosowuje grę przy tworzeniu**: osadnicy na start, towary na start, rozmiar regionu, ziarno, tempo budowy/dorastania, tryb swobodny itd. Gotowe zestawy + ręczna konfiguracja. | Wszystkie wartości startowe żyją w `GameSetup` (Resource, zestawy w `data/setup/`), przekazywanym do `Simulation` — nigdy na sztywno w kodzie. Ekran „Nowa gra” po M5 (gdy są już osadnicy i towary). |
 | D19 | Budowanie na zboczach | **Teraz:** budynek sam się wyrównuje — wkopuje się w stok do 0,5 m (`max_cut`, teren pod nim zostaje obniżony) i stoi na kamiennym fundamencie do 1,5 m (`max_fill`) po niższej stronie; razem do 2 m różnicy. **Później (propozycja, do potwierdzenia):** płatne prace ziemne — narzędzie „Wyrównaj teren” kosztujące złoto/towary i czas pracy robotników, z limitem nachylenia brzegów. | Zmiany wysokości trzyma `RegionMap.height_edits` (zapis: ziarno + zmiany, jak wycięte drzewa); widok przebudowuje tylko dotknięte kawałki terenu. Prace ziemne po wprowadzeniu złota i robotników (po M6). |
 | D20 | Jeden świat z regionów (zmienia D1, D3, D11; 2026-12-21) | Rozważony jeden wielki otwarty świat — odrzucony (telefon, symulacja wszystkich osad, zapis, rozwój krokami). Zamiast tego **regiony zostają miejscami budowy i symulacji, ale są wycinkami jednego spójnego kontynentu**: teren z jednego szumu świata (rzeka płynie przez kilka regionów, brzegi się zgadzają), **na krawędzi regionu widać uproszczonych sąsiadów** (teren, nocą światła ich osad), a **oddalenie kamery płynnie przechodzi w mapę kontynentu** (statki, karawany w drodze), przybliżenie innej osady przenosi do niej. Podróż i przeprowadzka zostają wydarzeniem. | Generator regionu bierze współrzędne regionu na kontynencie i próbkuje wspólny szum świata (zmiana przed etapem „druga osada”, do tego czasu jeden region). Widok sąsiadów: tanie meshe niskiej szczegółowości. Zostawia możliwość połączenia sąsiednich regionów w przyszłości. |
+| D21 | Co przyciąga do gry (2026-12-21) | Przyjęte wszystkie pomysły z `VISION.md`, sekcja 16: imiona i rodziny, kronika, pomniki, wydeptane ścieżki, domy rosnące z rodziną, zima z mechaniką, **opcjonalne dekorowanie** (jak najwięcej szczegółów), **prestiż** (drogie okręty jako inwestycja, **modułowe zamki**, rezydencja gubernatora, wielkie budowle, gabinet osobliwości), mapa-pergamin, listy ze Starego Kontynentu, flaga i herb, tryb dioramy, ekran powrotu, mody. | Imiona i więzi rodzinne od M5 (dane), ślady ruchu od M7. Reszta po prototypie, każde jako osobny etap. Technicznie: sekcja 8b. |
 
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
@@ -462,15 +481,15 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M2 ✅ | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
 | M3 ✅ | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
 | M4 ✅ | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
-| M5 | Populacja w danych: mieszkańcy, gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
+| M5 | Populacja w danych: mieszkańcy **z imionami i więziami rodzinnymi** (D21), gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
 | M5b | Ekran „Nowa gra”: zestawy (Spokojna / Normalna / Piaskownica) i ręczne ustawienia z `GameSetup` (osadnicy, towary, rozmiar regionu, ziarno, tempo) | każde ustawienie trafia do symulacji; ten sam zestaw + ziarno = ta sama gra |
 | M6 | Workforce: przydział mieszkańców do pracy, produkcja zależna od obsady | brak ludzi = brak produkcji |
-| M7 | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
+| M7 | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych; **ślady ruchu → wydeptane ścieżki** (D21) | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
 | M8 | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
 | M9 | Zapis/odczyt | zapis → odczyt → identyczny stan |
 | M10 | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
 
-Po prototypie (kolejność do ustalenia): dzień/noc i pory roku (wizualnie), etapy osad, eksploracja i mgła, druga osada + przenoszenie rodzin, handel między osadami, **porty i statki (duży, osobny etap)**, stary kontynent i technologie, pogoda, zwierzęta, frakcje i militaria, sterowanie dotykowe.
+Po prototypie (kolejność do ustalenia): dzień/noc i pory roku (wizualnie), **dekorowanie**, **kronika i pomniki**, **domy rosnące z rodziną**, **zima z mechaniką i święta**, **prestiż i wielkie budowle**, **zamki modułowe**, **rezydencja gubernatora**, **gabinet osobliwości**, **listy ze Starego Kontynentu**, **flaga i herb**, **mapa-pergamin**, **tryb dioramy**, **ekran powrotu**, **wsparcie modów**, etapy osad, eksploracja i mgła, druga osada + przenoszenie rodzin, handel między osadami, **porty i statki (duży, osobny etap)**, stary kontynent i technologie, pogoda, zwierzęta, frakcje i militaria, sterowanie dotykowe.
 
 Notatki z realizacji:
 - **M2:** region 128 × 128 m generuje się w ok. 60 ms (GDScript). Przy docelowych 1024 × 1024 m to kilka sekund —

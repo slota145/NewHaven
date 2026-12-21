@@ -208,3 +208,52 @@ Rozwój iteracyjny, zaczynając od małego działającego prototypu:
 - podstawowy system czasu z pauzą i przyspieszaniem.
 
 Kolejne systemy dodajemy dopiero po sprawdzeniu tych mechanik.
+
+## 16. Co sprawia, że chce się grać (pomysły zaakceptowane 2026-12-21)
+
+Gracze cozy gier lubią **wyrażać siebie** (dekorować, nazywać, projektować), **posiadać i kolekcjonować** rzeczy,
+na które się zapracowali, **widzieć postęp** w świecie (nie w tabelkach) i **opiekować się** ludźmi z historią.
+Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do grania — to nagrody i zabawki, nie kary.
+
+**Ludzie i ich historie**
+- **Imiona, rodziny, drzewa genealogiczne** — każdy mieszkaniec ma imię, rodziców, małżonka, dzieci.
+- **Kronika osady** — sama zapisuje śluby, narodziny, przybycia statków, ukończone budowle; na koniec roku podsumowanie.
+- **Pomniki zasłużonych** — z kroniki: posąg pierwszego osadnika, najstarszej mieszkanki, kapitana pierwszego statku.
+
+**Osada, która żyje i rośnie sama**
+- **Wydeptane ścieżki** — ludzie wycierają trawę tam, gdzie chodzą; z ścieżek jednym ruchem robi się drogę.
+- **Domy rosną z rodziną** — zadowolona rodzina dodaje kwiaty w oknach, płotek, ogródek, ławkę, przybudówkę.
+- **Zima z mechaniką** — drewno na opał, zamarznięta rzeka (statki stoją), roztopy, dożynki i święta sezonowe;
+  ozdoby sezonowe (zimowe światełka, wieńce dożynkowe).
+
+**Dekorowanie (opcjonalne, im więcej szczegółów, tym lepiej)**
+- Swobodnie stawiane drobiazgi: płoty, murki, latarnie, ławki, studnie, beczki, skrzynie, wozy, kwietniki, drzewa
+  i krzewy, rabaty, fontanny, posągi, flagi, mostki. Parki i ogrody. Drobna siatka (gęstsza niż 1 m) i obrót.
+- Dekoracje lekko podnoszą zadowolenie okolicy, ale nigdy nie są warunkiem rozwoju.
+
+**Prestiż — drogie, wymarzone rzeczy**
+- **Okręty jako inwestycja** — statki same w sobie drogie, a duże (np. trójmasztowiec) to bardzo kosztowny cel.
+  Kilka wielkich okrętów zacumowanych w porcie ma dawać ogromną satysfakcję. Nazywanie statków, kolor żagli,
+  galion (figura dziobowa), flaga osady na maszcie.
+- **Zamki budowane modułowo** — rysujemy mury, wyznaczamy wieże i bramy, stawiamy budynki zamkowe (donżon, kaplica,
+  koszary, stajnie), zatrudniamy garnizon. Wizytówka jak port, łączy się z aspektem militarnym (sekcja 10).
+- **Rezydencja gubernatora zamiast pałacu** — w epoce kolonialnej lepiej pasuje rezydencja/pałac gubernatorski,
+  rozbudowywany razem z etapami osady (dworek → rezydencja → pałac z ogrodami).
+- **Wielkie budowle** — katedra, latarnia morska, ratusz z wieżą zegarową: budowane długo, widać każdy etap.
+- **Gabinet osobliwości** — kolekcja rzadkich rzeczy z wypraw i handlu (egzotyczne rośliny, mapy, instrumenty);
+  pełna kolekcja to cel na długo.
+- **Prestiż osady** — liczony z tych rzeczy; przyciąga osadników i statki, odblokowuje wyższe etapy i rzadkie zamówienia.
+
+**Świat i przygoda**
+- **Mapa kontynentu jak pergamin kartografa** — zwiadowcy i statki dorysowują ziemie; nazwy nadaje gracz.
+- **Listy ze Starego Kontynentu** — zamówienia („prześlijcie 200 desek”), w zamian osadnicy, technologie, rzadkie towary.
+- **Flaga i herb osady do zaprojektowania** z gotowych elementów (fikcyjne, decyzja D17).
+
+**Wygoda i dzielenie się**
+- **Tryb dioramy** — bez interfejsu, efekt miniatury, swobodne ujęcia do zdjęć.
+- **Ekran powrotu** — „pod twoją nieobecność: 2 śluby, 1 narodziny, tartak stał bez drewna”.
+- **Dane gotowe na mody** — gra wczytuje dodatkowy folder z budynkami, towarami i dekoracjami.
+
+**Pętla motywacji:** krótko — zamówienia, budowa, narodziny; średnio — etapy osady, nowe łańcuchy, port; długo —
+prestiż, okręty, zamek, wielkie budowle, kolekcja, druga i kolejne osady.
+
