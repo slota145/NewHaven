@@ -60,7 +60,8 @@ Zasady:
 | **WorkforceSystem** | przydział mieszkańców do miejsc pracy (most Population ↔ Buildings) | — |
 | **NeedsSystem** | żywność, później usługi i zadowolenie; zwraca modyfikatory (np. tempo przyrostu) | karanie gracza |
 | **RoutineSystem** | „co mieszkaniec teraz robi i gdzie idzie" — plan dnia (dom → praca → odpoczynek) jako dane | animację ruchu |
-| **Pathfinding** | ścieżki po siatce/drogach, cache tras | — |
+| **Pathfinding** | ścieżki hierarchiczne: graf dróg + lokalne A* na siatce, cache tras | — |
+| **PortSystem** *(po prototypie)* | moduły portu, miejsca cumowania, kolejka statków, załadunek | ruch statków po mapie kontynentu (to Trade) |
 | **SaveSystem** | serializacja stanu symulacji do/ze słownika, wersjonowanie | zapis grafiki |
 | *(później)* Trade, OldWorld (zamówienia, technologie), Tech, Military, Diplomacy, Weather (logiczna) | | |
 
@@ -261,11 +262,51 @@ MAPA KONTYNENTU (strategiczna)            REGION (instancja)
 - **Mapa kontynentu**: hexy są *symbolami* regionów. Służą do eksploracji (mgła, odkrycia), wyboru miejsca na osadę, szlaków handlowych między regionami, ekspedycji. Dane: `ContinentMap` → lista `RegionInfo` (biom, cechy, odkryty?, osada?).
 - **Region = osobna instancja/mapa** z własnym terenem generowanym z `seed regionu + typ terenu + cechy`. Gracz wchodzi do regionu, żeby budować i oglądać osadę.
 - **Siatka budowlana: 1 m × 1 m** (10 × 10 voxeli). Budynki mają **dowolne prostokątne footprinty** (np. szopa 3×4, dom 6×8, młyn 10×12), co daje bardzo swobodne budowanie. Drogi też na siatce 1 m (np. ścieżka 2 m, droga 3 m szerokości).
-- **Rozmiar regionu** do ustalenia; propozycja startowa: 256 × 256 m (65 tys. komórek) — dobrze mieści się w `AStarGrid2D` i w pamięci telefonu.
+- **Jeden region = jedna osada/miasto** (DECYZJA D11). Osada nie ma osobnych granic: jej obszarem jest cały region. To upraszcza model (`settlement_id == region_id`).
+- **Duże regiony** (DECYZJA D12): bazowo **1024 × 1024 m (≈1 km², ~1 mln komórek)**, z architekturą przygotowaną na 2048 × 2048 m. Rozmiar jest parametrem generatora, więc w prototypie (M2) zaczynamy od małego regionu i powiększamy po testach wydajności.
+
+#### Co oznacza duży region technicznie
+
+| Obszar | Rozwiązanie |
+|---|---|
+| Teren | Dane wysokości to tylko kilka MB. Mesh w chunkach 32×32 m (~1000 chunków), **LOD per chunk** (dalekie chunki w niższej rozdzielczości), widoki chunków budowane i usuwane w miarę ruchu kamery. |
+| Pathfinding | Jeden `AStarGrid2D` na milion komórek jest za ciężki do częstych zapytań, szczególnie na telefonie. **Pathfinding hierarchiczny:** graf dróg (węzły = skrzyżowania, `AStar2D`) do dalekich tras + lokalne A* na siatce tylko dla pierwszego i ostatniego odcinka. Trasy dom↔praca w cache. |
+| Budynki | Statyczne budynki scalane w mesh per chunk (mniej draw calli); pojedynczy mesh tylko dla budynków z animacją (młyn, dźwig). |
+| Daleki zoom | Mocno uproszczone LOD budynków i drzew; mieszkańców i drobnych rekwizytów w ogóle nie rysujemy powyżej pewnej wysokości kamery. |
+| Symulacja | Rozmiar regionu prawie nie wpływa na koszt symulacji — zależy on od liczby budynków, mieszkańców i zdarzeń. |
 
 **Konsekwencja dla symulacji:** wszystkie regiony z osadami są symulowane **cały czas** (to tylko dane), ale wizualnie załadowany jest tylko jeden region naraz. Dzięki rozdziałowi sim/view osada, której nie oglądasz, normalnie produkuje, rośnie i handluje. Przejście do innego regionu = zniszczenie widoków starego i zbudowanie widoków nowego — stan symulacji się nie zmienia.
 
 **Konsekwencja dla transportu między osadami:** wozy/karawany/statki między regionami istnieją w symulacji jako zadania z czasem podróży po mapie kontynentu; wizualnie można je pokazać jako ikonki na mapie hexów oraz jako wjeżdżające/wyjeżdżające jednostki na krawędzi regionu.
+
+### 8a. Porty i statki (DECYZJA D13)
+
+Porty mają być rozbudowane i piękne — to jedno z miejsc, gdzie gracz będzie najczęściej przybliżał kamerę. Dlatego port **nie jest pojedynczym budynkiem**, tylko kompleksem budowanym z modułów:
+
+| Moduł | Rola |
+|---|---|
+| Nabrzeże (quay) | stawiane odcinkami wzdłuż linii brzegowej, jak drogi; podstawa portu |
+| Pomost / molo (pier) | wychodzi w wodę, wyznacza **miejsca cumowania** |
+| Miejsce cumowania (berth) | określa, jak duży statek może przybić (wynika z długości pomostu i głębokości wody) |
+| Dźwig portowy | przyspiesza załadunek; animowany |
+| Magazyn portowy | bufor towarów na eksport/import |
+| Stocznia | budowa statków (pochylnia z widocznym, rosnącym kadłubem) |
+| Latarnia morska | dekoracja + bonus (np. bezpieczniejsze trasy) |
+| Urząd portowy | zarządzanie szlakami morskimi |
+| Dekoracje | beczki, skrzynie, sieci, łodzie rybackie, mewy |
+
+W danych: `PortModuleDef extends BuildingDef` (z wymaganiami typu „na brzegu", „na wodzie o głębokości ≥ X") oraz `ShipDef` (klasa statku, pojemność, prędkość, wymagana długość/głębokość miejsca cumowania, model, żagle).
+
+W symulacji: `PortSystem` wie, jakie moduły tworzą port, ile ma miejsc cumowania i jakiej wielkości, oraz jak szybki jest załadunek. Statek to zadanie transportowe (jak wóz), ale z fazami: **podpływanie → cumowanie → rozładunek/załadunek → odpływanie**. Kolejka statków czekających na wolne miejsce.
+
+W prezentacji (tu jest „wow"):
+
+- **Statki** to szczegółowe modele voxelowe z osobnymi częściami: kadłub, maszty, żagle, flagi. Żagle i flagi animowane shaderem (wiatr), kołysanie na falach, żagle zwijane podczas cumowania.
+- Statek podpływa z krawędzi regionu po wyznaczonym torze wodnym, zwalnia, cumuje; tragarze i dźwig przenoszą skrzynie.
+- **Woda**: dedykowany shader (fale, piana przy brzegu i pomostach, odbicia nieba w uproszczonej formie zgodnej z rendererem Mobile). Teren pod wodą ma głębokość, która wpływa na kolor wody i na to, gdzie mogą pływać duże statki.
+- Nocą: światła w oknach, latarnie na nabrzeżu, światło latarni morskiej.
+
+Wymaganie dla generatora regionów: regiony nadbrzeżne muszą mieć ciekawą linię brzegową z różną głębokością (płycizny, głęboka zatoka = „naturalny port" z wizji).
 
 ### Klimat wizualny (później, ale z miejscem w architekturze)
 
@@ -292,11 +333,13 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 | D8 | Ruch mieszkańców | Wszędzie, ale drogi szybsze *(rekomendacja, bez sprzeciwu — do potwierdzenia przy M7)*. | Koszt komórki w `AStarGrid2D` zależny od nawierzchni. |
 | D9 | Renderer | **Mobile.** | Kolory w wierzchołkach, prosty materiał, ograniczone cienie; ten sam renderer na PC i telefonie. |
 | D10 | Narzędzia | gdUnit4 do testów, gotowy importer `.vox` na start, ścisłe typowanie GDScript *(rekomendacja — do potwierdzenia przy M0)*. | — |
+| D11 | Osady w regionie | **Jeden region = jedna osada/miasto.** | `settlement_id == region_id`; brak granic osad wewnątrz regionu. |
+| D12 | Rozmiar regionu | **Duży: bazowo 1024 × 1024 m**, architektura gotowa na 2048 × 2048 m. Prototyp zaczyna mniejszym regionem. | Chunki terenu z LOD, pathfinding hierarchiczny (graf dróg + lokalne A*), scalanie statycznych meshy. Szczegóły w sekcji 8. |
+| D13 | Porty i statki | **Rozbudowane, modułowe porty i dopracowane wizualnie statki** — jedna z wizytówek gry. | Osobny system `PortSystem`, modułowe definicje, shader wody wysokiej jakości. Szczegóły w sekcji 8a. |
+| D14 | Grafika koncepcyjna | Koncepty i referencje modeli generowane w **Gemini (Nano Banana 3)**. | Proces opisany w [ART_PIPELINE.md](ART_PIPELINE.md). |
 
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
-- Rozmiar regionu (propozycja: 256 × 256 m).
-- Czy w jednym regionie może być więcej niż jedna osada.
 - Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
 
 ---
@@ -316,6 +359,8 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 | Słowniki w gorących pętlach GDScript | wolniejsze od tablic typowanych | `Array[Citizen]`, `PackedInt32Array`, indeksy zamiast kluczy tekstowych |
 | Duże przyspieszenie | wiele ticków na klatkę | `MAX_TICKS_PER_FRAME`, wizualizacja może pomijać klatki |
 | Cienie na mobile | bardzo drogie | jeden kierunkowy cień, krótki zasięg, opcja wyłączenia |
+| Duży region (1–4 km²) | tysiące chunków, długie ścieżki | widoki chunków tylko w zasięgu kamery, LOD terenu, pathfinding hierarchiczny |
+| Szczegółowe statki | dużo części, animacje | części jako osobne meshe tylko na zbliżeniu; dalej jeden uproszczony mesh |
 
 Furtka awaryjna: jeśli któryś system okaże się za wolny w GDScript (np. pathfinding na dużych mapach), dzięki czystemu interfejsowi da się go później przepisać jako GDExtension (C++/Rust) bez ruszania reszty.
 
@@ -369,6 +414,7 @@ res://
 │   ├── input/                   # abstrakcja wejścia: mysz/klawiatura/dotyk → akcje
 │   └── save/                    # save_system.gd
 ├── assets/
+│   ├── concepts/                # koncepty i referencje z Gemini (patrz ART_PIPELINE.md)
 │   ├── vox/                     # źródła z MagicaVoxel
 │   ├── meshes/
 │   ├── shaders/
@@ -414,6 +460,6 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M9 | Zapis/odczyt | zapis → odczyt → identyczny stan |
 | M10 | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
 
-Po prototypie (kolejność do ustalenia): dzień/noc i pory roku (wizualnie), etapy osad, eksploracja i mgła, druga osada + przenoszenie rodzin, handel między osadami, stary kontynent i technologie, pogoda, zwierzęta, porty i statki, frakcje i militaria, sterowanie dotykowe.
+Po prototypie (kolejność do ustalenia): dzień/noc i pory roku (wizualnie), etapy osad, eksploracja i mgła, druga osada + przenoszenie rodzin, handel między osadami, **porty i statki (duży, osobny etap)**, stary kontynent i technologie, pogoda, zwierzęta, frakcje i militaria, sterowanie dotykowe.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.

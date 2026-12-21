@@ -50,6 +50,11 @@ Rodzaje terenu: lasy, łąki, góry, rzeki, jeziora, wybrzeża, bagna, żyzne do
 
 Unikalne cechy pól, np.: szczególnie żyzna gleba, bogate złoża minerałów, rzadkie gatunki drzew, naturalne porty, starożytne ruiny, gorące źródła.
 
+Świat ma dwa poziomy:
+
+- **Mapa kontynentu** — hexy są symbolami regionów (eksploracja, wybór miejsca na osadę, szlaki handlowe).
+- **Region** — osobna, **duża** mapa (rzędu 1–4 km²) z siatką budowlaną 1 m, na której można zbudować naprawdę duże miasto. **W jednym regionie jest jedna osada/miasto.**
+
 Początkowo gracz zna tylko niewielki fragment mapy; kolejne obszary odkrywa poprzez eksplorację. Odkrywanie jest ważną częścią progresji.
 
 ## 4. Kolonizacja i rozwój osad
@@ -117,6 +122,12 @@ Osady współpracują przez system transportowy: drogi, szlaki handlowe, porty, 
 
 Sama produkcja nie wystarczy — trzeba zadbać o przewóz. W przyszłości: wozy, karawany, statki.
 
+### Porty i statki — wizytówka gry
+
+- **Budowa portów ma być rozbudowana**: port to kompleks złożony z modułów (nabrzeża, pomosty, miejsca cumowania, dźwigi, magazyny portowe, stocznia, latarnia morska, urząd portowy, dekoracje).
+- **Porty mają wyglądać pięknie** — to miejsce, gdzie gracz chętnie przybliża kamerę: statki wpływające i cumujące, rozładunek skrzyń, mewy, światła nocą.
+- **Statki również mają być dopracowane wizualnie**: szczegółowe modele voxelowe, animowane żagle i flagi, kołysanie na falach, różne klasy statków.
+
 ## 9. Stary kontynent i progresja technologiczna
 
 Gracz pozostaje ekonomicznie i technologicznie powiązany ze stolicą. Eksport towarów do starego kontynentu odblokowuje: nowe budynki, technologie, łańcuchy produkcyjne, narzędzia, możliwości transportowe, typy statków, budynki usługowe i dekoracyjne.
@@ -150,6 +161,10 @@ Oddzielenie:
 - generowania świata od zarządzania osadami.
 
 Preferowane: Godot Resources dla definicji (budynki, surowce, technologie…), modularne systemy, sygnały tam, gdzie uzasadnione, centralny czas, zapis/odczyt stanu, unikanie zbędnych zależności. Wydajność ważna (setki–tysiące mieszkańców): aktualizacje w odstępach czasu, optymalizacja jednostek poza kamerą.
+
+### Grafika koncepcyjna
+
+Koncepty i referencje do modeli 3D autor generuje w **Gemini (Nano Banana 3)**, żeby osiągnąć jak najlepsze i spójne wyniki. Proces: [ART_PIPELINE.md](ART_PIPELINE.md).
 
 ## 13. Platformy
 
