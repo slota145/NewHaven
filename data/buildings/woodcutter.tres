@@ -6,13 +6,20 @@
 script = ExtResource("1_l20qo")
 id = &"woodcutter"
 display_name = "Chata drwala"
-description = "Drwal ścina drzewa w okolicy i przynosi drewno."
+description = "Drwal ścina drzewa w okolicy i przynosi drewno. Ścięte drzewa odrastają po kilku dniach."
 category = &"production"
 footprint = Vector2i(5, 5)
 build_cost = Dictionary[StringName, int]({
 &"wood": 6
 })
 build_time = 180
+workers = 2
+recipe_outputs = Dictionary[StringName, int]({
+&"wood": 1
+})
+recipe_time = 120
+harvest = &"tree"
+work_radius = 18
 wall_color = Color(0.61, 0.43, 0.27, 1)
 roof_color = Color(0.6, 0.45, 0.25, 1)
 wall_height = 2.6

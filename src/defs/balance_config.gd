@@ -10,3 +10,10 @@ extends Resource
 ## Minute of the first day a new game starts at (06:00).
 @export var start_minute_of_day: int = 360
 
+@export_group("Work")
+## Working hours of production buildings (minutes of the day): 06:00–20:00.
+@export var work_start_minute: int = 360
+@export var work_end_minute: int = 1200
+## Days until a cut tree grows back.
+@export var tree_regrow_days: int = 3
+

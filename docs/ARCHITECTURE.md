@@ -461,7 +461,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M1 ✅ | `SimClock` + kalendarz + harmonogram + UI prędkości (pauza/1×/2×/4×) + panel debug | czas płynie niezależnie od FPS; test: N ticków = ten sam stan |
 | M2 ✅ | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
 | M3 ✅ | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
-| M4 | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
+| M4 ✅ | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
 | M5 | Populacja w danych: mieszkańcy, gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
 | M5b | Ekran „Nowa gra”: zestawy (Spokojna / Normalna / Piaskownica) i ręczne ustawienia z `GameSetup` (osadnicy, towary, rozmiar regionu, ziarno, tempo) | każde ustawienie trafia do symulacji; ten sam zestaw + ziarno = ta sama gra |
 | M6 | Workforce: przydział mieszkańców do pracy, produkcja zależna od obsady | brak ludzi = brak produkcji |
@@ -489,5 +489,13 @@ Notatki z realizacji:
   siatka 1 m, czerwone pola blokują budowę. Budynki wkopują się w zbocza (D19). Cienie: atlas 4096 (telefon 2048),
   miękki filtr, 2 podziały, bias 0,1 (telefon 0,15 — mniejszy dawał paski na trawie), zasięg zależny od przybliżenia, a słońce obraca się skokami co 0,2° — ruch światła co klatkę
   powodował drżenie krawędzi cieni.
+- **M4:** `ProductionSystem` (sim): cykl = wejścia z bufora budynku → praca w roboczogodzinach (`recipe_time` × pracownicy,
+  tylko w godzinach pracy 6:00–20:00 z `BalanceConfig`) → wyjścia do bufora. Mniej pracowników = wolniej. Drwal ścina
+  najbliższe wolne drzewo w promieniu (rezerwacja, żeby dwóch nie cięło tego samego), drzewo odrasta po 3 dniach
+  (zdarzenie w harmonogramie). Stany: pracuje, czeka na surowce, brak drzew, pełny, wstrzymany, po godzinach — problem
+  pokazuje „!” nad budynkiem. **`InstantLogistics` to zaślepka do M10:** wyjścia od razu do magazynu osady, wejścia od
+  razu z niego (do pojemności bufora = 2 cykle); M10 podmieni ją na tragarzy, produkcja się nie zmieni. Bilans: drwal
+  7 drewna/dzień, tartak zużywa ~9 drewna i daje ~18 desek/dzień — jeden tartak potrzebuje dwóch drwali.
+  Do M6 każdy gotowy budynek ma pełną obsadę.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.

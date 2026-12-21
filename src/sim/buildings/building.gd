@@ -19,6 +19,22 @@ var finish_tick: int
 ## Scheduler event that finishes the construction.
 var finish_event: int
 
+# production (see ProductionSystem)
+## Workers at work (until M6 = the def's full staff).
+var workers := 0
+## Stopped by the player.
+var paused := false
+## Goods waiting to be used / to be taken away.
+var input: Dictionary[StringName, int] = {}
+var output: Dictionary[StringName, int] = {}
+## A cycle has started (its inputs are taken) and work done in it: worker-minutes.
+var cycle_active := false
+var work := 0
+## Cell index of the tree being cut (-1 = none).
+var target := -1
+## ProductionSystem.Status, for the UI.
+var status := 0
+
 
 func rect() -> Rect2i:
 	return Rect2i(origin, size)
@@ -34,7 +50,8 @@ func progress(now: int) -> float:
 func to_dict() -> Dictionary:
 	return {"id": id, "def": def_id, "x": origin.x, "z": origin.y, "rot": rotation, "w": size.x, "d": size.y,
 		"base": base_height, "low": ground_low, "done": done, "start": started_tick, "finish": finish_tick,
-		"event": finish_event}
+		"event": finish_event, "workers": workers, "paused": paused, "input": input, "output": output,
+		"cycle": cycle_active, "work": work, "target": target, "status": status}
 
 
 static func from_dict(d: Dictionary) -> Building:
@@ -50,4 +67,14 @@ static func from_dict(d: Dictionary) -> Building:
 	b.started_tick = int(d["start"])
 	b.finish_tick = int(d["finish"])
 	b.finish_event = int(d["event"])
+	b.workers = int(d.get("workers", 0))
+	b.paused = bool(d.get("paused", false))
+	for good: Variant in (d.get("input", {}) as Dictionary):
+		b.input[StringName(good)] = int(d["input"][good])
+	for good: Variant in (d.get("output", {}) as Dictionary):
+		b.output[StringName(good)] = int(d["output"][good])
+	b.cycle_active = bool(d.get("cycle", false))
+	b.work = int(d.get("work", 0))
+	b.target = int(d.get("target", -1))
+	b.status = int(d.get("status", 0))
 	return b

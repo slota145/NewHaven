@@ -49,7 +49,8 @@ func _ready() -> void:
 	world.add_child(buildings_view)
 	buildings_view.setup(sim, region_view.ground_material)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
-	sim.events.trees_removed.connect(func(_cells: PackedInt32Array) -> void: region_view.rebuild_trees())
+	sim.events.trees_removed.connect(region_view.rebuild_trees)
+	sim.events.trees_grown.connect(region_view.rebuild_trees)
 
 	rig = CameraRig.new()
 	rig.bounds = Rect2(0, 0, map.size, map.size)
@@ -82,7 +83,7 @@ func _ready() -> void:
 	build_bar.setup(sim, build_tool, DefDatabase.goods)
 	var panel := BuildingPanel.new()
 	ui.add_child(panel)
-	panel.setup(sim)
+	panel.setup(sim, DefDatabase.goods)
 	build_tool.selected.connect(panel.show_building)
 	build_tool.changed.connect(func() -> void:
 		if build_tool.active():

@@ -23,6 +23,8 @@ var def_id: StringName = &""
 var rotation_q := 0
 var origin := NONE
 var problem: BuildingSystem.Problem = BuildingSystem.Problem.NONE
+## Extra line for the build bar (e.g. trees within a woodcutter's reach).
+var hint := ""
 
 var _preview := MeshInstance3D.new()
 var _preview_material := StandardMaterial3D.new()
@@ -244,6 +246,10 @@ func _refresh() -> void:
 	_preview_material.albedo_color = Color(1, 1, 1, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55)
 	_preview.visible = true
 	_grid.mesh = _grid_mesh(Rect2i(origin, s), ok)
+	hint = ""
+	if def.harvest == &"tree":
+		var trees := sim.production.trees_in_radius(centre, def.work_radius)
+		hint = "drzewa w zasięgu: %d" % trees
 	_grid.visible = true
 	changed.emit()
 
@@ -277,7 +283,23 @@ func _grid_mesh(foot: Rect2i, ok: bool) -> ArrayMesh:
 				_line(m, Vector3(x + 1 - W, y, z), Vector3(x + 1, y, z + 1), line)
 			if z == area.end.y - 1 or (inside and z == foot.end.y - 1):
 				_line(m, Vector3(x, y, z + 1 - W), Vector3(x + 1, y, z + 1), line)
+	if def and def.work_radius > 0:
+		_ring(m, Vector2(foot.position) + Vector2(foot.size) * 0.5, def.work_radius)
 	return m.build()
+
+
+## The working radius: the cells on its edge, in warm yellow.
+func _ring(m: MeshBuilder, centre: Vector2, radius: int) -> void:
+	var map := runner.simulation.region
+	for z: int in range(floori(centre.y) - radius - 1, floori(centre.y) + radius + 2):
+		for x: int in range(floori(centre.x) - radius - 1, floori(centre.x) + radius + 2):
+			if not map.in_bounds(x, z):
+				continue
+			var d := Vector2(x + 0.5, z + 0.5).distance_to(centre)
+			if absf(d - radius) < 0.5:
+				var y := map.height_m(x, z) + 0.04
+				m.quad(Vector3(x, y, z), Vector3(x + 1, y, z), Vector3(x + 1, y, z + 1), Vector3(x, y, z + 1),
+					Vector3.UP, Color(1.0, 0.82, 0.3, 0.45))
 
 
 func _line(m: MeshBuilder, lo: Vector3, hi: Vector3, color: Color) -> void:

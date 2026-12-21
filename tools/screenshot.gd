@@ -55,11 +55,11 @@ func _village(game: Node, out: String) -> void:
 	sim.stockpile.add(&"wood", 100)
 	sim.stockpile.add(&"planks", 60)
 	var centre := Vector2i(floori(rig.target.x), floori(rig.target.z))
-	for id: StringName in [&"storehouse", &"house_small", &"house_small", &"woodcutter", &"house_small"]:
+	for id: StringName in [&"sawmill", &"house_small", &"house_small", &"woodcutter", &"house_small", &"woodcutter"]:
 		_place_near(sim, id, centre)
 	for i: int in 500:
 		sim.step()
-	_place_near(sim, &"sawmill", centre)
+	_place_near(sim, &"storehouse", centre)
 	_place_near(sim, &"house_small", centre)
 	for i: int in 150:
 		sim.step()
@@ -69,22 +69,22 @@ func _village(game: Node, out: String) -> void:
 	await _frames(5)
 	_save(out, "game_village")
 	var tool: BuildTool = game.build_tool
-	tool.start(&"house_small")
+	tool.start(&"woodcutter")
 	await _frames(5)
 	_save(out, "game_build_blocked")
-	var spot := _spot_near(sim, &"house_small", centre + Vector2i(6, 6))
+	var spot := _spot_near(sim, &"woodcutter", centre + Vector2i(6, 6))
 	if spot.z >= 0:
 		if spot.z == 1:
 			tool.rotate_building()
 		tool._set_origin(Vector2i(spot.x, spot.y))
-	rig.distance = 35.0
+	rig.distance = 60.0
 	rig.target = Vector3(spot.x + 3, rig.target.y, spot.y + 3)
 	rig.snap()
 	await _frames(5)
 	_save(out, "game_build_ghost")
 	tool.cancel()
 	for id: int in sim.buildings.buildings:
-		if not sim.buildings.buildings[id].done:
+		if sim.buildings.buildings[id].def_id == &"sawmill":
 			tool.selected.emit(id)
 			break
 	await _frames(5)

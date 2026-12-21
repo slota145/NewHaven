@@ -15,5 +15,7 @@ signal building_removed(id: int)
 signal trees_removed(cells: PackedInt32Array)
 ## The ground height changed inside the rectangle of cells (dug out for a building, later earthworks).
 signal terrain_changed(rect: Rect2i)
+## Trees that grew back (cell indices).
+signal trees_grown(cells: PackedInt32Array)
 ## A player command could not be done; the text is shown to the player.
 signal command_failed(reason: String)

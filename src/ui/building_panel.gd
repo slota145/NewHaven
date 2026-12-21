@@ -1,15 +1,20 @@
 class_name BuildingPanel
 extends PanelContainer
-## Info about the chosen building: name, state (construction progress), and "Rozbierz".
+## Info about the chosen building: name, construction progress or production (recipe, state, progress,
+## workers, goods held), "Wstrzymaj / Wznów" and "Rozbierz".
 
 var _sim: Simulation
+var _goods: Dictionary[StringName, GoodDef]
 var _id := 0
 var _title: Label
 var _state: Label
+var _bar: ProgressBar
+var _pause: Button
 
 
-func setup(sim: Simulation) -> void:
+func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
+	_goods = goods
 	sim.events.building_removed.connect(func(id: int) -> void:
 		if id == _id:
 			show_building(0))
@@ -18,7 +23,8 @@ func setup(sim: Simulation) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	custom_minimum_size = Vector2(280, 0)
+	grow_vertical = Control.GROW_DIRECTION_BOTH
+	custom_minimum_size = Vector2(320, 0)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 8)
 	add_child(UiStyle.margin(stack, 12))
@@ -26,16 +32,29 @@ func _ready() -> void:
 	stack.add_child(_title)
 	_state = UiStyle.label("", 18)
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_state.custom_minimum_size = Vector2(296, 0)
 	stack.add_child(_state)
+	_bar = ProgressBar.new()
+	_bar.custom_minimum_size = Vector2(0, 18)
+	_bar.show_percentage = false
+	_bar.max_value = 1.0
+	stack.add_child(_bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	stack.add_child(row)
-	var demolish := UiStyle.button("Rozbierz", Vector2(110, 48))
+	_pause = UiStyle.button("Wstrzymaj", Vector2(120, 48), 18)
+	_pause.pressed.connect(func() -> void:
+		var b: Building = _sim.buildings.buildings.get(_id)
+		if b:
+			_sim.submit(SetPausedCommand.new(_id, not b.paused)))
+	row.add_child(_pause)
+	var demolish := UiStyle.button("Rozbierz", Vector2(100, 48), 18)
 	demolish.pressed.connect(func() -> void:
 		_sim.submit(DemolishCommand.new(_id))
 		show_building(0))
 	row.add_child(demolish)
-	var close := UiStyle.button("Zamknij", Vector2(110, 48))
+	var close := UiStyle.button("✕", Vector2(48, 48), 18)
+	close.tooltip_text = "Zamknij"
 	close.pressed.connect(func() -> void: show_building(0))
 	row.add_child(close)
 	visible = false
@@ -59,10 +78,47 @@ func _refresh() -> void:
 		return
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	_title.text = def.display_name if def else String(b.def_id)
-	if b.done:
-		_state.text = "%s\nGotowy. (Praca i mieszkańcy od kolejnych etapów.)" % (def.description if def else "")
-	else:
+	var producer := def != null and def.produces()
+	_pause.visible = b.done and producer
+	if not b.done:
 		var left := b.finish_tick - _sim.tick
 		@warning_ignore("integer_division")
 		_state.text = "Budowa: %d%%\nZostało ok. %d h %02d min gry.\nRozbiórka teraz zwróci cały koszt." % [
 			roundi(b.progress(_sim.tick) * 100.0), left / 60, left % 60]
+		_bar.value = b.progress(_sim.tick)
+		_bar.visible = true
+		return
+	if not producer:
+		_state.text = "%s\nGotowy." % (def.description if def else "")
+		_bar.visible = false
+		return
+	var lines: PackedStringArray = []
+	var recipe := UiStyle.cost_text(def.recipe_outputs, _goods)
+	if not def.recipe_inputs.is_empty():
+		recipe = UiStyle.cost_text(def.recipe_inputs, _goods) + "  →  " + recipe
+	elif def.harvest == &"tree":
+		recipe = "1 drzewo  →  " + recipe
+	@warning_ignore("integer_division")
+	lines.append("%s  (%d h %02d min pracy)" % [recipe, def.recipe_time / 60, def.recipe_time % 60])
+	var status := b.status as ProductionSystem.Status
+	lines.append("Stan: %s" % ProductionSystem.STATUS_TEXT.get(status, ""))
+	lines.append("Pracownicy: %d / %d" % [b.workers, def.workers])
+	if def.harvest == &"tree":
+		lines.append("Drzewa w zasięgu %d m: %d" % [def.work_radius,
+			_sim.production.trees_in_radius(ProductionSystem.centre(b), def.work_radius)])
+	if not def.recipe_inputs.is_empty():
+		lines.append("W budynku: %s" % (UiStyle.cost_text(b.input, _goods) if _any(b.input) else "nic"))
+	_state.text = "\n".join(lines)
+	_state.remove_theme_color_override("font_color")
+	if status in ProductionSystem.PROBLEMS:
+		_state.add_theme_color_override("font_color", UiStyle.GOLD)
+	_bar.value = ProductionSystem.progress(b, def)
+	_bar.visible = true
+	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
+
+
+static func _any(goods: Dictionary[StringName, int]) -> bool:
+	for good: StringName in goods:
+		if goods[good] > 0:
+			return true
+	return false

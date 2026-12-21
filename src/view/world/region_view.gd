@@ -20,6 +20,8 @@ var _colors: Array[Color] = []
 var _vegetation := PackedFloat32Array()
 ## Chunk origin -> its ground and water nodes (rebuilt when the ground changes).
 var _chunk_nodes: Dictionary[Vector2i, Array] = {}
+## Chunk origin -> node holding its tree MultiMeshes.
+var _tree_chunks: Dictionary[Vector2i, Node3D] = {}
 
 
 func _init() -> void:
@@ -33,6 +35,7 @@ func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> 
 	for child: Node in get_children():
 		child.queue_free()
 	_trees = null
+	_tree_chunks.clear()
 	_chunk_nodes.clear()
 	triangles = 0
 	chunks = 0
@@ -74,18 +77,40 @@ func _build_chunk(key: Vector2i) -> void:
 	_chunk_nodes[key] = nodes
 
 
-## Draws the trees again (after some were cut or cleared).
-func rebuild_trees() -> void:
-	if _trees:
-		_trees.free()
-	_trees = Node3D.new()
-	_trees.name = "Trees"
-	add_child(_trees)
+## Draws the trees again: all of them, or only the chunks holding the given cells (cut or grown trees).
+func rebuild_trees(cells := PackedInt32Array()) -> void:
+	if _trees == null or cells.is_empty():
+		if _trees:
+			for key: Vector2i in _tree_chunks:
+				triangles -= int(_tree_chunks[key].get_meta("triangles", 0))
+			_trees.free()
+		_trees = Node3D.new()
+		_trees.name = "Trees"
+		add_child(_trees)
+		_tree_chunks.clear()
+	var only: Dictionary[Vector2i, bool] = {}
+	for cell: int in cells:
+		only[_chunk_of(cell)] = true
+	for key: Vector2i in only:
+		if _tree_chunks.has(key):
+			triangles -= int(_tree_chunks[key].get_meta("triangles", 0))
+			_tree_chunks[key].free()
+			_tree_chunks.erase(key)
 	var by_chunk := _trees_by_chunk(_map)
 	for key: Vector2i in by_chunk:
+		if not only.is_empty() and not only.has(key):
+			continue
+		var group := Node3D.new()
+		_trees.add_child(group)
+		_tree_chunks[key] = group
 		var lists: Array = by_chunk[key]
-		_add_trees(_map, lists[RegionMap.TREE_LEAFY], _tree_meshes[RegionMap.TREE_LEAFY])
-		_add_trees(_map, lists[RegionMap.TREE_CONIFER], _tree_meshes[RegionMap.TREE_CONIFER])
+		_add_trees(group, _map, lists[RegionMap.TREE_LEAFY], _tree_meshes[RegionMap.TREE_LEAFY])
+		_add_trees(group, _map, lists[RegionMap.TREE_CONIFER], _tree_meshes[RegionMap.TREE_CONIFER])
+
+
+@warning_ignore("integer_division")
+func _chunk_of(cell: int) -> Vector2i:
+	return Vector2i((cell % _map.size) / CHUNK * CHUNK, (cell / _map.size) / CHUNK * CHUNK)
 
 
 func _add_mesh(b: MeshBuilder, material: Material, shadows: bool) -> MeshInstance3D:
@@ -109,7 +134,7 @@ func _trees_by_chunk(map: RegionMap) -> Dictionary:
 		var cell := map.tree_cells[t]
 		if map.removed_trees.has(cell):
 			continue
-		var key := Vector2i((cell % map.size) / CHUNK * CHUNK, (cell / map.size) / CHUNK * CHUNK)
+		var key := _chunk_of(cell)
 		if not out.has(key):
 			out[key] = [PackedInt32Array(), PackedInt32Array()]
 		var lists: Array = out[key]
@@ -119,7 +144,7 @@ func _trees_by_chunk(map: RegionMap) -> Dictionary:
 	return out
 
 
-func _add_trees(map: RegionMap, cells: PackedInt32Array, mesh: ArrayMesh) -> void:
+func _add_trees(parent: Node3D, map: RegionMap, cells: PackedInt32Array, mesh: ArrayMesh) -> void:
 	if cells.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -143,9 +168,11 @@ func _add_trees(map: RegionMap, cells: PackedInt32Array, mesh: ArrayMesh) -> voi
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = tree_material
-	_trees.add_child(mmi)
+	parent.add_child(mmi)
 	@warning_ignore("integer_division")
-	triangles += cells.size() * mesh.surface_get_array_index_len(0) / 3
+	var tris := cells.size() * mesh.surface_get_array_index_len(0) / 3
+	triangles += tris
+	parent.set_meta("triangles", int(parent.get_meta("triangles", 0)) + tris)
 
 
 func set_season(value: float) -> void:

@@ -75,7 +75,7 @@ func _view() -> void:
 	var ground := 0
 	var water := 0
 	var tree_instances := 0
-	for child: Node in view.get_children() + view.get_node("Trees").get_children():
+	for child: Node in view.get_children() + view.get_node("Trees").find_children("*", "MultiMeshInstance3D", true, false):
 		if child is MultiMeshInstance3D:
 			tree_instances += (child as MultiMeshInstance3D).multimesh.instance_count
 		elif child is MeshInstance3D:
@@ -88,9 +88,9 @@ func _view() -> void:
 	check(water > 0, "water meshes built (%d)" % water)
 	check(tree_instances == map.tree_cells.size(), "every tree is drawn (%d of %d)" % [tree_instances, map.tree_cells.size()])
 	var cut := map.remove_trees_in(Rect2i(0, 0, 32, 64))
-	view.rebuild_trees()
+	view.rebuild_trees(cut)
 	var left := 0
-	for child: Node in view.get_node("Trees").get_children():
+	for child: Node in view.get_node("Trees").find_children("*", "MultiMeshInstance3D", true, false):
 		left += (child as MultiMeshInstance3D).multimesh.instance_count
 	check(not cut.is_empty() and left == map.tree_cells.size() - cut.size(), "cleared trees are not drawn (%d left)" % left)
 	var tris := view.triangles

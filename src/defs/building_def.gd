@@ -22,6 +22,26 @@ extends Resource
 @export var max_cut: int = 2
 @export var max_fill: int = 6
 
+@export_group("Production")
+## Workers at full staff (0 = the building does not produce). Until M6 every building is fully staffed.
+@export var workers: int = 0
+## One production cycle: takes recipe_inputs from the building's input buffer, works recipe_time minutes
+## at full staff (fewer workers = slower; only in working hours) and puts recipe_outputs to its output buffer.
+@export var recipe_inputs: Dictionary[StringName, int] = {}
+@export var recipe_outputs: Dictionary[StringName, int] = {}
+@export var recipe_time: int = 0
+## What each cycle takes from the land: &"tree" = cuts the nearest tree within work_radius.
+@export var harvest: StringName = &""
+## Metres from the building's centre.
+@export var work_radius: int = 0
+## How many cycles of goods the input and output buffers hold.
+@export var buffer_cycles: int = 2
+
+
+func produces() -> bool:
+	return workers > 0 and recipe_time > 0 and not recipe_outputs.is_empty()
+
+
 @export_group("Placeholder look")
 @export var wall_color := Color(0.94, 0.89, 0.78)
 @export var roof_color := Color(0.71, 0.26, 0.18)

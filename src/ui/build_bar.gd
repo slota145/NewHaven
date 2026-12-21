@@ -69,6 +69,8 @@ func _refresh() -> void:
 	var title := def.display_name if def else String(_tool.def_id)
 	if _tool.problem == BuildingSystem.Problem.NONE:
 		_info.text = "%s — dotknij lub kliknij, by postawić" % title
+		if _tool.hint != "":
+			_info.text += " · " + _tool.hint
 		_info.add_theme_color_override("font_color", Color.WHITE)
 	else:
 		var text := _tool.problem_text()

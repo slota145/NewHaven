@@ -15,18 +15,20 @@ var region: RegionMap
 var scheduler := EventScheduler.new()
 var events := SimEvents.new()
 var stockpile := Stockpile.new()
+var balance: BalanceConfig
 var buildings: BuildingSystem
+var production: ProductionSystem
+var logistics: InstantLogistics
 var building_defs: Dictionary[StringName, BuildingDef] = {}
 var terrain_defs: Dictionary[StringName, TerrainDef] = {}
 var _commands: Array[SimCommand] = []
 var _handlers: Dictionary[StringName, Callable] = {}
 
 
-func _init(balance: BalanceConfig = null, p_setup: GameSetup = null,
+func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 		p_building_defs: Dictionary[StringName, BuildingDef] = {},
 		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}) -> void:
-	if balance == null:
-		balance = BalanceConfig.new()
+	balance = p_balance if p_balance != null else BalanceConfig.new()
 	setup = p_setup if p_setup != null else GameSetup.new()
 	building_defs = p_building_defs
 	terrain_defs = p_terrain_defs
@@ -35,6 +37,8 @@ func _init(balance: BalanceConfig = null, p_setup: GameSetup = null,
 	world_seed = setup.world_seed
 	region = RegionGenerator.generate(world_seed, setup.region_size)
 	buildings = BuildingSystem.new(self)
+	production = ProductionSystem.new(self)
+	logistics = InstantLogistics.new(self)
 	stockpile.add_all(setup.starting_goods)
 
 
@@ -63,7 +67,9 @@ func step() -> void:
 			handler.call(event)
 		else:
 			push_warning("Simulation: no handler for event %s" % event["type"])
-	# (later: workforce, production, logistics, needs, population, settlements)
+	# 3. production (later before it: workforce; after it: logistics, needs, population, settlements)
+	production.step()
+	logistics.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -107,6 +113,8 @@ func from_dict(d: Dictionary) -> void:
 		world_seed = saved_seed
 		region = RegionGenerator.generate(world_seed, saved_size)
 		buildings = BuildingSystem.new(self)
+		production = ProductionSystem.new(self)
+		logistics = InstantLogistics.new(self)
 	region.removed_trees.clear()
 	for cell: Variant in d.get("removed_trees", []):
 		region.removed_trees[int(cell)] = true
@@ -117,3 +125,4 @@ func from_dict(d: Dictionary) -> void:
 	scheduler.from_dict(d.get("scheduler", {}))
 	stockpile.from_dict(d.get("stockpile", {}))
 	buildings.from_dict(d.get("buildings", {}))
+	production.after_load()

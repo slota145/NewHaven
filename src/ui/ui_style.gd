@@ -36,6 +36,8 @@ static func margin(child: Control, size := 8) -> MarginContainer:
 static func cost_text(cost: Dictionary[StringName, int], goods: Dictionary[StringName, GoodDef]) -> String:
 	var parts: PackedStringArray = []
 	for good: StringName in cost:
+		if cost[good] == 0:
+			continue
 		var def: GoodDef = goods.get(good)
 		parts.append("%s %d" % [def.display_name if def else String(good), cost[good]])
 	return " · ".join(parts)
