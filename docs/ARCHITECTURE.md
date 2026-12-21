@@ -1,6 +1,6 @@
 # NewHaven — propozycja architektury (wersja do dyskusji)
 
-> Status: **propozycja**, nic tu nie jest jeszcze zamrożone. Sekcja 9 zawiera decyzje do podjęcia przed kodowaniem.
+> Status: **architektura uzgodniona** — kluczowe decyzje w sekcji 9. Szczegóły mogą się zmieniać w trakcie prototypu.
 > Wizja gry: [VISION.md](VISION.md).
 
 ---
@@ -47,15 +47,16 @@ Zasady:
 |---|---|---|
 | **SimClock** | tick, prędkość (pauza/1×/2×/4×…), kalendarz (godzina, dzień, pora roku, rok), harmonogram zdarzeń | grafikę dnia/nocy (to robi view) |
 | **DefDatabase** (autoload) | ładuje wszystkie `*.tres` z `data/`, indeksuje po ID, waliduje odwołania | stan gry |
-| **WorldMap** | teren: wysokość, biom, cechy pól, złoża, zajętość komórek | osady, budynki jako logikę |
-| **WorldGenerator** | generuje `WorldMap` z seeda (czysta funkcja: seed → dane) | cokolwiek po starcie gry |
+| **ContinentMap** | mapa hexów-regionów: biom, cechy, odkrycie, która osada gdzie, odległości między regionami | teren wewnątrz regionu |
+| **RegionMap** (jedna na region) | teren regionu na siatce 1 m: wysokość, typ podłoża, zasoby, zajętość komórek | osady, budynki jako logikę |
+| **WorldGenerator** | generuje `ContinentMap` i `RegionMap` z seeda (czysta funkcja: seed → dane) | cokolwiek po starcie gry |
 | **Exploration** | mgła wojny, odkryte regiony, odkrycia (ruiny, źródła) | renderowanie mgły |
 | **SettlementSystem** | osady, ich obszar, etap (Obóz→Miasto), specjalizacja (wyliczana), magazyn osady | szczegóły produkcji |
 | **BuildingSystem** | walidacja stawiania, place budowy, instancje budynków, rozbiórka | co budynek produkuje |
 | **ProductionSystem** | receptury: bufor wejściowy → czas → bufor wyjściowy, zależność od liczby pracowników | skąd surowce przyjdą |
 | **LogisticsSystem** | przenoszenie towarów między buforami budynków i magazynami (zadania transportowe), później szlaki między osadami | produkcję |
 | **PopulationSystem** | mieszkańcy, gospodarstwa domowe, wiek, łączenie w pary, narodziny, dorastanie | zatrudnienie |
-| **HousingSystem** | przydział domów gospodarstwom, pojemność domów | — |
+| **HousingSystem** | mieszkania (`Dwelling`) w budynkach, przydział gospodarstwom, pojemność | — |
 | **WorkforceSystem** | przydział mieszkańców do miejsc pracy (most Population ↔ Buildings) | — |
 | **NeedsSystem** | żywność, później usługi i zadowolenie; zwraca modyfikatory (np. tempo przyrostu) | karanie gracza |
 | **RoutineSystem** | „co mieszkaniec teraz robi i gdzie idzie" — plan dnia (dom → praca → odpoczynek) jako dane | animację ruchu |
@@ -67,7 +68,7 @@ Kluczowe „mosty", które pilnują rozdziału:
 
 - **Population ↔ Buildings** łączą się tylko przez `HousingSystem` i `WorkforceSystem`. Populacja nie wie, czym jest tartak; budynki nie wiedzą, jak działa rodzina.
 - **Production ↔ Logistics** łączą się tylko przez **bufory budynków** (`input_buffer`, `output_buffer`). Produkcja: „mam w wejściu 2 kłody → po 60 tickach daję 4 deski do wyjścia". Logistyka: „w wyjściu tartaku leżą deski, ktoś ich potrzebuje → zadanie transportowe". Żadna nie woła drugiej.
-- **WorldGenerator ↔ Settlement**: generator produkuje dane mapy i znika. Osady czytają `WorldMap`, nigdy generator.
+- **WorldGenerator ↔ Settlement**: generator produkuje dane mapy i znika. Osady czytają `ContinentMap` i `RegionMap`, nigdy generator.
 
 ---
 
@@ -81,7 +82,8 @@ core  ◄──  defs  ◄──  sim  ◄──  view
 W obrębie sim/:
 
   SimClock ◄── wszyscy (czytają czas, rejestrują zdarzenia)
-  WorldMap ◄── Exploration, BuildingSystem, Pathfinding, SettlementSystem
+  ContinentMap ◄── Exploration, SettlementSystem, (później) Trade
+  RegionMap ◄── BuildingSystem, Pathfinding, SettlementSystem
   BuildingSystem ◄── Production, Logistics, Housing, Workforce
   PopulationSystem ◄── Housing, Workforce, Needs, Routine
   Production ──X── Logistics      (tylko przez bufory)
@@ -169,21 +171,46 @@ Efekt: koszt symulacji zależy od liczby *zdarzeń* (wyjście do pracy, narodzin
 
 ## 6. Populacja i rodziny — proponowany model
 
+### Mieszkania, nie domy (DECYZJA D6)
+
+Ponieważ domy miejskie mieszczą kilka rodzin, jednostką mieszkalną jest **mieszkanie** (`Dwelling`), a budynek ma ich jedno lub więcej:
+
+| Typ budynku | Mieszkań | Miejsc w mieszkaniu |
+|---|---|---|
+| Mały dom | 1 | 3–4 |
+| Średni dom | 1 | 4–5 |
+| Duży dom | 1 | 5–6 |
+| Dom miejski | 2–3 | 5–6 |
+
+W danych: `BuildingDef.dwellings: Array[DwellingDef]` (każdy z `capacity`). Gospodarstwo domowe zajmuje **mieszkanie**, nie budynek.
+
 ```
 Household
-  id, home_id, adult_ids[2], child_ids[0..3], formed_tick
+  id, dwelling_id, adult_ids (para: kobieta + mężczyzna),
+  child_ids, adult_children_ids, formed_tick
+Dwelling
+  id, building_id, capacity, household_id (lub -1)
 ```
 
 Cykl dzienny (PopulationSystem, raz na dzień gry):
 
-1. **Dorastanie** — zaplanowane w harmonogramie (nie sprawdzane codziennie).
-2. **Łączenie w pary** — wolni dorośli w osadzie mogą utworzyć parę **tylko jeśli istnieje wolny dom** (dom rezerwowany w momencie łączenia). Brak domów = brak nowych par = naturalny limit populacji.
-3. **Narodziny** — gospodarstwo z < 3 dzieci ma szansę na dziecko; szansa modyfikowana przez `NeedsSystem` (żywność, zadowolenie). Minimalny odstęp między dziećmi.
-4. **Wyprowadzka** — dorosłe dziecko po utworzeniu pary przenosi się do nowego domu i opuszcza gospodarstwo rodziców.
+1. **Dorastanie** — zaplanowane w harmonogramie (nie sprawdzane codziennie). Dorosłe dziecko **zostaje z rodzicami**, dopóki nie utworzy pary.
+2. **Łączenie w pary** — wolni dorośli **kobieta + mężczyzna** z tej samej osady mogą utworzyć parę **tylko jeśli istnieje wolne mieszkanie** (rezerwowane w chwili łączenia). Brak mieszkań = brak nowych par = naturalny limit populacji.
+3. **Narodziny** — możliwe, gdy dzieci < 3 **i** w mieszkaniu jest wolne miejsce; szansa modyfikowana przez `NeedsSystem` (żywność, zadowolenie). Minimalny odstęp między dziećmi.
+4. **Wyprowadzka** — po utworzeniu pary oboje przenoszą się do nowego mieszkania, zwalniając miejsca u rodziców.
 
-Do ustalenia (patrz sekcja 9): co z dorosłymi dziećmi, gdy brak domów (mieszkają z rodzicami — ile osób zmieści dom?), czy pary wymagają dwóch płci, co przy braku żywności (bez kar: np. tylko zatrzymanie narodzin + spadek zadowolenia).
+Konsekwencje, które warto znać:
 
-Uwaga projektowa: bez śmierci populacja nigdy nie maleje. To jest OK, bo limitem są domy — ale oznacza, że gracz nie może „naprawić" przeludnienia inaczej niż budując. Warto od początku przewidzieć **przeniesienie rodziny do innej osady** (to i tak potrzebne do zakładania nowych osad bez migracji z zewnątrz).
+- **Mały dom (3–4 miejsca) = maksymalnie 1–2 dzieci.** To naturalna zachęta do budowania większych domów — fajna mechanika progresji, nie błąd.
+- **Pełne mieszkanie blokuje narodziny**, dopóki dorosłe dzieci się nie wyprowadzą. Domy więc same „regulują" przyrost.
+- **Płeć przy narodzinach jest lekko wyrównywana** (losowanie ważone aktualnym bilansem w osadzie), żeby populacja nie utknęła na nierównej liczbie kobiet i mężczyzn. Ekspedycja startowa jest zrównoważona.
+- **Głód bez kar śmiertelnych:** wstrzymanie narodzin, spadek zadowolenia, wolniejsza praca.
+- Bez śmierci populacja nigdy nie maleje — limitem są mieszkania.
+
+### Skąd nowi mieszkańcy w nowych osadach
+
+- Główna droga: **gracz wysyła rodziny/pary z istniejącej osady** (ekspedycja osadników) — potrzebne od momentu drugiej osady.
+- Dodatkowo: **rzadkie statki z osadnikami od stolicy jako nagroda** (np. za zamówienie królewskie lub technologię). Nie jest to stała migracja — to wydarzenie, które gracz świadomie zdobywa. Osadnicy przybywają jako gotowe pary/rodziny.
 
 ---
 
@@ -216,20 +243,29 @@ BalanceConfig  długość dnia, wiek dorosłości, szanse narodzin, prędkość 
 Voxel 10 cm oznacza: człowiek ≈ 18 voxeli wysokości, dom 6×8 m ≈ 60×80 voxeli podstawy. To daje ładne detale, ale **nie da się tak reprezentować terenu całego kontynentu** (1 km² = 100 mln kolumn voxeli). Propozycja:
 
 - **10 cm = rozdzielczość modeli** (budynki, ludzie, drzewa, rekwizyty) — robione w MagicaVoxel (`.vox`), importowane do zoptymalizowanych meshy (greedy meshing, kolory w wierzchołkach, bez tekstur → tanio i dobrze na mobile).
-- **Teren jest grubszy**: siatka komórek (np. 2 m) z wysokością skokową, renderowany w „voxelowym stylu" w chunkach (np. 32×32 komórki na mesh). Wygląda spójnie, ale nie jest edytowalnym światem voxelowym.
+- **Teren jest grubszy**: siatka 1 m (ta sama co budowlana) z wysokością skokową, renderowany w „voxelowym stylu" w chunkach (np. 32×32 m na mesh). Wygląda spójnie, ale nie jest edytowalnym światem voxelowym.
 - **Bez edytowalnego terenu w stylu Minecrafta** — to osobny, bardzo drogi silnik, a wizja gry go nie wymaga.
 - LOD: dla każdego modelu wersja uproszczona (np. voxele 20/40 cm) na oddalenie; automatyczny LOD Godota na voxelowych meshach często wygląda źle.
 - Drzewa, kamienie, płoty, uprawy → `MultiMeshInstance3D` per chunk.
 
-### Siatka: hexy czy kwadraty?
+### Dwa poziomy świata (DECYZJA D1 + D3)
 
-Propozycja hybrydy (do decyzji):
+```
+MAPA KONTYNENTU (strategiczna)            REGION (instancja)
+  ⬡ ⬡ ⬡ ⬡                                 ┌──────────────────────┐
+ ⬡ ⬡ ★ ⬡ ⬡   ── wejście do regionu ──►    │ siatka 1 m × 1 m      │
+  ⬡ ⬡ ⬡ ⬡                                 │ teren, budynki, ludzie│
+  hex = symbol regionu                     └──────────────────────┘
+```
 
-- **Siatka budowlana: kwadraty** (np. 2 m = 20 voxeli). Voxele są kwadratowe, budynki prostokątne, drogi proste — kwadraty pasują naturalnie i upraszczają stawianie, ścieżki i dotyk.
-- **Regiony: hexy** (np. średnica ~60–100 m) nałożone na ten sam świat. Region ma typ terenu, cechy (ruiny, źródła, złoża) i jest jednostką eksploracji/mgły. Przypisanie komórki do regionu to tylko matematyka (`cell → hex`), granice nie muszą zgadzać się z budynkami.
-- Na zbliżeniu gracz widzi i buduje na kwadratach; na oddaleniu (mapa strategiczna) widzi hexy regionów.
+- **Mapa kontynentu**: hexy są *symbolami* regionów. Służą do eksploracji (mgła, odkrycia), wyboru miejsca na osadę, szlaków handlowych między regionami, ekspedycji. Dane: `ContinentMap` → lista `RegionInfo` (biom, cechy, odkryty?, osada?).
+- **Region = osobna instancja/mapa** z własnym terenem generowanym z `seed regionu + typ terenu + cechy`. Gracz wchodzi do regionu, żeby budować i oglądać osadę.
+- **Siatka budowlana: 1 m × 1 m** (10 × 10 voxeli). Budynki mają **dowolne prostokątne footprinty** (np. szopa 3×4, dom 6×8, młyn 10×12), co daje bardzo swobodne budowanie. Drogi też na siatce 1 m (np. ścieżka 2 m, droga 3 m szerokości).
+- **Rozmiar regionu** do ustalenia; propozycja startowa: 256 × 256 m (65 tys. komórek) — dobrze mieści się w `AStarGrid2D` i w pamięci telefonu.
 
-Alternatywy w sekcji 9.
+**Konsekwencja dla symulacji:** wszystkie regiony z osadami są symulowane **cały czas** (to tylko dane), ale wizualnie załadowany jest tylko jeden region naraz. Dzięki rozdziałowi sim/view osada, której nie oglądasz, normalnie produkuje, rośnie i handluje. Przejście do innego regionu = zniszczenie widoków starego i zbudowanie widoków nowego — stan symulacji się nie zmienia.
+
+**Konsekwencja dla transportu między osadami:** wozy/karawany/statki między regionami istnieją w symulacji jako zadania z czasem podróży po mapie kontynentu; wizualnie można je pokazać jako ikonki na mapie hexów oraz jako wjeżdżające/wyjeżdżające jednostki na krawędzi regionu.
 
 ### Klimat wizualny (później, ale z miejscem w architekturze)
 
@@ -240,55 +276,28 @@ Alternatywy w sekcji 9.
 
 ---
 
-## 9. Decyzje do podjęcia przed kodowaniem
+## 9. Podjęte decyzje
 
-Przy każdej moja rekomendacja (★), ale to Twoja gra — chętnie przedyskutuję.
+Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 
-### D1. Siatka świata
-- **A ★** Kwadraty do budowania + hexowe regiony do eksploracji (opis wyżej). + swoboda budowania, + klimat hexowej mapy; − dwa pojęcia „pola" do wytłumaczenia graczowi.
-- **B** Duże hexy, budynek zajmuje cały hex (lub slot w hexie). + bardzo proste, czytelne, świetne na dotyk; − mało swobody urbanistycznej, miasto z setkami domów zajmie ogromny obszar.
-- **C** Tylko kwadraty, regiony jako kwadratowe chunki. + najprostsze technicznie; − traci „planszowy" urok hexów na mapie.
+| # | Temat | Decyzja | Konsekwencje |
+|---|---|---|---|
+| D1 | Siatka | Hexy na mapie kontynentu = symbole regionów. W regionie siatka **1 m × 1 m**, budynki o dowolnych prostokątnych footprintach. | Bardzo swobodne budowanie; więcej komórek do pathfindingu (dlatego region ma ograniczony rozmiar). |
+| D2 | Rozmiar komórki | **1 m** (10 × 10 voxeli). | Drogi i budynki mają różne szerokości w metrach; teren też na siatce 1 m. |
+| D3 | Organizacja świata | **Każdy region to osobna instancja/mapa.** Mapa kontynentu jest strategiczna. | Symulacja wszystkich osad działa stale, widok ładuje jeden region naraz. Transport międzyregionalny to zadania na mapie kontynentu. |
+| D4 | Logistyka | **Hybryda:** bufory budynków + zadania transportowe z czasem zależnym od drogi; tragarz/wóz to wizualizacja zadania. | Prototyp zaczyna od magazynu osady z zasięgiem, zadania transportowe w M10. |
+| D5 | Skala czasu | 1 tick = 1 minuta gry; **dzień ≈ 7 min** realnych przy 1×; pora roku 5–7 dni; **dorastanie ≈ 1 h** gry przy 1×. Wszystko w `BalanceConfig`. | Pokolenia widoczne w jednej sesji gry. |
+| D6 | Rodziny | Para = **kobieta + mężczyzna**. Dorosłe dzieci mieszkają z rodzicami do czasu utworzenia pary. Pojemność zależy od budynku: mały 3–4, średni 4–5, duży 5–6, **dom miejski 2–3 mieszkania po 5–6 osób**. Rzadkie **statki z osadnikami jako nagroda** od stolicy. | Jednostka mieszkalna = `Dwelling` (mieszkanie), nie budynek. Lekkie wyrównywanie płci przy narodzinach. Szczegóły w sekcji 6. |
+| D7 | Kamera | **Swobodny obrót 360°** + zoom + przesuwanie. | Modele voxelowe muszą wyglądać dobrze z każdej strony. Warto dodać przycisk „wyrównaj do północy". Na dotyk: obrót dwoma palcami. |
+| D8 | Ruch mieszkańców | Wszędzie, ale drogi szybsze *(rekomendacja, bez sprzeciwu — do potwierdzenia przy M7)*. | Koszt komórki w `AStarGrid2D` zależny od nawierzchni. |
+| D9 | Renderer | **Mobile.** | Kolory w wierzchołkach, prosty materiał, ograniczone cienie; ten sam renderer na PC i telefonie. |
+| D10 | Narzędzia | gdUnit4 do testów, gotowy importer `.vox` na start, ścisłe typowanie GDScript *(rekomendacja — do potwierdzenia przy M0)*. | — |
 
-### D2. Rozmiar komórki budowlanej
-1 m (dużo precyzji, dużo klikania) vs **2 m ★** (dom 3×3 = 6×6 m, droga 1 komórka) vs 4 m (bardziej planszowo).
+### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
-### D3. Świat ciągły czy osobne mapy osad
-- **Ciągły świat w chunkach ★** — kamera płynnie przelatuje między osadami, statki/wozy jadą „naprawdę". Wymaga dobrego LOD i streamingu chunków widoku.
-- Osobne mapy (jak sesje w Anno) — prościej technicznie, ale traci się poczucie jednego kontynentu.
-
-### D4. Model logistyki
-- **Abstrakcyjny** — wspólny magazyn osady, budynki biorą z niego natychmiast. Najprostszy, ale transport nic nie znaczy.
-- **Fizyczny** — każdy towar niesiony przez konkretnego tragarza (jak Settlers/Banished). Najbardziej „żywy", ale najdroższy i najtrudniejszy do zbalansowania.
-- **Hybryda ★** — bufory budynków + zadania transportowe z czasem trwania wyliczonym z długości drogi; tragarz/wóz to wizualizacja zadania. Transport ma znaczenie (odległość, drogi, magazyny), a symulacja zostaje tania. **W prototypie** zaczynamy od magazynu osady z zasięgiem, a zadania transportowe dodajemy w osobnym kroku.
-
-### D5. Skala czasu
-Ile realnych minut trwa dzień gry przy 1×? Ile dni ma pora roku? Ile dni trwa dorastanie? Propozycja startowa (wszystko w `BalanceConfig`, do strojenia):
-- 1 tick = 1 minuta gry, dzień ≈ 6–8 min realnych przy 1×,
-- pora roku = 5–7 dni, rok = 4 pory,
-- dorastanie **oderwane od realizmu**: np. 8–10 dni gry (≈1 h gry przy 1×), żeby gracz *widział* pokolenia.
-
-### D6. Szczegóły rodzin
-- Czy para = kobieta + mężczyzna, czy dowolni dwaj dorośli? (Wpływa na to, czy populacja może „utknąć" przez nierówny rozkład płci.)
-- Pojemność domu: 2 dorosłych + 3 dzieci, a dorosłe dzieci bez pary? Propozycja: dom ma limit osób (np. 6); dorosłe dziecko mieszka z rodzicami do czasu utworzenia pary.
-- Głód: propozycja ★ bez kar śmiertelnych — tylko wstrzymanie narodzin, spadek zadowolenia, wolniejsza praca.
-- Jak zasiedla się nowe osady bez migracji? Propozycja ★: gracz wysyła rodziny z istniejącej osady (ekspedycja osadników). Opcjonalnie: rzadkie statki z osadnikami jako nagroda od stolicy — czy to łamie zasadę „bez migracji"?
-
-### D7. Kamera
-- Swobodny obrót vs **obrót co 90° ★** (+ zoom, pochylenie zależne od zoomu). Stałe kąty lepiej eksponują voxele, ułatwiają czytelność i dotyk.
-
-### D8. Ruch mieszkańców
-- Tylko po drogach vs **wszędzie, ale drogi szybsze ★** (mniej frustracji na starcie, drogi nadal opłacalne).
-
-### D9. Renderer Godota
-- **Forward+** — najładniejszy na PC, ale nie działa na części mobile.
-- **Mobile ★** — działa na PC i mobile, wystarczający dla kolorowego voxelowego stylu bez PBR-owych tekstur; od razu pokazuje realne ograniczenia.
-- Compatibility — najsłabsze urządzenia, najmniej efektów.
-- Zmiana renderera później jest możliwa, ale lepiej od początku testować na tym docelowym.
-
-### D10. Narzędzia
-- Testy symulacji: **gdUnit4 ★** lub GUT — symulacja jest headless, więc da się ją testować automatycznie („po 100 dniach bez wolnych domów liczba gospodarstw się nie zmienia").
-- Import `.vox`: gotowy plugin z Asset Library vs własny importer (greedy meshing). Propozycja: zacząć od pluginu, napisać własny, gdy będzie potrzebny LOD/kontrola.
-- Ścisłe typowanie GDScript (ostrzeżenia `untyped_declaration` jako błąd) — szybszy kod i mniej błędów.
+- Rozmiar regionu (propozycja: 256 × 256 m).
+- Czy w jednym regionie może być więcej niż jedna osada.
+- Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
 
 ---
 
@@ -339,7 +348,7 @@ res://
 │   │   ├── simulation.gd        # korzeń stanu, kolejność systemów, step()
 │   │   ├── sim_events.gd
 │   │   ├── commands/            # place_building.gd, demolish.gd, set_speed.gd …
-│   │   ├── world/               # world_map.gd, world_generator.gd, exploration.gd
+│   │   ├── world/               # continent_map.gd, region_map.gd, world_generator.gd, exploration.gd
 │   │   ├── settlement/
 │   │   ├── buildings/
 │   │   ├── production/
@@ -395,7 +404,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 |---|---|---|
 | M0 | Szkielet projektu: foldery, ustawienia typowania, gdUnit4, `DefDatabase`, pierwsze `GoodDef` | projekt się otwiera, test „hello" przechodzi, baza wykrywa błędne odwołania |
 | M1 | `SimClock` + kalendarz + harmonogram + UI prędkości (pauza/1×/2×/4×) + panel debug | czas płynie niezależnie od FPS; test: N ticków = ten sam stan |
-| M2 | Mała mapa (np. 64×64 komórki) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
+| M2 | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
 | M3 | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
 | M4 | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
 | M5 | Populacja w danych: mieszkańcy, gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
