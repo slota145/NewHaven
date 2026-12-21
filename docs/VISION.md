@@ -55,7 +55,9 @@ Unikalne cechy pól, np.: szczególnie żyzna gleba, bogate złoża minerałów,
 Świat ma dwa poziomy:
 
 - **Mapa kontynentu** — hexy są symbolami regionów (eksploracja, wybór miejsca na osadę, szlaki handlowe).
-- **Region** — osobna, **duża** mapa (rzędu 1–4 km²) z siatką budowlaną 1 m, na której można zbudować naprawdę duże miasto. **W jednym regionie jest jedna osada/miasto.**
+- **Region** — osobna, **duża** mapa (rzędu 1–4 km²) z siatką budowlaną 1 m, na której można zbudować naprawdę duże miasto. **W jednym regionie jest jedna osada/miasto.** Regiony są wycinkami **jednego spójnego kontynentu**:
+  rzeki i brzegi przechodzą z regionu do regionu, z krawędzi widać sąsiednie ziemie (nocą światła ich osad),
+  a oddalenie kamery płynnie przechodzi w mapę kontynentu (decyzja D20).
 
 Początkowo gracz zna tylko niewielki fragment mapy; kolejne obszary odkrywa poprzez eksplorację. Odkrywanie jest ważną częścią progresji.
 
