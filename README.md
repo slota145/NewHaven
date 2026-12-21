@@ -29,6 +29,10 @@ powershell -ExecutionPolicy Bypass -File tests/run_tests.ps1 -Godot <Godot_conso
 
 Testy są headless (`tests/test_*.gd`, prosty framework z `tests/test_base.gd`).
 
+## Zrzuty ekranu
+
+`tools/screenshot.sh` robi zrzuty menu i ekranu gry o różnych porach dnia i roku (Linux, także bez monitora: Xvfb).
+
 ## Budowanie
 
 `tools/build.sh` buduje wszystko do `build/` (APK, Windows, Linux, paczki `.pck`, `version.json`).

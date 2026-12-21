@@ -12,6 +12,27 @@ func run() -> void:
 			if text.contains("res://src/view") or text.contains("res://src/ui") or text.contains("res://scenes"):
 				bad.append(path)
 	check(bad.is_empty(), "sim/defs/core do not depend on view or UI %s" % str(bad))
+	# also by class name: the lower layers never name a class of a higher one
+	var layers: Array[Array] = [
+		[["res://src/core"], ["res://src/defs", "res://src/sim", "res://src/view", "res://src/ui", "res://src/game"]],
+		[["res://src/defs"], ["res://src/sim", "res://src/view", "res://src/ui", "res://src/game"]],
+		[["res://src/sim"], ["res://src/view", "res://src/ui", "res://src/game"]],
+	]
+	for layer: Array in layers:
+		var names: Array[String] = []
+		for dir: String in layer[1]:
+			for path: String in scripts_in(dir):
+				var m := RegEx.create_from_string("(?m)^class_name\\s+(\\w+)").search(FileAccess.get_file_as_string(path))
+				if m:
+					names.append(m.get_string(1))
+		var uses: Array[String] = []
+		for dir: String in layer[0]:
+			for path: String in scripts_in(dir):
+				var text := FileAccess.get_file_as_string(path)
+				for n: String in names:
+					if RegEx.create_from_string("\\b%s\\b" % n).search(text):
+						uses.append("%s -> %s" % [path.get_file(), n])
+		check(uses.is_empty(), "%s uses no higher layer %s" % [layer[0][0], str(uses)])
 	check(int(ProjectSettings.get_setting("debug/gdscript/warnings/untyped_declaration")) == 2,
 		"untyped declarations are errors")
 	check(ProjectSettings.get_setting("rendering/renderer/rendering_method") == "mobile", "Mobile renderer")

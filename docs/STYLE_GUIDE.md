@@ -12,6 +12,7 @@
 | `port_day_v01.jpg`, `port_night_v01.jpg` | duże miasto portowe, dzień i noc — wzór oświetlenia nocnego |
 | `ship_arrival_v01.jpg` | statek wpływający do portu, woda, nastrój zachodu słońca |
 | `ship_sheet_v01.jpg` | arkusz referencyjny trójmasztowca (rzuty, żagle rozwinięte/zwinięte, części osobno) |
+| `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |
 | `palette_v01.png` | paleta poniżej |
 
 ## Co w konceptach działa i zostaje
@@ -29,7 +30,7 @@
 
 - **Pory roku zmieniają tylko kolory, nie kształty.** Cztery koncepty wioski to ta sama scena — tak też zrobimy w grze (shader pór roku + śnieg na górnych ścianach voxeli), bez osobnych modeli.
 - **Epoka (DECYZJA):** świat jest **fikcyjny — mieszanka średniowiecza i kolonializmu**. Obok siebie mogą stać kamienne zamki z blankami, gotyckie kościoły i mury miejskie oraz drewniane palisady, forty z bastionami, żaglowce kolonialne i porty handlowe. Nie trzymamy się żadnego realnego kraju ani dokładnej daty. Przykładowo: wczesna osada = palisada i drewno (klimat kolonialny), duże miasto = kamienne mury, zamek, katedra (klimat średniowieczny), a statki i port = złota era żaglowców.
-- **Flagi (DECYZJA):** wszystkie flagi, herby i symbole są **fikcyjne**. Koncepty z flagami przypominającymi realne państwa (np. trójkolorowe pasy) traktujemy tylko jako referencje kształtu. Projekt flag: `assets/concepts/style/flags.md`; po wybraniu flagi dopisujemy jej opis do wszystkich promptów.
+- **Flagi (DECYZJA):** wszystkie flagi, herby i symbole są **fikcyjne**. Koncepty z flagami przypominającymi realne państwa (np. trójkolorowe pasy) traktujemy tylko jako referencje kształtu. Wybrane flagi: `flags_v01.jpg`, opis do wklejania w prompty: `assets/concepts/style/flags.md`.
 - **Skala statku:** trójmasztowiec 30 m to ok. 300 voxeli długości. Model będzie duży — potrzebne LOD i osobne części (już zaplanowane). Na start warto mieć też mniejsze statki (łódź rybacka, slup, bryg).
 - Obrazy z Gemini to referencje kształtu, proporcji i kolorów — nie są „prawdziwymi" voxelami w skali 10 cm.
 

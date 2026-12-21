@@ -55,9 +55,8 @@ layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-disabled = true
 theme_override_font_sizes/font_size = 24
-text = "Nowa gra (wkrótce)"
+text = "Nowa gra"
 
 [node name="Quit" type="Button" parent="Center/Column"]
 unique_name_in_owner = true

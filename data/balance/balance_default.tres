@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="BalanceConfig" format=3]
+
+[ext_resource type="Script" path="res://src/defs/balance_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+day_real_seconds = 420.0
+days_per_season = 6
+start_minute_of_day = 360

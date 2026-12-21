@@ -4,8 +4,10 @@ extends Node
 ## validate() lists every problem at start, so a broken reference shows up at once, not hours into a game.
 
 const GOODS_DIR := "res://data/goods"
+const BALANCE_PATH := "res://data/balance/balance_default.tres"
 
 var goods: Dictionary[StringName, GoodDef] = {}
+var balance: BalanceConfig
 ## Problems found while loading (empty when all is fine).
 var errors: Array[String] = []
 
@@ -19,6 +21,10 @@ func _ready() -> void:
 func load_all() -> void:
 	goods.clear()
 	errors.clear()
+	balance = load(BALANCE_PATH) as BalanceConfig if ResourceLoader.exists(BALANCE_PATH) else null
+	if balance == null:
+		errors.append("no balance config at %s" % BALANCE_PATH)
+		balance = BalanceConfig.new()  # defaults keep the game running
 	for def: Resource in load_dir(GOODS_DIR):
 		add_good(def as GoodDef)
 	if goods.is_empty():

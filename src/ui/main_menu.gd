@@ -1,5 +1,5 @@
 extends Control
-## Main menu: New game (from milestone M3), Quit; version in the corner and the update bar.
+## Main menu: New game, Quit; version in the corner and the update bar.
 ## The update bar works only in an exported game (Updater.enabled): the menu checks for a new build
 ## by itself, and the button downloads the game pack (a few MB instead of the whole app).
 ## Updates work the same way as in Voxel RPG (src/core/updater.gd).
@@ -12,7 +12,11 @@ extends Control
 @onready var _update_button: Button = %UpdateButton
 
 
+const GAME_SCENE := "res://scenes/game.tscn"
+
+
 func _ready() -> void:
+	_new_game.pressed.connect(func() -> void: get_tree().change_scene_to_file.call_deferred(GAME_SCENE))
 	_quit.pressed.connect(get_tree().quit)
 	_update_button.pressed.connect(_on_update_pressed)
 	_version.text = version_label()
@@ -20,7 +24,7 @@ func _ready() -> void:
 	_on_update_state(Updater.state)
 	if Updater.enabled and Updater.state == "idle":
 		Updater.check()
-	_quit.grab_focus.call_deferred()
+	_new_game.grab_focus.call_deferred()
 
 
 func _process(_delta: float) -> void:

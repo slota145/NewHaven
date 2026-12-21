@@ -25,3 +25,19 @@ Clean flat design, plain light background, each item labeled.
 
 Po wybraniu flag dopisz ich opis (barwy + znak) do promptów portu, statków i miast, np.:
 `Flags on ships and buildings: deep blue flag with a golden crowned ship (the Old Kingdom).`
+
+## Wybrane flagi (v01) — `flags_v01.jpg`
+
+**Stare Królestwo:** granatowe pole, złota ramka z celtyckimi narożnikami, złoty **żaglowiec z koroną** i złote **słońce**.
+Proporzec: granatowy, złoty obrys, żaglowiec i słońce.
+
+**Kolonia (Nowa Przystań):** pole podzielone ukośnie na granatowe i złote ćwiartki, morski (teal) ukośny krzyż
+z falistymi pasami, w środku **kotwica z różą wiatrów i zieloną gałązką**. Proporzec: granatowy, kotwica z różą wiatrów i gałązka.
+
+Do promptów:
+- `Old Kingdom flag: deep blue field, golden border, a golden crowned sailing ship and a golden sun.`
+- `Colony flag: diagonally quartered deep blue and gold, teal saltire with wavy stripes, a teal and gold anchor with a compass rose and a green sprig in the center.`
+
+**Wersje voxelowe** z arkusza są za mało czytelne (zwłaszcza flaga kolonii — za dużo szczegółów na 24×16).
+W grze robimy uproszczone wersje ręcznie: dla kolonii same ćwiartki + ukośny krzyż + mała kotwica,
+dla królestwa granat, złota ramka i sylwetka statku. Kolory z palety: granat `#2c4a7a`, złoto `#c9a23e`, morski `#2f8aa0`, zieleń `#5c7f2c`.

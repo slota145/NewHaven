@@ -408,6 +408,7 @@ res://
 │   │   ├── needs/
 │   │   ├── routine/
 │   │   └── pathfinding/
+│   ├── game/                    # klej: scena gry, SimRunner (zegar czasu rzeczywistego → step())
 │   ├── view/                    # prezentacja 3D
 │   │   ├── world/               # terrain_chunk_view.gd, region_overlay.gd
 │   │   ├── buildings/
@@ -454,7 +455,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | # | Krok | Co sprawdzamy |
 |---|---|---|
 | M0 ✅ | Szkielet projektu: foldery, ustawienia typowania, testy, `DefDatabase`, pierwsze `GoodDef`, **updater + menu + CI** | projekt się otwiera, test „hello" przechodzi, baza wykrywa błędne odwołania |
-| M1 | `SimClock` + kalendarz + harmonogram + UI prędkości (pauza/1×/2×/4×) + panel debug | czas płynie niezależnie od FPS; test: N ticków = ten sam stan |
+| M1 ✅ | `SimClock` + kalendarz + harmonogram + UI prędkości (pauza/1×/2×/4×) + panel debug | czas płynie niezależnie od FPS; test: N ticków = ten sam stan |
 | M2 | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
 | M3 | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
 | M4 | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
