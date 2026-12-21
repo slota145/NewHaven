@@ -16,7 +16,7 @@ const SUN_LOW := Color("#ffb070")
 const MOON := Color("#8fa8d8")
 ## The light turns in steps of this many degrees, not every frame: a shadow map redrawn from a light that
 ## moves a little each frame makes the shadow edges crawl and shimmer.
-const SUN_STEP_DEG := 0.75
+const SUN_STEP_DEG := 0.2
 
 ## The camera, to fit the shadow distance to the zoom (optional).
 var rig: CameraRig
