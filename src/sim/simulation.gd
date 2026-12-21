@@ -25,6 +25,8 @@ var chronicle: Chronicle
 var rng := RandomNumberGenerator.new()
 var building_defs: Dictionary[StringName, BuildingDef] = {}
 var terrain_defs: Dictionary[StringName, TerrainDef] = {}
+## The common balance before the setup's speeds.
+var _base_balance: BalanceConfig
 var _commands: Array[SimCommand] = []
 var _handlers: Dictionary[StringName, Callable] = {}
 
@@ -32,8 +34,9 @@ var _handlers: Dictionary[StringName, Callable] = {}
 func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 		p_building_defs: Dictionary[StringName, BuildingDef] = {},
 		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}, p_names: NameList = null) -> void:
-	balance = p_balance if p_balance != null else BalanceConfig.new()
+	_base_balance = p_balance if p_balance != null else BalanceConfig.new()
 	setup = p_setup if p_setup != null else GameSetup.new()
+	balance = setup.apply_to(_base_balance)
 	building_defs = p_building_defs
 	terrain_defs = p_terrain_defs
 	calendar = GameCalendar.new(balance.days_per_season)
@@ -94,6 +97,7 @@ func step() -> void:
 func to_dict() -> Dictionary:
 	return {
 		"tick": tick,
+		"setup": setup.to_dict(),
 		"seed": world_seed,
 		"region_size": region.size,
 		"scheduler": scheduler.to_dict(),
@@ -119,6 +123,9 @@ func _edits_to_list() -> Array:
 @warning_ignore("integer_division")
 func from_dict(d: Dictionary) -> void:
 	tick = int(d.get("tick", tick))
+	if d.has("setup"):
+		setup = GameSetup.from_dict(d["setup"])
+		balance = setup.apply_to(_base_balance)
 	var saved_seed := int(d.get("seed", world_seed))
 	var saved_size := int(d.get("region_size", region.size))
 	if saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():

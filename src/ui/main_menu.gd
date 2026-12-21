@@ -12,11 +12,8 @@ extends Control
 @onready var _update_button: Button = %UpdateButton
 
 
-const GAME_SCENE := "res://scenes/game.tscn"
-
-
 func _ready() -> void:
-	_new_game.pressed.connect(func() -> void: get_tree().change_scene_to_file.call_deferred(GAME_SCENE))
+	_new_game.pressed.connect(open_new_game)
 	_quit.pressed.connect(get_tree().quit)
 	_update_button.pressed.connect(_on_update_pressed)
 	_version.text = version_label()
@@ -25,6 +22,20 @@ func _ready() -> void:
 	if Updater.enabled and Updater.state == "idle":
 		Updater.check()
 	_new_game.grab_focus.call_deferred()
+
+
+## The "New game" screen covers the menu until the player starts or goes back.
+func open_new_game() -> NewGameScreen:
+	var screen := NewGameScreen.new()
+	$Center.visible = false
+	_version.visible = false
+	add_child(screen)
+	screen.back_pressed.connect(func() -> void:
+		screen.queue_free()
+		$Center.visible = true
+		_version.visible = true
+		_new_game.grab_focus())
+	return screen
 
 
 func _process(_delta: float) -> void:

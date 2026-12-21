@@ -50,7 +50,7 @@ func add_settlers(families: int, children: int) -> void:
 			break
 		var h := list[i % list.size()]
 		_new_child(h, _sim.tick - _rand_range(0, (b.childhood_days - 1) * day))
-	_sim.chronicle.add(&"founded", [str(families), str(_count_all())])
+	_sim.chronicle.add(&"founded", [str(families), str(citizens.size()), _sim.setup.settlement_name])
 
 
 # --- each tick -------------------------------------------------------------------------------------------
@@ -317,10 +317,6 @@ func _rand_range(lo: int, hi: int) -> int:
 func _take_id() -> int:
 	_next_id += 1
 	return _next_id - 1
-
-
-func _count_all() -> int:
-	return citizens.size()
 
 
 # --- save ---------------------------------------------------------------------------------------------------

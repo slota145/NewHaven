@@ -4,6 +4,7 @@ extends PanelContainer
 ## and the latest lines of the chronicle. Doubles as the M5 debug panel for the population.
 
 var _sim: Simulation
+var _title: Label
 var _summary: Label
 var _families: VBoxContainer
 var _chronicle: Label
@@ -24,9 +25,9 @@ func _ready() -> void:
 	add_child(UiStyle.margin(stack, 12))
 	var head := HBoxContainer.new()
 	stack.add_child(head)
-	var title := UiStyle.label("Ludność", 24)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
+	_title = UiStyle.label("Ludność", 24)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_title)
 	var close := UiStyle.button("✕", Vector2(48, 44), 18)
 	close.pressed.connect(func() -> void: visible = false)
 	head.add_child(close)
@@ -71,6 +72,7 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	var pop := _sim.population
 	var places := pop.places()
+	_title.text = _sim.setup.settlement_name
 	_summary.text = ("Mieszkańcy: %d  (dorośli %d, dzieci %d, starsi %d)\nRodziny: %d, w obozie: %d\n"
 		+ "Mieszkania wolne: %d z %d · miejsca zajęte: %d z %d") % [
 		pop.count(), pop.count(Citizen.Stage.ADULT), pop.count(Citizen.Stage.CHILD), pop.count(Citizen.Stage.ELDER),

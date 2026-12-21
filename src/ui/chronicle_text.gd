@@ -10,7 +10,7 @@ static func line(entry: Dictionary) -> String:
 	var c: String = str(p[2]) if p.size() > 2 else ""
 	match String(entry.get("k", "")):
 		"founded":
-			return "Przybyli pierwsi osadnicy (rodzin: %s, osób: %s)." % [a, b]
+			return "Założono osadę %s (rodzin: %s, osób: %s)." % [c, a, b]
 		"born_girl":
 			return "Urodziła się %s (matka: %s, ojciec: %s)." % [a, b, c]
 		"born_boy":

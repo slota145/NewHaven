@@ -26,8 +26,14 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await _frames(10)
 	_save(out, "menu")
-	var game_script: GDScript = load("res://src/game/game_scene.gd")
-	game_script.set("world_seed", int(args[1]) if args.size() > 1 else 1234)
+	var screen: Node = current_scene.open_new_game()
+	screen.set_seed(1234)
+	await _frames(60)
+	_save(out, "new_game")
+	var defs: Node = root.get_node("DefDatabase")
+	var setup: GameSetup = defs.setup(&"normal")
+	setup.world_seed = int(args[1]) if args.size() > 1 else 1234
+	(load("res://src/game/game_launch.gd") as GDScript).set("setup", setup)
 	change_scene_to_file("res://scenes/game.tscn")
 	await _frames(10)
 	var game: Node = current_scene

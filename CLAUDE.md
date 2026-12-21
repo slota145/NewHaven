@@ -13,7 +13,7 @@ Zasady:
 - Logika na całkowitych tickach z `SimClock`, nigdy na `delta` klatki.
 - Statyczne typowanie GDScript wszędzie.
 - Rozwój iteracyjny: jeden kamień milowy naraz (sekcja 13 ARCHITECTURE.md).
-- Testy: `tests/run_tests.sh` (headless, `tests/test_*.gd` na bazie `tests/test_base.gd`). Uruchom przed commitem.
+- Testy: `tests/run_tests.sh` (headless, `tests/test_*.gd` na bazie `tests/test_base.gd`). Uruchom przed commitem. Testy idą równolegle (`JOBS=1` = po kolei).
   Zmienne pętli też typuj (`for x: int in ...`) — nietypowane deklaracje są błędami.
 
 ## Git

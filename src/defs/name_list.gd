@@ -6,3 +6,5 @@ extends Resource
 @export var female: PackedStringArray = []
 @export var male: PackedStringArray = []
 @export var family: PackedStringArray = []
+## Ideas for the settlement's name on the "New game" screen.
+@export var settlement: PackedStringArray = []

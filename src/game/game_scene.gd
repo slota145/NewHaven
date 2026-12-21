@@ -5,11 +5,6 @@ extends Node
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 
-## Seed of the region; 0 = random (screenshots and tests set it before the scene is ready).
-static var world_seed := 0
-## Which data/setup/*.tres starts the game (the New Game screen will set it, M5b).
-static var setup_id: StringName = &"normal"
-
 var runner: SimRunner
 var region_view: RegionView
 var buildings_view: BuildingsView
@@ -25,13 +20,7 @@ func _ready() -> void:
 	runner = SimRunner.new()
 	runner.name = "SimRunner"
 	add_child(runner)
-	var setup := DefDatabase.setup(setup_id)
-	if setup == null:
-		setup = GameSetup.new()
-	if world_seed > 0:
-		setup.world_seed = world_seed
-	elif setup.world_seed == 0:
-		setup.world_seed = randi_range(1, 999999)
+	var setup := GameLaunch.take()
 	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
 		DefDatabase.names)
 	var sim := runner.simulation

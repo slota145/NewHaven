@@ -482,7 +482,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M3 ✅ | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
 | M4 ✅ | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
 | M5 ✅ | Populacja w danych: mieszkańcy **z imionami i więziami rodzinnymi** (D21), gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
-| M5b | Ekran „Nowa gra”: zestawy (Spokojna / Normalna / Piaskownica) i ręczne ustawienia z `GameSetup` (osadnicy, towary, rozmiar regionu, ziarno, tempo) | każde ustawienie trafia do symulacji; ten sam zestaw + ziarno = ta sama gra |
+| M5b ✅ | Ekran „Nowa gra”: zestawy (Spokojna / Normalna / Piaskownica) i ręczne ustawienia z `GameSetup` (osadnicy, towary, rozmiar regionu, ziarno, tempo) | każde ustawienie trafia do symulacji; ten sam zestaw + ziarno = ta sama gra |
 | M6 | Workforce: przydział mieszkańców do pracy, produkcja zależna od obsady | brak ludzi = brak produkcji |
 | M7 | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych; **ślady ruchu → wydeptane ścieżki** (D21) | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
 | M8 | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
@@ -527,5 +527,10 @@ Notatki z realizacji:
   (stan w zapisie) — ta sama gra toczy się tak samo. **Kronika** (`Chronicle`, D21) zapisuje narodziny, pary,
   dorastanie, przeprowadzki i ukończone budowy; UI składa zdania. Imiona: `data/names/names_default.tres`.
   Próba: 4 rodziny + domy → po 83 dniach 65 osób w 19 rodzinach, 49% kobiet.
+- **M5b:** `NewGameScreen` składa jeden `GameSetup` (zestaw + własne zmiany: nazwa osady, rodziny, dzieci, zapasy,
+  region 128/192/256 m, ziarno jako liczba albo słowo, tempo budowy i dorastania, długość dnia, budowanie za darmo) i
+  przekazuje go przez `GameLaunch`. Tempa działają przez `GameSetup.apply_to()` — kopię `BalanceConfig` na czas tej gry,
+  więc systemy czytają tylko `sim.balance`. Całe ustawienia są w zapisie gry. Podgląd mapy (`RegionPreview`) generuje
+  region w wątku roboczym. Region 256 m startuje ok. 4 s na rendererze programowym (na telefonie niesprawdzone).
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.
