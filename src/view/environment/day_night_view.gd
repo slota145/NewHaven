@@ -46,8 +46,10 @@ func _ready() -> void:
 	_light.directional_shadow_blend_splits = true
 	_light.directional_shadow_max_distance = 140.0
 	_light.shadow_blur = 1.2
-	_light.shadow_bias = 0.04
-	_light.shadow_normal_bias = 1.2
+	# a too small bias lets the ground shadow itself in stripes ("shadow acne"), worst with a low sun
+	# and on phones (smaller atlas, less precise depth), so they get a larger one
+	_light.shadow_bias = 0.15 if mobile else 0.1
+	_light.shadow_normal_bias = 2.0 if mobile else 1.5
 	add_child(_light)
 	_env.background_mode = Environment.BG_COLOR
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

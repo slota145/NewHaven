@@ -486,7 +486,7 @@ Notatki z realizacji:
   stuknięcie w to samo miejsce (lub „Postaw”) stawia.
 - **Po M3:** palcem można przeciągać podgląd budynku (kamera wtedy stoi — `CameraInput.touch_filter`); wokół podglądu
   siatka 1 m, czerwone pola blokują budowę. Budynki wkopują się w zbocza (D19). Cienie: atlas 4096 (telefon 2048),
-  miękki filtr, 2 podziały, zasięg zależny od przybliżenia, a słońce obraca się skokami co 0,75° — ruch światła co klatkę
+  miękki filtr, 2 podziały, bias 0,1 (telefon 0,15 — mniejszy dawał paski na trawie), zasięg zależny od przybliżenia, a słońce obraca się skokami co 0,75° — ruch światła co klatkę
   powodował drżenie krawędzi cieni.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.
