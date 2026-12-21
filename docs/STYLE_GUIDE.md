@@ -28,8 +28,8 @@
 ## Na co uważać przy kolejnych konceptach
 
 - **Pory roku zmieniają tylko kolory, nie kształty.** Cztery koncepty wioski to ta sama scena — tak też zrobimy w grze (shader pór roku + śnieg na górnych ścianach voxeli), bez osobnych modeli.
-- **Epoka:** port z konceptu ma średniowieczny zamek z murami i gotycki kościół. To pasuje do późnego etapu „Miasto" albo do ruin, ale klimat kolonialny (XVII–XVIII w.) to raczej forty gwiaździste, palisady, kamienne bastiony i kościoły z drewnianą wieżą. Do ustalenia, jak „średniowieczne" ma być miasto.
-- **Flagi:** w konceptach pojawiają się flagi podobne do prawdziwych państw. Gra potrzebuje **własnej flagi stolicy/kolonii** — warto ją zaprojektować i dodawać do promptów.
+- **Epoka (DECYZJA):** świat jest **fikcyjny — mieszanka średniowiecza i kolonializmu**. Obok siebie mogą stać kamienne zamki z blankami, gotyckie kościoły i mury miejskie oraz drewniane palisady, forty z bastionami, żaglowce kolonialne i porty handlowe. Nie trzymamy się żadnego realnego kraju ani dokładnej daty. Przykładowo: wczesna osada = palisada i drewno (klimat kolonialny), duże miasto = kamienne mury, zamek, katedra (klimat średniowieczny), a statki i port = złota era żaglowców.
+- **Flagi (DECYZJA):** wszystkie flagi, herby i symbole są **fikcyjne**. Koncepty z flagami przypominającymi realne państwa (np. trójkolorowe pasy) traktujemy tylko jako referencje kształtu. Projekt flag: `assets/concepts/style/flags.md`; po wybraniu flagi dopisujemy jej opis do wszystkich promptów.
 - **Skala statku:** trójmasztowiec 30 m to ok. 300 voxeli długości. Model będzie duży — potrzebne LOD i osobne części (już zaplanowane). Na start warto mieć też mniejsze statki (łódź rybacka, slup, bryg).
 - Obrazy z Gemini to referencje kształtu, proporcji i kolorów — nie są „prawdziwymi" voxelami w skali 10 cm.
 

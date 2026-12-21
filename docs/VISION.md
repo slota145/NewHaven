@@ -40,6 +40,8 @@ Przyjemny, spokojny, **cozy** klimat. Grafika voxelowa, kolorowa i przyjazna dla
 
 Gracz powinien mieć przyjemność z obserwowania miasta — czasem po prostu przybliżyć kamerę i oglądać codzienne życie mieszkańców.
 
+**Epoka:** fikcyjna — mieszanka średniowiecza i kolonializmu (zamki, mury, gotyckie kościoły obok palisad, fortów i żaglowców). Wszystkie flagi, herby i państwa są fikcyjne.
+
 Gra nie opiera się na ciągłej presji, karaniu gracza ani agresywnych limitach czasowych.
 
 ## 3. Świat i eksploracja

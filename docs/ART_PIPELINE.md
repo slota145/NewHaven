@@ -21,7 +21,8 @@ Do kroku 3 najbardziej przydają się **rzuty ortograficzne** (przód, bok, tył
 - cozy, ciepła, kolorowa, ale nie krzykliwa paleta,
 - bez tekstur — każdy voxel to jeden kolor,
 - miękkie światło, delikatne cienie, lekko bajkowy klimat,
-- epoka: kolonizacja „nowego świata", ok. XVII–XVIII w., stylizowana (drewno, kamień, żagle, dachówka/strzecha).
+- epoka: **fikcyjna mieszanka średniowiecza i kolonializmu** — zamki, mury i gotyckie kościoły obok palisad, fortów i żaglowców; drewno, kamień, żagle, dachówka/strzecha,
+- **tylko fikcyjne flagi i herby** — nigdy flagi realnych państw (w promptach: „fictional flags and heraldry, not resembling any real country").
 
 **Wspólna paleta:** warto szybko ustalić stałą paletę (np. 64 kolory) i trzymać jej się w MagicaVoxel. Dzięki temu wszystkie modele będą do siebie pasować, a pory roku (shader zmieniający kolory) zadziałają na wszystkim jednakowo. Paleta z pierwszych dobrych konceptów może posłużyć jako baza.
 

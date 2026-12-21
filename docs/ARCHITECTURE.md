@@ -338,6 +338,8 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 | D13 | Porty i statki | **Rozbudowane, modułowe porty i dopracowane wizualnie statki** — jedna z wizytówek gry. | Osobny system `PortSystem`, modułowe definicje, shader wody wysokiej jakości. Szczegóły w sekcji 8a. |
 | D14 | Grafika koncepcyjna | Koncepty i referencje modeli generowane w **Gemini (Nano Banana 3)**. | Proces opisany w [ART_PIPELINE.md](ART_PIPELINE.md). |
 | D15 | Aktualizacje | **Aktualizacja z menu gry od pierwszej wersji** — updater z Voxel RPG: CI publikuje wydanie `nightly`, gra pobiera paczkę `.pck`. | `BASE_LEVEL` w `src/core/updater.gd` przy zmianach, których paczka nie przeniesie. Szczegóły w README. |
+| D16 | Epoka i świat | **Fikcyjna mieszanka średniowiecza i kolonializmu.** | Wczesne osady drewniane (palisady), duże miasta kamienne (mury, zamek, katedra); żaglowce i porty od początku. Opis w STYLE_GUIDE.md. |
+| D17 | Flagi i symbole | **Wyłącznie fikcyjne** flagi, herby i państwa. | Własna flaga stolicy i kolonii; prompty zawsze zastrzegają brak podobieństwa do realnych państw. |
 
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
