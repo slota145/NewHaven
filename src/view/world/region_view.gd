@@ -13,6 +13,9 @@ var tree_material := ShaderMaterial.new()
 var water_material := ShaderMaterial.new()
 var triangles := 0
 var chunks := 0
+var _map: RegionMap
+var _trees: Node3D
+var _tree_meshes: Array[ArrayMesh] = []
 
 
 func _init() -> void:
@@ -33,9 +36,7 @@ func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> 
 		var def: TerrainDef = terrain_defs.get(id)
 		colors.append(def.color if def else Color.MAGENTA)
 		vegetation.append(def.vegetation if def else 0.0)
-	var leafy := TreeMeshes.leafy()
-	var conifer := TreeMeshes.conifer()
-	var trees_by_chunk := _trees_by_chunk(map)
+	_map = map
 	for cz: int in range(0, map.size, CHUNK):
 		for cx: int in range(0, map.size, CHUNK):
 			var meshes := TerrainMesher.build_chunk(map, cx, cz, CHUNK, colors, vegetation)
@@ -43,12 +44,23 @@ func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> 
 			var water: MeshBuilder = meshes["water"]
 			_add_mesh(ground, ground_material, true)
 			_add_mesh(water, water_material, false)
-			var key := Vector2i(cx, cz)
-			if trees_by_chunk.has(key):
-				var lists: Array = trees_by_chunk[key]
-				_add_trees(map, lists[RegionMap.TREE_LEAFY], leafy)
-				_add_trees(map, lists[RegionMap.TREE_CONIFER], conifer)
 			chunks += 1
+	_tree_meshes = [TreeMeshes.leafy(), TreeMeshes.conifer()]
+	rebuild_trees()
+
+
+## Draws the trees again (after some were cut or cleared).
+func rebuild_trees() -> void:
+	if _trees:
+		_trees.free()
+	_trees = Node3D.new()
+	_trees.name = "Trees"
+	add_child(_trees)
+	var by_chunk := _trees_by_chunk(_map)
+	for key: Vector2i in by_chunk:
+		var lists: Array = by_chunk[key]
+		_add_trees(_map, lists[RegionMap.TREE_LEAFY], _tree_meshes[RegionMap.TREE_LEAFY])
+		_add_trees(_map, lists[RegionMap.TREE_CONIFER], _tree_meshes[RegionMap.TREE_CONIFER])
 
 
 func _add_mesh(b: MeshBuilder, material: Material, shadows: bool) -> void:
@@ -68,6 +80,8 @@ func _trees_by_chunk(map: RegionMap) -> Dictionary:
 	var out := {}
 	for t: int in map.tree_cells.size():
 		var cell := map.tree_cells[t]
+		if map.removed_trees.has(cell):
+			continue
 		var key := Vector2i((cell % map.size) / CHUNK * CHUNK, (cell / map.size) / CHUNK * CHUNK)
 		if not out.has(key):
 			out[key] = [PackedInt32Array(), PackedInt32Array()]
@@ -102,7 +116,8 @@ func _add_trees(map: RegionMap, cells: PackedInt32Array, mesh: ArrayMesh) -> voi
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = tree_material
-	add_child(mmi)
+	_trees.add_child(mmi)
+	@warning_ignore("integer_division")
 	triangles += cells.size() * mesh.surface_get_array_index_len(0) / 3
 
 

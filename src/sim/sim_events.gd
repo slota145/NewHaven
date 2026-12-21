@@ -7,3 +7,11 @@ extends RefCounted
 signal day_started(day: int)
 signal season_changed(season: int, year: int)
 signal year_started(year: int)
+
+signal building_placed(id: int)
+signal building_completed(id: int)
+signal building_removed(id: int)
+## Cell indices of trees that disappeared (cleared for a building, later cut by woodcutters).
+signal trees_removed(cells: PackedInt32Array)
+## A player command could not be done; the text is shown to the player.
+signal command_failed(reason: String)

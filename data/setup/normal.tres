@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GameSetup" format=3]
+
+[ext_resource type="Script" path="res://src/defs/game_setup.gd" id="1_d6vj4"]
+
+[resource]
+script = ExtResource("1_d6vj4")
+display_name = "Normalna"
+description = "Kilka rodzin, trochę drewna i desek na pierwsze budynki."
+starting_goods = Dictionary[StringName, int]({
+&"bread": 40,
+&"planks": 30,
+&"wood": 60
+})

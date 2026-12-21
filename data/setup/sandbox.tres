@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GameSetup" format=3]
+
+[ext_resource type="Script" path="res://src/defs/game_setup.gd" id="1_1iwfy"]
+
+[resource]
+script = ExtResource("1_1iwfy")
+display_name = "Piaskownica"
+description = "Budowanie bez kosztów i bardzo szybko — do swobodnego tworzenia."
+starting_goods = Dictionary[StringName, int]({
+&"bread": 999,
+&"planks": 999,
+&"wood": 999
+})
+build_time_multiplier = 0.1
+free_building = true

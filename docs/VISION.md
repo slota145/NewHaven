@@ -65,6 +65,13 @@ Start: niewielka ekspedycja ze starego kontynentu — kilku osadników, podstawo
 
 Etapy rozwoju: **Obóz → Wioska → Miasteczko → Miasto**.
 
+### Nowa gra na własnych zasadach
+
+Przy tworzeniu nowej gry gracz może **dostosować świat do swojej fantazji**, np.:
+liczba osadników na start (i ile wśród nich par i dzieci), ilość towarów na start, rozmiar regionu, ziarno mapy,
+tempo budowy, tempo dorastania i przyrostu, tryb swobodny (budowanie bez kosztów). Gotowe zestawy (np. „Spokojna”,
+„Normalna”, „Piaskownica”) plus pełna ręczna konfiguracja.
+
 Rozwój zależy od: liczby mieszkańców, żywności, infrastruktury, dostępu do surowców, budynków usługowych, zadowolenia mieszkańców, technologii.
 
 Gracz może wracać do wcześniej założonych osad i rozwijać je w dowolnym momencie.

@@ -1,29 +1,41 @@
 class_name Simulation
 extends RefCounted
 ## Root of the game state and the fixed order of systems in one tick (docs/ARCHITECTURE.md, section 3).
-## Pure data and logic: no nodes, no rendering, runs headless. Driven from the game layer (or by tests) via step().
-## 1 tick = 1 game minute.
+## Pure data and logic: no nodes, no rendering, runs headless. Driven from the game layer (or by tests)
+## via step(). 1 tick = 1 game minute.
+## Built from a GameSetup (decision D18: every starting value comes from there) and the definitions
+## it needs, passed in (the simulation does not reach for the DefDatabase autoload).
 
 var tick: int
 var world_seed: int
+var setup: GameSetup
 var calendar: GameCalendar
 ## The ground of the region (one region = one settlement, decision D11).
 var region: RegionMap
 var scheduler := EventScheduler.new()
 var events := SimEvents.new()
+var stockpile := Stockpile.new()
+var buildings: BuildingSystem
+var building_defs: Dictionary[StringName, BuildingDef] = {}
+var terrain_defs: Dictionary[StringName, TerrainDef] = {}
 var _commands: Array[SimCommand] = []
 var _handlers: Dictionary[StringName, Callable] = {}
-var _region_size: int
 
 
-func _init(balance: BalanceConfig = null, p_world_seed: int = 1) -> void:
+func _init(balance: BalanceConfig = null, p_setup: GameSetup = null,
+		p_building_defs: Dictionary[StringName, BuildingDef] = {},
+		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}) -> void:
 	if balance == null:
 		balance = BalanceConfig.new()
-	_region_size = balance.region_size
+	setup = p_setup if p_setup != null else GameSetup.new()
+	building_defs = p_building_defs
+	terrain_defs = p_terrain_defs
 	calendar = GameCalendar.new(balance.days_per_season)
 	tick = balance.start_minute_of_day
-	world_seed = p_world_seed
-	region = RegionGenerator.generate(world_seed, _region_size)
+	world_seed = setup.world_seed
+	region = RegionGenerator.generate(world_seed, setup.region_size)
+	buildings = BuildingSystem.new(self)
+	stockpile.add_all(setup.starting_goods)
 
 
 ## Queues a player action for the start of the next tick.
@@ -43,7 +55,7 @@ func step() -> void:
 	_commands = []
 	for command: SimCommand in commands:
 		command.apply(self)
-	# 2. time and planned events
+	# 2. time and planned events (construction finishing, ...)
 	tick += 1
 	for event: Dictionary in scheduler.pop_due(tick):
 		var handler: Callable = _handlers.get(event["type"], Callable())
@@ -51,7 +63,7 @@ func step() -> void:
 			handler.call(event)
 		else:
 			push_warning("Simulation: no handler for event %s" % event["type"])
-	# (later: construction, workforce, production, logistics, needs, population, settlements)
+	# (later: workforce, production, logistics, needs, population, settlements)
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -62,15 +74,31 @@ func step() -> void:
 				events.year_started.emit(calendar.year(tick))
 
 
+## The game state as plain data. The region is not saved: it is generated again from the seed,
+## then its changes (removed trees) are applied.
 func to_dict() -> Dictionary:
-	# the region is not saved: it is generated again from the seed (later: plus the list of changes)
-	return {"tick": tick, "seed": world_seed, "scheduler": scheduler.to_dict()}
+	return {
+		"tick": tick,
+		"seed": world_seed,
+		"region_size": region.size,
+		"scheduler": scheduler.to_dict(),
+		"stockpile": stockpile.to_dict(),
+		"buildings": buildings.to_dict(),
+		"removed_trees": region.removed_trees.keys(),
+	}
 
 
 func from_dict(d: Dictionary) -> void:
 	tick = int(d.get("tick", tick))
 	var saved_seed := int(d.get("seed", world_seed))
-	if saved_seed != world_seed:
+	var saved_size := int(d.get("region_size", region.size))
+	if saved_seed != world_seed or saved_size != region.size:
 		world_seed = saved_seed
-		region = RegionGenerator.generate(world_seed, _region_size)
+		region = RegionGenerator.generate(world_seed, saved_size)
+		buildings = BuildingSystem.new(self)
+	region.removed_trees.clear()
+	for cell: Variant in d.get("removed_trees", []):
+		region.removed_trees[int(cell)] = true
 	scheduler.from_dict(d.get("scheduler", {}))
+	stockpile.from_dict(d.get("stockpile", {}))
+	buildings.from_dict(d.get("buildings", {}))

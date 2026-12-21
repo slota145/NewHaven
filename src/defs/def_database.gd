@@ -5,11 +5,16 @@ extends Node
 
 const GOODS_DIR := "res://data/goods"
 const TERRAIN_DIR := "res://data/terrain"
+const BUILDINGS_DIR := "res://data/buildings"
+const SETUP_DIR := "res://data/setup"
 const BALANCE_PATH := "res://data/balance/balance_default.tres"
 
 var goods: Dictionary[StringName, GoodDef] = {}
 var balance: BalanceConfig
 var terrains: Dictionary[StringName, TerrainDef] = {}
+var buildings: Dictionary[StringName, BuildingDef] = {}
+## Ready-made game setups by file name (normal, peaceful, sandbox).
+var setups: Dictionary[StringName, GameSetup] = {}
 ## Problems found while loading (empty when all is fine).
 var errors: Array[String] = []
 
@@ -32,6 +37,30 @@ func load_all() -> void:
 	if goods.is_empty():
 		errors.append("no goods found in %s" % GOODS_DIR)
 	terrains.clear()
+	buildings.clear()
+	for def: Resource in load_dir(BUILDINGS_DIR):
+		var b := def as BuildingDef
+		if b == null or b.id == &"" or buildings.has(b.id):
+			errors.append("bad or duplicate building in %s" % BUILDINGS_DIR)
+			continue
+		buildings[b.id] = b
+		for good: StringName in b.build_cost:
+			if not goods.has(good):
+				errors.append("building %s costs an unknown good %s" % [b.id, good])
+		if b.footprint.x < 1 or b.footprint.y < 1:
+			errors.append("building %s has an empty footprint" % b.id)
+	setups.clear()
+	for path: String in _names(SETUP_DIR):
+		var s := load(SETUP_DIR.path_join(path)) as GameSetup
+		if s == null:
+			errors.append("bad game setup %s" % path)
+			continue
+		setups[StringName(path.get_basename().get_basename())] = s
+		for good: StringName in s.starting_goods:
+			if not goods.has(good):
+				errors.append("setup %s starts with an unknown good %s" % [path, good])
+	if not setups.has(&"normal"):
+		errors.append("no normal game setup in %s" % SETUP_DIR)
 	for def: Resource in load_dir(TERRAIN_DIR):
 		var t := def as TerrainDef
 		if t == null or t.id == &"" or terrains.has(t.id):
@@ -61,6 +90,26 @@ func terrain(id: StringName) -> TerrainDef:
 
 func has_good(id: StringName) -> bool:
 	return goods.has(id)
+
+
+func building(id: StringName) -> BuildingDef:
+	return buildings.get(id) as BuildingDef
+
+
+## A copy of a ready-made setup (the copy can be tailored without changing the original).
+func setup(id: StringName = &"normal") -> GameSetup:
+	var s: GameSetup = setups.get(id, setups.get(&"normal"))
+	return s.duplicate(true) as GameSetup if s else GameSetup.new()
+
+
+static func _names(dir: String) -> Array[String]:
+	var out: Array[String] = []
+	if DirAccess.dir_exists_absolute(dir):
+		for file_name: String in ResourceLoader.list_directory(dir):
+			if file_name.ends_with(".tres") or file_name.ends_with(".res"):
+				out.append(file_name)
+	out.sort()
+	return out
 
 
 ## Every resource in a folder, sorted by file name. ResourceLoader.list_directory also sees the

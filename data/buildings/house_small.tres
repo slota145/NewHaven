@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_v0knk"]
+
+[resource]
+script = ExtResource("1_v0knk")
+id = &"house_small"
+display_name = "Mały dom"
+description = "Dom dla jednej rodziny (3–4 miejsca)."
+category = &"housing"
+footprint = Vector2i(5, 6)
+build_cost = Dictionary[StringName, int]({
+&"planks": 4,
+&"wood": 8
+})
+chimney = true

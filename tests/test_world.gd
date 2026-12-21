@@ -54,10 +54,15 @@ func _generator() -> void:
 
 func _simulation() -> void:
 	var balance := BalanceConfig.new()
-	balance.region_size = 64
-	var sim := Simulation.new(balance, 77)
+	var setup := GameSetup.new()
+	setup.region_size = 64
+	setup.world_seed = 77
+	var sim := Simulation.new(balance, setup)
 	check(sim.region != null and sim.region.size == 64 and sim.region.world_seed == 77, "the simulation owns its region")
-	var other := Simulation.new(balance, 5)
+	var setup2 := GameSetup.new()
+	setup2.region_size = 64
+	setup2.world_seed = 5
+	var other := Simulation.new(balance, setup2)
 	other.from_dict(sim.to_dict())
 	check(other.world_seed == 77 and other.region.heights == sim.region.heights, "loading a game rebuilds its region from the seed")
 
@@ -70,7 +75,7 @@ func _view() -> void:
 	var ground := 0
 	var water := 0
 	var tree_instances := 0
-	for child: Node in view.get_children():
+	for child: Node in view.get_children() + view.get_node("Trees").get_children():
 		if child is MultiMeshInstance3D:
 			tree_instances += (child as MultiMeshInstance3D).multimesh.instance_count
 		elif child is MeshInstance3D:
@@ -82,6 +87,12 @@ func _view() -> void:
 	check(view.chunks == 4 and ground == 4, "64 m region: 4 chunks of ground (%d)" % ground)
 	check(water > 0, "water meshes built (%d)" % water)
 	check(tree_instances == map.tree_cells.size(), "every tree is drawn (%d of %d)" % [tree_instances, map.tree_cells.size()])
+	var cut := map.remove_trees_in(Rect2i(0, 0, 32, 64))
+	view.rebuild_trees()
+	var left := 0
+	for child: Node in view.get_node("Trees").get_children():
+		left += (child as MultiMeshInstance3D).multimesh.instance_count
+	check(not cut.is_empty() and left == map.tree_cells.size() - cut.size(), "cleared trees are not drawn (%d left)" % left)
 	check(view.triangles > 0, "triangles counted (%d)" % view.triangles)
 	view.free()
 

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GameSetup" format=3]
+
+[ext_resource type="Script" path="res://src/defs/game_setup.gd" id="1_k2ync"]
+
+[resource]
+script = ExtResource("1_k2ync")
+display_name = "Spokojna"
+description = "Więcej zapasów i szybsza budowa — na spokojny start."
+starting_goods = Dictionary[StringName, int]({
+&"bread": 100,
+&"planks": 80,
+&"wood": 150
+})
+build_time_multiplier = 0.5

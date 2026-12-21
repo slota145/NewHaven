@@ -1,0 +1,26 @@
+class_name BuildingDef
+extends Resource
+## A kind of building: size on the 1 m grid, cost, build time and (for now) the look of its placeholder model.
+## Instances in res://data/buildings/*.tres; the simulation refers to them by id.
+
+@export var id: StringName
+@export var display_name: String
+@export_multiline var description: String
+## Group in the build menu: housing, production, storage, ...
+@export var category: StringName
+## Size in metres (cells) before rotation: x = width, y = depth.
+@export var footprint := Vector2i(4, 4)
+## Goods taken from the settlement stock when the building is placed.
+@export var build_cost: Dictionary[StringName, int] = {}
+## Game minutes (ticks) the construction takes.
+@export var build_time: int = 240
+## Ground it may stand on (TerrainDef ids); empty = any buildable ground.
+@export var allowed_terrain: Array[StringName] = []
+## Largest height difference inside the footprint, in 0.25 m steps; the rest is levelled by the foundation.
+@export var max_slope: int = 3
+
+@export_group("Placeholder look")
+@export var wall_color := Color(0.94, 0.89, 0.78)
+@export var roof_color := Color(0.71, 0.26, 0.18)
+@export var wall_height: float = 3.0
+@export var chimney := false

@@ -1,23 +1,37 @@
 extends Node
-## The game screen: runs a new simulation and shows its region in 3D (milestone M2) with the day/night
-## light, the seasons, the camera, the time bar and the debug panel (F3).
+## The game screen: runs a new simulation and shows its region in 3D with the day/night light, the seasons,
+## the camera, the buildings (M3: placing, construction sites, demolishing), the time bar, the goods,
+## the build bar and the debug panel (F3).
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 
 ## Seed of the region; 0 = random (screenshots and tests set it before the scene is ready).
 static var world_seed := 0
+## Which data/setup/*.tres starts the game (the New Game screen will set it, M5b).
+static var setup_id: StringName = &"normal"
 
 var runner: SimRunner
 var region_view: RegionView
+var buildings_view: BuildingsView
+var build_tool: BuildTool
 var rig: CameraRig
 var _debug: Label
+var _message: Label
+var _message_left := 0.0
 
 
 func _ready() -> void:
 	runner = SimRunner.new()
 	runner.name = "SimRunner"
 	add_child(runner)
-	runner.start_new(DefDatabase.balance, world_seed if world_seed > 0 else randi_range(1, 999999))
+	var setup := DefDatabase.setup(setup_id)
+	if setup == null:
+		setup = GameSetup.new()
+	if world_seed > 0:
+		setup.world_seed = world_seed
+	elif setup.world_seed == 0:
+		setup.world_seed = randi_range(1, 999999)
+	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains)
 	var sim := runner.simulation
 	var map := sim.region
 
@@ -30,6 +44,11 @@ func _ready() -> void:
 	var day_night := DayNightView.new()
 	world.add_child(day_night)
 	day_night.setup(sim, runner.clock, region_view)
+	buildings_view = BuildingsView.new()
+	buildings_view.name = "Buildings"
+	world.add_child(buildings_view)
+	buildings_view.setup(sim, region_view.ground_material)
+	sim.events.trees_removed.connect(func(_cells: PackedInt32Array) -> void: region_view.rebuild_trees())
 
 	rig = CameraRig.new()
 	rig.bounds = Rect2(0, 0, map.size, map.size)
@@ -40,6 +59,10 @@ func _ready() -> void:
 	var input := CameraInput.new()
 	input.rig = rig
 	add_child(input)
+	build_tool = BuildTool.new()
+	build_tool.runner = runner
+	build_tool.camera = rig.camera
+	world.add_child(build_tool)
 
 	var ui := CanvasLayer.new()
 	add_child(ui)
@@ -48,6 +71,26 @@ func _ready() -> void:
 	bar.setup(sim, runner.clock)
 	bar.menu_pressed.connect(_back_to_menu)
 	bar.north_pressed.connect(rig.face_north)
+	var goods := GoodsBar.new()
+	ui.add_child(goods)
+	goods.setup(sim, DefDatabase.goods)
+	var build_bar := BuildBar.new()
+	ui.add_child(build_bar)
+	build_bar.setup(sim, build_tool, DefDatabase.goods)
+	var panel := BuildingPanel.new()
+	ui.add_child(panel)
+	panel.setup(sim)
+	build_tool.selected.connect(panel.show_building)
+	build_tool.changed.connect(func() -> void:
+		if build_tool.active():
+			panel.show_building(0))
+	_message = UiStyle.label("", 22)
+	_message.add_theme_color_override("font_color", UiStyle.BAD)
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_message.position.y = 120
+	ui.add_child(_message)
+	sim.events.command_failed.connect(_show_message)
 	_debug = Label.new()
 	_debug.position = Vector2(12, 84)
 	_debug.add_theme_font_size_override("font_size", 16)
@@ -57,15 +100,25 @@ func _ready() -> void:
 	ui.add_child(_debug)
 
 
-func _process(_delta: float) -> void:
+func _show_message(text: String) -> void:
+	_message.text = text
+	_message.visible = true
+	_message_left = 3.0
+
+
+func _process(delta: float) -> void:
+	if _message_left > 0.0:
+		_message_left -= delta
+		_message.visible = _message_left > 0.0
 	if _debug.visible:
 		var sim := runner.simulation
 		_debug.text = ("tick %d\nprędkość %s\nticków/s %.1f (cel %.1f)\nzaplanowane zdarzenia %d\n"
-			+ "region %d × %d m, ziarno %d\nkawałki %d, trójkąty %d, drzewa %d\nFPS %d") % [
+			+ "region %d × %d m, ziarno %d\nkawałki %d, trójkąty %d, drzewa %d, budynki %d\nFPS %d") % [
 			sim.tick, "pauza" if runner.clock.paused else "%d×" % runner.clock.speed(),
 			runner.measured_rate, 0.0 if runner.clock.paused else runner.clock.base_rate * runner.clock.speed(),
 			sim.scheduler.size(), sim.region.size, sim.region.size, sim.world_seed,
-			region_view.chunks, region_view.triangles, sim.region.tree_cells.size(),
+			region_view.chunks, region_view.triangles,
+			sim.region.tree_cells.size() - sim.region.removed_trees.size(), sim.buildings.buildings.size(),
 			Engine.get_frames_per_second()]
 
 
@@ -81,7 +134,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F3:
 			_debug.visible = not _debug.visible
 		KEY_ESCAPE:
-			_back_to_menu()
+			if build_tool.active():
+				build_tool.cancel()
+			else:
+				_back_to_menu()
 		_:
 			return
 	get_viewport().set_input_as_handled()

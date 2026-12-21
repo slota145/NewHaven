@@ -340,6 +340,7 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 | D15 | Aktualizacje | **Aktualizacja z menu gry od pierwszej wersji** — updater z Voxel RPG: CI publikuje wydanie `nightly`, gra pobiera paczkę `.pck`. | `BASE_LEVEL` w `src/core/updater.gd` przy zmianach, których paczka nie przeniesie. Szczegóły w README. |
 | D16 | Epoka i świat | **Fikcyjna mieszanka średniowiecza i kolonializmu.** | Wczesne osady drewniane (palisady), duże miasta kamienne (mury, zamek, katedra); żaglowce i porty od początku. Opis w STYLE_GUIDE.md. |
 | D17 | Flagi i symbole | **Wyłącznie fikcyjne** flagi, herby i państwa. | Własna flaga stolicy i kolonii; prompty zawsze zastrzegają brak podobieństwa do realnych państw. |
+| D18 | Ustawienia nowej gry | Gracz **dostosowuje grę przy tworzeniu**: osadnicy na start, towary na start, rozmiar regionu, ziarno, tempo budowy/dorastania, tryb swobodny itd. Gotowe zestawy + ręczna konfiguracja. | Wszystkie wartości startowe żyją w `GameSetup` (Resource, zestawy w `data/setup/`), przekazywanym do `Simulation` — nigdy na sztywno w kodzie. Ekran „Nowa gra” po M5 (gdy są już osadnicy i towary). |
 
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
@@ -457,9 +458,10 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M0 ✅ | Szkielet projektu: foldery, ustawienia typowania, testy, `DefDatabase`, pierwsze `GoodDef`, **updater + menu + CI** | projekt się otwiera, test „hello" przechodzi, baza wykrywa błędne odwołania |
 | M1 ✅ | `SimClock` + kalendarz + harmonogram + UI prędkości (pauza/1×/2×/4×) + panel debug | czas płynie niezależnie od FPS; test: N ticków = ten sam stan |
 | M2 ✅ | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
-| M3 | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
+| M3 ✅ | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
 | M4 | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
 | M5 | Populacja w danych: mieszkańcy, gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
+| M5b | Ekran „Nowa gra”: zestawy (Spokojna / Normalna / Piaskownica) i ręczne ustawienia z `GameSetup` (osadnicy, towary, rozmiar regionu, ziarno, tempo) | każde ustawienie trafia do symulacji; ten sam zestaw + ziarno = ta sama gra |
 | M6 | Workforce: przydział mieszkańców do pracy, produkcja zależna od obsady | brak ludzi = brak produkcji |
 | M7 | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
 | M8 | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
@@ -472,5 +474,14 @@ Notatki z realizacji:
 - **M2:** region 128 × 128 m generuje się w ok. 60 ms (GDScript). Przy docelowych 1024 × 1024 m to kilka sekund —
   przed powiększeniem regionu: generowanie w wątku w tle i budowanie widoku tylko dla kawałków przy kamerze (LOD).
   Wysokość terenu w krokach 0,25 m; wzór voxeli 10 cm rysuje shader, nie geometria.
+- **M3:** `BuildingSystem` (sim) sprawdza: region, woda, teren (`TerrainDef.buildable`, `allowed_terrain`), nachylenie
+  (`max_slope` w krokach 0,25 m), zajętość (siatka `occupancy`) i koszt; plac budowy kończy zdarzenie w harmonogramie
+  (`build_time` × `GameSetup.build_time_multiplier`). Budynek stoi na poziomie najwyższego pola, fundament wypełnia do
+  najniższego. Drzewa pod budynkiem znikają (zapis trzyma `removed_trees`). Rozbiórka placu budowy zwraca cały koszt,
+  gotowego budynku — połowę. Start gry z `GameSetup` (`data/setup/`: normal, peaceful, sandbox; D18), wybór w M5b.
+  Modele zastępcze (`BuildingModels`): kamienny fundament, ściany z belkami, schodkowy dach dwuspadowy, komin;
+  plac budowy rośnie z postępem. Wskazywanie pola: promień kamery maszerujący po mapie wysokości (`TerrainPicker`),
+  bez fizyki. `BuildTool`: mysz — duch idzie za kursorem, klik stawia; dotyk — stuknięcie przesuwa ducha, drugie
+  stuknięcie w to samo miejsce (lub „Postaw”) stawia.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.

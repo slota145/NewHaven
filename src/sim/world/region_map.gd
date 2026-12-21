@@ -23,6 +23,9 @@ var water_level: int
 ## Trees: cell index and kind (parallel arrays).
 var tree_cells := PackedInt32Array()
 var tree_kinds := PackedByteArray()
+## Trees cut down or cleared for buildings (cell index -> true). Saved with the game: the region itself is
+## generated again from the seed, then these changes are applied.
+var removed_trees: Dictionary[int, bool] = {}
 
 
 func _init(p_world_seed: int = 0, p_size: int = 0) -> void:
@@ -72,3 +75,43 @@ func terrain_counts() -> PackedInt32Array:
 	for t: int in terrain:
 		counts[t] += 1
 	return counts
+
+
+func has_tree(cell: int) -> bool:
+	return _tree_lookup().has(cell) and not removed_trees.has(cell)
+
+
+## Removes the trees inside a rectangle of cells; returns the cells that had a tree.
+func remove_trees_in(rect: Rect2i) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var lookup := _tree_lookup()
+	for z: int in range(rect.position.y, rect.end.y):
+		for x: int in range(rect.position.x, rect.end.x):
+			var cell := index(x, z)
+			if in_bounds(x, z) and lookup.has(cell) and not removed_trees.has(cell):
+				removed_trees[cell] = true
+				out.append(cell)
+	return out
+
+
+## Lowest and highest ground (in steps) inside a rectangle.
+func height_range(rect: Rect2i) -> Vector2i:
+	var lo := 255
+	var hi := 0
+	for z: int in range(rect.position.y, rect.end.y):
+		for x: int in range(rect.position.x, rect.end.x):
+			var h := height(x, z)
+			lo = mini(lo, h)
+			hi = maxi(hi, h)
+	return Vector2i(lo, hi)
+
+
+var _lookup: Dictionary[int, int] = {}
+
+
+func _tree_lookup() -> Dictionary[int, int]:
+	if _lookup.size() != tree_cells.size():
+		_lookup.clear()
+		for t: int in tree_cells.size():
+			_lookup[tree_cells[t]] = t
+	return _lookup

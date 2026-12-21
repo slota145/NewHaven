@@ -34,6 +34,7 @@ func _run() -> void:
 	var runner: SimRunner = game.runner
 	var rig: CameraRig = game.rig
 	runner.clock.set_paused(true)
+	await _village(game, out)
 	for shot: Array in SHOTS:
 		rig.yaw = deg_to_rad(shot[5])
 		rig.distance = shot[6]
@@ -43,6 +44,70 @@ func _run() -> void:
 		await _frames(5)
 		_save(out, shot[0])
 	quit()
+
+
+## Builds a small village near the camera target: finished buildings and two construction sites,
+## then shows the build ghost and the info panel.
+func _village(game: Node, out: String) -> void:
+	var runner: SimRunner = game.runner
+	var rig: CameraRig = game.rig
+	var sim := runner.simulation
+	sim.stockpile.add(&"wood", 100)
+	sim.stockpile.add(&"planks", 60)
+	var centre := Vector2i(floori(rig.target.x), floori(rig.target.z))
+	for id: StringName in [&"storehouse", &"house_small", &"house_small", &"woodcutter", &"house_small"]:
+		_place_near(sim, id, centre)
+	for i: int in 500:
+		sim.step()
+	_place_near(sim, &"sawmill", centre)
+	_place_near(sim, &"house_small", centre)
+	for i: int in 150:
+		sim.step()
+	rig.yaw = deg_to_rad(-30.0)
+	rig.distance = 60.0
+	rig.snap()
+	await _frames(5)
+	_save(out, "game_village")
+	var tool: BuildTool = game.build_tool
+	tool.start(&"house_small")
+	await _frames(5)
+	_save(out, "game_build_ghost")
+	tool.cancel()
+	for id: int in sim.buildings.buildings:
+		if not sim.buildings.buildings[id].done:
+			tool.selected.emit(id)
+			break
+	await _frames(5)
+	_save(out, "game_building_panel")
+	tool.selected.emit(0)
+
+
+func _place_near(sim: Simulation, id: StringName, centre: Vector2i) -> void:
+	var def: BuildingDef = sim.building_defs[id]
+	for r: int in range(0, 60, 2):
+		for z: int in range(centre.y - r, centre.y + r + 1, 2):
+			for x: int in range(centre.x - r, centre.x + r + 1, 2):
+				if absi(x - centre.x) != r and absi(z - centre.y) != r:
+					continue
+				var rot := (x + z) % 2
+				var size := BuildingSystem.rotated_size(def, rot)
+				# keep a 2 m gap around (room for paths)
+				var gap := Vector2i(x - 2, z - 2)
+				if sim.buildings.check(id, gap, rot) == BuildingSystem.Problem.OUTSIDE:
+					continue
+				if not _free(sim, Rect2i(gap, size + Vector2i(4, 4))):
+					continue
+				if sim.buildings.check(id, Vector2i(x, z), rot) == BuildingSystem.Problem.NONE:
+					sim.buildings.place(id, Vector2i(x, z), rot)
+					return
+
+
+func _free(sim: Simulation, rect: Rect2i) -> bool:
+	for z: int in range(rect.position.y, rect.end.y):
+		for x: int in range(rect.position.x, rect.end.x):
+			if sim.buildings.at(Vector2i(x, z)) != 0:
+				return false
+	return true
 
 
 func _frames(n: int) -> void:
