@@ -13,6 +13,8 @@ Zasady:
 - Logika na całkowitych tickach z `SimClock`, nigdy na `delta` klatki.
 - Statyczne typowanie GDScript wszędzie.
 - Rozwój iteracyjny: jeden kamień milowy naraz (sekcja 13 ARCHITECTURE.md).
+- W definicjach (`@export` w `src/defs/`, pliki `.tres`) nie używaj `Packed…Array` — ich wartości giną przy eksporcie
+  gry; używaj `Array[int]` / `Array[String]`. Pilnuje tego `tests/test_export.gd`.
 - Testy: `tests/run_tests.sh` (headless, `tests/test_*.gd` na bazie `tests/test_base.gd`). Uruchom przed commitem. Testy idą równolegle (`JOBS=1` = po kolei).
   Zmienne pętli też typuj (`for x: int in ...`) — nietypowane deklaracje są błędami.
 

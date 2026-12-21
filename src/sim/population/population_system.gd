@@ -317,7 +317,7 @@ func _new_family_name() -> String:
 	return _pick(names.family) if not names.family.is_empty() else "Nowak"
 
 
-func _pick(list: PackedStringArray) -> String:
+func _pick(list: Array[String]) -> String:
 	return list[_sim.rng.randi_range(0, list.size() - 1)] if not list.is_empty() else "?"
 
 

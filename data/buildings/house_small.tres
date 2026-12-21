@@ -13,5 +13,5 @@ build_cost = Dictionary[StringName, int]({
 &"planks": 4,
 &"wood": 8
 })
-dwellings = PackedInt32Array(4)
+dwellings = Array[int]([4])
 chimney = true

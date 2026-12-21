@@ -29,7 +29,8 @@ func _calendar() -> void:
 	check(cal.season(6 * 1440 - 1) == 0, "the minute before is still spring")
 	check(cal.season(18 * 1440) == 3 and cal.season_name(18 * 1440) == "Zima", "day 18 starts winter")
 	check(cal.year(24 * 1440) == 1 and cal.season(24 * 1440) == 0, "day 24 starts year 2 in spring")
-	check(cal.format(t) == "Rok 1 · Wiosna, dzień 3 · 07:45", "date text (%s)" % cal.format(t))
+	check(cal.format(t) == "Dzień 3 · 07:45 · Wiosna 3/6, rok 1", "date text (%s)" % cal.format(t))
+	check(cal.format(t + 6 * GameCalendar.MINUTES_PER_DAY) == "Dzień 9 · 07:45 · Lato 3/6, rok 1", "the day number goes on in the next season")
 	check(is_equal_approx(cal.day_progress(720), 0.5), "noon is half of the day")
 
 

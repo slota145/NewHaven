@@ -14,7 +14,7 @@ build_cost = Dictionary[StringName, int]({
 &"wood": 12
 })
 build_time = 360
-dwellings = PackedInt32Array(5)
+dwellings = Array[int]([5])
 wall_color = Color(0.92, 0.86, 0.72, 1)
 roof_color = Color(0.55, 0.3, 0.2, 1)
 wall_height = 3.4

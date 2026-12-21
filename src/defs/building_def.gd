@@ -24,7 +24,7 @@ extends Resource
 
 ## Dwellings (flats) in the building and how many people each holds (decision D6), e.g. [4] for a small house,
 ## [6, 6] for a town house with two flats. Empty = nobody lives there.
-@export var dwellings: PackedInt32Array = []
+@export var dwellings: Array[int] = []
 
 @export_group("Production")
 ## Work places (0 = the building does not produce).

@@ -65,7 +65,8 @@ func season_name(tick: int) -> String:
 	return SEASON_NAMES[season(tick)]
 
 
-## "Rok 1 · Wiosna, dzień 3 · 07:45"
+## "Dzień 9 · 07:45 · Lato 3/6, rok 1": the day of the whole game first (it only ever grows), then the day
+## of the season out of its length.
 func format(tick: int) -> String:
-	return "Rok %d · %s, dzień %d · %02d:%02d" % [year(tick) + 1, season_name(tick), day_of_season(tick) + 1,
-		hour(tick), minute(tick)]
+	return "Dzień %d · %02d:%02d · %s %d/%d, rok %d" % [day(tick) + 1, hour(tick), minute(tick), season_name(tick),
+		day_of_season(tick) + 1, days_per_season, year(tick) + 1]

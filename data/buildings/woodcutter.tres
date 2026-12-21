@@ -13,7 +13,7 @@ build_cost = Dictionary[StringName, int]({
 &"wood": 6
 })
 build_time = 180
-dwellings = PackedInt32Array()
+dwellings = Array[int]([])
 workers = 2
 job_male = "drwal"
 job_female = "drwalka"

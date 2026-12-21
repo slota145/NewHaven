@@ -49,7 +49,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.roof_color = roof
 	def.wall_height = height
 	def.chimney = chimney
-	def.dwellings = PackedInt32Array(dwellings)
+	def.dwellings.assign(dwellings)
 	if not production.is_empty():
 		def.workers = production["workers"]
 		def.job_male = production["jobs"][0]
