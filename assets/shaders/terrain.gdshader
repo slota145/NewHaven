@@ -1,0 +1,67 @@
+// Ground, trees and (later) buildings: flat vertex colours with a 10 cm voxel pattern and the seasons.
+// COLOR.rgb = base colour, COLOR.a = how the season treats it (see TerrainDef.vegetation):
+//   0 = not alive, 0.5 = evergreen (snow only), 0.75 = grass (mild), 1 = leaves (strong autumn colours).
+// For MultiMesh trees INSTANCE_CUSTOM.rgb tints the foliage of each tree.
+shader_type spatial;
+render_mode cull_back;
+
+// 0 spring, 1 summer, 2 autumn, 3 winter; fractional while blending into the next season.
+uniform float season = 1.0;
+uniform bool use_instance_tint = false;
+uniform vec3 snow_color : source_color = vec3(0.94, 0.95, 0.97);
+
+varying vec3 world_pos;
+varying vec3 world_normal;
+
+// vertex colours are written in sRGB (palette values); lighting works in linear space
+vec3 to_linear(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+
+float hash(vec3 p) {
+	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+
+// 1 at the season's centre, 0 one season away (wraps around the year).
+float season_weight(float centre) {
+	float d = abs(season - centre);
+	d = min(d, 4.0 - d);
+	return clamp(1.0 - d, 0.0, 1.0);
+}
+
+void vertex() {
+	if (use_instance_tint) {
+		COLOR.rgb = mix(COLOR.rgb, COLOR.rgb * INSTANCE_CUSTOM.rgb, step(0.4, COLOR.a));
+	}
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 col = COLOR.rgb;
+	float veg = COLOR.a;
+	// a 10 cm voxel pattern: every voxel slightly lighter or darker
+	vec3 voxel = floor(world_pos * 10.0 - world_normal * 0.05);
+	float h = hash(voxel);
+	col *= 0.92 + 0.16 * h;
+
+	float spring = season_weight(0.0);
+	float autumn = season_weight(2.0);
+	float winter = season_weight(3.0);
+	float seasonal = step(0.6, veg);          // grass and leaves
+	float leaves = step(0.9, veg);            // leaves only
+	// spring: fresher, brighter green
+	col = mix(col, col * vec3(1.05, 1.15, 0.85), spring * seasonal);
+	// autumn: leaves orange / yellow / red per voxel, grass towards ochre
+	vec3 fall = h < 0.33 ? vec3(0.83, 0.35, 0.12) : (h < 0.66 ? vec3(0.91, 0.54, 0.17) : vec3(0.95, 0.73, 0.2));
+	col = mix(col, fall * (0.85 + 0.15 * h), autumn * leaves * 0.85);
+	vec3 dry_grass = vec3(0.72, 0.62, 0.25) * (0.9 + 0.2 * h);
+	col = mix(col, dry_grass, autumn * seasonal * (1.0 - leaves) * 0.7);
+	// winter: snow on everything that faces up
+	float up = smoothstep(0.55, 0.85, world_normal.y);
+	col = mix(col, snow_color * (0.96 + 0.04 * h), winter * up);
+
+	ALBEDO = to_linear(col);
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.2;
+}

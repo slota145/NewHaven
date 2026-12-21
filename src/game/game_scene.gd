@@ -1,45 +1,72 @@
-extends Control
-## The game screen (milestone M1): runs a new simulation, shows the time of day and the season,
-## the time bar and the debug panel. M2 replaces the flat sky with the 3D region.
+extends Node
+## The game screen: runs a new simulation and shows its region in 3D (milestone M2) with the day/night
+## light, the seasons, the camera, the time bar and the debug panel (F3).
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 
+## Seed of the region; 0 = random (screenshots and tests set it before the scene is ready).
+static var world_seed := 0
+
 var runner: SimRunner
+var region_view: RegionView
+var rig: CameraRig
 var _debug: Label
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	runner = SimRunner.new()
 	runner.name = "SimRunner"
 	add_child(runner)
-	runner.start_new(DefDatabase.balance)
+	runner.start_new(DefDatabase.balance, world_seed if world_seed > 0 else randi_range(1, 999999))
+	var sim := runner.simulation
+	var map := sim.region
 
-	var sky := SkyView.new()
-	add_child(sky)
-	sky.setup(runner.simulation, runner.clock)
+	var world := Node3D.new()
+	world.name = "World"
+	add_child(world)
+	region_view = RegionView.new()
+	world.add_child(region_view)
+	region_view.build(map, DefDatabase.terrains)
+	var day_night := DayNightView.new()
+	world.add_child(day_night)
+	day_night.setup(sim, runner.clock, region_view)
 
+	rig = CameraRig.new()
+	rig.bounds = Rect2(0, 0, map.size, map.size)
+	rig.ground_height = func(x: float, z: float) -> float: return map.height_m(floori(x), floori(z))
+	rig.target = Vector3(map.size * 0.5, 0.0, map.size * 0.55)
+	rig.distance = 70.0
+	world.add_child(rig)
+	var input := CameraInput.new()
+	input.rig = rig
+	add_child(input)
+
+	var ui := CanvasLayer.new()
+	add_child(ui)
 	var bar := TimeBar.new()
-	add_child(bar)
-	bar.setup(runner.simulation, runner.clock)
+	ui.add_child(bar)
+	bar.setup(sim, runner.clock)
 	bar.menu_pressed.connect(_back_to_menu)
-
+	bar.north_pressed.connect(rig.face_north)
 	_debug = Label.new()
 	_debug.position = Vector2(12, 84)
 	_debug.add_theme_font_size_override("font_size", 16)
 	_debug.add_theme_color_override("font_outline_color", Color.BLACK)
 	_debug.add_theme_constant_override("outline_size", 4)
 	_debug.visible = false
-	add_child(_debug)
+	ui.add_child(_debug)
 
 
 func _process(_delta: float) -> void:
 	if _debug.visible:
 		var sim := runner.simulation
-		_debug.text = "tick %d\nprędkość %s\nticków/s %.1f (cel %.1f)\nzaplanowane zdarzenia %d\nFPS %d" % [
+		_debug.text = ("tick %d\nprędkość %s\nticków/s %.1f (cel %.1f)\nzaplanowane zdarzenia %d\n"
+			+ "region %d × %d m, ziarno %d\nkawałki %d, trójkąty %d, drzewa %d\nFPS %d") % [
 			sim.tick, "pauza" if runner.clock.paused else "%d×" % runner.clock.speed(),
 			runner.measured_rate, 0.0 if runner.clock.paused else runner.clock.base_rate * runner.clock.speed(),
-			sim.scheduler.size(), Engine.get_frames_per_second()]
+			sim.scheduler.size(), sim.region.size, sim.region.size, sim.world_seed,
+			region_view.chunks, region_view.triangles, sim.region.tree_cells.size(),
+			Engine.get_frames_per_second()]
 
 
 func _unhandled_input(event: InputEvent) -> void:

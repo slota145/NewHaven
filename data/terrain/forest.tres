@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TerrainDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/terrain_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"forest"
+display_name = "Las"
+color = Color(0.3098, 0.4353, 0.2431, 1)
+vegetation = 0.75
+buildable = true
+move_cost = 1.5

@@ -4,10 +4,12 @@ extends Node
 ## validate() lists every problem at start, so a broken reference shows up at once, not hours into a game.
 
 const GOODS_DIR := "res://data/goods"
+const TERRAIN_DIR := "res://data/terrain"
 const BALANCE_PATH := "res://data/balance/balance_default.tres"
 
 var goods: Dictionary[StringName, GoodDef] = {}
 var balance: BalanceConfig
+var terrains: Dictionary[StringName, TerrainDef] = {}
 ## Problems found while loading (empty when all is fine).
 var errors: Array[String] = []
 
@@ -29,6 +31,13 @@ func load_all() -> void:
 		add_good(def as GoodDef)
 	if goods.is_empty():
 		errors.append("no goods found in %s" % GOODS_DIR)
+	terrains.clear()
+	for def: Resource in load_dir(TERRAIN_DIR):
+		var t := def as TerrainDef
+		if t == null or t.id == &"" or terrains.has(t.id):
+			errors.append("bad or duplicate terrain in %s" % TERRAIN_DIR)
+		else:
+			terrains[t.id] = t
 
 
 func add_good(def: GoodDef) -> void:
@@ -44,6 +53,10 @@ func add_good(def: GoodDef) -> void:
 
 func good(id: StringName) -> GoodDef:
 	return goods.get(id) as GoodDef
+
+
+func terrain(id: StringName) -> TerrainDef:
+	return terrains.get(id) as TerrainDef
 
 
 func has_good(id: StringName) -> bool:

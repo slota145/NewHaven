@@ -13,8 +13,8 @@ var _rate_ticks := 0
 var _rate_time := 0.0
 
 
-func start_new(balance: BalanceConfig) -> void:
-	simulation = Simulation.new(balance)
+func start_new(balance: BalanceConfig, world_seed: int = 1) -> void:
+	simulation = Simulation.new(balance, world_seed)
 	clock = SimClock.new(balance.day_real_seconds)
 
 

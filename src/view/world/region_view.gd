@@ -1,0 +1,111 @@
+class_name RegionView
+extends Node3D
+## Draws a RegionMap: ground and water meshes in 32 × 32 m chunks and the trees as MultiMeshes per chunk.
+## Built once when the region is shown (later: chunks around the camera only, with LOD, for big regions).
+
+const CHUNK := 32
+const TERRAIN_SHADER := preload("res://assets/shaders/terrain.gdshader")
+const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
+
+## Shared materials (the environment view sets the season on them).
+var ground_material := ShaderMaterial.new()
+var tree_material := ShaderMaterial.new()
+var water_material := ShaderMaterial.new()
+var triangles := 0
+var chunks := 0
+
+
+func _init() -> void:
+	ground_material.shader = TERRAIN_SHADER
+	tree_material.shader = TERRAIN_SHADER
+	tree_material.set_shader_parameter("use_instance_tint", true)
+	water_material.shader = WATER_SHADER
+
+
+func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> void:
+	for child: Node in get_children():
+		child.queue_free()
+	triangles = 0
+	chunks = 0
+	var colors: Array[Color] = []
+	var vegetation := PackedFloat32Array()
+	for id: StringName in RegionMap.TERRAIN_IDS:
+		var def: TerrainDef = terrain_defs.get(id)
+		colors.append(def.color if def else Color.MAGENTA)
+		vegetation.append(def.vegetation if def else 0.0)
+	var leafy := TreeMeshes.leafy()
+	var conifer := TreeMeshes.conifer()
+	var trees_by_chunk := _trees_by_chunk(map)
+	for cz: int in range(0, map.size, CHUNK):
+		for cx: int in range(0, map.size, CHUNK):
+			var meshes := TerrainMesher.build_chunk(map, cx, cz, CHUNK, colors, vegetation)
+			var ground: MeshBuilder = meshes["ground"]
+			var water: MeshBuilder = meshes["water"]
+			_add_mesh(ground, ground_material, true)
+			_add_mesh(water, water_material, false)
+			var key := Vector2i(cx, cz)
+			if trees_by_chunk.has(key):
+				var lists: Array = trees_by_chunk[key]
+				_add_trees(map, lists[RegionMap.TREE_LEAFY], leafy)
+				_add_trees(map, lists[RegionMap.TREE_CONIFER], conifer)
+			chunks += 1
+
+
+func _add_mesh(b: MeshBuilder, material: Material, shadows: bool) -> void:
+	if b.is_empty():
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = b.build()
+	mi.material_override = material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	triangles += b.triangle_count()
+
+
+## {Vector2i chunk origin: [leafy cells, conifer cells]}
+@warning_ignore("integer_division")
+func _trees_by_chunk(map: RegionMap) -> Dictionary:
+	var out := {}
+	for t: int in map.tree_cells.size():
+		var cell := map.tree_cells[t]
+		var key := Vector2i((cell % map.size) / CHUNK * CHUNK, (cell / map.size) / CHUNK * CHUNK)
+		if not out.has(key):
+			out[key] = [PackedInt32Array(), PackedInt32Array()]
+		var lists: Array = out[key]
+		var cells: PackedInt32Array = lists[map.tree_kinds[t]]
+		cells.append(cell)
+		lists[map.tree_kinds[t]] = cells  # packed arrays are copied on assignment: store it back
+	return out
+
+
+func _add_trees(map: RegionMap, cells: PackedInt32Array, mesh: ArrayMesh) -> void:
+	if cells.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = cells.size()
+	for i: int in cells.size():
+		var x := cells[i] % map.size
+		@warning_ignore("integer_division")
+		var z := cells[i] / map.size
+		var r1 := RegionGenerator.hash01(map.world_seed + 21, x, z)
+		var r2 := RegionGenerator.hash01(map.world_seed + 22, x, z)
+		var r3 := RegionGenerator.hash01(map.world_seed + 23, x, z)
+		var s := 0.75 + 0.6 * r1
+		var basis := Basis(Vector3.UP, r2 * TAU).scaled(Vector3(s, s * (0.9 + 0.25 * r3), s))
+		var pos := Vector3(x + 0.2 + 0.6 * r3, map.height_m(x, z), z + 0.2 + 0.6 * r2)
+		mm.set_instance_transform(i, Transform3D(basis, pos))
+		var tint := 0.82 + 0.36 * r3
+		mm.set_instance_custom_data(i, Color(tint * (0.95 + 0.1 * r1), tint, tint * (0.9 + 0.15 * r2), 1.0))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = tree_material
+	add_child(mmi)
+	triangles += cells.size() * mesh.surface_get_array_index_len(0) / 3
+
+
+func set_season(value: float) -> void:
+	ground_material.set_shader_parameter("season", value)
+	tree_material.set_shader_parameter("season", value)

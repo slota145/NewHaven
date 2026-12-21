@@ -1,10 +1,11 @@
 class_name TimeBar
 extends PanelContainer
-## Top bar: date and time, pause, speeds 1×/2×/4×/8×, back to the menu.
+## Top bar: date and time, pause, speeds 1×/2×/4×/8×, camera to the north, back to the menu.
 ## Buttons are big enough for a finger (docs/ARCHITECTURE.md: touch-ready from the start).
 ## Keyboard (handled by the game scene): Space = pause, 1–4 = speed, F3 = debug panel, Esc = menu.
 
 signal menu_pressed
+signal north_pressed
 
 const BUTTON_SIZE := Vector2(64, 48)
 
@@ -45,6 +46,10 @@ func _ready() -> void:
 		b.pressed.connect(func() -> void: _clock.set_speed_index(i))
 		row.add_child(b)
 		_speed_buttons.append(b)
+	var north := _button("N")
+	north.tooltip_text = "Obróć kamerę na północ (N)"
+	north.pressed.connect(north_pressed.emit)
+	row.add_child(north)
 	var menu := _button("Menu")
 	menu.pressed.connect(menu_pressed.emit)
 	row.add_child(menu)

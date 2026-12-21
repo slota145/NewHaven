@@ -1,0 +1,115 @@
+extends "res://tests/test_base.gd"
+## Milestone M2: the region generator (deterministic, all terrain kinds, river and sea), the region in
+## the simulation, the meshes of the view (ground, water, trees) and the camera rig's limits.
+
+
+func run() -> void:
+	_generator()
+	_simulation()
+	_view()
+	_camera()
+
+
+func _generator() -> void:
+	var t0 := Time.get_ticks_msec()
+	var a := RegionGenerator.generate(1234, 128)
+	print("generating 128 x 128: %d ms" % (Time.get_ticks_msec() - t0))
+	var b := RegionGenerator.generate(1234, 128)
+	var c := RegionGenerator.generate(4321, 128)
+	check(a.heights == b.heights and a.terrain == b.terrain and a.tree_cells == b.tree_cells, "same seed, same region")
+	check(a.heights != c.heights, "another seed, another region")
+	check(a.size == 128 and a.heights.size() == 128 * 128 and a.terrain.size() == 128 * 128, "128 x 128 cells")
+
+	for id: StringName in RegionMap.TERRAIN_IDS:
+		check(defs.terrain(id) != null, "terrain %s is defined in data/terrain" % id)
+
+	var totals := PackedInt32Array()
+	totals.resize(RegionMap.TERRAIN_IDS.size())
+	var rivers := 0
+	var seas := 0
+	var trees_ok := true
+	for s: int in [1, 2, 3, 4, 5]:
+		var map := RegionGenerator.generate(s, 128)
+		var counts := map.terrain_counts()
+		for k: int in counts.size():
+			totals[k] += counts[k]
+		var top_water := false
+		for x: int in map.size:
+			top_water = top_water or map.is_water(x, 0)
+		rivers += 1 if top_water else 0
+		var bottom := 0
+		for x: int in map.size:
+			bottom += 1 if map.is_water(x, map.size - 1) else 0
+		seas += 1 if bottom > map.size * 0.9 else 0
+		for cell: int in map.tree_cells:
+			var kind: int = map.terrain[cell]
+			trees_ok = trees_ok and kind in [RegionMap.MEADOW, RegionMap.FOREST, RegionMap.MARSH]
+	for k: int in totals.size():
+		check(totals[k] > 0, "terrain %s appears in 5 regions (%d cells)" % [RegionMap.TERRAIN_IDS[k], totals[k]])
+	check(rivers == 5, "every region has a river from the north edge (%d/5)" % rivers)
+	check(seas == 5, "every region has the sea along the south edge (%d/5)" % seas)
+	check(trees_ok, "trees grow only on meadows, in forests and marshes")
+	check(a.tree_cells.size() > 300, "a forested region has many trees (%d)" % a.tree_cells.size())
+
+
+func _simulation() -> void:
+	var balance := BalanceConfig.new()
+	balance.region_size = 64
+	var sim := Simulation.new(balance, 77)
+	check(sim.region != null and sim.region.size == 64 and sim.region.world_seed == 77, "the simulation owns its region")
+	var other := Simulation.new(balance, 5)
+	other.from_dict(sim.to_dict())
+	check(other.world_seed == 77 and other.region.heights == sim.region.heights, "loading a game rebuilds its region from the seed")
+
+
+func _view() -> void:
+	var map := RegionGenerator.generate(1234, 64)
+	var view := RegionView.new()
+	root.add_child(view)
+	view.build(map, defs.terrains)
+	var ground := 0
+	var water := 0
+	var tree_instances := 0
+	for child: Node in view.get_children():
+		if child is MultiMeshInstance3D:
+			tree_instances += (child as MultiMeshInstance3D).multimesh.instance_count
+		elif child is MeshInstance3D:
+			var mi := child as MeshInstance3D
+			if mi.material_override == view.water_material:
+				water += 1
+			else:
+				ground += 1
+	check(view.chunks == 4 and ground == 4, "64 m region: 4 chunks of ground (%d)" % ground)
+	check(water > 0, "water meshes built (%d)" % water)
+	check(tree_instances == map.tree_cells.size(), "every tree is drawn (%d of %d)" % [tree_instances, map.tree_cells.size()])
+	check(view.triangles > 0, "triangles counted (%d)" % view.triangles)
+	view.free()
+
+	var b := MeshBuilder.new()
+	b.quad(Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 1), Vector3(0, 0, 1), Vector3.UP, Color.WHITE)
+	var p0 := b.vertices[b.indices[0]]
+	var p1 := b.vertices[b.indices[1]]
+	var p2 := b.vertices[b.indices[2]]
+	check((p1 - p0).cross(p2 - p0).dot(Vector3.UP) < 0.0, "quads are wound as Godot's front faces (clockwise)")
+
+
+func _camera() -> void:
+	var rig := CameraRig.new()
+	root.add_child(rig)
+	rig.bounds = Rect2(0, 0, 100, 100)
+	rig.ground_height = func(_x: float, _z: float) -> float: return 3.0
+	rig.target = Vector3(50, 0, 50)
+	rig.snap()
+	check(is_equal_approx(rig.target.y, 3.0), "the camera target sits on the ground")
+	rig.zoom(0.0001)
+	check(is_equal_approx(rig.distance, CameraRig.MIN_DISTANCE), "zoom in stops at the minimum")
+	rig.zoom(10000.0)
+	check(is_equal_approx(rig.distance, CameraRig.MAX_DISTANCE), "zoom out stops at the maximum")
+	rig.pan(Vector2(-100000, 100000), 720.0)
+	check(rig.bounds.grow(0.01).has_point(Vector2(rig.target.x, rig.target.z)), "panning stays inside the region")
+	rig.rotate_by(TAU * 3.25)
+	check(absf(rig.yaw) <= PI + 0.001, "rotation wraps around")
+	rig.face_north()
+	check(is_equal_approx(rig.yaw, 0.0), "face north")
+	check(rig.pitch_for(CameraRig.MIN_DISTANCE) < rig.pitch_for(CameraRig.MAX_DISTANCE), "closer means a lower angle")
+	rig.free()

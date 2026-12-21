@@ -416,7 +416,7 @@ res://
 │   │   ├── environment/         # day_night.gd, seasons.gd, weather.gd
 │   │   └── camera/
 │   ├── ui/                      # HUD, panele, menu budowania
-│   ├── input/                   # abstrakcja wejścia: mysz/klawiatura/dotyk → akcje
+│   ├── input/                   # abstrakcja wejścia: mysz/klawiatura/dotyk → akcje (CameraInput)
 │   └── save/                    # save_system.gd
 ├── assets/
 │   ├── concepts/                # koncepty i referencje z Gemini (patrz ART_PIPELINE.md)
@@ -456,7 +456,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 |---|---|---|
 | M0 ✅ | Szkielet projektu: foldery, ustawienia typowania, testy, `DefDatabase`, pierwsze `GoodDef`, **updater + menu + CI** | projekt się otwiera, test „hello" przechodzi, baza wykrywa błędne odwołania |
 | M1 ✅ | `SimClock` + kalendarz + harmonogram + UI prędkości (pauza/1×/2×/4×) + panel debug | czas płynie niezależnie od FPS; test: N ticków = ten sam stan |
-| M2 | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
+| M2 ✅ | Jeden region (np. 128×128 m, siatka 1 m) z seeda, 4–5 typów terenu, prosty voxelowy render terenu, kamera (pan/zoom/swobodny obrót) z abstrakcją wejścia | ten sam seed = ta sama mapa; płynna kamera |
 | M3 | Stawianie budynków przez komendy, walidacja (teren, zajętość), plac budowy, modele zastępcze (kolorowe bryły) | nie da się postawić na wodzie/na innym budynku |
 | M4 | Towary, magazyn osady, łańcuch 1: Las → Drwal → Tartak → Deski (pracownicy jeszcze jako liczba) | produkcja zgodna z recepturą i czasem |
 | M5 | Populacja w danych: mieszkańcy, gospodarstwa, domy, dorastanie, pary, narodziny; panel debug populacji | test headless: bez wolnych domów liczba gospodarstw stoi w miejscu |
@@ -467,5 +467,10 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M10 | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
 
 Po prototypie (kolejność do ustalenia): dzień/noc i pory roku (wizualnie), etapy osad, eksploracja i mgła, druga osada + przenoszenie rodzin, handel między osadami, **porty i statki (duży, osobny etap)**, stary kontynent i technologie, pogoda, zwierzęta, frakcje i militaria, sterowanie dotykowe.
+
+Notatki z realizacji:
+- **M2:** region 128 × 128 m generuje się w ok. 60 ms (GDScript). Przy docelowych 1024 × 1024 m to kilka sekund —
+  przed powiększeniem regionu: generowanie w wątku w tle i budowanie widoku tylko dla kawałków przy kamerze (LOD).
+  Wysokość terenu w krokach 0,25 m; wzór voxeli 10 cm rysuje shader, nie geometria.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.
