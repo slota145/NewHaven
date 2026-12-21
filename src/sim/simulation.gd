@@ -85,20 +85,35 @@ func to_dict() -> Dictionary:
 		"stockpile": stockpile.to_dict(),
 		"buildings": buildings.to_dict(),
 		"removed_trees": region.removed_trees.keys(),
+		"height_edits": _edits_to_list(),
 	}
 
 
+## Height edits as a flat list [cell, height, cell, height, ...] (short in JSON).
+func _edits_to_list() -> Array:
+	var out: Array = []
+	for cell: int in region.height_edits:
+		out.append(cell)
+		out.append(region.height_edits[cell])
+	return out
+
+
+@warning_ignore("integer_division")
 func from_dict(d: Dictionary) -> void:
 	tick = int(d.get("tick", tick))
 	var saved_seed := int(d.get("seed", world_seed))
 	var saved_size := int(d.get("region_size", region.size))
-	if saved_seed != world_seed or saved_size != region.size:
+	if saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():
 		world_seed = saved_seed
 		region = RegionGenerator.generate(world_seed, saved_size)
 		buildings = BuildingSystem.new(self)
 	region.removed_trees.clear()
 	for cell: Variant in d.get("removed_trees", []):
 		region.removed_trees[int(cell)] = true
+	var edits: Array = d.get("height_edits", [])
+	for i: int in range(0, edits.size() - 1, 2):
+		var cell := int(edits[i])
+		region.set_height(cell % region.size, cell / region.size, int(edits[i + 1]))
 	scheduler.from_dict(d.get("scheduler", {}))
 	stockpile.from_dict(d.get("stockpile", {}))
 	buildings.from_dict(d.get("buildings", {}))

@@ -26,6 +26,9 @@ var tree_kinds := PackedByteArray()
 ## Trees cut down or cleared for buildings (cell index -> true). Saved with the game: the region itself is
 ## generated again from the seed, then these changes are applied.
 var removed_trees: Dictionary[int, bool] = {}
+## Ground changed by the game (cell index -> height in steps), e.g. dug out under buildings. Saved like
+## removed_trees.
+var height_edits: Dictionary[int, int] = {}
 
 
 func _init(p_world_seed: int = 0, p_size: int = 0) -> void:
@@ -92,6 +95,13 @@ func remove_trees_in(rect: Rect2i) -> PackedInt32Array:
 				removed_trees[cell] = true
 				out.append(cell)
 	return out
+
+
+## Sets the ground height of a cell (and remembers it for the save).
+func set_height(x: int, z: int, value: int) -> void:
+	var cell := index(x, z)
+	heights[cell] = clampi(value, 0, 255)
+	height_edits[cell] = heights[cell]
 
 
 ## Lowest and highest ground (in steps) inside a rectangle.

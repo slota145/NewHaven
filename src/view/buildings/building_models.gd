@@ -13,7 +13,8 @@ const WINDOW := Color("#26345c")
 const SCAFFOLD := Color("#c09062")
 
 
-static func build(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
+## alpha: vertex alpha (0 for the terrain shader = not alive; 1 for the see-through placing preview).
+static func build(def: BuildingDef, b: Building, progress: float, alpha := 0.0) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	var w := float(def.footprint.x)
 	var d := float(def.footprint.y)
@@ -30,7 +31,7 @@ static func build(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	var h := def.wall_height
 	if not b.done:
 		_site(m, def, x0, x1, z0, z1, h, progress)
-		return _finish(m)
+		return _finish(m, alpha)
 	# walls with a timber frame
 	m.box(Vector3(x0, 0.25, z0), Vector3(x1, 0.25 + h, z1), def.wall_color)
 	for c: Vector2 in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x0, z1), Vector2(x1, z1)]:
@@ -66,13 +67,13 @@ static func build(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 		var cx := (x1 - 0.9) if along_x else 0.6
 		var cz := 0.6 if along_x else (z0 + 0.9)
 		m.box(Vector3(cx - 0.3, top, cz - 0.3), Vector3(cx + 0.3, top + roof_h + 0.6, cz + 0.3), STONE)
-	return _finish(m)
+	return _finish(m, alpha)
 
 
 ## Buildings are not alive: alpha 0 keeps the seasons' colours off them (only snow lands on top).
-static func _finish(m: MeshBuilder) -> ArrayMesh:
+static func _finish(m: MeshBuilder, alpha: float) -> ArrayMesh:
 	for i: int in m.colors.size():
-		m.colors[i].a = 0.0
+		m.colors[i].a = alpha
 	return m.build()
 
 

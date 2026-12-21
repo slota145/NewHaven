@@ -341,6 +341,7 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 | D16 | Epoka i świat | **Fikcyjna mieszanka średniowiecza i kolonializmu.** | Wczesne osady drewniane (palisady), duże miasta kamienne (mury, zamek, katedra); żaglowce i porty od początku. Opis w STYLE_GUIDE.md. |
 | D17 | Flagi i symbole | **Wyłącznie fikcyjne** flagi, herby i państwa. | Własna flaga stolicy i kolonii; prompty zawsze zastrzegają brak podobieństwa do realnych państw. |
 | D18 | Ustawienia nowej gry | Gracz **dostosowuje grę przy tworzeniu**: osadnicy na start, towary na start, rozmiar regionu, ziarno, tempo budowy/dorastania, tryb swobodny itd. Gotowe zestawy + ręczna konfiguracja. | Wszystkie wartości startowe żyją w `GameSetup` (Resource, zestawy w `data/setup/`), przekazywanym do `Simulation` — nigdy na sztywno w kodzie. Ekran „Nowa gra” po M5 (gdy są już osadnicy i towary). |
+| D19 | Budowanie na zboczach | **Teraz:** budynek sam się wyrównuje — wkopuje się w stok do 0,5 m (`max_cut`, teren pod nim zostaje obniżony) i stoi na kamiennym fundamencie do 1,5 m (`max_fill`) po niższej stronie; razem do 2 m różnicy. **Później (propozycja, do potwierdzenia):** płatne prace ziemne — narzędzie „Wyrównaj teren” kosztujące złoto/towary i czas pracy robotników, z limitem nachylenia brzegów. | Zmiany wysokości trzyma `RegionMap.height_edits` (zapis: ziarno + zmiany, jak wycięte drzewa); widok przebudowuje tylko dotknięte kawałki terenu. Prace ziemne po wprowadzeniu złota i robotników (po M6). |
 
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
@@ -483,5 +484,9 @@ Notatki z realizacji:
   plac budowy rośnie z postępem. Wskazywanie pola: promień kamery maszerujący po mapie wysokości (`TerrainPicker`),
   bez fizyki. `BuildTool`: mysz — duch idzie za kursorem, klik stawia; dotyk — stuknięcie przesuwa ducha, drugie
   stuknięcie w to samo miejsce (lub „Postaw”) stawia.
+- **Po M3:** palcem można przeciągać podgląd budynku (kamera wtedy stoi — `CameraInput.touch_filter`); wokół podglądu
+  siatka 1 m, czerwone pola blokują budowę. Budynki wkopują się w zbocza (D19). Cienie: atlas 4096 (telefon 2048),
+  miękki filtr, 2 podziały, zasięg zależny od przybliżenia, a słońce obraca się skokami co 0,75° — ruch światła co klatkę
+  powodował drżenie krawędzi cieni.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.

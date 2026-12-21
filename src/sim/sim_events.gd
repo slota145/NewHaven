@@ -13,5 +13,7 @@ signal building_completed(id: int)
 signal building_removed(id: int)
 ## Cell indices of trees that disappeared (cleared for a building, later cut by woodcutters).
 signal trees_removed(cells: PackedInt32Array)
+## The ground height changed inside the rectangle of cells (dug out for a building, later earthworks).
+signal terrain_changed(rect: Rect2i)
 ## A player command could not be done; the text is shown to the player.
 signal command_failed(reason: String)

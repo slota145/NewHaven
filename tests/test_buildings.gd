@@ -7,6 +7,7 @@ func run() -> void:
 	_defs()
 	_placement()
 	_construction()
+	_levelling()
 	_setups()
 	_save_load()
 
@@ -169,6 +170,54 @@ func _construction() -> void:
 	for i: int in def.build_time + 2:
 		sim.step()
 	check(not sim.buildings.buildings.has(site), "a cancelled site does not come back")
+
+
+func _levelling() -> void:
+	var def := BuildingDef.new()
+	def.max_cut = 2
+	def.max_fill = 6
+	check(BuildingSystem.level(def, Vector2i(10, 10)) == 10, "flat ground: floor at its level")
+	check(BuildingSystem.level(def, Vector2i(10, 11)) == 10, "1 step: dug in by one")
+	check(BuildingSystem.level(def, Vector2i(10, 13)) == 11, "3 steps: dug in by 2, foundation 1")
+	check(BuildingSystem.level(def, Vector2i(10, 18)) == 16, "8 steps: dug in by 2, foundation 6")
+	check(BuildingSystem.level(def, Vector2i(10, 19)) == -1, "9 steps: too steep")
+
+	# find a sloped spot (difference of at least 2 steps) where a house can stand
+	var sim := _sim()
+	var house: BuildingDef = defs.building(&"house_small")
+	var spot := Vector2i(-1, -1)
+	for z: int in range(0, 120, 2):
+		for x: int in range(0, 120, 2):
+			var r := Rect2i(x, z, 5, 6)
+			var h := sim.region.height_range(r)
+			if h.y - h.x >= 3 and sim.buildings.check(&"house_small", r.position, 0) == BuildingSystem.Problem.NONE:
+				spot = r.position
+				break
+		if spot.x >= 0:
+			break
+	check(spot.x >= 0, "a sloped spot for a house exists")
+	if spot.x < 0:
+		return
+	var before := sim.region.height_range(Rect2i(spot, Vector2i(5, 6)))
+	var changed: Array[Rect2i] = []
+	sim.events.terrain_changed.connect(func(r: Rect2i) -> void: changed.append(r))
+	var id := sim.buildings.place(&"house_small", spot, 0)
+	var b: Building = sim.buildings.buildings[id]
+	check(b.base_height == BuildingSystem.level(house, before) and b.base_height < before.y, "the house digs into the slope")
+	check(b.ground_low == before.x, "its foundation reaches the lowest ground")
+	var after := sim.region.height_range(b.rect())
+	check(after.y == b.base_height and after.x == before.x, "the ground under it is lowered to its floor, no higher")
+	check(changed == [b.rect()], "the view is told which ground changed")
+	check(not sim.region.height_edits.is_empty(), "the change is remembered for the save")
+
+	var json := JSON.parse_string(JSON.stringify(sim.to_dict())) as Dictionary
+	var other := _sim()
+	other.from_dict(json)
+	check(other.region.heights == sim.region.heights, "loading restores the dug ground")
+	var fresh := _sim()
+	other.from_dict(fresh.to_dict())
+	check(other.region.heights == fresh.region.heights and other.region.height_edits.is_empty(),
+		"loading another game undoes the digging")
 
 
 func _setups() -> void:

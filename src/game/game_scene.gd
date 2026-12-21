@@ -48,6 +48,7 @@ func _ready() -> void:
 	buildings_view.name = "Buildings"
 	world.add_child(buildings_view)
 	buildings_view.setup(sim, region_view.ground_material)
+	sim.events.terrain_changed.connect(region_view.rebuild_area)
 	sim.events.trees_removed.connect(func(_cells: PackedInt32Array) -> void: region_view.rebuild_trees())
 
 	rig = CameraRig.new()
@@ -56,6 +57,7 @@ func _ready() -> void:
 	rig.target = Vector3(map.size * 0.5, 0.0, map.size * 0.55)
 	rig.distance = 70.0
 	world.add_child(rig)
+	day_night.rig = rig
 	var input := CameraInput.new()
 	input.rig = rig
 	add_child(input)
@@ -63,6 +65,7 @@ func _ready() -> void:
 	build_tool.runner = runner
 	build_tool.camera = rig.camera
 	world.add_child(build_tool)
+	input.touch_filter = build_tool.claims_touch
 
 	var ui := CanvasLayer.new()
 	add_child(ui)

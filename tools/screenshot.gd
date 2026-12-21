@@ -71,6 +71,16 @@ func _village(game: Node, out: String) -> void:
 	var tool: BuildTool = game.build_tool
 	tool.start(&"house_small")
 	await _frames(5)
+	_save(out, "game_build_blocked")
+	var spot := _spot_near(sim, &"house_small", centre + Vector2i(6, 6))
+	if spot.z >= 0:
+		if spot.z == 1:
+			tool.rotate_building()
+		tool._set_origin(Vector2i(spot.x, spot.y))
+	rig.distance = 35.0
+	rig.target = Vector3(spot.x + 3, rig.target.y, spot.y + 3)
+	rig.snap()
+	await _frames(5)
 	_save(out, "game_build_ghost")
 	tool.cancel()
 	for id: int in sim.buildings.buildings:
@@ -83,6 +93,13 @@ func _village(game: Node, out: String) -> void:
 
 
 func _place_near(sim: Simulation, id: StringName, centre: Vector2i) -> void:
+	var spot := _spot_near(sim, id, centre)
+	if spot.z >= 0:
+		sim.buildings.place(id, Vector2i(spot.x, spot.y), spot.z)
+
+
+## Free spot near the centre: (x, z, rotation), rotation -1 when none.
+func _spot_near(sim: Simulation, id: StringName, centre: Vector2i) -> Vector3i:
 	var def: BuildingDef = sim.building_defs[id]
 	for r: int in range(0, 60, 2):
 		for z: int in range(centre.y - r, centre.y + r + 1, 2):
@@ -98,8 +115,8 @@ func _place_near(sim: Simulation, id: StringName, centre: Vector2i) -> void:
 				if not _free(sim, Rect2i(gap, size + Vector2i(4, 4))):
 					continue
 				if sim.buildings.check(id, Vector2i(x, z), rot) == BuildingSystem.Problem.NONE:
-					sim.buildings.place(id, Vector2i(x, z), rot)
-					return
+					return Vector3i(x, z, rot)
+	return Vector3i(0, 0, -1)
 
 
 func _free(sim: Simulation, rect: Rect2i) -> bool:

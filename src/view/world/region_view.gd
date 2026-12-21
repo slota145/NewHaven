@@ -16,6 +16,10 @@ var chunks := 0
 var _map: RegionMap
 var _trees: Node3D
 var _tree_meshes: Array[ArrayMesh] = []
+var _colors: Array[Color] = []
+var _vegetation := PackedFloat32Array()
+## Chunk origin -> its ground and water nodes (rebuilt when the ground changes).
+var _chunk_nodes: Dictionary[Vector2i, Array] = {}
 
 
 func _init() -> void:
@@ -28,25 +32,46 @@ func _init() -> void:
 func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> void:
 	for child: Node in get_children():
 		child.queue_free()
+	_trees = null
+	_chunk_nodes.clear()
 	triangles = 0
 	chunks = 0
-	var colors: Array[Color] = []
-	var vegetation := PackedFloat32Array()
+	_colors.clear()
+	_vegetation = PackedFloat32Array()
 	for id: StringName in RegionMap.TERRAIN_IDS:
 		var def: TerrainDef = terrain_defs.get(id)
-		colors.append(def.color if def else Color.MAGENTA)
-		vegetation.append(def.vegetation if def else 0.0)
+		_colors.append(def.color if def else Color.MAGENTA)
+		_vegetation.append(def.vegetation if def else 0.0)
 	_map = map
 	for cz: int in range(0, map.size, CHUNK):
 		for cx: int in range(0, map.size, CHUNK):
-			var meshes := TerrainMesher.build_chunk(map, cx, cz, CHUNK, colors, vegetation)
-			var ground: MeshBuilder = meshes["ground"]
-			var water: MeshBuilder = meshes["water"]
-			_add_mesh(ground, ground_material, true)
-			_add_mesh(water, water_material, false)
+			_build_chunk(Vector2i(cx, cz))
 			chunks += 1
 	_tree_meshes = [TreeMeshes.leafy(), TreeMeshes.conifer()]
 	rebuild_trees()
+
+
+## Builds again the chunks touching the rectangle of cells (and their neighbours' side faces).
+func rebuild_area(rect: Rect2i) -> void:
+	var grown := rect.grow(1)
+	var c0 := Vector2i(floori(grown.position.x / float(CHUNK)), floori(grown.position.y / float(CHUNK))) * CHUNK
+	for cz: int in range(maxi(c0.y, 0), mini(grown.end.y, _map.size), CHUNK):
+		for cx: int in range(maxi(c0.x, 0), mini(grown.end.x, _map.size), CHUNK):
+			_build_chunk(Vector2i(cx, cz))
+
+
+func _build_chunk(key: Vector2i) -> void:
+	for node: Node in _chunk_nodes.get(key, []):
+		var mi := node as MeshInstance3D
+		triangles -= mi.mesh.get_meta("triangles", 0)
+		mi.free()
+	var meshes := TerrainMesher.build_chunk(_map, key.x, key.y, CHUNK, _colors, _vegetation)
+	var nodes: Array = []
+	for mi: MeshInstance3D in [_add_mesh(meshes["ground"], ground_material, true),
+			_add_mesh(meshes["water"], water_material, false)]:
+		if mi:
+			nodes.append(mi)
+	_chunk_nodes[key] = nodes
 
 
 ## Draws the trees again (after some were cut or cleared).
@@ -63,15 +88,17 @@ func rebuild_trees() -> void:
 		_add_trees(_map, lists[RegionMap.TREE_CONIFER], _tree_meshes[RegionMap.TREE_CONIFER])
 
 
-func _add_mesh(b: MeshBuilder, material: Material, shadows: bool) -> void:
+func _add_mesh(b: MeshBuilder, material: Material, shadows: bool) -> MeshInstance3D:
 	if b.is_empty():
-		return
+		return null
 	var mi := MeshInstance3D.new()
 	mi.mesh = b.build()
+	mi.mesh.set_meta("triangles", b.triangle_count())
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	triangles += b.triangle_count()
+	return mi
 
 
 ## {Vector2i chunk origin: [leafy cells, conifer cells]}

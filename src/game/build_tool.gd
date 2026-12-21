@@ -1,41 +1,59 @@
 class_name BuildTool
 extends Node3D
 ## Placing buildings and picking them, for mouse and touch alike.
-## While a building is chosen a ghost shows where it would stand: green when it can, red with the reason
-## when not. The mouse moves the ghost (a click places it); on a phone a tap moves it and a tap on the
-## same spot (or the "Postaw" button) places it. R rotates, Esc / right click cancels.
-## Without a chosen building a tap selects the building under the finger.
+## While a building is chosen a see-through preview of it shows where it would stand, with the 1 m grid
+## around it: footprint cells green when it can stand there, red with the reason when not.
+## - mouse: the preview follows the cursor, a click places it
+## - touch: drag the preview with a finger (the camera stays), or tap to move it there; a tap on the
+##   preview itself (or the "Postaw" button) places it
+## R rotates, Esc / right click cancels. Without a chosen building a tap selects the building under it.
 ## The tool only submits commands; the simulation decides.
 
 signal changed
 signal selected(building_id: int)
 
 const TAP_MAX_MOVE := 14.0
+## Grid cells drawn around the footprint.
+const GRID_RADIUS := 5
+const NONE := Vector2i(-1, -1)
 
 var runner: SimRunner
 var camera: Camera3D
 var def_id: StringName = &""
 var rotation_q := 0
-var origin := Vector2i(-1, -1)
+var origin := NONE
 var problem: BuildingSystem.Problem = BuildingSystem.Problem.NONE
 
-var _ghost: MeshInstance3D
-var _ghost_material := StandardMaterial3D.new()
+var _preview := MeshInstance3D.new()
+var _preview_material := StandardMaterial3D.new()
+var _grid := MeshInstance3D.new()
+var _grid_material := StandardMaterial3D.new()
 var _press_pos := Vector2.ZERO
-var _press_touches := 0
 var _touches := 0
 var _multi := false
+## Finger dragging the preview: its touch index (-1 = none) and the offset from the cell under it.
+var _drag_index := -1
+var _drag_offset := Vector2i.ZERO
+var _drag_moved := false
+## A real mouse (hover events) is in use: the preview follows it, so a press never drags.
+var _mouse_mode := false
+var _last_hover := Vector2.ZERO
 
 
 func _ready() -> void:
-	_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ghost_material.no_depth_test = false
-	_ghost = MeshInstance3D.new()
-	_ghost.material_override = _ghost_material
-	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ghost.visible = false
-	add_child(_ghost)
+	for m: StandardMaterial3D in [_preview_material, _grid_material]:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+	_preview_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	_grid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_grid_material.render_priority = 1
+	for mi: MeshInstance3D in [_preview, _grid]:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = false
+		add_child(mi)
+	_preview.material_override = _preview_material
+	_grid.material_override = _grid_material
 
 
 func active() -> bool:
@@ -44,32 +62,33 @@ func active() -> bool:
 
 func start(p_def_id: StringName) -> void:
 	def_id = p_def_id
-	origin = Vector2i(-1, -1)
-	var centre := _screen_centre_cell()
-	if centre != Vector2i(-1, -1):
+	origin = NONE
+	var centre := _cell_at(get_viewport().get_visible_rect().size * 0.5)
+	if centre != NONE:
 		_move_to(centre)
 	_refresh()
 
 
 func cancel() -> void:
 	def_id = &""
-	_ghost.visible = false
-	changed.emit()
+	_drag_index = -1
+	_refresh()
 
 
 func rotate_building() -> void:
 	if not active():
 		return
+	var centre := _centre_cell()
 	rotation_q = (rotation_q + 1) % 4
-	if origin != Vector2i(-1, -1):
-		var centre := _centre_cell()
+	if origin != NONE:
+		origin = NONE
 		_move_to(centre)
 	_refresh()
 
 
-## Places the building where the ghost is; stays in building mode so more can be placed.
+## Places the building where the preview is; stays in building mode so more can be placed.
 func confirm() -> void:
-	if not active() or origin == Vector2i(-1, -1):
+	if not active() or origin == NONE:
 		return
 	runner.simulation.submit(PlaceBuildingCommand.new(def_id, origin, rotation_q))
 	changed.emit()
@@ -84,9 +103,17 @@ func problem_text() -> String:
 	return BuildingSystem.PROBLEM_TEXT.get(problem, "")
 
 
+## For the camera input: does a touch starting here grab the preview?
+func claims_touch(screen_pos: Vector2) -> bool:
+	if not active() or origin == NONE or _mouse_mode:
+		return false
+	var cell := _cell_at(screen_pos)
+	return cell != NONE and Rect2i(origin, size()).grow(1).has_point(cell)
+
+
 func _process(_delta: float) -> void:
-	if active() and origin != Vector2i(-1, -1):
-		# the stock or the ground may change while the ghost waits
+	if active() and origin != NONE:
+		# the stock or the ground may change while the preview waits
 		var p := runner.simulation.buildings.check(def_id, origin, rotation_q)
 		if p != problem:
 			_refresh()
@@ -98,22 +125,44 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
+			if t.position.distance_to(_last_hover) > 2.0:
+				_mouse_mode = false
 			_touches += 1
 			_multi = _touches > 1
 			if _touches == 1:
 				_press_pos = t.position
+				if claims_touch(t.position):
+					_drag_index = t.index
+					_drag_offset = origin - _cell_at(t.position)
+					_drag_moved = false
 		else:
 			_touches = maxi(_touches - 1, 0)
-			if not _multi and t.position.distance_to(_press_pos) <= TAP_MAX_MOVE:
+			if t.index == _drag_index:
+				_drag_index = -1
+				if not _drag_moved and not _multi:
+					confirm()
+			elif not _multi and t.position.distance_to(_press_pos) <= TAP_MAX_MOVE:
 				_tap(t.position)
 			if _touches == 0:
 				_multi = false
+	elif event is InputEventScreenDrag:
+		var d := event as InputEventScreenDrag
+		if d.index == _drag_index and not _multi:
+			if d.position.distance_to(_press_pos) > TAP_MAX_MOVE:
+				_drag_moved = true
+			var cell := _cell_at(d.position)
+			if _drag_moved and cell != NONE:
+				_set_origin(cell + _drag_offset)
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
-		if active() and m.button_mask == 0:
-			var cell := _cell_at(m.position)
-			if cell != Vector2i(-1, -1):
-				_move_to(cell)
+		if m.button_mask == 0:
+			_mouse_mode = true
+			_last_hover = m.position
+			if active():
+				var cell := _cell_at(m.position)
+				if cell != NONE:
+					_move_to(cell)
 	elif event is InputEventMouseButton:
 		var b := event as InputEventMouseButton
 		if b.pressed and b.button_index == MOUSE_BUTTON_RIGHT and active():
@@ -134,7 +183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _tap(screen_pos: Vector2) -> void:
 	var cell := _cell_at(screen_pos)
-	if cell == Vector2i(-1, -1):
+	if cell == NONE:
 		return
 	if not active():
 		selected.emit(runner.simulation.buildings.at(cell))
@@ -145,11 +194,17 @@ func _tap(screen_pos: Vector2) -> void:
 		confirm()
 
 
-## Puts the ghost so that the given cell is in its middle.
+## Puts the preview so that the given cell is in its middle.
 func _move_to(cell: Vector2i) -> void:
 	var s := size()
 	@warning_ignore("integer_division")
-	var o := cell - Vector2i(s.x / 2, s.y / 2)
+	_set_origin(cell - Vector2i(s.x / 2, s.y / 2))
+
+
+func _set_origin(o: Vector2i) -> void:
+	var map := runner.simulation.region
+	var s := size()
+	o = Vector2i(clampi(o.x, 0, maxi(map.size - s.x, 0)), clampi(o.y, 0, maxi(map.size - s.y, 0)))
 	if o != origin:
 		origin = o
 		_refresh()
@@ -158,44 +213,94 @@ func _move_to(cell: Vector2i) -> void:
 func _centre_cell() -> Vector2i:
 	var s := size()
 	@warning_ignore("integer_division")
-	return origin + Vector2i(s.y / 2, s.x / 2)
+	return origin + Vector2i(s.x / 2, s.y / 2)
 
 
 func _refresh() -> void:
-	if not active():
-		_ghost.visible = false
+	if not active() or origin == NONE:
+		_preview.visible = false
+		_grid.visible = false
 		changed.emit()
 		return
 	var sim := runner.simulation
+	var def: BuildingDef = sim.building_defs.get(def_id)
 	problem = sim.buildings.check(def_id, origin, rotation_q)
+	var ok := problem == BuildingSystem.Problem.NONE
 	var s := size()
+	var heights := sim.region.height_range(Rect2i(origin, s))
+	var floor_level := BuildingSystem.level(def, heights)
+	# the building itself, see-through (on steep ground: at the highest point)
+	var b := Building.new()
+	b.def_id = def_id
+	b.size = s
+	b.rotation = rotation_q
+	b.done = true
+	b.ground_low = heights.x
+	b.base_height = floor_level if floor_level >= 0 else heights.y
+	_preview.mesh = BuildingModels.build(def, b, 1.0, 1.0)
+	var centre := Vector2(origin) + Vector2(s) * 0.5
+	_preview.transform = Transform3D(Basis(Vector3.UP, rotation_q * PI * 0.5),
+		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP + 0.02, centre.y))
+	_preview_material.albedo_color = Color(1, 1, 1, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55)
+	_preview.visible = true
+	_grid.mesh = _grid_mesh(Rect2i(origin, s), ok)
+	_grid.visible = true
+	changed.emit()
+
+
+## Cell outlines around the footprint (fading with distance) and the footprint filled: green where the
+## building may stand, red on cells that stop it (water, bad ground, other buildings).
+func _grid_mesh(foot: Rect2i, ok: bool) -> ArrayMesh:
+	var sim := runner.simulation
 	var map := sim.region
-	var rect := Rect2i(origin, s).intersection(Rect2i(0, 0, map.size, map.size))
-	var top := 0.0
-	if rect.has_area():
-		top = map.height_range(rect).y * RegionMap.HEIGHT_STEP
 	var def: BuildingDef = sim.building_defs.get(def_id)
 	var m := MeshBuilder.new()
-	var h := (def.wall_height + 2.5) if def else 3.0
-	m.box(Vector3(0, -0.6, 0), Vector3(s.x, h, s.y), Color.WHITE)
-	_ghost.mesh = m.build()
-	_ghost.position = Vector3(origin.x, top, origin.y)
-	_ghost_material.albedo_color = Color(0.35, 0.95, 0.45, 0.38) if problem == BuildingSystem.Problem.NONE \
-		else Color(1.0, 0.3, 0.25, 0.42)
-	_ghost.visible = true
-	changed.emit()
+	var area := foot.grow(GRID_RADIUS).intersection(Rect2i(0, 0, map.size, map.size))
+	const W := 0.06
+	for z: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			var y := map.height_m(x, z) + 0.03
+			var inside := foot.has_point(Vector2i(x, z))
+			var bad := _cell_blocks(def, x, z)
+			var dist := maxf(maxi(foot.position.x - x, x - foot.end.x + 1), maxi(foot.position.y - z, z - foot.end.y + 1))
+			var fade := 1.0 if inside else clampf(1.0 - dist / float(GRID_RADIUS + 1), 0.0, 1.0)
+			if inside:
+				var fill := Color(0.35, 0.95, 0.45, 0.32) if ok and not bad else Color(1.0, 0.3, 0.25, 0.42)
+				m.quad(Vector3(x, y, z), Vector3(x + 1, y, z), Vector3(x + 1, y, z + 1), Vector3(x, y, z + 1), Vector3.UP, fill)
+			elif bad:
+				m.quad(Vector3(x, y, z), Vector3(x + 1, y, z), Vector3(x + 1, y, z + 1), Vector3(x, y, z + 1), Vector3.UP,
+					Color(1.0, 0.3, 0.25, 0.25 * fade))
+			var line := Color(1, 1, 1, (0.55 if inside else 0.4) * fade)
+			_line(m, Vector3(x, y, z), Vector3(x + 1, y, z + W), line)
+			_line(m, Vector3(x, y, z), Vector3(x + W, y, z + 1), line)
+			if x == area.end.x - 1 or (inside and x == foot.end.x - 1):
+				_line(m, Vector3(x + 1 - W, y, z), Vector3(x + 1, y, z + 1), line)
+			if z == area.end.y - 1 or (inside and z == foot.end.y - 1):
+				_line(m, Vector3(x, y, z + 1 - W), Vector3(x + 1, y, z + 1), line)
+	return m.build()
+
+
+func _line(m: MeshBuilder, lo: Vector3, hi: Vector3, color: Color) -> void:
+	m.quad(Vector3(lo.x, lo.y, lo.z), Vector3(hi.x, lo.y, lo.z), Vector3(hi.x, lo.y, hi.z), Vector3(lo.x, lo.y, hi.z),
+		Vector3.UP, color)
+
+
+## A cell that no building of this kind can use: water, unbuildable ground or another building.
+func _cell_blocks(def: BuildingDef, x: int, z: int) -> bool:
+	var sim := runner.simulation
+	var map := sim.region
+	if map.is_water(x, z) or sim.buildings.at(Vector2i(x, z)) != 0:
+		return true
+	var tid := map.terrain_id(x, z)
+	var tdef: TerrainDef = sim.terrain_defs.get(tid)
+	return (tdef != null and not tdef.buildable) or (def != null and not def.allowed_terrain.is_empty()
+		and tid not in def.allowed_terrain)
 
 
 func _cell_at(screen_pos: Vector2) -> Vector2i:
 	if camera == null:
-		return Vector2i(-1, -1)
+		return NONE
 	var p := TerrainPicker.pick(camera, screen_pos, runner.simulation.region)
 	if p == Vector3.INF:
-		return Vector2i(-1, -1)
+		return NONE
 	return Vector2i(floori(p.x), floori(p.z))
-
-
-func _screen_centre_cell() -> Vector2i:
-	if camera == null:
-		return Vector2i(-1, -1)
-	return _cell_at(get_viewport().get_visible_rect().size * 0.5)

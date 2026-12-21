@@ -12,7 +12,11 @@ const KEY_ROTATE_SPEED := 1.8  # radians per second
 const ROTATE_PER_PIXEL := 0.008
 
 var rig: CameraRig
+## Optional: func(screen_pos) -> bool. A touch that starts where it returns true belongs to someone else
+## (e.g. dragging the building being placed) and does not move the camera.
+var touch_filter: Callable
 var _touches: Dictionary[int, Vector2] = {}
+var _ignored: Dictionary[int, bool] = {}
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -21,12 +25,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	var height := get_viewport().get_visible_rect().size.y
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
-		if t.pressed:
+		if t.pressed and touch_filter.is_valid() and touch_filter.call(t.position):
+			_ignored[t.index] = true
+		elif t.pressed:
 			_touches[t.index] = t.position
 		else:
 			_touches.erase(t.index)
+			_ignored.erase(t.index)
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
+		if _ignored.has(d.index):
+			return
 		if _touches.size() >= 2 and _touches.has(d.index):
 			var other := -1
 			for i: int in _touches:

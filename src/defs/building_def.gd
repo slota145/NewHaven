@@ -16,8 +16,11 @@ extends Resource
 @export var build_time: int = 240
 ## Ground it may stand on (TerrainDef ids); empty = any buildable ground.
 @export var allowed_terrain: Array[StringName] = []
-## Largest height difference inside the footprint, in 0.25 m steps; the rest is levelled by the foundation.
-@export var max_slope: int = 3
+## Levelling a slope (in 0.25 m steps): the building may dig into the ground by up to max_cut (the ground
+## under it is lowered) and stand on a stone foundation up to max_fill high on the lower side.
+## Together they are the largest height difference inside the footprint.
+@export var max_cut: int = 2
+@export var max_fill: int = 6
 
 @export_group("Placeholder look")
 @export var wall_color := Color(0.94, 0.89, 0.78)

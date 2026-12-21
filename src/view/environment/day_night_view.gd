@@ -14,6 +14,12 @@ const SKY_KEYS: Array[Array] = [
 const SUN_DAY := Color("#fff4e0")
 const SUN_LOW := Color("#ffb070")
 const MOON := Color("#8fa8d8")
+## The light turns in steps of this many degrees, not every frame: a shadow map redrawn from a light that
+## moves a little each frame makes the shadow edges crawl and shimmer.
+const SUN_STEP_DEG := 0.75
+
+## The camera, to fit the shadow distance to the zoom (optional).
+var rig: CameraRig
 
 var _sim: Simulation
 var _clock: SimClock
@@ -29,8 +35,19 @@ func setup(sim: Simulation, clock: SimClock, region: RegionView) -> void:
 
 
 func _ready() -> void:
+	# sharper, softer-edged shadows (set from code, not in project.godot)
+	var mobile := OS.has_feature("mobile")
+	RenderingServer.directional_shadow_atlas_set_size(2048 if mobile else 4096, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if mobile else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	_light.shadow_enabled = true
+	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_light.directional_shadow_split_1 = 0.25
+	_light.directional_shadow_blend_splits = true
 	_light.directional_shadow_max_distance = 140.0
+	_light.shadow_blur = 1.2
+	_light.shadow_bias = 0.04
+	_light.shadow_normal_bias = 1.2
 	add_child(_light)
 	_env.background_mode = Environment.BG_COLOR
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -59,11 +76,15 @@ func _process(_delta: float) -> void:
 		var low := 1.0 - smoothstep(0.0, 0.35, elevation)
 		_light.light_color = SUN_DAY.lerp(SUN_LOW, low)
 		_light.light_energy = lerpf(0.35, 1.15, smoothstep(-0.05, 0.3, elevation))
-		_light.rotation = Vector3(-deg_to_rad(maxf(elevation, 0.06) * 62.0), deg_to_rad(lerpf(80.0, -80.0, day_t) + 200.0), 0.0)
+		_light.rotation = Vector3(-deg_to_rad(snappedf(maxf(elevation, 0.06) * 62.0, SUN_STEP_DEG)),
+			deg_to_rad(snappedf(lerpf(80.0, -80.0, day_t) + 200.0, SUN_STEP_DEG)), 0.0)
 	else:
 		_light.light_color = MOON
 		_light.light_energy = 0.28
 		_light.rotation = Vector3(-deg_to_rad(45.0), deg_to_rad(150.0), 0.0)
+	if rig:
+		# shadows only as far as needed: more detail when zoomed in (in steps, so zooming does not shimmer)
+		_light.directional_shadow_max_distance = clampf(snappedf(rig.distance * 2.2 + 30.0, 20.0), 60.0, 380.0)
 	var night := 1.0 - smoothstep(-0.08, 0.12, elevation) if is_day else 1.0
 	_env.ambient_light_color = sky.lerp(Color("#9fb0d0"), 0.35)
 	_env.ambient_light_energy = lerpf(0.55, 0.3, night)

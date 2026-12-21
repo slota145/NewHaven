@@ -93,6 +93,11 @@ func _view() -> void:
 	for child: Node in view.get_node("Trees").get_children():
 		left += (child as MultiMeshInstance3D).multimesh.instance_count
 	check(not cut.is_empty() and left == map.tree_cells.size() - cut.size(), "cleared trees are not drawn (%d left)" % left)
+	var tris := view.triangles
+	var meshes := view.get_child_count()
+	map.set_height(40, 40, map.height(40, 40) + 8)
+	view.rebuild_area(Rect2i(40, 40, 1, 1))
+	check(view.get_child_count() == meshes and view.triangles > tris, "changed ground rebuilds its chunks (%d -> %d triangles)" % [tris, view.triangles])
 	check(view.triangles > 0, "triangles counted (%d)" % view.triangles)
 	view.free()
 

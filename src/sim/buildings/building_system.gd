@@ -29,6 +29,18 @@ func _init(sim: Simulation) -> void:
 	sim.on_event(FINISH_EVENT, _on_finished)
 
 
+## Floor level (in steps) for ground from heights.x to heights.y: dig in by up to half the difference
+## (at most max_cut), fill the rest with the foundation (at most max_fill). -1 when too steep.
+static func level(def: BuildingDef, heights: Vector2i) -> int:
+	var diff := heights.y - heights.x
+	if diff > def.max_cut + def.max_fill:
+		return -1
+	@warning_ignore("integer_division")
+	var cut := mini(def.max_cut, (diff + 1) / 2)
+	cut = maxi(cut, diff - def.max_fill)
+	return heights.y - cut
+
+
 static func rotated_size(def: BuildingDef, rotation: int) -> Vector2i:
 	return Vector2i(def.footprint.y, def.footprint.x) if rotation % 2 == 1 else def.footprint
 
@@ -53,8 +65,7 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 				bad_terrain = true
 	if bad_terrain:
 		return Problem.TERRAIN
-	var heights := map.height_range(rect)
-	if heights.y - heights.x > def.max_slope:
+	if level(def, map.height_range(rect)) < 0:
 		return Problem.STEEP
 	for z: int in range(rect.position.y, rect.end.y):
 		for x: int in range(rect.position.x, rect.end.x):
@@ -83,7 +94,8 @@ func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
 	b.size = rotated_size(def, b.rotation)
 	var heights := _sim.region.height_range(b.rect())
 	b.ground_low = heights.x
-	b.base_height = heights.y
+	b.base_height = level(def, heights)
+	_dig(b)
 	b.started_tick = _sim.tick
 	b.finish_tick = _sim.tick + maxi(1, roundi(def.build_time * _sim.setup.build_time_multiplier))
 	b.finish_event = _sim.scheduler.schedule(b.finish_tick, FINISH_EVENT, {"id": b.id})
@@ -129,6 +141,20 @@ func _on_finished(event: Dictionary) -> void:
 		return
 	b.done = true
 	_sim.events.building_completed.emit(b.id)
+
+
+## Lowers the ground under the building that is above its floor.
+func _dig(b: Building) -> void:
+	var map := _sim.region
+	var rect := b.rect()
+	var changed := false
+	for z: int in range(rect.position.y, rect.end.y):
+		for x: int in range(rect.position.x, rect.end.x):
+			if map.height(x, z) > b.base_height:
+				map.set_height(x, z, b.base_height)
+				changed = true
+	if changed:
+		_sim.events.terrain_changed.emit(rect)
 
 
 func _fill(b: Building, value: int) -> void:
