@@ -399,11 +399,15 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   magazyn, wozownia, drobiazgi. Zaglądanie do środka zostaje. Prompty do Gemini: `assets/concepts/buildings/houses.md`.
 - ✅ **Pola rysowane po terenie** (pomysł autora, zrobione 2026-12-22, opis w notatkach na końcu). Zostało na później: **wybór uprawy**
   (kapusta, rzepa, pszenica, jęczmień, len, konopie; koncept `fields_v01.jpg`), powiększanie istniejącego pola, żyzność gleby, prace ziemne (D19).
-- **Zboże według pór roku** (pomysł autora 2026-12-22, **dopiero gdy będą inne źródła jedzenia**: myśliwi, rybacy, zbieracze): siew zaraz po
-  zbiorach, zbiór raz w roku na początku lata, plon odpowiednio większy, by gracz nie był stratny (dziś pole 80 m² daje 24 na dzień, a rok
-  ma 24 dni, czyli ok. 576 na rok przed balansem). Warzywa dwa razy w sezonie. Propozycje do uzgodnienia: w pierwszym roku siew wiosenny
-  z mniejszym plonem jesienią; poza siewem i żniwami rolnicy są wolni do innych prac; pasek pokazuje, na ile dni starczy zapasu do żniw.
-  Do rozwiązania: miejsce na duże zbiory (spichlerz), zapisy ze starym cyklem dziennym, znaczenie „dwa razy w sezonie".
+- **Zboże według pór roku** (plan przyjęty przez autora 2026-12-22, **dopiero gdy będą inne źródła jedzenia**: myśliwi, rybacy, zbieracze):
+  - siew zaraz po zbiorach, zbiór raz w roku na początku lata; plon odpowiednio większy, by gracz nie był stratny (dziś pole 80 m² daje
+    24 na dzień, a rok ma 24 dni, czyli ok. 576 na rok przed balansem);
+  - **bez ulgowego pierwszego roku** (decyzja autora): na start osada żyje z polowania, ryb i zbieractwa, a pierwsze żniwa mają być nagrodą.
+    Te źródła muszą więc same wyżywić małą osadę przez pierwszy rok, razem z zimą;
+  - warzywa dwa razy w roku (późna wiosna i jesień), zimą liczą się zapasy;
+  - rolnicy pracują sezonowo: między siewem a żniwami pomagają gdzie indziej, na żniwa schodzi się wielu ludzi;
+  - spichlerz na duże zbiory i licznik „zapasów starczy na X dni, żniwa za Y".
+  - Do rozwiązania: zapisy ze starym cyklem dziennym.
 - **Ustawienia grafiki** (przyjęte przez autora 2026-12-22): jakość dla słabszych telefonów (cienie, odległość wersji uproszczonych, gęstość drobiazgów
   i zboża, limit FPS), zapisywana dla urządzenia, nie w zapisie gry. Punkt odniesienia: test na S25 Ultra (kompilacja 44), 539 osób, 61 FPS z góry, 72 z bliska.
 - **Rybołówstwo w dwóch krokach** (pomysł autora 2026-12-22): (1) rybacy nabrzeżni: wędka z nabrzeża lub mała łódka, także na rzece
