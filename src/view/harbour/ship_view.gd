@@ -17,8 +17,9 @@ var _wood := ShaderMaterial.new()
 var _sail := ShaderMaterial.new()
 var _flag := ShaderMaterial.new()
 var _white := StandardMaterial3D.new()
-## [node, scale when furled]
+## [node, basis when furled]
 var _sails: Array[Array] = []
+var _gaff: MeshInstance3D
 var _foam := MeshInstance3D.new()
 var _wake := MeshInstance3D.new()
 var _ties := MeshInstance3D.new()
@@ -57,6 +58,7 @@ func _build() -> void:
 	_part(ShipMesh.rigging(), _wood, Vector3.ZERO)
 	for s: Array in ShipMesh.sails():
 		_sails.append([_part(s[0], _sail, s[1]), s[2]])
+	_gaff = _part(ShipMesh.gaff(), _wood, Vector3.ZERO)
 	var flag := ShipMesh.flag()
 	_part(flag, _flag, Vector3(0, 19.7, ShipMesh.MAIN_MAST))
 	_part(flag, _flag, Vector3(0, 7.3, -11.0)).scale = Vector3.ONE * 0.8
@@ -124,7 +126,14 @@ func _process(_delta: float) -> void:
 	for i: int in _sails.size():
 		# one after another
 		var k := smoothstep(0.0, 1.0, clampf(set_sails * 1.8 - i * 0.8 / _sails.size(), 0.0, 1.0))
-		(_sails[i][0] as MeshInstance3D).scale = (_sails[i][1] as Vector3).lerp(Vector3.ONE, k)
+		var sail: MeshInstance3D = _sails[i][0]
+		var furled: Basis = _sails[i][1]
+		sail.basis = Basis(furled.x.lerp(Vector3.RIGHT, k), furled.y.lerp(Vector3.UP, k), furled.z.lerp(Vector3.BACK, k))
+		if i == ShipMesh.SPANKER:
+			# the gaff carries the upper edge; at the end it lies on the folded sail
+			var from := sail.transform * ShipMesh.THROAT
+			var to := sail.transform * ShipMesh.PEAK
+			_gaff.transform = Transform3D(Basis.looking_at(to - from), from + Vector3(0, 0.15 * (1.0 - k), 0))
 	var hours := (_sim.calendar.minute_of_day(_sim.tick)) / 60.0
 	var night := maxf(1.0 - smoothstep(5.5, 7.0, hours), smoothstep(18.0, 19.5, hours))
 	_wood.set_shader_parameter("night", night)

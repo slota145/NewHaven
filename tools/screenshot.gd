@@ -576,6 +576,10 @@ func _ship(game: Node, out: String) -> void:
 		sim.step()
 	p = h.ship.pose(sim.tick)
 	await shoot.call("ship_furling", Vector2(p.x, p.y), 40.0, 45.0)
+	while sim.tick < h.ship.sails_tick + 11:
+		sim.step()
+	p = h.ship.pose(sim.tick)
+	await shoot.call("ship_furling_2", Vector2(p.x, p.y), 40.0, 45.0)
 	while not h.moored() or sim.tick < h.ship.moor_tick + HarbourSystem.PLANK_TICKS + 18:
 		sim.step()
 	await shoot.call("ship_moored", c + Vector2(0, -3), 28.0, 48.0)

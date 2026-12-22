@@ -15,6 +15,10 @@ const FORE_MAST := 4.6
 const MAIN_MAST := -2.6
 ## Middle of the open gate in the bulwark, for the gangplank.
 const GATE := 0.7
+## The sail behind the main mast: its place among the sails, and the ends of its upper edge.
+const SPANKER := 4
+const THROAT := Vector3(0, 3.3, 0)
+const PEAK := Vector3(0, 5.7, -5.1)
 
 const HULL: Array[Color] = [Color("#7d4f30", 0.0), Color("#734729", 0.0), Color("#865737", 0.0)]
 const BOTTOM := Color("#5d3a24", 0.0)
@@ -325,8 +329,7 @@ static func rigging() -> ArrayMesh:
 		_beam(m, stay[0], stay[1], 0.07, ROPE)
 	for s: int in [-1, 1]:
 		_beam(m, Vector3(s * 1.9, 4.3, -8.6), Vector3(0, 16.6, MAIN_MAST - 0.1), 0.06, ROPE)
-	# gaff and boom of the sail behind the main mast; the pole of the stern flag
-	_beam(m, Vector3(0, 9.0, MAIN_MAST - 0.2), Vector3(0, 11.6, -8.0), 0.2, YARD)
+	# the boom of the sail behind the main mast (its gaff moves, see gaff); the pole of the stern flag
 	_beam(m, Vector3(0, 5.5, MAIN_MAST - 0.2), Vector3(0, 6.0, -9.2), 0.22, YARD)
 	_beam(m, Vector3(0, 4.4, -10.0), Vector3(0, 7.3, -11.0), 0.12, MAST)
 	return m.build()
@@ -339,19 +342,27 @@ static func yards(mast: float) -> Array[Array]:
 	return fore if mast > 0.0 else main
 
 
-## Sails: [mesh, where it hangs, scale when furled].
+## The upper beam of the sail behind the main mast, from the mast along -z. It comes down when the sail is furled.
+static func gaff() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	_beam(m, Vector3(0, 0, 0.15), Vector3(0, 0, -6.0), 0.2, YARD)
+	return m.build()
+
+
+## Sails: [mesh, where it hangs, its basis when furled (set: none)].
 static func sails() -> Array[Array]:
 	var out: Array[Array] = []
+	var roll := Basis.from_scale(Vector3(0.97, 0.07, 0.5))
 	for mast: float in [FORE_MAST, MAIN_MAST]:
 		var y := yards(mast)
 		var low := 3.9 if mast > 0.0 else 4.5
-		out.append([_square(y[0][1] - 0.25, y[0][1] - 0.05, y[0][0] - low, 1.0), Vector3(0, y[0][0], mast + 0.38), Vector3(0.97, 0.07, 0.5)])
-		out.append([_square(y[1][1] - 0.2, y[0][1] - 0.5, y[1][0] - y[0][0] - 0.5, 0.8), Vector3(0, y[1][0], mast + 0.38), Vector3(0.97, 0.07, 0.5)])
-	# behind the main mast, and two between the fore mast and the bowsprit
+		out.append([_square(y[0][1] - 0.25, y[0][1] - 0.05, y[0][0] - low, 1.0), Vector3(0, y[0][0], mast + 0.38), roll])
+		out.append([_square(y[1][1] - 0.2, y[0][1] - 0.5, y[1][0] - y[0][0] - 0.5, 0.8), Vector3(0, y[1][0], mast + 0.38), roll])
+	# behind the main mast (SPANKER), folded down onto its sloping boom; and two between the fore mast and the bowsprit
 	var z := MAIN_MAST - 0.35
-	out.append([_sheet([Vector3(0, 0, 0), Vector3(0, 2.4, -5.1), Vector3(0, -3.1, -6.2), Vector3(0, -3.3, 0)], 0.5), Vector3(0, 9.0, z), Vector3(1.0, 0.98, 0.1)])
-	out.append([_sheet([Vector3(0, 0, 0), Vector3(0, 7.6, -7.9), Vector3(0, -0.3, -6.3), Vector3(0, -0.2, -0.4)], 0.6), Vector3(0, 5.3, 13.5), Vector3(0.2, 0.03, 0.25)])
-	out.append([_sheet([Vector3(0, 0, 0), Vector3(0, 4.0, -6.2), Vector3(0, -0.4, -4.6), Vector3(0, -0.1, -0.3)], 0.5), Vector3(0, 4.7, 11.3), Vector3(0.2, 0.03, 0.25)])
+	out.append([_sheet([THROAT, PEAK, Vector3(0, 0.2, -6.2), Vector3.ZERO], 0.5), Vector3(0, 5.7, z), Basis(Vector3(0.8, 0, 0), Vector3(0, 0.07, 0), Vector3(0, -0.075, 1))])
+	out.append([_sheet([Vector3(0, 0, 0), Vector3(0, 7.6, -7.9), Vector3(0, -0.3, -6.3), Vector3(0, -0.2, -0.4)], 0.6), Vector3(0, 5.3, 13.5), Basis.from_scale(Vector3(0.2, 0.03, 0.25))])
+	out.append([_sheet([Vector3(0, 0, 0), Vector3(0, 4.0, -6.2), Vector3(0, -0.4, -4.6), Vector3(0, -0.1, -0.3)], 0.5), Vector3(0, 4.7, 11.3), Basis.from_scale(Vector3(0.2, 0.03, 0.25))])
 	return out
 
 

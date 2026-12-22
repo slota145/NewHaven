@@ -230,11 +230,15 @@ func _view() -> void:
 	_until(sim, Ship.Phase.ARRIVING)
 	await wait_frames(3)
 	check(view.visible and view._sails[0][0].scale.y > 0.99 and view._wake.visible, "at sea: full sails and a wake")
+	check(view._gaff.position.y > 8.5, "the gaff is up")
 	_until(sim, Ship.Phase.MOORED)
 	for i: int in HarbourSystem.PLANK_TICKS + 3:
 		sim.step()
 	await wait_frames(3)
 	check(view._sails[0][0].scale.y < 0.2 and view._ties.visible, "moored: sails furled, gangplank out")
+	var spanker := view._sails[ShipMesh.SPANKER][0] as MeshInstance3D
+	var folded := spanker.transform * spanker.mesh.get_aabb()
+	check(view._gaff.position.y < 6.3 and folded.size.y < 1.5 and folded.size.z > 5.0, "the sail behind the mast lies along its boom")
 	var b := sim.harbour.ship.berth
 	var level := sim.roads.height_m(b.foot.x, b.foot.y)
 	var last: Citizen = null
