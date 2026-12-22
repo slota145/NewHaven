@@ -143,6 +143,18 @@ func _process(delta: float) -> void:
 					boats += 1
 				else:
 					pose = 1.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
+			elif c.act == Citizen.Act.WATCH:
+				if _at_low_edge(c):
+					# sits with the legs over the water; some fish
+					pose = 11.0
+					var out := _sim.harbour.layout.views[c.cell]
+					pos.x += out.x * 0.3 - (pos.x - floorf(pos.x) - 0.5) * absi(out.x)
+					pos.z += out.y * 0.3 - (pos.z - floorf(pos.z) - 0.5) * absi(out.y)
+					pos.y += 0.06 - 0.67 * tall
+					if id % 2 == 0:
+						_show_load(&"rod", Transform3D(basis, pos + basis * Vector3(0.0, 1.0, 0.42)))
+				elif _sim.harbour.sight() == 2 and (id + floori(time / 9.0)) % 3 == 0:
+					pose = 17.0 + fmod(Time.get_ticks_msec() / 700.0 + id * 0.37, 1.0)  # waves to the ship
 			elif c.act == Citizen.Act.CHOP:
 				pose = 3.0 + fmod(chop + (id % 7) / 7.0, 1.0)
 			var haul: Haul = _sim.logistics.hauls.get(id)
@@ -380,6 +392,8 @@ func position_of(c: Citizen, time: float) -> Vector4:
 		if c.act == Citizen.Act.CHOP and work and work.target >= 0:
 			var to_tree := Walk.centre(work.target, size) - at
 			return Vector4(at.x, _ground(at), at.y, atan2(to_tree.x, to_tree.y))
+		if c.act == Citizen.Act.WATCH:
+			look = _look_from(c, at)
 		return Vector4(at.x + aside.x, _ground(at), at.y + aside.y, look)
 	var p := c.walk.progress(time)
 	# two points a step apart: rounds the corners and gives the direction
@@ -394,6 +408,20 @@ func position_of(c: Citizen, time: float) -> Vector4:
 	var y := lerpf(y0, y1, smoothstep(0.3, 0.7, p - i))
 	var road := roads.surface(pos + aside) if roads else -INF
 	return Vector4(pos.x + aside.x, road if road > -INF else y, pos.y + aside.y, atan2(dir.x, dir.y))
+
+
+## At the harbour people look at the ship, or out to the sea.
+func _look_from(c: Citizen, at: Vector2) -> float:
+	var h := _sim.harbour
+	if h.sight() and not _at_low_edge(c):
+		var ship := h.ship.pose(_sim.tick)
+		return atan2(ship.x - at.x, ship.y - at.y) + (c.id % 7 - 3) * 0.08
+	var out: Vector2i = h.layout.views.get(c.cell, Vector2i.DOWN)
+	return atan2(out.x, out.y)
+
+
+func _at_low_edge(c: Citizen) -> bool:
+	return _sim.harbour.layout.views.has(c.cell) and RoadSystem.is_low(_sim.roads.kinds[c.cell])
 
 
 ## Children grow a little every day; grown-ups differ slightly in height.

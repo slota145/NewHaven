@@ -18,6 +18,9 @@ const OUTSIDE_WORK_TICKS := 10
 ## Woodcutters change between the tree and the hut every so many ticks.
 const HUT_TURN := 120
 const CAMP_GAP := 4
+## How far from home people go to the harbour (m), and how far from the ship they stand.
+const HARBOUR_WALK := 90
+const CROWD := 9
 ## How often someone with nothing to carry looks again.
 const IDLE_TICKS := 15
 
@@ -208,6 +211,10 @@ func _leisure(c: Citizen, minute: int) -> void:
 	if (child and c.age_days(_sim.tick) < 1.0) or _pick(c, 6, 4) == 0:
 		_home(c, mini(30 + _pick(c, 7, 60), left))
 		return
+	var view := _harbour_spot(c, child)
+	if view >= 0:
+		_go(c, Citizen.Act.WATCH, view, mini(12 + _pick(c, 8, 30), left), 0)
+		return
 	var spot := _spot(c, home_cell(c), PLAY_RADIUS if child else STROLL_RADIUS)
 	if spot < 0:
 		_home(c, mini(60, left))
@@ -242,7 +249,7 @@ func _arrive(c: Citizen) -> void:
 	c.cell = c.walk.cells[-1]
 	c.walk = null
 	# back to the same choice: the activity now starts in place (or something changed on the way)
-	if c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK:
+	if c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK or c.act == Citizen.Act.WATCH:
 		c.until_tick = _sim.tick + 10 + _pick(c, 8, 25)
 	elif c.act == Citizen.Act.WORK:
 		c.until_tick = _sim.tick + 30 + _pick(c, 5, 90)
@@ -271,13 +278,51 @@ func _spot(c: Citizen, around: int, radius: int) -> int:
 		var cell := _sim.region.index(x, z)
 		if cell == c.cell or _sim.region.has_tree(cell):
 			continue
-		var way := _sim.paths.route(c.cell, cell)
-		var dry := not way.is_empty()
-		for step_cell: int in way:
-			if _sim.paths.is_water(step_cell):
-				dry = false
-				break
-		if dry:
+		if _dry_way(c.cell, cell):
+			return cell
+	return -1
+
+
+func _dry_way(from: int, to: int) -> bool:
+	var way := _sim.paths.route(from, to)
+	for cell: int in way:
+		if _sim.paths.is_water(cell):
+			return false
+	return not way.is_empty()
+
+
+## A place at the harbour if the person feels like going there (-1 = not now): a crowd gathers when a ship
+## comes in, a few come to look at a moored one, and children sit at the water on other days too.
+func _harbour_spot(c: Citizen, child: bool) -> int:
+	var h := _sim.harbour
+	if h.layout.views.is_empty():
+		return -1
+	var sight := h.sight()
+	var there := c.act == Citizen.Act.WATCH
+	var chance: int = [[4, 25], [15, 40], [45, 80]][sight][1 if child else 0]
+	if there:
+		chance = [55, 60, 92][sight]
+	if _pick(c, 40, 100) >= chance:
+		return -1
+	if there and _pick(c, 41, 3) > 0:
+		return c.cell  # stays where it is
+	var home := _pos(home_cell(c))
+	if sight:
+		var b := h.ship.berth
+		var along := Vector2i(absi(b.out.y), absi(b.out.x))
+		for i: int in 4:
+			# beside the gangplank, not in the way of the sailors
+			var k := 3 + _pick(c, 42 + i, CROWD - 2)
+			var p := b.foot + along * (k if _pick(c, 46 + i, 2) else -k) - b.out * (1 + _pick(c, 50 + i, 4))
+			if (p - home).length() < HARBOUR_WALK and _sim.paths.can_stand(p.x, p.y) and _sim.roads.has_deck(_sim.region.index(p.x, p.y)):
+				var cell := _sim.region.index(p.x, p.y)
+				if cell == c.cell or _dry_way(c.cell, cell):
+					return cell
+		return -1
+	var cells := h.layout.views.keys()
+	for i: int in 3:
+		var cell: int = cells[_pick(c, 54 + i, cells.size())]
+		if (_pos(cell) - home).length() < HARBOUR_WALK and (cell == c.cell or _dry_way(c.cell, cell)):
 			return cell
 	return -1
 

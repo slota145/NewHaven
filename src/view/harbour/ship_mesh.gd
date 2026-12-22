@@ -193,7 +193,7 @@ static func _stern(m: MeshBuilder) -> void:
 			var x := s * (half_width(3.9, z) - 0.1)
 			m.box(Vector3(x - 0.06, 4.0, z - 0.06), Vector3(x + 0.06, 4.45, z + 0.06), RAIL)
 			if i < 8:
-				_beam(m, Vector3(x, 4.5, z), Vector3(s * (half_width(3.9, z + 0.58) - 0.1), 4.5, z + 0.58), 0.12, HULL[2])
+				m.beam(Vector3(x, 4.5, z), Vector3(s * (half_width(3.9, z + 0.58) - 0.1), 4.5, z + 0.58), 0.12, HULL[2])
 	for i: int in 7:
 		m.box(Vector3(-1.9 + i * 0.63 - 0.06, 4.0, -9.95), Vector3(-1.9 + i * 0.63 + 0.06, 4.45, -9.83), RAIL)
 	m.box(Vector3(-2.2, 4.44, -10.0), Vector3(2.2, 4.58, -9.8), HULL[2], true)
@@ -230,9 +230,9 @@ static func _stern(m: MeshBuilder) -> void:
 	for i: int in 8:
 		var a := i * PI / 4.0
 		var d := Vector3(cos(a), sin(a), 0.0)
-		_beam(m, Vector3(0, STERN_DECK + 0.95, -6.4), Vector3(0, STERN_DECK + 0.95, -6.4) + d * 0.62, 0.07, RAIL)
+		m.beam(Vector3(0, STERN_DECK + 0.95, -6.4), Vector3(0, STERN_DECK + 0.95, -6.4) + d * 0.62, 0.07, RAIL)
 		var e := Vector3(cos(a + PI / 4.0), sin(a + PI / 4.0), 0.0)
-		_beam(m, Vector3(0, STERN_DECK + 0.95, -6.4) + d * 0.45, Vector3(0, STERN_DECK + 0.95, -6.4) + e * 0.45, 0.09, HULL[2])
+		m.beam(Vector3(0, STERN_DECK + 0.95, -6.4) + d * 0.45, Vector3(0, STERN_DECK + 0.95, -6.4) + e * 0.45, 0.09, HULL[2])
 
 
 static func _bow(m: MeshBuilder) -> void:
@@ -248,7 +248,7 @@ static func _bow(m: MeshBuilder) -> void:
 		var d := Vector3(cos(a), sin(a), 0.0)
 		var p := c + d * (0.55 if i % 2 else 0.62)
 		m.box(p - Vector3(0.09, 0.09, 0.08), p + Vector3(0.09, 0.09, 0.08), GOLD, true)
-	_beam(m, Vector3(0, 1.4, 8.8), Vector3(0, 2.4, 10.3), 0.35, HULL[1])
+	m.beam(Vector3(0, 1.4, 8.8), Vector3(0, 2.4, 10.3), 0.35, HULL[1])
 	for s: int in [-1, 1]:
 		# golden scrolls along the bow, the anchor
 		for i: int in 7:
@@ -263,7 +263,7 @@ static func _bow(m: MeshBuilder) -> void:
 		m.box(Vector3(s * x - 0.07, 0.9, z + 0.42), Vector3(s * x + 0.07, 1.15, z + 0.55), IRON, true)
 		m.box(Vector3(s * x - 0.07, 1.95, z - 0.35), Vector3(s * x + 0.07, 2.08, z + 0.35), RAIL, true)
 	# the bowsprit
-	_beam(m, Vector3(0, 3.0, 8.0), Vector3(0, 5.3, 14.2), 0.32, MAST)
+	m.beam(Vector3(0, 3.0, 8.0), Vector3(0, 5.3, 14.2), 0.32, MAST)
 
 
 static func _on_deck(m: MeshBuilder) -> void:
@@ -311,27 +311,27 @@ static func rigging() -> ArrayMesh:
 			var half: float = y[1]
 			m.box(Vector3(-half, y[0], z + 0.24), Vector3(half, y[0] + 0.24, z + 0.48), YARD, true)
 			for s: int in [-1, 1]:
-				_beam(m, Vector3(s * half * 0.92, y[0] + 0.24, z + 0.36), Vector3(0, y[0] + 1.7, z), 0.06, ROPE)
+				m.beam(Vector3(s * half * 0.92, y[0] + 0.24, z + 0.36), Vector3(0, y[0] + 1.7, z), 0.06, ROPE)
 		# shrouds with ratlines on both sides
 		for s: int in [-1, 1]:
 			var foot_x := half_width(2.7, z) - 0.1
 			for i: int in 4:
-				_beam(m, Vector3(s * foot_x, 2.7, z - 1.5 + i * 0.6), Vector3(s * 0.4, yard + 0.5, z - 0.25 + i * 0.1), 0.07, ROPE)
+				m.beam(Vector3(s * foot_x, 2.7, z - 1.5 + i * 0.6), Vector3(s * 0.4, yard + 0.5, z - 0.25 + i * 0.1), 0.07, ROPE)
 			for i: int in 12:
 				var k := (i + 1) / 14.0
 				var x := s * lerpf(foot_x, 0.4, k)
 				var y := lerpf(2.7, yard + 0.5, k)
 				m.box(Vector3(x - 0.03, y, lerpf(z - 1.5, z - 0.25, k)), Vector3(x + 0.03, y + 0.06, lerpf(z + 0.3, z + 0.05, k)), ROPE, true)
-			_beam(m, Vector3(s * 0.7, yard + 0.7, z), Vector3(s * 0.12, height - 1.2, z), 0.06, ROPE)
+			m.beam(Vector3(s * 0.7, yard + 0.7, z), Vector3(s * 0.12, height - 1.2, z), 0.06, ROPE)
 	# stays between the bowsprit and the masts
 	for stay: Array in [[Vector3(0, 5.2, 14.0), Vector3(0, 14.4, FORE_MAST)], [Vector3(0, 4.4, 11.6), Vector3(0, 9.0, FORE_MAST)],
 			[Vector3(0, 9.0, FORE_MAST - 0.2), Vector3(0, 17.0, MAIN_MAST)], [Vector3(0, 2.8, FORE_MAST - 0.6), Vector3(0, 9.9, MAIN_MAST)]]:
-		_beam(m, stay[0], stay[1], 0.07, ROPE)
+		m.beam(stay[0], stay[1], 0.07, ROPE)
 	for s: int in [-1, 1]:
-		_beam(m, Vector3(s * 1.9, 4.3, -8.6), Vector3(0, 16.6, MAIN_MAST - 0.1), 0.06, ROPE)
+		m.beam(Vector3(s * 1.9, 4.3, -8.6), Vector3(0, 16.6, MAIN_MAST - 0.1), 0.06, ROPE)
 	# the boom of the sail behind the main mast (its gaff moves, see gaff); the pole of the stern flag
-	_beam(m, Vector3(0, 5.5, MAIN_MAST - 0.2), Vector3(0, 6.0, -9.2), 0.22, YARD)
-	_beam(m, Vector3(0, 4.4, -10.0), Vector3(0, 7.3, -11.0), 0.12, MAST)
+	m.beam(Vector3(0, 5.5, MAIN_MAST - 0.2), Vector3(0, 6.0, -9.2), 0.22, YARD)
+	m.beam(Vector3(0, 4.4, -10.0), Vector3(0, 7.3, -11.0), 0.12, MAST)
 	return m.build()
 
 
@@ -345,7 +345,7 @@ static func yards(mast: float) -> Array[Array]:
 ## The upper beam of the sail behind the main mast, from the mast along -z. It comes down when the sail is furled.
 static func gaff() -> ArrayMesh:
 	var m := MeshBuilder.new()
-	_beam(m, Vector3(0, 0, 0.15), Vector3(0, 0, -6.0), 0.2, YARD)
+	m.beam(Vector3(0, 0, 0.15), Vector3(0, 0, -6.0), 0.2, YARD)
 	return m.build()
 
 
@@ -470,15 +470,3 @@ static func wake() -> ArrayMesh:
 					var x := (j - 3) * 0.5
 					m.quad(Vector3(x, 0, z), Vector3(x + 0.4, 0, z), Vector3(x + 0.4, 0, z + 0.4), Vector3(x, 0, z + 0.4), Vector3.UP, Color(0.93, 0.98, 0.97, 0.7 * (1.0 - k)))
 	return m.build()
-
-
-## A square bar between two points.
-static func _beam(m: MeshBuilder, a: Vector3, b: Vector3, thick: float, color: Color) -> void:
-	var ahead := (b - a).normalized()
-	var side := ahead.cross(Vector3.UP if absf(ahead.y) < 0.95 else Vector3.RIGHT).normalized() * thick * 0.5
-	var up := side.cross(ahead).normalized() * thick * 0.5
-	var dark := Color(color.r * 0.88, color.g * 0.88, color.b * 0.88, color.a)
-	for f: Array in [[side + up, side - up, side, dark], [-side + up, -side - up, -side, dark], [side + up, -side + up, up, color], [side - up, -side - up, -up, dark]]:
-		m.quad(a + f[0], b + f[0], b + f[1], a + f[1], (f[2] as Vector3).normalized(), f[3])
-	m.quad(a + side + up, a - side + up, a - side - up, a + side - up, -ahead, dark)
-	m.quad(b + side + up, b - side + up, b - side - up, b + side - up, ahead, dark)

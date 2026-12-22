@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -54,6 +54,10 @@ func _run() -> void:
 		await _farm(game, out)
 	if part == "harbour":
 		await _harbour(game, out)
+		quit()
+		return
+	if part == "port":
+		await _port(game, out)
 		quit()
 		return
 	if part == "ship":
@@ -488,7 +492,7 @@ func _roads(game: Node, out: String) -> void:
 	_look(game, sim.region.index(at.x + 5, at.y), 25.0, 11.0)
 	await _frames(20)
 	_save(out, "roads_planks")
-	for i: int in 3000:
+	for i: int in 400:
 		sim.step()
 		var found := -1
 		for id: int in sim.logistics.carts:
@@ -539,6 +543,68 @@ func _crossing(sim: Simulation, near: Vector2i) -> Array[Vector2i]:
 						best = [Vector2i(x, z), Vector2i(x, z) + step * 20]
 						best_d = d
 	return best
+
+
+## The life of a harbour: things on the decks, gulls, people at the water, lanterns at night.
+func _port(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 2000)
+	sim.population.land_settlers(8, 14, sim.routine.camp(), sim.tick, 0)
+	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
+	sim.roads.build(at + Vector2i(-15, 3), at + Vector2i(-11, 11), RoadSystem.Kind.QUAY_LOW)
+	sim.roads.build(at + Vector2i(13, -3), at + Vector2i(13, 10), RoadSystem.Kind.PIER_LOW)
+	var foot := at
+	while sim.roads.has_deck(sim.region.index(foot.x, foot.y - 1)):
+		foot.y -= 1
+	sim.roads.build(foot + Vector2i(0, -1), foot + Vector2i(0, -14), RoadSystem.Kind.DIRT)
+	var centre := Vector2(at) + Vector2(0, 7)
+	var shoot := func(name: String, target: Vector2, yaw: float, distance: float) -> void:
+		game.rig.target = Vector3(target.x, 3.0, target.y)
+		game.rig.yaw = deg_to_rad(yaw)
+		game.rig.distance = distance
+		game.rig.snap()
+		await _frames(20)
+		_save(out, name)
+	while sim.calendar.minute_of_day(sim.tick) != 11 * 60:
+		sim.step()
+	var l := sim.harbour.layout
+	print("lanterns %d, props %s, small %d, boats %d, views %d, berth %s" % [l.lanterns.size(), l.props, l.small.size(), l.boats.size(), l.views.size(), sim.harbour.berth() != null])
+	await _frames(60)
+	await shoot.call("port_day", centre, 28.0, 45.0)
+	await shoot.call("port_props", centre + Vector2(-3, -2), -30.0, 20.0)
+	await shoot.call("port_boats", Vector2(at) + Vector2(13, 6), 50.0, 18.0)
+	var sitting: Citizen = null
+	for i: int in 3000:
+		sim.step()
+		for c: Citizen in sim.population.citizens.values():
+			if c.act == Citizen.Act.WATCH and c.walk == null and c.id % 2 == 0 and game.citizens_view._at_low_edge(c):
+				sitting = c
+		if sitting:
+			break
+	if sitting:
+		var sea := l.views[sitting.cell]
+		await shoot.call("port_fishing", Walk.centre(sitting.cell, sim.region.size), rad_to_deg(atan2(sea.x, sea.y)) + 40.0, 12.0)
+	var gull: PortLifeView.Gull = game.port_life.gulls[0]
+	await shoot.call("port_gull", Vector2(gull.at.x, gull.at.z), 20.0, 14.0)
+	if sim.harbour.berth() == null:
+		return
+	while not sim.harbour.moored() or sim.tick < sim.harbour.ship.moor_tick + 30:
+		sim.step()
+	var watching := 0
+	for c: Citizen in sim.population.citizens.values():
+		watching += 1 if c.act == Citizen.Act.WATCH else 0
+	print("watching: %d of %d" % [watching, sim.population.count()])
+	await shoot.call("port_crowd", Vector2(sim.harbour.ship.berth.foot) - Vector2(sim.harbour.ship.berth.out) * 3, 150.0, 26.0)
+	while sim.calendar.minute_of_day(sim.tick) != 21 * 60:
+		sim.step()
+	await _frames(60)
+	await shoot.call("port_night", centre, 150.0, 40.0)
+	await shoot.call("port_night_sea", centre + Vector2(0, 4), 25.0, 36.0)
 
 
 ## The visit of a ship: at sea, coming in, moored, settlers and goods going ashore, at night, leaving.

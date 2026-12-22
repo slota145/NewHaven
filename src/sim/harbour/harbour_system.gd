@@ -40,6 +40,9 @@ var next_tick := -1
 ## Cells the ship needs, and the cells of the deck it lies at.
 var reserved: Dictionary[int, bool] = {}
 
+## What stands on the piers and quays.
+var layout: PortLayout
+
 var _sim: Simulation
 var _berth: Berth
 var _known := false
@@ -47,6 +50,7 @@ var _known := false
 
 func _init(sim: Simulation) -> void:
 	_sim = sim
+	layout = PortLayout.new(sim, {})
 
 
 ## The place for a ship, or null.
@@ -61,6 +65,34 @@ func berth() -> Berth:
 
 func on_roads_changed() -> void:
 	_known = false
+	_arrange()
+
+
+## Things are put on the decks again; ways lead around them.
+func _arrange() -> void:
+	var before := layout.blocked
+	var keep: Dictionary[int, bool] = {}
+	if _sim.roads.has_harbour():
+		keep = _cells_for(berth())
+	layout = PortLayout.new(_sim, keep)
+	var changed := PackedInt32Array()
+	for cell: int in before:
+		if not layout.blocked.has(cell):
+			changed.append(cell)
+	for cell: int in layout.blocked:
+		if not before.has(cell):
+			changed.append(cell)
+	if not changed.is_empty():
+		_sim.paths.clutter_changed(changed)
+
+
+## There is a ship to look at (1), or even one just coming in or sailing away (2).
+func sight() -> int:
+	if ship == null:
+		return 0
+	if ship.phase == Ship.Phase.MOORED:
+		return 2 if _sim.tick < ship.moor_tick + 3 * 60 else 1
+	return 2 if ship.pose(_sim.tick).y < _sim.region.size + 60 else 0
 
 
 func moored() -> bool:
@@ -103,6 +135,8 @@ func _sail() -> void:
 			if tick >= ship.end_tick():
 				ship = null
 				reserved.clear()
+				_known = false
+				_arrange()
 				_sim.events.harbour_changed.emit()
 
 
@@ -424,30 +458,40 @@ func _reaches_land(cell: int) -> bool:
 
 ## Notes the cells the ship needs until it has left.
 func _reserve() -> void:
-	reserved.clear()
-	var b := ship.berth
+	reserved = _cells_for(ship.berth)
+
+
+func _cells_for(b: Berth) -> Dictionary[int, bool]:
+	var out: Dictionary[int, bool] = {}
+	if b == null:
+		return out
 	var along := Vector2i(absi(b.out.y), absi(b.out.x))
 	for k: int in range(-3, 4):
-		_keep(b.foot + along * k)
+		for inland: int in 4:
+			_keep(out, b.foot + along * k - b.out * inland)
+	for x: int in range(2, 5):  # room for its cargo
+		for inland: int in range(3, 6):
+			_keep(out, b.foot + along * x - b.out * inland)
 	var steps := ceili(b.place.distance_to(b.turn))
 	for i: int in steps + 1:
 		var middle := b.place.lerp(b.turn, i / float(maxi(steps, 1)))
 		for k: int in range(-HALF_LENGTH, HALF_LENGTH + 1):
 			for side: int in range(-3, 4):
-				_keep(Vector2i((middle + Vector2(along) * k + Vector2(b.out) * side).floor()))
+				_keep(out, Vector2i((middle + Vector2(along) * k + Vector2(b.out) * side).floor()))
 	for cell: Vector2i in _disc(b.turn, TURN_RADIUS):
-		_keep(cell)
+		_keep(out, cell)
 	var o := Berth.direction(b.bearing)
 	var s := 0.0
 	while b.turn.y + o.y * s < _sim.region.size + 1:
 		for cell: Vector2i in _disc(b.turn + o * s, LANE):
-			_keep(cell)
+			_keep(out, cell)
 		s += 3.0
+	return out
 
 
-func _keep(at: Vector2i) -> void:
+func _keep(out: Dictionary[int, bool], at: Vector2i) -> void:
 	if _sim.region.in_bounds(at.x, at.y):
-		reserved[_sim.region.index(at.x, at.y)] = true
+		out[_sim.region.index(at.x, at.y)] = true
 
 
 @warning_ignore("integer_division")
@@ -471,3 +515,4 @@ func from_dict(d: Dictionary) -> void:
 	reserved.clear()
 	if ship:
 		_reserve()
+	_arrange()

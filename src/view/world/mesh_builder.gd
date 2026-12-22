@@ -33,6 +33,30 @@ func box(lo: Vector3, hi: Vector3, color: Color, bottom := false, side_shade := 
 	quad(Vector3(lo.x, lo.y, lo.z), Vector3(lo.x, lo.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3(lo.x, hi.y, lo.z), Vector3.LEFT, side)
 
 
+## A square bar between two points.
+func beam(a: Vector3, b: Vector3, thick: float, color: Color) -> void:
+	var ahead := (b - a).normalized()
+	var side := ahead.cross(Vector3.UP if absf(ahead.y) < 0.95 else Vector3.RIGHT).normalized() * thick * 0.5
+	var up := side.cross(ahead).normalized() * thick * 0.5
+	var dark := Color(color.r * 0.88, color.g * 0.88, color.b * 0.88, color.a)
+	for f: Array in [[side + up, side - up, side, dark], [-side + up, -side - up, -side, dark], [side + up, -side + up, up, color], [side - up, -side - up, -up, dark]]:
+		quad(a + f[0], b + f[0], b + f[1], a + f[1], (f[2] as Vector3).normalized(), f[3])
+	quad(a + side + up, a - side + up, a - side - up, a + side - up, -ahead, dark)
+	quad(b + side + up, b - side + up, b - side - up, b + side - up, ahead, dark)
+
+
+## Adds another builder's faces, moved and turned.
+func append(other: MeshBuilder, at: Transform3D) -> void:
+	var start := vertices.size()
+	for v: Vector3 in other.vertices:
+		vertices.append(at * v)
+	for n: Vector3 in other.normals:
+		normals.append(at.basis * n)
+	colors.append_array(other.colors)
+	for i: int in other.indices:
+		indices.append(start + i)
+
+
 func is_empty() -> bool:
 	return vertices.is_empty()
 

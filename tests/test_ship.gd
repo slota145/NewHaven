@@ -1,6 +1,7 @@
 extends "res://tests/test_base.gd"
 ## Ships: where they can moor, the first one coming when the harbour is ready, its way in and out, settlers
-## going ashore, bartering, nothing built in its way, saving in every phase, and what the view shows.
+## going ashore, bartering, nothing built in its way, saving in every phase, and what the view shows. Also the
+## life of the harbour: lanterns, things on the decks, boats, gulls, and people who come to look.
 
 const DAY := GameCalendar.MINUTES_PER_DAY
 const PIER_LOW := RoadSystem.Kind.PIER_LOW
@@ -15,6 +16,8 @@ func run() -> void:
 	_settlers()
 	_barter()
 	_save()
+	_layout()
+	_onlookers()
 	await _view()
 
 
@@ -212,6 +215,65 @@ func _save() -> void:
 	check(old.harbour.visits == 0 and _until(old, Ship.Phase.ARRIVING), "a game saved before the ships gets its first one")
 
 
+
+func _layout() -> void:
+	var sim := _sim()
+	check(sim.harbour.layout.lanterns.is_empty() and sim.harbour.layout.views.is_empty(), "nothing stands around without a harbour")
+	var at := _shore(sim)
+	_quay(sim)
+	sim.roads.build(at + Vector2i(13, -3), at + Vector2i(13, 10), PIER_LOW)
+	var l := sim.harbour.layout
+	check(l.lanterns.size() >= 4 and l.props.size() >= 2 and l.small.size() >= 2, "lanterns, large and small things: %d, %d, %d" % [l.lanterns.size(), l.props.size(), l.small.size()])
+	var b := sim.harbour.berth()
+	var foot := sim.region.index(b.foot.x, b.foot.y)
+	var in_way := 0
+	for cell: int in sim.harbour._cells_for(b):
+		in_way += 1 if l.blocked.has(cell) else 0
+	check(in_way == 0 and not l.blocked.has(foot), "the berth stays free")
+	var door := sim.routine.camp()
+	var through := 0
+	var walkable := 0
+	for cell: int in l.views:
+		var way := sim.paths.route(door, cell)
+		walkable += 0 if way.is_empty() else 1
+		for step_cell: int in way:
+			through += 1 if l.blocked.has(step_cell) else 0
+	check(walkable == l.views.size() and through == 0, "people go around the things (%d ways)" % walkable)
+	var copy := _sim(77)
+	copy.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	var k := copy.harbour.layout
+	check(k.lanterns == l.lanterns and k.props == l.props and k.small == l.small and k.boats == l.boats and k.views == l.views, "the same after loading")
+	sim.roads.build(at + Vector2i(-7, -1), at + Vector2i(7, 15), NONE)
+	var left := 0
+	for cell: int in sim.harbour.layout.blocked:
+		left += 0 if sim.roads.has_deck(cell) else 1
+	check(left == 0, "nothing is left where a quay was removed")
+
+
+func _onlookers() -> void:
+	var sim := _sim()
+	_quay(sim)
+	sim.population.land_settlers(6, 10, sim.routine.camp(), sim.tick, 0)
+	_until(sim, Ship.Phase.MOORED)
+	var most := 0
+	var wet := false
+	for i: int in 60:
+		sim.step()
+		var now := 0
+		for c: Citizen in sim.population.citizens.values():
+			if c.act == Citizen.Act.WATCH:
+				now += 1
+				wet = wet or (c.walk == null and sim.paths.is_water(c.cell))
+		most = maxi(most, now)
+	check(most >= 5 and not wet, "a crowd comes to see the ship (%d of %d)" % [most, sim.population.count()])
+	while sim.calendar.minute_of_day(sim.tick) != 22 * 60:
+		sim.step()
+	var out := 0
+	for c: Citizen in sim.population.citizens.values():
+		out += 1 if c.act == Citizen.Act.WATCH else 0
+	check(out == 0, "and is home at night")
+
+
 func _view() -> void:
 	SaveFiles.folder = "user://test_ship_saves"
 	var setup: GameSetup = defs.setup(&"normal")
@@ -227,6 +289,12 @@ func _view() -> void:
 	var view: ShipView = game.ship_view
 	check(not view.visible, "nothing to see before there is a harbour")
 	_quay(sim)
+	await wait_frames(3)
+	var life: PortLifeView = game.port_life
+	check(life.gulls.size() >= 3 and life._lamps.size() == sim.harbour.layout.lanterns.size(), "gulls come, lanterns stand")
+	var before := life.gulls[0].at
+	await wait_frames(5)
+	check(life.gulls[0].at != before and life.gulls[0].at.y > 2.0, "gulls fly")
 	_until(sim, Ship.Phase.ARRIVING)
 	await wait_frames(3)
 	check(view.visible and view._sails[0][0].scale.y > 0.99 and view._wake.visible, "at sea: full sails and a wake")

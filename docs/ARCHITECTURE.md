@@ -332,7 +332,7 @@ Kolejność (każdy krok osobno do pogrania):
    kamieniołom. Ląd bez zmian; zapisy mają działać dalej (region powstaje z ziarna, więc sprawdzić stare zapisy).
 2. ✅ **Pomosty i nabrzeża (2026-12-22, zob. notatki z realizacji):** cztery rodzaje.
 3. ✅ **Pierwszy statek (2026-12-22, zob. notatki z realizacji):** przypłynięcie, cumowanie, osadnicy, wymiana.
-4. **Życie portu:** latarnie, mewy, rekwizyty, mieszkańcy na nabrzeżu.
+4. ✅ **Życie portu (2026-12-22, zob. notatki z realizacji):** latarnie, mewy, rekwizyty, mieszkańcy na nabrzeżu.
 
 Potem: dźwig, latarnia morska, stocznia, wielkie okręty.
 
@@ -648,6 +648,12 @@ Notatki z realizacji:
   (`WelcomeCommand`). Wymiana (`TradeCommand`): wartości w `trade_values`, kupiec oddaje 85% wartości, towar trafia do zapasów
   po rozładunku. Pierwszy statek przywozi w darze kamień i deski.
   `ShipMesh` składa bryg z voxeli 20 cm (ok. 15 tys. trójkątów), `ShipView` rusza żaglami, cumami, trapem i załogą.
+- **Życie portu (2026-12-22):** `PortLayout` ustawia latarnie, rekwizyty i łódki. Wynika wyłącznie z kształtu portu, więc
+  nie jest zapisywany i zmienia się sam po każdej przebudowie. Miejsce cumowania zostaje wolne. Zajęte komórki (`blocked`)
+  są droższe dla ścieżek, więc ludzie i wozy je omijają. Czynność `Act.WATCH`: tłum przychodzi do przypływającego statku,
+  w zwykłe dni dzieci siadają nad wodą (na niskich nabrzeżach część z wędką, na razie tylko dla ozdoby).
+  `PortLifeView` rysuje wszystko jednym meshem; mewy liczy sam widok. Światło latarni to plamy na pokładzie i wodzie
+  (`lamp_light.gdshader`), a prawdziwe światła dostają tylko 4 latarnie najbliższe kamerze (limit renderera Mobile).
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

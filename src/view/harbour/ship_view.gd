@@ -134,8 +134,7 @@ func _process(_delta: float) -> void:
 			var from := sail.transform * ShipMesh.THROAT
 			var to := sail.transform * ShipMesh.PEAK
 			_gaff.transform = Transform3D(Basis.looking_at(to - from), from + Vector3(0, 0.15 * (1.0 - k), 0))
-	var hours := (_sim.calendar.minute_of_day(_sim.tick)) / 60.0
-	var night := maxf(1.0 - smoothstep(5.5, 7.0, hours), smoothstep(18.0, 19.5, hours))
+	var night := PortLifeView.night_of(_sim)
 	_wood.set_shader_parameter("night", night)
 	_light.visible = night > 0.05
 	_light.light_energy = 1.8 * night
@@ -191,14 +190,14 @@ func _tie(ship: Ship) -> void:
 	var foot := Vector3.ZERO
 	var gate := _plank_rest
 	for i: int in 5:
-		ShipMesh._beam(m, gate + along * (i - 2) * 0.24, foot + along * (i - 2) * 0.24, 0.22 if i % 2 else 0.2, ShipMesh.DECK_COLORS[i % 3])
+		m.beam(gate + along * (i - 2) * 0.24, foot + along * (i - 2) * 0.24, 0.22 if i % 2 else 0.2, ShipMesh.DECK_COLORS[i % 3])
 	for i: int in 5:
 		var p := gate.lerp(foot, (i + 0.5) / 5.0) + Vector3(0, 0.1, 0)
-		ShipMesh._beam(m, p - along * 0.55, p + along * 0.55, 0.07, ShipMesh.RAIL)
+		m.beam(p - along * 0.55, p + along * 0.55, 0.07, ShipMesh.RAIL)
 	for s: int in [-1, 1]:
 		for end: Vector3 in [gate, foot]:
 			var p := end + along * s * 0.6
-			ShipMesh._beam(m, p, p + Vector3(0, 0.95, 0), 0.1, ShipMesh.RAIL)
+			m.beam(p, p + Vector3(0, 0.95, 0), 0.1, ShipMesh.RAIL)
 		_rope(m, gate + along * s * 0.6 + Vector3(0, 0.9, 0), foot + along * s * 0.6 + Vector3(0, 0.9, 0), 0.12)
 	_plank.mesh = m.build()
 	m = MeshBuilder.new()
@@ -237,7 +236,7 @@ static func _rope(m: MeshBuilder, a: Vector3, b: Vector3, sag: float) -> void:
 	for i: int in N:
 		var k := (i + 1) / float(N)
 		var p := a.lerp(b, k) - Vector3(0, sag * 4.0 * k * (1.0 - k), 0)
-		ShipMesh._beam(m, last, p, 0.08, Color("#cdb07a", 0.0))
+		m.beam(last, p, 0.08, Color("#cdb07a", 0.0))
 		last = p
 
 

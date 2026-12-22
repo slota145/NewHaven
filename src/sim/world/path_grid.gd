@@ -22,6 +22,8 @@ const WATER_COST := 12.0
 const TREE_COST := 4.0
 ## Climbing between two decks of the harbour without stairs.
 const LADDER_COST := 10.0
+## Squeezing past the things that stand on a pier or a quay.
+const CLUTTER_COST := 8.0
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 ## Wear per cell (only cells that have any).
@@ -91,6 +93,12 @@ func update_cells(cells: PackedInt32Array) -> void:
 	_cart_ways.clear()
 
 
+## Things on the decks of the harbour were put elsewhere.
+func clutter_changed(cells: PackedInt32Array) -> void:
+	update_cells(cells)
+	_cart_grid = null
+
+
 ## A tree was cut or has grown: the ways will know at midnight.
 func tree_changed(cell: int) -> void:
 	if not new_trees.erase(cell):  # twice in a day: as it was
@@ -128,7 +136,12 @@ func is_water(cell: int) -> bool:
 
 ## Free dry ground a person can stand on.
 func can_stand(x: int, z: int) -> bool:
-	return _map.in_bounds(x, z) and not is_blocked(_map.index(x, z)) and not is_water(_map.index(x, z))
+	return _map.in_bounds(x, z) and not is_blocked(_map.index(x, z)) and not is_water(_map.index(x, z)) \
+		and not is_cluttered(_map.index(x, z))
+
+
+func is_cluttered(cell: int) -> bool:
+	return _sim.harbour != null and _sim.harbour.layout.blocked.has(cell)
 
 
 ## The nearest cell one can stand on, the given one first (-1 = none around).
@@ -189,7 +202,7 @@ func _find_cart_way(from: int, to: int) -> PackedInt32Array:
 			if _sim.roads.is_stairs(cell) or _sim.roads.is_wall_foot(cell):
 				continue
 			_cart_grid.set_point_solid(_pos(cell), false)
-			_cart_grid.set_point_weight_scale(_pos(cell), cell_time(cell) / FASTEST)
+			_cart_grid.set_point_weight_scale(_pos(cell), (cell_time(cell) + (CLUTTER_COST if is_cluttered(cell) else 0.0)) / FASTEST)
 	var out := PackedInt32Array([from])
 	if from != a:
 		out = route(from, a).duplicate()
@@ -332,6 +345,8 @@ func _update_cell(x: int, z: int) -> void:
 			cost += TREE_COST
 	elif _sim.roads.is_wall_foot(cell):
 		cost += LADDER_COST
+	if is_cluttered(cell):
+		cost += CLUTTER_COST
 	# at least 1 everywhere, or the search would not find the best way
 	_grid.set_point_weight_scale(p, maxf(cost / FASTEST, 1.0))
 

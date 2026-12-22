@@ -14,6 +14,7 @@ var road_tool: RoadTool
 var roads_view: RoadsView
 var ship_view: ShipView
 var port_panel: PortPanel
+var port_life: PortLifeView
 var rig: CameraRig
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
@@ -79,6 +80,10 @@ func _ready() -> void:
 	world.add_child(ship_view)
 	ship_view.setup(sim, runner.clock, region_view.ground_material)
 	citizens_view.ships = ship_view
+	port_life = PortLifeView.new()
+	port_life.name = "PortLife"
+	world.add_child(port_life)
+	port_life.setup(sim, region_view.ground_material)
 	sim.events.roads_changed.connect(_on_roads_changed)
 	region_view.show_sea(sim.roads.kinds)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
@@ -93,6 +98,7 @@ func _ready() -> void:
 	world.add_child(rig)
 	day_night.rig = rig
 	citizens_view.rig = rig
+	port_life.rig = rig
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
 	buildings_view.clock = runner.clock
