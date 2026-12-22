@@ -395,8 +395,13 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
 - Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
-- **Nowe modele budynków** zamiast zastępczych (`BuildingModels`): dotąd bez terminu, autor pyta o nie 2026-12-22.
-  Do ustalenia: kiedy i czy najpierw koncepty z Gemini.
+- **Nowe modele budynków** (przyjęte przez autora 2026-12-22, następny duży krok, przed rybołówstwem): domy z wariantami → warsztaty →
+  magazyn, wozownia, drobiazgi. Zaglądanie do środka zostaje. Prompty do Gemini: `assets/concepts/buildings/houses.md`.
+- **Pola rysowane po terenie** (pomysł autora 2026-12-22): gracz rysuje obszar, pole układa się na kształcie terenu zamiast go wyrównywać;
+  plon i liczba pracowników z powierzchni; przyszłe prace ziemne (D19) mogą je spłaszczyć. Później wybór uprawy (kapusta, rzepa, pszenica,
+  jęczmień, len, konopie). Dziś pole to budynek 10 × 8 m, więc potrzebny jest własny kształt pola w symulacji i w zapisie (stare pola mają działać dalej).
+- **Rybołówstwo w dwóch krokach** (pomysł autora 2026-12-22): (1) rybacy nabrzeżni: wędka z nabrzeża lub mała łódka, także na rzece
+  i przyszłych jeziorach; (2) rybacy morscy: kuter ze stoczni, głęboka woda, sieć wciągana na pokład **z widocznymi rybami**.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę
