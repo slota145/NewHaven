@@ -1,19 +1,27 @@
 extends Control
-## Main menu: New game, Quit; version in the corner and the update bar.
+## Main menu: Continue (the newest save), New game, Load, Quit; version in the corner and the update bar.
 ## The update bar works only in an exported game (Updater.enabled): the menu checks for a new build
 ## by itself, and the button downloads the game pack (a few MB instead of the whole app).
 ## Updates work the same way as in Voxel RPG (src/core/updater.gd).
 
+@onready var _continue: Button = %Continue
 @onready var _new_game: Button = %NewGame
+@onready var _load: Button = %Load
 @onready var _quit: Button = %Quit
 @onready var _version: Label = %Version
 @onready var _update_bar: Control = %UpdateBar
 @onready var _update_note: Label = %UpdateNote
 @onready var _update_button: Button = %UpdateButton
 
+## The screen covering the menu (new game, saves), or null.
+var _screen: Control
+
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
+	_continue.pressed.connect(_on_continue)
 	_new_game.pressed.connect(open_new_game)
+	_load.pressed.connect(open_saves)
 	_quit.pressed.connect(get_tree().quit)
 	_update_button.pressed.connect(_on_update_pressed)
 	_version.text = version_label()
@@ -21,21 +29,71 @@ func _ready() -> void:
 	_on_update_state(Updater.state)
 	if Updater.enabled and Updater.state == "idle":
 		Updater.check()
-	_new_game.grab_focus.call_deferred()
+	_refresh_saves()
 
 
 ## The "New game" screen covers the menu until the player starts or goes back.
 func open_new_game() -> NewGameScreen:
 	var screen := NewGameScreen.new()
+	screen.back_pressed.connect(_close_screen)
+	_cover(screen)
+	return screen
+
+
+func open_saves() -> SavesScreen:
+	var screen := SavesScreen.new()
+	screen.back_pressed.connect(_close_screen)
+	screen.load_pressed.connect(func(path: String) -> void:
+		if not _open_save(path):
+			screen.show_note("Tego zapisu nie da się wczytać.", true))
+	_cover(screen)
+	return screen
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		if _screen:
+			_close_screen()
+		else:
+			get_tree().quit()
+
+
+func _cover(screen: Control) -> void:
+	_screen = screen
 	$Center.visible = false
 	_version.visible = false
 	add_child(screen)
-	screen.back_pressed.connect(func() -> void:
-		screen.queue_free()
-		$Center.visible = true
-		_version.visible = true
-		_new_game.grab_focus())
-	return screen
+
+
+func _close_screen() -> void:
+	_screen.queue_free()
+	_screen = null
+	$Center.visible = true
+	_version.visible = true
+	_refresh_saves()
+
+
+## Continue and Load only when there is something to load.
+func _refresh_saves() -> void:
+	var newest := SaveFiles.newest()
+	_continue.visible = newest != null
+	_load.visible = not SaveFiles.list().is_empty()
+	if newest:
+		_continue.text = "Kontynuuj: %s" % newest.title
+	(_continue if newest else _new_game).grab_focus.call_deferred()
+
+
+func _on_continue() -> void:
+	var newest := SaveFiles.newest()
+	if newest == null or not _open_save(newest.path):
+		open_saves().show_note("Ostatniego zapisu nie da się wczytać. Wybierz inny.", true)
+
+
+func _open_save(path: String) -> bool:
+	if not GameLaunch.open_save(path):
+		return false
+	get_tree().change_scene_to_file.call_deferred(GameLaunch.GAME_SCENE)
+	return true
 
 
 func _process(_delta: float) -> void:

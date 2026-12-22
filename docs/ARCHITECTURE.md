@@ -464,9 +464,11 @@ Organizacja „po warstwie, potem po funkcji" sprawia, że reguła zależności 
 ## 12. Zapis i odczyt gry
 
 - Każdy system symulacji ma `to_dict() -> Dictionary` i `from_dict(d: Dictionary)`.
-- Plik zapisu: `{ "version": 1, "seed": ..., "tick": ..., "systems": {...} }` zapisany przez `FileAccess.store_var` (binarnie) lub JSON (czytelny do debugowania).
+- Plik zapisu (`SaveFiles`): znacznik, wiersz JSON z opisem (wersja, nazwa, data, ludność, suma kontrolna), stan jako JSON
+  skompresowany ZSTD i miniatura JPG.
 - **Nie zapisujemy gry jako `.tres`** — wczytanie zasobu Godota może wykonać osadzony skrypt (ryzyko przy wymianie zapisów między graczami) i wiąże format zapisu z wewnętrzną strukturą klas.
-- Pole `version` + funkcje migracji od pierwszego dnia — zapisy będą przeżywać zmiany w grze.
+- Pole `version` od pierwszego dnia; brakujące pola dostają w `from_dict` wartości domyślne, a zmiana znaczenia danych podbija
+  `SaveFiles.VERSION` i dodaje migrację. Zapis z nowszej gry jest odrzucany z wyjaśnieniem.
 - Teren nie musi być zapisywany w całości: zapisujemy seed + listę zmian.
 
 ---
@@ -488,7 +490,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M7 ✅ | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych; **ślady ruchu → wydeptane ścieżki** (D21) | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
 | M7b ✅ | Widoczna praca (D22): wiaty, stanowiska na zewnątrz, zaglądanie do budynków | pracowników widać na stanowiskach, a rodzinę w otwartym domu |
 | M8 ✅ | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
-| M9 | Zapis/odczyt | zapis → odczyt → identyczny stan |
+| M9 ✅ | Zapis/odczyt | zapis → odczyt → identyczny stan |
 | M10 | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
 
 Po prototypie (kolejność do ustalenia): dzień/noc i pory roku (wizualnie), **dekorowanie**, **kronika i pomniki**, **domy rosnące z rodziną**, **zima z mechaniką i święta**, **prestiż i wielkie budowle**, **zamki modułowe**, **rezydencja gubernatora**, **gabinet osobliwości**, **listy ze Starego Kontynentu**, **flaga i herb**, **mapa-pergamin**, **tryb dioramy**, **ekran powrotu**, **wsparcie modów**, etapy osad, eksploracja i mgła, druga osada + przenoszenie rodzin, handel między osadami, **porty i statki (duży, osobny etap)**, stary kontynent i technologie, pogoda, zwierzęta, frakcje i militaria, sterowanie dotykowe.
@@ -557,6 +559,11 @@ Notatki z realizacji:
   wstrzymuje tylko narodziny; nikt nie umiera. Pasek ostrzega, gdy zapasu jest na mniej niż 3 dni. Pole (`field`) nie ma
   ścian ani wnętrza, zboże rośnie z postępem pracy (20 stadiów); śmigła młyna (`sails`) kręcą się tylko podczas pracy.
   Na razie zboże rośnie tak samo o każdej porze roku (zima z mechaniką przyjdzie później).
+- **M9:** dowolna liczba zapisów gracza (życzenie autora: nie jeden slot) w `user://saves`, do tego 3 autozapisy na zmianę
+  **osobno dla każdej gry** (`game` = losowe ID gry). Autozapis (`GameSaver`): co 5 minut grania, przy wyjściu do menu, przed
+  wczytaniem innej gry, przy zamykaniu okna i gdy telefon odkłada aplikację. Plik powstaje obok (`.tmp`) i dopiero gotowy
+  zastępuje stary. Scena gry wczytuje stan **przed** utworzeniem widoków. Nowy stan w systemie symulacji = dopisz go do
+  `to_dict`/`from_dict`; `tests/test_saves.gd` porównuje cały stan po wczytaniu i dobę później.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

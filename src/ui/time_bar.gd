@@ -1,6 +1,6 @@
 class_name TimeBar
 extends PanelContainer
-## Top bar: date and time, pause, speeds 1×/2×/4×/8×, camera to the north, back to the menu.
+## Top bar: date and time, pause, speeds 1×/2×/4×/8×, camera to the north, the game menu.
 ## Buttons are big enough for a finger (docs/ARCHITECTURE.md: touch-ready from the start).
 ## Keyboard (handled by the game scene): Space = pause, 1–4 = speed, F3 = debug panel, Esc = menu.
 

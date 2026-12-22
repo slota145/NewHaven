@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -48,7 +48,11 @@ func _run() -> void:
 		await _inside(game, out)
 	if part == "" or part == "farm":
 		await _farm(game, out)
-	if part == "village" or part == "farm":
+	if part == "saves":
+		for i: int in 300:
+			game.runner.simulation.step()
+		await _saves(game, out)
+	if part == "village" or part == "farm" or part == "saves":
 		quit()
 		return
 	for shot: Array in SHOTS:
@@ -59,6 +63,7 @@ func _run() -> void:
 		(game.get("_debug") as Label).visible = shot[4]
 		await _frames(5)
 		_save(out, shot[0])
+	await _saves(game, out)
 	quit()
 
 
@@ -310,3 +315,27 @@ func _save(out: String, file_name: String) -> void:
 	var path := out.path_join(file_name + ".png")
 	root.get_texture().get_image().save_png(path)
 	print("saved ", path)
+
+
+## The game menu, saving and the main menu with saves (in a folder of their own).
+func _saves(game: Node, out: String) -> void:
+	SaveFiles.folder = "user://screenshot_saves"
+	for old: SaveFiles.Info in SaveFiles.list():
+		SaveFiles.delete(old.path)
+	_look(game, game.runner.simulation.routine.campfire, -30.0, 40.0)
+	await _frames(20)
+	game.open_menu()
+	await _frames(5)
+	_save(out, "game_menu")
+	game.saver.autosave()
+	game.open_saves(true)
+	for title: String in ["Nowa Przystań", "Przed zimą", "Eksperyment z młynem"]:
+		game._save(title, "")
+	await _frames(5)
+	_save(out, "save_screen")
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await _frames(10)
+	_save(out, "menu_saves")
+	current_scene.open_saves()
+	await _frames(5)
+	_save(out, "load_screen")

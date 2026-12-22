@@ -1,5 +1,5 @@
 extends Node
-## The game screen: runs a new simulation and shows its region in 3D with the day/night light, the seasons,
+## The game screen: runs a new or a saved simulation and shows its region in 3D with the day/night light, the seasons,
 ## the camera, the buildings (M3: placing, construction sites, demolishing), the time bar, the goods,
 ## the build bar and the debug panel (F3).
 
@@ -11,6 +11,14 @@ var buildings_view: BuildingsView
 var citizens_view: CitizensView
 var build_tool: BuildTool
 var rig: CameraRig
+var saver: GameSaver
+## The menu and the list of saves over it, while they are open.
+var menu: GameMenu
+var saves: SavesScreen
+var _ui: CanvasLayer
+var _input: CameraInput
+var _was_paused := false
+var _leave_anyway := false
 var _debug: Label
 var population_panel: PopulationPanel
 var _message: Label
@@ -23,10 +31,14 @@ func _ready() -> void:
 	runner = SimRunner.new()
 	runner.name = "SimRunner"
 	add_child(runner)
-	var setup := GameLaunch.take()
+	get_tree().quit_on_go_back = false  # the phone's back button opens the menu
+	var saved := GameLaunch.take_saved()
+	var setup := GameLaunch.take() if saved.is_empty() else GameSetup.from_dict((saved["sim"] as Dictionary).get("setup", {}))
 	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
 		DefDatabase.names)
 	var sim := runner.simulation
+	if not saved.is_empty():
+		sim.from_dict(saved["sim"])  # before the views: they show the state they find
 	var map := sim.region
 
 	var world := Node3D.new()
@@ -61,7 +73,17 @@ func _ready() -> void:
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
 	buildings_view.clock = runner.clock
-	var input := CameraInput.new()
+	saver = GameSaver.new()
+	saver.runner = runner
+	saver.rig = rig
+	add_child(saver)
+	if not saved.is_empty():
+		var id := str(saved.get("game", ""))
+		if id.is_valid_hex_number():
+			saver.game_id = id
+		saver.restore_view(saved.get("view", {}))
+	_input = CameraInput.new()
+	var input := _input
 	input.rig = rig
 	add_child(input)
 	build_tool = BuildTool.new()
@@ -70,12 +92,13 @@ func _ready() -> void:
 	world.add_child(build_tool)
 	input.touch_filter = build_tool.claims_touch
 
-	var ui := CanvasLayer.new()
+	_ui = CanvasLayer.new()
+	var ui := _ui
 	add_child(ui)
 	var bar := TimeBar.new()
 	ui.add_child(bar)
 	bar.setup(sim, runner.clock)
-	bar.menu_pressed.connect(_back_to_menu)
+	bar.menu_pressed.connect(open_menu)
 	bar.north_pressed.connect(rig.face_north)
 	var goods := GoodsBar.new()
 	ui.add_child(goods)
@@ -152,6 +175,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
+	if menu and key.physical_keycode != KEY_ESCAPE:
+		return
 	match key.physical_keycode:
 		KEY_SPACE:
 			runner.clock.toggle_pause()
@@ -162,14 +187,96 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F3:
 			_debug.visible = not _debug.visible
 		KEY_ESCAPE:
-			if build_tool.active():
-				build_tool.cancel()
-			else:
-				_back_to_menu()
+			_back()
 		_:
 			return
 	get_viewport().set_input_as_handled()
 
 
-func _back_to_menu() -> void:
+func _notification(what: int) -> void:
+	if saver == null or not is_node_ready():
+		return
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_back()
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED:
+			saver.autosave()
+
+
+## Esc or the phone's back button: one step back.
+func _back() -> void:
+	if saves:
+		_close_saves()
+	elif menu:
+		close_menu()
+	elif build_tool.active():
+		build_tool.cancel()
+	else:
+		open_menu()
+
+
+func open_menu() -> void:
+	if menu:
+		return
+	saver.take_picture()  # before the menu covers the settlement
+	build_tool.cancel()
+	_was_paused = runner.clock.paused
+	runner.clock.set_paused(true)
+	_input.process_mode = Node.PROCESS_MODE_DISABLED
+	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
+	_leave_anyway = false
+	menu = GameMenu.new()
+	_ui.add_child(menu)
+	menu.resume_pressed.connect(close_menu)
+	menu.save_pressed.connect(open_saves.bind(true))
+	menu.load_pressed.connect(open_saves.bind(false))
+	menu.leave_pressed.connect(_leave)
+
+
+func close_menu() -> void:
+	menu.queue_free()
+	menu = null
+	_input.process_mode = Node.PROCESS_MODE_INHERIT
+	build_tool.process_mode = Node.PROCESS_MODE_INHERIT
+	runner.clock.set_paused(_was_paused)
+
+
+func open_saves(saving: bool) -> void:
+	saves = SavesScreen.new()
+	saves.saving = saving
+	saves.suggested_name = runner.simulation.setup.settlement_name
+	_ui.add_child(saves)
+	saves.back_pressed.connect(_close_saves)
+	saves.save_pressed.connect(_save)
+	saves.load_pressed.connect(_load)
+
+
+func _close_saves() -> void:
+	saves.queue_free()
+	saves = null
+
+
+func _save(title: String, over: String) -> void:
+	var error := saver.save(title, over)
+	if error == OK:
+		saves.show_note("Zapisano: %s" % title)
+	else:
+		saves.show_note("Nie udało się zapisać gry (%s)." % error_string(error), true)
+	saves.refresh()
+
+
+func _load(path: String) -> void:
+	# read first: the autosave of this game may take the place of the chosen one
+	if not GameLaunch.open_save(path):
+		saves.show_note("Tego zapisu nie da się wczytać.", true)
+		return
+	saver.autosave()
+	get_tree().change_scene_to_file.call_deferred(GameLaunch.GAME_SCENE)
+
+
+func _leave() -> void:
+	if saver.autosave() != OK and not _leave_anyway:
+		_leave_anyway = true
+		menu.show_problem("Nie udało się zapisać gry! Naciśnij jeszcze raz, by wyjść bez zapisu.")
+		return
 	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
