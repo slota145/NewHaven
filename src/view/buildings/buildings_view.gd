@@ -28,6 +28,8 @@ var _mark_timer := 0.0
 var _stuck_since: Dictionary[int, int] = {}
 ## Turning sails of the windmills.
 var _sails: Dictionary[int, MeshInstance3D] = {}
+## Moving cranes of the quarries.
+var _cranes: Dictionary[int, QuarryCrane] = {}
 ## The camera (to know which walls are in the way).
 var rig: CameraRig
 ## Optional: nothing turns while the game is paused.
@@ -63,6 +65,9 @@ func _process(delta: float) -> void:
 		_sails[id].visible = not _opened.has(id)
 		if mill and mill.status == ProductionSystem.Status.WORKING and _clock_runs():
 			_sails[id].rotate_object_local(Vector3.BACK, delta * 1.1)
+	for id: int in _cranes:
+		if rig == null or rig.camera.global_position.distance_to(_cranes[id].global_position) < FAR + 10.0:
+			_cranes[id].advance(delta)
 	for id: int in _opened:
 		if _opened[id].light:
 			var hours := _sim.calendar.minute_of_day(_sim.tick) / 60.0
@@ -142,6 +147,8 @@ func _refresh(id: int) -> void:
 		_far[id] = far
 	if def.sails and b.done and not _sails.has(id):
 		_add_sails(id)
+	if def.pit and b.done and not _cranes.has(id):
+		_add_crane(b, def)
 
 
 ## Where a farmer stands in a field, facing w.
@@ -160,6 +167,21 @@ func _add_sails(id: int) -> void:
 	add_child(pivot)
 	pivot.transform = _nodes[id].transform * Transform3D(Basis.IDENTITY, WorkshopModels.sails_place())
 	_sails[id] = pivot
+
+
+func _add_crane(b: Building, def: BuildingDef) -> void:
+	var ledge := QuarryModels.KNOLL_LEDGE
+	if b.face:
+		# the ground of the lower ledge where the blocks lie
+		ledge = 0.0
+		for u: int in range(3, 6):
+			var p := RockFace.cell_at(b.rect(), b.rotation, u, 1)
+			ledge = maxf(ledge, (_sim.region.height(p.x, p.y) - b.base_height) * RegionMap.HEIGHT_STEP)
+	var crane := QuarryCrane.new()
+	add_child(crane)
+	crane.transform = _nodes[b.id].transform
+	crane.setup(b, def, material, ledge, FAR)
+	_cranes[b.id] = crane
 
 
 func _add_smoke() -> void:
@@ -272,6 +294,9 @@ func _remove(id: int) -> void:
 	if _sails.has(id):
 		_sails[id].queue_free()
 		_sails.erase(id)
+	if _cranes.has(id):
+		_cranes[id].queue_free()
+		_cranes.erase(id)
 	var mark: Label3D = _marks.get(id)
 	if mark:
 		mark.queue_free()

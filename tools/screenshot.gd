@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, fields, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, crane, fields, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -60,6 +60,8 @@ func _run() -> void:
 		await _workshops(game, out)
 	if part == "rocks":
 		await _rocks(game, out)
+	if part == "crane":
+		await _crane(game, out)
 	if part == "workshops_near":
 		await _workshops_near(game, out)
 	if part == "houses":
@@ -965,6 +967,28 @@ func _rocks(game: Node, out: String) -> void:
 	_look(game, sim.region.index(centre.x, centre.y), 25.0, 45.0)
 	await _frames(20)
 	_save(out, "rocks_winter")
+
+
+## One turn of a quarry's crane.
+func _crane(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	var rock: RegionShape.Rock = RegionShape.new(sim.world_seed, sim.region.size, sim.region.version).rocks[0]
+	var spot := RockFace.nearest(sim, sim.building_defs[&"quarry"], Vector2i(rock.at) + Vector2i(-14, 0), 34)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"quarry", Vector2i(spot.x, spot.y), spot.z)]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	_hour(sim, 11)
+	var c := ProductionSystem.centre(b)
+	sim.region.remove_trees_in(b.rect().grow(9))
+	game.region_view.rebuild_trees(PackedInt32Array(range(sim.region.size * sim.region.size)))
+	_look(game, sim.region.index(int(c.x), int(c.y)), b.rotation * 90.0 - 12.0, 17.0)
+	b.output[&"stone"] = 4
+	for i: int in 40:
+		b.work = roundi(ProductionSystem.cycle_work(b, sim.building_defs[&"quarry"]) * i / 40.0)
+		await _frames(3)
+		_save(out, "crane%02d" % i)
 
 
 ## Each workshop alone in the open with its people, shut and opened.

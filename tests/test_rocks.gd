@@ -7,6 +7,7 @@ func run() -> void:
 	_work()
 	_tool()
 	_models()
+	await _crane()
 
 
 ## Every new region has a rock a short walk from the camp, with room for several quarries.
@@ -185,3 +186,65 @@ func _models() -> void:
 		for c: Color in near.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
 			alive = alive or c.a > 0.01
 		check(not alive, "stone and wood get snow but no autumn colours")
+
+
+## The crane follows the work: it takes blocks from the ledge and puts them on the stack of waiting stone.
+func _crane() -> void:
+	var sim := _new_sim()
+	var def: BuildingDef = defs.building(&"quarry")
+	var view := BuildingsView.new()
+	root.add_child(view)
+	view.setup(sim, null)
+	var spot := RockFace.nearest(sim, def, Vector2i(RegionShape.new(1234, sim.region.size).crag), 34)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"quarry", Vector2i(spot.x, spot.y), spot.z)]
+	check(view._cranes.is_empty(), "no moving crane on a building site")
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	var crane: QuarryCrane = view._cranes.get(b.id)
+	check(crane != null, "a finished quarry has one")
+	var full := ProductionSystem.cycle_work(b, def)
+	b.cycle_active = true
+	b.status = ProductionSystem.Status.WORKING
+	b.output[&"stone"] = 3
+	var lowest := INF
+	var highest := 0.0
+	var far := 0.0
+	var before := Vector3.ZERO
+	var jump := 0.0
+	for i: int in 600:
+		b.work = full * i / 600
+		crane.advance(0.05)
+		var at := crane._load.position
+		if i > 330:
+			jump = maxf(jump, at.distance_to(before))
+			if crane._shown > 0.64 and crane._shown < 0.84:
+				lowest = minf(lowest, at.y)
+		before = at
+		highest = maxf(highest, at.y + QuarryCrane.SLING)
+		far = maxf(far, QuarryCrane.polar(crane._trolley.position).y)
+		if i == 280:
+			check(absf(at.y - crane._ledge) < 0.05 and absf(at.z - QuarryCrane.PICK.y) < 0.05, "blocks lie on the ledge, cut free")
+	check(lowest > 2.4 and highest < QuarryCrane.ARM_Y - 0.05, "the load swings over people's heads and under the arm (%.1f to %.1f m)" % [lowest, highest])
+	check(far < QuarryCrane.REACH and jump < 0.2, "the hook stays on the arm and moves smoothly (%.2f m a step)" % jump)
+	var landed := crane._load.position
+	var place := (QuarryCrane.place_of(3) + QuarryCrane.place_of(4)) * 0.5
+	check(absf(landed.x - place.x) < 0.2 and absf(landed.z - place.z) < 0.2 and landed.y - QuarryCrane.place_of(4).y < 0.15, "it lands on the stack")
+	var seen := func() -> int: return crane._stack.filter(func(n: MeshInstance3D) -> bool: return n.visible).size()
+	check(seen.call() == 3, "three blocks wait")
+	b.output[&"stone"] = 5
+	b.work = 0
+	for i: int in 60:
+		crane.advance(0.05)
+	check(seen.call() == 5 and crane._shown < 0.1, "then there are five and the crane goes back for more")
+	b.status = ProductionSystem.Status.OFF_HOURS
+	var angle := crane._arm.rotation.y
+	for i: int in 20:
+		crane.advance(0.05)
+	check(is_equal_approx(angle, crane._arm.rotation.y), "at night it stands still")
+	b.output.clear()
+	crane.advance(0.05)
+	check(seen.call() == 0, "no stone waits, no stack")
+	sim.buildings.demolish(b.id)
+	await process_frame
+	check(view._cranes.is_empty() and not is_instance_valid(crane), "it goes with the quarry")
+	view.free()

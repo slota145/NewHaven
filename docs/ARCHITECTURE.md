@@ -415,7 +415,9 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   i przodem na płaskim; budowa wycina w terenie podłogę i dwie półki, więc ściany są prawdziwą skałą. Narzędzie budowy samo szuka
   najbliższego miejsca do 12 m od palca i obraca budynek, „Obróć" przeskakuje na inny bok skały. Kamień jest nieskończony, ograniczona
   jest liczba miejsc. Regiony starszych gier mają swój ląd i starą zasadę (płaska skała, 24 komórki); ich kamieniołomy dostają
-  własny mały pagórek. Kamera unosi się, gdy weszłaby w skałę. Na później: skały z piaskowca.
+  własny mały pagórek. Dźwig (`QuarryCrane`, tylko widok) chodzi w rytm
+  `ProductionSystem.progress`: podnosi dwa bloki z półki i odkłada je, gdy kamień jest gotowy; stos obok to `output` (do 12 bloków).
+  Kamera unosi się, gdy weszłaby w skałę. Na później: skały z piaskowca.
 - **Ustawienia grafiki** (przyjęte przez autora 2026-12-22): jakość dla słabszych telefonów (cienie, odległość wersji uproszczonych, gęstość drobiazgów
   i zboża, limit FPS), zapisywana dla urządzenia, nie w zapisie gry. Punkt odniesienia: test na S25 Ultra (kompilacja 44), 539 osób, 61 FPS z góry, 72 z bliska.
 - **Rybołówstwo w dwóch krokach** (pomysł autora 2026-12-22): (1) rybacy nabrzeżni: wędka z nabrzeża lub mała łódka, także na rzece

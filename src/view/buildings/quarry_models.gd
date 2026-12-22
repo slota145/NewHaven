@@ -16,14 +16,19 @@ const IRON := HouseModels.IRON
 const LEDGE_Z := -2.0
 const LEDGE := 1.25
 const UPPER := 2.75
+## Where blocks lie on the knoll of a quarry on flat rock (m over the base).
+const KNOLL_LEDGE := 1.85
 
 
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	_ground(m, def, b, detail)
-	_crane(m, detail)
+	# from near the arm moves and the stack changes: QuarryCrane draws them
+	var still := not detail or alpha >= 0.0
+	_crane(m, detail, still)
 	_lean_to(m, detail)
-	_blocks(m)
+	if still:
+		_blocks(m)
 	if detail:
 		_things(m)
 	if alpha >= 0.0:
@@ -51,7 +56,7 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	if progress >= 0.55:
 		_lean_to(m, false)
 	if progress >= 0.8:
-		_crane(m, false)
+		_crane(m, false, true)
 	return m.build()
 
 
@@ -104,31 +109,88 @@ static func _knoll(m: MeshBuilder, def: BuildingDef, b: Building) -> void:
 			i += 1
 
 
-## A mast on a cross of beams; its arm brings blocks from the ledge to the stack.
-static func _crane(m: MeshBuilder, detail: bool) -> void:
+## A mast on a cross of beams. Its arm turns (QuarryCrane); still = drawn with it, for the distance and the plan.
+static func _crane(m: MeshBuilder, detail: bool, still: bool) -> void:
 	var y := BuildingModels.FLOOR_Y
-	var x := 2.65
-	var z := -0.7
+	var x := QuarryCrane.MAST.x
+	var z := QuarryCrane.MAST.y
 	m.box(Vector3(x - 0.8, y, z - 0.13), Vector3(x + 0.8, y + 0.2, z + 0.13), TIMBER)
 	m.box(Vector3(x - 0.13, y, z - 0.8), Vector3(x + 0.13, y + 0.2, z + 0.8), TIMBER)
-	m.box(Vector3(x - 0.15, y, z - 0.15), Vector3(x + 0.15, 5.0, z + 0.15), WOOD)
+	m.box(Vector3(x - 0.15, y, z - 0.15), Vector3(x + 0.15, 4.7, z + 0.15), WOOD)
 	for d: Vector2 in [Vector2(0.65, 0), Vector2(-0.65, 0), Vector2(0, 0.65), Vector2(0, -0.65)]:
 		m.beam(Vector3(x + d.x, y + 0.15, z + d.y), Vector3(x, y + 1.3, z), 0.13, LIGHT)
-	m.box(Vector3(x - 0.12, 4.75, z - 1.5), Vector3(x + 0.12, 5.0, z + 2.9), LIGHT, true)
-	m.beam(Vector3(x, 3.7, z), Vector3(x, 4.8, z + 1.2), 0.13, WOOD)
-	m.beam(Vector3(x, 3.7, z), Vector3(x, 4.8, z - 0.9), 0.13, WOOD)
-	# the block on its rope, the counterweight at the back
-	m.box(Vector3(x - 0.03, 3.1, z + 2.62), Vector3(x + 0.03, 4.75, z + 2.68), ROPE)
-	m.box(Vector3(x - 0.36, 2.55, z + 2.35), Vector3(x + 0.36, 3.05, z + 2.95), CUT[1], true)
-	m.box(Vector3(x - 0.35, 4.1, z - 1.65), Vector3(x + 0.35, 4.72, z - 1.1), STONE, true)
-	if not detail:
-		return
-	m.beam(Vector3(x - 0.36, 3.06, z + 2.65), Vector3(x + 0.36, 3.06, z + 2.65), 0.04, ROPE)
-	m.box(Vector3(x - 0.1, 4.55, z + 2.55), Vector3(x + 0.1, 4.78, z + 2.75), IRON, true)
-	for at: float in [-1.5, -1.25]:
-		m.box(Vector3(x - 0.37, 4.08, z + at), Vector3(x + 0.37, 5.03, z + at + 0.05), ROPE, true)
-	m.beam(Vector3(x, 4.7, z + 2.6), Vector3(x + 0.18, y + 1.0, z + 0.05), 0.035, ROPE)
-	m.box(Vector3(x + 0.12, y + 0.85, z - 0.2), Vector3(x + 0.42, y + 1.1, z + 0.2), LIGHT, true)
+	if detail:
+		m.box(Vector3(x + 0.12, y + 0.85, z - 0.2), Vector3(x + 0.42, y + 1.1, z + 0.2), LIGHT, true)
+	if still:
+		_arm(m, Vector3(x, 0, z), detail)
+		m.box(Vector3(x - 0.03, 3.1, z + 2.62), Vector3(x + 0.03, QuarryCrane.ARM_Y, z + 2.68), ROPE)
+		m.box(Vector3(x - 0.36, 2.55, z + 2.35), Vector3(x + 0.36, 3.05, z + 2.95), CUT[1], true)
+
+
+## The arm over the mast at `at`, pointing to +z, with braces and a stone as a counterweight.
+static func _arm(m: MeshBuilder, at: Vector3, detail: bool) -> void:
+	var y := QuarryCrane.ARM_Y
+	var tail := QuarryCrane.TAIL
+	m.box(at + Vector3(-0.12, y, -tail), at + Vector3(0.12, y + 0.24, QuarryCrane.REACH), LIGHT, true)
+	m.box(at + Vector3(-0.19, y - 0.85, -0.19), at + Vector3(0.19, y - 0.7, 0.19), IRON, true)
+	m.box(at + Vector3(-0.16, y - 0.05, -0.16), at + Vector3(0.16, y + 0.5, 0.16), WOOD, true)
+	m.beam(at + Vector3(0, y - 0.75, 0.15), at + Vector3(0, y + 0.05, 1.15), 0.13, WOOD)
+	m.beam(at + Vector3(0, y - 0.75, -0.15), at + Vector3(0, y + 0.05, -0.8), 0.13, WOOD)
+	m.box(at + Vector3(-0.33, y - 0.62, -tail), at + Vector3(0.33, y - 0.02, -tail + 0.5), STONE, true)
+	if detail:
+		m.beam(at + Vector3(0, y + 0.48, 0), at + Vector3(0, y + 0.24, QuarryCrane.REACH - 0.1), 0.035, ROPE)
+		m.beam(at + Vector3(0, y + 0.48, 0), at + Vector3(0, y + 0.24, -tail + 0.1), 0.035, ROPE)
+		for z: float in [0.08, 0.36]:
+			m.box(at + Vector3(-0.35, y - 0.64, -tail + z), at + Vector3(0.35, y + 0.27, -tail + z + 0.05), ROPE, true)
+
+
+static func arm_mesh() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	_arm(m, Vector3.ZERO, true)
+	return m.build()
+
+
+## Runs along the arm; the rope hangs from it.
+static func trolley_mesh() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.17, -0.1, -0.16), Vector3(0.17, 0.02, 0.16), IRON, true)
+	for x: float in [-0.17, 0.12]:
+		m.box(Vector3(x, -0.05, -0.16), Vector3(x + 0.05, 0.3, 0.16), IRON, true)
+	return m.build()
+
+
+## One metre of rope, hanging down.
+static func rope_mesh() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.03, -1, -0.03), Vector3(0.03, 0, 0.03), ROPE, true)
+	return m.build()
+
+
+static func hook_mesh() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.09, 0, -0.07), Vector3(0.09, 0.16, 0.07), WOOD, true)
+	m.box(Vector3(-0.03, -0.12, -0.03), Vector3(0.03, 0, 0.03), IRON, true)
+	m.box(Vector3(-0.03, -0.17, -0.03), Vector3(0.1, -0.11, 0.03), IRON, true)
+	return m.build()
+
+
+## Two blocks in a sling, the bottom at 0.
+static func load_mesh() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var s := QuarryCrane.BLOCK
+	for i: int in 2:
+		var x := -0.355 + 0.71 * i
+		m.box(Vector3(x - s.x * 0.5, 0, -s.z * 0.5), Vector3(x + s.x * 0.5, s.y, s.z * 0.5), CUT[i], true)
+		m.box(Vector3(x - 0.03, -0.012, -s.z * 0.5 - 0.015), Vector3(x + 0.03, s.y + 0.015, s.z * 0.5 + 0.015), ROPE, true)
+		m.beam(Vector3(x, s.y, 0), Vector3(0, QuarryCrane.SLING - 0.13, 0), 0.04, ROPE)
+	return m.build()
+
+
+static func block_mesh(look: int) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var s := QuarryCrane.BLOCK
+	m.box(Vector3(-s.x * 0.5, 0, -s.z * 0.5), Vector3(s.x * 0.5, s.y, s.z * 0.5), CUT[look])
+	return m.build()
 
 
 ## A roof of planks over the stonecutter's bench.
@@ -159,13 +221,12 @@ static func _lean_to(m: MeshBuilder, detail: bool) -> void:
 			m.box(at, at + Vector3(0.22, 0.19, 0.75), HouseModels.PALE if i % 2 else WorkshopModels.BARK)
 
 
-## Cut stone waiting to be carried away.
+## Some cut stone, for the distance and the plan (from near QuarryCrane shows what really waits).
 static func _blocks(m: MeshBuilder) -> void:
-	for row: int in 3:
-		for i: int in 3 - row:
-			for k: int in 2 if row < 2 else 1:
-				var at := Vector3(1.45 + i * 0.72 + row * 0.36, BuildingModels.FLOOR_Y + row * 0.45, 1.5 + k * 0.66 + (0.33 if row == 2 else 0.0))
-				m.box(at, at + Vector3(0.69, 0.44, 0.62), CUT[(i + k * 2 + row) % 3])
+	var s := QuarryCrane.BLOCK
+	for i: int in 6:
+		var at := QuarryCrane.place_of(i)
+		m.box(at - Vector3(s.x * 0.5, 0, s.z * 0.5), at + Vector3(s.x * 0.5, s.y, s.z * 0.5), CUT[i % 3])
 
 
 static func _things(m: MeshBuilder) -> void:
