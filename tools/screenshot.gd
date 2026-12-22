@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -56,8 +56,8 @@ func _run() -> void:
 		await _harbour(game, out)
 		quit()
 		return
-	if part == "port":
-		await _port(game, out)
+	if part == "port" or part == "boat":
+		await _port(game, out, part == "boat")
 		quit()
 		return
 	if part == "ship":
@@ -546,7 +546,7 @@ func _crossing(sim: Simulation, near: Vector2i) -> Array[Vector2i]:
 
 
 ## The life of a harbour: things on the decks, gulls, people at the water, lanterns at night.
-func _port(game: Node, out: String) -> void:
+func _port(game: Node, out: String, boat_only := false) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
 	sim.stockpile.add(&"bread", 2000)
@@ -558,6 +558,7 @@ func _port(game: Node, out: String) -> void:
 	sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
 	sim.roads.build(at + Vector2i(-15, 3), at + Vector2i(-11, 11), RoadSystem.Kind.QUAY_LOW)
 	sim.roads.build(at + Vector2i(13, -3), at + Vector2i(13, 10), RoadSystem.Kind.PIER_LOW)
+	sim.roads.build(at + Vector2i(-15, 12), at + Vector2i(-11, 19), RoadSystem.Kind.QUAY_LOW)
 	var foot := at
 	while sim.roads.has_deck(sim.region.index(foot.x, foot.y - 1)):
 		foot.y -= 1
@@ -575,6 +576,11 @@ func _port(game: Node, out: String) -> void:
 	var l := sim.harbour.layout
 	print("lanterns %d, props %s, small %d, boats %d, views %d, berth %s" % [l.lanterns.size(), l.props, l.small.size(), l.boats.size(), l.views.size(), sim.harbour.berth() != null])
 	await _frames(60)
+	if not l.boats.is_empty():
+		var b := l.boats[0]
+		await shoot.call("port_boat", Vector2(b.x + b.z * 1.5, b.y + b.w * 1.5 + 2), 12.0, 10.0)
+		if boat_only:
+			return
 	await shoot.call("port_day", centre, 28.0, 45.0)
 	await shoot.call("port_props", centre + Vector2(-3, -2), -30.0, 20.0)
 	await shoot.call("port_boats", Vector2(at) + Vector2(13, 6), 50.0, 18.0)

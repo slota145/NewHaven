@@ -11,6 +11,8 @@ const REAL_LIGHTS := 4
 const MAX_GULLS := 14
 ## How long landing or taking off takes (s).
 const LANDING := 5.0
+## Waterline of the rowing boats above the surface of the sea as it is drawn (m).
+const BOAT_ABOVE := 0.02
 
 var rig: CameraRig
 var gulls: Array[Gull] = []
@@ -110,10 +112,13 @@ func _process(delta: float) -> void:
 	_light_nearest(delta, night)
 	for i: int in _boat_places.size():
 		var phase := i * 2.1
-		_boats.set_instance_transform(i, _boat_places[i] * Transform3D(
-			Basis(Vector3.BACK, sin(now * 1.3 + phase) * 0.06) * Basis(Vector3.RIGHT, sin(now * 0.9 + phase) * 0.03),
-			Vector3(sin(now * 0.5 + phase) * 0.06, sin(now * 1.1 + phase) * 0.05, 0)))
+		_boats.set_instance_transform(i, _boat_places[i] * boat_rocking(now, phase))
 	_fly(minf(delta, 0.1), now, night)
+
+
+static func boat_rocking(now: float, phase: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.BACK, sin(now * 1.3 + phase) * 0.055) * Basis(Vector3.RIGHT, sin(now * 0.9 + phase) * 0.015),
+		Vector3(sin(now * 0.5 + phase) * 0.06, sin(now * 1.1 + phase) * 0.04, 0))
 
 
 ## 0 by day, 1 at night: when lanterns burn.
@@ -205,18 +210,22 @@ func _place_boats(m: MeshBuilder) -> void:
 		var side := Vector2(absi(b.w), absi(b.z))
 		var middle := Vector2(b.x + 0.5, b.y + 0.5) + side * 1.5 + out * 1.45
 		var turn := atan2(side.x, side.y) + (PI if absi(hash(Vector2i(b.x, b.y))) % 2 else 0.0)
-		var at := Transform3D(Basis(Vector3.UP, turn), Vector3(middle.x, _sim.region.water_level_m() - 0.08, middle.y))
+		var at := Transform3D(Basis(Vector3.UP, turn), Vector3(middle.x, _sim.region.water_level_m() - 0.1 + BOAT_ABOVE, middle.y))
 		_boat_places.append(at)
 		# tied to the edge with a slack rope from the bow
-		var from := at * Vector3(0, 0.5, 1.7)
-		var edge := Vector2(b.x + 0.5, b.y + 0.5) + out * 0.42 + side * (2.6 if (from.x - middle.x) * side.x + (from.z - middle.y) * side.y > 0.0 else 0.4)
-		var to := Vector3(edge.x, _sim.roads.height_m(b.x, b.y) + 0.08, edge.y)
+		var from := at * Vector3(0, 0.66, 1.82)
+		var edge := Vector2(b.x + 0.5, b.y + 0.5) + out * 0.68 + side * (2.6 if (from.x - middle.x) * side.x + (from.z - middle.y) * side.y > 0.0 else 0.4)
+		var to := Vector3(edge.x, _sim.roads.height_m(b.x, b.y) + 0.1, edge.y)
 		var last := from
 		for i: int in 5:
 			var k := (i + 1) / 5.0
 			var p := from.lerp(to, k) - Vector3(0, 0.6 * k * (1.0 - k), 0)
-			m.beam(last, p, 0.05, PortMeshes.ROPE)
+			m.beam(last, p, 0.07, PortMeshes.ROPE)
 			last = p
+		# over the edge to a ring in the deck
+		var ring := Vector3(to.x - out.x * 0.7, to.y - 0.06, to.z - out.y * 0.7)
+		m.beam(to, ring, 0.07, PortMeshes.ROPE)
+		m.box(ring - Vector3(0.09, 0.05, 0.09), ring + Vector3(0.09, 0.07, 0.09), PortMeshes.IRON)
 	if _boats.mesh == null and not _boat_places.is_empty():
 		_boats.mesh = PortMeshes.rowboat().build()
 	_boats.instance_count = _boat_places.size()

@@ -292,6 +292,13 @@ func _view() -> void:
 	await wait_frames(3)
 	var life: PortLifeView = game.port_life
 	check(life.gulls.size() >= 3 and life._lamps.size() == sim.harbour.layout.lanterns.size(), "gulls come, lanterns stand")
+	# the lowest the floor of a rocking boat gets, against the water around it
+	var lowest := INF
+	for i: int in 400:
+		var way := PortLifeView.boat_rocking(i * 0.1, 0.0)
+		for corner: Vector3 in [Vector3(-0.6, 0, -1.8), Vector3(0.6, 0, -1.8), Vector3(-0.3, 0, 1.6), Vector3(0.3, 0, 1.6)]:
+			lowest = minf(lowest, (way * (corner + Vector3(0, PortMeshes.BOAT_FLOOR, 0))).y)
+	check(lowest + PortLifeView.BOAT_ABOVE > 0.02, "boats do not leak (%.2f m)" % lowest)
 	var before := life.gulls[0].at
 	await wait_frames(5)
 	check(life.gulls[0].at != before and life.gulls[0].at.y > 2.0, "gulls fly")

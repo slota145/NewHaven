@@ -320,6 +320,10 @@ static func _fish(m: MeshBuilder, at: Vector3, color: Color) -> void:
 
 # --- on the water -----------------------------------------------------------------------------------------------
 
+## Top of a rowing boat's floor: above the waterline also when it rocks, or the sea would be seen inside.
+const BOAT_FLOOR := 0.16
+
+
 ## A rowing boat, 3.4 m along z (bow to +z); y = 0 is the waterline.
 static func rowboat() -> MeshBuilder:
 	var m := MeshBuilder.new()
@@ -328,21 +332,24 @@ static func rowboat() -> MeshBuilder:
 		var z := i * STEP
 		var mid := z + STEP * 0.5
 		var w := _boat_width(mid)
-		var rim := 0.36 + (0.12 if mid > 0.9 else 0.0) + (0.06 if mid > 1.4 else 0.0)
-		m.box(Vector3(-w * 0.7, -0.2, z), Vector3(w * 0.7, -0.08, z + STEP), WOOD_DARK, true)
+		# the sides are thick enough to meet those of the next, narrower piece
+		var inner := minf(w * 0.84, minf(_boat_width(mid + STEP), _boat_width(mid - STEP)) * 0.92)
+		var rim := 0.44 + (0.12 if mid > 0.9 else 0.0) + (0.06 if mid > 1.4 else 0.0)
+		m.box(Vector3(-w * 0.7, -0.2, z), Vector3(w * 0.7, 0.0, z + STEP), WOOD_DARK, true)
+		m.box(Vector3(-w * 0.9, 0.0, z), Vector3(w * 0.9, BOAT_FLOOR, z + STEP), WOOD if i % 2 else WOOD_DARK, true)
 		for s: int in [-1, 1]:
 			m.box(Vector3(minf(s * w * 0.62, s * w * 0.86), -0.14, z), Vector3(maxf(s * w * 0.62, s * w * 0.86), 0.12, z + STEP), WOOD, true)
-			m.box(Vector3(minf(s * w * 0.84, s * w), 0.06, z), Vector3(maxf(s * w * 0.84, s * w), rim, z + STEP), WOOD_LIGHT, true)
-			m.box(Vector3(minf(s * w * 0.8, s * w * 1.06), rim, z), Vector3(maxf(s * w * 0.8, s * w * 1.06), rim + 0.06, z + STEP), BLUE, true)
-	m.box(Vector3(-0.5, -0.12, -1.82), Vector3(0.5, 0.36, -1.72), WOOD_LIGHT, true)
-	m.box(Vector3(-0.1, -0.12, 1.75), Vector3(0.1, 0.62, 1.9), WOOD_DARK, true)
+			m.box(Vector3(minf(s * inner, s * w), 0.06, z), Vector3(maxf(s * inner, s * w), rim, z + STEP), WOOD_LIGHT, true)
+			m.box(Vector3(minf(s * inner * 0.96, s * w * 1.06), rim, z), Vector3(maxf(s * inner * 0.96, s * w * 1.06), rim + 0.06, z + STEP), BLUE, true)
+	m.box(Vector3(-0.5, -0.12, -1.82), Vector3(0.5, 0.44, -1.72), WOOD_LIGHT, true)
+	m.box(Vector3(-0.1, -0.12, 1.75), Vector3(0.1, 0.72, 1.9), WOOD_DARK, true)
 	for z: float in [-1.1, -0.15, 0.8]:
 		var w := _boat_width(z) * 0.9
-		m.box(Vector3(-w, 0.16, z - 0.13), Vector3(w, 0.22, z + 0.13), WOOD_LIGHT, true)
+		m.box(Vector3(-w, 0.27, z - 0.13), Vector3(w, 0.33, z + 0.13), WOOD_LIGHT, true)
 	# oars laid inside
 	for s: int in [-1, 1]:
-		m.beam(Vector3(s * 0.22, 0.27, -1.4), Vector3(s * 0.28, 0.27, 0.9), 0.05, WOOD)
-		m.box(Vector3(s * 0.21 - 0.07, 0.25, -1.75), Vector3(s * 0.21 + 0.07, 0.29, -1.35), WOOD, true)
+		m.beam(Vector3(s * 0.22, 0.37, -1.4), Vector3(s * 0.28, 0.37, 0.9), 0.05, WOOD)
+		m.box(Vector3(s * 0.21 - 0.07, 0.35, -1.75), Vector3(s * 0.21 + 0.07, 0.39, -1.35), WOOD, true)
 	return m
 
 
