@@ -16,9 +16,13 @@ const ROADS: Array[Array] = [
 	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "kamień", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów."],
 	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "kamień", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Zjazd na ląd powstaje sam."]]
 
+## By RoadSystem.Stairs.
+const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]
+
 var _tool: BuildTool
 var _roads: RoadTool
 var _turn: Button
+var _stairs: Button
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _scroll: ScrollContainer
@@ -92,6 +96,10 @@ func _ready() -> void:
 	turn.tooltip_text = "Obróć budynek (R)"
 	turn.pressed.connect(func() -> void: _tool.rotate_building())
 	_placing.add_child(turn)
+	_stairs = UiStyle.button(STAIRS[0], Vector2(130, 48))
+	_stairs.tooltip_text = "Między niskim a wysokim pokładem. Auto: na styk powstają schody, z odstępem 1 kratki ściana."
+	_stairs.pressed.connect(func() -> void: _roads.next_stairs())
+	_placing.add_child(_stairs)
 	_place = UiStyle.button("Postaw", Vector2(96, 48))
 	_place.pressed.connect(func() -> void:
 		if _roads.active():
@@ -114,6 +122,8 @@ func _refresh() -> void:
 	if not placing:
 		return
 	_turn.visible = not _roads.active()
+	_stairs.visible = _roads.active() and RoadSystem.is_harbour(_roads.kind)
+	_stairs.text = STAIRS[_roads.stairs]
 	_place.text = "Postaw"
 	if _roads.active():
 		_refresh_road()
@@ -157,7 +167,7 @@ func _refresh_road() -> void:
 		parts[0] = "%s — %d × %d m" % [title, maxi(p.area.size.x, p.area.size.y), mini(p.area.size.x, p.area.size.y)]
 		parts.append("woda do %.1f m" % p.depth + (" (dalej za głęboko)" if p.shortened else ""))
 		if not p.stairs.is_empty():
-			parts.append("ze schodami (bez nich: zostaw 1 kratkę odstępu)")
+			parts.append("ze schodami")
 		elif not p.walls.is_empty():
 			parts.append("równo do ściany, bez schodów")
 	if p.bridge_length and not removing:

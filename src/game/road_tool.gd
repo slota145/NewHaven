@@ -16,6 +16,8 @@ var runner: SimRunner
 var camera: Camera3D
 ## RoadSystem.Kind to build; -1 = the tool is put away; NONE = removing.
 var kind := -1
+## Stairs between decks of the harbour (RoadSystem.Stairs); stays as chosen.
+var stairs: int = RoadSystem.Stairs.AUTO
 var plan: RoadPlan
 var _from := NONE
 var _to := NONE
@@ -57,8 +59,14 @@ func cancel() -> void:
 
 func confirm() -> void:
 	if active() and plan and plan.problem == RoadSystem.Problem.NONE:
-		runner.simulation.submit(BuildRoadCommand.new(plan.from, plan.to, kind))
+		runner.simulation.submit(BuildRoadCommand.new(plan.from, plan.to, kind, stairs))
 		_clear()
+
+
+## Auto, yes, no, auto...
+func next_stairs() -> void:
+	stairs = (stairs + 1) % RoadSystem.Stairs.size()
+	_refresh()
 
 
 ## For the camera input: while drawing, one finger draws.
@@ -83,7 +91,7 @@ func _clear() -> void:
 func _process(_delta: float) -> void:
 	# the stock may change while the line waits
 	if active() and plan and _touch < 0:
-		var now := runner.simulation.roads.plan(_from, _to, kind)
+		var now := runner.simulation.roads.plan(_from, _to, kind, stairs)
 		if now.problem != plan.problem:
 			_refresh()
 
@@ -188,7 +196,7 @@ func _refresh() -> void:
 	plan = null
 	_mesh.mesh = null
 	if active() and _from != NONE and _to != NONE:
-		plan = runner.simulation.roads.plan(_from, _to, kind)
+		plan = runner.simulation.roads.plan(_from, _to, kind, stairs)
 		_mesh.mesh = _line_mesh()
 	changed.emit()
 

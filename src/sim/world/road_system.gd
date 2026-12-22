@@ -8,6 +8,8 @@ extends RefCounted
 ## Building is immediate; removing gives half of the goods back, and a bridge always goes as a whole.
 
 enum Kind { NONE, DIRT, PLANKS, BRIDGE, PIER_LOW, PIER_HIGH, QUAY_LOW, QUAY_HIGH }
+## Where a low deck meets a high one. AUTO: stairs when drawn touching it, none with one free cell between.
+enum Stairs { AUTO, YES, NO }
 enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY }
 const PROBLEM_TEXT := {
 	Problem.NOTHING: "Nic tu nie trzeba zmieniać",
@@ -129,9 +131,9 @@ static func cost_of(planks: int, bridge: int) -> Dictionary[StringName, int]:
 
 
 ## What a road of this kind from one cell to another would be. NONE removes the road along the line.
-func plan(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
+func plan(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> RoadPlan:
 	if is_harbour(kind):
-		return _plan_harbour(from, to, kind)
+		return _plan_harbour(from, to, kind, stairs)
 	var map := _sim.region
 	var top := Vector2i.ONE * (map.size - WIDTH)
 	from = from.clamp(Vector2i.ZERO, top)
@@ -171,8 +173,8 @@ func plan(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
 
 
 ## Builds (or removes) the road. False when it cannot be done (the player is told why).
-func build(from: Vector2i, to: Vector2i, kind: int) -> bool:
-	var p := plan(from, to, kind)
+func build(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> bool:
+	var p := plan(from, to, kind, stairs)
 	if p.problem != Problem.NONE:
 		_sim.events.command_failed.emit(PROBLEM_TEXT[p.problem])
 		return false
@@ -218,7 +220,7 @@ func build(from: Vector2i, to: Vector2i, kind: int) -> bool:
 
 ## A pier (a straight line) or a quay (a rectangle between the two corners): a level deck over the water and
 ## over lower ground, with a ramp down to the land.
-func _plan_harbour(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
+func _plan_harbour(from: Vector2i, to: Vector2i, kind: int, stairs: int) -> RoadPlan:
 	var map := _sim.region
 	var whole := Rect2i(0, 0, map.size, map.size)
 	from = from.clamp(Vector2i.ZERO, whole.end - Vector2i.ONE)
@@ -266,7 +268,7 @@ func _plan_harbour(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
 				p.decks[cell] = level
 				wet = wet or map.is_water(x, z)
 				p.depth = maxf(p.depth, map.water_level_m() - map.height_m(x, z))
-	_plan_joins(p, kind)
+	_plan_joins(p, kind, stairs)
 	_plan_ramps(p, kind)
 	var metres := 0.0
 	for cell: int in p.cells:
@@ -285,9 +287,9 @@ func _plan_harbour(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
 	return p
 
 
-## Where the new decks meet others: touching a deck of the other height makes stairs, one free cell between them
-## is filled and the low deck ends at the wall.
-func _plan_joins(p: RoadPlan, kind: int) -> void:
+## Where the new decks meet others: one free cell between them is filled, and a deck of the other height gets
+## stairs or a wall (Stairs).
+func _plan_joins(p: RoadPlan, kind: int, stairs: int) -> void:
 	var map := _sim.region
 	var level := level_of(kind)
 	for i: int in 4:
@@ -310,11 +312,9 @@ func _plan_joins(p: RoadPlan, kind: int) -> void:
 				p.decks[gap_cell] = level
 				p.depth = maxf(p.depth, map.water_level_m() - map.height_m(gap.x, gap.y))
 			if is_low(kind) and is_high(other):
-				_set_flush(p, gap_cell, i, true)
-				p.walls[gap_cell] = true
+				_join(p, gap, i, stairs != Stairs.YES)
 			elif is_high(kind) and is_low(other):
-				_set_flush(p, map.index(far.x, far.y), i ^ 1, true)
-				p.walls[gap_cell] = true
+				_join(p, far, i ^ 1, stairs != Stairs.YES)
 	for z: int in range(p.area.position.y, p.area.end.y):
 		for x: int in range(p.area.position.x, p.area.end.x):
 			var cell := map.index(x, z)
@@ -327,14 +327,26 @@ func _plan_joins(p: RoadPlan, kind: int) -> void:
 				var next := map.index(n.x, n.y)
 				var other: int = p.cells.get(next, kinds.get(next, Kind.NONE))
 				if is_low(kind) and is_high(other):
-					_set_flush(p, cell, i, false)
-					for k: int in 3:
-						var step := Vector2i(x, z) - PathGrid.NEIGHBOURS[i] * k
-						if p.area.has_point(step):
-							p.stairs[map.index(step.x, step.y)] = true
+					_join(p, Vector2i(x, z), i, stairs == Stairs.NO)
 				elif is_high(kind) and is_low(other):
-					_set_flush(p, next, i ^ 1, false)
-					p.stairs[cell] = true
+					_join(p, n, i ^ 1, stairs == Stairs.NO)
+
+
+## A low deck's cell beside a high one: a wall or stairs there, also for the preview.
+func _join(p: RoadPlan, low: Vector2i, side: int, wall: bool) -> void:
+	var map := _sim.region
+	_set_flush(p, map.index(low.x, low.y), side, wall)
+	if wall:
+		p.walls[map.index(low.x, low.y)] = true
+		return
+	for k: int in 3:
+		var step := low - PathGrid.NEIGHBOURS[side] * k
+		if not map.in_bounds(step.x, step.y):
+			break
+		var cell := map.index(step.x, step.y)
+		if not is_low(p.cells.get(cell, kinds.get(cell, Kind.NONE))):
+			break
+		p.stairs[cell] = true
 
 
 ## Notes a change of `flush` in the plan.

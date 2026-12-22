@@ -13,6 +13,7 @@ func run() -> void:
 	_piers()
 	_quays()
 	_flush()
+	_choice()
 	_limits()
 	_walking()
 	_remove_and_save()
@@ -130,6 +131,26 @@ func _flush() -> void:
 	check(is_equal_approx(other.roads.height_m(at.x, at.y + 16), 4.25) and other.roads.is_stairs(map.index(at.x, at.y + 19)), "a low quay does not eat a high one")
 
 
+## The player's own choice counts more than the free cell.
+func _choice() -> void:
+	const YES := RoadSystem.Stairs.YES
+	const NO := RoadSystem.Stairs.NO
+	var at := _shore(_sim())
+	for high_first: bool in [true, false]:
+		for gap: int in 2:
+			for choice: int in [YES, NO]:
+				var sim := _sim()
+				if high_first:
+					sim.roads.build(at + Vector2i(-6, -1), at + Vector2i(6, 8), QUAY_HIGH)
+					sim.roads.build(at + Vector2i(-6, 9 + gap), at + Vector2i(6, 15), QUAY_LOW, choice)
+				else:
+					sim.roads.build(at + Vector2i(-6, -1), at + Vector2i(6, 8), QUAY_LOW)
+					sim.roads.build(at + Vector2i(-6, 9 + gap), at + Vector2i(6, 15), QUAY_HIGH, choice)
+				var wall := sim.roads.height_m(at.x, at.y + 9) if high_first else sim.roads.height_m(at.x, at.y + 8)
+				check(is_equal_approx(wall, 3.75 if choice == YES else 2.75), "%s %s, %d free cells: %.2f m" % [
+					"low by high" if high_first else "high by low", "with stairs" if choice == YES else "without", gap, wall])
+
+
 func _limits() -> void:
 	var sim := _sim(true)
 	var at := _shore(sim)
@@ -228,6 +249,15 @@ func _view() -> void:
 	game.road_tool.confirm()
 	await wait_frames(2)
 	check(sim.roads.has(sim.region.index(at.x - 15, at.y + 4)), "and built")
+	game.road_tool.draw_line(at + Vector2i(-6, 14), at + Vector2i(6, 18))
+	game.road_tool.start(PIER_LOW)
+	game.road_tool.next_stairs()
+	game.road_tool.next_stairs()
+	game.road_tool.draw_line(at + Vector2i(7, 4), at + Vector2i(11, 4))
+	check(game.road_tool.plan.stairs.is_empty() and not game.road_tool.plan.walls.is_empty(), "the button changes the drawn line")
+	game.road_tool.confirm()
+	await wait_frames(2)
+	check(is_equal_approx(sim.roads.height_m(at.x + 7, at.y + 4), 2.75), "and what is built")
 	# from the camera one points at the deck, not at the water behind it
 	game.road_tool.cancel()
 	game.rig.target = Vector3(at.x, 2.0, at.y + 4)
