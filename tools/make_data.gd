@@ -33,7 +33,7 @@ func _initialize() -> void:
 	_building(&"fisher_hut", "Chata rybacka", &"food", Vector2i(6, 8), {&"wood": 10, &"planks": 4}, 240,
 		"Jedni łowią z wędką na brzegu, drudzy wypływają łódkami. Ryby je się tak samo jak chleb. Postaw ją blisko wody: nad morzem albo nad rzeką.",
 		Color(0.42, 0.55, 0.62), Color(0.6, 0.45, 0.25), 2.6, true,
-		{"workers": 4, "outputs": {&"fish": 2}, "time": 120, "harvest": &"fish", "radius": 16,
+		{"workers": 4, "outputs": {&"fish": 1}, "time": 150, "harvest": &"fish", "radius": 16,
 		"jobs": ["rybak", "rybaczka"]}, [],
 		{"yard": 3.4, "spots": [Vector3(1.9, 1.85, 180), Vector3(-1.95, 1.1, 0), Vector3(-0.75, 1.1, 0), Vector3(2.35, 3.0, 90)],
 		"poses": ["bench", "bench", "bench", "stand"]})

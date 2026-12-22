@@ -21,7 +21,11 @@ const HUT_TURN := 120
 const CAMP_GAP := 4
 ## Ticks a fisher stays at one place with a rod or a boat (and up to as many more), and then at the hut.
 const ROD_TICKS := 80
-const BOAT_TICKS := 45
+const BOAT_TICKS := 90
+## Ticks to take one fish out of a boat, and to start with it. A rod in a boat catches this much faster.
+const UNLOAD_TICKS := 5
+const UNLOAD_START := 4
+const BOAT_LUCK := 2
 const HUT_TICKS := 25
 ## How much faster than walking (over water) a boat goes.
 const ROW_PACE := 1.7
@@ -147,6 +151,11 @@ func _decide(c: Citizen) -> void:
 	var work: Building = _sim.buildings.buildings.get(c.workplace_id)
 	if _sim.logistics.carts.has(c.id) and (work == null or not (_sim.building_defs[work.def_id] as BuildingDef).carts):
 		_sim.logistics.carts.erase(c.id)  # no driver any more
+	if c.fish_since >= 0 or c.fish or c.fish_effort:
+		if work == null or (_sim.building_defs[work.def_id] as BuildingDef).harvest != &"fish":
+			c.fish_since = -1
+			c.fish = 0
+			c.fish_effort = 0
 	if work:
 		_worker(c, work, minute)
 	elif c.stage != Citizen.Stage.CHILD and _new_haul(c):
@@ -188,6 +197,14 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	if fishes and c.act == Citizen.Act.BOAT and _sim.paths.is_water(c.cell):
 		_fish_on(c, work, b.work_end_minute - minute)
 		return
+	if fishes:
+		_pull_in(c, def)
+		if c.fish and c.cell == door:
+			_land(c, work)
+		elif c.fish:
+			# also after hours: nobody takes the catch home
+			_go(c, Citizen.Act.CATCH, door, 1, work.id)
+			return
 	var way := _sim.paths.route(home_cell(c), door)
 	var lead := _pick(c, 2, 8, true)
 	if not way.is_empty():
@@ -251,8 +268,8 @@ static func boat_of(rank: int, g: FishingGrounds) -> int:
 ## What a fisher does next: out to the water, or with the catch to the hut.
 func _fisher(c: Citizen, work: Building, left: int) -> void:
 	var door := door_cell(work)
-	if c.act == Citizen.Act.FISH:
-		_go(c, Citizen.Act.CATCH, door, 1, work.id)
+	if work.paused or ProductionSystem.fish_full(work, _sim.building_defs[work.def_id]):
+		_go(c, Citizen.Act.WORK, door, mini(HUT_TICKS, left), work.id)
 		return
 	var g := grounds(work)
 	var rank := rank_of(c)
@@ -267,8 +284,39 @@ func _fisher(c: Citizen, work: Building, left: int) -> void:
 		var cell := _rod_place(c, g, rank)
 		if cell >= 0:
 			_go(c, Citizen.Act.FISH, cell, mini(ROD_TICKS + _pick(c, 60, ROD_TICKS), left), work.id)
+			if c.walk == null:
+				c.fish_since = _sim.tick
 			return
 	_go(c, Citizen.Act.WORK, door, mini(HUT_TICKS + _pick(c, 61, HUT_TICKS), left), work.id)
+
+
+## Ticks one fish takes somebody.
+func fish_ticks(c: Citizen, def: BuildingDef) -> int:
+	@warning_ignore("integer_division")
+	return maxi(def.recipe_time / (BOAT_LUCK if c.act == Citizen.Act.BOAT else 1), 1)
+
+
+## How much somebody has caught at this place by the time, e.g. 1.5 = one fish and half the wait for the next.
+func fished(c: Citizen, def: BuildingDef, time: float) -> float:
+	return maxf(time - c.fish_since + c.fish_effort, 0.0) / fish_ticks(c, def) if c.fish_since >= 0 else 0.0
+
+
+## Ends fishing at one place: what was caught there is theirs to carry.
+func _pull_in(c: Citizen, def: BuildingDef) -> void:
+	if c.fish_since < 0:
+		return
+	var each := fish_ticks(c, def)
+	var spent := _sim.tick - c.fish_since + c.fish_effort
+	@warning_ignore("integer_division")
+	c.fish += spent / each
+	c.fish_effort = spent % each
+	c.fish_since = -1
+
+
+## The catch is in the hut: only now there is more fish.
+func _land(c: Citizen, work: Building) -> void:
+	work.output[&"fish"] = work.output.get(&"fish", 0) + c.fish
+	c.fish = 0
 
 
 ## A place at the water nobody stands at; another one every day.
@@ -312,6 +360,7 @@ func _row(c: Citizen, way: PackedInt32Array, within: int) -> bool:
 ## A boat has been at one place for long enough (or its owner's day is over): back to the landing.
 func _fish_on(c: Citizen, work: Building, left: int) -> void:
 	c.building_id = work.id
+	_pull_in(c, _sim.building_defs[work.def_id])
 	var g := grounds(work)
 	if g.boats and _row(c, g.way(_sim, c.cell, _sim.region.index(g.landing.x, g.landing.y)), 1 << 30):
 		return
@@ -325,7 +374,12 @@ func _boat_arrives(c: Citizen, from: int) -> void:
 	if work == null or work.id != c.building_id:
 		_decide(c)
 	elif _sim.paths.is_water(c.cell):
-		c.until_tick = _sim.tick + BOAT_TICKS + _pick(c, 63, BOAT_TICKS)
+		var left := _sim.balance.work_end_minute - _sim.calendar.minute_of_day(_sim.tick)
+		c.until_tick = _sim.tick + clampi(BOAT_TICKS + _pick(c, 63, BOAT_TICKS), 1, maxi(left, 1))
+		c.fish_since = _sim.tick
+	elif c.fish and _sim.paths.is_water(from):
+		c.act = Citizen.Act.UNLOAD
+		c.until_tick = _sim.tick + UNLOAD_START + UNLOAD_TICKS * c.fish
 	elif _sim.paths.is_water(from):
 		_go(c, Citizen.Act.CATCH, door_cell(work), 1, work.id)
 	else:
@@ -385,10 +439,14 @@ func _arrive(c: Citizen) -> void:
 	elif c.act == Citizen.Act.FISH:
 		c.until_tick = _sim.tick + ROD_TICKS + _pick(c, 60, ROD_TICKS)
 		c.until_tick = mini(c.until_tick, _sim.tick + maxi(_sim.balance.work_end_minute - _sim.calendar.minute_of_day(_sim.tick), 1))
+		c.fish_since = _sim.tick
 	elif c.act == Citizen.Act.BOAT:
 		_boat_arrives(c, from)
 	elif c.act == Citizen.Act.CATCH:
 		# guts the fish and mends the nets for a while
+		var hut: Building = _sim.buildings.buildings.get(c.workplace_id)
+		if hut and hut.id == c.building_id:
+			_land(c, hut)
 		c.act = Citizen.Act.WORK
 		c.until_tick = _sim.tick + HUT_TICKS + _pick(c, 61, HUT_TICKS)
 	elif c.act == Citizen.Act.WORK:

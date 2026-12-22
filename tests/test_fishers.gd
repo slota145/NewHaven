@@ -107,25 +107,46 @@ func _day() -> void:
 	var twice := false
 	var wrong := false
 	var was: Dictionary[int, int] = {}
+	var held: Dictionary[int, int] = {}
+	var brought := 0
+	var unloads := 0
+	var most := 0
+	var honest := true
+	var before := 0
 	for i: int in DAY * 3:
 		sim.step()
-		var held: Dictionary[int, bool] = {}
+		var stands: Dictionary[int, bool] = {}
+		var landed := 0
+		for id: int in sim.population.citizens:
+			var fish: int = sim.population.citizens[id].fish
+			landed += maxi(held.get(id, 0) - fish, 0)
+			most = maxi(most, fish)
+			held[id] = fish
+		var there: int = b.output.get(&"fish", 0)
+		# more fish in the hut only when somebody has just brought them
+		honest = honest and there - before <= landed
+		before = there
+		brought += landed
 		for c: Citizen in sim.workforce.workers_of(b.id):
 			if c.act == Citizen.Act.FISH and c.walk == null:
-				twice = twice or held.has(c.cell)
-				held[c.cell] = true
+				twice = twice or stands.has(c.cell)
+				stands[c.cell] = true
 				rods[c.cell] = true
 				wrong = wrong or sim.paths.is_water(c.cell)
 			elif c.act == Citizen.Act.BOAT and sim.paths.is_water(c.cell):
 				rows += 1 if c.walk else 0
 				out += 0 if c.walk else 1
 				wrong = wrong or (c.walk == null and c.cell not in g.waters)
+			if c.act == Citizen.Act.UNLOAD and was.get(c.id, 0) == Citizen.Act.BOAT:
+				unloads += 1
 			if c.act == Citizen.Act.CATCH and was.get(c.id, 0) != Citizen.Act.CATCH:
 				catches += 1
-				trips += 1 if was.get(c.id, 0) == Citizen.Act.BOAT else 0
+				trips += 1 if was.get(c.id, 0) == Citizen.Act.UNLOAD else 0
 			was[c.id] = c.act
 	check(rods.size() >= 2 and not twice, "people fish with rods, each at a place of their own (%d places)" % rods.size())
 	check(rows > 0 and out > 100 and trips >= 4 and not wrong, "boats row out, stay and come back (%d trips)" % trips)
+	check(unloads >= trips and most >= 2, "they unload the boats at the landing (%d times, up to %d fish)" % [unloads, most])
+	check(honest and brought > 20, "fish come only when somebody brings them (%d in 3 days)" % brought)
 	check(catches > trips, "what they catch they bring to the hut (%d times)" % catches)
 	var fish := sim.stockpile.amount(&"fish") + int(b.output.get(&"fish", 0))
 	check(b.output.get(&"fish", 0) > 0 or fish > 0, "there are fish (%d after 3 days, stock and hut)" % fish)
@@ -204,7 +225,7 @@ func _view() -> void:
 	var b := _hut(sim)
 	var good := true
 	for i: int in 3:
-		for id: StringName in [&"pole", &"line", &"bobber", &"caught", &"oar", &"rowboat", &"rowboat_out", &"fish"]:
+		for id: StringName in [&"pole", &"line", &"bobber", &"caught", &"oar", &"rowboat", &"rowboat_out", &"fish", &"basket", &"fish_grey", &"fish_red"]:
 			good = good and CitizenMeshes.load_of(id) != null and CitizenMeshes.load_of(id).get_surface_count() == 1
 	check(good and b != null, "rods, boats, oars and baskets of fish have a shape")
 	var view: Node3D = (load("res://src/view/citizens/citizens_view.gd") as GDScript).new()

@@ -79,6 +79,12 @@ static func load_of(good: StringName) -> ArrayMesh:
 			return PortMeshes.rowboat().build()
 		&"rowboat_out":
 			return PortMeshes.rowboat(false).build()
+		&"basket":
+			return PortMeshes.fish_basket(false)
+		&"fish_grey":
+			return PortMeshes.fish_lying(false)
+		&"fish_red":
+			return PortMeshes.fish_lying(true)
 		&"fish":
 			return PortMeshes.fish_basket()
 		&"bread":

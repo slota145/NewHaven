@@ -1014,31 +1014,37 @@ func _fishers(game: Node, out: String) -> void:
 	await _frames(24)
 	_save(out, "fishers_open")
 	game.build_tool.selected.emit(0)
-	var done: Dictionary[String, bool] = {}
+	# a fish pulled into the boat, the way home with the catch, unloading and the rod on the shore, tick by tick
+	var done: Dictionary[String, int] = {}
+	var first := 0
 	for i: int in 900:
-		if done.size() == 4:
-			break
-		sim.step()
 		for who: Citizen in sim.workforce.workers_of(b.id):
 			var what := ""
-			if who.act == Citizen.Act.FISH and who.walk == null:
+			var rest := (1.0 - fmod(sim.routine.fished(who, def, sim.tick), 1.0)) * sim.routine.fish_ticks(who, def)
+			if who.act == Citizen.Act.UNLOAD and first in [0, who.id]:
+				first = who.id
+				what = "unload"
+			elif who.act == Citizen.Act.BOAT and who.fish_since >= 0 and rest <= 12.0:
+				what = "bite"
+			elif who.act == Citizen.Act.FISH and who.fish_since >= 0 and rest <= 8.0:
 				what = "rod"
-			elif who.act == Citizen.Act.CATCH and who.walk and not sim.paths.is_water(who.walk.cells[0]):
+			elif who.act == Citizen.Act.BOAT and who.walk and who.fish and who.walk.arrive_tick - sim.tick in [3, 6]:
+				what = "home"
+			elif who.act == Citizen.Act.CATCH and who.walk and who.fish and sim.tick - who.walk.depart_tick == 3:
 				what = "catch"
-			elif who.act == Citizen.Act.BOAT and who.walk == null and sim.paths.is_water(who.cell):
-				what = "boat"
-			elif who.act == Citizen.Act.BOAT and who.walk and sim.paths.is_water(who.walk.cells[-1]):
-				if sim.tick - who.walk.depart_tick >= 7 and who.walk.arrive_tick - sim.tick > 1:
-					what = "rowing"
-			if what == "" or done.has(what):
+			var n: int = done.get(what, 0)
+			if what == "" or n >= (20 if what == "unload" else 4 if what == "bite" else 2):
 				continue
-			done[what] = true
-			var cell := who.cell
-			if who.walk:
-				cell = who.walk.cells[floori(who.walk.progress(sim.tick))]
-			_look(game, cell, 40.0, 9.0)
-			await _frames(30)
-			_save(out, "fishers_" + what)
+			done[what] = n + 1
+			_look(game, who.walk.cells[floori(who.walk.progress(sim.tick))] if who.walk else who.cell, 35.0, 7.0 if what == "unload" else 8.0)
+			for k: int in 2 if what == "unload" else 1:
+				game.runner.clock.set("_accumulator", k / 2.0)
+				await _frames(25 if n == 0 and k == 0 else 2)
+				_save(out, "fishers_%s_%02d" % [what, n * 2 + k])
+			break
+		if first and sim.population.citizens[first].act != Citizen.Act.UNLOAD:
+			break
+		sim.step()
 
 
 ## One turn of a quarry's crane.

@@ -17,9 +17,9 @@ workers = 4
 job_male = "rybak"
 job_female = "rybaczka"
 recipe_outputs = Dictionary[StringName, int]({
-&"fish": 2
+&"fish": 1
 })
-recipe_time = 120
+recipe_time = 150
 harvest = &"fish"
 work_radius = 16
 wall_color = Color(0.42, 0.55, 0.62, 1)

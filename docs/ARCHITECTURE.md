@@ -425,8 +425,13 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   - ✅ **Krok 1: chata rybacka** (`fisher_hut`, 4 osoby, stać na nią od pierwszego dnia). `FishingGrounds` wylicza z terenu miejsca z wędką
     (suchy brzeg albo niski pomost, dojście bez moczenia nóg), przystań na 1–2 łódki i wody, na które wypływają; nic z tego nie jest
     zapisywane. Bez co najmniej 2 miejsc z wędką chaty nie da się postawić (`NO_WATER`). Co drugi rybak ma łódkę (`Act.BOAT`), reszta
-    wędkę (`Act.FISH`), wszyscy noszą połów do chaty (`Act.CATCH`). Ryby powstają w chacie w zwykłym rytmie produkcji, niezależnie od
-    rejsów (te są tylko do oglądania); ryby się nie kończą. `balance.foods`: najpierw ryby, potem chleb.
+    wędkę (`Act.FISH`), wszyscy noszą połów do chaty (`Act.CATCH`). **Każda ryba jest naprawdę złowiona i przyniesiona** (życzenie autora
+    2026-12-22): rybak łowi (`Citizen.fish_since`; wędka na brzegu 150 ticków na rybę, z łódki 75), ryby leżą w łódce albo w koszu,
+    przy brzegu je wyładowuje (`Act.UNLOAD`), a w chacie przybywa ich dopiero, gdy doniesie kosz. Pełna załoga: ok. 17 ryb dziennie.
+    Przepis chaty podaje tylko tempo (`recipe_time`), `ProductionSystem` nic tu nie wytwarza. Ryby się nie kończą. `balance.foods`: najpierw ryby, potem chleb.
+- **Żywa praca, osadnicy i stroje** (pomysł autora 2026-12-22, kolejność do potwierdzenia): praca ma być immersyjna i ładnie animowana
+  we wszystkich zawodach, obecnych i przyszłych; wcześniej ładniejsze modele osadników; każdy zawód ma charakterystyczne ubranie.
+  Zasada: towar przybywa wtedy, gdy ktoś go na oczach gracza zrobi albo przyniesie (wzór: rybacy).
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę

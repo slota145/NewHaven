@@ -128,10 +128,10 @@ func _refresh() -> void:
 	elif def.harvest == &"tree":
 		recipe = "1 drzewo  →  " + recipe
 	elif def.harvest == &"fish":
-		recipe = "połów  →  " + recipe
+		recipe = "Rybacy przynoszą to, co sami złowią"
 	var time := roundi(float(ProductionSystem.cycle_work(b, def)) / ProductionSystem.staff(b, def))
 	@warning_ignore("integer_division")
-	lines.append("%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+	lines.append(recipe if def.harvest == &"fish" else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if not b.cells.is_empty():
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
@@ -150,6 +150,10 @@ func _refresh() -> void:
 	elif def.harvest == &"fish":
 		var g := _sim.routine.grounds(b)
 		lines.append("Łódki: %d · miejsca z wędką: %d" % [g.boats, g.places.size()])
+		var out := 0
+		for c: Citizen in _sim.workforce.workers_of(b.id):
+			out += c.fish + floori(_sim.routine.fished(c, def, _sim.tick))
+		lines.append("Złowione, jeszcze nie w chacie: %d" % out)
 	if not def.recipe_inputs.is_empty():
 		lines.append("W budynku: %s" % (UiStyle.cost_text(b.input, _goods) if _any(b.input) else "nic"))
 	if _any(b.output):
@@ -164,7 +168,7 @@ func _refresh() -> void:
 	if status in ProductionSystem.PROBLEMS:
 		_state.add_theme_color_override("font_color", UiStyle.GOLD)
 	_bar.value = ProductionSystem.progress(b, def)
-	_bar.visible = true
+	_bar.visible = def.harvest != &"fish"
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
 
 

@@ -5,8 +5,9 @@ extends RefCounted
 enum Stage { CHILD, ADULT, ELDER }
 ## What a person does (see RoutineSystem). HOME and WORK are indoors, the rest outside.
 ## FISH: with a rod at the water. BOAT: with a rowing boat, or on the way to it. CATCH: bringing fish to the hut.
+## UNLOAD: taking the fish out of the boat at the landing.
 ## ABOARD: on a ship in the harbour, about to go ashore. WATCH: at the harbour, looking at the ship or the sea.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD }
 
 var id: int
 var given_name: String
@@ -34,6 +35,11 @@ var building_id := 0
 var walk: Walk
 ## Just arrived, carrying their belongings to the new home.
 var bundle := false
+## Fishers: what they have caught and not brought to the hut yet, since when they fish at this place (-1 = they do
+## not), and ticks of fishing that were not enough for another fish.
+var fish := 0
+var fish_since := -1
+var fish_effort := 0
 
 
 ## Can be seen outside.
@@ -53,7 +59,7 @@ func to_dict() -> Dictionary:
 	return {"id": id, "n": given_name, "f": family_name, "m": maiden_name, "fem": female, "born": birth_tick,
 		"st": stage, "mo": mother_id, "fa": father_id, "pa": partner_id, "hh": household_id, "wp": workplace_id,
 		"look": appearance_seed, "act": act, "until": until_tick, "cell": cell, "at": building_id,
-		"walk": walk.to_dict() if walk else {}, "bundle": bundle}
+		"walk": walk.to_dict() if walk else {}, "bundle": bundle, "fish": [fish, fish_since, fish_effort]}
 
 
 static func from_dict(d: Dictionary) -> Citizen:
@@ -79,4 +85,8 @@ static func from_dict(d: Dictionary) -> Citizen:
 	if not on_way.is_empty():
 		c.walk = Walk.from_dict(on_way)
 	c.bundle = bool(d.get("bundle", false))
+	var caught: Array = d.get("fish", [0, -1, 0])
+	c.fish = int(caught[0])
+	c.fish_since = int(caught[1])
+	c.fish_effort = int(caught[2])
 	return c

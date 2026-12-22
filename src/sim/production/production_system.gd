@@ -4,7 +4,7 @@ extends RefCounted
 ## for the recipe time and puts the outputs into its output buffer. Work goes only in working hours and is
 ## counted in worker-minutes, so fewer workers work slower (who works where: WorkforceSystem).
 ## Harvesting buildings take from the land: a woodcutter cuts the nearest free tree within its radius; cut
-## trees grow back after some days. Where the goods come from and go to is logistics' job, not this one.
+## trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
 enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED }
 const STATUS_TEXT := {
@@ -97,6 +97,9 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.CLOSED
 	if b.workers <= 0:
 		return Status.NO_WORKERS
+	if def.harvest == &"fish":
+		b.cycle_active = false
+		return Status.OUTPUT_FULL if fish_full(b, def) else Status.WORKING if working_hours else Status.OFF_HOURS
 	if not b.cycle_active:
 		for good: StringName in def.recipe_inputs:
 			if b.input.get(good, 0) < def.recipe_inputs[good]:
@@ -119,6 +122,11 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.OUTPUT_FULL
 	_finish(b, def)
 	return Status.WORKING
+
+
+## No more fish fit in the hut until some are taken away.
+static func fish_full(b: Building, def: BuildingDef) -> bool:
+	return b.output.get(&"fish", 0) >= buffer_limit(def, def.recipe_outputs, &"fish")
 
 
 func _output_room(b: Building, def: BuildingDef) -> bool:

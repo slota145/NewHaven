@@ -7,7 +7,8 @@
 // INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour, pose);
 //   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping, 5..6 = sawing (with the saw), 7..8 = sawing
 //   (the other end), 9..10 = busy at a bench, 11 = sitting, 13..14 = hoeing, 15..16 = walking with a load in the arms,
-//   17..18 = waving, 19..20 = rowing
+//   17..18 = waving, 19..20 = rowing, 21..22 = bending down
+//   to something ahead, up, and down again
 shader_type spatial;
 render_mode cull_back;
 
@@ -21,6 +22,8 @@ const vec3 SKINS[4] = { vec3(0.91, 0.79, 0.63), vec3(0.87, 0.70, 0.54), vec3(0.7
 const vec3 HAIRS[6] = {
 	vec3(0.23, 0.14, 0.08), vec3(0.48, 0.32, 0.20), vec3(0.85, 0.70, 0.35), vec3(0.66, 0.29, 0.12),
 	vec3(0.12, 0.11, 0.12), vec3(0.82, 0.81, 0.79) };  // the last one: grey, for elders
+
+const float HIP = 0.72;
 
 varying vec3 tint;
 varying vec3 local_pos;
@@ -51,6 +54,7 @@ void vertex() {
 	bool hoeing = pose > 12.5 && pose < 14.5;
 	bool saw = pose > 4.5 && pose < 6.5;
 	float angle = 0.0;
+	float bend = 0.0;  // of the whole body above the hips
 	if (chopping) {
 		// slowly up, quickly down
 		float t = pose - 3.0;
@@ -58,10 +62,14 @@ void vertex() {
 		if (limb == 3 || limb == 4) {
 			angle = -0.7 - 1.9 * lift;
 		}
+	} else if (pose > 20.5) {
+		bend = 0.5 + 0.5 * cos((pose - 21.0) * TAU);
+		angle = limb == 3 || limb == 4 ? -1.15 + 0.35 * bend : 0.0;
 	} else if (pose > 18.5) {
 		// sitting, both arms go forward and pull back
 		float s = sin((pose - 19.0) * TAU);
 		angle = limb == 1 || limb == 2 ? -1.4 : limb == 3 || limb == 4 ? -1.15 - 0.4 * s : 0.0;
+		bend = 0.12 + 0.3 * s;
 	} else if (pose > 16.5) {
 		angle = limb == 4 ? -2.75 + 0.35 * sin((pose - 17.0) * TAU) : 0.0;
 	} else if (pose > 14.5) {
@@ -94,6 +102,13 @@ void vertex() {
 		float s = sin(angle);
 		float y = VERTEX.y - joint;
 		VERTEX = vec3(VERTEX.x, joint + y * c - VERTEX.z * s, y * s + VERTEX.z * c);
+		NORMAL = vec3(NORMAL.x, NORMAL.y * c - NORMAL.z * s, NORMAL.y * s + NORMAL.z * c);
+	}
+	if (bend != 0.0 && limb != 1 && limb != 2 && VERTEX.y > HIP) {
+		float c = cos(bend);
+		float s = sin(bend);
+		float y = VERTEX.y - HIP;
+		VERTEX = vec3(VERTEX.x, HIP + y * c - VERTEX.z * s, y * s + VERTEX.z * c);
 		NORMAL = vec3(NORMAL.x, NORMAL.y * c - NORMAL.z * s, NORMAL.y * s + NORMAL.z * c);
 	}
 }

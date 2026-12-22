@@ -17,10 +17,8 @@ const SAW_SECONDS := 1.1
 const INDOOR_SPEED := 0.7
 ## Ticks a farmer works in one place of the field.
 const FIELD_TURN := 45
-## Seconds between two strokes of the oars, and between two bites (of which the last few the fish hangs on the line).
+## Seconds between two strokes of the oars.
 const STROKE_SECONDS := 1.9
-const BITE_SECONDS := 26.0
-const BITE_SHOWN := 3.2
 const BABY_SIZE := 0.42
 const GROWN_CHILD_SIZE := 0.85
 
@@ -50,6 +48,8 @@ var carts_shown := 0
 ## Rowing boats that are out: [hut, number of the boat]; and the direction each fisher's boat points in.
 var _out: Dictionary[Vector2i, bool] = {}
 var _bow: Dictionary[int, float] = {}
+## The boat drawn last.
+var _hull := Transform3D.IDENTITY
 ## Direction each person looks in (turning smoothly).
 var _yaw: Dictionary[int, float] = {}
 ## Each worker's number in the team (which station they take).
@@ -130,6 +130,13 @@ func _process(delta: float) -> void:
 				rows = c.walk != null
 			else:
 				_bow.erase(id)
+			var unload_pose := -1.0
+			if c.act == Citizen.Act.UNLOAD and c.walk == null:
+				var how := _unload(c, time)
+				place = how[0]
+				unload_pose = how[1]
+				_places.erase(id)
+				_behind.erase(id)
 			var target := Vector3(place.x, place.y, place.z)
 			var behind := _follow(id, target, passed)
 			var yaw := place.w if behind.length_squared() < 0.01 else atan2(-behind.x, -behind.z)
@@ -155,7 +162,9 @@ func _process(delta: float) -> void:
 				pose = 19.0 + fmod(Time.get_ticks_msec() / 1000.0 / STROKE_SECONDS, 1.0) if rows else 11.0
 				pos.y -= 0.61 * tall
 				if not rows:
-					_show_rod(id, Transform3D(basis, pos), _water_y())
+					_show_rod(c, time, Transform3D(basis, pos), _water_y(), _hull * PortMeshes.BOAT_FISH)
+			elif unload_pose >= 0.0:
+				pose = unload_pose
 			elif c.walk:
 				if _on_water(pos):
 					_grow(_boats, boats + 1)
@@ -185,7 +194,12 @@ func _process(delta: float) -> void:
 				if id % 3 != 0:
 					pose = 11.0
 					pos.y += 0.06 - 0.67 * tall
-				_show_rod(id, Transform3D(basis, pos), _water_y())
+				# the catch in a basket beside them
+				var beside := Vector3(pos.x, 0, pos.z) + Vector3(spot.w, 0, -spot.z) * 0.62 - Vector3(spot.z, 0, spot.w) * 0.2
+				beside.y = _ground(Vector2(beside.x, beside.z)) + 0.16
+				_show_load(&"basket", Transform3D(Basis(Vector3.UP, yaw), beside))
+				_show_fish(id, _caught(c, time), Transform3D(Basis(Vector3.UP, yaw), beside + Vector3(0, 0.02, 0)))
+				_show_rod(c, time, Transform3D(basis, pos), _water_y(), beside + Vector3(0, 0.08, 0))
 			elif c.act == Citizen.Act.CHOP:
 				pose = 3.0 + fmod(chop + (id % 7) / 7.0, 1.0)
 			var haul: Haul = _sim.logistics.hauls.get(id)
@@ -203,9 +217,11 @@ func _process(delta: float) -> void:
 				elif not _on_water(pos):
 					pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 				_show_load(haul.good, Transform3D(basis, pos + basis * Vector3(0.0, 1.08, 0.42)))
-			elif c.act == Citizen.Act.CATCH and not (c.walk and _on_water(pos)):
+			elif c.act == Citizen.Act.CATCH and c.fish and not (c.walk and _on_water(pos)):
 				pose = 15.0 + (fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) if c.walk else 0.0)
-				_show_load(&"fish", Transform3D(basis, pos + basis * Vector3(0.0, 1.08, 0.42)))
+				var arms := Transform3D(basis, pos + basis * Vector3(0.0, 1.08, 0.42))
+				_show_load(&"basket", arms)
+				_show_fish(id, c.fish, arms * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
 			var mm := _people[kind]
 			_grow(mm, counts[kind] + 1)
 			mm.set_instance_transform(counts[kind], Transform3D(basis, pos))
@@ -355,7 +371,9 @@ func _boat(c: Citizen, time: float, turn: float) -> Vector4:
 		_out[Vector2i(c.building_id, number)] = true
 	var hull := Transform3D(Basis(Vector3.UP, bow), Vector3(at.x, _water_y() + PortLifeView.BOAT_ABOVE, at.y)) \
 		* PortLifeView.boat_rocking(Time.get_ticks_msec() / 1000.0, c.id * 1.7)
+	_hull = hull
 	_show_load(&"rowboat_out" if c.walk else &"rowboat", hull)
+	_show_fish(c.id + 1, _caught(c, time), hull * Transform3D(Basis.IDENTITY, PortMeshes.BOAT_FISH))
 	if c.walk:
 		var stroke := Time.get_ticks_msec() / 1000.0 / STROKE_SECONDS * TAU
 		for side: int in [-1, 1]:
@@ -394,21 +412,113 @@ func _shore_place(c: Citizen) -> Vector4i:
 	return Vector4i.ZERO
 
 
-## The rod of somebody at `at` (their feet), its line down to the water; now and then a fish on it.
-func _show_rod(id: int, at: Transform3D, water: float) -> void:
-	var t := fmod(Time.get_ticks_msec() / 1000.0 + id * 7.3, BITE_SECONDS) - (BITE_SECONDS - BITE_SHOWN)
-	var lift := smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(BITE_SHOWN - 0.6, BITE_SHOWN, t))
-	var hands := at * Transform3D(Basis(Vector3.RIGHT, -0.75 * lift), Vector3(0.0, 1.0, 0.42))
+## The rod of somebody at `at` (their feet), its line down to the water. A fish on it is pulled out and flies to
+## `into`, where it lies when it counts as caught.
+func _show_rod(c: Citizen, time: float, at: Transform3D, water: float, into: Vector3) -> void:
+	var work: Building = _sim.buildings.buildings.get(c.building_id)
+	var def: BuildingDef = _sim.building_defs[work.def_id] if work else null
+	var part := fmod(_sim.routine.fished(c, def, time), 1.0) if def else 0.5
+	var each := _sim.routine.fish_ticks(c, def) if def else 1
+	# ticks until the fish is in, and since the last one
+	var rest := (1.0 - part) * each if c.fish_since >= 0 else 99.0
+	var since := part * each if c.fish_since >= 0 else 99.0
+	var bite := smoothstep(26.0, 14.0, rest) * smoothstep(9.0, 11.0, rest)
+	var lift := smoothstep(11.0, 8.0, rest)
+	if _sim.routine.fished(c, def, time) >= 1.0 if def else false:
+		lift = maxf(lift, 1.0 - smoothstep(0.0, 4.0, since))
+	var seconds := Time.get_ticks_msec() / 1000.0
+	var hands := at * Transform3D(Basis(Vector3.RIGHT, -0.75 * lift + 0.05 * bite * sin(seconds * 15.0)), Vector3(0.0, 1.0, 0.42))
 	hands.basis = hands.basis.orthonormalized()
 	_show_load(&"pole", hands)
 	var tip := hands * PortMeshes.POLE_TIP
 	var long := maxf(lerpf(tip.y - water, 1.1, lift), 0.1)
 	_show_load(&"line", Transform3D(Basis.from_scale(Vector3(1, long, 1)), tip))
 	var end := tip - Vector3(0, long, 0)
-	if lift > 0.15:
-		_show_load(&"caught", Transform3D(Basis(Vector3.UP, sin(t * 9.0) * 0.6), end))
+	if rest < 3.0:
+		var t := 1.0 - rest / 3.0
+		var fly := end.lerp(into, t) + Vector3(0, sin(t * PI) * 0.35, 0)
+		_show_load(_fish_kind(c.id, c.fish + floori(_sim.routine.fished(c, def, time))), Transform3D(Basis(Vector3.UP, t * 7.0) * Basis(Vector3.BACK, (1.0 - t) * 1.4), fly))
+	elif rest < 10.0:
+		_show_load(&"caught", Transform3D(Basis(Vector3.UP, sin(seconds * 9.0) * 0.6), end))
 	else:
-		_show_load(&"bobber", Transform3D(Basis.IDENTITY, end + Vector3(0, 0.02 * sin(t * 3.0), 0)))
+		# bobs, and is pulled under when a fish bites
+		_show_load(&"bobber", Transform3D(Basis.IDENTITY, end + Vector3(0, 0.02 * sin(seconds * 3.0) - 0.09 * bite * maxf(sin(seconds * 11.0), 0.0), 0)))
+
+
+static func _fish_kind(who: int, i: int) -> StringName:
+	return &"fish_red" if (who + i * 3) % 4 == 0 else &"fish_grey"
+
+
+## What lies in a boat or a basket: two for each fish of the stock, in layers.
+func _show_fish(who: int, count: int, at: Transform3D) -> void:
+	for i: int in mini(count * 2, 16):
+		@warning_ignore("integer_division")
+		var layer := i / 4
+		var spot := Vector3([-0.1, 0.1, 0.0, -0.02][i % 4], layer * 0.055 + 0.01 * (i % 2), [-0.12, -0.05, 0.05, 0.13][i % 4])
+		@warning_ignore("integer_division")
+		_show_load(_fish_kind(who, i / 2), at * Transform3D(Basis(Vector3.UP, 0.4 * sin(i * 2.3) + (PI if i % 2 else 0.0)), spot))
+
+
+## What somebody has caught by now, at this place too.
+func _caught(c: Citizen, time: float) -> int:
+	var work: Building = _sim.buildings.buildings.get(c.building_id)
+	return c.fish + (floori(_sim.routine.fished(c, _sim.building_defs[work.def_id], time)) if work else 0)
+
+
+## Takes the catch out of the boat at the landing, one fish after another, into a basket on the ground.
+## Returns [place and direction, pose].
+func _unload(c: Citizen, time: float) -> Array:
+	var g := _grounds(c)
+	var number := RoutineSystem.boat_of(_station.get(c.id, 1), g) if g else -1
+	if number < 0:
+		return [position_of(c, time), 0.0]
+	_out[Vector2i(c.building_id, number)] = true
+	var home := g.berth(number)
+	var hull := Transform3D(Basis(Vector3.UP, home.z), Vector3(home.x, _water_y() + PortLifeView.BOAT_ABOVE, home.y)) \
+		* PortLifeView.boat_rocking(Time.get_ticks_msec() / 1000.0, c.building_id + number * 2.3)
+	_show_load(&"rowboat", hull)
+	var out := Vector2(g.landing.z, g.landing.w)
+	var along := Vector2(absf(out.y), absf(out.x))
+	var inner := Vector2(g.landing.x + 0.5, g.landing.y + 0.5)
+	var at := inner + along * (Vector2(home.x, home.y) - inner).dot(along) + out * 0.25
+	var ground := _ground(at - out * 0.3)
+	# the basket stands beside, away from the other boat
+	var side := along * (-0.8 if number == 0 and g.boats == 2 else 0.8)
+	var basket := Vector3(at.x + side.x - out.x * 0.15, _ground(at + side - out * 0.3) + 0.16, at.y + side.y - out.y * 0.15)
+	var gone := (time - (c.until_tick - RoutineSystem.UNLOAD_TICKS * c.fish)) / RoutineSystem.UNLOAD_TICKS
+	var done := clampi(floori(gone), 0, c.fish)
+	var part := clampf(gone - done, 0.0, 1.0) if gone > 0.0 else 0.0
+	_show_load(&"basket", Transform3D(Basis(Vector3.UP, home.z), basket))
+	_show_fish(c.id, done, Transform3D(Basis(Vector3.UP, home.z), basket + Vector3(0, 0.02, 0)))
+	# from boat to basket in the first two thirds, back for the next in the last
+	var carried := part > 0.08 and part < 0.6
+	_show_fish(c.id + 1, c.fish - done - (1 if carried or part >= 0.6 else 0), hull * Transform3D(Basis.IDENTITY, PortMeshes.BOAT_FISH))
+	var over := smoothstep(0.1, 0.55, part) * (1.0 - smoothstep(0.65, 0.98, part))
+	if part >= 0.6:
+		_show_load(_fish_kind(c.id, done), Transform3D(Basis(Vector3.UP, home.z), basket + Vector3(0, 0.05 + done * 0.05, 0)))
+	var to_boat := atan2(out.x, out.y)
+	var look := lerp_angle(to_boat, atan2(side.x, side.y), over)
+	# down to the boat, up, down to the basket, up
+	var phase := clampf(part / 0.6, 0.0, 0.999) if part < 0.6 else minf((part - 0.6) / 0.4, 0.999)
+	if gone <= 0.0:
+		phase = clampf(1.0 + gone * RoutineSystem.UNLOAD_TICKS / RoutineSystem.UNLOAD_START, 0.0, 1.0) * 0.499 + 0.5
+	if carried:
+		# out of the boat into the hands, with them, and into the basket
+		var hands := Vector3(at.x, ground, at.y) + Basis(Vector3.UP, look) * _hands(phase) * size_of(c, time)
+		var spot := (hull * PortMeshes.BOAT_FISH).lerp(hands, smoothstep(0.08, 0.2, part)).lerp(basket, smoothstep(0.5, 0.6, part))
+		for i: int in 2:
+			_show_load(_fish_kind(c.id, done), Transform3D(Basis(Vector3.UP, look + i * 0.4), spot + Vector3(0, i * 0.06, 0)))
+	return [Vector4(at.x, ground, at.y, look), 21.0 + phase]
+
+
+## Between the hands of somebody bending down (pose 21..22 of citizen.gdshader), from their feet.
+static func _hands(phase: float) -> Vector3:
+	const HIP := 0.72
+	var bend := 0.5 + 0.5 * cos(phase * TAU)
+	var arm := 1.15 - 0.35 * bend
+	var y := 1.25 - 0.47 * cos(arm) - HIP
+	var z := 0.47 * sin(arm) + 0.05
+	return Vector3(0, HIP + y * cos(bend) - z * sin(bend), y * sin(bend) + z * cos(bend))
 
 
 ## Height of the ground between the middles of cells, without steps.

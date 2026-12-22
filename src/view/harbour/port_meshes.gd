@@ -322,6 +322,8 @@ static func _fish(m: MeshBuilder, at: Vector3, color: Color) -> void:
 
 ## Top of a rowing boat's floor: above the waterline also when it rocks, or the sea would be seen inside.
 const BOAT_FLOOR := 0.16
+## Where the catch lies in the boat, near the bow.
+const BOAT_FISH := Vector3(0, BOAT_FLOOR + 0.12, 1.22)
 ## Where the rower sits (top of the bench), and where the oars rest on the side.
 const BOAT_SEAT := Vector3(0, 0.33, -0.15)
 const OAR_AT := Vector3(0.6, 0.58, -0.6)
@@ -401,12 +403,36 @@ static func caught() -> ArrayMesh:
 	return m.build()
 
 
-## A basket full of fish, held in the arms.
-static func fish_basket() -> ArrayMesh:
+## A fish lying on its side, along x.
+static func fish_lying(red: bool) -> ArrayMesh:
 	var m := MeshBuilder.new()
-	m.box(Vector3(-0.27, -0.16, -0.19), Vector3(0.27, 0.08, 0.19), SACK, true)
-	m.box(Vector3(-0.29, 0.02, -0.21), Vector3(0.29, 0.08, 0.21), CLOTH_DARK, true)
-	_fish_heap(m, Vector3(0, 0.08, 0), 0.26, FISH)
+	var c := FISH_RED if red else FISH
+	m.box(Vector3(-0.17, 0, -0.055), Vector3(0.12, 0.06, 0.055), c, true)
+	m.box(Vector3(-0.1, 0.005, -0.075), Vector3(0.06, 0.05, 0.075), c.lightened(0.2), true)
+	m.box(Vector3(0.12, 0.01, -0.03), Vector3(0.17, 0.05, 0.03), c, true)
+	m.box(Vector3(0.17, 0.01, -0.08), Vector3(0.23, 0.045, 0.08), c.darkened(0.15), true)
+	m.box(Vector3(-0.14, 0.055, 0.0), Vector3(-0.11, 0.068, 0.03), IRON, true)
+	return m.build()
+
+
+## A basket full of fish, held in the arms.
+static func fish_basket(full := true) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	# wicker: a bottom, sides in rows of two colours, a rim and two handles
+	m.box(Vector3(-0.26, -0.16, -0.18), Vector3(0.26, 0.0, 0.18), WOOD_DARK, true)
+	for row: int in 4:
+		var y := -0.16 + row * 0.055
+		var out := 0.008 * row
+		var c := WOOD_LIGHT if row % 2 else WOOD
+		for s: int in [-1, 1]:
+			m.box(Vector3(-0.27 - out, y, s * (0.19 + out) - 0.02), Vector3(0.27 + out, y + 0.055, s * (0.19 + out) + 0.02), c, true)
+			m.box(Vector3(s * (0.27 + out) - 0.02, y, -0.19 - out), Vector3(s * (0.27 + out) + 0.02, y + 0.055, 0.19 + out), c, true)
+	for s: int in [-1, 1]:
+		m.box(Vector3(-0.33, 0.06, s * 0.225 - 0.025), Vector3(0.33, 0.1, s * 0.225 + 0.025), WOOD_LIGHT, true)
+		m.box(Vector3(s * 0.305 - 0.025, 0.06, -0.2), Vector3(s * 0.305 + 0.025, 0.1, 0.2), WOOD_LIGHT, true)
+		m.box(Vector3(s * 0.32 - 0.02, 0.1, -0.07), Vector3(s * 0.32 + 0.02, 0.17, 0.07), WOOD_DARK, true)
+	if full:
+		_fish_heap(m, Vector3(0, 0.08, 0), 0.26, FISH)
 	return m.build()
 
 
