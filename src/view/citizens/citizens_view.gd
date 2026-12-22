@@ -1,6 +1,7 @@
 class_name CitizensView
 extends Node3D
-## Draws everyone who is outside: two MultiMeshes (men, women) and one of boats for those crossing water.
+## Draws everyone who is outside. A figure is put together from a body in the clothes of a trade, hair, a beard and
+## a tool (PersonMeshes); every kind of piece is one MultiMesh, and far from the camera the whole figure is one simple piece.
 ## Positions are worked out from the planned walks every frame; people indoors are not drawn at all, and
 ## nobody is when the camera is far away.
 ## Indoors means: in a closed building nobody looks into. In yards, sheds and opened buildings people are seen
@@ -22,6 +23,16 @@ const STROKE_SECONDS := 1.9
 const BABY_SIZE := 0.42
 const GROWN_CHILD_SIZE := 0.85
 
+## Farther from the camera than this people are drawn in their simple form.
+const DETAIL_DISTANCE := 42.0
+## Where the hands of somebody with a rod are, and the middle of a load in the arms, from the feet.
+const ROD_HANDS := Vector3(0.0, 0.84, 0.38)
+const LOAD := Vector3(0.0, 1.08, 0.42)
+## Height of the underside of somebody sitting (without the clothes) over the place of the feet, and of the hips.
+const SITTING := 0.545
+## The first key of every kind of piece in _pieces.
+enum Piece { BODY = 0, FAR = 100, HAIR = 200, BEARD = 300, TOOL = 400 }
+
 enum Indoors { NO, UNSEEN, WORK, TABLE, BED }
 
 var rig: CameraRig
@@ -35,7 +46,15 @@ var ships: ShipView
 var shown := 0
 var _sim: Simulation
 var _clock: SimClock
-var _people: Array[MultiMesh] = []
+var _people_material := ShaderMaterial.new()
+## Piece + number of the piece → who has it now.
+var _pieces: Dictionary[int, MultiMesh] = {}
+var _piece_nodes: Dictionary[int, MultiMeshInstance3D] = {}
+var _piece_counts: Dictionary[int, int] = {}
+var _looks: Dictionary[int, Look] = {}
+var _eye := Vector3.ZERO
+var _near_all := true
+var _winter := false
 var _boats: MultiMesh
 ## Loads in people's arms, one MultiMesh per kind of goods.
 var _loads: Dictionary[StringName, MultiMesh] = {}
@@ -71,9 +90,7 @@ func setup(sim: Simulation, clock: SimClock, wood_material: Material) -> void:
 	_sim = sim
 	_clock = clock
 	_wood = wood_material
-	var material := ShaderMaterial.new()
-	material.shader = SHADER
-	_people = [_multimesh(CitizenMeshes.person(false), material, true), _multimesh(CitizenMeshes.person(true), material, true)]
+	_people_material.shader = SHADER
 	_boats = _multimesh(CitizenMeshes.boat(), wood_material, false)
 	var cart_material := ShaderMaterial.new()
 	cart_material.shader = CART_SHADER
@@ -87,7 +104,8 @@ func _process(delta: float) -> void:
 		return
 	_update_camp()
 	var visible_now := rig == null or rig.distance < MAX_DISTANCE
-	var counts: Array[int] = [0, 0]
+	shown = 0
+	_piece_counts.clear()
 	var boats := 0
 	_load_counts.clear()
 	_out.clear()
@@ -95,6 +113,10 @@ func _process(delta: float) -> void:
 	if _stations_old:
 		_number_workers()
 	if visible_now:
+		var camera := get_viewport().get_camera_3d() if rig else null
+		_near_all = camera == null
+		_eye = camera.global_position if camera else Vector3.ZERO
+		_winter = _sim.calendar.season(_sim.tick) == 3
 		var time := _sim.tick + _clock.alpha() if _clock else float(_sim.tick)
 		var turn := 1.0 - exp(-delta * 10.0)
 		var chop := fmod(Time.get_ticks_msec() / 1000.0 / CHOP_SECONDS, 1.0) if _clock and not _clock.paused else 0.3
@@ -112,9 +134,8 @@ func _process(delta: float) -> void:
 					_places.erase(id)
 					_behind.erase(id)
 					continue
-			var kind := 1 if c.female else 0
 			if _sim.logistics.carts.has(id):
-				_drive(c, time, passed, turn, kind, counts)
+				_drive(c, time, passed, turn)
 				continue
 			_driven.erase(id)
 			_right.erase(id)
@@ -152,15 +173,18 @@ func _process(delta: float) -> void:
 			elif inside == Indoors.BED:
 				# on the back, head to the wall
 				basis = Basis(Vector3.UP, place.w) * Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3.ONE * tall)
+				pose = 23.0
 				pos.y += 0.34  # under the blanket
+				# small ones lie higher up, so that the head is on the pillow too
+				pos += basis.y.normalized() * 1.2 * (1.0 - tall)
 			elif inside == Indoors.TABLE:
 				pose = 11.0
-				pos.y += 0.43 - 0.67 * tall
+				pos.y += 0.43 - SITTING * tall
 			elif inside == Indoors.WORK:
 				pose = _work_pose(c, beat, chop)
 			elif afloat:
 				pose = 19.0 + fmod(Time.get_ticks_msec() / 1000.0 / STROKE_SECONDS, 1.0) if rows else 11.0
-				pos.y -= 0.61 * tall
+				pos.y -= (SITTING - 0.04) * tall
 				if not rows:
 					_show_rod(c, time, Transform3D(basis, pos), _water_y(), _hull * PortMeshes.BOAT_FISH)
 			elif unload_pose >= 0.0:
@@ -179,9 +203,9 @@ func _process(delta: float) -> void:
 					var out := _sim.harbour.layout.views[c.cell]
 					pos.x += out.x * 0.3 - (pos.x - floorf(pos.x) - 0.5) * absi(out.x)
 					pos.z += out.y * 0.3 - (pos.z - floorf(pos.z) - 0.5) * absi(out.y)
-					pos.y += 0.06 - 0.67 * tall
+					pos.y += 0.06 - SITTING * tall
 					if id % 2 == 0:
-						_show_load(&"rod", Transform3D(basis, pos + basis * Vector3(0.0, 1.0, 0.42)))
+						_show_load(&"rod", Transform3D(basis, pos + basis * ROD_HANDS))
 				elif _sim.harbour.sight() == 2 and (id + floori(time / 9.0)) % 3 == 0:
 					pose = 17.0 + fmod(Time.get_ticks_msec() / 700.0 + id * 0.37, 1.0)  # waves to the ship
 			elif c.act == Citizen.Act.FISH:
@@ -193,7 +217,7 @@ func _process(delta: float) -> void:
 				pose = 15.0
 				if id % 3 != 0:
 					pose = 11.0
-					pos.y += 0.06 - 0.67 * tall
+					pos.y += 0.06 - SITTING * tall
 				# the catch in a basket beside them
 				var beside := Vector3(pos.x, 0, pos.z) + Vector3(spot.w, 0, -spot.z) * 0.62 - Vector3(spot.z, 0, spot.w) * 0.2
 				beside.y = _ground(Vector2(beside.x, beside.z)) + 0.16
@@ -210,36 +234,32 @@ func _process(delta: float) -> void:
 				elif c.act == Citizen.Act.ABOARD and ShipView.walking(c, time):
 					steps = c.until_tick - time
 				pose = 15.0 + fmod(steps / STEP_LENGTH, 1.0)
-				_show_load(&"bundle", Transform3D(basis, pos + basis * Vector3(0.0, 1.08, 0.42)))
+				_show_load(&"bundle", Transform3D(basis, pos + basis * LOAD))
 			elif haul and haul.loaded:
 				if c.walk == null:
 					pose = 15.0
 				elif not _on_water(pos):
 					pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
-				_show_load(haul.good, Transform3D(basis, pos + basis * Vector3(0.0, 1.08, 0.42)))
+				_show_load(haul.good, Transform3D(basis, pos + basis * LOAD))
 			elif c.act == Citizen.Act.CATCH and c.fish and not (c.walk and _on_water(pos)):
 				pose = 15.0 + (fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) if c.walk else 0.0)
-				var arms := Transform3D(basis, pos + basis * Vector3(0.0, 1.08, 0.42))
+				var arms := Transform3D(basis, pos + basis * LOAD)
 				_show_load(&"basket", arms)
 				_show_fish(id, c.fish, arms * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
-			var mm := _people[kind]
-			_grow(mm, counts[kind] + 1)
-			mm.set_instance_transform(counts[kind], Transform3D(basis, pos))
-			mm.set_instance_custom_data(counts[kind], look_of(c, pose))
-			counts[kind] += 1
+			_show_person(c, Transform3D(basis, pos), pose, inside)
 		_park()
 		_moor()
 	_carts.visible_instance_count = carts_shown
-	for kind: int in 2:
-		_people[kind].visible_instance_count = counts[kind]
+	for key: int in _pieces:
+		_pieces[key].visible_instance_count = _piece_counts.get(key, 0)
+		_piece_nodes[key].visible = _piece_counts.has(key)
 	_boats.visible_instance_count = boats
 	for good: StringName in _loads:
 		_loads[good].visible_instance_count = _load_counts.get(good, 0)
-	shown = counts[0] + counts[1]
 
 
 ## A driver on the cart with what it carries.
-func _drive(c: Citizen, time: float, passed: float, turn: float, kind: int, counts: Array[int]) -> void:
+func _drive(c: Citizen, time: float, passed: float, turn: float) -> void:
 	var size := _sim.region.size
 	var at := position_of(c, time)
 	var aside := _aside(c)
@@ -273,11 +293,7 @@ func _drive(c: Citizen, time: float, passed: float, turn: float, kind: int, coun
 	var gone: float = _driven.get(c.id, 0.0) + (passed * 0.9 if c.walk else 0.0)
 	_driven[c.id] = fmod(gone, 1000.0)
 	_show_cart(Transform3D(basis, pos), _driven[c.id], c.appearance_seed)
-	var mm := _people[kind]
-	_grow(mm, counts[kind] + 1)
-	mm.set_instance_transform(counts[kind], Transform3D(basis, pos + basis * CartMesh.SEAT))
-	mm.set_instance_custom_data(counts[kind], look_of(c, 11.0))
-	counts[kind] += 1
+	_show_person(c, Transform3D(basis, pos + basis * CartMesh.SEAT), 11.0, Indoors.NO)
 	var haul: Haul = _sim.logistics.hauls.get(c.id)
 	if haul and haul.loaded:
 		for i: int in clampi(ceili(haul.count / 8.0), 1, 4):
@@ -427,7 +443,7 @@ func _show_rod(c: Citizen, time: float, at: Transform3D, water: float, into: Vec
 	if _sim.routine.fished(c, def, time) >= 1.0 if def else false:
 		lift = maxf(lift, 1.0 - smoothstep(0.0, 4.0, since))
 	var seconds := Time.get_ticks_msec() / 1000.0
-	var hands := at * Transform3D(Basis(Vector3.RIGHT, -0.75 * lift + 0.05 * bite * sin(seconds * 15.0)), Vector3(0.0, 1.0, 0.42))
+	var hands := at * Transform3D(Basis(Vector3.RIGHT, -0.75 * lift + 0.05 * bite * sin(seconds * 15.0)), ROD_HANDS)
 	hands.basis = hands.basis.orthonormalized()
 	_show_load(&"pole", hands)
 	var tip := hands * PortMeshes.POLE_TIP
@@ -513,12 +529,14 @@ func _unload(c: Citizen, time: float) -> Array:
 
 ## Between the hands of somebody bending down (pose 21..22 of citizen.gdshader), from their feet.
 static func _hands(phase: float) -> Vector3:
-	const HIP := 0.72
+	const HIP := 0.65
 	var bend := 0.5 + 0.5 * cos(phase * TAU)
-	var arm := 1.15 - 0.35 * bend
-	var y := 1.25 - 0.47 * cos(arm) - HIP
-	var z := 0.47 * sin(arm) + 0.05
-	return Vector3(0, HIP + y * cos(bend) - z * sin(bend), y * sin(bend) + z * cos(bend))
+	var low := 0.75 + 0.55 - 0.35 * bend
+	var y := 1.1 - 0.26 * cos(0.75) - 0.25 * cos(low) - HIP
+	var z := (0.26 * sin(0.75) + 0.25 * sin(low)) * cos(0.4) + 0.05
+	# the knees bend too
+	var down := HIP - 0.3 * cos(0.55 * bend) - 0.35 * cos(0.45 * bend)
+	return Vector3(0, HIP - down + y * cos(bend) - z * sin(bend), y * sin(bend) + z * cos(bend))
 
 
 ## Height of the ground between the middles of cells, without steps.
@@ -701,11 +719,151 @@ func size_of(c: Citizen, time: float) -> float:
 	return 0.95 + ((c.appearance_seed >> 8) & 15) / 150.0
 
 
-## The data for citizen.gdshader: clothes and hair picked once from the person's seed.
+## What somebody wears: the clothes of their trade, but not at home.
+func outfit_of(c: Citizen, inside: Indoors) -> StringName:
+	if c.stage == Citizen.Stage.CHILD:
+		return PersonMeshes.CHILD
+	var work: Building = _sim.buildings.buildings.get(c.workplace_id) if c.workplace_id else null
+	if work and inside != Indoors.BED and inside != Indoors.TABLE and work.def_id in PersonMeshes.TRADES:
+		return work.def_id
+	if c.stage == Citizen.Stage.ELDER:
+		return PersonMeshes.ELDER
+	return PersonMeshes.PLAIN if hash(c.appearance_seed) % 5 < 3 else PersonMeshes.PLAIN_LIGHT
+
+
+## What stays the same about somebody's looks until they change clothes or grow up.
+class Look:
+	extends RefCounted
+	var stage := -1
+	var workplace := -1
+	var at_home := false
+	var outfit := &""
+	var number := 0
+	var hair := 0
+	var beard := 0
+	var width := Vector3.ONE
+	var colours := Color()
+
+
+func _look(c: Citizen, inside: Indoors) -> Look:
+	var at_home := inside == Indoors.BED or inside == Indoors.TABLE
+	var l: Look = _looks.get(c.id)
+	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home:
+		return l
+	l = Look.new()
+	l.stage = c.stage
+	l.workplace = c.workplace_id
+	l.at_home = at_home
+	l.outfit = outfit_of(c, inside)
+	l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
+	l.hair = hair_of(c, l.outfit)
+	l.colours = look_of(c, 0.0)
+	if c.stage != Citizen.Stage.CHILD:
+		var h := hash(c.appearance_seed) >> 4
+		# slim, broad or with a belly
+		l.width = Vector3(0.94 + (h & 7) * 0.022, 1.0, 0.94 + ((h >> 3) & 7) * 0.025)
+		if not c.female:
+			l.beard = (h >> 6) % 3 if c.stage != Citizen.Stage.ELDER else mini((h >> 6) % 3, 1)
+	_looks[c.id] = l
+	return l
+
+
+func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> void:
+	shown += 1
+	var l := _look(c, inside)
+	var data := l.colours
+	data.a = pose
+	if l.stage == Citizen.Stage.CHILD:
+		# the smaller, the bigger the head
+		data.b += 8 * roundi(remap(at.basis.y.length(), BABY_SIZE, GROWN_CHILD_SIZE, 13.0, 3.0))
+	else:
+		at.basis = at.basis.scaled_local(l.width)
+	if not _near_all and at.origin.distance_squared_to(_eye) > DETAIL_DISTANCE * DETAIL_DISTANCE:
+		_put(Piece.FAR + l.number, at, data)
+		return
+	_put(Piece.BODY + l.number, at, data)
+	_put(Piece.HAIR + l.hair, at, data)
+	if l.beard:
+		_put(Piece.BEARD + l.beard, at, data)
+	var tool := _tool_of(c, l.outfit, pose)
+	if tool != &"":
+		_put(Piece.TOOL + PersonMeshes.TOOLS.find(tool), at, data)
+	if _winter and inside == Indoors.NO:
+		_put(Piece.TOOL + PersonMeshes.TOOLS.find(&"scarf" if c.id % 2 else &"scarf_green"), at, data)
+
+
+func _put(key: int, at: Transform3D, look: Color) -> void:
+	if not _pieces.has(key):
+		_pieces[key] = _multimesh(_piece(key), _people_material, true)
+		_piece_nodes[key] = get_child(get_child_count() - 1)
+	var mm := _pieces[key]
+	var n: int = _piece_counts.get(key, 0)
+	_grow(mm, n + 1)
+	mm.set_instance_transform(n, at)
+	mm.set_instance_custom_data(n, look)
+	_piece_counts[key] = n + 1
+
+
+static func _piece(key: int) -> ArrayMesh:
+	@warning_ignore("integer_division")
+	var kind := key / 100 * 100
+	var i := key % 100
+	match kind:
+		Piece.HAIR:
+			return PersonMeshes.hair(hair_styles()[i])
+		Piece.BEARD:
+			return PersonMeshes.beard(PersonMeshes.BEARDS[i])
+		Piece.TOOL:
+			return PersonMeshes.tool(PersonMeshes.TOOLS[i])
+	@warning_ignore("integer_division")
+	var outfit := PersonMeshes.OUTFITS[i / 2]
+	return PersonMeshes.body(outfit, i % 2 == 1) if kind == Piece.BODY else PersonMeshes.whole(outfit, i % 2 == 1)
+
+
+## Every hairstyle: of men, of women, of girls.
+static func hair_styles() -> Array[StringName]:
+	return PersonMeshes.HAIR_M + PersonMeshes.HAIR_F + ([PersonMeshes.HAIR_GIRL] as Array[StringName])
+
+
+## Number of somebody's hairstyle in hair_styles().
+static func hair_of(c: Citizen, outfit: StringName) -> int:
+	var men := PersonMeshes.HAIR_M.size()
+	var h := hash(c.appearance_seed) >> 14
+	if PersonMeshes.has_hat(outfit):
+		return men + PersonMeshes.HAIR_F.size() - 1 if c.female else men - 1
+	if c.stage == Citizen.Stage.CHILD:
+		return men + PersonMeshes.HAIR_F.size() if c.female else h % 3
+	if c.female:
+		return men + (h % 4 if c.stage != Citizen.Stage.ELDER else 0)
+	# some are bald, of the old ones half
+	return 3 if h % (2 if c.stage == Citizen.Stage.ELDER else 9) == 1 else (h >> 4) % 3
+
+
+static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if pose >= 3.0 and pose < 5.0:
+		return &"axe"
+	if pose >= 5.0 and pose < 7.0:
+		return &"saw"
+	if pose >= 13.0 and pose < 15.0:
+		return &"pickaxe" if outfit == &"quarry" else &"hoe"
+	match outfit:
+		&"woodcutter":
+			return &"axe_back"
+		&"storehouse":
+			return &"frame"
+		&"fisher_hut":
+			return &"net" if pose >= 1.0 and pose < 3.0 and c.id % 2 == 0 else &""
+		PersonMeshes.ELDER:
+			return &"stick" if pose < 3.0 else &""
+	return &""
+
+
+## The data for citizen.gdshader: colours of clothes, skin and hair picked once from the person's seed.
 static func look_of(c: Citizen, pose: float) -> Color:
 	var s := c.appearance_seed
-	var hair := 5 if c.stage == Citizen.Stage.ELDER else (s >> 12) % 5
-	return Color((s >> 16) % 8, (s >> 20) % 6 + 16 * ((s >> 24) % 4), hair, pose)
+	var old := c.stage == Citizen.Stage.ELDER
+	var hair := 5 if old else (s >> 12) % 5
+	return Color((s >> 16) % 8, (s >> 20) % 6 + 16 * ((s >> 24) % 4), hair + (128 if old else 0), pose)
 
 
 func _ground(at: Vector2) -> float:

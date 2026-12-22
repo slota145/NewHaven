@@ -433,6 +433,13 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   animacje pracy po 2–3 zawody → dopiero potem stocznia; prompty: `assets/concepts/people/settlers.md`): praca ma być immersyjna i ładnie animowana
   we wszystkich zawodach, obecnych i przyszłych; wcześniej ładniejsze modele osadników; każdy zawód ma charakterystyczne ubranie.
   Zasada: towar przybywa wtedy, gdy ktoś go na oczach gracza zrobi albo przyniesie (wzór: rybacy).
+  - ✅ **Osadnicy i stroje (2026-12-22):** `PersonMeshes` składa postać z części: ciało w stroju (`OUTFITS`), fryzura, broda,
+    narzędzie; każda część to jeden MultiMesh w `CitizensView` (`_put`), a kolory i poza idą w danych instancji. Stawy (biodra, pas,
+    szyja, barki, łokcie, kolana) liczy `citizen.gdshader`: `UV.y` = kość, `UV.x` = skąd kolor. Dalej niż `DETAIL_DISTANCE`
+    cała postać to jedna prosta siatka (~250 trójkątów zamiast ~800). Strój wynika z budynku, w którym ktoś pracuje
+    (`TRADES`, pilnuje tego `tests/test_people.gd`); w domu ubranie codzienne. Nowy zawód = wpis w `TRADES`, `OUTFITS` i `clothes()`.
+    Zimą szaliki. Na później: kapelusze i płaszcze na pory roku, strój budowniczego, zabawy dzieci.
+  - Następne: animacje pracy (drwal ścina i tnie na polana, piekarz wyrabia i wkłada do pieca, siew i żniwa, kamieniarz).
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę

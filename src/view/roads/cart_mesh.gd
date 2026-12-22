@@ -8,7 +8,7 @@ const COAT := 0.75
 const LEG := 0.5
 const WHEEL := 0.25
 ## Where the driver sits and the middle of the bed for goods.
-const SEAT := Vector3(0.0, 0.5, 0.62)
+const SEAT := Vector3(0.0, 0.58, 0.62)
 const BED := Vector3(0.0, 0.95, -0.25)
 
 

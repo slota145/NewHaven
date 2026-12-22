@@ -82,7 +82,7 @@ func _build() -> void:
 	_crew = MultiMesh.new()
 	_crew.transform_format = MultiMesh.TRANSFORM_3D
 	_crew.use_custom_data = true
-	_crew.mesh = CitizenMeshes.person(false)
+	_crew.mesh = PersonMeshes.whole(PersonMeshes.SAILOR, false, true)
 	_crew.instance_count = CREW
 	var people := MultiMeshInstance3D.new()
 	people.multimesh = _crew

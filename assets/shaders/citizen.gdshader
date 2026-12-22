@@ -1,29 +1,33 @@
-// People: one mesh for everyone in a MultiMesh; clothes, hair and the walk come from the instance's data,
-// so there are no skeletons (docs/ARCHITECTURE.md, section 5).
-// COLOR.r = what the part is, in tenths (0 shirt, 1 trousers or skirt, 2 skin, 3 hair, 4 shoes, 5 axe handle, 6 axe head, 7 saw,
-//   8 hoe handle, 9 hoe head)
-// COLOR.g = how it swings, in tenths (0 not, 1 left leg, 2 right leg, 3 left arm, 4 right arm, 5 slides with the saw)
-// COLOR.b = height of the joint it swings around, in units of 2 m
-// INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour, pose);
+// People (PersonMeshes): meshes for everyone in MultiMeshes. Clothes, hair and the movement come from the instance's data,
+// so there are no skeletons (docs/ARCHITECTURE.md, section 5). Joints: hips, waist, neck, shoulders, elbows and knees.
+// UV.x = where the colour comes from (0 COLOR itself, 1 shirt, 2 trousers or skirt, 3 skin, 4 hair, 5 white of an eye, 6 eye;
+//   those are multiplied by COLOR)
+// UV.y = the bone (0 torso, 1 head, 2/3 upper arms, 4/5 forearms, 6/7 thighs, 8/9 shins, 10 skirt, 11 tool, 12 saw); odd = the right one
+// INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour + 8 × size of the head (0..15) + 128 × bent with age, pose);
 //   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping, 5..6 = sawing (with the saw), 7..8 = sawing
 //   (the other end), 9..10 = busy at a bench, 11 = sitting, 13..14 = hoeing, 15..16 = walking with a load in the arms,
-//   17..18 = waving, 19..20 = rowing, 21..22 = bending down
-//   to something ahead, up, and down again
+//   17..18 = waving, 19..20 = rowing, 21..22 = bending down to something ahead, up, and down again, 23 = lying
 shader_type spatial;
 render_mode cull_back;
 
 const vec3 SHIRTS[8] = {
-	vec3(0.70, 0.23, 0.19), vec3(0.25, 0.44, 0.69), vec3(0.79, 0.64, 0.24), vec3(0.95, 0.92, 0.84),
-	vec3(0.31, 0.44, 0.24), vec3(0.61, 0.43, 0.27), vec3(0.17, 0.29, 0.48), vec3(0.81, 0.42, 0.27) };
+	vec3(0.62, 0.24, 0.19), vec3(0.33, 0.47, 0.62), vec3(0.74, 0.58, 0.26), vec3(0.90, 0.86, 0.76),
+	vec3(0.40, 0.50, 0.30), vec3(0.60, 0.44, 0.30), vec3(0.24, 0.34, 0.48), vec3(0.74, 0.42, 0.28) };
 const vec3 TROUSERS[6] = {
-	vec3(0.35, 0.23, 0.13), vec3(0.37, 0.36, 0.34), vec3(0.17, 0.29, 0.48), vec3(0.48, 0.32, 0.20),
-	vec3(0.56, 0.18, 0.13), vec3(0.24, 0.35, 0.14) };
-const vec3 SKINS[4] = { vec3(0.91, 0.79, 0.63), vec3(0.87, 0.70, 0.54), vec3(0.72, 0.53, 0.38), vec3(0.50, 0.35, 0.25) };
+	vec3(0.36, 0.26, 0.17), vec3(0.38, 0.37, 0.36), vec3(0.23, 0.34, 0.50), vec3(0.50, 0.36, 0.24),
+	vec3(0.50, 0.23, 0.18), vec3(0.34, 0.44, 0.24) };
+const vec3 SKINS[4] = { vec3(0.95, 0.78, 0.65), vec3(0.88, 0.68, 0.53), vec3(0.71, 0.48, 0.34), vec3(0.42, 0.28, 0.21) };
 const vec3 HAIRS[6] = {
-	vec3(0.23, 0.14, 0.08), vec3(0.48, 0.32, 0.20), vec3(0.85, 0.70, 0.35), vec3(0.66, 0.29, 0.12),
-	vec3(0.12, 0.11, 0.12), vec3(0.82, 0.81, 0.79) };  // the last one: grey, for elders
+	vec3(0.27, 0.17, 0.11), vec3(0.44, 0.29, 0.19), vec3(0.83, 0.66, 0.36), vec3(0.62, 0.28, 0.14),
+	vec3(0.15, 0.13, 0.13), vec3(0.74, 0.74, 0.73) };  // the last one: grey, for elders
 
-const float HIP = 0.72;
+const float HIP = 0.65;
+const float KNEE = 0.35;
+const float SHOULDER = 1.1;
+const float ELBOW = 0.84;
+const float HAND = 0.585;
+const float NECK = 1.2;
+const float ARM_X = 0.33;
 
 varying vec3 tint;
 varying vec3 local_pos;
@@ -36,86 +40,253 @@ float hash(vec3 p) {
 	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
 
+// Turns around the x axis: a positive angle moves what hangs down backwards and what stands up forwards.
+void turn_x(inout vec3 v, inout vec3 n, float angle, float y, float z) {
+	float c = cos(angle);
+	float s = sin(angle);
+	vec2 d = vec2(v.y - y, v.z - z);
+	v = vec3(v.x, y + d.x * c - d.y * s, z + d.x * s + d.y * c);
+	n = vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
+}
+
+void turn_y(inout vec3 v, inout vec3 n, float angle, float x) {
+	float c = cos(angle);
+	float s = sin(angle);
+	float d = v.x - x;
+	v = vec3(x + d * c + v.z * s, v.y, v.z * c - d * s);
+	n = vec3(n.x * c + n.z * s, n.y, n.z * c - n.x * s);
+}
+
+void turn_z(inout vec3 v, inout vec3 n, float angle, float x, float y) {
+	float c = cos(angle);
+	float s = sin(angle);
+	vec2 d = v.xy - vec2(x, y);
+	v = vec3(x + d.x * c - d.y * s, y + d.x * s + d.y * c, v.z);
+	n = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
+}
+
 void vertex() {
-	int part = int(round(COLOR.r * 10.0));
-	int limb = int(round(COLOR.g * 10.0));
-	float joint = COLOR.b * 2.0;
+	int slot = int(round(UV.x));
+	int bone = int(round(UV.y));
 	int lower = int(round(INSTANCE_CUSTOM.y));
-	tint = part == 0 ? SHIRTS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)]
-		: part == 1 ? TROUSERS[clamp(lower % 16, 0, 5)]
-		: part == 2 ? SKINS[clamp(lower / 16, 0, 3)]
-		: part == 3 ? HAIRS[clamp(int(round(INSTANCE_CUSTOM.z)), 0, 5)]
-		: part == 4 ? vec3(0.23, 0.14, 0.08)
-		: part == 5 || part == 8 ? vec3(0.48, 0.32, 0.20)
-		: part == 9 ? vec3(0.37, 0.36, 0.34) : vec3(0.69, 0.67, 0.64);
-	local_pos = VERTEX;
+	int head = int(round(INSTANCE_CUSTOM.z));
+	float seed = fract(float(INSTANCE_ID) * 0.6180339 + INSTANCE_CUSTOM.x * 0.13);
 	float pose = INSTANCE_CUSTOM.w;
-	bool chopping = pose > 2.5 && pose < 4.5;
-	bool hoeing = pose > 12.5 && pose < 14.5;
-	bool saw = pose > 4.5 && pose < 6.5;
-	float angle = 0.0;
-	float bend = 0.0;  // of the whole body above the hips
-	if (chopping) {
-		// slowly up, quickly down
+	bool lying = pose > 22.5;
+	vec3 skin = SKINS[clamp(lower / 16, 0, 3)];
+	tint = COLOR.rgb;
+	if (slot == 1) {
+		tint *= SHIRTS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)];
+	} else if (slot == 2) {
+		tint *= TROUSERS[clamp(lower % 16, 0, 5)];
+	} else if (slot == 3) {
+		tint *= skin;
+	} else if (slot == 4) {
+		tint *= HAIRS[clamp(head % 8, 0, 5)];
+	} else if (slot >= 5) {
+		// eyes: they blink now and then, and are shut in bed
+		bool shut = lying || fract(TIME * 0.23 + seed) < 0.035;
+		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
+	}
+	local_pos = VERTEX;
+
+	// the angles of the joints; left and right in x and y. Negative = forwards.
+	vec2 arm = vec2(0.0);
+	vec2 elbow = vec2(-0.15);
+	vec2 hip = vec2(0.0);
+	vec2 knee = vec2(0.0);
+	float grip = 0.0;     // both hands towards the middle
+	vec2 spread = vec2(0.06);  // arms away from the body
+	float bend = 0.0;
+	float twist = 0.0;
+	float lean = 0.0;
+	float nod = 0.0;
+	float wrist = 0.0;
+	float slide = 0.0;
+	bool feet_down = true;
+	if (pose < 0.5) {
+		// standing: breathes, looks around a little
+		float t = TIME * 0.9 + seed * 40.0;
+		bend = 0.015 * sin(t * 1.3);
+		lean = 0.018 * sin(t * 0.37);
+		arm = vec2(0.03 * sin(t * 1.3), -0.03 * sin(t * 1.3));
+		nod = 0.05 * sin(t * 0.6);
+	} else if (pose < 2.5) {
+		float a = (pose - 1.0) * TAU;
+		float s = sin(a);
+		float c = cos(a);
+		hip = vec2(s, -s) * 0.56 - 0.06;
+		// the foot behind is lifted while the leg swings forwards
+		knee = 0.12 + 0.95 * vec2(max(-c, 0.0), max(c, 0.0)) * (0.55 + 0.45 * vec2(s, -s));
+		arm = vec2(-s, s) * 0.5;
+		elbow = vec2(-0.35) + vec2(min(-s, 0.0), min(s, 0.0)) * 0.35;
+		twist = 0.12 * s;
+		bend = 0.06;
+	} else if (pose < 4.5) {
+		// chopping: slowly up over the shoulder, quickly down
 		float t = pose - 3.0;
-		float lift = t < 0.7 ? smoothstep(0.0, 0.7, t) : 1.0 - smoothstep(0.7, 0.85, t);
-		if (limb == 3 || limb == 4) {
-			angle = -0.7 - 1.9 * lift;
-		}
-	} else if (pose > 20.5) {
-		bend = 0.5 + 0.5 * cos((pose - 21.0) * TAU);
-		angle = limb == 3 || limb == 4 ? -1.15 + 0.35 * bend : 0.0;
-	} else if (pose > 18.5) {
-		// sitting, both arms go forward and pull back
-		float s = sin((pose - 19.0) * TAU);
-		angle = limb == 1 || limb == 2 ? -1.4 : limb == 3 || limb == 4 ? -1.15 - 0.4 * s : 0.0;
-		bend = 0.12 + 0.3 * s;
-	} else if (pose > 16.5) {
-		angle = limb == 4 ? -2.75 + 0.35 * sin((pose - 17.0) * TAU) : 0.0;
-	} else if (pose > 14.5) {
-		float s = sin((pose - 15.0) * TAU);
-		angle = limb == 1 ? s * 0.55 : limb == 2 ? -s * 0.55 : limb == 3 || limb == 4 ? -1.25 : 0.0;
-		VERTEX.y += abs(s) * 0.03;
-	} else if (hoeing) {
-		float s = 0.5 + 0.5 * sin((pose - 13.0) * TAU);
-		angle = limb == 3 || limb == 4 ? -0.35 - 0.75 * s : 0.0;
-	} else if (pose > 10.5) {
-		angle = limb == 1 || limb == 2 ? -1.5 : limb == 3 || limb == 4 ? -0.8 : 0.0;
-	} else if (pose > 8.5) {
+		float lift = t < 0.65 ? smoothstep(0.0, 0.65, t) : 1.0 - smoothstep(0.65, 0.8, t);
+		float hit = 1.0 - lift;
+		arm = vec2(-0.75 - 1.75 * lift);
+		elbow = vec2(-0.25 - 0.95 * lift);
+		wrist = 0.95 - 0.75 * lift;
+		grip = 0.85;
+		bend = 0.42 * hit - 0.12 * lift;
+		twist = 0.4 * lift - 0.1;
+		nod = -0.2 * hit;
+		hip = vec2(-0.45, 0.3) * (0.4 + 0.6 * hit);
+		knee = vec2(0.5, 0.12) * (0.4 + 0.6 * hit);
+	} else if (pose < 8.5) {
+		bool with_saw = pose < 6.5;
+		float s = sin((pose - (with_saw ? 5.0 : 7.0)) * TAU) * (with_saw ? 1.0 : -1.0);  // one pulls while the other pushes
+		arm = vec2(-1.15 - 0.22 * s);
+		elbow = vec2(-0.5 + 0.4 * s);
+		grip = 0.8;
+		bend = 0.16 + 0.14 * s;
+		nod = -0.05;
+		hip = vec2(-0.5, 0.3);
+		knee = vec2(0.45, 0.15);
+		slide = s * 0.18;
+	} else if (pose < 10.5) {
 		float s = sin((pose - 9.0) * TAU);
-		angle = limb == 3 ? -1.0 + s * 0.25 : limb == 4 ? -1.0 - s * 0.25 : 0.0;
-	} else if (pose > 4.5) {
-		float s = sin((pose - 5.0) * TAU) * (saw ? 1.0 : -1.0);  // one pulls while the other pushes
-		angle = limb == 3 || limb == 4 ? -1.15 - s * 0.35 : 0.0;
-		if (limb == 5) {
-			VERTEX.z += s * 0.18;
+		arm = vec2(-0.55) + vec2(0.16, -0.16) * s;
+		elbow = vec2(-0.75) + vec2(0.22, -0.22) * s;
+		grip = 0.35;
+		bend = 0.2 + 0.04 * sin((pose - 9.0) * TAU * 2.0);
+		twist = 0.08 * s;
+		nod = 0.12;
+	} else if (pose < 12.5 || (pose > 18.5 && pose < 20.5)) {
+		bool rowing = pose > 18.5;
+		feet_down = false;
+		hip = vec2(-1.47);
+		knee = vec2(rowing ? 0.35 : 1.3);
+		if (rowing) {
+			// leans forwards with the arms out, then pulls
+			float s = sin((pose - 19.0) * TAU);
+			bend = 0.1 + 0.34 * s;
+			arm = vec2(-0.85 - 0.4 * s);
+			elbow = vec2(-0.75 + 0.6 * s);
+			nod = -0.2 * s;
+			spread = vec2(0.15);
+		} else {
+			float t = TIME * 0.8 + seed * 40.0;
+			arm = vec2(-0.45);
+			elbow = vec2(-0.85);
+			grip = 0.75;
+			bend = 0.05 + 0.015 * sin(t);
+			nod = 0.06 * sin(t * 0.5);
 		}
-	} else if (pose > 0.5) {
-		float s = sin((pose - 1.0) * TAU);
-		angle = limb == 1 ? s * 0.6 : limb == 2 ? -s * 0.6 : limb == 3 ? -s * 0.5 : limb == 4 ? s * 0.5 : 0.0;
-		VERTEX.y += abs(s) * 0.03;
+	} else if (pose < 14.5) {
+		// the hoe (or pickaxe) goes up and into the ground
+		float t = pose - 13.0;
+		float lift = t < 0.6 ? smoothstep(0.0, 0.6, t) : 1.0 - smoothstep(0.6, 0.78, t);
+		arm = vec2(-0.7 - 1.1 * lift);
+		elbow = vec2(-0.25 - 0.55 * lift);
+		wrist = 1.05 - 0.75 * lift;
+		grip = 0.8;
+		bend = 0.46 - 0.42 * lift;
+		nod = -0.15 + 0.1 * lift;
+		hip = vec2(-0.5, 0.3);
+		knee = vec2(0.5, 0.15);
+	} else if (pose < 16.5) {
+		float a = (pose - 15.0) * TAU;
+		float s = sin(a);
+		float c = cos(a);
+		if (pose > 15.001) {
+			hip = vec2(s, -s) * 0.45 - 0.08;
+			knee = 0.15 + 0.8 * vec2(max(-c, 0.0), max(c, 0.0));
+		}
+		arm = vec2(-0.5);
+		elbow = vec2(-1.05);
+		grip = 0.25;
+		bend = -0.06;
+	} else if (pose < 18.5) {
+		arm = vec2(0.0, -2.8);
+		spread.y = -0.4;  // a raised arm turns the other way
+		elbow = vec2(-0.15, -0.35 + 0.45 * sin((pose - 17.0) * TAU));
+		lean = 0.05 * sin((pose - 17.0) * TAU);
+		nod = -0.1;
+	} else if (pose < 22.5) {
+		// the same numbers are in CitizensView._hands
+		bend = 0.5 + 0.5 * cos((pose - 21.0) * TAU);
+		arm = vec2(-0.75);
+		elbow = vec2(-0.55 + 0.35 * bend);
+		grip = 0.4;
+		hip = vec2(-0.55 * bend);
+		knee = vec2(1.0 * bend);
 	}
-	if ((part == 7 && !saw) || (part >= 8 && !hoeing) || ((part == 5 || part == 6) && !chopping)) {
-		VERTEX = vec3(0.0, joint, 0.0);  // the axe is only out while cutting
-	} else if (limb > 0 && limb < 5) {
-		float c = cos(angle);
-		float s = sin(angle);
-		float y = VERTEX.y - joint;
-		VERTEX = vec3(VERTEX.x, joint + y * c - VERTEX.z * s, y * s + VERTEX.z * c);
-		NORMAL = vec3(NORMAL.x, NORMAL.y * c - NORMAL.z * s, NORMAL.y * s + NORMAL.z * c);
+	if (head >= 128 && !lying) {
+		bend += 0.2;
+		nod -= 0.16;
 	}
-	if (bend != 0.0 && limb != 1 && limb != 2 && VERTEX.y > HIP) {
-		float c = cos(bend);
-		float s = sin(bend);
-		float y = VERTEX.y - HIP;
-		VERTEX = vec3(VERTEX.x, HIP + y * c - VERTEX.z * s, y * s + VERTEX.z * c);
-		NORMAL = vec3(NORMAL.x, NORMAL.y * c - NORMAL.z * s, NORMAL.y * s + NORMAL.z * c);
+
+	vec3 v = VERTEX;
+	vec3 n = NORMAL;
+	if (lying && bone != 1) {
+		// flat under the blanket
+		v.z = v.z * 0.3 - 0.06;
 	}
+	int right = bone & 1;
+	float side = right == 1 ? 1.0 : -1.0;
+	// how much lower the hips are with bent legs: the lower foot stays on the ground
+	vec2 leg = 0.3 * cos(hip) + 0.35 * cos(hip + knee);
+	float down = feet_down ? HIP - max(leg.x, leg.y) : 0.0;
+	if (bone >= 6 && bone <= 9) {
+		float h = right == 1 ? hip.y : hip.x;
+		if (bone >= 8) {
+			turn_x(v, n, right == 1 ? knee.y : knee.x, KNEE, 0.0);
+		}
+		turn_x(v, n, h, HIP, 0.0);
+	} else if (bone == 10) {
+		// a skirt follows both legs: the front the one ahead, the back the other
+		float h = v.z > 0.0 ? min(hip.x, hip.y) : max(hip.x, hip.y);
+		float k = max(min(knee.x, knee.y), 0.0);
+		float middle = (hip.x + hip.y) * 0.5;
+		h = mix(middle, h, 0.8);
+		if (v.y < HIP) {
+			if (v.y < KNEE) {
+				turn_x(v, n, feet_down ? k * 0.5 : k, KNEE, 0.0);
+			}
+			turn_x(v, n, h, HIP, 0.0);
+		}
+	} else {
+		if (bone == 1) {
+			v.y = NECK + (v.y - NECK) * (1.0 + 0.045 * float((head % 128) / 8));
+			v.xz *= 1.0 + 0.045 * float((head % 128) / 8);
+			turn_x(v, n, nod, NECK, 0.0);
+		} else if (bone == 12) {
+			v.z += slide;
+		} else if (bone >= 2) {
+			bool tool = bone == 11;
+			float u = right == 1 ? arm.y : arm.x;
+			float e = right == 1 ? elbow.y : elbow.x;
+			float x = side * ARM_X;
+			if (tool) {
+				turn_x(v, n, wrist, HAND, 0.0);
+			}
+			if (bone >= 4) {
+				turn_x(v, n, e, ELBOW, 0.0);
+			}
+			turn_x(v, n, u, SHOULDER, 0.0);
+			turn_y(v, n, -side * grip, x);
+			turn_z(v, n, side * (right == 1 ? spread.y : spread.x) * (1.0 - grip), x, SHOULDER);
+		}
+		if (bone != 12) {
+			turn_x(v, n, bend, HIP, 0.0);
+			turn_y(v, n, twist, 0.0);
+			turn_z(v, n, lean, 0.0, HIP);
+		}
+	}
+	if (bone != 12) {
+		v.y -= down;
+	}
+	VERTEX = v;
+	NORMAL = n;
 }
 
 void fragment() {
-	float h = hash(floor(local_pos * 10.0 + 0.01));
-	ALBEDO = to_linear(tint * (0.94 + 0.12 * h));
+	float h = hash(floor(local_pos * 20.0 + 0.01));
+	ALBEDO = to_linear(tint * (0.95 + 0.09 * h));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }

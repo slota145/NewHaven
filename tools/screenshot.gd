@@ -68,6 +68,10 @@ func _run() -> void:
 		await _crane(game, out)
 	if part == "workshops_near":
 		await _workshops_near(game, out)
+	if part == "settlers":
+		await _settlers(game, out)
+		quit()
+		return
 	if part == "houses":
 		await _houses(game, out)
 		quit()
@@ -1076,24 +1080,7 @@ func _workshops_near(game: Node, out: String) -> void:
 	sim.population.add_settlers(10, 2)
 	var built: Array[int] = []
 	for id: StringName in WorkshopModels.IDS:
-		var def: BuildingDef = sim.building_defs[id]
-		var best := Vector2i(-1, -1)
-		var least := 9999
-		for z: int in range(20, sim.region.size - 40, 4):
-			for x: int in range(20, sim.region.size - 40, 4):
-				if sim.buildings.check(id, Vector2i(x, z), 0) != BuildingSystem.Problem.NONE or not _free(sim, Rect2i(x - 6, z - 6, def.footprint.x + 12, def.footprint.y + 12)):
-					continue
-				var trees := absi(x - 64) + absi(z - 80)
-				for cell: int in FieldPlan.rect_cells(Rect2i(x - 3, z - 3, def.footprint.x + 12, def.footprint.y + 14), sim.region.size):
-					trees += 25 if sim.region.has_tree(cell) else 0
-				if trees < least:
-					least = trees
-					best = Vector2i(x, z)
-		sim.buildings.place(id, best, 0)
-		var last: Building = sim.buildings.buildings[sim.buildings.next_id() - 1]
-		sim.scheduler.cancel(last.finish_event)
-		sim.buildings._on_finished({"data": {"id": last.id}})
-		built.append(last.id)
+		built.append(_place_apart(sim, id))
 	for good: StringName in [&"wood", &"grain", &"flour", &"bread"]:
 		sim.stockpile.add(good, 60)
 	_hour(sim, 6)
@@ -1115,6 +1102,84 @@ func _workshops_near(game: Node, out: String) -> void:
 		game.build_tool.selected.emit(b.id)
 		await _frames(24)
 		_save(out, "workshops_%s_open" % b.def_id)
+		game.build_tool.selected.emit(0)
+
+
+## Puts a finished building where it has room and few trees around; returns its ID.
+func _place_apart(sim: Simulation, id: StringName) -> int:
+	var def: BuildingDef = sim.building_defs[id]
+	var best := Vector2i(-1, -1)
+	var least := 9999
+	for z: int in range(20, sim.region.size - 40, 4):
+		for x: int in range(20, sim.region.size - 40, 4):
+			if sim.buildings.check(id, Vector2i(x, z), 0) != BuildingSystem.Problem.NONE or not _free(sim, Rect2i(x - 6, z - 6, def.footprint.x + 12, def.footprint.y + 12)):
+				continue
+			var trees := absi(x - 64) + absi(z - 80)
+			for cell: int in FieldPlan.rect_cells(Rect2i(x - 3, z - 3, def.footprint.x + 12, def.footprint.y + 14), sim.region.size):
+				trees += 25 if sim.region.has_tree(cell) else 0
+			if trees < least:
+				least = trees
+				best = Vector2i(x, z)
+	sim.buildings.place(id, best, 0)
+	var last: Building = sim.buildings.buildings[sim.buildings.next_id() - 1]
+	sim.scheduler.cancel(last.finish_event)
+	sim.buildings._on_finished({"data": {"id": last.id}})
+	return last.id
+
+
+## Settlers from close: a woodcutter at a tree, sawyers, a family at the table and in bed, winter scarves.
+func _settlers(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 400)
+	var built: Array[int] = []
+	for id: StringName in [&"woodcutter", &"sawmill", &"house_small", &"house_small", &"house_small"]:
+		built.append(_place_apart(sim, id))
+	sim.stockpile.add(&"wood", 60)
+	_hour(sim, 6)
+	_hour(sim, 10)
+	for part: String in ["chop", "saw", "table", "bed", "winter"]:
+		if part == "table" or part == "bed":
+			_hour(sim, 20 if part == "table" else 23)
+		if part == "winter":
+			while sim.calendar.season(sim.tick) != 3:
+				sim.step()
+			_hour(sim, 11)
+		var at := -1
+		var room := built[1] if part == "saw" else built[2]
+		var yaw := 60.0
+		for k: int in 1200:
+			var ready := 0
+			for c: Citizen in sim.population.citizens.values():
+				var here := false
+				match part:
+					"chop":
+						here = c.walk == null and c.act == Citizen.Act.CHOP
+						yaw = 60.0
+					"saw":
+						here = c.workplace_id == room and c.walk == null and c.act == Citizen.Act.WORK
+					"table", "bed":
+						here = c.building_id != 0 and not c.outside() and c.building_id in built
+						room = c.building_id if here else room
+					"winter":
+						here = c.outside()
+				if here:
+					ready += 1
+					at = c.cell
+			if ready >= (3 if part == "saw" else 2 if part == "table" else 1):
+				break
+			sim.step()
+			if part == "table":
+				while sim.calendar.minute_of_day(sim.tick) != 20 * 60 + 50:
+					sim.step()
+		if part in ["saw", "table", "bed"]:
+			var c := ProductionSystem.centre(sim.buildings.buildings[room])
+			at = sim.region.index(int(c.x), int(c.y))
+			game.build_tool.selected.emit(room)
+		for turn: int in 3:
+			_look(game, at, yaw + turn * 100.0, 13.0 if part in ["table", "bed", "saw"] else 9.0)
+			await _frames(24)
+			_save(out, "settlers_%s_%d" % [part, turn])
 		game.build_tool.selected.emit(0)
 
 

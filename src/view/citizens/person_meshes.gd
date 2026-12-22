@@ -1,0 +1,727 @@
+class_name PersonMeshes
+extends RefCounted
+## The figures of people after assets/concepts/people: a body with a face in the clothes of a trade, hair and beards that
+## can be combined with any of them, and tools for the hand. About 1.7 m tall, looking towards +z.
+## Everything is made of boxes measured in cubes of 5 cm. The vertices tell citizen.gdshader what they are:
+## UV.x = where the colour comes from (Tint), UV.y = the bone that moves them (Bone), COLOR = the colour or its shade.
+## The simple form (detail = false) is one mesh with its hair, for people far from the camera.
+
+enum Tint { FIXED, SHIRT, LOWER, SKIN, HAIR, EYE_WHITE, EYE }
+enum Bone { TORSO, HEAD, UPPER_ARM_L, UPPER_ARM_R, FOREARM_L, FOREARM_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SKIRT, TOOL, SAW }
+
+const CUBE := 0.05
+## Clothes by the building somebody works in; without work PLAIN.
+const PLAIN := &"plain"
+## Without a vest and an apron, so that not everybody looks the same.
+const PLAIN_LIGHT := &"plain_light"
+const CHILD := &"child"
+const ELDER := &"elder"
+const SAILOR := &"sailor"
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed"]
+## All clothes; the number of an entry is used as a key by CitizensView.
+const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed"]
+const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"pickaxe", &"stick", &"net", &"frame", &"scarf", &"scarf_green"]
+## Hairstyles; the last of each fit under a hat.
+const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
+const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
+const HAIR_GIRL := &"tails"
+const BEARDS: Array[StringName] = [&"", &"beard", &"moustache"]
+
+const LEATHER := Color("#6b4527")
+const LEATHER_DARK := Color("#4a3020")
+const LEATHER_LIGHT := Color("#8a5c36")
+const LINEN := Color("#e6dcc3")
+const WHITE := Color("#f4f0e6")
+const IRON := Color("#8f9498")
+const IRON_LIGHT := Color("#c3c8ca")
+const HANDLE := Color("#9a6b3e")
+const GOLD := Color("#d2a03a")
+const STRAW := Color("#dcb556")
+const STRAW_DARK := Color("#b98d3a")
+const RED := Color("#b5412f")
+const NAVY := Color("#2f3f63")
+const ONE := Color.WHITE
+
+static var _kept: Dictionary[StringName, ArrayMesh] = {}
+
+var _vertices := PackedVector3Array()
+var _normals := PackedVector3Array()
+var _colors := PackedColorArray()
+var _uv := PackedVector2Array()
+var _indices := PackedInt32Array()
+var _detail := true
+
+
+## Colours and pieces of one set of clothes.
+class Clothes:
+	extends RefCounted
+	var shirt := Tint.SHIRT
+	var shirt_color := ONE
+	var lower := Tint.LOWER
+	var lower_color := ONE
+	var vest := Color.TRANSPARENT
+	var apron := Color.TRANSPARENT
+	var bib := false
+	var coat := Color.TRANSPARENT
+	var gloves := Color.TRANSPARENT
+	var boots := LEATHER
+	var bare_arms := false
+	var hat := &""
+	var spots := Color.TRANSPARENT
+
+
+## What somebody wears: hats leave no room for full hair.
+static func has_hat(outfit: StringName) -> bool:
+	return clothes(outfit, false).hat not in [&"", &"band"]
+
+
+static func body(outfit: StringName, female: bool) -> ArrayMesh:
+	return _keep(StringName("body %s %s" % [outfit, female]), func(p: PersonMeshes) -> void: p._body(outfit, female))
+
+
+static func hair(style: StringName) -> ArrayMesh:
+	return _keep(StringName("hair " + style), func(p: PersonMeshes) -> void: p._hair(style))
+
+
+static func beard(style: StringName) -> ArrayMesh:
+	return _keep(StringName("beard " + style), func(p: PersonMeshes) -> void: p._beard(style))
+
+
+static func tool(what: StringName) -> ArrayMesh:
+	return _keep(StringName("tool " + what), func(p: PersonMeshes) -> void: p._tool(what))
+
+
+## Body and hair in one: simple, for the distance, or with everything (the crew of a ship).
+static func whole(outfit: StringName, female: bool, detail := false) -> ArrayMesh:
+	return _keep(StringName("whole %s %s %s" % [outfit, female, detail]), func(p: PersonMeshes) -> void:
+		p._detail = detail
+		p._body(outfit, female)
+		var under := has_hat(outfit)
+		if female:
+			p._hair(&"under_bun" if under else HAIR_GIRL if outfit == CHILD else &"bun")
+		else:
+			p._hair(&"under" if under else &"short"))
+
+
+static func _keep(key: StringName, make: Callable) -> ArrayMesh:
+	if not _kept.has(key):
+		var p := PersonMeshes.new()
+		make.call(p)
+		_kept[key] = p._build()
+	return _kept[key]
+
+
+static func clothes(outfit: StringName, female: bool) -> Clothes:
+	var c := Clothes.new()
+	match outfit:
+		PLAIN:
+			c.vest = Color("#7d3428") if female else Color("#5d4430")
+			c.shirt = Tint.FIXED if female else Tint.SHIRT
+			c.shirt_color = LINEN if female else ONE
+			if female:
+				c.vest = ONE  # the bodice takes the colour of the shirt
+				c.apron = LINEN
+		PLAIN_LIGHT:
+			c.boots = LEATHER_LIGHT
+		CHILD:
+			c.boots = LEATHER_LIGHT
+			if female:
+				c.apron = LINEN
+		ELDER:
+			c.coat = Color("#66564a") if not female else Color.TRANSPARENT
+			c.apron = Color("#5c5a5c") if female else Color.TRANSPARENT
+			c.shirt_color = Color(0.8, 0.8, 0.8)
+		SAILOR:
+			c.shirt = Tint.FIXED
+			c.shirt_color = WHITE
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#d9cba8")
+			c.coat = NAVY
+			c.hat = &"sailor"
+		&"woodcutter":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#a8402f")
+			c.spots = Color("#6e2a24")
+			c.vest = Color("#5d4430")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4b4038") if female else Color("#3d4a5c")
+			c.apron = Color("#9b7f5d") if female else Color.TRANSPARENT
+			c.hat = &"knitted"
+		&"sawmill":
+			c.shirt = Tint.FIXED
+			c.shirt_color = LINEN
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#5d4430")
+			c.apron = Color("#80502f")
+			c.bib = true
+			c.hat = &"band"
+		&"quarry":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#9c9b98")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#45484d")
+			c.apron = Color("#66503f")
+			c.bib = true
+			c.gloves = Color("#5b4030")
+			c.hat = &"kerchief"
+		&"field":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#d9a93f")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#6d7038") if female else Color("#69492f")
+			c.apron = WHITE if female else Color.TRANSPARENT
+			c.hat = &"white_scarf" if female else &"straw"
+		&"fisher_hut":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#456c9c")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4a4d52") if female else Color("#6b5a48")
+			c.boots = Color("#4b4744")
+			c.hat = &"souwester"
+		&"mill":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#ece2cb")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#a9ab90") if female else Color("#80674f")
+			c.apron = Color("#f1ebdc")
+			c.boots = Color("#8d7560")
+			c.hat = &"flat"
+		&"bakery":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#ead9b6")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4a4540")
+			c.apron = Color("#fbfaf6")
+			c.bib = true
+			c.hat = &"baker"
+		&"storehouse":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#80562f")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4b4440")
+			c.bare_arms = not female
+		&"cart_shed":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#a5803c")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4b4846")
+			c.coat = Color("#3f6141")
+			c.gloves = Color("#5b4030")
+			c.hat = &"felt"
+	return c
+
+
+# --- pieces ------------------------------------------------------------------------------------------------
+
+## A box from (x0, y0, z0) to (x1, y1, z1) in cubes. fine: only close to the camera.
+func _b(bone: Bone, tint: Tint, c: Color, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, fine := true) -> void:
+	if fine and not _detail:
+		return
+	var lo := Vector3(x0, y0, z0) * CUBE
+	var hi := Vector3(x1, y1, z1) * CUBE
+	for axis: int in 3:
+		var u := Vector3.ZERO
+		var v := Vector3.ZERO
+		u[(axis + 1) % 3] = hi[(axis + 1) % 3] - lo[(axis + 1) % 3]
+		v[(axis + 2) % 3] = hi[(axis + 2) % 3] - lo[(axis + 2) % 3]
+		for way: int in 2:
+			var from := lo
+			var n := Vector3.ZERO
+			n[axis] = 1.0 if way else -1.0
+			if way:
+				from[axis] = hi[axis]
+			var start := _vertices.size()
+			_vertices.append_array([from, from + u, from + u + v, from + v])
+			for i: int in 4:
+				_normals.append(n)
+				_colors.append(c)
+				_uv.append(Vector2(tint, bone))
+			if way:
+				_indices.append_array([start, start + 2, start + 1, start, start + 3, start + 2])
+			else:
+				_indices.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
+
+
+func _build() -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _vertices
+	arrays[Mesh.ARRAY_NORMAL] = _normals
+	arrays[Mesh.ARRAY_COLOR] = _colors
+	arrays[Mesh.ARRAY_TEX_UV] = _uv
+	arrays[Mesh.ARRAY_INDEX] = _indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _dark(c: Color, k := 0.82) -> Color:
+	return Color(c.r * k, c.g * k, c.b * k)
+
+
+func _body(outfit: StringName, female: bool) -> void:
+	var c := clothes(outfit, female)
+	_legs(c, outfit, female)
+	_torso(c, outfit, female)
+	for side: int in 2:
+		_arm(c, side, outfit)
+	_face(female, outfit)
+	if c.hat != &"":
+		_hat(c.hat)
+
+
+func _legs(c: Clothes, outfit: StringName, female: bool) -> void:
+	for side: int in 2:
+		var x := -4.6 if side == 0 else 0.6
+		var shin: Bone = [Bone.SHIN_L, Bone.SHIN_R][side]
+		var thigh: Bone = [Bone.THIGH_L, Bone.THIGH_R][side]
+		var tint := Tint.SKIN if female else c.lower
+		var color := ONE if female else c.lower_color
+		if female:
+			_b(shin, tint, color, x + 0.6, 2.0, -1.4, x + 3.4, 7.5, 1.4)
+			_b(shin, Tint.FIXED, c.boots, x + 0.2, 0.6, -1.9, x + 3.8, 2.8, 2.0, false)
+			_b(shin, Tint.FIXED, _dark(c.boots), x + 0.2, 0.0, -1.9, x + 3.8, 0.6, 3.6)
+			_b(shin, Tint.FIXED, c.boots, x + 0.4, 0.6, 2.0, x + 3.6, 1.7, 3.4)
+			continue
+		_b(thigh, tint, color, x, 6.6, -2.1, x + 4.0, 13.2, 2.1, false)
+		if outfit == CHILD:
+			_b(shin, Tint.SKIN, ONE, x + 0.4, 2.0, -1.7, x + 3.6, 7.0, 1.7, false)
+			_b(shin, tint, color, x - 0.1, 5.6, -2.15, x + 4.1, 7.6, 2.15)
+		else:
+			_b(shin, tint, color, x + 0.05, 5.0, -2.05, x + 3.95, 7.6, 2.05, false)
+			_b(shin, Tint.FIXED, _light(c.boots), x - 0.2, 4.4, -2.35, x + 4.2, 5.6, 2.35)
+			_b(shin, Tint.FIXED, c.boots, x + 0.1, 1.0, -2.0, x + 3.9, 4.6, 2.0, false)
+		_b(shin, Tint.FIXED, _dark(c.boots, 0.7), x, 0.0, -2.1, x + 4.0, 0.6, 4.1)
+		_b(shin, Tint.FIXED, c.boots, x + 0.1, 0.6, -2.0, x + 3.9, 2.0, 2.9)
+		_b(shin, Tint.FIXED, c.boots, x + 0.4, 0.6, 2.9, x + 3.6, 1.4, 3.9)
+	if female:
+		# a skirt in rings that get wider, open below
+		var top := 14.6
+		if not _detail:
+			_b(Bone.SKIRT, c.lower, c.lower_color, -5.0, 8.6, -3.7, 5.0, 14.6, 3.7, false)
+			_b(Bone.SKIRT, c.lower, _dark(c.lower_color, 0.95), -6.6, 3.2, -4.9, 6.6, 8.8, 4.9, false)
+		for i: int in 4 if _detail else 0:
+			var half := 4.6 + i * 0.7
+			var low := 3.2 + (3 - i) * 2.9
+			_b(Bone.SKIRT, c.lower, c.lower_color if i % 2 == 0 else _dark(c.lower_color, 0.95), -half, low, -half * 0.74, half, top, half * 0.74)
+			top = low + 0.2
+		# folds
+		for i: int in 5:
+			var fx := -5.6 + i * 2.6
+			_b(Bone.SKIRT, c.lower, _dark(c.lower_color, 0.8), fx, 3.3, -5.12, fx + 0.6, 8.6, -5.0)
+			if c.apron.a == 0.0:
+				_b(Bone.SKIRT, c.lower, _dark(c.lower_color, 0.8), fx, 3.3, 5.0, fx + 0.6, 8.6, 5.12)
+		_b(Bone.SKIRT, c.lower, _dark(c.lower_color, 0.85), -6.75, 3.1, -5.05, 6.75, 3.8, 5.05)
+	elif c.apron.a > 0.0:
+		# hangs over the thighs
+		_b(Bone.SKIRT, Tint.FIXED, c.apron, -4.4, 6.8, 2.5, 4.4, 13.6, 3.2, false)
+		_b(Bone.SKIRT, Tint.FIXED, _dark(c.apron, 0.88), -4.4, 6.8, 3.2, 4.4, 7.4, 3.3)
+	if female and c.apron.a > 0.0:
+		_b(Bone.SKIRT, Tint.FIXED, c.apron, -3.4, 9.0, 3.6, 3.4, 14.8, 4.1, false)
+		_b(Bone.SKIRT, Tint.FIXED, c.apron, -3.9, 5.2, 4.5, 3.9, 9.0, 5.3, false)
+		_b(Bone.SKIRT, Tint.FIXED, _dark(c.apron, 0.88), -3.9, 5.2, 5.3, 3.9, 5.8, 5.4)
+		_b(Bone.SKIRT, Tint.FIXED, _dark(c.apron, 0.9), -1.4, 6.0, 5.3, -0.9, 9.0, 5.38)
+		_b(Bone.SKIRT, Tint.FIXED, _dark(c.apron, 0.9), 1.6, 6.8, 5.3, 2.0, 9.0, 5.38)
+
+
+static func _light(c: Color, k := 1.22) -> Color:
+	return Color(minf(c.r * k, 1.0), minf(c.g * k, 1.0), minf(c.b * k, 1.0))
+
+
+func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
+	var t := Bone.TORSO
+	var wide := 4.5 if female else 5.0
+	var low := 13.6 if female else 12.6
+	# the shirt; shoulders a little rounded
+	_b(t, c.shirt, c.shirt_color, -wide, low, -2.7, wide, 22.6, 2.7, false)
+	_b(t, c.shirt, c.shirt_color, -wide + 0.7, 22.6, -2.3, wide - 0.7, 23.4, 2.3)
+	_b(t, c.shirt, _dark(c.shirt_color, 0.92), -2.2, 23.0, -2.2, 2.2, 23.9, 2.2)
+	# open at the neck
+	if outfit != &"fisher_hut":
+		_b(t, Tint.SKIN, ONE, -1.4, 22.4, 2.0, 1.4, 23.45, 2.75)
+		_b(t, Tint.SKIN, ONE, -0.8, 21.4, 2.0, 0.8, 22.4, 2.76)
+	else:
+		# a thick sweater with ribs and a high collar
+		_b(t, c.shirt, _light(c.shirt_color, 1.12), -2.6, 22.9, -2.6, 2.6, 24.4, 2.6)
+		for i: int in 4:
+			_b(t, c.shirt, _dark(c.shirt_color, 0.86), -wide - 0.05, 14.6 + i * 2.0, -2.78, wide + 0.05, 15.0 + i * 2.0, 2.78)
+		_b(t, c.shirt, _light(c.shirt_color, 1.12), -wide - 0.2, low, -2.9, wide + 0.2, 13.8, 2.9)
+	if c.spots.a > 0.0:
+		for i: int in 3:
+			_b(t, Tint.FIXED, c.spots, -1.9 + i * 1.5, 14.0, 2.7, -1.5 + i * 1.5, 22.0, 2.74)
+		for i: int in 4:
+			_b(t, Tint.FIXED, c.spots, -1.9, 15.0 + i * 2.0, 2.7, 1.9, 15.4 + i * 2.0, 2.75)
+	if female:
+		_b(t, c.shirt if c.vest.a == 0.0 else Tint.SHIRT if outfit == PLAIN else Tint.FIXED, c.shirt_color if c.vest.a == 0.0 else c.vest,
+			-3.9, 18.4, 2.6, 3.9, 21.2, 3.5)
+	if c.vest.a > 0.0:
+		var tint := Tint.SHIRT if female and outfit == PLAIN else Tint.FIXED
+		if female:
+			# a laced bodice
+			_b(t, tint, c.vest, -4.75, 14.4, -2.95, 4.75, 21.6, 2.95, false)
+			_b(t, tint, c.vest, -4.7, 21.6, -2.9, -2.6, 23.2, 2.9)
+			_b(t, tint, c.vest, 2.6, 21.6, -2.9, 4.7, 23.2, 2.9)
+			for i: int in 4:
+				_b(t, Tint.FIXED, GOLD, -0.7, 15.2 + i * 1.5, 2.95, 0.7, 15.6 + i * 1.5, 3.1 if i < 2 else 3.6)
+			_b(t, tint, _dark(c.vest, 0.6), -0.3, 14.6, 2.9, 0.3, 21.2, 3.02)
+		else:
+			_b(t, tint, c.vest, -5.25, 12.2, -2.95, 5.25, 23.0, 2.0, false)
+			for s: int in [-1, 1]:
+				_b(t, tint, c.vest, minf(s * 1.9, s * 5.25), 12.2, 1.9, maxf(s * 1.9, s * 5.25), 23.1, 2.98, false)
+				_b(t, tint, _dark(c.vest), minf(s * 1.9, s * 2.3), 12.2, 2.95, maxf(s * 1.9, s * 2.3), 22.4, 3.08)
+				_b(t, tint, _dark(c.vest), minf(s * 3.0, s * 4.6), 16.2, 2.95, maxf(s * 3.0, s * 4.6), 16.8, 3.08)
+	if c.bib:
+		_b(t, Tint.FIXED, c.apron, -3.2, 13.6, 2.6, 3.2, 20.8, 3.15, false)
+		_b(t, Tint.FIXED, _dark(c.apron, 0.88), -3.2, 20.2, 3.1, 3.2, 20.8, 3.25)
+		for s: int in [-1, 1]:
+			_b(t, Tint.FIXED, _dark(c.apron), minf(s * 2.4, s * 3.2), 20.6, 2.6, maxf(s * 2.4, s * 3.2), 23.5, 2.85)
+			_b(t, Tint.FIXED, _dark(c.apron), minf(s * 2.4, s * 3.2), 22.9, -2.4, maxf(s * 2.4, s * 3.2), 23.55, 2.8)
+			# tied behind
+			_b(t, Tint.FIXED, _dark(c.apron), s * 0.9 - 0.7, 13.6, -3.15, s * 0.9 + 0.7, 14.8, -2.7)
+			_b(t, Tint.FIXED, _dark(c.apron), s * 0.8 - 0.25, 11.6, -3.3, s * 0.8 + 0.25, 13.8, -3.0)
+		_b(t, Tint.FIXED, _dark(c.apron), -wide - 0.12, 13.9, -2.82, wide + 0.12, 14.6, 2.82)
+		_b(t, Tint.FIXED, _light(c.apron, 1.12), -1.4, 15.4, 3.1, 1.4, 17.2, 3.25)
+	elif c.apron.a > 0.0:
+		_b(t, Tint.FIXED, _dark(c.apron, 0.9), -wide - 0.3, 14.0, -3.0, wide + 0.3, 14.9, 3.05)
+		_b(t, Tint.FIXED, _dark(c.apron, 0.9), -1.3, 13.4, -3.4, 1.3, 15.2, -2.9)
+	elif outfit != &"fisher_hut":
+		_b(t, Tint.FIXED, LEATHER_DARK, -wide - 0.3, 13.8, -3.0, wide + 0.3, 14.8, 3.05, false)
+		_b(t, Tint.FIXED, GOLD, -0.9, 13.7, 3.0, 0.9, 14.9, 3.2)
+	if c.coat.a > 0.0:
+		_b(t, Tint.FIXED, c.coat, -5.3, 11.6, -3.05, 5.3, 23.1, 1.9, false)
+		var hem := 12.4 if outfit == SAILOR else 9.4
+		for s: int in [-1, 1]:
+			_b(t, Tint.FIXED, c.coat, minf(s * 2.2, s * 5.3), 11.6, 1.8, maxf(s * 2.2, s * 5.3), 23.15, 3.1, false)
+			_b(t, Tint.FIXED, _light(c.coat, 1.2), minf(s * 1.6, s * 2.9), 18.6, 2.9, maxf(s * 1.6, s * 2.9), 23.2, 3.3)
+			for i: int in 3:
+				_b(t, Tint.FIXED, GOLD, s * 3.4 - 0.25, 13.6 + i * 1.8, 3.05, s * 3.4 + 0.25, 14.1 + i * 1.8, 3.25)
+			if hem < 12.0:
+				_b(Bone.SKIRT, Tint.FIXED, c.coat, minf(s * 1.8, s * 5.35), 8.0, 2.2, maxf(s * 1.8, s * 5.35), 13.0, 3.15 if not female else 5.1)
+		if hem < 12.0:
+			_b(Bone.SKIRT, Tint.FIXED, _dark(c.coat, 0.94), -5.4, 7.6, -3.2 if not female else -5.0, 5.4, 13.4, -2.0, false)
+	match outfit:
+		&"field", PLAIN_LIGHT when not female or outfit == &"field":
+			# braces
+			for s: int in [-1, 1]:
+				_b(t, Tint.FIXED, LEATHER_DARK, s * 2.7 - 0.45, 14.4, 2.65, s * 2.7 + 0.45, 23.5, 2.85 if not female else 3.6)
+				_b(t, Tint.FIXED, LEATHER_DARK, s * 2.7 - 0.45, 23.0, -2.4, s * 2.7 + 0.45, 23.6, 2.8)
+				for i: int in 5:
+					var bx := s * (2.7 - i * 1.3)
+					_b(t, Tint.FIXED, LEATHER_DARK, bx - 0.7, 21.4 - i * 1.8, -2.85, bx + 0.7, 23.4 - i * 1.8, -2.65)
+		&"cart_shed":
+			_b(t, Tint.FIXED, RED, -2.7, 22.7, -2.7, 2.7, 24.0, 3.1, false)
+			_b(t, Tint.FIXED, _dark(RED), -1.0, 20.6, 2.9, 1.0, 22.9, 3.5)
+		&"storehouse":
+			# a strap across the chest
+			for i: int in 7:
+				_b(t, Tint.FIXED, LEATHER_DARK, -4.6 + i * 1.3, 21.2 - i, 2.65, -2.9 + i * 1.3, 22.6 - i, 2.9 if not female or i > 3 else 3.7)
+		SAILOR:
+			for i: int in 4:
+				_b(t, Tint.FIXED, Color("#5b83ad"), -2.3, 15.4 + i * 1.7, 2.7, 2.3, 16.1 + i * 1.7, 2.85)
+			_b(t, Tint.FIXED, RED, -2.8, 22.6, -2.8, 2.8, 23.8, 3.3)
+			_b(t, Tint.FIXED, _dark(RED), -0.8, 20.4, 3.0, 0.8, 22.8, 3.6)
+		ELDER:
+			if female:
+				# a shawl over the shoulders
+				_b(t, Tint.SHIRT, ONE, -5.6, 19.6, -3.3, 5.6, 23.3, 3.3, false)
+				_b(t, Tint.SHIRT, _dark(ONE, 0.85), -3.4, 17.4, 3.0, 3.4, 19.8, 3.5)
+				_b(t, Tint.SHIRT, _dark(ONE, 0.85), -4.0, 16.6, -3.4, 4.0, 19.8, -2.8)
+		&"mill":
+			# flour everywhere
+			for i: int in 9:
+				_b(t, Tint.FIXED, WHITE, -4.4 + (i * 7) % 9, 15.0 + (i * 5) % 8, 2.68, -3.7 + (i * 7) % 9, 15.6 + (i * 5) % 8, 2.78)
+
+
+func _arm(c: Clothes, side: int, outfit: StringName) -> void:
+	var upper: Bone = [Bone.UPPER_ARM_L, Bone.UPPER_ARM_R][side]
+	var fore: Bone = [Bone.FOREARM_L, Bone.FOREARM_R][side]
+	var x := -8.1 if side == 0 else 5.1
+	var sleeve := c.coat if c.coat.a > 0.0 else c.shirt_color
+	var tint := Tint.FIXED if c.coat.a > 0.0 else c.shirt
+	if c.bare_arms:
+		tint = Tint.SKIN
+		sleeve = ONE
+	_b(upper, tint, sleeve, x, 16.6, -1.7, x + 3.0, 22.8, 1.7, false)
+	_b(upper, tint, sleeve, x + (0.6 if side == 0 else 0.0), 22.8, -1.4, x + (3.0 if side == 0 else 2.4), 23.3, 1.4)
+	if c.spots.a > 0.0:
+		for i: int in 3:
+			_b(upper, Tint.FIXED, c.spots, x - 0.04, 18.0 + i * 1.7, -1.74, x + 3.04, 18.4 + i * 1.7, 1.74)
+	var long := c.coat.a > 0.0 or outfit == &"fisher_hut" or outfit == ELDER
+	if long:
+		_b(fore, tint, sleeve, x + 0.05, 12.6, -1.65, x + 2.95, 17.2, 1.65, false)
+		_b(fore, tint, _light(sleeve, 1.15), x - 0.15, 12.6, -1.85, x + 3.15, 13.8, 1.85)
+	else:
+		# rolled up to the elbow
+		if not c.bare_arms:
+			_b(upper, tint, _light(sleeve, 1.08) if tint == Tint.FIXED else _dark(ONE, 0.88), x - 0.25, 16.3, -1.95, x + 3.25, 17.6, 1.95)
+		_b(fore, Tint.SKIN, ONE, x + 0.2, 12.6, -1.4, x + 2.8, 17.0, 1.4, false)
+	var hand := Tint.SKIN if c.gloves.a == 0.0 else Tint.FIXED
+	var skin := ONE if c.gloves.a == 0.0 else c.gloves
+	_b(fore, hand, skin, x + 0.1, 10.6, -1.5, x + 2.9, 12.9, 1.5, false)
+	_b(fore, hand, _dark(skin, 0.93), x + (2.6 if side == 0 else -0.4), 11.2, 0.3, x + (3.4 if side == 0 else 0.4), 12.6, 1.5)
+	if c.gloves.a > 0.0:
+		_b(fore, hand, _light(skin), x - 0.15, 12.7, -1.75, x + 3.15, 14.2, 1.75)
+	if c.bare_arms:
+		_b(fore, Tint.FIXED, LEATHER_DARK, x, 12.8, -1.6, x + 3.0, 14.4, 1.6)
+
+
+func _face(female: bool, outfit: StringName) -> void:
+	var h := Bone.HEAD
+	_b(h, Tint.SKIN, _dark(ONE, 0.9), -1.7, 22.5, -1.7, 1.7, 25.7, 1.6, false)
+	_b(h, Tint.SKIN, ONE, -4.0, 25.6, -3.8, 4.0, 33.4, 3.8, false)
+	_b(h, Tint.SKIN, ONE, -3.2, 24.8, -3.0, 3.2, 25.6, 3.5)
+	for s: int in [-1, 1]:
+		_b(h, Tint.SKIN, _dark(ONE, 0.94), minf(s * 4.0, s * 4.6), 28.0, -0.9, maxf(s * 4.0, s * 4.6), 30.0, 0.7)
+		# eye: white outside, dark towards the nose
+		_b(h, Tint.EYE_WHITE, ONE, minf(s * 2.0, s * 2.7), 28.6, 3.7, maxf(s * 2.0, s * 2.7), 30.0, 3.86)
+		_b(h, Tint.EYE, ONE, minf(s * 1.1, s * 2.0), 28.6, 3.7, maxf(s * 1.1, s * 2.0), 30.0, 3.88, false)
+		_b(h, Tint.HAIR, _dark(ONE, 0.75 if not female else 1.0), minf(s * 0.9, s * 2.9), 30.6 if not female else 30.8, 3.7, maxf(s * 0.9, s * 2.9), 31.2, 4.0)
+		if female or outfit in [CHILD, &"bakery"]:
+			_b(h, Tint.SKIN, Color(1.12, 0.84, 0.8), minf(s * 2.2, s * 3.5), 27.1, 3.7, maxf(s * 2.2, s * 3.5), 28.1, 3.84)
+	_b(h, Tint.SKIN, Color(1.05, 0.9, 0.86), -0.65, 27.4, 3.7, 0.65, 29.0, 4.6)
+	_b(h, Tint.SKIN, Color(1.0, 0.62, 0.58) if female else Color(0.92, 0.66, 0.6), -1.1, 26.0, 3.7, 1.1, 26.5, 3.86)
+	for s: int in [-1, 1]:  # the corners go up: a friendly face
+		_b(h, Tint.SKIN, Color(1.0, 0.62, 0.58) if female else Color(0.92, 0.66, 0.6), minf(s * 1.1, s * 1.6), 26.3, 3.7, maxf(s * 1.1, s * 1.6), 26.8, 3.86)
+
+
+# --- hair --------------------------------------------------------------------------------------------------
+
+func _hair(style: StringName) -> void:
+	var h := Bone.HEAD
+	var t := Tint.HAIR
+	var shade := _dark(ONE, 0.9)
+	if style == &"bald":
+		for s: int in [-1, 1]:
+			_b(h, t, ONE, minf(s * 3.8, s * 4.5), 28.6, -4.0, maxf(s * 3.8, s * 4.5), 31.4, 0.4)
+		_b(h, t, shade, -4.2, 27.4, -4.4, 4.2, 31.4, -3.6)
+		return
+	if style in [&"under", &"under_bun"]:
+		_b(h, t, ONE, -4.3, 27.4 if style == &"under" else 26.4, -4.3, 4.3, 32.0, -2.4, false)
+		for s: int in [-1, 1]:
+			_b(h, t, shade, minf(s * 3.8, s * 4.75), 28.4 if style == &"under" else 26.2, -3.0, maxf(s * 3.8, s * 4.75), 32.0, 2.4 if style == &"under_bun" else 1.4)
+		if style == &"under_bun":
+			_b(h, t, ONE, -4.2, 30.6, 3.4, 4.2, 32.0, 4.1)
+			_b(h, t, shade, -1.7, 26.2, -6.2, 1.7, 29.2, -4.2)
+		return
+	# a cap of hair, in steps towards the top
+	_b(h, t, ONE, -4.5, 30.6, -4.5, 4.5, 33.6, 3.9, false)
+	_b(h, t, ONE, -4.0, 33.6, -4.0, 4.0, 34.5, 3.6)
+	_b(h, t, ONE, -3.0, 34.5, -3.0, 3.0, 35.0, 2.6)
+	_b(h, t, shade, -4.4, 27.2, -4.6, 4.4, 31.0, -3.0, false)
+	for s: int in [-1, 1]:
+		_b(h, t, shade, minf(s * 3.9, s * 4.55), 28.8 if style != &"long" else 24.4, -3.4, maxf(s * 3.9, s * 4.55), 31.0, -0.6)
+	match style:
+		&"short":
+			_b(h, t, ONE, -4.2, 31.8, 3.6, 0.6, 33.8, 4.5)
+			_b(h, t, ONE, 0.6, 32.4, 3.6, 4.2, 34.0, 4.4)
+			_b(h, t, shade, -4.55, 29.6, -0.6, -3.9, 31.4, 1.6)
+			_b(h, t, shade, 3.9, 29.6, -0.6, 4.55, 31.4, 1.6)
+		&"parted":
+			_b(h, t, ONE, -4.4, 31.4, 3.4, -1.0, 34.2, 4.6)
+			_b(h, t, shade, -4.9, 30.6, -3.0, -4.3, 33.4, 3.4)
+			_b(h, t, ONE, 0.0, 34.0, -2.6, 3.8, 35.2, 3.8)
+			_b(h, t, shade, -4.0, 26.4, -4.8, 4.0, 28.0, -3.2)
+		&"curly", &"curls":
+			for i: int in 15:
+				var x := -4.4 + (i % 5) * 1.9
+				@warning_ignore("integer_division")
+				var row := i / 5
+				_b(h, t, ONE if (i + row) % 2 else shade, x - 0.6, 33.2 + 0.7 * ((i * 3) % 2), -4.4 + row * 3.0, x + 1.6, 35.3 + 0.5 * ((i + row) % 2), -1.6 + row * 3.0)
+			for i: int in 5:
+				_b(h, t, ONE if i % 2 else shade, -4.8 + i * 1.95, 31.4 + 0.5 * (i % 2), 3.4, -3.0 + i * 1.95, 33.8, 4.7)
+				_b(h, t, shade if i % 2 else ONE, -4.8 + i * 1.95, 27.0 + 0.6 * (i % 2), -5.4, -3.0 + i * 1.95, 32.6, -4.2)
+			for s: int in [-1, 1]:
+				for i: int in 3:
+					_b(h, t, shade if i % 2 else ONE, minf(s * 4.2, s * 5.2), 29.0 + 0.5 * (i % 2), -4.0 + i * 2.2, maxf(s * 4.2, s * 5.2), 33.0, -2.0 + i * 2.2)
+			if style == &"curls":
+				_b(h, Tint.SHIRT, ONE, -4.7, 32.4, -1.0, 4.7, 34.9, 0.8)
+				_b(h, Tint.SHIRT, ONE, -5.35, 29.4, -1.0, 5.35, 32.6, 0.8)
+				_b(h, t, shade, -3.6, 24.8, -5.6, 3.6, 28.0, -3.4)
+		_:
+			# women and girls: parted in the middle, falling to the sides
+			for s: int in [-1, 1]:
+				_b(h, t, ONE, minf(s * 0.3, s * 4.4), 32.2, 3.4, maxf(s * 0.3, s * 4.4), 33.9, 4.3)
+				_b(h, t, ONE, minf(s * 2.4, s * 4.4), 31.0, 3.4, maxf(s * 2.4, s * 4.4), 32.2, 4.2)
+				_b(h, t, shade, minf(s * 3.9, s * 4.6), 27.0, -1.0, maxf(s * 3.9, s * 4.6), 32.0, 2.6)
+	match style:
+		&"bun":
+			_b(h, t, ONE, -1.9, 27.4, -7.0, 1.9, 31.2, -4.5, false)
+			_b(h, t, shade, -1.4, 26.9, -6.5, 1.4, 31.7, -4.6)
+		&"braid":
+			_b(h, t, shade, -4.2, 25.6, -4.9, 4.2, 28.0, -3.0)
+			for i: int in 5:
+				var half := 1.15 if i % 2 else 0.85
+				_b(h, t, ONE if i % 2 else shade, 3.6 - half, 24.6 - i * 1.7, -1.4 + i * 0.9, 3.6 + half, 26.4 - i * 1.7, 0.6 + i * 0.9 if i < 3 else 2.4 + i * 0.4)
+			_b(h, Tint.FIXED, RED, 2.7, 17.0, 2.0, 4.5, 17.7, 4.1)
+		&"long":
+			_b(h, t, ONE, -4.4, 20.6, -5.0, 4.4, 28.4, -3.2, false)
+			_b(h, t, shade, -3.6, 19.4, -5.1, 3.6, 21.0, -3.4)
+			for i: int in 3:
+				_b(h, t, shade, -3.4 + i * 2.8, 20.0, -5.12, -2.7 + i * 2.8, 29.0, -4.9)
+		&"tails":
+			for s: int in [-1, 1]:
+				_b(h, Tint.FIXED, RED, minf(s * 4.4, s * 5.4), 28.2, -2.4, maxf(s * 4.4, s * 5.4), 29.2, -1.0)
+				_b(h, t, ONE, minf(s * 4.6, s * 6.4), 25.0, -2.8, maxf(s * 4.6, s * 6.4), 28.4, -0.6, false)
+				_b(h, t, shade, minf(s * 4.9, s * 6.1), 24.0, -2.4, maxf(s * 4.9, s * 6.1), 25.0, -1.0)
+
+
+func _beard(style: StringName) -> void:
+	var h := Bone.HEAD
+	var t := Tint.HAIR
+	var shade := _dark(ONE, 0.88)
+	_b(h, t, ONE, -1.8, 26.75, 3.6, 1.8, 27.4, 4.35)
+	if style == &"moustache":
+		for s: int in [-1, 1]:
+			_b(h, t, ONE, minf(s * 1.2, s * 2.6), 26.3, 3.6, maxf(s * 1.2, s * 2.6), 27.1, 4.25)
+		return
+	for s: int in [-1, 1]:
+		_b(h, t, shade, minf(s * 3.4, s * 4.3), 25.0, -0.6, maxf(s * 3.4, s * 4.3), 29.4, 3.6)
+		_b(h, t, ONE, minf(s * 1.5, s * 4.2), 24.6, 3.0, maxf(s * 1.5, s * 4.2), 27.2, 4.3)
+	_b(h, t, ONE, -3.8, 23.9, 1.6, 3.8, 25.8, 4.35)
+	_b(h, t, shade, -2.6, 22.9, 2.2, 2.6, 24.2, 4.2)
+
+
+# --- hats --------------------------------------------------------------------------------------------------
+
+## A round hat's piece: a box and a smaller one across it, so that its corners are cut.
+func _round(tint: Tint, c: Color, half: float, y0: float, y1: float, cut := 1.0, z := 0.0, fine := true) -> void:
+	_b(Bone.HEAD, tint, c, -half, y0, -half + cut + z, half, y1, half - cut + z, fine)
+	_b(Bone.HEAD, tint, c, -half + cut, y0, -half + z, half - cut, y1, half + z)
+
+
+func _hat(hat: StringName) -> void:
+	var h := Bone.HEAD
+	var f := Tint.FIXED
+	match hat:
+		&"knitted":
+			var red := Color("#b34a30")
+			_round(f, _light(red, 1.12), 5.0, 31.2, 33.0, 0.8, -0.1, false)
+			_round(f, red, 4.7, 33.0, 35.0, 0.9, -0.1, false)
+			_round(f, red, 3.7, 35.0, 36.2, 1.0, -0.2)
+			for i: int in 5:
+				_b(h, f, _dark(red), -4.0 + i * 1.9, 31.3, 4.85, -3.5 + i * 1.9, 34.8, 5.0)
+				_b(h, f, _dark(red), -4.0 + i * 1.9, 31.3, -5.2, -3.5 + i * 1.9, 34.8, -5.0)
+			_b(h, f, _light(red, 1.2), -1.2, 36.0, -1.4, 1.2, 38.0, 1.0)
+		&"band":
+			_b(h, f, LINEN, -4.75, 31.0, -4.8, 4.75, 32.3, 4.75)
+			_b(h, f, LINEN, -1.0, 30.6, -5.6, 1.0, 32.4, -4.8)
+			_b(h, f, _dark(LINEN, 0.92), 0.4, 28.2, -5.5, 1.5, 30.8, -5.0)
+			_b(h, f, _dark(LINEN, 0.92), -1.5, 28.8, -5.5, -0.4, 30.8, -5.0)
+		&"kerchief", &"white_scarf":
+			var c := Color("#8d8a86") if hat == &"kerchief" else WHITE
+			_round(f, c, 4.9, 31.0, 34.0, 0.7, -0.2, false)
+			_round(f, _light(c, 1.06), 4.2, 34.0, 35.2, 0.9, -0.2)
+			_b(h, f, _dark(c, 0.9), -4.9, 31.0, 4.4, 4.9, 31.8, 4.95)
+			if hat == &"white_scarf":
+				_b(h, f, c, -4.8, 26.4, -5.1, 4.8, 31.4, -2.6, false)
+				for s: int in [-1, 1]:
+					_b(h, f, _dark(c, 0.95), minf(s * 4.2, s * 4.95), 27.0, -3.0, maxf(s * 4.2, s * 4.95), 31.4, 1.4)
+				_b(h, f, _dark(c, 0.9), -2.0, 24.6, -5.4, 2.0, 26.8, -3.8)
+			else:
+				_b(h, f, _dark(c, 0.85), -1.1, 29.8, -5.9, 1.1, 31.6, -4.8)
+				for s: int in [-1, 1]:
+					_b(h, f, c, s * 1.2 - 0.7, 27.2, -5.8, s * 1.2 + 0.7, 30.2, -5.2)
+		&"straw":
+			_round(f, STRAW, 8.0, 31.6, 32.3, 2.2, 0.0, false)
+			_round(f, STRAW_DARK, 7.0, 31.3, 31.6, 1.8)
+			_round(f, LEATHER, 4.95, 32.3, 33.3, 0.8)
+			_round(f, STRAW, 4.75, 32.3, 35.2, 0.9, 0.0, false)
+			_round(f, _light(STRAW, 1.08), 3.8, 35.2, 35.9, 1.1)
+			for i: int in 6:
+				_b(h, f, STRAW_DARK, -6.6 + i * 2.5, 32.3, 5.2, -6.0 + i * 2.5, 32.42, 7.0)
+				_b(h, f, STRAW_DARK, -6.6 + i * 2.5, 32.3, -7.0, -6.0 + i * 2.5, 32.42, -5.2)
+		&"souwester":
+			var c := Color("#e0b43c")
+			_round(f, c, 6.6, 31.2, 32.0, 1.8, -0.5, false)
+			_round(f, _dark(c, 0.88), 6.9, 30.5, 31.3, 1.9, -0.8)
+			_round(f, _light(c, 1.06), 4.95, 32.0, 34.2, 0.8, 0.0, false)
+			_round(f, c, 4.2, 34.2, 35.5, 1.0)
+			_b(h, f, _dark(c, 0.85), -0.3, 32.0, -5.05, 0.3, 35.6, 5.05)
+		&"flat":
+			var c := Color("#e2d6ba")
+			_round(f, _dark(c, 0.88), 4.8, 31.4, 32.6, 0.7, 0.0)
+			_round(f, c, 5.6, 32.6, 34.4, 1.3, 0.2, false)
+			_round(f, _light(c, 1.05), 4.5, 34.4, 35.2, 1.4, 0.0)
+			_b(h, f, _dark(c, 0.8), -3.4, 31.4, 4.4, 3.4, 32.0, 6.2)
+		&"baker":
+			_round(f, _dark(WHITE, 0.93), 4.75, 31.4, 33.2, 0.7, 0.0, false)
+			_round(f, WHITE, 5.7, 33.2, 35.6, 1.4, 0.0, false)
+			_round(f, WHITE, 4.8, 35.6, 36.8, 1.5, -0.2)
+			for i: int in 4:
+				_b(h, f, _dark(WHITE, 0.88), -4.2 + i * 2.6, 33.3, 5.6, -3.7 + i * 2.6, 35.4, 5.8)
+		&"felt":
+			var c := Color("#3d4f3c")
+			_round(f, c, 7.8, 31.6, 32.4, 2.2, 0.0, false)
+			_round(f, LEATHER, 5.0, 32.4, 33.4, 0.8)
+			_round(f, _light(c, 1.1), 4.8, 32.4, 35.6, 0.9, 0.0, false)
+			_b(h, f, _dark(c, 0.8), -1.0, 35.5, -3.4, 1.0, 35.7, 3.4)
+		&"sailor":
+			_round(f, _dark(NAVY, 0.8), 4.8, 31.4, 32.6, 0.7, 0.0)
+			_round(f, NAVY, 5.5, 32.6, 34.6, 1.2, 0.0, false)
+			_b(h, f, _dark(NAVY, 0.7), -3.6, 31.3, 4.2, 3.6, 31.9, 6.2)
+
+
+# --- things in the hand ------------------------------------------------------------------------------------
+
+## Tools point forwards from the hand of an arm hanging down (y 11.6); the shader turns them.
+func _tool(what: StringName) -> void:
+	var f := Tint.FIXED
+	var t := Bone.TOOL
+	const X := 6.6
+	const Y := 11.7
+	match what:
+		&"axe":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -5.0, X + 0.4, Y + 0.4, 13.0)
+			_b(t, f, IRON, X - 0.6, Y - 3.2, 10.6, X + 0.6, Y + 1.0, 13.2)
+			_b(t, f, IRON_LIGHT, X - 0.35, Y - 4.6, 9.9, X + 0.35, Y - 3.2, 13.9)
+		&"axe_back":
+			var c := Bone.TORSO
+			for i: int in 9:
+				_b(c, f, HANDLE, -4.6 + i * 0.95, 12.4 + i * 1.05, -4.0, -3.4 + i * 0.95, 13.9 + i * 1.05, -3.1)
+			_b(c, f, IRON, 3.4, 21.6, -4.2, 6.6, 24.0, -3.0)
+			_b(c, f, IRON_LIGHT, 6.4, 20.8, -4.0, 7.5, 24.4, -3.2)
+		&"saw":
+			_b(Bone.SAW, f, IRON_LIGHT, -0.3, 20.2, 7.0, 0.3, 23.2, 33.0)
+			for i: int in 13:
+				_b(Bone.SAW, f, IRON, -0.32, 19.6, 7.0 + i * 2.0, 0.32, 20.3, 8.1 + i * 2.0)
+			for z: float in [6.2, 33.0]:
+				_b(Bone.SAW, f, HANDLE, -0.5, 17.8, z, 0.5, 25.0, z + 1.0)
+		&"hoe":
+			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -8.0, X + 0.35, Y + 0.35, 20.0)
+			_b(t, f, IRON, X - 1.8, Y - 4.2, 18.8, X + 1.8, Y + 0.5, 19.6)
+		&"pickaxe":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -4.0, X + 0.4, Y + 0.4, 14.0)
+			for i: int in 4:
+				_b(t, f, IRON if i < 3 else IRON_LIGHT, X - 0.6, Y + 0.2 + i * 1.6, 12.6 - i * 0.5, X + 0.6, Y + 1.9 + i * 1.6, 13.8 - i * 0.5)
+				_b(t, f, IRON if i < 3 else IRON_LIGHT, X - 0.6, Y - 1.9 - i * 1.6, 12.6 - i * 0.5, X + 0.6, Y - 0.2 - i * 1.6, 13.8 - i * 0.5)
+		&"stick":
+			# down to the ground along the arm
+			_b(t, f, LEATHER, X - 0.4, 0.2, 1.2, X + 0.4, 14.6, 2.0)
+			_b(t, f, _light(LEATHER), X - 0.55, 14.0, -0.4, X + 0.55, 15.0, 2.2)
+		&"net":
+			# folded over the shoulder
+			var net := Color("#b9ab86")
+			for i: int in 5:
+				_b(Bone.TORSO, f, net if i % 2 else _dark(net), 2.2 + i * 0.55, 16.4 + i * 0.3, 2.7, 2.6 + i * 0.55, 23.4, 3.3)
+				_b(Bone.TORSO, f, net if i % 2 else _dark(net), -3.0 + i * 1.4, 14.6 + absf(i - 1.5) * 0.9, -3.5, -2.5 + i * 1.4, 19.0 + i, -2.9)
+			for i: int in 4:
+				_b(Bone.TORSO, f, _dark(net, 0.9), -3.2 + i * 0.7, 15.0 + i * 1.9, -3.45, 3.2 + i * 0.4, 15.4 + i * 1.9, -2.95)
+			_b(Bone.TORSO, f, net, 2.0, 23.2, -3.3, 5.0, 23.9, 3.3)
+		&"frame":
+			# a carrying frame on the back
+			var c := Bone.TORSO
+			for s: int in [-1, 1]:
+				_b(c, f, HANDLE, s * 3.8 - 0.45, 12.0, -4.2, s * 3.8 + 0.45, 26.4, -3.2)
+				_b(c, f, LEATHER_DARK, s * 3.6 - 0.5, 16.0, 2.7, s * 3.6 + 0.5, 23.6, 3.1)
+				_b(c, f, LEATHER_DARK, s * 3.6 - 0.5, 23.2, -3.4, s * 3.6 + 0.5, 23.8, 3.0)
+			for y: float in [13.0, 17.4, 21.8, 25.0]:
+				_b(c, f, _light(HANDLE), -4.6, y, -4.6, 4.6, y + 0.8, -4.1)
+			_b(c, f, HANDLE, -4.4, 12.0, -7.4, 4.4, 12.8, -4.0)
+		&"scarf", &"scarf_green":
+			# for the winter
+			var wool := Color("#b8432f") if what == &"scarf" else Color("#5f8a4a")
+			_b(Bone.TORSO, f, wool, -3.7, 22.5, -3.4, 3.7, 24.9, 3.9)
+			_b(Bone.TORSO, f, _dark(wool, 0.85), 0.8, 15.6, 3.2, 3.2, 23.0, 4.2)
+			for y: float in [16.0, 18.4, 20.8]:
+				_b(Bone.TORSO, f, LINEN, 0.8, y, 4.2, 3.2, y + 0.9, 4.28)

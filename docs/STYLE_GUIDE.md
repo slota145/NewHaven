@@ -26,6 +26,11 @@
 | `../buildings/storage_v01.jpg` | **magazyn i wozownia**, przekroje, skrzynie, beczki, worki, wozy, siano |
 | `../buildings/quarry_v01.jpg` | **kamieniołom wcięty w wystającą skałę** (`QuarryModels`): półki, dźwig, drabiny, wiata, bloki, taczka; piaskowcowy na później |
 | `../buildings/fields_v01.jpg` | **pola rysowane po terenie** i sześć upraw w czterech etapach (pszenica, jęczmień, len, konopie, kapusta, rzepa) |
+| `../people/settlers_v01.jpg`, `ages_v01.jpg` | **osadnicy**: sylwetka z podziałem na części, twarze, fryzury, brody, dzieci i starsi, ubrania na pory roku (w grze: `PersonMeshes`) |
+| `../people/clothes_land_v01.jpg`, `clothes_town_v01.jpg` | **stroje zawodów** i ich narzędzia; budowniczy na później |
+| `../people/work_poses_v01.jpg` | klatki ruchu: chód, noszenie, siekiera, kosa, ciasto, dłuto, wiosła — wzór dla animacji pracy |
+| `../people/settlers_scene_v01.jpg` | cała osada przy pracy: nastrój, do którego dążymy |
+| `../people/clothes_future_v01.jpg` | na później: szkutnik, marynarz, rybak morski, myśliwy, zbieraczka, kowal, karczmarz, kapitan portu |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |
 | `palette_v01.png` | paleta poniżej |
 
