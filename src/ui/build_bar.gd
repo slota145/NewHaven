@@ -21,6 +21,7 @@ const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]
 
 var _tool: BuildTool
 var _roads: RoadTool
+var _fields: FieldTool
 var _turn: Button
 var _stairs: Button
 var _sim: Simulation
@@ -32,10 +33,11 @@ var _info: Label
 var _place: Button
 
 
-func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, goods: Dictionary[StringName, GoodDef]) -> void:
+func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_tool = tool
 	_roads = roads
+	_fields = fields
 	_goods = goods
 	var ids: Array[StringName] = []
 	ids.assign(sim.building_defs.keys())
@@ -62,13 +64,20 @@ func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, goods: Dictionary[
 			_menu.add_child(VSeparator.new())
 		group = def.category
 		var cost := "za darmo" if sim.setup.free_building or def.build_cost.is_empty() else UiStyle.cost_text(def.build_cost, goods)
+		if def.field and cost != "za darmo":
+			cost += " na %d m²" % (def.footprint.x * def.footprint.y)
 		var b := UiStyle.button("%s\n%s" % [def.display_name, cost], Vector2(150, 64), 16)
 		b.tooltip_text = def.description
 		b.mouse_filter = Control.MOUSE_FILTER_PASS  # dragging over the buttons scrolls the bar
-		b.pressed.connect(func() -> void: _tool.start(id))
+		b.pressed.connect(func() -> void:
+			if def.field:
+				_fields.start(id)
+			else:
+				_tool.start(id))
 		_menu.add_child(b)
 	tool.changed.connect(_refresh)
 	roads.changed.connect(_refresh)
+	fields.changed.connect(_refresh)
 	_refresh()
 
 
@@ -90,6 +99,7 @@ func _ready() -> void:
 	_info = UiStyle.label("", 18)
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_placing.add_child(_info)
 	_turn = UiStyle.button("Obróć")
 	var turn := _turn
@@ -104,6 +114,8 @@ func _ready() -> void:
 	_place.pressed.connect(func() -> void:
 		if _roads.active():
 			_roads.confirm()
+		elif _fields.active():
+			_fields.confirm()
 		else:
 			_tool.confirm())
 	_placing.add_child(_place)
@@ -111,22 +123,26 @@ func _ready() -> void:
 	cancel.tooltip_text = "Anuluj (Esc, prawy przycisk myszy)"
 	cancel.pressed.connect(func() -> void:
 		_tool.cancel()
-		_roads.cancel())
+		_roads.cancel()
+		_fields.cancel())
 	_placing.add_child(cancel)
 
 
 func _refresh() -> void:
-	var placing := _tool.active() or _roads.active()
+	var placing := _tool.active() or _roads.active() or _fields.active()
 	_scroll.visible = not placing
 	_placing.visible = placing
 	if not placing:
 		return
-	_turn.visible = not _roads.active()
+	_turn.visible = _tool.active()
 	_stairs.visible = _roads.active() and RoadSystem.is_harbour(_roads.kind)
 	_stairs.text = STAIRS[_roads.stairs]
 	_place.text = "Postaw"
 	if _roads.active():
 		_refresh_road()
+		return
+	if _fields.active():
+		_refresh_field()
 		return
 	var def: BuildingDef = _sim.building_defs.get(_tool.def_id)
 	var title := def.display_name if def else String(_tool.def_id)
@@ -142,6 +158,36 @@ func _refresh() -> void:
 		_info.text = "%s — %s" % [title, text]
 		_info.add_theme_color_override("font_color", UiStyle.BAD)
 	_place.disabled = _tool.problem != BuildingSystem.Problem.NONE
+
+
+func _refresh_field() -> void:
+	var def: BuildingDef = _sim.building_defs[_fields.def_id]
+	var p := _fields.plan
+	_place.text = "Zasiej"
+	_place.disabled = p == null or p.problem != BuildingSystem.Problem.NONE
+	_info.add_theme_color_override("font_color", Color.WHITE)
+	if p == null:
+		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
+		return
+	var parts: PackedStringArray = ["%s — %d m²" % [def.display_name, p.cells.size()]]
+	if p.problem == BuildingSystem.Problem.NONE or p.problem == BuildingSystem.Problem.COST:
+		parts.append("rolnicy: %d (wolne ręce: %d)" % [p.workers, _sim.workforce.unemployed()])
+		parts.append("plon co dzień: " + UiStyle.cost_text(p.harvest, _goods))
+		if not _sim.setup.free_building:
+			parts.append("koszt: " + UiStyle.cost_text(p.cost, _goods))
+	if p.problem != BuildingSystem.Problem.NONE:
+		var text: String = BuildingSystem.PROBLEM_TEXT[p.problem]
+		if p.problem == BuildingSystem.Problem.TOO_SMALL:
+			text += " (najmniej %d m²)" % FieldPlan.MIN_CELLS
+		elif p.problem == BuildingSystem.Problem.TOO_BIG:
+			text += " (najwyżej %d m²)" % FieldPlan.MAX_CELLS
+		elif p.problem == BuildingSystem.Problem.COST:
+			text += ": brakuje " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
+		parts.append(text)
+		_info.add_theme_color_override("font_color", UiStyle.BAD)
+	else:
+		parts.append("dotknij pola, by zasiać, albo rysuj dalej od jego środka, by je powiększyć")
+	_info.text = " · ".join(parts)
 
 
 func _refresh_road() -> void:

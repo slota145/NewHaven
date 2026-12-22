@@ -1,6 +1,6 @@
 class_name BuildingModels
 extends RefCounted
-## Voxel models of buildings; the dwelling houses are in HouseModels. The others still have placeholders: a stone foundation that levels
+## Voxel models of buildings; the dwelling houses are in HouseModels, fields in FieldNode. The others still have placeholders: a stone foundation that levels
 ## the ground, timber-framed walls, a stepped gable roof, a door, windows and a chimney, in the colours of
 ## the concepts. A construction site shows the foundation, wooden posts and walls growing with progress.
 ## Work can be watched (decision D22): a building may have a yard in front with work stations, be a shed
@@ -9,8 +9,6 @@ extends RefCounted
 ## Local space: x across the width, z across the depth, the door faces +z, y = 0 is the floor level.
 
 const EARTH := Color("#6e4a2c")
-const FURROW := Color("#83592f")
-const SPROUT := Color("#7ea83a")
 const RIPE := Color("#e0b44e")
 const SAIL_LENGTH := 3.3
 const STONE := Color("#88837c")
@@ -47,15 +45,10 @@ static func covered(def: BuildingDef) -> Rect2:
 
 ## The whole building as one mesh.
 ## alpha: vertex alpha for the see-through placing preview; below 0 = the normal look.
-## crop: 0..1 how far the grain on a field is.
-static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0, crop := 0.0) -> ArrayMesh:
+static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0) -> ArrayMesh:
 	if HouseModels.is_house(def):
 		return HouseModels.finished(def, b, true, alpha) if b.done else HouseModels.site(def, b, progress)
 	var m := MeshBuilder.new()
-	if def.field:
-		_field(m, def, b, progress if not b.done else 1.0, crop)
-		_mark(m, 0, alpha if alpha >= 0.0 else OUTSIDE)
-		return m.build()
 	if def.pit:
 		_pit(m, def, b, progress if not b.done else 1.0)
 		_mark(m, 0, alpha if alpha >= 0.0 else OUTSIDE)
@@ -335,46 +328,6 @@ static func _pit(m: MeshBuilder, def: BuildingDef, b: Building, progress: float)
 
 static func _stone(shade: float) -> Color:
 	return Color(STONE.r * shade, STONE.g * shade, STONE.b * shade)
-
-
-## A field: ploughed rows, the grain growing on them (0..0.7 grows, turns gold, from 0.85 it is mown row by row)
-## and a low fence with a gap at the gate.
-static func _field(m: MeshBuilder, def: BuildingDef, b: Building, progress: float, crop: float) -> void:
-	var half := Vector2(def.footprint) * 0.5
-	var drop := (b.ground_low - b.base_height) * RegionMap.HEIGHT_STEP - 0.3
-	m.box(Vector3(-half.x + 0.05, drop, -half.y + 0.05), Vector3(half.x - 0.05, 0.12, half.y - 0.05), EARTH)
-	var rows := floori((half.x * 2.0 - 1.2) / 0.6)
-	for i: int in ceili(rows * progress):
-		var x := -rows * 0.3 + i * 0.6 + 0.3
-		m.box(Vector3(x - 0.2, 0.12, -half.y + 0.6), Vector3(x + 0.2, FLOOR_Y, half.y - 0.6), FURROW)
-		var mown := crop > 0.85 and i < rows * (crop - 0.85) / 0.15
-		var tall := 0.95 * clampf((crop - 0.08) / 0.62, 0.0, 1.0)
-		if tall < 0.05:
-			continue
-		var color := SPROUT.lerp(RIPE, smoothstep(0.55, 0.8, crop))
-		var z := -half.y + 0.75
-		var n := 0
-		while z < half.y - 0.7:
-			var r := RegionGenerator.hash01(77, i, n)
-			if mown:
-				if n % 5 == 2 and i % 2 == 0:  # a sheaf
-					m.box(Vector3(x - 0.18, FLOOR_Y, z), Vector3(x + 0.18, 0.85, z + 0.36), RIPE)
-					m.box(Vector3(x - 0.2, 0.5, z - 0.02), Vector3(x + 0.2, 0.57, z + 0.38), POST)
-			else:
-				var c := Color(color.r * (0.9 + 0.2 * r), color.g * (0.9 + 0.2 * r), color.b * (0.9 + 0.2 * r))
-				m.box(Vector3(x - 0.15, FLOOR_Y, z), Vector3(x + 0.15, FLOOR_Y + tall * (0.85 + 0.3 * r), z + 0.3), c)
-			z += 0.42
-			n += 1
-	# fence
-	for side: float in [-1.0, 1.0]:
-		var x := side * (half.x - 0.2)
-		for i: int in 5:
-			var z := lerpf(-half.y + 0.2, half.y - 0.2, i / 4.0)
-			m.box(Vector3(x - 0.07, 0.0, z - 0.07), Vector3(x + 0.07, 0.95, z + 0.07), BEAM)
-		if progress >= 1.0:
-			m.box(Vector3(x - 0.04, 0.65, -half.y + 0.2), Vector3(x + 0.04, 0.77, half.y - 0.2), POST, true)
-			m.box(Vector3(-half.x + 0.2, 0.65, -half.y + 0.16), Vector3(half.x - 0.2, 0.77, -half.y + 0.24), POST, true)
-			m.box(Vector3(minf(x, side * 1.0), 0.65, half.y - 0.24), Vector3(maxf(x, side * 1.0), 0.77, half.y - 0.16), POST, true)
 
 
 ## Work stations and stores outdoors, in front of the building.

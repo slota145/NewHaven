@@ -19,6 +19,6 @@ func apply(sim: Simulation) -> void:
 	if def == null:
 		sim.events.command_failed.emit("Nie ma takiego budynku")
 		return
-	b.wanted_workers = clampi(places, 0, def.workers)
+	b.wanted_workers = clampi(places, 0, ProductionSystem.staff(b, def))
 	b.priority = clampi(priority, WorkforceSystem.Priority.LOW, WorkforceSystem.Priority.HIGH)
 	sim.workforce.mark_changed()

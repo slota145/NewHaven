@@ -11,6 +11,7 @@ var buildings_view: BuildingsView
 var citizens_view: CitizensView
 var build_tool: BuildTool
 var road_tool: RoadTool
+var field_tool: FieldTool
 var roads_view: RoadsView
 var ship_view: ShipView
 var port_panel: PortPanel
@@ -125,7 +126,12 @@ func _ready() -> void:
 	road_tool.camera = rig.camera
 	world.add_child(road_tool)
 	build_tool.roads = road_tool
-	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or build_tool.claims_touch(at)
+	field_tool = FieldTool.new()
+	field_tool.runner = runner
+	field_tool.camera = rig.camera
+	world.add_child(field_tool)
+	build_tool.fields = field_tool
+	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or field_tool.claims_touch(at) or build_tool.claims_touch(at)
 
 	_ui = CanvasLayer.new()
 	var ui := _ui
@@ -140,7 +146,7 @@ func _ready() -> void:
 	goods.setup(sim, DefDatabase.goods)
 	var build_bar := BuildBar.new()
 	ui.add_child(build_bar)
-	build_bar.setup(sim, build_tool, road_tool, DefDatabase.goods)
+	build_bar.setup(sim, build_tool, road_tool, field_tool, DefDatabase.goods)
 	var panel := BuildingPanel.new()
 	ui.add_child(panel)
 	panel.setup(sim, DefDatabase.goods)
@@ -170,6 +176,10 @@ func _ready() -> void:
 			port_panel.hide())
 	road_tool.changed.connect(func() -> void:
 		if road_tool.active():
+			panel.show_building(0)
+			port_panel.hide())
+	field_tool.changed.connect(func() -> void:
+		if field_tool.active():
 			panel.show_building(0)
 			port_panel.hide())
 	_message = UiStyle.label("", 22)
@@ -217,6 +227,7 @@ func _start_benchmark() -> void:
 	_input.process_mode = Node.PROCESS_MODE_DISABLED
 	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	road_tool.process_mode = Node.PROCESS_MODE_DISABLED
+	field_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	benchmark = Benchmark.new()
 	benchmark.runner = runner
 	benchmark.rig = rig
@@ -304,6 +315,8 @@ func _back() -> void:
 		close_menu()
 	elif road_tool.active():
 		road_tool.cancel()
+	elif field_tool.active():
+		field_tool.cancel()
 	elif build_tool.active():
 		build_tool.cancel()
 	else:
@@ -316,11 +329,13 @@ func open_menu() -> void:
 	saver.take_picture()  # before the menu covers the settlement
 	build_tool.cancel()
 	road_tool.cancel()
+	field_tool.cancel()
 	_was_paused = runner.clock.paused
 	runner.clock.set_paused(true)
 	_input.process_mode = Node.PROCESS_MODE_DISABLED
 	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	road_tool.process_mode = Node.PROCESS_MODE_DISABLED
+	field_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	_leave_anyway = false
 	menu = GameMenu.new()
 	_ui.add_child(menu)
@@ -336,6 +351,7 @@ func close_menu() -> void:
 	_input.process_mode = Node.PROCESS_MODE_INHERIT
 	build_tool.process_mode = Node.PROCESS_MODE_INHERIT
 	road_tool.process_mode = Node.PROCESS_MODE_INHERIT
+	field_tool.process_mode = Node.PROCESS_MODE_INHERIT
 	runner.clock.set_paused(_was_paused)
 
 

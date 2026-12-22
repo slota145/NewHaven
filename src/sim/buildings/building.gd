@@ -13,6 +13,10 @@ var size: Vector2i
 ## Floor level in 0.25 m steps (the highest ground under it; the foundation fills down to the lowest).
 var base_height: int
 var ground_low: int
+## A field's own shape: its cells, sorted (empty for buildings, which fill their rectangle).
+var cells := PackedInt32Array()
+## A drawn field's gate: the cell outside it ((-1, -1) = in the middle of the front, as in a building).
+var gate := Vector2i(-1, -1)
 var done := false
 var started_tick: int
 var finish_tick: int
@@ -46,6 +50,8 @@ func rect() -> Rect2i:
 ## The cell in front of the door (the model's door faces +z before turning).
 @warning_ignore("integer_division")
 func door() -> Vector2i:
+	if gate.x >= 0:
+		return gate
 	var mid := origin + size / 2
 	match rotation:
 		1:
@@ -65,11 +71,15 @@ func progress(now: int) -> float:
 
 
 func to_dict() -> Dictionary:
-	return {"id": id, "def": def_id, "x": origin.x, "z": origin.y, "rot": rotation, "w": size.x, "d": size.y,
+	var d := {"id": id, "def": def_id, "x": origin.x, "z": origin.y, "rot": rotation, "w": size.x, "d": size.y,
 		"base": base_height, "low": ground_low, "done": done, "start": started_tick, "finish": finish_tick,
 		"event": finish_event, "workers": workers, "wanted": wanted_workers, "prio": priority,
 		"paused": paused, "input": input, "output": output,
 		"cycle": cycle_active, "work": work, "target": target, "status": status}
+	if not cells.is_empty():
+		d["cells"] = Array(cells)
+		d["gate"] = [gate.x, gate.y]
+	return d
 
 
 static func from_dict(d: Dictionary) -> Building:
@@ -81,6 +91,10 @@ static func from_dict(d: Dictionary) -> Building:
 	b.size = Vector2i(int(d["w"]), int(d["d"]))
 	b.base_height = int(d["base"])
 	b.ground_low = int(d["low"])
+	for cell: Variant in d.get("cells", []):
+		b.cells.append(int(cell))
+	var way_in: Array = d.get("gate", [-1, -1])
+	b.gate = Vector2i(int(way_in[0]), int(way_in[1]))
 	b.done = bool(d["done"])
 	b.started_tick = int(d["start"])
 	b.finish_tick = int(d["finish"])

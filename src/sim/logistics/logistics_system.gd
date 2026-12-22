@@ -119,6 +119,12 @@ func _nearest_store(cell: int) -> int:
 	return best
 
 
+## The same, but -1 when there is no store and no camp yet (changes nothing).
+func nearest_store_or_camp(cell: int) -> int:
+	var best := _nearest_store(cell)
+	return best if best >= 0 else _sim.routine.campfire
+
+
 ## Metres in a straight line from a cell to the nearest store (-1 = no store and no camp yet). For the UI:
 ## changes nothing.
 func store_distance(cell: int) -> float:
@@ -304,7 +310,7 @@ func _best(from: int, only: int, cart := false) -> Haul:
 		for deliver: bool in [false, true]:
 			if deliver and (b.paused or b.wanted_workers <= 0):
 				continue
-			var recipe := def.recipe_inputs if deliver else def.recipe_outputs
+			var recipe := def.recipe_inputs if deliver else ProductionSystem.outputs(b, def)
 			for good: StringName in recipe:
 				var count := 0
 				var urgent := false

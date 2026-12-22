@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, fields, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -58,6 +58,10 @@ func _run() -> void:
 		return
 	if part == "houses":
 		await _houses(game, out)
+		quit()
+		return
+	if part == "fields":
+		await _fields(game, out)
 		quit()
 		return
 	if part == "port" or part == "boat":
@@ -207,6 +211,85 @@ func _farm(game: Node, out: String) -> void:
 			_save(out, "game_%s_open" % want[1])
 			game.build_tool.selected.emit(0)
 			await _frames(40)
+
+
+## Drawing fields on a slope and what becomes of them.
+func _fields(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(24, 4)
+	for i: int in 300:
+		sim.step()
+	var size := sim.region.size
+	# hilly but arable land
+	var best := Vector2i(-1, -1)
+	var best_score := -1.0
+	for z: int in range(50, size - 60, 5):
+		for x: int in range(40, size - 60, 5):
+			var p := sim.buildings.plan_field(&"field", FieldPlan.rect_cells(Rect2i(x, z, 40, 26), size))
+			var h := sim.region.height_range(Rect2i(x, z, 40, 26))
+			var trees := 0
+			for cell: int in FieldPlan.rect_cells(Rect2i(x - 8, z - 4, 56, 44), size):
+				trees += 1 if sim.region.has_tree(cell) else 0
+			var camp := Vector2(sim.routine.campfire % size, sim.routine.campfire / size)
+			var score := p.cells.size() / 1040.0 + minf(h.y - h.x, 14) * 0.03 - trees * 0.004 \
+				- (1.0 if camp.distance_to(Vector2(x + 20, z + 13)) < 45.0 else 0.0)
+			if score > best_score:
+				best_score = score
+				best = Vector2i(x, z)
+	print("fields at ", best, " heights ", sim.region.height_range(Rect2i(best, Vector2i(40, 26))))
+	var tool: FieldTool = game.field_tool
+	var blob: Array[Vector2i] = []
+	for i: int in 40:
+		var a := i / 40.0 * TAU
+		blob.append(best + Vector2i((Vector2(12, 12) + Vector2(cos(a) * 11.0, sin(a) * (7.0 + 2.5 * sin(a * 2.0 + 1.0)))).round()))
+	sim.buildings.place(&"house_small", best + Vector2i(17, 15), 0)
+	_look(game, sim.region.index(best.x + 19, best.y + 12), -25.0, 48.0)
+	tool.start(&"field")
+	await _frames(10)
+	_save(out, "fields_start")
+	tool.draw_stroke(blob)
+	await _frames(20)
+	_save(out, "fields_draw")
+	tool.confirm()
+	tool.draw_stroke([best + Vector2i(26, 1), best + Vector2i(38, 11)] as Array[Vector2i])
+	tool.confirm()
+	tool.draw_stroke([best + Vector2i(26, 14), best + Vector2i(33, 25)] as Array[Vector2i])
+	tool.confirm()
+	tool.cancel()
+	for i: int in 200:
+		sim.step()
+	await _frames(20)
+	_save(out, "fields_work")
+	while sim.tick < 8 * GameCalendar.MINUTES_PER_DAY + 15 * 60:
+		sim.step()
+	var fields: Array[Building] = []
+	for id: int in sim.buildings.buildings:
+		if sim.buildings.buildings[id].def_id == &"field":
+			fields.append(sim.buildings.buildings[id])
+	print("fields: ", fields.size())
+	for stage: Array in [["fields_growing", [0.35, 0.55, 0.12]], ["fields_ripe", [0.92, 0.84, 0.6]]]:
+		for i: int in fields.size():
+			fields[i].cycle_active = true
+			fields[i].work = roundi(ProductionSystem.cycle_work(fields[i], sim.building_defs[&"field"]) * (stage[1][i] as float))
+		_look(game, sim.region.index(best.x + 19, best.y + 12), -25.0, 48.0)
+		await _frames(50)
+		_save(out, stage[0])
+	print("triangles near: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	_look(game, sim.region.index(best.x + 13, best.y + 12), 20.0, 20.0)
+	await _frames(50)
+	_save(out, "fields_close")
+	_look(game, sim.region.index(best.x + 19, best.y + 12), -25.0, 95.0)
+	await _frames(20)
+	_save(out, "fields_far")
+	print("triangles far: ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	sim.tick = 20 * GameCalendar.MINUTES_PER_DAY + 13 * 60
+	_look(game, sim.region.index(best.x + 19, best.y + 12), -25.0, 48.0)
+	await _frames(20)
+	_save(out, "fields_winter")
+	game.build_tool.selected.emit(fields[0].id)
+	await _frames(10)
+	_save(out, "fields_panel")
 
 
 ## Sends somebody over the river, so there is a boat to look at.

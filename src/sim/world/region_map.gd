@@ -93,14 +93,16 @@ func has_tree(cell: int) -> bool:
 
 ## Removes the trees inside a rectangle of cells; returns the cells that had a tree.
 func remove_trees_in(rect: Rect2i) -> PackedInt32Array:
+	return remove_trees_on(FieldPlan.rect_cells(rect, size))
+
+
+func remove_trees_on(cells: PackedInt32Array) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var lookup := _tree_lookup()
-	for z: int in range(rect.position.y, rect.end.y):
-		for x: int in range(rect.position.x, rect.end.x):
-			var cell := index(x, z)
-			if in_bounds(x, z) and lookup.has(cell) and not removed_trees.has(cell):
-				removed_trees[cell] = true
-				out.append(cell)
+	for cell: int in cells:
+		if lookup.has(cell) and not removed_trees.has(cell):
+			removed_trees[cell] = true
+			out.append(cell)
 	return out
 
 

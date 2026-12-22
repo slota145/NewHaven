@@ -112,11 +112,10 @@ func _field_view() -> void:
 	view.setup(sim, StandardMaterial3D.new())
 	await wait_frames(2)
 	var node: MeshInstance3D = view._nodes[field.id]
-	var bare := node.mesh.get_aabb().size.y
 	field.cycle_active = true
-	field.work = floori(ProductionSystem.cycle_work(sim.building_defs[&"field"]) * 0.75)
+	field.work = floori(ProductionSystem.cycle_work(field, sim.building_defs[&"field"]) * 0.75)
 	await wait_frames(2)
-	check(node.mesh.get_aabb().size.y > bare + 0.2, "grain grows on the field (%.2f -> %.2f m)" % [bare, node.mesh.get_aabb().size.y])
+	check(absf((node as FieldNode).growth - 0.75) < 0.01, "grain grows on the field (%.2f)" % (node as FieldNode).growth)
 	view.open(field.id)
 	check(not view.is_open(field.id), "a field has nothing to open")
 	var sails: Node3D = view._sails[mill.id]

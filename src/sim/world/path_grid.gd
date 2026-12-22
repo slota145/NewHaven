@@ -24,6 +24,8 @@ const TREE_COST := 4.0
 const LADDER_COST := 10.0
 ## Squeezing past the things that stand on a pier or a quay.
 const CLUTTER_COST := 8.0
+## Walking through the crops: only when the way around is long.
+const FIELD_COST := 6.0
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 ## Wear per cell (only cells that have any).
@@ -127,7 +129,7 @@ func on_roads_changed(cells: PackedInt32Array, trees: PackedInt32Array) -> void:
 
 
 func is_blocked(cell: int) -> bool:
-	return _sim.buildings.occupancy[cell] != 0
+	return _sim.buildings.occupancy[cell] != 0 and _sim.buildings.fields[cell] == 0
 
 
 func is_water(cell: int) -> bool:
@@ -136,7 +138,7 @@ func is_water(cell: int) -> bool:
 
 ## Free dry ground a person can stand on.
 func can_stand(x: int, z: int) -> bool:
-	return _map.in_bounds(x, z) and not is_blocked(_map.index(x, z)) and not is_water(_map.index(x, z)) \
+	return _map.in_bounds(x, z) and _sim.buildings.occupancy[_map.index(x, z)] == 0 and not is_water(_map.index(x, z)) \
 		and not is_cluttered(_map.index(x, z))
 
 
@@ -284,7 +286,7 @@ func cell_time(cell: int) -> float:
 ## Someone walked there: the ground wears.
 func tread(cells: PackedInt32Array) -> void:
 	for cell: int in cells:
-		if not is_water(cell) and not is_blocked(cell) and not _sim.roads.has(cell):
+		if not is_water(cell) and _sim.buildings.occupancy[cell] == 0 and not _sim.roads.has(cell):
 			wear[cell] = mini(wear.get(cell, 0) + _sim.balance.wear_per_walk, MAX_WEAR)
 			walked[cell] = true
 	wear_version += 1
@@ -317,11 +319,10 @@ func on_midnight() -> void:
 
 
 ## A building covers the ground: the marks under it are gone.
-func clear_wear(rect: Rect2i) -> void:
-	for z: int in range(rect.position.y, rect.end.y):
-		for x: int in range(rect.position.x, rect.end.x):
-			wear.erase(_map.index(x, z))
-			levels.erase(_map.index(x, z))
+func clear_wear(cells: PackedInt32Array) -> void:
+	for cell: int in cells:
+		wear.erase(cell)
+		levels.erase(cell)
 	wear_version += 1
 
 
@@ -347,6 +348,8 @@ func _update_cell(x: int, z: int) -> void:
 		cost += LADDER_COST
 	if is_cluttered(cell):
 		cost += CLUTTER_COST
+	if _sim.buildings.fields[cell]:
+		cost += FIELD_COST
 	# at least 1 everywhere, or the search would not find the best way
 	_grid.set_point_weight_scale(p, maxf(cost / FASTEST, 1.0))
 

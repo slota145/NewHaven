@@ -54,15 +54,35 @@ func step() -> void:
 
 
 ## Total work (worker-minutes) one cycle needs.
-static func cycle_work(def: BuildingDef) -> int:
-	return def.recipe_time * def.workers
+static func cycle_work(b: Building, def: BuildingDef) -> int:
+	return roundi(def.recipe_time * def.workers * share(b, def))
+
+
+## How large a field is against the one its definition describes (1 for buildings).
+static func share(b: Building, def: BuildingDef) -> float:
+	return 1.0 if b.cells.is_empty() else float(b.cells.size()) / (def.footprint.x * def.footprint.y)
+
+
+## Work places at full staff: a field has them by its area.
+static func staff(b: Building, def: BuildingDef) -> int:
+	return maxi(roundi(def.workers * share(b, def)), 1) if def.workers else 0
+
+
+## Goods one cycle gives.
+static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
+	if b.cells.is_empty():
+		return def.recipe_outputs
+	var out: Dictionary[StringName, int] = {}
+	for good: StringName in def.recipe_outputs:
+		out[good] = maxi(roundi(def.recipe_outputs[good] * share(b, def)), 1)
+	return out
 
 
 ## 0..1 progress of the current cycle.
 static func progress(b: Building, def: BuildingDef) -> float:
-	if not b.cycle_active or def == null or cycle_work(def) == 0:
+	if not b.cycle_active or def == null or cycle_work(b, def) == 0:
 		return 0.0
-	return clampf(float(b.work) / cycle_work(def), 0.0, 1.0)
+	return clampf(float(b.work) / cycle_work(b, def), 0.0, 1.0)
 
 
 ## How many goods a full buffer holds: some cycles, but always enough for people to carry a good load.
@@ -92,8 +112,8 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if not working_hours:
 		return Status.OFF_HOURS
 	# those out carrying goods do not work meanwhile
-	b.work = mini(b.work + maxi(b.workers - _away.get(b.id, 0), 0), cycle_work(def))
-	if b.work < cycle_work(def):
+	b.work = mini(b.work + maxi(b.workers - _away.get(b.id, 0), 0), cycle_work(b, def))
+	if b.work < cycle_work(b, def):
 		return Status.WORKING
 	if not _output_room(b, def):
 		return Status.OUTPUT_FULL
@@ -102,15 +122,17 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 
 
 func _output_room(b: Building, def: BuildingDef) -> bool:
-	for good: StringName in def.recipe_outputs:
-		if b.output.get(good, 0) + def.recipe_outputs[good] > buffer_limit(def, def.recipe_outputs, good):
+	var made := outputs(b, def)
+	for good: StringName in made:
+		if b.output.get(good, 0) + made[good] > buffer_limit(def, made, good):
 			return false
 	return true
 
 
 func _finish(b: Building, def: BuildingDef) -> void:
-	for good: StringName in def.recipe_outputs:
-		b.output[good] = b.output.get(good, 0) + def.recipe_outputs[good]
+	var made := outputs(b, def)
+	for good: StringName in made:
+		b.output[good] = b.output.get(good, 0) + made[good]
 	b.cycle_active = false
 	b.work = 0
 	if def.harvest == &"tree" and b.target >= 0:

@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -14,12 +14,16 @@ const PROBLEM_TEXT := {
 	Problem.COST: "Brakuje towarów",
 	Problem.ROAD: "Tędy biegnie droga",
 	Problem.NO_ROCK: "Kamieniołom musi stać na skałach (szare miejsca)",
+	Problem.TOO_SMALL: "Za małe pole",
+	Problem.TOO_BIG: "Za duże pole",
 }
 const FINISH_EVENT := &"building_finished"
 
 var buildings: Dictionary[int, Building] = {}
 ## Building id per cell (0 = free).
 var occupancy := PackedInt32Array()
+## 1 where a field is: one can walk through it, though nobody likes to.
+var fields := PackedByteArray()
 ## Goes up when a building appears, is finished or disappears (for things worked out from their places).
 var version := 0
 
@@ -35,6 +39,7 @@ func next_id() -> int:
 func _init(sim: Simulation) -> void:
 	_sim = sim
 	occupancy.resize(sim.region.size * sim.region.size)
+	fields.resize(occupancy.size())
 	sim.on_event(FINISH_EVENT, _on_finished)
 
 
@@ -81,7 +86,11 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 		return Problem.TERRAIN
 	if rock < def.rock_cells:
 		return Problem.NO_ROCK
-	if level(def, map.height_range(rect)) < 0:
+	if def.field:
+		for cell: int in FieldPlan.rect_cells(rect, map.size):
+			if _too_steep(cell):
+				return Problem.STEEP
+	elif level(def, map.height_range(rect)) < 0:
 		return Problem.STEEP
 	for z: int in range(rect.position.y, rect.end.y):
 		for x: int in range(rect.position.x, rect.end.x):
@@ -89,7 +98,7 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 				return Problem.OCCUPIED
 			if _sim.roads.has(map.index(x, z)):
 				return Problem.ROAD
-	if not _sim.setup.free_building and not _sim.stockpile.has_all(def.build_cost):
+	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
 		return Problem.COST
 	return Problem.NONE
 
@@ -101,29 +110,170 @@ func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
 		_sim.events.command_failed.emit(PROBLEM_TEXT[problem])
 		return 0
 	var def: BuildingDef = _sim.building_defs[def_id]
-	if not _sim.setup.free_building:
-		_sim.stockpile.take_all(def.build_cost)
 	var b := Building.new()
-	b.id = _next_id
-	_next_id += 1
 	b.def_id = def_id
 	b.origin = origin
 	b.rotation = posmod(rotation, 4)
 	b.size = rotated_size(def, b.rotation)
+	if def.field:
+		b.cells = FieldPlan.rect_cells(b.rect(), _sim.region.size)
+	return _start(b, def)
+
+
+## What a building costs; a field costs by its area (the definition is for one of its footprint).
+static func cost_of(def: BuildingDef, area: int) -> Dictionary[StringName, int]:
+	if not def.field:
+		return def.build_cost
+	var out: Dictionary[StringName, int] = {}
+	for good: StringName in def.build_cost:
+		out[good] = ceili(float(def.build_cost[good] * area) / def.footprint.x / def.footprint.y)
+	return out
+
+
+## What a field on the wanted cells would be like: it goes around water, rocks, steep places, roads and
+## buildings (leaving a way around these), and only its largest piece counts.
+func plan_field(def_id: StringName, wanted: PackedInt32Array) -> FieldPlan:
+	var p := FieldPlan.new()
+	var def: BuildingDef = _sim.building_defs.get(def_id)
+	if def == null or not def.field:
+		p.problem = Problem.UNKNOWN
+		return p
+	var free: Dictionary[int, bool] = {}
+	var reasons: Dictionary[int, int] = {}
+	for cell: int in wanted:
+		if cell < 0 or cell >= occupancy.size():
+			continue
+		var why := _field_problem(def, cell)
+		if why == Problem.NONE:
+			free[cell] = true
+		else:
+			p.skipped[cell] = why
+			reasons[why] = reasons.get(why, 0) + 1
+	p.cells = FieldPlan.largest_piece(free, _sim.region.size)
+	for cell: int in p.cells:
+		free.erase(cell)
+	for cell: int in free:
+		p.skipped[cell] = Problem.TOO_SMALL
+	var b := Building.new()
+	b.cells = p.cells
+	p.cost = cost_of(def, p.cells.size())
+	if not p.cells.is_empty():
+		p.workers = ProductionSystem.staff(b, def)
+		p.harvest = ProductionSystem.outputs(b, def)
+	if p.cells.size() < FieldPlan.MIN_CELLS:
+		p.problem = Problem.TOO_SMALL
+		for why: int in reasons:
+			if reasons[why] > p.cells.size() and reasons[why] >= reasons.get(p.problem, 0):
+				p.problem = why as Problem
+	elif p.cells.size() > FieldPlan.MAX_CELLS:
+		p.problem = Problem.TOO_BIG
+	elif not _sim.setup.free_building and not _sim.stockpile.has_all(p.cost):
+		p.problem = Problem.COST
+	return p
+
+
+## Lays out a field on the wanted cells; returns its id, or 0 when it cannot be there.
+func place_field(def_id: StringName, wanted: PackedInt32Array) -> int:
+	var p := plan_field(def_id, wanted)
+	if p.problem != Problem.NONE:
+		_sim.events.command_failed.emit(PROBLEM_TEXT[p.problem])
+		return 0
+	var b := Building.new()
+	b.def_id = def_id
+	b.cells = p.cells
+	var rect := FieldPlan.bounds(p.cells, _sim.region.size)
+	b.origin = rect.position
+	b.size = rect.size
+	b.gate = _choose_gate(b)
+	return _start(b, _sim.building_defs[def_id])
+
+
+## Why a cell cannot be ploughed.
+func _field_problem(def: BuildingDef, cell: int) -> Problem:
+	var map := _sim.region
+	var x := cell % map.size
+	@warning_ignore("integer_division")
+	var z := cell / map.size
+	if map.is_water(x, z):
+		return Problem.WATER
+	var tid := map.terrain_id(x, z)
+	var tdef: TerrainDef = _sim.terrain_defs.get(tid)
+	if (tdef != null and not tdef.buildable) or (not def.allowed_terrain.is_empty() and tid not in def.allowed_terrain):
+		return Problem.TERRAIN
+	if _sim.roads.has(cell):
+		return Problem.ROAD
+	if occupancy[cell] != 0:
+		return Problem.OCCUPIED
+	for dz: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			if map.in_bounds(x + dx, z + dz):
+				var near := map.index(x + dx, z + dz)
+				if near == _sim.routine.campfire or (occupancy[near] != 0 and fields[near] == 0):
+					return Problem.OCCUPIED
+	return Problem.STEEP if _too_steep(cell) else Problem.NONE
+
+
+func _too_steep(cell: int) -> bool:
+	var map := _sim.region
+	var x := cell % map.size
+	@warning_ignore("integer_division")
+	var z := cell / map.size
+	for d: Vector2i in PathGrid.NEIGHBOURS:
+		if map.in_bounds(x + d.x, z + d.y) and absi(map.height(x + d.x, z + d.y) - map.heights[cell]) > FieldPlan.MAX_STEP:
+			return true
+	return false
+
+
+## The way into a drawn field: by a road if there is one, on the side of the store, on even ground.
+@warning_ignore("integer_division")
+func _choose_gate(b: Building) -> Vector2i:
+	var map := _sim.region
+	var own: Dictionary[int, bool] = {}
+	for cell: int in b.cells:
+		own[cell] = true
+	var goal := _sim.logistics.nearest_store_or_camp(map.index(b.origin.x + b.size.x / 2, b.origin.y + b.size.y / 2))
+	var to := Vector2(goal % map.size, goal / map.size) if goal >= 0 else Vector2.ONE * map.size * 0.5
+	var best := Vector2i(-1, -1)
+	var best_score := INF
+	for cell: int in b.cells:
+		var p := Vector2i(cell % map.size, cell / map.size)
+		for d: Vector2i in PathGrid.NEIGHBOURS:
+			var q := p + d
+			if not _sim.paths.can_stand(q.x, q.y) or own.has(map.index(q.x, q.y)):
+				continue
+			var out := map.index(q.x, q.y)
+			var score := Vector2(q).distance_to(to) + absi(map.heights[out] - map.heights[cell]) * 4.0 \
+				- (40.0 if _sim.roads.has(out) else 0.0) + (6.0 if map.has_tree(out) else 0.0)
+			if score < best_score:
+				best_score = score
+				best = q
+	return best
+
+
+## Everything about the building is decided: takes the cost and starts the construction.
+func _start(b: Building, def: BuildingDef) -> int:
+	var share := ProductionSystem.share(b, def)
+	if not _sim.setup.free_building:
+		_sim.stockpile.take_all(cost_of(def, b.cells.size()))
+	b.id = _next_id
+	_next_id += 1
 	var heights := _sim.region.height_range(b.rect())
 	b.ground_low = heights.x
-	b.base_height = level(def, heights)
-	_dig(b)
+	if def.field:
+		b.base_height = heights.y
+	else:
+		b.base_height = level(def, heights)
+		_dig(b)
 	b.started_tick = _sim.tick
-	b.finish_tick = _sim.tick + maxi(1, roundi(def.build_time * _sim.setup.build_time_multiplier))
+	b.finish_tick = _sim.tick + maxi(1, roundi(def.build_time * clampf(share, 0.5, 3.0) * _sim.setup.build_time_multiplier))
 	b.finish_event = _sim.scheduler.schedule(b.finish_tick, FINISH_EVENT, {"id": b.id})
 	buildings[b.id] = b
 	_fill(b, b.id)
 	version += 1
-	var trees := _sim.region.remove_trees_in(b.rect())
+	var trees := _sim.region.remove_trees_on(cells_of(b))
 	if not trees.is_empty():
 		_sim.events.trees_removed.emit(trees)
-	_sim.paths.clear_wear(b.rect())
+	_sim.paths.clear_wear(cells_of(b))
 	_sim.paths.update_rect(b.rect())
 	_sim.routine.on_building_placed(b)
 	_sim.events.building_placed.emit(b.id)
@@ -139,9 +289,10 @@ func demolish(id: int) -> void:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	if def and not _sim.setup.free_building:
 		var refund: Dictionary[StringName, int] = {}
-		for good: StringName in def.build_cost:
+		var paid := cost_of(def, b.cells.size())
+		for good: StringName in paid:
 			@warning_ignore("integer_division")
-			refund[good] = def.build_cost[good] if not b.done else def.build_cost[good] / 2
+			refund[good] = paid[good] if not b.done else paid[good] / 2
 		_sim.stockpile.add_all(refund)
 	if not b.done:
 		_sim.scheduler.cancel(b.finish_event)
@@ -159,6 +310,11 @@ func demolish(id: int) -> void:
 	_sim.events.building_removed.emit(id)
 
 
+## All cells the building covers.
+func cells_of(b: Building) -> PackedInt32Array:
+	return b.cells if not b.cells.is_empty() else FieldPlan.rect_cells(b.rect(), _sim.region.size)
+
+
 ## Id of the building on a cell, 0 when none.
 func at(cell: Vector2i) -> int:
 	if not _sim.region.in_bounds(cell.x, cell.y):
@@ -174,7 +330,7 @@ func _on_finished(event: Dictionary) -> void:
 	version += 1
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	if def:
-		b.wanted_workers = def.workers
+		b.wanted_workers = ProductionSystem.staff(b, def)
 		_sim.workforce.mark_changed()
 		_sim.population.on_building_completed(b, def)
 		_sim.chronicle.add(&"built", [def.display_name])
@@ -196,10 +352,9 @@ func _dig(b: Building) -> void:
 
 
 func _fill(b: Building, value: int) -> void:
-	var rect := b.rect()
-	for z: int in range(rect.position.y, rect.end.y):
-		for x: int in range(rect.position.x, rect.end.x):
-			occupancy[_sim.region.index(x, z)] = value
+	for cell: int in cells_of(b):
+		occupancy[cell] = value
+		fields[cell] = 1 if value and not b.cells.is_empty() else 0
 
 
 func to_dict() -> Dictionary:
@@ -212,9 +367,13 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	buildings.clear()
 	occupancy.fill(0)
+	fields.fill(0)
 	version += 1
 	_next_id = int(d.get("next_id", 1))
 	for entry: Dictionary in d.get("buildings", []):
 		var b := Building.from_dict(entry)
+		var def: BuildingDef = _sim.building_defs.get(b.def_id)
+		if def and def.field and b.cells.is_empty():  # saved before fields had their own shapes
+			b.cells = FieldPlan.rect_cells(b.rect(), _sim.region.size)
 		buildings[b.id] = b
 		_fill(b, b.id)

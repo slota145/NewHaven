@@ -397,9 +397,10 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 - Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
 - **Nowe modele budynków** (przyjęte przez autora 2026-12-22, przed rybołówstwem): ✅ domy z wariantami → warsztaty →
   magazyn, wozownia, drobiazgi. Zaglądanie do środka zostaje. Prompty do Gemini: `assets/concepts/buildings/houses.md`.
-- **Pola rysowane po terenie** (pomysł autora 2026-12-22): gracz rysuje obszar, pole układa się na kształcie terenu zamiast go wyrównywać;
-  plon i liczba pracowników z powierzchni; przyszłe prace ziemne (D19) mogą je spłaszczyć. Później wybór uprawy (kapusta, rzepa, pszenica,
-  jęczmień, len, konopie). Dziś pole to budynek 10 × 8 m, więc potrzebny jest własny kształt pola w symulacji i w zapisie (stare pola mają działać dalej).
+- ✅ **Pola rysowane po terenie** (pomysł autora, zrobione 2026-12-22, opis w notatkach na końcu). Zostało na później: **wybór uprawy**
+  (kapusta, rzepa, pszenica, jęczmień, len, konopie; koncept `fields_v01.jpg`), powiększanie istniejącego pola, żyzność gleby, prace ziemne (D19).
+- **Ustawienia grafiki** (przyjęte przez autora 2026-12-22): jakość dla słabszych telefonów (cienie, odległość wersji uproszczonych, gęstość drobiazgów
+  i zboża, limit FPS), zapisywana dla urządzenia, nie w zapisie gry. Punkt odniesienia: test na S25 Ultra (kompilacja 44), 539 osób, 61 FPS z góry, 72 z bliska.
 - **Rybołówstwo w dwóch krokach** (pomysł autora 2026-12-22): (1) rybacy nabrzeżni: wędka z nabrzeża lub mała łódka, także na rzece
   i przyszłych jeziorach; (2) rybacy morscy: kuter ze stoczni, głęboka woda, sieć wciągana na pokład **z widocznymi rybami**.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
@@ -676,3 +677,10 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   trójkątów; `visibility_range`). Budowa ma pięć etapów. Duży dom ma piętro: łóżka stoją na antresoli (`bed_level`).
   Okna mają alfę `GLASS`; świecą w materiale `RegionView.lit_material`, na który `BuildingsView` przełącza domy, w których ktoś nie śpi.
   Dym z kominów to jeden MultiMesh animowany w `smoke.gdshader`. 17 domów z bliska: ok. 200 tys. trójkątów z cieniami, z daleka ok. 40 tys.
+- **Pola (2026-12-22):** pole to `Building` z własną listą kratek (`cells`) i furtką (`gate`); zwykłe budynki dalej zajmują prostokąt. `FieldTool`
+  zamienia ruch palca na kratki (prosto = prostokąt, dookoła = kształt), a `BuildingSystem.plan_field` omija wodę, skały, stromizny (ponad 2 stopnie),
+  drogi, ognisko i pas 1 m przy budynkach i bierze największy spójny kawałek (20–400 m²). Definicja opisuje pole 80 m²: koszt, obsada, plon
+  i praca rosną z powierzchnią (`ProductionSystem.share`). Teren się nie zmienia. Przez pole można przejść, ale szukanie drogi go unika
+  (`PathGrid.FIELD_COST`), więc pole nikogo nie zamknie. Pola ze starych zapisów stają się swoim prostokątem.
+  Widok (`FieldNode`): gleba i płot to jeden mesh, zboże to MultiMesh na kratkę; rośnie, dojrzewa i jest koszone w `crop.gdshader`
+  (parametr `growth` na pole), bez przebudowy meshy. Od 55 m zboże to jeden klocek na kratkę.

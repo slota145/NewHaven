@@ -22,6 +22,7 @@ const NONE := Vector2i(-1, -1)
 var runner: SimRunner
 ## While roads are drawn, touches are not for this tool.
 var roads: RoadTool
+var fields: FieldTool
 var camera: Camera3D
 var def_id: StringName = &""
 var rotation_q := 0
@@ -128,7 +129,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if runner == null:
 		return
-	if roads and roads.active():
+	if (roads and roads.active()) or (fields and fields.active()):
 		_touches = 0
 		return
 	if event is InputEventScreenTouch:

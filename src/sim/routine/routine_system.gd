@@ -64,26 +64,30 @@ func on_household_moved(h: Household) -> void:
 
 ## Something was built: whoever has a way through it finds another one, tents move away.
 func on_building_placed(b: Building) -> void:
-	var rect := b.rect()
 	for id: int in _sim.population.citizens:
 		var c: Citizen = _sim.population.citizens[id]
+		if not b.cells.is_empty() and c.walk:
+			continue  # one can walk through a field
 		if c.walk:
 			var at := floori(c.walk.progress(_sim.tick))
 			for i: int in range(at, c.walk.cells.size()):
-				if _inside(c.walk.cells[i], rect):
+				if _inside(c.walk.cells[i], b):
 					c.cell = _free_cell(c.walk.cells[at])
 					c.walk = null
 					c.until_tick = 0
 					break
-		elif _inside(c.cell, rect):
+		elif _inside(c.cell, b):
 			c.cell = _free_cell(c.cell)
 			c.until_tick = 0
-	if campfire >= 0 and _inside(campfire, rect):
+	if campfire >= 0 and _inside(campfire, b):
 		campfire = -1
 		tents.clear()
 	for family: int in tents.keys():
-		if rect.grow(1).has_point(_pos(tents[family])):
-			tents.erase(family)
+		var p := _pos(tents[family])
+		for dz: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				if _sim.buildings.at(p + Vector2i(dx, dz)) == b.id:
+					tents.erase(family)
 
 
 ## A road was built: tents move out of its way.
@@ -407,8 +411,8 @@ func _free_cell(cell: int) -> int:
 	return free if free >= 0 else cell
 
 
-func _inside(cell: int, rect: Rect2i) -> bool:
-	return cell >= 0 and rect.has_point(_pos(cell))
+func _inside(cell: int, b: Building) -> bool:
+	return cell >= 0 and _sim.buildings.occupancy[cell] == b.id
 
 
 @warning_ignore("integer_division")

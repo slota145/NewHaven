@@ -122,13 +122,16 @@ func _refresh() -> void:
 		_bar.visible = false
 		return
 	var lines: PackedStringArray = []
-	var recipe := UiStyle.cost_text(def.recipe_outputs, _goods)
+	var recipe := UiStyle.cost_text(ProductionSystem.outputs(b, def), _goods)
 	if not def.recipe_inputs.is_empty():
 		recipe = UiStyle.cost_text(def.recipe_inputs, _goods) + "  →  " + recipe
 	elif def.harvest == &"tree":
 		recipe = "1 drzewo  →  " + recipe
+	var time := roundi(float(ProductionSystem.cycle_work(b, def)) / ProductionSystem.staff(b, def))
 	@warning_ignore("integer_division")
-	lines.append("%s  (%d h %02d min pracy)" % [recipe, def.recipe_time / 60, def.recipe_time % 60])
+	lines.append("%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+	if not b.cells.is_empty():
+		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
 	lines.append("Stan: %s" % ProductionSystem.STATUS_TEXT.get(status, ""))
 	var team: PackedStringArray = []
@@ -161,7 +164,7 @@ func _refresh() -> void:
 
 
 func _set_places(b: Building, def: BuildingDef) -> void:
-	_places.max_value = def.workers
+	_places.max_value = ProductionSystem.staff(b, def)
 	_places.set_value(b.wanted_workers)
 	_priority.set_value(b.priority)
 

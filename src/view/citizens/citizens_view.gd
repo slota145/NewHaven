@@ -304,17 +304,14 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	var def: BuildingDef = _sim.building_defs[b.def_id]
 	var local := Vector3.ZERO
+	if def.field and buildings and buildings.shows(b.id):
+		# another place in the field every now and then
+		@warning_ignore("integer_division")
+		var turn_no := (_sim.tick + c.id * 13) / FIELD_TURN
+		return buildings.field_place(b.id, hash(Vector2i(c.id, turn_no)) & 0xffffff)
 	if how == Indoors.WORK:
 		local = def.work_spots[_spot_of(c, def)]
 		local.z = deg_to_rad(local.z)
-		if def.work_poses[_spot_of(c, def)] == "hoe":
-			# another place in the field every now and then
-			@warning_ignore("integer_division")
-			var turn_no := (_sim.tick + c.id * 13) / FIELD_TURN
-			var pick := hash(Vector2i(c.id, turn_no)) & 0xffffff
-			var room := Vector2(def.footprint) - Vector2(2.4, 2.4)
-			local = Vector3(((pick & 255) / 255.0 - 0.5) * room.x, (((pick >> 8) & 255) / 255.0 - 0.5) * room.y,
-				((pick >> 16) & 255) / 255.0 * TAU)
 	else:
 		var h: Household = _sim.population.households[c.household_id]
 		var index := maxi(h.members().find(c.id), 0)

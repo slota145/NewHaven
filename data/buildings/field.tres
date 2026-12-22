@@ -6,7 +6,7 @@
 script = ExtResource("1_fdsxi")
 id = &"field"
 display_name = "Pole zboża"
-description = "Rolnicy uprawiają zboże. Pełna obsada zbiera plony raz dziennie."
+description = "Obrysuj kawałek ziemi: im większe pole, tym więcej rolników i zboża. Pełna obsada zbiera plony mniej więcej raz dziennie."
 category = &"food"
 footprint = Vector2i(10, 8)
 build_cost = Dictionary[StringName, int]({

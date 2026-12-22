@@ -4,8 +4,6 @@ extends Node3D
 ## are rebuilt as their progress grows (in 10 % steps, so only a few meshes change per second).
 ## A "!" floats above a building whose production is stuck (no input, no trees, ...).
 
-## Stages of a growing crop, each its own mesh.
-const CROP_STEPS := 20
 ## Game minutes a building must stand before it is marked with "!".
 const MARK_AFTER := 90
 
@@ -75,8 +73,8 @@ func _process(delta: float) -> void:
 		if b == null:
 			continue
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
-		if b.done and def.field and _crop_step(b, def) != _shown_step.get(id, -1):
-			_refresh(id)
+		if b.done and def.field:
+			(_nodes[id] as FieldNode).grow(ProductionSystem.progress(b, def))
 		elif not b.done and floori(b.progress(_sim.tick) * 10.0) != _shown_step.get(id, -1):
 			_refresh(id)
 
@@ -117,17 +115,18 @@ func _refresh(id: int) -> void:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	var node: MeshInstance3D = _nodes.get(id)
 	if node == null:
-		node = MeshInstance3D.new()
+		node = FieldNode.new() if def.field else MeshInstance3D.new()
+		if def.field:
+			(node as FieldNode).setup(_sim, b)
 		node.material_override = material
 		add_child(node)
 		_nodes[id] = node
 	var progress := b.progress(_sim.tick)
 	_shown_step[id] = floori(progress * 10.0)
-	if def.field and b.done:
-		_shown_step[id] = _crop_step(b, def)
-		node.mesh = BuildingModels.build(def, b, 1.0, -1.0, float(_shown_step[id]) / CROP_STEPS)
-	else:
-		node.mesh = BuildingModels.build(def, b, floorf(progress * 10.0) / 10.0)
+	if def.field:
+		(node as FieldNode).show_work(floorf(progress * 10.0) / 10.0)
+		return
+	node.mesh = BuildingModels.build(def, b, floorf(progress * 10.0) / 10.0)
 	var centre := Vector2(b.origin) + Vector2(b.size) * 0.5
 	node.transform = Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5),
 		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
@@ -145,8 +144,13 @@ func _refresh(id: int) -> void:
 		_add_sails(id, def)
 
 
-func _crop_step(b: Building, def: BuildingDef) -> int:
-	return floori(ProductionSystem.progress(b, def) * CROP_STEPS)
+## Where a farmer stands in a field, facing w.
+func field_place(id: int, pick: int) -> Vector4:
+	return (_nodes[id] as FieldNode).work_place(pick)
+
+
+func shows(id: int) -> bool:
+	return _nodes.has(id)
 
 
 func _add_sails(id: int, def: BuildingDef) -> void:
@@ -279,3 +283,9 @@ func _remove(id: int) -> void:
 	_life_timer = 0.0
 	_nodes.erase(id)
 	_shown_step.erase(id)
+	if node is FieldNode:
+		# a field next to it may need its own fence now
+		for other: int in _nodes:
+			var b: Building = _sim.buildings.buildings.get(other)
+			if b and b.done and _nodes[other] is FieldNode:
+				(_nodes[other] as FieldNode).show_work(1.0)

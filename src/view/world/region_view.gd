@@ -276,3 +276,4 @@ func set_season(value: float) -> void:
 	lit_material.set_shader_parameter("season", value)
 	ground_material.set_shader_parameter("season", value)
 	tree_material.set_shader_parameter("season", value)
+	FieldNode.crop_material().set_shader_parameter("season", value)
