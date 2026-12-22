@@ -395,6 +395,9 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
 - Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
+- **Nowe modele budynków** zamiast zastępczych (`BuildingModels`): dotąd bez terminu, autor pyta o nie 2026-12-22.
+  Do ustalenia: kiedy i czy najpierw koncepty z Gemini.
+- Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę
   okrętów lub żołnierzy i zwraca wynik (uszkodzenia, łupy). Symulacja osady nie zna szczegółów bitwy.

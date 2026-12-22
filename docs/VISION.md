@@ -285,8 +285,18 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
 - **Bitwy lądowe** na podobnej zasadzie: wysyłamy żołnierzy na bitwy, które wyznacza król.
 - Na długo: **wyzwanie rzucone samemu królowi** i starcie z jego ogromnymi armiami.
 
-**Propozycje do dyskusji (jeszcze nieprzyjęte)**
-- Bitwy toczą się na wyprawach, a osada zostaje bezpieczna i cozy (zgodnie z sekcją 10: wojsko nie dominuje).
+**Zasady przyjęte przez autora (2026-12-22)**
+- Bitwy toczą się na wyprawach, a osada jest bezpieczna i cozy (zgodnie z sekcją 10: wojsko nie dominuje).
 - Żołnierze jak okręty: ranni wracają do domu i zdrowieją, nikt z imieniem i rodziną nie ginie.
+- Łupy z wypraw widać w mieście: zdobyte flagi, działa na nabrzeżu, pomnik po wygranej bitwie.
+- Spacer, pływanie statkiem i wyprawy robimy **dużo później**.
+
+**Obrona osady (pomysł autora)**
+- **Opcjonalne** najazdy, żeby mury, wieże i zamki miały sens. Bez zgody gracza nikt nie napada; gra zostaje cozy.
+- Niezależnie od wyniku osada wraca do stanu sprzed najazdu, np. okazuje się, że to był **tylko zły sen**.
+
+**Propozycje do dyskusji (jeszcze nieprzyjęte)**
+- Sen uruchamia gracz (np. „Noc próby” w koszarach lub na wieży); rano zostaje pamiątka i wpis w kronice, porażka nic nie kosztuje.
+- Drugi wariant bez snu: ćwiczenia garnizonu albo manewry zapowiedziane przez króla.
 - W czasie wyprawy osada stoi albo żyje dalej spokojnie; do wyboru w ustawieniach.
 - Kolejność: spacer → sterowanie statkiem w zatoce → otwarte morze → piraci → flota i zadania króla → bitwy lądowe → bunt.
