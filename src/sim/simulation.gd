@@ -122,6 +122,7 @@ func to_dict() -> Dictionary:
 		"setup": setup.to_dict(),
 		"seed": world_seed,
 		"region_size": region.size,
+		"region_version": region.version,
 		"scheduler": scheduler.to_dict(),
 		"stockpile": stockpile.to_dict(),
 		"buildings": buildings.to_dict(),
@@ -157,9 +158,10 @@ func from_dict(d: Dictionary) -> void:
 		balance = setup.apply_to(_base_balance)
 	var saved_seed := int(d.get("seed", world_seed))
 	var saved_size := int(d.get("region_size", region.size))
-	if saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():
+	var saved_version := int(d.get("region_version", 1))  # saved before the harbours: version 1
+	if saved_version != region.version or saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():
 		world_seed = saved_seed
-		region = RegionGenerator.generate(world_seed, saved_size)
+		region = RegionGenerator.generate(world_seed, saved_size, saved_version)
 		buildings = BuildingSystem.new(self)
 		roads = RoadSystem.new(self)
 		paths = PathGrid.new(self)

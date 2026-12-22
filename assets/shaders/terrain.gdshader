@@ -12,6 +12,8 @@ uniform bool use_instance_tint = false;
 // region's size
 uniform sampler2D wear_map : filter_linear, repeat_disable, hint_default_black;
 uniform float region_size = 0.0;
+// surface of the water: what is under it fades into the deep
+uniform float water_y = 1.9;
 uniform vec3 snow_color : source_color = vec3(0.94, 0.95, 0.97);
 
 varying vec3 world_pos;
@@ -83,6 +85,17 @@ void fragment() {
 	// winter: snow on everything that faces up
 	float up = smoothstep(0.55, 0.85, world_normal.y);
 	col = mix(col, snow_color * (0.96 + 0.04 * h), winter * up * (1.0 - 0.55 * bare) * (1.0 - under_roof));
+
+	float under = water_y - world_pos.y;
+	if (under > 0.0) {
+		// green with algae at the surface of walls and posts, darker and bluer further down
+		col = COLOR.rgb * (0.92 + 0.16 * h);
+		float algae = (1.0 - smoothstep(0.0, 1.2, under + 0.5 * h)) * (1.0 - step(0.5, world_normal.y));
+		col = mix(col, vec3(0.30, 0.42, 0.22) * (0.8 + 0.4 * h), algae * 0.6);
+		float light = sin(world_pos.x * 1.9 + TIME * 0.8 + sin(world_pos.z * 1.3)) * sin(world_pos.z * 2.1 - TIME * 0.6);
+		col += vec3(0.10, 0.12, 0.09) * smoothstep(0.55, 0.95, light) * exp(-under * 0.6);
+		col = mix(col * vec3(0.72, 0.95, 0.93), vec3(0.06, 0.24, 0.34), 1.0 - exp(-under * 0.32));
+	}
 
 	ALBEDO = to_linear(col);
 	ROUGHNESS = 0.95;

@@ -70,7 +70,7 @@ func open(id: int) -> void:
 		_opened[other].closing = other != id
 	var b: Building = _sim.buildings.buildings.get(id)
 	var def: BuildingDef = _sim.building_defs.get(b.def_id) if b else null
-	if def == null or not b.done or def.field or _opened.has(id):
+	if def == null or not b.done or def.field or def.pit or _opened.has(id):
 		return
 	var o := OpenedBuilding.new()
 	add_child(o)

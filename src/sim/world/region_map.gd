@@ -14,8 +14,10 @@ enum { TREE_LEAFY, TREE_CONIFER }
 
 var world_seed: int
 var size: int
-## Height in HEIGHT_STEP units, per cell.
-var heights := PackedByteArray()
+## RegionShape version it was generated with.
+var version := 0
+## Height in HEIGHT_STEP units, per cell; the deep sea bed is below 0.
+var heights := PackedInt32Array()
 ## Index into TERRAIN_IDS, per cell.
 var terrain := PackedByteArray()
 ## Cells below this height (in steps) are under water.
@@ -53,6 +55,11 @@ func height(x: int, z: int) -> int:
 ## Height of the ground top in metres (outside the map: the nearest edge cell).
 func height_m(x: int, z: int) -> float:
 	return heights[index(clampi(x, 0, size - 1), clampi(z, 0, size - 1))] * HEIGHT_STEP
+
+
+## Height of the ground or of the water over it (m).
+func surface_m(x: int, z: int) -> float:
+	return maxf(height_m(x, z), water_level_m())
 
 
 func terrain_at(x: int, z: int) -> int:
@@ -100,14 +107,14 @@ func remove_trees_in(rect: Rect2i) -> PackedInt32Array:
 ## Sets the ground height of a cell (and remembers it for the save).
 func set_height(x: int, z: int, value: int) -> void:
 	var cell := index(x, z)
-	heights[cell] = clampi(value, 0, 255)
+	heights[cell] = value
 	height_edits[cell] = heights[cell]
 
 
 ## Lowest and highest ground (in steps) inside a rectangle.
 func height_range(rect: Rect2i) -> Vector2i:
-	var lo := 255
-	var hi := 0
+	var lo := 1 << 20
+	var hi := -lo
 	for z: int in range(rect.position.y, rect.end.y):
 		for x: int in range(rect.position.x, rect.end.x):
 			var h := height(x, z)

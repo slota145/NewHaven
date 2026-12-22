@@ -57,7 +57,7 @@ static func draw_map(map: RegionMap, colors: Array[Color]) -> Image:
 		for x: int in map.size:
 			var kind := map.terrain_at(x, z)
 			var depth := map.height_m(x, z) - map.water_level_m()
-			var light := 0.85 + clampf(depth * 0.03, -0.3, 0.3)
+			var light := 0.85 + clampf(depth * (0.05 if depth < 0.0 else 0.03), -0.5, 0.3)
 			# slopes facing north-west are lighter, like on a drawn map
 			light += clampf((map.height_m(x, z) - map.height_m(x - 1, z - 1)) * 0.25, -0.2, 0.2)
 			var c := colors[kind]

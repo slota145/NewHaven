@@ -1,0 +1,121 @@
+class_name Surroundings
+extends RefCounted
+## The land and sea around the region, only to look at: the same shape of the ground in bigger blocks the
+## further it is, trees as simple blocks. Ships come from there.
+
+## [size of a block, how far from the region this ring reaches] (m).
+const RINGS: Array[Vector2i] = [Vector2i(4, 64), Vector2i(8, 256)]
+const LEAFY := Color("#5f8f35")
+const CONIFER := Color("#3c6340")
+
+var ground := MeshBuilder.new()
+var water := MeshBuilder.new()
+var _shape: RegionShape
+var _forest: FastNoiseLite
+var _colors: Array[Color]
+var _vegetation: PackedFloat32Array
+var _size: int
+
+
+func _init(map: RegionMap, colors: Array[Color], vegetation: PackedFloat32Array) -> void:
+	_shape = RegionShape.new(map.world_seed, map.size, map.version)
+	_forest = RegionShape.noise(map.world_seed + 2, 0.035, 3)
+	_colors = colors
+	_vegetation = vegetation
+	_size = map.size
+	var inner := Rect2i(0, 0, _size, _size)
+	for ring: Vector2i in RINGS:
+		var outer := Rect2i(0, 0, _size, _size).grow(ring.y)
+		_ring(ring.x, inner, outer)
+		inner = outer
+
+
+func _ring(block: int, inner: Rect2i, outer: Rect2i) -> void:
+	# heights of all blocks first (one more around), then their tops and sides
+	@warning_ignore("integer_division")
+	var n := outer.size.x / block + 2
+	var tops := PackedFloat32Array()
+	tops.resize(n * n)
+	var seas := PackedFloat32Array()
+	seas.resize(n * n)
+	@warning_ignore("integer_division")
+	var half := block / 2
+	var hole := inner.grow(-block)
+	for j: int in n:
+		for i: int in n:
+			var x := outer.position.x + (i - 1) * block
+			var z := outer.position.y + (j - 1) * block
+			if hole.has_point(Vector2i(x, z)):
+				continue
+			tops[j * n + i] = snappedf(_shape.height_m(x + half, z + half), RegionMap.HEIGHT_STEP)
+			seas[j * n + i] = _shape.sea
+	for j: int in range(1, n - 1):
+		for i: int in range(1, n - 1):
+			var x := outer.position.x + (i - 1) * block
+			var z := outer.position.y + (j - 1) * block
+			if inner.has_point(Vector2i(x, z)):
+				continue
+			_block(x, z, block, tops[j * n + i], seas[j * n + i],
+				[tops[j * n + i + 1], tops[j * n + i - 1], tops[(j + 1) * n + i], tops[(j - 1) * n + i]], inner, outer)
+
+
+## around: the neighbours' tops in the order of TerrainMesher.NEIGHBOURS.
+func _block(x: int, z: int, block: int, top: float, sea: float, around: Array[float], inner: Rect2i, outer: Rect2i) -> void:
+	var level := RegionShape.WATER_LEVEL_M
+	var kind := RegionMap.MEADOW
+	if top < level:
+		kind = RegionMap.WATER
+	elif top > 6.3:
+		kind = RegionMap.ROCK
+	elif _shape.coast_z(x + block * 0.5) - z < 4.0 + block * 0.5:
+		kind = RegionMap.SAND
+	elif _forest.get_noise_2d(x + block * 0.5, z + block * 0.5) > 0.12:
+		kind = RegionMap.FOREST
+	var r := RegionGenerator.hash01(_shape.world_seed + 99, x, z)
+	var base := TerrainMesher.BED if kind == RegionMap.WATER else _colors[kind]
+	var jitter := 0.95 + 0.1 * r
+	ground.quad(Vector3(x, top, z), Vector3(x + block, top, z), Vector3(x + block, top, z + block), Vector3(x, top, z + block),
+		Vector3.UP, Color(base.r * jitter, base.g * jitter, base.b * jitter, _vegetation[kind]))
+	var side := TerrainMesher.side_color(kind)
+	for k: int in 4:
+		var d := TerrainMesher.NEIGHBOURS[k]
+		var low := around[k]
+		var next := Vector2i(x, z) + d * block
+		if inner.has_point(next) or not outer.has_point(next):
+			low -= 1.5  # the blocks beyond are of another size: no gaps
+		if low >= top:
+			continue
+		var a := Vector3(x + (block if d.x > 0 else 0), low, z + (block if d.y > 0 else 0))
+		var b := a + (Vector3(0, 0, block) if d.x != 0 else Vector3(block, 0, 0))
+		ground.quad(a, b, Vector3(b.x, top, b.z), Vector3(a.x, top, a.z), Vector3(d.x, 0, d.y), side)
+	if kind == RegionMap.WATER:
+		_water(x, z, block, sea)
+	elif kind == RegionMap.FOREST or (kind == RegionMap.MEADOW and r < 0.06):
+		_trees(x, z, block, top, r)
+
+
+func _water(x: int, z: int, block: int, sea: float) -> void:
+	var y := TerrainMesher.WATER_Y
+	var from := water.colors.size()
+	var corners: Array[Vector2i] = [Vector2i(x, z), Vector2i(x + block, z), Vector2i(x + block, z + block), Vector2i(x, z + block)]
+	water.quad(Vector3(x, y, z), Vector3(x + block, y, z), Vector3(x + block, y, z + block), Vector3(x, y, z + block), Vector3.UP, Color.BLACK)
+	for i: int in 4:
+		# the same values the water shader reads from the map inside the region
+		var depth := RegionShape.DEEPEST * 0.95
+		var shore := 1.0
+		if sea < 40.0:
+			depth = RegionShape.WATER_LEVEL_M - _shape.height_m(corners[i].x, corners[i].y)
+			shore = 1.0 if sea == 0.0 else _shape.sea / RegionView.SHORE_M
+		water.colors[from + i] = Color(clampf(depth / RegionShape.DEEPEST, 0.0, 1.0), clampf(shore, 0.0, 1.0), 0.0, 1.0)
+
+
+func _trees(x: int, z: int, block: int, top: float, r: float) -> void:
+	var conifer := RegionGenerator.hash01(_shape.world_seed + 11, x, z) < 0.3
+	var color := CONIFER if conifer else LEAFY
+	var shade := 0.85 + 0.3 * RegionGenerator.hash01(_shape.world_seed + 23, x, z)
+	color = Color(color.r * shade, color.g * shade, color.b * shade, 0.5 if conifer else 1.0)
+	var mid := Vector3(x + block * (0.4 + 0.2 * r), top, z + block * (0.6 - 0.2 * r))
+	var w := block * 0.42
+	var h := 2.6 + 1.6 * r
+	ground.box(mid + Vector3(-w, 0.9, -w), mid + Vector3(w, h, w), color)
+	ground.box(mid + Vector3(-w * 0.6, h, -w * 0.6), mid + Vector3(w * 0.6, h + (2.4 if conifer else 1.1), w * 0.6), color)

@@ -24,6 +24,12 @@ func _initialize() -> void:
 		"jobs": ["tracz", "traczka"]}, [],
 		{"yard": 4.0, "open": true, "poses": ["saw", "saw_other", "bench"],
 		"spots": [Vector3(-1.85, 3.5, 180), Vector3(-1.85, 1.7, 0), Vector3(-2.1, -1.4, 180)]})
+	_building(&"quarry", "Kamieniołom", &"production", Vector2i(8, 8), {&"wood": 12, &"planks": 6}, 420,
+		"Kamieniarze wycinają bloki ze skały. Stawiaj na szarych skałach; kamień się nie kończy. Przyda się do nabrzeży.",
+		Color(0.6, 0.58, 0.55), Color(0.5, 0.4, 0.3), 2.0, false,
+		{"workers": 3, "outputs": {&"stone": 2}, "time": 100, "jobs": ["kamieniarz", "kamieniarka"]}, [],
+		{"pit": true, "rock": 24, "cut": 14, "fill": 8,
+		"spots": [Vector3(-1.9, -1.0, 180), Vector3(0.7, -1.2, 180), Vector3(-2.3, 2.0, 180)], "poses": ["mine", "mine", "bench"]})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Rolnicy uprawiają zboże. Pełna obsada zbiera plony raz dziennie.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],
@@ -77,6 +83,8 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.yard = look.get("yard", 0.0)
 	def.open_walls = look.get("open", false)
 	def.field = look.get("field", false)
+	def.pit = look.get("pit", false)
+	def.rock_cells = look.get("rock", 0)
 	def.sails = look.get("sails", false)
 	def.max_cut = look.get("cut", def.max_cut)
 	def.max_fill = look.get("fill", def.max_fill)

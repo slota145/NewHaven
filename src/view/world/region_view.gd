@@ -4,6 +4,8 @@ extends Node3D
 ## Built once when the region is shown (later: chunks around the camera only, with LOD, for big regions).
 
 const CHUNK := 32
+## The water shader knows the way to the shore up to this far (m).
+const SHORE_M := 8.0
 const TERRAIN_SHADER := preload("res://assets/shaders/terrain.gdshader")
 const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
 
@@ -17,6 +19,7 @@ var triangles := 0
 var chunks := 0
 var _map: RegionMap
 var _wear_texture: ImageTexture
+var _sea_texture: ImageTexture
 var _trees: Node3D
 var _tree_meshes: Array[ArrayMesh] = []
 var _colors: Array[Color] = []
@@ -35,7 +38,8 @@ func _init() -> void:
 	water_material.shader = WATER_SHADER
 
 
-func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> void:
+## around: also the land and sea around the region.
+func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef], around := true) -> void:
 	for child: Node in get_children():
 		child.queue_free()
 	_trees = null
@@ -54,6 +58,11 @@ func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> 
 		for cx: int in range(0, map.size, CHUNK):
 			_build_chunk(Vector2i(cx, cz))
 			chunks += 1
+	show_sea()
+	if around:
+		var far := Surroundings.new(map, _colors, _vegetation)
+		_add_mesh(far.ground, ground_material, false)
+		_add_mesh(far.water, water_material, false)
 	_tree_meshes = [TreeMeshes.leafy(), TreeMeshes.conifer()]
 	rebuild_trees()
 
@@ -177,6 +186,56 @@ func _add_trees(parent: Node3D, map: RegionMap, cells: PackedInt32Array, mesh: A
 	var tris := cells.size() * mesh.surface_get_array_index_len(0) / 3
 	triangles += tris
 	parent.set_meta("triangles", int(parent.get_meta("triangles", 0)) + tris)
+
+
+## Tells the water shader how deep every cell is and how far from the shore.
+func show_sea() -> void:
+	var size := _map.size
+	const FAR := 1000.0
+	var way := PackedFloat32Array()
+	way.resize(size * size)
+	for i: int in size * size:
+		way[i] = FAR if _map.terrain[i] == RegionMap.WATER else 0.0
+	# two sweeps over the map: the way through the neighbours already known
+	for z: int in size:
+		for x: int in size:
+			var i := z * size + x
+			if way[i] == 0.0:
+				continue
+			var best := way[i]
+			if x > 0:
+				best = minf(best, way[i - 1] + 1.0)
+			if z > 0:
+				best = minf(best, way[i - size] + 1.0)
+				if x > 0:
+					best = minf(best, way[i - size - 1] + 1.41)
+				if x < size - 1:
+					best = minf(best, way[i - size + 1] + 1.41)
+			way[i] = best
+	for z: int in range(size - 1, -1, -1):
+		for x: int in range(size - 1, -1, -1):
+			var i := z * size + x
+			if way[i] == 0.0:
+				continue
+			var best := way[i]
+			if x < size - 1:
+				best = minf(best, way[i + 1] + 1.0)
+			if z < size - 1:
+				best = minf(best, way[i + size] + 1.0)
+				if x < size - 1:
+					best = minf(best, way[i + size + 1] + 1.41)
+				if x > 0:
+					best = minf(best, way[i + size - 1] + 1.41)
+			way[i] = best
+	var data := PackedByteArray()
+	data.resize(size * size * 2)
+	for i: int in size * size:
+		var depth := (_map.water_level - _map.heights[i]) * RegionMap.HEIGHT_STEP
+		data[i * 2] = clampi(roundi(depth / RegionShape.DEEPEST * 255.0), 0, 255)
+		data[i * 2 + 1] = clampi(roundi(way[i] / SHORE_M * 255.0), 0, 255)
+	_sea_texture = ImageTexture.create_from_image(Image.create_from_data(size, size, false, Image.FORMAT_RG8, data))
+	water_material.set_shader_parameter("sea_map", _sea_texture)
+	water_material.set_shader_parameter("region_size", float(size))
 
 
 ## Shows how much walking has worn the ground (PathGrid.wear) and the dirt roads (RoadSystem.kinds).

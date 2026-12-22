@@ -78,8 +78,8 @@ func _ready() -> void:
 	sim.events.trees_grown.connect(region_view.rebuild_trees)
 
 	rig = CameraRig.new()
-	rig.bounds = Rect2(0, 0, map.size, map.size)
-	rig.ground_height = func(x: float, z: float) -> float: return map.height_m(floori(x), floori(z))
+	rig.bounds = Rect2(0, 0, map.size, map.size + 40)  # also a look at the open sea
+	rig.ground_height = func(x: float, z: float) -> float: return map.surface_m(floori(x), floori(z))
 	rig.target = Vector3(map.size * 0.5, 0.0, map.size * 0.55)
 	rig.distance = 70.0
 	world.add_child(rig)

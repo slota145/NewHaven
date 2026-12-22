@@ -61,6 +61,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.3, -0.15, -0.2), Vector3(0.3, 0.08, 0.2), Color("#8a6238", 0.0), true)
 			for i: int in 3:
 				b.box(Vector3(-0.26 + i * 0.18, 0.05, -0.14), Vector3(-0.1 + i * 0.18, 0.17, 0.14), Color("#c78040", 0.0))
+		&"stone":
+			b.box(Vector3(-0.26, -0.16, -0.18), Vector3(0.26, 0.16, 0.18), Color("#b0aba2", 0.0), true)
 		_:
 			# a sack; grain shows at the top
 			b.box(Vector3(-0.24, -0.2, -0.17), Vector3(0.24, 0.2, 0.17), Color("#e6d9b8" if good == &"flour" else "#b9945a", 0.0), true)

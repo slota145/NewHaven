@@ -16,6 +16,8 @@ extends Resource
 @export var build_time: int = 240
 ## Ground it may stand on (TerrainDef ids); empty = any buildable ground.
 @export var allowed_terrain: Array[StringName] = []
+## Cells of the footprint that must be bare rock (for a quarry; it may then stand on rock).
+@export var rock_cells: int = 0
 ## Levelling a slope (in 0.25 m steps): the building may dig into the ground by up to max_cut (the ground
 ## under it is lowered) and stand on a stone foundation up to max_fill high on the lower side.
 ## Together they are the largest height difference inside the footprint.
@@ -71,15 +73,17 @@ func produces() -> bool:
 @export var open_walls := false
 ## A field: no walls and no inside, but a crop that grows with the progress of the work.
 @export var field := false
+## An open quarry: ledges cut into the rock, no walls and no inside.
+@export var pit := false
 ## A windmill's sails above the door, turning while it works.
 @export var sails := false
 ## Where the workers stand (x, z from the middle; the door side is +z) and the direction they look in, in
 ## degrees (0 = towards the door side); and what each does there: saw, saw_other, split, bench, stand,
-## or hoe (walks around the field).
+## mine or hoe (walks around the field).
 @export var work_spots: Array[Vector3] = []
 @export var work_poses: Array[String] = []
 
 
 ## The worker's station is in the open (yard or shed), so it can be seen without looking inside.
 func spot_in_open(index: int) -> bool:
-	return open_walls or field or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)
+	return open_walls or field or pit or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)

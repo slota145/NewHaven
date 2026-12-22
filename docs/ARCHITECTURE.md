@@ -328,7 +328,7 @@ Stan wyjściowy: morze to ok. 1/5 regionu, a dno jest najwyżej 2 m pod wodą (w
 - Pierwszy statek: dwumasztowy **bryg kupiecki** ok. 20 m pod flagą Starego Królestwa (`assets/concepts/ships/brig.md`).
 
 Kolejność (każdy krok osobno do pogrania):
-1. **Morze i kamień:** głębia do 8–10 m, naturalna zatoka, więcej morza za krawędzią mapy, kolor wody od głębokości,
+1. ✅ **Morze i kamień (2026-12-22, zob. notatki z realizacji):** głębia do 8–10 m, naturalna zatoka, więcej morza za krawędzią mapy, kolor wody od głębokości,
    kamieniołom. Ląd bez zmian; zapisy mają działać dalej (region powstaje z ziarna, więc sprawdzić stare zapisy).
 2. **Pomosty i nabrzeża:** cztery rodzaje.
 3. **Pierwszy statek:** przypłynięcie, cumowanie, osadnicy, wymiana.
@@ -620,6 +620,14 @@ Notatki z realizacji:
   Na stopniach terenu `RoadsView` rysuje rampy (niższa komórka wznosi się do wyższej); to tylko widok, teren w symulacji się nie
   zmienia. Wysokość postaci i wozów na drodze: `RoadsView.surface()`.
   Do zrobienia później: bruk (gdy będzie kamień), budowa dróg trwająca w czasie.
+- **Morze i kamień (2026-12-22):** kształt terenu liczy `RegionShape` (także poza regionem), a `RegionGenerator` robi z niego
+  komórki. Region ma **wersję** (`region_version` w zapisie): 1 = gry sprzed portów (ląd bez zmian, pogłębione tylko morze),
+  2 = szersze morze, zatoka z 4 m wody najdalej 10 m od brzegu i skała na kamieniołom. **Zmiana wyglądu lądu = nowa wersja**
+  (pilnuje tego `OLD_LAND` w `test_world`). Dno sięga 10 m pod wodę, więc `RegionMap.heights` może być ujemne; wysokość
+  powierzchni (ląd albo woda) daje `surface_m()`. `Surroundings` rysuje ląd i morze 256 m wokół regionu, tylko w widoku.
+  Woda: `RegionView.show_sea()` podaje shaderowi głębokość i odległość od brzegu; to, co pod wodą (dno, pale, mury),
+  przyciemnia i porasta glonami `terrain.gdshader`. Kamera sięga 40 m w głąb morza.
+  **Kamieniołom** (`rock_cells`, `pit`): co najmniej 24 komórki skały pod budynkiem, 3 kamieniarzy, złoże bez końca.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

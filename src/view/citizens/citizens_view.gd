@@ -313,7 +313,7 @@ func _work_pose(c: Citizen, beat: float, chop: float) -> float:
 			return 5.0 + beat
 		"saw_other":
 			return 7.0 + beat
-		"hoe":
+		"hoe", "mine":
 			return 13.0 + beat
 		"bench":
 			return 9.0 + beat

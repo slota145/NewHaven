@@ -278,7 +278,7 @@ func _grid_mesh(foot: Rect2i, ok: bool) -> ArrayMesh:
 	const W := 0.06
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
-			var y := map.height_m(x, z) + 0.03
+			var y := map.surface_m(x, z) + 0.03
 			var inside := foot.has_point(Vector2i(x, z))
 			var bad := _cell_blocks(def, x, z)
 			var dist := maxf(maxi(foot.position.x - x, x - foot.end.x + 1), maxi(foot.position.y - z, z - foot.end.y + 1))
@@ -310,7 +310,7 @@ func _ring(m: MeshBuilder, centre: Vector2, radius: int) -> void:
 				continue
 			var d := Vector2(x + 0.5, z + 0.5).distance_to(centre)
 			if absf(d - radius) < 0.5:
-				var y := map.height_m(x, z) + 0.04
+				var y := map.surface_m(x, z) + 0.04
 				m.quad(Vector3(x, y, z), Vector3(x + 1, y, z), Vector3(x + 1, y, z + 1), Vector3(x, y, z + 1),
 					Vector3.UP, Color(1.0, 0.82, 0.3, 0.45))
 
@@ -327,6 +327,8 @@ func _cell_blocks(def: BuildingDef, x: int, z: int) -> bool:
 	if map.is_water(x, z) or sim.buildings.at(Vector2i(x, z)) != 0 or sim.roads.has(map.index(x, z)):
 		return true
 	var tid := map.terrain_id(x, z)
+	if def and def.rock_cells > 0 and tid == &"rock":
+		return false
 	var tdef: TerrainDef = sim.terrain_defs.get(tid)
 	return (tdef != null and not tdef.buildable) or (def != null and not def.allowed_terrain.is_empty()
 		and tid not in def.allowed_terrain)

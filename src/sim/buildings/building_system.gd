@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -13,6 +13,7 @@ const PROBLEM_TEXT := {
 	Problem.OCCUPIED: "Miejsce jest zajęte",
 	Problem.COST: "Brakuje towarów",
 	Problem.ROAD: "Tędy biegnie droga",
+	Problem.NO_ROCK: "Kamieniołom musi stać na skałach (szare miejsca)",
 }
 const FINISH_EVENT := &"building_finished"
 
@@ -58,16 +59,23 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 	if rect.position.x < 0 or rect.position.y < 0 or rect.end.x > map.size or rect.end.y > map.size:
 		return Problem.OUTSIDE
 	var bad_terrain := false
+	var rock := 0
 	for z: int in range(rect.position.y, rect.end.y):
 		for x: int in range(rect.position.x, rect.end.x):
 			if map.is_water(x, z):
 				return Problem.WATER
 			var tid := map.terrain_id(x, z)
 			var tdef: TerrainDef = _sim.terrain_defs.get(tid)
+			if tid == &"rock":
+				rock += 1
+				if def.rock_cells > 0:
+					continue
 			if (tdef != null and not tdef.buildable) or (not def.allowed_terrain.is_empty() and tid not in def.allowed_terrain):
 				bad_terrain = true
 	if bad_terrain:
 		return Problem.TERRAIN
+	if rock < def.rock_cells:
+		return Problem.NO_ROCK
 	if level(def, map.height_range(rect)) < 0:
 		return Problem.STEEP
 	for z: int in range(rect.position.y, rect.end.y):

@@ -12,6 +12,12 @@
 | `port_day_v01.jpg`, `port_night_v01.jpg` | duże miasto portowe, dzień i noc — wzór oświetlenia nocnego |
 | `ship_arrival_v01.jpg` | statek wpływający do portu, woda, nastrój zachodu słońca |
 | `ship_sheet_v01.jpg` | arkusz referencyjny trójmasztowca (rzuty, żagle rozwinięte/zwinięte, części osobno) |
+| `../ships/brig_details_v01.jpg` | **pierwszy statek**: pokład, rufa nocą, dziób ze słońcem, trap, ładunek, załoga |
+| `../ships/brig_arrival_v01.jpg` | bryg przy nabrzeżu — wzór całej sceny: niska platforma, szerokie schody, wysokie nabrzeże |
+| `../port/quays_v01.jpg` | pomosty i nabrzeża z przekrojami do dna, rampa, schody, pachołki, latarnia, dźwig |
+| `../port/quay_arrival_big_v01.jpg` | bogaty kamienny port (cel na później) |
+| `../port/buildings_v01.jpg` | na później: tawerna, magazyn portowy, dźwig, mała i duża stocznia |
+| `../port/decorations_v01.jpg` | na później: wędzarnia, stragan rybny, sieci, pomnik kotwicy i inne dekoracje |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |
 | `palette_v01.png` | paleta poniżej |
 

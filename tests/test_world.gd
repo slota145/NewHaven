@@ -3,8 +3,14 @@ extends "res://tests/test_base.gd"
 ## the simulation, the meshes of the view (ground, water, trees) and the camera rig's limits.
 
 
+## Checksum of the land of region 1234 as it was before version 2.
+const OLD_LAND := 124972092
+
+
 func run() -> void:
 	_generator()
+	_sea()
+	_quarry()
 	_simulation()
 	_view()
 	_camera()
@@ -52,6 +58,69 @@ func _generator() -> void:
 	check(a.tree_cells.size() > 300, "a forested region has many trees (%d)" % a.tree_cells.size())
 
 
+## A deep sea with a natural bay; regions of older games keep their land.
+func _sea() -> void:
+	var bays := 0
+	var crags := 0
+	for s: int in [1, 2, 3, 1234, 77]:
+		for size: int in GameSetup.REGION_SIZES:
+			var map := RegionGenerator.generate(s, size)
+			var shape := RegionShape.new(s, size)
+			var x := int(shape.bay_x)
+			var shore := 0
+			for z: int in range(size - 1, 0, -1):
+				if not map.is_water(x, z):
+					shore = z
+					break
+			bays += 1 if map.height_m(x, mini(shore + 10, size - 1)) <= map.water_level_m() - 4.0 else 0
+			var stone := 0
+			for t: int in map.terrain:
+				stone += 1 if t == RegionMap.ROCK else 0
+			crags += 1 if stone > 64 else 0
+			if s == 1234:
+				check(map.height_range(Rect2i(0, 0, size, size)).x * RegionMap.HEIGHT_STEP <= map.water_level_m() - 8.0,
+					"%d m region: the sea is 8 m deep or more" % size)
+	var all := 5 * GameSetup.REGION_SIZES.size()
+	check(bays == all, "4 m of water within 10 m from the shore of every bay (%d/%d)" % [bays, all])
+	check(crags == all, "rock to quarry in every region (%d/%d)" % [crags, all])
+	var old := RegionGenerator.generate(1234, 128, 1)
+	var hash_of := 0
+	for i: int in old.heights.size():
+		if old.terrain[i] != RegionMap.WATER:
+			hash_of = (hash_of * 31 + old.heights[i] * 7 + old.terrain[i]) & 0x3fffffff
+	check(hash_of == OLD_LAND, "the land of older games has not changed (%d)" % hash_of)
+
+
+func _quarry() -> void:
+	var setup: GameSetup = defs.setup(&"normal")
+	setup.world_seed = 1234
+	setup.free_building = true
+	setup.starting_families = 6
+	setup.starting_goods[&"bread"] = 5000
+	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	var at := Vector2i(-1, -1)
+	var refused := false
+	for z: int in range(0, 118):
+		for x: int in range(0, 118):
+			var problem := sim.buildings.check(&"quarry", Vector2i(x, z), 0)
+			refused = refused or problem == BuildingSystem.Problem.NO_ROCK
+			if at.x < 0 and problem == BuildingSystem.Problem.NONE:
+				at = Vector2i(x, z)
+	check(at.x >= 0 and refused, "a quarry stands on rock and only there")
+	check(sim.buildings.check(&"house_small", at, 0) == BuildingSystem.Problem.TERRAIN, "a house does not")
+	var id := sim.buildings.place(&"quarry", at, 0)
+	for i: int in 3 * GameCalendar.MINUTES_PER_DAY:
+		sim.step()
+	var b: Building = sim.buildings.buildings[id]
+	check(b.workers == 3 and sim.stockpile.amount(&"stone") >= 20, "stone comes to the store (%d in 3 days)" % sim.stockpile.amount(&"stone"))
+	var old := sim.to_dict()
+	check(int(old["region_version"]) == RegionShape.LATEST, "the save knows the version of its region")
+	var early := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	early.from_dict({"seed": 1234, "region_size": 128})
+	check(early.region.version == 1 and early.region.terrain == RegionGenerator.generate(1234, 128, 1).terrain,
+		"a save from before the harbours gets its old region")
+
+
 func _simulation() -> void:
 	var balance := BalanceConfig.new()
 	var setup := GameSetup.new()
@@ -71,7 +140,7 @@ func _view() -> void:
 	var map := RegionGenerator.generate(1234, 64)
 	var view := RegionView.new()
 	root.add_child(view)
-	view.build(map, defs.terrains)
+	view.build(map, defs.terrains, false)
 	var ground := 0
 	var water := 0
 	var tree_instances := 0
@@ -99,6 +168,15 @@ func _view() -> void:
 	view.rebuild_area(Rect2i(40, 40, 1, 1))
 	check(view.get_child_count() == meshes and view.triangles > tris, "changed ground rebuilds its chunks (%d -> %d triangles)" % [tris, view.triangles])
 	check(view.triangles > 0, "triangles counted (%d)" % view.triangles)
+	var before := view.get_child_count()
+	var t0 := Time.get_ticks_msec()
+	view.build(map, defs.terrains)
+	print("the region with its surroundings: %d ms" % (Time.get_ticks_msec() - t0))
+	var widest := AABB()
+	for child: Node in view.get_children():
+		if child is MeshInstance3D and not child.is_queued_for_deletion():
+			widest = widest.merge((child as MeshInstance3D).mesh.get_aabb())
+	check(before > 0 and widest.size.x >= map.size + 2 * 256, "land and sea go on around the region (%d m)" % widest.size.x)
 	view.free()
 
 	var b := MeshBuilder.new()

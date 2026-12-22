@@ -1,0 +1,126 @@
+class_name RegionShape
+extends RefCounted
+## The lie of the land a world_seed gives, as a function of place: height of the ground, coast, river, the
+## bay with deep water by the shore, and crags. Also answers outside the region (the view draws the land and
+## sea around it). RegionGenerator turns it into the cells of a RegionMap.
+## Versions: 1 = regions of games started before the harbours (the same land for old saves, only a deeper
+## sea), 2 = a wider sea, a natural bay and a crag to quarry.
+
+const LATEST := 2
+const WATER_LEVEL_M := 2.0
+## The deepest sea bed under the water level (m).
+const DEEPEST := 10.0
+
+var world_seed: int
+var size: int
+var version: int
+var hills: FastNoiseLite
+var detail: FastNoiseLite
+var shore: FastNoiseLite
+var meander: FastNoiseLite
+## The middle of the bay (x), and half its width.
+var bay_x := 0.0
+var bay_half := 20.0
+var crag := Vector2.ZERO
+var crag_radius := 0.0
+## > 0: how far into the sea the place asked about last is (m).
+var sea := 0.0
+## The place asked about last is a crag.
+var on_crag := false
+var _phase: float
+
+
+func _init(p_seed: int, p_size: int, p_version: int = LATEST) -> void:
+	world_seed = p_seed
+	size = p_size
+	version = p_version
+	hills = noise(p_seed, 0.018, 4)
+	detail = noise(p_seed + 1, 0.08, 2)
+	shore = noise(p_seed + 4, 0.03, 2)
+	meander = noise(p_seed + 5, 0.02, 2)
+	_phase = RegionGenerator.hash01(p_seed, 7, 7) * TAU
+	# the bay lies on the wider side of the river's mouth, the crag on the other or further inland
+	var mouth := river_x(size * 0.75)
+	var left := mouth > size * 0.5
+	var width := mouth if left else size - mouth
+	bay_half = clampf(width * 0.32, 8.0, 26.0)
+	var play := (RegionGenerator.hash01(p_seed, 11, 3) - 0.5) * 0.16 * width
+	bay_x = (width * 0.48 if left else size - width * 0.48) + play
+	if version >= 2:
+		crag_radius = clampf(size * 0.075, 6.0, 13.0)
+		var z := size * (0.3 + 0.12 * RegionGenerator.hash01(p_seed, 13, 5))
+		var river := river_x(z)
+		var side := river * 0.45 if river > size * 0.5 else river + (size - river) * 0.55
+		crag = Vector2(side, z)
+
+
+func river_x(z: float) -> float:
+	return size * 0.55 + size * 0.12 * sin(z * 0.045 + _phase) + 10.0 * meander.get_noise_1d(z)
+
+
+func river_half(z: float) -> float:
+	return 2.5 + 1.5 * (0.5 + 0.5 * meander.get_noise_1d(z + 500.0))
+
+
+## 0..1: how much a place along the coast belongs to the bay.
+func in_bay(x: float) -> float:
+	return 1.0 - smoothstep(0.45, 1.15, absf(x - bay_x) / bay_half)
+
+
+func coast_z(x: float) -> float:
+	if version < 2:
+		return size * (0.80 + 0.06 * shore.get_noise_1d(x))
+	# headlands on both sides of the bay
+	var side := absf(absf(x - bay_x) / bay_half - 1.45)
+	return size * (0.75 + 0.06 * shore.get_noise_1d(x)) - bay_half * 0.75 * in_bay(x) \
+		+ bay_half * 0.25 * (1.0 - smoothstep(0.0, 0.5, side))
+
+
+## How deep the sea is `d` metres from the coast: shallows first, then it falls; by the bay almost at once.
+func depth_at(x: float, z: float, d: float) -> float:
+	var bay := in_bay(x)
+	var shallow := lerpf(10.0, 2.5, bay) + 3.0 * detail.get_noise_2d(x * 0.4, 900.0)
+	var depth := 0.4 + 0.16 * minf(d, shallow) + maxf(d - shallow, 0.0) * lerpf(0.34, 0.7, bay)
+	var bed := DEEPEST - 1.0 + detail.get_noise_2d(x * 0.5, z * 0.5)
+	return clampf(minf(depth, bed), 0.4, DEEPEST)
+
+
+## Height of the ground (m). Also sets `sea` and `on_crag`.
+func height_m(x: int, z: int, river := NAN, half := NAN) -> float:
+	if is_nan(river):
+		river = river_x(z)
+		half = river_half(z)
+	var hill := 0.5 + 0.5 * hills.get_noise_2d(x, z)
+	var h := 2.6 + 5.5 * pow(hill, 1.6) + 0.35 * detail.get_noise_2d(x, z)
+	sea = 0.0
+	on_crag = false
+	if crag_radius > 0.0:
+		var far := Vector2(x, z).distance_to(crag) / crag_radius + 0.35 * detail.get_noise_2d(x + 300, z)
+		if far < 1.0:
+			on_crag = true
+			# broad ledges
+			h += snappedf(3.5 * (1.0 - smoothstep(0.2, 1.0, far)), 1.0)
+	var inland := coast_z(x) - z  # > 0 on land
+	if inland < 0.0:
+		sea = -inland
+		h = WATER_LEVEL_M - depth_at(x, z, sea)
+	elif inland < 10.0:
+		h = lerpf(WATER_LEVEL_M + 0.25, h, smoothstep(0.0, 10.0, inland))
+	# river, with banks sloping down to it
+	var d := absf(x - river)
+	if inland > -2.0:
+		if d < half:
+			h = minf(h, WATER_LEVEL_M - 0.6 - 0.3 * (1.0 - d / half))
+		elif d < half + 5.0:
+			h = minf(h, lerpf(WATER_LEVEL_M + 0.25, h, (d - half) / 5.0))
+	return h
+
+
+static func noise(p_seed: int, frequency: float, octaves: int) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.seed = p_seed
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = frequency
+	n.fractal_type = FastNoiseLite.FRACTAL_FBM
+	n.fractal_octaves = octaves
+	return n

@@ -1,57 +1,33 @@
 class_name RegionGenerator
 extends RefCounted
 ## Builds a RegionMap from a world_seed (a pure function: the same world_seed always gives the same region).
-## The prototype region: rolling hills, a sea coast along the south edge with a sandy beach,
+## The prototype region: rolling hills, a sea coast along the south edge with a sandy beach and a bay,
 ## a river flowing from the north edge into the sea, forests, marshes in wet lowlands, rocky hilltops,
 ## and trees. Later the continent map passes the biome and features of the region (ARCHITECTURE.md, 8).
 
-const WATER_LEVEL_M := 2.0
 const STEP := RegionMap.HEIGHT_STEP
 
 
-static func generate(world_seed: int, size: int) -> RegionMap:
+## version: see RegionShape; games keep the one they started with.
+static func generate(world_seed: int, size: int, version: int = RegionShape.LATEST) -> RegionMap:
 	var map := RegionMap.new(world_seed, size)
-	map.water_level = roundi(WATER_LEVEL_M / STEP)
-	var hills := _noise(world_seed, 0.018, 4)
-	var detail := _noise(world_seed + 1, 0.08, 2)
-	var forest := _noise(world_seed + 2, 0.035, 3)
-	var moisture := _noise(world_seed + 3, 0.05, 2)
-	var shore := _noise(world_seed + 4, 0.03, 2)
-	var meander := _noise(world_seed + 5, 0.02, 2)
-	var phase := hash01(world_seed, 7, 7) * TAU
-	var n := float(size)
-
-	# heights in metres
-	var h_m := PackedFloat32Array()
-	h_m.resize(size * size)
-	var sea_depth := PackedFloat32Array()  # > 0: how far into the sea (m)
-	sea_depth.resize(size * size)
+	map.version = version
+	map.water_level = roundi(RegionShape.WATER_LEVEL_M / STEP)
+	var shape := RegionShape.new(world_seed, size, version)
+	var forest := RegionShape.noise(world_seed + 2, 0.035, 3)
+	var moisture := RegionShape.noise(world_seed + 3, 0.05, 2)
+	var sea := PackedFloat32Array()  # > 0: how far into the sea (m)
+	sea.resize(size * size)
+	var crags := PackedByteArray()
+	crags.resize(size * size)
 	for z: int in size:
-		var river_x := n * 0.55 + n * 0.12 * sin(z * 0.045 + phase) + 10.0 * meander.get_noise_1d(z)
-		var river_w := 2.5 + 1.5 * (0.5 + 0.5 * meander.get_noise_1d(z + 500.0))
+		var river := shape.river_x(z)
+		var half := shape.river_half(z)
 		for x: int in size:
 			var i := z * size + x
-			var hill := 0.5 + 0.5 * hills.get_noise_2d(x, z)
-			var h := 2.6 + 5.5 * pow(hill, 1.6) + 0.35 * detail.get_noise_2d(x, z)
-			# coast: the south edge is the sea
-			var coast_z := n * (0.80 + 0.06 * shore.get_noise_1d(x))
-			var inland := coast_z - z  # > 0 on land
-			if inland < 0.0:
-				sea_depth[i] = -inland
-				h = WATER_LEVEL_M - clampf(0.4 - inland * 0.18, 0.4, 3.5)
-			elif inland < 10.0:
-				h = lerpf(WATER_LEVEL_M + 0.25, h, smoothstep(0.0, 10.0, inland))
-			# river, with banks sloping down to it
-			var d := absf(x - river_x)
-			if inland > -2.0:
-				if d < river_w:
-					h = minf(h, WATER_LEVEL_M - 0.6 - 0.3 * (1.0 - d / river_w))
-				elif d < river_w + 5.0:
-					h = minf(h, lerpf(WATER_LEVEL_M + 0.25, h, (d - river_w) / 5.0))
-			h_m[i] = h
-
-	for i: int in size * size:
-		map.heights[i] = clampi(roundi(h_m[i] / STEP), 0, 255)
+			map.heights[i] = roundi(shape.height_m(x, z, river, half) / STEP)
+			sea[i] = shape.sea
+			crags[i] = 1 if shape.on_crag else 0
 
 	# terrain kinds
 	for z: int in size:
@@ -61,11 +37,11 @@ static func generate(world_seed: int, size: int) -> RegionMap:
 			var kind := RegionMap.MEADOW
 			if h < map.water_level:
 				kind = RegionMap.WATER
-			elif sea_depth[i] == 0.0 and _near_sea(map, x, z, 4) and h <= map.water_level + 3:
+			elif sea[i] == 0.0 and h <= map.water_level + 3 and _near_sea(map, sea, x, z, 4):
 				kind = RegionMap.SAND
-			elif h * STEP > 6.3 or _steepness(map, x, z) >= 4:
+			elif crags[i] or h * STEP > 6.3 or _steepness(map, x, z) >= 4:
 				kind = RegionMap.ROCK
-			elif h <= map.water_level + 3 and moisture.get_noise_2d(x, z) > 0.2 and not _near_sea(map, x, z, 10):
+			elif h <= map.water_level + 3 and moisture.get_noise_2d(x, z) > 0.2 and not _near_sea(map, sea, x, z, 10):
 				kind = RegionMap.MARSH
 			elif forest.get_noise_2d(x, z) > 0.12:
 				kind = RegionMap.FOREST
@@ -90,16 +66,6 @@ static func generate(world_seed: int, size: int) -> RegionMap:
 	return map
 
 
-static func _noise(world_seed: int, frequency: float, octaves: int) -> FastNoiseLite:
-	var noise := FastNoiseLite.new()
-	noise.seed = world_seed
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = frequency
-	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-	noise.fractal_octaves = octaves
-	return noise
-
-
 ## Biggest height difference (in steps) to a neighbour.
 static func _steepness(map: RegionMap, x: int, z: int) -> int:
 	var h := map.height(x, z)
@@ -110,13 +76,17 @@ static func _steepness(map: RegionMap, x: int, z: int) -> int:
 	return most
 
 
-## Whether the sea (water at the south) is within r cells straight south.
-static func _near_sea(map: RegionMap, x: int, z: int, r: int) -> bool:
-	for dz: int in range(1, r + 1):
-		if z + dz >= map.size:
-			return false
-		if map.height(x, z + dz) < map.water_level and z + dz > map.size * 0.6:
+## Whether the sea is within r cells: straight south, in newer regions (with bays) also to the sides.
+static func _near_sea(map: RegionMap, sea: PackedFloat32Array, x: int, z: int, r: int) -> bool:
+	for d: int in range(1, r + 1):
+		if z + d < map.size and map.height(x, z + d) < map.water_level \
+				and (z + d > map.size * 0.6 if map.version < 2 else sea[map.index(x, z + d)] > 0.0):
 			return true
+		if map.version >= 2:
+			if x + d < map.size and sea[map.index(x + d, z)] > 0.0:
+				return true
+			if x >= d and sea[map.index(x - d, z)] > 0.0:
+				return true
 	return false
 
 

@@ -205,10 +205,10 @@ func _line_mesh() -> ArrayMesh:
 		@warning_ignore("integer_division")
 		var z := cell / size
 		var x := cell % size
-		_square(m, x, z, plan.decks[cell] / 100.0 if plan.decks.has(cell) else sim.roads.height_m(x, z), color)
+		_square(m, x, z, plan.decks[cell] / 100.0 if plan.decks.has(cell) else maxf(sim.roads.height_m(x, z), sim.region.water_level_m()), color)
 	for cell: int in plan.blocked:
 		@warning_ignore("integer_division")
-		_square(m, cell % size, cell / size, sim.roads.height_m(cell % size, cell / size) + 0.3, Color(1.0, 0.3, 0.25, 0.5))
+		_square(m, cell % size, cell / size, maxf(sim.roads.height_m(cell % size, cell / size), sim.region.water_level_m()) + 0.3, Color(1.0, 0.3, 0.25, 0.5))
 	return m.build()
 
 

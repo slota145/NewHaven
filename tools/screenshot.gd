@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -52,6 +52,10 @@ func _run() -> void:
 		await _inside(game, out)
 	if part == "" or part == "farm":
 		await _farm(game, out)
+	if part == "sea":
+		await _sea(game, out)
+		quit()
+		return
 	if part == "roads":
 		await _roads(game, out)
 		quit()
@@ -527,3 +531,50 @@ func _crossing(sim: Simulation, near: Vector2i) -> Array[Vector2i]:
 						best = [Vector2i(x, z), Vector2i(x, z) + step * 20]
 						best_d = d
 	return best
+
+
+## The bay, the open sea, the edge of the region and a quarry on the crag.
+func _sea(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	var size := sim.region.size
+	var shape := RegionShape.new(sim.world_seed, size, sim.region.version)
+	var best := Vector2i(-1, -1)
+	for r: int in 14:
+		for turn: int in 4:
+			for z: int in range(int(shape.crag.y) - 4 - r, int(shape.crag.y) - 4 + r + 1):
+				for x: int in range(int(shape.crag.x) - 4 - r, int(shape.crag.x) - 4 + r + 1):
+					if best.x < 0 and sim.buildings.check(&"quarry", Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+						best = Vector2i(x, z)
+	print("bay at x ", shape.bay_x, ", quarry at ", best, " id ", sim.buildings.place(&"quarry", best, 0))
+	for i: int in 1440 + 240:
+		sim.step()
+	var shots := {
+		"sea_bay": [Vector2(shape.bay_x, shape.coast_z(shape.bay_x) + 4), 25.0, 60.0],
+		"sea_shore": [Vector2(shape.bay_x - 4, shape.coast_z(shape.bay_x) + 2), -30.0, 22.0],
+		"sea_far": [Vector2(size * 0.5, size * 0.8), 180.0, 170.0],
+		"sea_open": [Vector2(shape.bay_x, size + 20), 150.0, 110.0],
+		"sea_quarry": [Vector2(best) + Vector2(4, 5), 25.0, 19.0],
+		"sea_edge": [Vector2(4, size * 0.6), 60.0, 110.0],
+	}
+	for name: String in shots:
+		var s: Array = shots[name]
+		var p: Vector2 = s[0]
+		game.rig.target = Vector3(p.x, 0.0, p.y)
+		game.rig.yaw = deg_to_rad(s[1])
+		game.rig.distance = s[2]
+		game.rig.snap()
+		await _frames(12)
+		_save(out, name)
+	# the same bay at night and in winter
+	var bay := Vector2(shape.bay_x, shape.coast_z(shape.bay_x) + 4)
+	game.rig.target = Vector3(bay.x, 0.0, bay.y)
+	game.rig.yaw = deg_to_rad(25.0)
+	game.rig.distance = 60.0
+	game.rig.snap()
+	for when: Array in [["sea_night", 1440 + 1350], ["sea_winter", 1440 * 20 + 660]]:
+		sim.tick = when[1]
+		await _frames(12)
+		_save(out, when[0])
+	print("stone ", sim.stockpile.amount(&"stone"), " triangles ", game.region_view.triangles)

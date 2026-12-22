@@ -151,7 +151,7 @@ func _worn_paths() -> void:
 	var sim := _sim(3, 0)
 	for i: int in 3:
 		_build(sim, &"house_small")
-	var mill := _build(sim, &"sawmill", Vector2i(20, 84))
+	var mill := _build(sim, &"sawmill", Vector2i(20, 72))
 	for i: int in 6:
 		_until(sim, 12)
 	check(sim.paths.levels.size() > 5, "after 6 days there are paths (%d cells)" % sim.paths.levels.size())
