@@ -70,7 +70,8 @@ func _ready() -> void:
 	roads_view = RoadsView.new()
 	roads_view.name = "Roads"
 	world.add_child(roads_view)
-	roads_view.setup(sim, region_view.ground_material)
+	roads_view.setup(sim, region_view)
+	citizens_view.roads = roads_view
 	sim.events.roads_changed.connect(func(_cells: PackedInt32Array) -> void: _wear_timer = 0.0)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
 	sim.events.trees_removed.connect(region_view.rebuild_trees)

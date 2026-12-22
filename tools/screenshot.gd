@@ -470,6 +470,12 @@ func _roads(game: Node, out: String) -> void:
 	_look(game, sim.region.index(at.x + 13, at.y - 4), 20.0, 17.0)
 	await _frames(20)
 	_save(out, "roads_shed")
+	_look(game, sim.region.index(at.x + 24, at.y), 25.0, 14.0)
+	await _frames(20)
+	_save(out, "roads_dirt")
+	_look(game, sim.region.index(at.x + 5, at.y), 25.0, 11.0)
+	await _frames(20)
+	_save(out, "roads_planks")
 	for i: int in 3000:
 		sim.step()
 		var found := -1

@@ -589,7 +589,9 @@ Notatki z realizacji:
   zjazd do drzwi do 5 m). Budynek z dojazdem zostawia towar wozom, chyba że bufor jest prawie pełny albo zaraz stanie. Wóz jest
   na zewnątrz, gdy woźnica jest w `LogisticsSystem.carts`. Bufor budynku mieści teraz co najmniej 24 sztuki. Drogę gruntową rysuje shader terenu
   (zielony kanał `wear_map`), deski i mosty `RoadsView`, konia z wozem `cart.gdshader`. Dwa palce zawsze ruszają kamerą.
-  Do zrobienia później: bruk (gdy będzie kamień), budowa dróg trwająca w czasie, łagodzenie stoków pod drogą.
+  Na stopniach terenu `RoadsView` rysuje rampy (niższa komórka wznosi się do wyższej); to tylko widok, teren w symulacji się nie
+  zmienia. Wysokość postaci i wozów na drodze: `RoadsView.surface()`.
+  Do zrobienia później: bruk (gdy będzie kamień), budowa dróg trwająca w czasie.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

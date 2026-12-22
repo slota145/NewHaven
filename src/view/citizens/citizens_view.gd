@@ -25,6 +25,8 @@ enum Indoors { NO, UNSEEN, WORK, TABLE, BED }
 var rig: CameraRig
 ## To know which buildings are opened (optional).
 var buildings: BuildingsView
+## For the height of ramps on roads (optional).
+var roads: RoadsView
 ## How many figures were drawn in the last frame.
 var shown := 0
 var _sim: Simulation
@@ -231,6 +233,9 @@ func _park() -> void:
 
 ## Height of the ground between the middles of cells, without steps.
 func _smooth_ground(at: Vector2) -> float:
+	var road := roads.surface(at) if roads else -INF
+	if road > -INF:
+		return road
 	var p := at - Vector2(0.5, 0.5)
 	var a := p.floor() + Vector2(0.5, 0.5)
 	var t := p - p.floor()
@@ -372,7 +377,9 @@ func position_of(c: Citizen, time: float) -> Vector4:
 	var y0 := _ground(Walk.centre(c.walk.cells[i], size))
 	var y1 := _ground(Walk.centre(c.walk.cells[mini(i + 1, c.walk.cells.size() - 1)], size))
 	var dir := front - back
-	return Vector4(pos.x + aside.x, lerpf(y0, y1, smoothstep(0.3, 0.7, p - i)), pos.y + aside.y, atan2(dir.x, dir.y))
+	var y := lerpf(y0, y1, smoothstep(0.3, 0.7, p - i))
+	var road := roads.surface(pos + aside) if roads else -INF
+	return Vector4(pos.x + aside.x, road if road > -INF else y, pos.y + aside.y, atan2(dir.x, dir.y))
 
 
 ## Children grow a little every day; grown-ups differ slightly in height.

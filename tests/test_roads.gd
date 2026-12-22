@@ -303,11 +303,43 @@ func _view() -> void:
 	var banks := _banks(sim)
 	sim.roads.build(banks[0], banks[1], DIRT)
 	check(game.roads_view._nodes.size() > 0, "the bridge is drawn")
+	_ramps(game, sim)
 	var parked := _place(sim, &"cart_shed", _free_spot(sim))
 	parked.workers = 2
 	await wait_frames(2)
 	check(game.citizens_view.carts_shown == 2, "carts wait in front of their shed (%d)" % game.citizens_view.carts_shown)
 	remove_tree(SaveFiles.folder)
+
+
+## Over a step of the ground a road is a slope without gaps, never under the ground.
+func _ramps(game: Node, sim: Simulation) -> void:
+	var view: RoadsView = game.roads_view
+	for kind: int in [DIRT, PLANKS]:
+		var done := false
+		for z: int in range(6, sim.region.size - 6, 3):
+			for x: int in range(6, sim.region.size - 30, 5):
+				var rect := Rect2i(x, z, 16, 2)
+				var h := sim.region.height_range(rect)
+				var p := sim.roads.plan(rect.position, Vector2i(x + 14, z), kind)
+				if h.y - h.x < 2 or h.y - h.x > 6 or p.bridge_length or not p.blocked.is_empty() or p.cells.size() != 32:
+					continue
+				sim.roads.build(rect.position, Vector2i(x + 14, z), kind)
+				var above := true
+				var highest := 0.0
+				var last := view.surface(Vector2(x + 0.05, z + 1.0))
+				for i: int in range(2, 159):
+					var at := Vector2(x + i * 0.1, z + 1.0)
+					var y := view.surface(at)
+					highest = maxf(highest, absf(y - last))
+					above = above and y >= sim.region.height_m(floori(at.x), floori(at.y)) - 0.001
+					last = y
+				check(above and highest <= (h.y - h.x) * RegionMap.HEIGHT_STEP * 0.1 + 0.011, "%s: a smooth ramp over %d steps (%.2f m at most)" % [
+					"dirt" if kind == DIRT else "planks", h.y - h.x, highest])
+				done = true
+				break
+			if done:
+				break
+		check(done, "a slope to build on")
 
 
 func _free_spot(sim: Simulation) -> Vector2i:

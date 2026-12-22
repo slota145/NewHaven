@@ -197,6 +197,14 @@ func show_wear(wear: Dictionary[int, int], roads: Dictionary[int, int] = {}) -> 
 		_wear_texture.update(image)
 
 
+## Colour of the ground's top in a cell (as TerrainMesher paints it).
+func ground_color(x: int, z: int) -> Color:
+	var kind := _map.terrain_at(x, z)
+	var c := _colors[kind]
+	var jitter := 0.95 + 0.1 * RegionGenerator.hash01(_map.world_seed + 99, x, z)
+	return Color(c.r * jitter, c.g * jitter, c.b * jitter, _vegetation[kind])
+
+
 func set_season(value: float) -> void:
 	land_material.set_shader_parameter("season", value)
 	ground_material.set_shader_parameter("season", value)

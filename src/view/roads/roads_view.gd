@@ -1,22 +1,28 @@
 class_name RoadsView
 extends Node3D
 ## Draws roads of planks and bridges as meshes in 32 m chunks. Dirt roads are part of the ground (terrain
-## shader, RegionView.show_wear).
+## shader, RegionView.show_wear). Where the ground has a step, a road gets a ramp over it: the lower cell rises
+## to the higher one, so no wall of the step is left to see.
 
 const CHUNK := 32
 const BOARD: Array[Color] = [Color("#b98a58"), Color("#a87a4c"), Color("#c29766")]
 const BEAM := Color("#5a3a22")
 const RAIL := Color("#8a5f3b")
 const RAIL_HEIGHT := 0.75
+## Thickness of the boards on the ground.
+const BOARD_TOP := 0.06
 
 var _sim: Simulation
-var _material: Material
-var _nodes: Dictionary[Vector2i, MeshInstance3D] = {}
+var _region: RegionView
+## Chunk -> its meshes (planks and bridges; ramps of dirt roads).
+var _nodes: Dictionary[Vector2i, Array] = {}
+## Cells with a ramp -> height of the corners (-x -z, +x -z, -x +z, +x +z), in metres.
+var _ramps: Dictionary[int, Vector4] = {}
 
 
-func setup(sim: Simulation, material: Material) -> void:
+func setup(sim: Simulation, region: RegionView) -> void:
 	_sim = sim
-	_material = material
+	_region = region
 	sim.events.roads_changed.connect(rebuild)
 	rebuild(PackedInt32Array(sim.roads.kinds.keys()))
 
@@ -36,38 +42,119 @@ func rebuild(cells: PackedInt32Array) -> void:
 
 func _build_chunk(chunk: Vector2i) -> void:
 	if _nodes.has(chunk):
-		_nodes[chunk].free()
+		for node: MeshInstance3D in _nodes[chunk]:
+			node.free()
 		_nodes.erase(chunk)
 	var map := _sim.region
 	var m := MeshBuilder.new()
+	var dirt := MeshBuilder.new()
 	for z: int in range(chunk.y * CHUNK, mini((chunk.y + 1) * CHUNK, map.size)):
 		for x: int in range(chunk.x * CHUNK, mini((chunk.x + 1) * CHUNK, map.size)):
 			var kind: int = _sim.roads.kinds.get(map.index(x, z), RoadSystem.Kind.NONE)
-			if kind == RoadSystem.Kind.PLANKS:
-				_boards(m, x, z, map.height_m(x, z) - 0.02, map.height_m(x, z) + 0.06)
+			_ramps.erase(map.index(x, z))
+			if kind == RoadSystem.Kind.PLANKS or kind == RoadSystem.Kind.DIRT:
+				var ground := map.height_m(x, z)
+				var h := Vector4(_corner(x, z, 0, 0), _corner(x, z, 1, 0), _corner(x, z, 0, 1), _corner(x, z, 1, 1))
+				var ramp := h != Vector4.ONE * ground
+				if ramp:
+					_ramps[map.index(x, z)] = h
+				if kind == RoadSystem.Kind.PLANKS:
+					_boards(m, x, z, h, ground)
+				elif ramp:
+					_dirt_ramp(dirt, x, z, h, ground)
 			elif kind == RoadSystem.Kind.BRIDGE:
 				_bridge(m, x, z)
-	if m.is_empty():
-		return
 	for i: int in m.colors.size():
 		m.colors[i].a = 0.0  # not alive: snow lies on it in winter
-	var node := MeshInstance3D.new()
-	node.mesh = m.build()
-	node.material_override = _material
-	add_child(node)
-	_nodes[chunk] = node
+	var nodes: Array = []
+	for part: Array in [[m, _region.ground_material], [dirt, _region.land_material]]:
+		var mesh: MeshBuilder = part[0]
+		if mesh.is_empty():
+			continue
+		var node := MeshInstance3D.new()
+		node.mesh = mesh.build()
+		node.material_override = part[1]
+		add_child(node)
+		nodes.append(node)
+	if not nodes.is_empty():
+		_nodes[chunk] = nodes
+
+
+## Height of the road's surface at a place (metres), or -INF where there is no road on the ground.
+func surface(at: Vector2) -> float:
+	var x := floori(at.x)
+	var z := floori(at.y)
+	var map := _sim.region
+	if not map.in_bounds(x, z):
+		return -INF
+	var cell := map.index(x, z)
+	var kind: int = _sim.roads.kinds.get(cell, RoadSystem.Kind.NONE)
+	if kind != RoadSystem.Kind.DIRT and kind != RoadSystem.Kind.PLANKS:
+		return -INF
+	var up := BOARD_TOP if kind == RoadSystem.Kind.PLANKS else 0.0
+	return up + (_at(_ramps[cell], at.x - x, at.y - z) if _ramps.has(cell) else map.height_m(x, z))
+
+
+## A corner of the cell is as high as the highest road cell around it (towards a bridge: halfway to its deck).
+func _corner(x: int, z: int, dx: int, dz: int) -> float:
+	var map := _sim.region
+	var own := map.height_m(x, z)
+	var top := own
+	for cz: int in range(z + dz - 1, z + dz + 1):
+		for cx: int in range(x + dx - 1, x + dx + 1):
+			if not map.in_bounds(cx, cz) or not _sim.roads.has(map.index(cx, cz)):
+				continue
+			var h := _sim.roads.height_m(cx, cz)
+			top = maxf(top, (own + h) * 0.5 if _is_bridge(cx, cz) else h)
+	return top
+
+
+## Height inside a cell (0..1, 0..1) between its corners.
+static func _at(h: Vector4, x: float, z: float) -> float:
+	return lerpf(lerpf(h.x, h.y, x), lerpf(h.z, h.w, x), z)
+
+
+## A sloping block from the ground up to the corners' heights.
+static func _slab(m: MeshBuilder, x0: float, z0: float, x1: float, z1: float, low: float, h: Vector4, top: Color, side: Color) -> void:
+	var a := Vector3(x0, h.x, z0)
+	var b := Vector3(x1, h.y, z0)
+	var c := Vector3(x0, h.z, z1)
+	var d := Vector3(x1, h.w, z1)
+	var normal := (c - b).cross(d - a).normalized()
+	m.quad(a, b, d, c, normal if normal.y > 0.0 else -normal, top)
+	for edge: Array in [[a, b, Vector3.FORWARD], [c, d, Vector3.BACK], [a, c, Vector3.LEFT], [b, d, Vector3.RIGHT]]:
+		var p: Vector3 = edge[0]
+		var q: Vector3 = edge[1]
+		if maxf(p.y, q.y) > low + 0.001:
+			m.quad(Vector3(p.x, low, p.z), Vector3(q.x, low, q.z), q, p, edge[2], side)
+
+
+## The ground of a dirt road raised to a ramp; the terrain shader paints the gravel on it.
+func _dirt_ramp(m: MeshBuilder, x: int, z: int, h: Vector4, ground: float) -> void:
+	var earth := TerrainMesher.EARTH
+	_slab(m, x, z, x + 1, z + 1, ground, h + Vector4.ONE * 0.01, _region.ground_color(x, z), Color(earth.r, earth.g, earth.b, 0.0))
 
 
 ## Three boards across the road in one cell.
-func _boards(m: MeshBuilder, x: int, z: int, low: float, top: float) -> void:
+func _boards(m: MeshBuilder, x: int, z: int, h: Vector4, ground: float) -> void:
 	var along := _sim.roads.along_x.has(_sim.region.index(x, z))
 	for i: int in 3:
-		_board(m, x, z, along, i, low, top)
+		var c := _board_color(x, z, along, i)
+		var a := i / 3.0 + 0.01
+		var b := (i + 1) / 3.0 - 0.02
+		var lo := Vector2(a, 0.0) if along else Vector2(0.0, a)
+		var hi := Vector2(b, 1.0) if along else Vector2(1.0, b)
+		var corners := Vector4(_at(h, lo.x, lo.y), _at(h, hi.x, lo.y), _at(h, lo.x, hi.y), _at(h, hi.x, hi.y))
+		_slab(m, x + lo.x, z + lo.y, x + hi.x, z + hi.y, ground - 0.02, corners + Vector4.ONE * BOARD_TOP, c,
+			Color(c.r * 0.88, c.g * 0.88, c.b * 0.88))
+
+
+static func _board_color(x: int, z: int, along: bool, i: int) -> Color:
+	return BOARD[floori(RegionGenerator.hash01(31, (x if along else z) * 3 + i, 0) * 2.99)]
 
 
 func _board(m: MeshBuilder, x: int, z: int, along: bool, i: int, low: float, top: float) -> void:
-	var r := RegionGenerator.hash01(31, (x if along else z) * 3 + i, 0)
-	var c := BOARD[floori(r * 2.99)]
+	var c := _board_color(x, z, along, i)
 	var a := i / 3.0 + 0.01
 	var b := (i + 1) / 3.0 - 0.02
 	if along:
