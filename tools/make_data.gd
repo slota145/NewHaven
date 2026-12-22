@@ -42,6 +42,11 @@ func _initialize() -> void:
 		{"workers": 4, "time": 0, "store": true, "jobs": ["tragarz", "tragarka"]}, [],
 		{"spots": [Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0), Vector3(-0.7, 0.6, 0), Vector3(0.7, 0.6, 0)],
 		"poses": ["stand", "stand", "stand", "stand"]})
+	_building(&"cart_shed", "Wozownia", &"storage", Vector2i(8, 10), {&"wood": 14, &"planks": 12}, 420,
+		"Woźnice z końmi i wozami. Wóz bierze 4 razy więcej niż człowiek i jedzie szybciej, ale tylko drogą. Doprowadź drogę do wozowni, magazynu i warsztatów.",
+		Color(0.72, 0.55, 0.38), Color(0.5, 0.32, 0.2), 3.4, false,
+		{"workers": 2, "time": 0, "carts": true, "jobs": ["woźnica", "woźniczka"]}, [],
+		{"yard": 5.0, "open": true, "spots": [Vector3(0, 0.6, 90), Vector3(0, 2.6, 270)], "poses": ["stand", "stand"]})
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
 		{&"wood": 60, &"planks": 30, &"bread": 40}, 1.0, false, 3, 2)
 	_setup("peaceful", "Spokojna", "Więcej zapasów i szybsza budowa — na spokojny start.",
@@ -91,6 +96,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.harvest = production.get("harvest", &"")
 		def.buffer_cycles = production.get("buffer", def.buffer_cycles)
 		def.store = production.get("store", false)
+		def.carts = production.get("carts", false)
 		def.work_radius = production.get("radius", 0)
 	_save(def, "res://data/buildings/%s.tres" % id)
 

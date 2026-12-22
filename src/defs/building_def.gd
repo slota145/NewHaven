@@ -47,6 +47,8 @@ extends Resource
 
 ## Goods can be taken here and fetched from here; its workers are porters.
 @export var store := false
+## Its workers drive carts (one each), which go only on roads.
+@export var carts := false
 
 
 ## Has work places (for production or porters).

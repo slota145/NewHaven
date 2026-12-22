@@ -253,6 +253,14 @@ static func _shed(m: MeshBuilder, def: BuildingDef) -> void:
 		for x: float in [-3.1, -1.2]:
 			m.box(Vector3(x, FLOOR_Y, -2.5), Vector3(x + 0.12, 1.0, -1.9), BEAM)
 		m.box(Vector3(-2.7, 1.12, -2.3), Vector3(-1.4, 1.2, -2.05), PLANK)
+	elif def.id == &"cart_shed":
+		# stalls with hay, sacks of oats
+		for i: int in 4:
+			var x := -3.2 + i * 1.7
+			m.box(Vector3(x, FLOOR_Y, -4.3), Vector3(x + 1.3, 0.75 + 0.25 * (i % 2), -3.3), RIPE)
+			m.box(Vector3(x - 0.02, 0.5, -4.32), Vector3(x + 1.32, 0.57, -3.28), POST, true)
+		for x: float in [-1.75, 1.65]:
+			m.box(Vector3(x, FLOOR_Y, -4.3), Vector3(x + 0.12, 1.4, -1.2), BEAM)
 	_mark(m, from, INSIDE)
 
 
@@ -323,6 +331,10 @@ static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 				@warning_ignore("integer_division")
 				var z := 2.6 + (i / 3) * 0.3
 				m.box(Vector3(x, 1.05, z), Vector3(x + 0.36, 1.2, z + 0.2), CRUST)
+		&"cart_shed":
+			# a trough and a spare wheel's worth of logs
+			m.box(Vector3(-0.6, FLOOR_Y, -0.35), Vector3(0.6, 0.8, 0.1), POST)
+			m.box(Vector3(-0.5, 0.78, -0.27), Vector3(0.5, 0.82, 0.02), Color("#4fb3bf"))
 		&"mill":
 			for i: int in 3:
 				m.box(Vector3(1.3 + i * 0.42, FLOOR_Y, 2.62), Vector3(1.68 + i * 0.42, 0.8, 2.92), LINEN)

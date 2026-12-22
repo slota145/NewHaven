@@ -13,6 +13,10 @@ const LEVELS: Array[int] = [40, 110]
 const MAX_WEAR := 200
 ## Time to cross a cell on a path of each level, against its ground.
 const LEVEL_TIME: Array[float] = [1.0, 0.85, 0.7]
+## The fastest ground (a road of planks), against which the search measures all others.
+const FASTEST := 0.5
+## Metres a cart goes off the road to reach a door.
+const CART_REACH := 5
 const WATER_TIME := 1.5
 const WATER_COST := 12.0
 const TREE_COST := 4.0
@@ -38,6 +42,9 @@ var _ground_time := PackedFloat32Array()
 var _routes: Dictionary[int, PackedInt32Array] = {}
 ## When each cell of a known way is reached (Walk.times).
 var _times: Dictionary[int, PackedInt32Array] = {}
+## Only the roads, for carts; and their ways found since the last change.
+var _cart_grid: AStarGrid2D
+var _cart_ways: Dictionary[int, PackedInt32Array] = {}
 
 
 func _init(sim: Simulation) -> void:
@@ -70,6 +77,7 @@ func _read(area: Rect2i) -> void:
 			_update_cell(x, z)
 	_routes.clear()
 	_times.clear()
+	_cart_ways.clear()
 
 
 func update_cells(cells: PackedInt32Array) -> void:
@@ -78,6 +86,7 @@ func update_cells(cells: PackedInt32Array) -> void:
 		_update_cell(p.x, p.y)
 	_routes.clear()
 	_times.clear()
+	_cart_ways.clear()
 
 
 ## A tree was cut or has grown: the ways will know at midnight.
@@ -86,12 +95,26 @@ func tree_changed(cell: int) -> void:
 		new_trees[cell] = true
 
 
+## Roads were built or removed on these cells.
+func on_roads_changed(cells: PackedInt32Array, trees: PackedInt32Array) -> void:
+	for cell: int in cells:
+		wear.erase(cell)
+		levels.erase(cell)
+		new_trees.erase(cell)
+	for cell: int in trees:
+		new_trees.erase(cell)
+	update_cells(trees)
+	update_cells(cells)
+	_cart_grid = null
+	wear_version += 1
+
+
 func is_blocked(cell: int) -> bool:
 	return _sim.buildings.occupancy[cell] != 0
 
 
 func is_water(cell: int) -> bool:
-	return _map.terrain[cell] == RegionMap.WATER
+	return _map.terrain[cell] == RegionMap.WATER and not _sim.roads.is_bridge(cell)
 
 
 ## Free dry ground a person can stand on.
@@ -128,8 +151,77 @@ func route(from: int, to: int) -> PackedInt32Array:
 	return out
 
 
+## The way of a cart: along roads only, but for a few metres at the doors. Empty when no road joins the two.
+func cart_way(from: int, to: int) -> PackedInt32Array:
+	if _sim.roads.kinds.is_empty():
+		return PackedInt32Array()
+	var key := from * _map.size * _map.size + to
+	if not _cart_ways.has(key):
+		_cart_ways[key] = _find_cart_way(from, to)
+	return _cart_ways[key]
+
+
+func _find_cart_way(from: int, to: int) -> PackedInt32Array:
+	var a := _road_near(from)
+	var b := _road_near(to)
+	if a < 0 or b < 0:
+		return PackedInt32Array()
+	if from == to:
+		return PackedInt32Array([from])
+	if _cart_grid == null:
+		_cart_grid = AStarGrid2D.new()
+		_cart_grid.region = _grid.region
+		_cart_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		_cart_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		_cart_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		_cart_grid.update()
+		_cart_grid.fill_solid_region(_grid.region, true)
+		for cell: int in _sim.roads.kinds:
+			_cart_grid.set_point_solid(_pos(cell), false)
+			_cart_grid.set_point_weight_scale(_pos(cell), cell_time(cell) / FASTEST)
+	var out := PackedInt32Array([from])
+	if from != a:
+		out = route(from, a).duplicate()
+	var road := PackedInt32Array()
+	for p: Vector2i in _cart_grid.get_id_path(_pos(a), _pos(b)):
+		road.append(_map.index(p.x, p.y))
+	if road.is_empty():
+		return PackedInt32Array()
+	out.append_array(road.slice(1))
+	if b != to:
+		out.append_array(route(b, to).slice(1))
+	return out
+
+
+## The nearest road cell a door can be reached from (-1 = none).
+func _road_near(cell: int) -> int:
+	if _sim.roads.has(cell):
+		return cell
+	var p := _pos(cell)
+	var best := -1
+	var best_d := INF
+	for dz: int in range(-CART_REACH, CART_REACH + 1):
+		for dx: int in range(-CART_REACH, CART_REACH + 1):
+			var d := float(dx * dx + dz * dz)
+			if d < best_d and _map.in_bounds(p.x + dx, p.y + dz):
+				var near := _map.index(p.x + dx, p.y + dz)
+				if _sim.roads.has(near) and not _sim.roads.is_bridge(near):
+					var way := route(cell, near)
+					if not way.is_empty() and way.size() <= CART_REACH * 2 and _dry(way):
+						best = near
+						best_d = d
+	return best
+
+
+func _dry(way: PackedInt32Array) -> bool:
+	for cell: int in way:
+		if is_water(cell):
+			return false
+	return true
+
+
 ## Makes a walk along the way that starts at the tick.
-func walk(way: PackedInt32Array, tick: int) -> Walk:
+func walk(way: PackedInt32Array, tick: int, pace := 1.0) -> Walk:
 	var w := Walk.new()
 	w.cells = way
 	w.depart_tick = tick
@@ -138,6 +230,10 @@ func walk(way: PackedInt32Array, tick: int) -> Walk:
 	w.times = _times[key] if known else _times_of(way)
 	if not known and _routes.has(key) and _routes[key] == way:
 		_times[key] = w.times
+	if pace != 1.0:
+		w.times = w.times.duplicate()
+		for i: int in w.times.size():
+			w.times[i] = roundi(w.times[i] / pace)
 	w.arrive_tick = tick + maxi(1, ceili(float(w.times[-1]) / Walk.UNITS))
 	return w
 
@@ -156,13 +252,15 @@ func _times_of(way: PackedInt32Array) -> PackedInt32Array:
 
 ## How much longer than on a meadow one walks through the cell.
 func cell_time(cell: int) -> float:
+	if _sim.roads.kinds.has(cell):
+		return RoadSystem.TIME[_sim.roads.kinds[cell]]
 	return _ground_time[_map.terrain[cell]] * LEVEL_TIME[levels.get(cell, 0)]
 
 
 ## Someone walked there: the ground wears.
 func tread(cells: PackedInt32Array) -> void:
 	for cell: int in cells:
-		if not is_water(cell) and not is_blocked(cell):
+		if not is_water(cell) and not is_blocked(cell) and not _sim.roads.has(cell):
 			wear[cell] = mini(wear.get(cell, 0) + _sim.balance.wear_per_walk, MAX_WEAR)
 			walked[cell] = true
 	wear_version += 1
@@ -208,19 +306,20 @@ func _update_cell(x: int, z: int) -> void:
 	var cell := _map.index(x, z)
 	_grid.set_point_solid(p, is_blocked(cell))
 	var cost := cell_time(cell)
-	if _map.terrain[cell] == RegionMap.WATER:
+	if is_water(cell):
 		cost += WATER_COST
-	else:
+	elif not _sim.roads.is_bridge(cell):
 		var h := _map.heights[cell]
 		var steepest := 0
 		for d: Vector2i in NEIGHBOURS:
 			if _map.in_bounds(x + d.x, z + d.y) and not _map.is_water(x + d.x, z + d.y):
 				steepest = maxi(steepest, absi(_map.height(x + d.x, z + d.y) - h))
-		cost += maxi(steepest - 1, 0) * 0.6 + (8.0 if steepest > 4 else 0.0)
-		if _map.has_tree(cell) != new_trees.has(cell):
+		var road := _sim.roads.has(cell)
+		cost += (0.0 if road else maxi(steepest - 1, 0) * 0.6) + (8.0 if steepest > 4 else 0.0)
+		if not road and _map.has_tree(cell) != new_trees.has(cell):
 			cost += TREE_COST
 	# at least 1 everywhere, or the search would not find the best way
-	_grid.set_point_weight_scale(p, maxf(cost / LEVEL_TIME[-1], 1.0))
+	_grid.set_point_weight_scale(p, maxf(cost / FASTEST, 1.0))
 
 
 @warning_ignore("integer_division")

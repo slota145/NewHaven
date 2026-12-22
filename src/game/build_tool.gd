@@ -18,6 +18,8 @@ const GRID_RADIUS := 5
 const NONE := Vector2i(-1, -1)
 
 var runner: SimRunner
+## While roads are drawn, touches are not for this tool.
+var roads: RoadTool
 var camera: Camera3D
 var def_id: StringName = &""
 var rotation_q := 0
@@ -123,6 +125,9 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if runner == null:
+		return
+	if roads and roads.active():
+		_touches = 0
 		return
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
@@ -319,7 +324,7 @@ func _line(m: MeshBuilder, lo: Vector3, hi: Vector3, color: Color) -> void:
 func _cell_blocks(def: BuildingDef, x: int, z: int) -> bool:
 	var sim := runner.simulation
 	var map := sim.region
-	if map.is_water(x, z) or sim.buildings.at(Vector2i(x, z)) != 0:
+	if map.is_water(x, z) or sim.buildings.at(Vector2i(x, z)) != 0 or sim.roads.has(map.index(x, z)):
 		return true
 	var tid := map.terrain_id(x, z)
 	var tdef: TerrainDef = sim.terrain_defs.get(tid)

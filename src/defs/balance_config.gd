@@ -29,6 +29,9 @@ extends Resource
 @export_group("Carrying")
 ## Goods one person carries at a time.
 @export var carry_capacity: int = 8
+## Goods a cart takes at a time, and how much faster than people it goes.
+@export var cart_capacity: int = 32
+@export var cart_pace: float = 1.5
 
 @export_group("Food")
 ## Goods people eat, in the order they are taken; and the minute of the day of the meal (20:30).

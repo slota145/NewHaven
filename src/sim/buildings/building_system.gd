@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -12,6 +12,7 @@ const PROBLEM_TEXT := {
 	Problem.STEEP: "Teren jest za stromy",
 	Problem.OCCUPIED: "Miejsce jest zajęte",
 	Problem.COST: "Brakuje towarów",
+	Problem.ROAD: "Tędy biegnie droga",
 }
 const FINISH_EVENT := &"building_finished"
 
@@ -73,6 +74,8 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 		for x: int in range(rect.position.x, rect.end.x):
 			if occupancy[map.index(x, z)] != 0:
 				return Problem.OCCUPIED
+			if _sim.roads.has(map.index(x, z)):
+				return Problem.ROAD
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(def.build_cost):
 		return Problem.COST
 	return Problem.NONE

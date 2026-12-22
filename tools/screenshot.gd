@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -52,6 +52,10 @@ func _run() -> void:
 		await _inside(game, out)
 	if part == "" or part == "farm":
 		await _farm(game, out)
+	if part == "roads":
+		await _roads(game, out)
+		quit()
+		return
 	if part == "carry":
 		await _carry(game, out)
 	if part == "saves":
@@ -417,3 +421,103 @@ func _benchmark(out: String) -> void:
 		await process_frame
 	await _frames(10)
 	_save(out, "bench_report")
+
+
+## A street with a store, a cart shed and workshops, a bridge, a cart on the way, and drawing a road.
+func _roads(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 4)
+	var size := sim.region.size
+	var at := _street(sim)
+	print("street at ", at)
+	var trees := sim.region.remove_trees_in(Rect2i(at.x - 2, at.y - 14, 56, 30))
+	sim.events.trees_removed.emit(trees)
+	for i: int in 300:
+		sim.step()
+	var ids: Array[StringName] = [&"storehouse", &"cart_shed", &"mill", &"bakery", &"sawmill"]
+	var x := at.x
+	for id: StringName in ids:
+		var foot: Vector2i = sim.building_defs[id].footprint
+		if sim.buildings.place(id, Vector2i(x, at.y - foot.y - 1), 0) == 0:
+			print("no room for ", id)
+		x += foot.x + 2
+	for i: int in 3:
+		sim.buildings.place(&"field", Vector2i(at.x + i * 12, at.y + 3), 2)
+	game.road_tool.start(RoadSystem.Kind.DIRT)
+	game.road_tool.draw_line(at, at + Vector2i(x - at.x - 2, 0))
+	_look(game, sim.region.index(at.x + 20, at.y), -25.0, 45.0)
+	await _frames(20)
+	_save(out, "roads_draw")
+	game.road_tool.confirm()
+	var banks := _crossing(sim, at + Vector2i(20, 0))
+	print("bridge ", banks)
+	game.road_tool.draw_line(banks[0], banks[1])
+	_look(game, sim.region.index((banks[0].x + banks[1].x) >> 1, (banks[0].y + banks[1].y) >> 1), 30.0, 24.0)
+	await _frames(20)
+	_save(out, "roads_bridge_draw")
+	game.road_tool.confirm()
+	game.road_tool.cancel()
+	sim.step()
+	await _frames(20)
+	_save(out, "roads_bridge")
+	for i: int in 1440 + 300:
+		sim.step()
+	sim.roads.build(at, at + Vector2i(18, 0), RoadSystem.Kind.PLANKS)
+	_look(game, sim.region.index(at.x + 20, at.y), -25.0, 45.0)
+	await _frames(20)
+	_save(out, "roads_street")
+	_look(game, sim.region.index(at.x + 13, at.y - 4), 20.0, 17.0)
+	await _frames(20)
+	_save(out, "roads_shed")
+	for i: int in 3000:
+		sim.step()
+		var found := -1
+		for id: int in sim.logistics.carts:
+			var c: Citizen = sim.population.citizens[id]
+			var h: Haul = sim.logistics.hauls.get(id)
+			if c.walk and h and h.loaded and c.walk.cells.size() > 12 and absf(c.walk.progress(sim.tick) - c.walk.cells.size() * 0.5) < 3.0:
+				found = c.walk.cells[floori(c.walk.progress(sim.tick))]
+		if found >= 0:
+			_look(game, found, 25.0, 11.0)
+			await _frames(20)
+			_save(out, "roads_cart")
+			break
+	print("carts: ", sim.logistics.carts.size(), " stock ", sim.stockpile.amounts)
+
+
+## Dry ground for a street 46 m long, nearest to the middle.
+func _street(sim: Simulation) -> Vector2i:
+	var best := Vector2i(10, 20)
+	var best_d := INF
+	for z: int in range(14, sim.region.size - 14, 2):
+		for x: int in range(4, sim.region.size - 50, 2):
+			var d := Vector2(x + 23, z).distance_to(Vector2.ONE * sim.region.size * 0.5)
+			if d >= best_d:
+				continue
+			var ok := sim.region.height_range(Rect2i(x, z - 11, 46, 22))
+			if ok.y - ok.x > 8:
+				continue
+			var dry := true
+			for cx: int in range(x, x + 46, 3):
+				for cz: int in range(z - 11, z + 11, 3):
+					dry = dry and sim.paths.can_stand(cx, cz)
+			if dry:
+				best = Vector2i(x, z)
+				best_d = d
+	return best
+
+
+func _crossing(sim: Simulation, near: Vector2i) -> Array[Vector2i]:
+	var best: Array[Vector2i] = [near, near]
+	var best_d := INF
+	for z: int in range(10, sim.region.size - 10, 3):
+		for x: int in range(10, sim.region.size - 30, 2):
+			var d := Vector2(x, z).distance_to(near)
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				if d < best_d and x + step.x * 22 < sim.region.size - 3 and z + step.y * 22 < sim.region.size - 3:
+					var p := sim.roads.plan(Vector2i(x, z), Vector2i(x, z) + step * 20, RoadSystem.Kind.DIRT)
+					if p.problem == RoadSystem.Problem.NONE and p.bridge_length >= 6 and p.blocked.is_empty():
+						best = [Vector2i(x, z), Vector2i(x, z) + step * 20]
+						best_d = d
+	return best

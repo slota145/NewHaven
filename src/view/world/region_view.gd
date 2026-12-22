@@ -179,14 +179,16 @@ func _add_trees(parent: Node3D, map: RegionMap, cells: PackedInt32Array, mesh: A
 	parent.set_meta("triangles", int(parent.get_meta("triangles", 0)) + tris)
 
 
-## Shows how much walking has worn the ground (PathGrid.wear).
-func show_wear(wear: Dictionary[int, int]) -> void:
+## Shows how much walking has worn the ground (PathGrid.wear) and the dirt roads (RoadSystem.kinds).
+func show_wear(wear: Dictionary[int, int], roads: Dictionary[int, int] = {}) -> void:
 	var data := PackedByteArray()
-	data.resize(_map.size * _map.size)
+	data.resize(_map.size * _map.size * 2)
 	for cell: int in wear:
 		@warning_ignore("integer_division")
-		data[cell] = mini(wear[cell] * 255 / PathGrid.MAX_WEAR, 255)
-	var image := Image.create_from_data(_map.size, _map.size, false, Image.FORMAT_L8, data)
+		data[cell * 2] = mini(wear[cell] * 255 / PathGrid.MAX_WEAR, 255)
+	for cell: int in roads:
+		data[cell * 2 + 1] = 255 if roads[cell] == RoadSystem.Kind.DIRT else 0
+	var image := Image.create_from_data(_map.size, _map.size, false, Image.FORMAT_RG8, data)
 	if _wear_texture == null or _wear_texture.get_width() != _map.size:
 		_wear_texture = ImageTexture.create_from_image(image)
 		land_material.set_shader_parameter("wear_map", _wear_texture)

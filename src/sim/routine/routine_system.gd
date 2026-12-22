@@ -6,6 +6,7 @@ extends RefCounted
 ## A person decides only when the last activity ends (Citizen.until_tick); a walk is planned as a whole.
 ## The choices come from a hash of the person and the tick, so they do not disturb the simulation's rng.
 ## Families without a house live in the camp: each has a tent spot around the campfire.
+## Drivers fetch their cart from the shed, go from job to job with it and bring it back.
 ## Porters and people without a job carry goods; what and where to is LogisticsSystem's choice.
 
 const LEISURE_START := 7 * 60
@@ -82,6 +83,16 @@ func on_building_placed(b: Building) -> void:
 			tents.erase(family)
 
 
+## A road was built: tents move out of its way.
+func on_roads_changed(cells: Dictionary[int, int]) -> void:
+	for family: int in tents.keys():
+		for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var p := _pos(tents[family]) + d
+			if _sim.region.in_bounds(p.x, p.y) and cells.get(_sim.region.index(p.x, p.y), RoadSystem.Kind.NONE) != RoadSystem.Kind.NONE:
+				tents.erase(family)
+				break
+
+
 func on_building_removed(b: Building) -> void:
 	for id: int in _sim.population.citizens:
 		var c: Citizen = _sim.population.citizens[id]
@@ -110,6 +121,8 @@ func _decide(c: Citizen) -> void:
 		return
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var work: Building = _sim.buildings.buildings.get(c.workplace_id)
+	if _sim.logistics.carts.has(c.id) and (work == null or not (_sim.building_defs[work.def_id] as BuildingDef).carts):
+		_sim.logistics.carts.erase(c.id)  # no driver any more
 	if work:
 		_worker(c, work, minute)
 	elif c.stage != Citizen.Stage.CHILD and _new_haul(c):
@@ -130,13 +143,22 @@ func _carry(c: Citizen) -> bool:
 
 
 ## Takes on a trip if there is something to carry (only: for this building).
-func _new_haul(c: Citizen, only := 0) -> bool:
-	return _sim.logistics.working_hours() and _sim.logistics.take_job(c, only) and _carry(c)
+func _new_haul(c: Citizen, only := 0, cart := false) -> bool:
+	return _sim.logistics.working_hours() and _sim.logistics.take_job(c, only, cart) and _carry(c)
 
 
 func _worker(c: Citizen, work: Building, minute: int) -> void:
 	var b := _sim.balance
 	var door := door_cell(work)
+	var def: BuildingDef = _sim.building_defs[work.def_id]
+	if _sim.logistics.carts.has(c.id):
+		# the next job from here, or the cart goes back to its shed first
+		if _new_haul(c, 0, true):
+			return
+		if c.cell != door:
+			_go(c, Citizen.Act.WORK, door, 1, work.id)
+			return
+		_sim.logistics.carts.erase(c.id)
 	# how long before work this person must leave home
 	var way := _sim.paths.route(home_cell(c), door)
 	var lead := _pick(c, 2, 8, true)
@@ -148,9 +170,8 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		_home(c, _until_minute(minute, leave))
 		return
 	var left := end - minute
-	var def: BuildingDef = _sim.building_defs[work.def_id]
-	if def.store:
-		if not _new_haul(c):
+	if def.store or def.carts:
+		if (def.carts and c.cell != door) or not _new_haul(c, 0, def.carts):
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
 	if _sim.logistics.needs_help(work) and _new_haul(c, work.id):
@@ -199,9 +220,12 @@ func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) 
 	c.act = act
 	c.building_id = building_id
 	if c.cell != cell:
-		var way := _sim.paths.route(c.cell, cell)
+		var cart := _sim.logistics.carts.has(c.id)
+		var way := _sim.paths.cart_way(c.cell, cell) if cart else PackedInt32Array()
+		if way.is_empty():
+			way = _sim.paths.route(c.cell, cell)
 		if not way.is_empty():
-			c.walk = _sim.paths.walk(way, _sim.tick)
+			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace if cart else 1.0)
 			c.until_tick = c.walk.arrive_tick
 			return
 		c.cell = cell  # no way there (walled in): just be there
@@ -222,7 +246,8 @@ func _arrive(c: Citizen) -> void:
 			c.until_tick = mini(c.until_tick, _sim.tick + left)
 		var place: Building = _sim.buildings.buildings.get(c.building_id)
 		if place == null or c.workplace_id != place.id or place.target >= 0 \
-				or (_sim.building_defs[place.def_id] as BuildingDef).store:
+				or (_sim.building_defs[place.def_id] as BuildingDef).store \
+				or (_sim.building_defs[place.def_id] as BuildingDef).carts:
 			_decide(c)
 	else:
 		_decide(c)
@@ -319,7 +344,8 @@ func _clearing(p: Vector2i) -> bool:
 func _free_place(rect: Rect2i) -> bool:
 	for z: int in range(rect.position.y, rect.end.y):
 		for x: int in range(rect.position.x, rect.end.x):
-			if not _sim.paths.can_stand(x, z) or _sim.region.has_tree(_sim.region.index(x, z)):
+			if not _sim.paths.can_stand(x, z) or _sim.region.has_tree(_sim.region.index(x, z)) \
+					or _sim.roads.has(_sim.region.index(x, z)):
 				return false
 	var heights := _sim.region.height_range(rect)
 	return heights.y - heights.x <= 2

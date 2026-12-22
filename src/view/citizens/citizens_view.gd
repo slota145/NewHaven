@@ -7,6 +7,7 @@ extends Node3D
 ## at their work stations, at the table or in bed (decision D22). Children grow with age. Also the camp: tents and the campfire.
 
 const SHADER := preload("res://assets/shaders/citizen.gdshader")
+const CART_SHADER := preload("res://assets/shaders/cart.gdshader")
 ## Above this camera distance people are too small to see.
 const MAX_DISTANCE := 150.0
 const STEP_LENGTH := 1.5
@@ -33,6 +34,11 @@ var _boats: MultiMesh
 ## Loads in people's arms, one MultiMesh per kind of goods.
 var _loads: Dictionary[StringName, MultiMesh] = {}
 var _load_counts: Dictionary[StringName, int] = {}
+## Horses with carts: on the road and waiting in the sheds. Metres each driver has gone, for legs and wheels.
+var _carts: MultiMesh
+var _driven: Dictionary[int, float] = {}
+var _right: Dictionary[int, float] = {}
+var carts_shown := 0
 ## Direction each person looks in (turning smoothly).
 var _yaw: Dictionary[int, float] = {}
 ## Each worker's number in the team (which station they take).
@@ -58,6 +64,9 @@ func setup(sim: Simulation, clock: SimClock, wood_material: Material) -> void:
 	material.shader = SHADER
 	_people = [_multimesh(CitizenMeshes.person(false), material, true), _multimesh(CitizenMeshes.person(true), material, true)]
 	_boats = _multimesh(CitizenMeshes.boat(), wood_material, false)
+	var cart_material := ShaderMaterial.new()
+	cart_material.shader = CART_SHADER
+	_carts = _multimesh(CartMesh.build(), cart_material, true)
 	add_child(_camp)
 	sim.events.workforce_changed.connect(func() -> void: _stations_old = true)
 
@@ -70,6 +79,7 @@ func _process(delta: float) -> void:
 	var counts: Array[int] = [0, 0]
 	var boats := 0
 	_load_counts.clear()
+	carts_shown = 0
 	if _stations_old:
 		_number_workers()
 	if visible_now:
@@ -91,6 +101,11 @@ func _process(delta: float) -> void:
 					_behind.erase(id)
 					continue
 			var kind := 1 if c.female else 0
+			if _sim.logistics.carts.has(id):
+				_drive(c, time, passed, turn, kind, counts)
+				continue
+			_driven.erase(id)
+			_right.erase(id)
 			var place := position_of(c, time) if inside == Indoors.NO else _place_inside(c, inside)
 			var target := Vector3(place.x, place.y, place.z)
 			var behind := _follow(id, target, passed)
@@ -134,12 +149,92 @@ func _process(delta: float) -> void:
 			mm.set_instance_transform(counts[kind], Transform3D(basis, pos))
 			mm.set_instance_custom_data(counts[kind], look_of(c, pose))
 			counts[kind] += 1
+		_park()
+	_carts.visible_instance_count = carts_shown
 	for kind: int in 2:
 		_people[kind].visible_instance_count = counts[kind]
 	_boats.visible_instance_count = boats
 	for good: StringName in _loads:
 		_loads[good].visible_instance_count = _load_counts.get(good, 0)
 	shown = counts[0] + counts[1]
+
+
+## A driver on the cart with what it carries.
+func _drive(c: Citizen, time: float, passed: float, turn: float, kind: int, counts: Array[int]) -> void:
+	var size := _sim.region.size
+	var at := position_of(c, time)
+	var aside := _aside(c)
+	var here := Vector2(at.x - aside.x, at.z - aside.y)
+	var yaw := at.w
+	var ahead := here
+	if c.walk:
+		var p := c.walk.progress(time)
+		var last := c.walk.cells.size() - 1.0
+		# the axle follows the way, the horse is a little further on it
+		ahead = c.walk.point(minf(p + 1.8, last), size)
+		var tail := c.walk.point(maxf(p - 1.0, 0.0), size)
+		if ahead.distance_squared_to(tail) > 0.5:
+			yaw = atan2(ahead.x - tail.x, ahead.y - tail.y)
+	yaw = lerp_angle(_yaw[c.id], yaw, minf(turn * 0.7, 1.0)) if _yaw.has(c.id) else yaw
+	_yaw[c.id] = yaw
+	_places.erase(c.id)
+	_behind.erase(c.id)
+	var dir := Vector2(sin(yaw), cos(yaw))
+	# keeps to the right, so carts can pass each other (less on a bridge with its rails)
+	var bridge := _sim.region.in_bounds(floori(here.x), floori(here.y)) \
+		and _sim.roads.is_bridge(_sim.region.index(floori(here.x), floori(here.y)))
+	var right := move_toward(_right.get(c.id, 0.0), 0.2 if bridge else 0.6, passed * 0.3)
+	_right[c.id] = right
+	var way := here
+	here += Vector2(-dir.y, dir.x) * right
+	var y0 := _smooth_ground(way - dir * 0.9)
+	var y1 := _smooth_ground(way + dir * 2.3)
+	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -atan2(y1 - y0, 3.2))
+	var pos := Vector3(here.x, lerpf(y0, y1, 0.28), here.y)
+	var gone: float = _driven.get(c.id, 0.0) + (passed * 0.9 if c.walk else 0.0)
+	_driven[c.id] = fmod(gone, 1000.0)
+	_show_cart(Transform3D(basis, pos), _driven[c.id], c.appearance_seed)
+	var mm := _people[kind]
+	_grow(mm, counts[kind] + 1)
+	mm.set_instance_transform(counts[kind], Transform3D(basis, pos + basis * CartMesh.SEAT))
+	mm.set_instance_custom_data(counts[kind], look_of(c, 11.0))
+	counts[kind] += 1
+	var haul: Haul = _sim.logistics.hauls.get(c.id)
+	if haul and haul.loaded:
+		for i: int in clampi(ceili(haul.count / 8.0), 1, 4):
+			@warning_ignore("integer_division")
+			var spot := CartMesh.BED + Vector3(0.0, 0.3 * (i / 3), [-0.55, 0.0, 0.32, -0.3][i])
+			_show_load(haul.good, Transform3D(basis * Basis.from_scale(Vector3(0.75, 0.9, 1.0)), pos + basis * spot))
+
+
+func _show_cart(at: Transform3D, driven: float, look: int) -> void:
+	_grow(_carts, carts_shown + 1)
+	_carts.set_instance_transform(carts_shown, at)
+	_carts.set_instance_custom_data(carts_shown, Color(driven, look % 4, 0, 0))
+	carts_shown += 1
+
+
+## Carts that are not out stand in front of their shed.
+func _park() -> void:
+	for shed: Building in _sim.logistics.sheds():
+		var def: BuildingDef = _sim.building_defs[shed.def_id]
+		var out := 0
+		for id: int in _sim.logistics.carts:
+			out += 1 if _sim.population.citizens[id].workplace_id == shed.id else 0
+		var turn := Basis(Vector3.UP, shed.rotation * PI * 0.5)
+		var centre := ProductionSystem.centre(shed)
+		for i: int in range(out, def.workers):
+			var spot := turn * Vector3(-2.2 if i % 2 == 0 else 2.2, 0.0, 0.9)
+			_show_cart(Transform3D(turn, Vector3(centre.x + spot.x, shed.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y,
+				centre.y + spot.z)), 0.0, shed.id + i)
+
+
+## Height of the ground between the middles of cells, without steps.
+func _smooth_ground(at: Vector2) -> float:
+	var p := at - Vector2(0.5, 0.5)
+	var a := p.floor() + Vector2(0.5, 0.5)
+	var t := p - p.floor()
+	return lerpf(lerpf(_ground(a), _ground(a + Vector2(1, 0)), t.x), lerpf(_ground(a + Vector2(0, 1)), _ground(a + Vector2(1, 1)), t.x), t.y)
 
 
 func _show_load(good: StringName, at: Transform3D) -> void:
@@ -250,11 +345,15 @@ func _follow(id: int, place: Vector3, ticks: float) -> Vector3:
 	return behind
 
 
+static func _aside(c: Citizen) -> Vector2:
+	return Vector2((c.appearance_seed & 15) / 15.0 - 0.5, ((c.appearance_seed >> 4) & 15) / 15.0 - 0.5) * 0.5
+
+
 ## Where the person is (x, y, z in metres) and looks to (w, radians).
 func position_of(c: Citizen, time: float) -> Vector4:
 	var size := _sim.region.size
 	# each keeps a little to their own side, so people do not walk inside each other
-	var aside := Vector2((c.appearance_seed & 15) / 15.0 - 0.5, ((c.appearance_seed >> 4) & 15) / 15.0 - 0.5) * 0.5
+	var aside := _aside(c)
 	if c.walk == null:
 		var at := Walk.centre(c.cell, size)
 		var look := (c.appearance_seed % 628) / 100.0
@@ -292,13 +391,13 @@ static func look_of(c: Citizen, pose: float) -> Color:
 
 
 func _ground(at: Vector2) -> float:
-	return maxf(_sim.region.height_m(floori(at.x), floori(at.y)), _sim.region.water_level_m() - 0.1)
+	return maxf(_sim.roads.height_m(floori(at.x), floori(at.y)), _sim.region.water_level_m() - 0.1)
 
 
 func _on_water(pos: Vector3) -> bool:
 	var x := floori(pos.x)
 	var z := floori(pos.z)
-	return _sim.region.in_bounds(x, z) and _sim.region.is_water(x, z)
+	return _sim.region.in_bounds(x, z) and _sim.paths.is_water(_sim.region.index(x, z))
 
 
 func _multimesh(mesh: ArrayMesh, material: Material, custom: bool) -> MultiMesh:

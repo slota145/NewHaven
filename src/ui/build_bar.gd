@@ -6,7 +6,15 @@ extends PanelContainer
 ## Order of the building groups (BuildingDef.category).
 const GROUPS: Array[StringName] = [&"housing", &"production", &"food", &"storage"]
 
+## Roads come first: [RoadSystem.Kind, name, cost, tooltip].
+const ROADS: Array[Array] = [
+	[RoadSystem.Kind.DIRT, "Droga", "za darmo", "Droga gruntowa: ludzie idą szybciej, mogą nią jechać wozy. Nad wodą powstaje most (na metr: 2 deski i 1 drewno)."],
+	[RoadSystem.Kind.PLANKS, "Droga z desek", "1 deska na metr", "Jeszcze szybsza. Nad wodą powstaje most."],
+	[RoadSystem.Kind.NONE, "Usuń drogę", "zwraca połowę", "Usuwa drogi wzdłuż linii, a mosty w całości."]]
+
 var _tool: BuildTool
+var _roads: RoadTool
+var _turn: Button
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _scroll: ScrollContainer
@@ -16,9 +24,10 @@ var _info: Label
 var _place: Button
 
 
-func setup(sim: Simulation, tool: BuildTool, goods: Dictionary[StringName, GoodDef]) -> void:
+func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_tool = tool
+	_roads = roads
 	_goods = goods
 	var ids: Array[StringName] = []
 	ids.assign(sim.building_defs.keys())
@@ -28,19 +37,28 @@ func setup(sim: Simulation, tool: BuildTool, goods: Dictionary[StringName, GoodD
 		if da.category != db.category:
 			return GROUPS.find(da.category) < GROUPS.find(db.category)
 		return da.build_time < db.build_time if da.build_time != db.build_time else da.display_name < db.display_name)
+	for road: Array in ROADS:
+		var cost: String = "za darmo" if sim.setup.free_building and road[0] != RoadSystem.Kind.NONE else road[2]
+		var b := UiStyle.button("%s\n%s" % [road[1], cost], Vector2(150, 64), 16)
+		b.tooltip_text = road[3]
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.pressed.connect(func() -> void: _roads.start(road[0]))
+		_menu.add_child(b)
+	_menu.add_child(VSeparator.new())
 	var group: StringName = &""
 	for id: StringName in ids:
 		var def: BuildingDef = sim.building_defs[id]
 		if group != &"" and def.category != group:
 			_menu.add_child(VSeparator.new())
 		group = def.category
-		var cost := "za darmo" if sim.setup.free_building else UiStyle.cost_text(def.build_cost, goods)
+		var cost := "za darmo" if sim.setup.free_building or def.build_cost.is_empty() else UiStyle.cost_text(def.build_cost, goods)
 		var b := UiStyle.button("%s\n%s" % [def.display_name, cost], Vector2(150, 64), 16)
 		b.tooltip_text = def.description
 		b.mouse_filter = Control.MOUSE_FILTER_PASS  # dragging over the buttons scrolls the bar
 		b.pressed.connect(func() -> void: _tool.start(id))
 		_menu.add_child(b)
 	tool.changed.connect(_refresh)
+	roads.changed.connect(_refresh)
 	_refresh()
 
 
@@ -63,24 +81,36 @@ func _ready() -> void:
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_placing.add_child(_info)
-	var turn := UiStyle.button("Obróć")
+	_turn = UiStyle.button("Obróć")
+	var turn := _turn
 	turn.tooltip_text = "Obróć budynek (R)"
 	turn.pressed.connect(func() -> void: _tool.rotate_building())
 	_placing.add_child(turn)
 	_place = UiStyle.button("Postaw", Vector2(96, 48))
-	_place.pressed.connect(func() -> void: _tool.confirm())
+	_place.pressed.connect(func() -> void:
+		if _roads.active():
+			_roads.confirm()
+		else:
+			_tool.confirm())
 	_placing.add_child(_place)
 	var cancel := UiStyle.button("Anuluj")
 	cancel.tooltip_text = "Anuluj (Esc, prawy przycisk myszy)"
-	cancel.pressed.connect(func() -> void: _tool.cancel())
+	cancel.pressed.connect(func() -> void:
+		_tool.cancel()
+		_roads.cancel())
 	_placing.add_child(cancel)
 
 
 func _refresh() -> void:
-	var placing := _tool.active()
+	var placing := _tool.active() or _roads.active()
 	_scroll.visible = not placing
 	_placing.visible = placing
 	if not placing:
+		return
+	_turn.visible = not _roads.active()
+	_place.text = "Postaw"
+	if _roads.active():
+		_refresh_road()
 		return
 	var def: BuildingDef = _sim.building_defs.get(_tool.def_id)
 	var title := def.display_name if def else String(_tool.def_id)
@@ -96,3 +126,30 @@ func _refresh() -> void:
 		_info.text = "%s — %s" % [title, text]
 		_info.add_theme_color_override("font_color", UiStyle.BAD)
 	_place.disabled = _tool.problem != BuildingSystem.Problem.NONE
+
+
+func _refresh_road() -> void:
+	var removing := _roads.kind == RoadSystem.Kind.NONE
+	var title := ""
+	for road: Array in ROADS:
+		if road[0] == _roads.kind:
+			title = road[1]
+	_place.text = "Usuń" if removing else "Zbuduj"
+	_info.add_theme_color_override("font_color", Color.WHITE)
+	var p := _roads.plan
+	_place.disabled = p == null or p.problem != RoadSystem.Problem.NONE
+	if p == null:
+		_info.text = "%s — przeciągnij po ziemi od początku do końca (dwa palce przesuwają widok)" % title
+		return
+	var parts: PackedStringArray = ["%s — %d m" % [title, p.length]]
+	if p.bridge_length and not removing:
+		parts.append("w tym most %d m" % p.bridge_length)
+	if not p.cost.is_empty() and (removing or not _sim.setup.free_building):
+		parts.append(("zwrot: " if removing else "koszt: ") + UiStyle.cost_text(p.cost, _goods))
+	if p.problem != RoadSystem.Problem.NONE:
+		var text: String = RoadSystem.PROBLEM_TEXT[p.problem]
+		if p.problem == RoadSystem.Problem.COST:
+			text += ": " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
+		parts.append(text)
+		_info.add_theme_color_override("font_color", UiStyle.BAD)
+	_info.text = " · ".join(parts)

@@ -149,6 +149,8 @@ func _refresh() -> void:
 	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b))
 	if way >= 0.0:
 		lines.append("Do najbliższego składu: %d m" % roundi(way))
+	if not _sim.logistics.sheds().is_empty():
+		lines.append("Dojazd wozem: %s" % ("jest" if _sim.logistics.on_cart_road(b) else "brak — doprowadź drogę do drzwi i do magazynu"))
 	_state.text = "\n".join(lines)
 	_state.remove_theme_color_override("font_color")
 	if status in ProductionSystem.PROBLEMS:
@@ -169,7 +171,9 @@ func _add_porters(lines: PackedStringArray, b: Building, def: BuildingDef) -> vo
 	_set_places(b, def)
 	var team := _sim.workforce.workers_of(b.id)
 	if team.is_empty():
-		lines.append("Tragarze: nikt. Towary noszą ludzie bez pracy.")
+		lines.append("Woźnice: nikt." if def.carts else "Tragarze: nikt. Towary noszą ludzie bez pracy.")
+	if def.carts and _sim.paths.cart_way(_sim.routine.door_cell(b), _sim.logistics.store_near(_sim.routine.door_cell(b))).is_empty():
+		lines.append("Wozy nie mają jak wyjechać: doprowadź drogę do wozowni i do magazynu.")
 	for c: Citizen in team:
 		var h: Haul = _sim.logistics.hauls.get(c.id)
 		var doing := "czeka na towar"
@@ -177,7 +181,8 @@ func _add_porters(lines: PackedStringArray, b: Building, def: BuildingDef) -> vo
 			doing = "po pracy"
 		elif h:
 			var good: GoodDef = _goods.get(h.good)
-			doing = "%s: %s %d" % ["niesie" if h.loaded else "idzie po", good.display_name if good else String(h.good), h.count]
+			var words := ["wiezie", "jedzie po"] if h.cart else ["niesie", "idzie po"]
+			doing = "%s: %s %d" % [words[0] if h.loaded else words[1], good.display_name if good else String(h.good), h.count]
 		lines.append("%s — %s" % [c.given_name, doing])
 
 

@@ -10,10 +10,12 @@ var building_id := 0
 var deliver := false
 ## The goods are in the person's hands (before that `count` is only a promise).
 var loaded := false
+## Carried on a cart, not in the arms.
+var cart := false
 
 
 func to_dict() -> Dictionary:
-	return {"good": good, "n": count, "at": building_id, "in": deliver, "has": loaded}
+	return {"good": good, "n": count, "at": building_id, "in": deliver, "has": loaded, "cart": cart}
 
 
 static func from_dict(d: Dictionary) -> Haul:
@@ -23,4 +25,5 @@ static func from_dict(d: Dictionary) -> Haul:
 	h.building_id = int(d["at"])
 	h.deliver = bool(d["in"])
 	h.loaded = bool(d["has"])
+	h.cart = bool(d.get("cart", false))
 	return h

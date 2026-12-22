@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_k4wcr"]
+
+[resource]
+script = ExtResource("1_k4wcr")
+id = &"cart_shed"
+display_name = "Wozownia"
+description = "Woźnice z końmi i wozami. Wóz bierze 4 razy więcej niż człowiek i jedzie szybciej, ale tylko drogą. Doprowadź drogę do wozowni, magazynu i warsztatów."
+category = &"storage"
+footprint = Vector2i(8, 10)
+build_cost = Dictionary[StringName, int]({
+&"planks": 12,
+&"wood": 14
+})
+build_time = 420
+workers = 2
+job_male = "woźnica"
+job_female = "woźniczka"
+carts = true
+wall_color = Color(0.72, 0.55, 0.38, 1)
+roof_color = Color(0.5, 0.32, 0.2, 1)
+wall_height = 3.4
+yard = 5.0
+open_walls = true
+work_spots = Array[Vector3]([Vector3(0, 0.6, 90), Vector3(0, 2.6, 270)])
+work_poses = Array[String](["stand", "stand"])

@@ -4,11 +4,16 @@ extends RefCounted
 ## they need. The time is the time of the walk, so the distance to a store matters.
 ## Who carries: porters employed in storehouses, and grown-ups without a job. When a building stands because
 ## nobody comes, its own workers go themselves (and do not work meanwhile), so nothing is ever stuck for good.
+## Drivers of a cart shed take much more at once and go faster, but only where a road leads to the door. What
+## they can reach is left to them, unless a building is about to stand.
 ## Until there is a storehouse, the camp is the store. All stores share one stock of the settlement; goods in
 ## buildings and in people's hands are not in it.
 
 ## Smaller loads wait for more, unless the building stands or the day is ending.
 const MIN_LOAD := 3
+const CART_MIN_LOAD := 10
+## A buffer this full is a matter for everyone, not only for carts.
+const CROWDED := 0.7
 const TIDY_FROM := 17 * 60
 ## Ticks between looking at buildings that stand.
 const HELP_EVERY := 10
@@ -20,6 +25,8 @@ const URGENT_METRES := 60.0
 var hauls: Dictionary[int, Haul] = {}
 ## Goods move at once, without people (tests of other systems).
 var instant := false
+## People who have a cart with them now (it stays in the shed otherwise).
+var carts: Dictionary[int, bool] = {}
 
 var _sim: Simulation
 ## Worked out from the trips and kept up to date by _count, so that nobody has to look through all of them:
@@ -30,6 +37,10 @@ var _claimed: Dictionary[int, Dictionary] = {}
 var _booked: Dictionary[StringName, int] = {}
 ## Finished stores, and each building's door and the store nearest to it, for the buildings' version.
 var _stores: Array[Building] = []
+var _sheds: Array[Building] = []
+## Buildings carts serve, for this tick.
+var _served: Dictionary[int, bool] = {}
+var _served_tick := -1
 var _ways: Dictionary[int, Vector2i] = {}
 var _places_version := -1
 ## Buildings that may still have something to carry in this tick (-1 = look at all of them again).
@@ -66,11 +77,15 @@ func _update_places() -> void:
 	_places_version = _sim.buildings.version
 	_ways.clear()
 	_stores = []
+	_sheds = []
+	_served_tick = -1
 	for id: int in _sim.buildings.buildings:
 		var b: Building = _sim.buildings.buildings[id]
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
 		if b.done and def and def.store:
 			_stores.append(b)
+		if b.done and def and def.carts:
+			_sheds.append(b)
 
 
 ## The cell in front of the building's door (x) and the one of the nearest store (y).
@@ -113,13 +128,49 @@ func store_distance(cell: int) -> float:
 	return _metres(cell, store) if store >= 0 else -1.0
 
 
+## Finished cart sheds.
+func sheds() -> Array[Building]:
+	_update_places()
+	return _sheds
+
+
+## A road leads from the building's door to the nearest store and to a cart shed.
+func on_cart_road(b: Building) -> bool:
+	var way := _way_of(b)
+	if _sim.paths.cart_way(way.x, way.y).is_empty():
+		return false
+	for shed: Building in sheds():
+		if not _sim.paths.cart_way(_way_of(shed).x, way.x).is_empty():
+			return true
+	return false
+
+
+## Carts come here, so people leave the goods to them.
+func _is_served(b: Building) -> bool:
+	_update_places()
+	if _sheds.is_empty():
+		return false
+	if _served_tick != _sim.tick:
+		_served_tick = _sim.tick
+		_served.clear()
+	if not _served.has(b.id):
+		var driven := false
+		for shed: Building in _sheds:
+			driven = driven or shed.workers > 0
+		_served[b.id] = driven and on_cart_road(b)
+	return _served[b.id]
+
+
 # --- trips --------------------------------------------------------------------------------------------------
 
 ## Finds the best trip for the person and takes it on. only: the one building to help (0 = any).
-func take_job(c: Citizen, only := 0) -> bool:
-	var h := _best(c.cell, only) if not instant else null
+func take_job(c: Citizen, only := 0, cart := false) -> bool:
+	var h := _best(c.cell, only, cart) if not instant else null
 	if h == null:
 		return false
+	h.cart = cart
+	if cart:
+		carts[c.id] = true
 	hauls[c.id] = h
 	_count(h, 1)
 	return true
@@ -221,24 +272,25 @@ func _load(h: Haul, b: Building) -> void:
 	else:
 		var there: int = b.output.get(h.good, 0)
 		var others := _promised(b.id, h.good, false)
-		h.count = clampi(there - others, mini(h.count, there), mini(_sim.balance.carry_capacity, there))
+		h.count = clampi(there - others, mini(h.count, there), mini(_sim.balance.cart_capacity if h.cart else _sim.balance.carry_capacity, there))
 		b.output[h.good] = there - h.count
 	h.loaded = true
 	_count(h, 1)
 
 
-func _best(from: int, only: int) -> Haul:
+func _best(from: int, only: int, cart := false) -> Haul:
 	var best: Haul = null
 	var best_score := INF
 	var late := _sim.calendar.minute_of_day(_sim.tick) >= TIDY_FROM
-	var capacity := _sim.balance.carry_capacity
+	var capacity := _sim.balance.cart_capacity if cart else _sim.balance.carry_capacity
+	var least := CART_MIN_LOAD if cart else MIN_LOAD
 	# within a tick others only take jobs, so a building with nothing left to carry can be skipped
 	var fresh := _open_tick != _sim.tick
 	var left: Array[int] = []
 	var ids: Array[int] = []
 	if only:
 		ids.append(only)
-	elif fresh:
+	elif fresh or cart:
 		ids.assign(_sim.buildings.buildings.keys())
 	else:
 		ids = _open
@@ -248,6 +300,7 @@ func _best(from: int, only: int) -> Haul:
 		if not b.done or def == null or not def.produces():
 			continue
 		var way := Vector2i(-1, -1)
+		var served := not cart and not only and _is_served(b)
 		for deliver: bool in [false, true]:
 			if deliver and (b.paused or b.wanted_workers <= 0):
 				continue
@@ -262,13 +315,19 @@ func _best(from: int, only: int) -> Haul:
 						_sim.stockpile.amount(good) - _booked.get(good, 0))
 				else:
 					count = b.output.get(good, 0) - _promised(id, good, false)
-					urgent = b.status == ProductionSystem.Status.OUTPUT_FULL
+					urgent = b.status == ProductionSystem.Status.OUTPUT_FULL \
+						or (served and b.output.get(good, 0) >= ProductionSystem.buffer_limit(def, recipe, good) * CROWDED)
 				count = mini(count, capacity)
-				if count <= 0 or (count < MIN_LOAD and not urgent and not (late and not deliver) and not b.paused):
+				if served and not urgent and not b.paused:
+					continue
+				if count <= 0 or (count < least and not urgent and not (late and not deliver) and not b.paused):
 					continue
 				if way.x < 0:
 					way = _way_of(b)
 					left.append(id)
+				if cart and (_sim.paths.cart_way(from, way.y if deliver else way.x).is_empty() \
+						or _sim.paths.cart_way(way.x, way.y).is_empty()):
+					continue
 				var score := _metres(from, way.y if deliver else way.x) + _metres(way.x, way.y) \
 					- b.priority * PRIORITY_METRES - (URGENT_METRES if urgent else 0.0)
 				if score < best_score:
@@ -278,7 +337,7 @@ func _best(from: int, only: int) -> Haul:
 					best.count = count
 					best.building_id = id
 					best.deliver = deliver
-	if not only:
+	if not only and not cart:
 		_open = left
 		_open_tick = _sim.tick
 	return best
@@ -340,11 +399,14 @@ func to_dict() -> Dictionary:
 		var d := hauls[id].to_dict()
 		d["who"] = id
 		list.append(d)
-	return {"hauls": list}
+	return {"hauls": list, "carts": carts.keys()}
 
 
 func from_dict(d: Dictionary) -> void:
 	hauls.clear()
+	carts.clear()
+	for id: Variant in d.get("carts", []):
+		carts[int(id)] = true
 	_coming.clear()
 	_claimed.clear()
 	_booked.clear()

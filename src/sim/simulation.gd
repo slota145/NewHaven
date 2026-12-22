@@ -22,6 +22,7 @@ var logistics: LogisticsSystem
 var population: PopulationSystem
 var workforce: WorkforceSystem
 var paths: PathGrid
+var roads: RoadSystem
 var routine: RoutineSystem
 var food: FoodSystem
 var chronicle: Chronicle
@@ -48,6 +49,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	world_seed = setup.world_seed
 	region = RegionGenerator.generate(world_seed, setup.region_size)
 	buildings = BuildingSystem.new(self)
+	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
 	routine = RoutineSystem.new(self)
 	production = ProductionSystem.new(self)
@@ -129,6 +131,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(),
 		"leftover": food.leftover,
 		"routine": routine.to_dict(),
+		"roads": roads.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
 		"new_trees": paths.new_trees.keys(),
@@ -158,6 +161,7 @@ func from_dict(d: Dictionary) -> void:
 		world_seed = saved_seed
 		region = RegionGenerator.generate(world_seed, saved_size)
 		buildings = BuildingSystem.new(self)
+		roads = RoadSystem.new(self)
 		paths = PathGrid.new(self)
 		routine = RoutineSystem.new(self)
 		production = ProductionSystem.new(self)
@@ -175,6 +179,7 @@ func from_dict(d: Dictionary) -> void:
 	scheduler.from_dict(d.get("scheduler", {}))
 	stockpile.from_dict(d.get("stockpile", {}))
 	buildings.from_dict(d.get("buildings", {}))
+	roads.from_dict(d.get("roads", []))
 	production.after_load()
 	population.from_dict(d.get("population", {}))
 	logistics.from_dict(d.get("logistics", {}))

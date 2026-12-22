@@ -22,7 +22,7 @@ const STATUS_TEXT := {
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS]
 ## Ticks between searches for a tree when there was none.
 const SEARCH_EVERY := 30
-const MIN_BUFFER := 12
+const MIN_BUFFER := 24
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
@@ -200,7 +200,7 @@ func _on_regrow(event: Dictionary) -> void:
 	var cell := int(event["data"]["cell"])
 	var map := _sim.region
 	@warning_ignore("integer_division")
-	if _sim.buildings.at(Vector2i(cell % map.size, cell / map.size)) != 0:
+	if _sim.buildings.at(Vector2i(cell % map.size, cell / map.size)) != 0 or _sim.roads.has(cell):
 		return  # something was built there meanwhile
 	if _sim.paths.levels.has(cell):  # a path leads there: look again tomorrow
 		_sim.scheduler.schedule(_sim.tick + GameCalendar.MINUTES_PER_DAY,

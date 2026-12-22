@@ -15,6 +15,8 @@ signal building_removed(id: int)
 signal trees_removed(cells: PackedInt32Array)
 ## The ground height changed inside the rectangle of cells (dug out for a building, later earthworks).
 signal terrain_changed(rect: Rect2i)
+## Roads or bridges were built or removed on these cells.
+signal roads_changed(cells: PackedInt32Array)
 ## Population (rare: a few per game day).
 signal citizen_born(id: int)
 signal citizen_grew_up(id: int)

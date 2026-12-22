@@ -545,7 +545,7 @@ Notatki z realizacji:
   trasy (`AStarGrid2D`) i pamięta ślady: przejście +6, odrost −6 na dobę, od 40 ścieżka, od 110 wydeptana (szybsza, więc
   przyciąga kolejnych). Poziomy ścieżek zmieniają się o północy, żeby wczytana gra wybierała te same trasy.
   `Walk` zna tylko komórki i czasy; `CitizensView` wylicza pozycje i rysuje ludzi w MultiMeshach (chód w shaderze).
-  Wodę do czasu mostów pokonuje się łódką (duży koszt trasy). Rodziny bez domu mają namioty wokół ogniska.
+  Wodę bez mostu pokonuje się łódką (duży koszt trasy). Rodziny bez domu mają namioty wokół ogniska.
   Produkcja liczy zatrudnionych, nie obecnych na miejscu (od M10: bez tych, którzy akurat noszą towary). 300 osób i 54 budynki: ok. 1–2 ms
   na tick na desktopie, pojedyncze skoki do ok. 11 ms; na telefonie niesprawdzone.
 - **M7b:** definicja budynku ma podwórze (`yard`), wiatę (`open_walls`) i stanowiska (`work_spots`, `work_poses`).
@@ -567,9 +567,9 @@ Notatki z realizacji:
 - **M10:** `LogisticsSystem` zamiast zaślepki `InstantLogistics` (jej działanie zostało jako `instant` dla testów produkcji).
   Kurs (`Haul`): do 8 sztuk (`carry_capacity`) z wyjścia budynku do najbliższego składu albo ze składu na wejście budynku; trwa
   tyle, co droga, więc odległość się liczy. Noszą **tragarze** (do 4 miejsc pracy w magazynie, `BuildingDef.store`) i **ludzie bez
-  pracy**; gdy budynek stoi, idzie jego własny pracownik i wtedy nie pracuje, więc nic nie blokuje się na stałe. Bufor mieści co
+  pracy**; gdy budynek stoi, idzie jego własny pracownik i wtedy nie pracuje, więc nic nie blokuje się na stałe. Bufor mieścił co
   najmniej 12 sztuk. Bez magazynu składem jest obóz. Uproszczenia do zmiany później: wszystkie składy mają **jeden wspólny
-  zapas**, koszt budowy i jedzenie schodzą z niego od razu (bez noszenia), nie ma dostaw wprost między budynkami ani wozów.
+  zapas**, koszt budowy i jedzenie schodzą z niego od razu (bez noszenia), nie ma dostaw wprost między budynkami.
   Towary w budynkach i w rękach nie liczą się do zapasu. „!” pojawia się dopiero po 90 minutach postoju.
 - **Po prototypie (2026-12-22, uwagi autora z gry):** jeden młyn i jedna piekarnia przerabiają plony **sześciu pól**
   (144 sztuki dziennie). **Nie można się zablokować bez desek:** chata drwala jest za darmo, a tartak kosztuje tylko drewno
@@ -580,6 +580,16 @@ Notatki z realizacji:
   liczone na bieżąco (`LogisticsSystem._count`: wołaj przy **każdej** zmianie kursu), lista budynków z czymś do noszenia ważna przez
   jeden tick, drzwi i najbliższy skład zapamiętane dla `BuildingSystem.version`, przydział pracy przez sortowanie. **Drzewa ścięte
   i odrosłe trafiają na mapę dróg o północy** (`PathGrid.new_trees`, w zapisie), więc zapamiętane trasy żyją cały dzień.
+- **Drogi, mosty i wozy (2026-12-22):** `RoadSystem` (rodzaj, kierunek i wysokość pomostu na komórkę; szerokość 2 m). Gracz
+  przeciąga linię (`RoadTool` → `BuildRoadCommand`), `RoadSystem.plan()` liczy skutek i dla podglądu, i dla budowy. Gruntowa za
+  darmo, z desek 1 deska/m; nad wodą linia się prostuje i powstaje **most** łukiem od brzegu do brzegu (2 deski i 1 drewno na metr,
+  do 40 m). Budowa jest natychmiastowa, usunięcie zwraca połowę, most znika w całości. Chód: gruntowa 0,6, deski i most 0,5 czasu
+  łąki. Wysokość do chodzenia bierz z `RoadSystem.height_m()`, a wodę z `PathGrid.is_water()` (most to nie woda).
+  **Wozownia** (`BuildingDef.carts`): 2 woźnice, wóz bierze 32 sztuki i jedzie 1,5× szybciej, ale tylko drogą (`PathGrid.cart_way`,
+  zjazd do drzwi do 5 m). Budynek z dojazdem zostawia towar wozom, chyba że bufor jest prawie pełny albo zaraz stanie. Wóz jest
+  na zewnątrz, gdy woźnica jest w `LogisticsSystem.carts`. Bufor budynku mieści teraz co najmniej 24 sztuki. Drogę gruntową rysuje shader terenu
+  (zielony kanał `wear_map`), deski i mosty `RoadsView`, konia z wozem `cart.gdshader`. Dwa palce zawsze ruszają kamerą.
+  Do zrobienia później: bruk (gdy będzie kamień), budowa dróg trwająca w czasie, łagodzenie stoków pod drogą.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

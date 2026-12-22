@@ -16,7 +16,7 @@ var rig: CameraRig
 ## (e.g. dragging the building being placed) and does not move the camera.
 var touch_filter: Callable
 var _touches: Dictionary[int, Vector2] = {}
-var _ignored: Dictionary[int, bool] = {}
+var _ignored: Dictionary[int, Vector2] = {}
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -25,8 +25,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	var height := get_viewport().get_visible_rect().size.y
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
-		if t.pressed and touch_filter.is_valid() and touch_filter.call(t.position):
-			_ignored[t.index] = true
+		if t.pressed and not _ignored.is_empty():
+			# a second finger: now both move the camera
+			for i: int in _ignored:
+				_touches[i] = _ignored[i]
+			_ignored.clear()
+			_touches[t.index] = t.position
+		elif t.pressed and _touches.is_empty() and touch_filter.is_valid() and touch_filter.call(t.position):
+			_ignored[t.index] = t.position
 		elif t.pressed:
 			_touches[t.index] = t.position
 		else:
@@ -35,6 +41,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
 		if _ignored.has(d.index):
+			_ignored[d.index] = d.position
 			return
 		if _touches.size() >= 2 and _touches.has(d.index):
 			var other := -1

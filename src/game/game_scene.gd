@@ -10,6 +10,8 @@ var region_view: RegionView
 var buildings_view: BuildingsView
 var citizens_view: CitizensView
 var build_tool: BuildTool
+var road_tool: RoadTool
+var roads_view: RoadsView
 var rig: CameraRig
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
@@ -65,6 +67,11 @@ func _ready() -> void:
 	citizens_view.name = "Citizens"
 	world.add_child(citizens_view)
 	citizens_view.setup(sim, runner.clock, region_view.ground_material)
+	roads_view = RoadsView.new()
+	roads_view.name = "Roads"
+	world.add_child(roads_view)
+	roads_view.setup(sim, region_view.ground_material)
+	sim.events.roads_changed.connect(func(_cells: PackedInt32Array) -> void: _wear_timer = 0.0)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
 	sim.events.trees_removed.connect(region_view.rebuild_trees)
 	sim.events.trees_grown.connect(region_view.rebuild_trees)
@@ -97,7 +104,12 @@ func _ready() -> void:
 	build_tool.runner = runner
 	build_tool.camera = rig.camera
 	world.add_child(build_tool)
-	input.touch_filter = build_tool.claims_touch
+	road_tool = RoadTool.new()
+	road_tool.runner = runner
+	road_tool.camera = rig.camera
+	world.add_child(road_tool)
+	build_tool.roads = road_tool
+	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or build_tool.claims_touch(at)
 
 	_ui = CanvasLayer.new()
 	var ui := _ui
@@ -112,7 +124,7 @@ func _ready() -> void:
 	goods.setup(sim, DefDatabase.goods)
 	var build_bar := BuildBar.new()
 	ui.add_child(build_bar)
-	build_bar.setup(sim, build_tool, DefDatabase.goods)
+	build_bar.setup(sim, build_tool, road_tool, DefDatabase.goods)
 	var panel := BuildingPanel.new()
 	ui.add_child(panel)
 	panel.setup(sim, DefDatabase.goods)
@@ -125,6 +137,9 @@ func _ready() -> void:
 	sim.events.chronicle_added.connect(_on_chronicle)
 	build_tool.changed.connect(func() -> void:
 		if build_tool.active():
+			panel.show_building(0))
+	road_tool.changed.connect(func() -> void:
+		if road_tool.active():
 			panel.show_building(0))
 	_message = UiStyle.label("", 22)
 	_message.add_theme_color_override("font_color", UiStyle.BAD)
@@ -150,6 +165,7 @@ func _start_benchmark() -> void:
 	saver.enabled = false
 	_input.process_mode = Node.PROCESS_MODE_DISABLED
 	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
+	road_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	benchmark = Benchmark.new()
 	benchmark.runner = runner
 	benchmark.rig = rig
@@ -177,7 +193,7 @@ func _process(delta: float) -> void:
 	if _wear_timer <= 0.0 and runner.simulation.paths.wear_version != _wear_shown:
 		_wear_timer = 1.0
 		_wear_shown = runner.simulation.paths.wear_version
-		region_view.show_wear(runner.simulation.paths.wear)
+		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:
 		_message_left -= delta
 		_message.visible = _message_left > 0.0
@@ -234,6 +250,8 @@ func _back() -> void:
 		_close_saves()
 	elif menu:
 		close_menu()
+	elif road_tool.active():
+		road_tool.cancel()
 	elif build_tool.active():
 		build_tool.cancel()
 	else:
@@ -245,10 +263,12 @@ func open_menu() -> void:
 		return
 	saver.take_picture()  # before the menu covers the settlement
 	build_tool.cancel()
+	road_tool.cancel()
 	_was_paused = runner.clock.paused
 	runner.clock.set_paused(true)
 	_input.process_mode = Node.PROCESS_MODE_DISABLED
 	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
+	road_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	_leave_anyway = false
 	menu = GameMenu.new()
 	_ui.add_child(menu)
@@ -263,6 +283,7 @@ func close_menu() -> void:
 	menu = null
 	_input.process_mode = Node.PROCESS_MODE_INHERIT
 	build_tool.process_mode = Node.PROCESS_MODE_INHERIT
+	road_tool.process_mode = Node.PROCESS_MODE_INHERIT
 	runner.clock.set_paused(_was_paused)
 
 

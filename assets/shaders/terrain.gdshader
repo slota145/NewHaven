@@ -8,7 +8,8 @@ render_mode cull_back;
 // 0 spring, 1 summer, 2 autumn, 3 winter; fractional while blending into the next season.
 uniform float season = 1.0;
 uniform bool use_instance_tint = false;
-// ground only: how worn each cell is by walking (0..1), one texel per 1 m cell; and the region's size
+// ground only: how worn each cell is by walking (red, 0..1) and dirt roads (green), one texel per 1 m cell; and the
+// region's size
 uniform sampler2D wear_map : filter_linear, repeat_disable, hint_default_black;
 uniform float region_size = 0.0;
 uniform vec3 snow_color : source_color = vec3(0.94, 0.95, 0.97);
@@ -53,10 +54,17 @@ void fragment() {
 	float bare = 0.0;
 	if (region_size > 0.0 && veg > 0.4 && world_normal.y > 0.5) {
 		vec2 at = (voxel.xz + 0.5) / 10.0 / region_size;
-		float worn = texture(wear_map, at).r;
+		vec2 ground = texture(wear_map, at).rg;
+		float worn = ground.r;
 		bare = smoothstep(0.0, 0.16, worn - 0.08 - 0.42 * hash(voxel + 17.0));
 		vec3 earth = vec3(0.61, 0.44, 0.28) * (0.88 + 0.2 * h);
 		col = mix(col, earth, bare);
+		// a road: packed gravel with a slightly ragged edge
+		float road = step(0.38 + 0.24 * hash(voxel + 5.0), ground.g);
+		float stone = hash(voxel + 31.0);
+		vec3 gravel = mix(vec3(0.66, 0.54, 0.38), vec3(0.62, 0.59, 0.53), step(0.72, stone)) * (0.88 + 0.2 * h);
+		col = mix(col, gravel, road);
+		bare = max(bare, road);
 		veg *= 1.0 - bare;
 	}
 
