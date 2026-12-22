@@ -322,10 +322,13 @@ static func _fish(m: MeshBuilder, at: Vector3, color: Color) -> void:
 
 ## Top of a rowing boat's floor: above the waterline also when it rocks, or the sea would be seen inside.
 const BOAT_FLOOR := 0.16
+## Where the rower sits (top of the bench), and where the oars rest on the side.
+const BOAT_SEAT := Vector3(0, 0.33, -0.15)
+const OAR_AT := Vector3(0.6, 0.58, -0.6)
 
 
-## A rowing boat, 3.4 m along z (bow to +z); y = 0 is the waterline.
-static func rowboat() -> MeshBuilder:
+## A rowing boat, 3.4 m along z (bow to +z); y = 0 is the waterline. oars: laid inside (not while somebody rows).
+static func rowboat(oars := true) -> MeshBuilder:
 	var m := MeshBuilder.new()
 	const STEP := 0.2
 	for i: int in range(-9, 9):
@@ -346,6 +349,10 @@ static func rowboat() -> MeshBuilder:
 	for z: float in [-1.1, -0.15, 0.8]:
 		var w := _boat_width(z) * 0.9
 		m.box(Vector3(-w, 0.27, z - 0.13), Vector3(w, 0.33, z + 0.13), WOOD_LIGHT, true)
+	if not oars:
+		for s: int in [-1, 1]:
+			m.box(Vector3(s * 0.6 - 0.05, 0.44, OAR_AT.z - 0.05), Vector3(s * 0.6 + 0.05, 0.6, OAR_AT.z + 0.05), IRON, true)
+		return m
 	# oars laid inside
 	for s: int in [-1, 1]:
 		m.beam(Vector3(s * 0.22, 0.37, -1.4), Vector3(s * 0.28, 0.37, 0.9), 0.05, WOOD)
@@ -356,6 +363,51 @@ static func rowboat() -> MeshBuilder:
 static func _boat_width(z: float) -> float:
 	var t := clampf((z + 0.2) / 2.05, 0.0, 1.0) if z > -0.2 else clampf((-0.2 - z) / 4.5, 0.0, 1.0)
 	return maxf(0.64 * sqrt(1.0 - t * t), 0.1)
+
+
+## An oar from its handle (-x) over the side of the boat (0) to the blade (+x).
+static func oar() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.beam(Vector3(-0.5, 0, 0), Vector3(1.35, 0, 0), 0.05, WOOD_LIGHT)
+	m.box(Vector3(1.3, -0.09, -0.02), Vector3(1.8, 0.09, 0.02), WOOD, true)
+	return m.build()
+
+
+## A fisher's rod with nothing on it; its line and float (or a fish) are separate, for they follow the water.
+static func pole() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.beam(Vector3(0, -0.25, -0.1), POLE_TIP, 0.045, WOOD_LIGHT)
+	m.box(Vector3(-0.035, -0.27, -0.14), Vector3(0.035, -0.08, 0.1), WOOD_DARK, true)
+	return m.build()
+
+
+## One metre of line, hanging down.
+static func line() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.009, -1, -0.009), Vector3(0.009, 0, 0.009), WHITE, true)
+	return m.build()
+
+
+static func bobber() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.05, -0.05, -0.05), Vector3(0.05, 0.03, 0.05), WHITE, true)
+	m.box(Vector3(-0.05, 0.03, -0.05), Vector3(0.05, 0.1, 0.05), RED, true)
+	return m.build()
+
+
+static func caught() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	_fish(m, Vector3.ZERO, FISH)
+	return m.build()
+
+
+## A basket full of fish, held in the arms.
+static func fish_basket() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.27, -0.16, -0.19), Vector3(0.27, 0.08, 0.19), SACK, true)
+	m.box(Vector3(-0.29, 0.02, -0.21), Vector3(0.29, 0.08, 0.21), CLOTH_DARK, true)
+	_fish_heap(m, Vector3(0, 0.08, 0), 0.26, FISH)
+	return m.build()
 
 
 ## COLOR.a = 0 body, 0.25 legs (only when sitting), 0.5 inner and 1 outer wing (moved by gull.gdshader);
@@ -374,6 +426,9 @@ static func gull() -> ArrayMesh:
 		m.box(Vector3(minf(s * 0.38, s * 0.62), 0.03, -0.1), Vector3(maxf(s * 0.38, s * 0.62), 0.055, 0.08), Color(grey, 1.0), true)
 		m.box(Vector3(minf(s * 0.62, s * 0.72), 0.03, -0.09), Vector3(maxf(s * 0.62, s * 0.72), 0.05, 0.04), Color(Color("#33363a"), 1.0), true)
 	return m.build()
+
+
+const POLE_TIP := Vector3(0, 0.75, 2.1)
 
 
 ## Held in front of somebody sitting at the edge of a low deck; the line goes down into the water.

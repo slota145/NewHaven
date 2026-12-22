@@ -312,6 +312,9 @@ func _refresh() -> void:
 	if def.harvest == &"tree":
 		var trees := sim.production.trees_in_radius(centre, def.work_radius)
 		hint = "drzewa w zasięgu: %d" % trees
+	elif def.harvest == &"fish":
+		var g := sim.buildings.grounds_at(def, origin, rotation_q)
+		hint = "łódki: %d, miejsca z wędką: %d" % [g.boats, g.places.size()]
 	if def.employs():
 		hint += "%smiejsca pracy: %d (wolne ręce: %d)" % [" · " if hint != "" else "", def.workers,
 			sim.workforce.unemployed()]

@@ -4,8 +4,9 @@ extends RefCounted
 
 enum Stage { CHILD, ADULT, ELDER }
 ## What a person does (see RoutineSystem). HOME and WORK are indoors, the rest outside.
+## FISH: with a rod at the water. BOAT: with a rowing boat, or on the way to it. CATCH: bringing fish to the hut.
 ## ABOARD: on a ship in the harbour, about to go ashore. WATCH: at the harbour, looking at the ship or the sea.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH }
 
 var id: int
 var given_name: String

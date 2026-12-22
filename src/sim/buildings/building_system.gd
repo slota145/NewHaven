@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -15,6 +15,7 @@ const PROBLEM_TEXT := {
 	Problem.ROAD: "Tędy biegnie droga",
 	Problem.NO_ROCK: "Kamieniołom musi stać na skałach (szare miejsca)",
 	Problem.NO_FACE: "Kamieniołom musi stać tyłem do dużej skały",
+	Problem.NO_WATER: "Rybacy muszą mieć blisko do wody",
 	Problem.TOO_SMALL: "Za małe pole",
 	Problem.TOO_BIG: "Za duże pole",
 }
@@ -104,9 +105,20 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 				return Problem.OCCUPIED
 			if _sim.roads.has(map.index(x, z)):
 				return Problem.ROAD
+	if def.harvest == &"fish" and not grounds_at(def, origin, rotation, true).enough():
+		return Problem.NO_WATER
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
 		return Problem.COST
 	return Problem.NONE
+
+
+## Where the people of a fisher's hut at that place would fish.
+func grounds_at(def: BuildingDef, origin: Vector2i, rotation: int, quick := false) -> FishingGrounds:
+	var b := Building.new()
+	b.origin = origin
+	b.rotation = posmod(rotation, 4)
+	b.size = rotated_size(def, rotation)
+	return FishingGrounds.find(_sim, b.rect(), b.door(), def.work_radius, quick)
 
 
 ## A quarry here is cut into a big rock; in older regions it lies on flat rock.

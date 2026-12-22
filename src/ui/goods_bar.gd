@@ -74,7 +74,7 @@ func _refresh_people() -> void:
 	# food that runs out soon shows up here before anyone is hungry
 	var days := _sim.food.days_left()
 	_food.visible = days < LOW_FOOD_DAYS
-	_food.text = "Jedzenia na %d dni!" % floori(days) if days >= 1.0 else "Brakuje jedzenia!"
+	_food.text = ("Jedzenia na 1 dzień!" if days < 2.0 else "Jedzenia na %d dni!" % floori(days)) if days >= 1.0 else "Brakuje jedzenia!"
 
 
 func _refresh() -> void:

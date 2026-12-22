@@ -422,6 +422,11 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   i zboża, limit FPS), zapisywana dla urządzenia, nie w zapisie gry. Punkt odniesienia: test na S25 Ultra (kompilacja 44), 539 osób, 61 FPS z góry, 72 z bliska.
 - **Rybołówstwo w dwóch krokach** (pomysł autora 2026-12-22): (1) rybacy nabrzeżni: wędka z nabrzeża lub mała łódka, także na rzece
   i przyszłych jeziorach; (2) rybacy morscy: kuter ze stoczni, głęboka woda, sieć wciągana na pokład **z widocznymi rybami**.
+  - ✅ **Krok 1: chata rybacka** (`fisher_hut`, 4 osoby, stać na nią od pierwszego dnia). `FishingGrounds` wylicza z terenu miejsca z wędką
+    (suchy brzeg albo niski pomost, dojście bez moczenia nóg), przystań na 1–2 łódki i wody, na które wypływają; nic z tego nie jest
+    zapisywane. Bez co najmniej 2 miejsc z wędką chaty nie da się postawić (`NO_WATER`). Co drugi rybak ma łódkę (`Act.BOAT`), reszta
+    wędkę (`Act.FISH`), wszyscy noszą połów do chaty (`Act.CATCH`). Ryby powstają w chacie w zwykłym rytmie produkcji, niezależnie od
+    rejsów (te są tylko do oglądania); ryby się nie kończą. `balance.foods`: najpierw ryby, potem chleb.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę

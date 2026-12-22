@@ -127,6 +127,8 @@ func _refresh() -> void:
 		recipe = UiStyle.cost_text(def.recipe_inputs, _goods) + "  →  " + recipe
 	elif def.harvest == &"tree":
 		recipe = "1 drzewo  →  " + recipe
+	elif def.harvest == &"fish":
+		recipe = "połów  →  " + recipe
 	var time := roundi(float(ProductionSystem.cycle_work(b, def)) / ProductionSystem.staff(b, def))
 	@warning_ignore("integer_division")
 	lines.append("%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
@@ -145,6 +147,9 @@ func _refresh() -> void:
 	if def.harvest == &"tree":
 		lines.append("Drzewa w zasięgu %d m: %d" % [def.work_radius,
 			_sim.production.trees_in_radius(ProductionSystem.centre(b), def.work_radius)])
+	elif def.harvest == &"fish":
+		var g := _sim.routine.grounds(b)
+		lines.append("Łódki: %d · miejsca z wędką: %d" % [g.boats, g.places.size()])
 	if not def.recipe_inputs.is_empty():
 		lines.append("W budynku: %s" % (UiStyle.cost_text(b.input, _goods) if _any(b.input) else "nic"))
 	if _any(b.output):

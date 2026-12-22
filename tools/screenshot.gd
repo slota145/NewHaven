@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, crane, fields, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, crane, fishers, fields, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -60,6 +60,10 @@ func _run() -> void:
 		await _workshops(game, out)
 	if part == "rocks":
 		await _rocks(game, out)
+	if part == "fishers":
+		await _fishers(game, out)
+		quit()
+		return
 	if part == "crane":
 		await _crane(game, out)
 	if part == "workshops_near":
@@ -967,6 +971,74 @@ func _rocks(game: Node, out: String) -> void:
 	_look(game, sim.region.index(centre.x, centre.y), 25.0, 45.0)
 	await _frames(20)
 	_save(out, "rocks_winter")
+
+
+## A fisher's hut with its people at the water: from the shore, rods, a boat rowing and one with a rod.
+func _fishers(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	sim.step()
+	var def: BuildingDef = sim.building_defs[&"fisher_hut"]
+	var best := Vector3i(-1, -1, 0)
+	var least := INF
+	for z: int in range(20, sim.region.size - 30, 3):
+		for x: int in range(20, sim.region.size - 30, 3):
+			for turn: int in 4:
+				var at := Vector2i(x, z)
+				if sim.buildings.check(&"fisher_hut", at, turn) != BuildingSystem.Problem.NONE:
+					continue
+				var g := sim.buildings.grounds_at(def, at, turn)
+				var far := Vector2(at + Vector2i(4, 4)).distance_to(Vector2(g.landing.x, g.landing.y)) \
+					+ Vector2(at).distance_to(Vector2(sim.region.size, sim.region.size) * 0.5) * 0.15
+				if g.boats == 2 and g.places.size() >= 5 and g.landing.w == 1 and far < least:
+					least = far
+					best = Vector3i(x, z, turn)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"fisher_hut", Vector2i(best.x, best.y), best.z)]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	var g := sim.routine.grounds(b)
+	print("hut ", best, " landing ", g.landing, " places ", g.places)
+	sim.region.remove_trees_in(b.rect().grow(7))
+	game.region_view.rebuild_trees(PackedInt32Array(range(sim.region.size * sim.region.size)))
+	_hour(sim, 9)
+	var landing := sim.region.index(g.landing.x, g.landing.y)
+	_look(game, landing, 25.0, 30.0)
+	await _frames(20)
+	_save(out, "fishers_shore")
+	var c := ProductionSystem.centre(b)
+	_look(game, sim.region.index(int(c.x), int(c.y)), b.rotation * 90.0 + 25.0, 15.0)
+	await _frames(20)
+	_save(out, "fishers_hut")
+	game.build_tool.selected.emit(b.id)
+	await _frames(24)
+	_save(out, "fishers_open")
+	game.build_tool.selected.emit(0)
+	var done: Dictionary[String, bool] = {}
+	for i: int in 900:
+		if done.size() == 4:
+			break
+		sim.step()
+		for who: Citizen in sim.workforce.workers_of(b.id):
+			var what := ""
+			if who.act == Citizen.Act.FISH and who.walk == null:
+				what = "rod"
+			elif who.act == Citizen.Act.CATCH and who.walk and not sim.paths.is_water(who.walk.cells[0]):
+				what = "catch"
+			elif who.act == Citizen.Act.BOAT and who.walk == null and sim.paths.is_water(who.cell):
+				what = "boat"
+			elif who.act == Citizen.Act.BOAT and who.walk and sim.paths.is_water(who.walk.cells[-1]):
+				if sim.tick - who.walk.depart_tick >= 7 and who.walk.arrive_tick - sim.tick > 1:
+					what = "rowing"
+			if what == "" or done.has(what):
+				continue
+			done[what] = true
+			var cell := who.cell
+			if who.walk:
+				cell = who.walk.cells[floori(who.walk.progress(sim.tick))]
+			_look(game, cell, 40.0, 9.0)
+			await _frames(30)
+			_save(out, "fishers_" + what)
 
 
 ## One turn of a quarry's crane.

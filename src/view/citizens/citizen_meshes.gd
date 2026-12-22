@@ -65,6 +65,22 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.31, 0.17, -0.09), Vector3(0.31, 0.29, 0.09), Color("#c9d2e0", 0.0), true)
 		&"rod":
 			return PortMeshes.rod()
+		&"pole":
+			return PortMeshes.pole()
+		&"line":
+			return PortMeshes.line()
+		&"bobber":
+			return PortMeshes.bobber()
+		&"caught":
+			return PortMeshes.caught()
+		&"oar":
+			return PortMeshes.oar()
+		&"rowboat":
+			return PortMeshes.rowboat().build()
+		&"rowboat_out":
+			return PortMeshes.rowboat(false).build()
+		&"fish":
+			return PortMeshes.fish_basket()
 		&"bread":
 			b.box(Vector3(-0.3, -0.15, -0.2), Vector3(0.3, 0.08, 0.2), Color("#8a6238", 0.0), true)
 			for i: int in 3:

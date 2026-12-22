@@ -30,6 +30,13 @@ func _initialize() -> void:
 		{"workers": 3, "outputs": {&"stone": 2}, "time": 100, "jobs": ["kamieniarz", "kamieniarka"]}, [],
 		{"pit": true, "rock": 24, "cut": 14, "fill": 8,
 		"spots": [Vector3(-1.9, -1.45, 180), Vector3(0.9, -1.45, 180), Vector3(-2.3, 2.0, 180)], "poses": ["mine", "mine", "bench"]})
+	_building(&"fisher_hut", "Chata rybacka", &"food", Vector2i(6, 8), {&"wood": 10, &"planks": 4}, 240,
+		"Jedni łowią z wędką na brzegu, drudzy wypływają łódkami. Ryby je się tak samo jak chleb. Postaw ją blisko wody: nad morzem albo nad rzeką.",
+		Color(0.42, 0.55, 0.62), Color(0.6, 0.45, 0.25), 2.6, true,
+		{"workers": 4, "outputs": {&"fish": 2}, "time": 120, "harvest": &"fish", "radius": 16,
+		"jobs": ["rybak", "rybaczka"]}, [],
+		{"yard": 3.4, "spots": [Vector3(1.9, 1.85, 180), Vector3(-1.95, 1.1, 0), Vector3(-0.75, 1.1, 0), Vector3(2.35, 3.0, 90)],
+		"poses": ["bench", "bench", "bench", "stand"]})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej rolników i zboża. Pełna obsada zbiera plony mniej więcej raz dziennie.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],
