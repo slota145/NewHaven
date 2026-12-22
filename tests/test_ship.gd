@@ -354,10 +354,13 @@ func _gulls(sim: Simulation, life: PortLifeView, when: String) -> void:
 	var sat := 0
 	var fastest := 0.0
 	var moving := sim.harbour.ship != null and sim.harbour.ship.phase != Ship.Phase.MOORED
-	var now := Time.get_ticks_msec() / 1000.0
-	for g: PortLifeView.Gull in life.gulls:
-		g.change = minf(g.change, now + 30.0)
+	var now := 0.0
 	for i: int in 180 * 30:
+		if i % (30 * 30) == 0:
+			# six beginnings, always the same ones: among them one that once led a gull through the ship
+			now = 1301.6 + i * 7.31
+			for k: int in life.gulls.size():
+				life.gulls[k].change = now + i / 30.0 + k * 1.7
 		if moving and i % 9 == 0 and sim.harbour.ship and sim.tick < sim.harbour.ship.end_tick() - 1:
 			sim.step()
 		var before: Array[Vector3] = []

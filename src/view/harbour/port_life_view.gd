@@ -414,8 +414,9 @@ func _move(g: Gull, i: int, delta: float, now: float, night: float, wide: float)
 	if g.state == Gull.State.FLY and g.at.y < g.safe:
 		wanted = Vector3(wanted.x * 0.5, 5.0, wanted.z * 0.5)  # first up
 	g.speed = g.speed.lerp(wanted, 1.0 - exp(-delta * (6.0 if g.state == Gull.State.LAND else 2.5)))
+	var above := g.at.y >= SHIP_TOP
 	g.at += g.speed * delta
-	_avoid_ship(g, delta)
+	_avoid_ship(g, delta, above)
 	# never into a deck, a wall or a tree
 	if g.perch < 0 or Vector2(g.at.x - _perches[g.perch].x, g.at.z - _perches[g.perch].z).length() > 0.6:
 		var solid := _solid(g.at) + 0.45
@@ -463,11 +464,14 @@ func _by_ship(at: Vector3) -> float:
 	return Vector2(flat.dot(Vector2(ahead.y, -ahead.x)) / 6.6, (flat.dot(ahead) - 1.5) / 14.5).length()
 
 
-func _avoid_ship(g: Gull, delta: float) -> void:
-	if not _ship_near or g.at.y > SHIP_TOP:
+func _avoid_ship(g: Gull, delta: float, above: bool) -> void:
+	if not _ship_near:
 		return
 	var inside := _by_ship(g.at)
 	if inside >= 1.15:
+		return
+	if above:
+		g.at.y = maxf(g.at.y, SHIP_TOP)  # comes down only beside it
 		return
 	var out := Vector3(g.at.x - _ship_pose.x, 0, g.at.z - _ship_pose.y)
 	out = out.normalized() if out.length() > 0.1 else Vector3.RIGHT
@@ -476,6 +480,16 @@ func _avoid_ship(g: Gull, delta: float) -> void:
 	var inwards := minf(g.speed.dot(out), 0.0)
 	g.speed -= out * inwards * push
 	g.at += (out * 6.0 + Vector3(out.z, 0, -out.x) * 3.0 * g.way) * push * delta
+	# and never into it, whatever pushes it there (a ship under way comes towards it as well)
+	inside = _by_ship(g.at)
+	if inside < 1.0:
+		var flat := Vector3(g.at.x - _ship_pose.x, 0, g.at.z - _ship_pose.y)
+		for step: int in 200:
+			flat += out * 0.1
+			g.at.x = _ship_pose.x + flat.x
+			g.at.z = _ship_pose.y + flat.z
+			if _by_ship(g.at) >= 1.0:
+				break
 
 
 ## Nobody sits under the yards of a ship.
