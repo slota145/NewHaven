@@ -632,6 +632,9 @@ Notatki z realizacji:
   0,75 / 2,25 m nad wodą), więc chodzenie, wozy i zapis działają bez zmian; wysokość pokładu trzyma `decks` jak przy mostach
   (`has_deck()` = da się stać nad wodą). Pomost to linia o szerokości 3 m (sam kończy się na granicy głębokości), nabrzeże to
   prostokąt. Zjazd na ląd (25 cm/m) i schody między niskim a wysokim pokładem (50 cm/m, tylko dla pieszych) powstają same.
+  Narysowane w odstępie 1 kratki od innego pokładu wypełniają tę kratkę i stoją równo przy ścianie, bez schodów (życzenie
+  autora; bity kierunków w `RoadSystem.flush`); ponowne narysowanie „na styk" albo z odstępem przełącza schody. Przy ścianie
+  jest drabinka: ludzie wchodzą po niej niechętnie, wozy wcale. Niski pokład nie zastępuje wysokiego.
   Koszt rośnie z głębokością. Granica: `BalanceConfig.harbour_depth` = 8 m, później podniosą ją ulepszenia stolicy.
   Rysuje je `HarbourView` (pale i mury do dna, łuki, pachołki tam, gdzie są 3 m wody). Dno zatoki opada szybko do 4,5 m,
   a dalej łagodnie (`RegionShape.SHELF`), żeby dało się budować daleko od brzegu.

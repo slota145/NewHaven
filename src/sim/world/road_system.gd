@@ -3,7 +3,8 @@ extends RefCounted
 ## Roads and bridges the player draws (2 m wide, on the 1 m grid). People walk faster on them and carts can
 ## go nowhere else. A road drawn across water becomes a bridge there, with an arched deck between the banks.
 ## Piers and quays are harbour roads: they stand on the sea bed with a level deck above the water, slope down
-## to the land by themselves and get stairs where a low one meets a high one.
+## to the land by themselves and get stairs where a low one meets a high one. Drawn one cell away from another
+## deck they fill that cell and stand flush against it, without stairs.
 ## Building is immediate; removing gives half of the goods back, and a bridge always goes as a whole.
 
 enum Kind { NONE, DIRT, PLANKS, BRIDGE, PIER_LOW, PIER_HIGH, QUAY_LOW, QUAY_HIGH }
@@ -38,6 +39,8 @@ var kinds: Dictionary[int, int] = {}
 var along_x: Dictionary[int, bool] = {}
 ## Height of the deck of bridge cells, in centimetres.
 var decks: Dictionary[int, int] = {}
+## Low decks right by a high one that get no stairs up to it: bits of the directions (PathGrid.NEIGHBOURS).
+var flush: Dictionary[int, int] = {}
 
 var _sim: Simulation
 
@@ -68,6 +71,28 @@ func has_deck(cell: int) -> bool:
 	return decks.has(cell)
 
 
+static func is_low(kind: int) -> bool:
+	return kind == Kind.PIER_LOW or kind == Kind.QUAY_LOW
+
+
+static func is_high(kind: int) -> bool:
+	return kind == Kind.PIER_HIGH or kind == Kind.QUAY_HIGH
+
+
+## A deck with a wall up to a higher one beside it: people climb a ladder there, carts cannot pass.
+func is_wall_foot(cell: int) -> bool:
+	if not is_low(kinds.get(cell, Kind.NONE)):
+		return false
+	var size := _sim.region.size
+	for d: Vector2i in PathGrid.NEIGHBOURS:
+		var n := Vector2i(cell % size, _row(cell)) + d
+		if _sim.region.in_bounds(n.x, n.y):
+			var next := _sim.region.index(n.x, n.y)
+			if is_high(kinds.get(next, Kind.NONE)) and decks[next] - decks[cell] > 70:
+				return true
+	return false
+
+
 ## Level of the deck of a kind (cm above zero, like `decks`).
 func level_of(kind: int) -> int:
 	return roundi(_sim.region.water_level_m() * 100.0) + DECK[kind]
@@ -76,7 +101,7 @@ func level_of(kind: int) -> int:
 ## Stairs up to a higher deck: for feet only.
 func is_stairs(cell: int) -> bool:
 	var kind: int = kinds.get(cell, Kind.NONE)
-	return (kind == Kind.PIER_LOW or kind == Kind.QUAY_LOW) and decks[cell] > level_of(kind)
+	return is_low(kind) and decks[cell] > level_of(kind)
 
 
 ## Height people walk at: the ground, or the bridge over it (metres).
@@ -163,6 +188,7 @@ func build(from: Vector2i, to: Vector2i, kind: int) -> bool:
 			kinds.erase(cell)
 			along_x.erase(cell)
 			decks.erase(cell)
+			flush.erase(cell)
 			continue
 		# also right beside it, so that no branches hang over the road
 		trees.append_array(_sim.region.remove_trees_in(Rect2i(x - 1, _row(cell) - 1, 3, 3)))
@@ -176,6 +202,11 @@ func build(from: Vector2i, to: Vector2i, kind: int) -> bool:
 		else:
 			decks.erase(cell)
 	var changed := PackedInt32Array(p.cells.keys())
+	for cell: int in p.flush:
+		if p.flush[cell]:
+			flush[cell] = p.flush[cell]
+		else:
+			flush.erase(cell)
 	changed.append_array(_settle_stairs())
 	if not trees.is_empty():
 		_sim.events.trees_removed.emit(trees)
@@ -228,11 +259,14 @@ func _plan_harbour(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
 			elif _too_deep(Vector2i(x, z)):
 				p.blocked.append(cell)
 				deep = true
+			elif is_harbour(old) and level_of(old) > level:
+				continue  # a lower deck does not take the place of a higher one
 			elif level > _ground_cm(cell) and (old != kind or decks[cell] < level):
 				p.cells[cell] = kind
 				p.decks[cell] = level
 				wet = wet or map.is_water(x, z)
 				p.depth = maxf(p.depth, map.water_level_m() - map.height_m(x, z))
+	_plan_joins(p, kind)
 	_plan_ramps(p, kind)
 	var metres := 0.0
 	for cell: int in p.cells:
@@ -241,7 +275,7 @@ func _plan_harbour(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
 	if deep:
 		p.problem = Problem.TOO_DEEP
 	elif p.cells.is_empty():
-		p.problem = Problem.NOTHING
+		p.problem = Problem.NOTHING if p.flush.is_empty() else Problem.NONE
 	elif not wet:
 		p.problem = Problem.DRY
 	elif not _reachable(p):
@@ -249,6 +283,69 @@ func _plan_harbour(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
 	elif not _sim.setup.free_building and not _sim.stockpile.has_all(p.cost):
 		p.problem = Problem.COST
 	return p
+
+
+## Where the new decks meet others: touching a deck of the other height makes stairs, one free cell between them
+## is filled and the low deck ends at the wall.
+func _plan_joins(p: RoadPlan, kind: int) -> void:
+	var map := _sim.region
+	var level := level_of(kind)
+	for i: int in 4:
+		var side := PathGrid.NEIGHBOURS[i]
+		for at: Vector2i in _edge(p.area, side):
+			var gap := at + side
+			var far := gap + side
+			if not map.in_bounds(far.x, far.y) or p.cells.get(map.index(at.x, at.y), kinds.get(map.index(at.x, at.y), 0)) != kind:
+				continue
+			var gap_cell := map.index(gap.x, gap.y)
+			var other: int = kinds.get(map.index(far.x, far.y), Kind.NONE)
+			var there: int = kinds.get(gap_cell, Kind.NONE)
+			if not is_harbour(other) or (there != Kind.NONE and there != kind):
+				continue
+			if there == Kind.NONE:
+				if _sim.buildings.occupancy[gap_cell] != 0 or gap_cell == _sim.routine.campfire or _too_deep(gap) \
+						or level <= _ground_cm(gap_cell):
+					continue
+				p.cells[gap_cell] = kind
+				p.decks[gap_cell] = level
+				p.depth = maxf(p.depth, map.water_level_m() - map.height_m(gap.x, gap.y))
+			if is_low(kind) and is_high(other):
+				_set_flush(p, gap_cell, i, true)
+				p.walls[gap_cell] = true
+			elif is_high(kind) and is_low(other):
+				_set_flush(p, map.index(far.x, far.y), i ^ 1, true)
+				p.walls[gap_cell] = true
+	for z: int in range(p.area.position.y, p.area.end.y):
+		for x: int in range(p.area.position.x, p.area.end.x):
+			var cell := map.index(x, z)
+			if p.cells.get(cell, kinds.get(cell, Kind.NONE)) != kind:
+				continue
+			for i: int in 4:
+				var n := Vector2i(x, z) + PathGrid.NEIGHBOURS[i]
+				if not map.in_bounds(n.x, n.y):
+					continue
+				var next := map.index(n.x, n.y)
+				var other: int = p.cells.get(next, kinds.get(next, Kind.NONE))
+				if is_low(kind) and is_high(other):
+					_set_flush(p, cell, i, false)
+					for k: int in 3:
+						var step := Vector2i(x, z) - PathGrid.NEIGHBOURS[i] * k
+						if p.area.has_point(step):
+							p.stairs[map.index(step.x, step.y)] = true
+				elif is_high(kind) and is_low(other):
+					_set_flush(p, next, i ^ 1, false)
+					p.stairs[cell] = true
+
+
+## Notes a change of `flush` in the plan.
+func _set_flush(p: RoadPlan, cell: int, side: int, on: bool) -> void:
+	var now: int = flush.get(cell, 0)
+	var bits: int = p.flush.get(cell, now)
+	bits = bits | (1 << side) if on else bits & ~(1 << side)
+	if bits != now:
+		p.flush[cell] = bits
+	else:
+		p.flush.erase(cell)
 
 
 ## Boards and posts, or stone; more of it the deeper the bed is.
@@ -343,23 +440,26 @@ func _settle_stairs() -> PackedInt32Array:
 	var map := _sim.region
 	for cell: int in kinds:
 		var kind := kinds[cell]
-		if (kind != Kind.PIER_LOW and kind != Kind.QUAY_LOW) or decks[cell] < level_of(kind):
+		if not is_low(kind) or decks[cell] < level_of(kind):
 			continue
 		var deck := level_of(kind)
 		var p := Vector2i(cell % map.size, _row(cell))
-		for d: Vector2i in PathGrid.NEIGHBOURS:
+		for i: int in 4:
+			var d := PathGrid.NEIGHBOURS[i]
+			var last := cell
 			for far: int in range(1, 4):
 				var n := p + d * far
 				if not map.in_bounds(n.x, n.y):
 					break
 				var next := map.index(n.x, n.y)
 				var other: int = kinds.get(next, Kind.NONE)
-				if other == Kind.PIER_HIGH or other == Kind.QUAY_HIGH:
-					if decks[next] == level_of(other):
+				if is_high(other):
+					if decks[next] == level_of(other) and not flush.get(last, 0) & (1 << i):
 						deck = maxi(deck, decks[next] - STAIRS * far)
 					break
-				if other != Kind.PIER_LOW and other != Kind.QUAY_LOW:
+				if not is_low(other):
 					break
+				last = next
 		if deck != decks[cell]:
 			decks[cell] = deck
 			out.append(cell)
@@ -490,11 +590,11 @@ func _row(cell: int) -> int:
 	return cell / _sim.region.size
 
 
-## [cell, kind, along x, deck, cell, ...]
+## [cell, kind, along x + 2 × flush, deck, cell, ...]
 func to_dict() -> Array:
 	var out: Array = []
 	for cell: int in kinds:
-		out.append_array([cell, kinds[cell], 1 if along_x.has(cell) else 0, decks.get(cell, 0)])
+		out.append_array([cell, kinds[cell], (1 if along_x.has(cell) else 0) + 2 * flush.get(cell, 0), decks.get(cell, 0)])
 	return out
 
 
@@ -502,10 +602,13 @@ func from_dict(list: Array) -> void:
 	kinds.clear()
 	along_x.clear()
 	decks.clear()
+	flush.clear()
 	for i: int in range(0, list.size() - 3, 4):
 		var cell := int(list[i])
 		kinds[cell] = int(list[i + 1])
-		if int(list[i + 2]):
+		if int(list[i + 2]) & 1:
 			along_x[cell] = true
+		if int(list[i + 2]) > 1:
+			flush[cell] = int(list[i + 2]) >> 1
 		if kinds[cell] >= Kind.BRIDGE:
 			decks[cell] = int(list[i + 3])

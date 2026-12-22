@@ -12,6 +12,7 @@ const NONE := RoadSystem.Kind.NONE
 func run() -> void:
 	_piers()
 	_quays()
+	_flush()
 	_limits()
 	_walking()
 	_remove_and_save()
@@ -89,6 +90,44 @@ func _quays() -> void:
 	other.roads.build(at + Vector2i(-6, -1), at + Vector2i(6, 13), QUAY_LOW)
 	other.roads.build(at + Vector2i(-6, -1), at + Vector2i(6, 8), QUAY_HIGH)
 	check(is_equal_approx(other.roads.height_m(at.x, at.y + 9), 3.75), "stairs also when the high one comes later")
+
+
+## One free cell between a low and a high deck: it is filled and there are no stairs.
+func _flush() -> void:
+	var sim := _sim()
+	var at := _shore(sim)
+	var roads := sim.roads
+	var map := sim.region
+	roads.build(at + Vector2i(-6, -1), at + Vector2i(6, 8), QUAY_HIGH)
+	var p := roads.plan(at + Vector2i(-6, 10), at + Vector2i(6, 15), QUAY_LOW)
+	check(p.stairs.is_empty() and p.walls.size() == 13, "the preview shows the wall (%d cells)" % p.walls.size())
+	roads.build(p.from, p.to, QUAY_LOW)
+	var flat := true
+	for i: int in range(9, 16):
+		flat = flat and is_equal_approx(roads.height_m(at.x, at.y + i), 2.75)
+	check(flat and is_equal_approx(roads.height_m(at.x, at.y + 8), 4.25), "a low quay stands against the high one without stairs")
+	roads.build(at + Vector2i(-6, 16), at + Vector2i(6, 18), QUAY_LOW)
+	check(is_equal_approx(roads.height_m(at.x, at.y + 9), 2.75), "building on does not bring stairs back")
+	var start := map.index(at.x, at.y + 6)
+	var low := map.index(at.x, at.y + 12)
+	check(sim.paths.cart_way(start, low).is_empty(), "carts do not drive down the wall")
+	check(not sim.paths.route(start, low).is_empty(), "people have a ladder")
+	var copy := _sim()
+	copy.roads.from_dict(JSON.parse_string(JSON.stringify(roads.to_dict())))
+	check(copy.roads.flush == roads.flush and copy.roads.along_x == roads.along_x and not roads.flush.is_empty(), "saved and loaded the same")
+	# drawn again so that it touches: stairs; and one cell away: none again
+	check(roads.build(at + Vector2i(-6, 9), at + Vector2i(6, 13), QUAY_LOW) and is_equal_approx(roads.height_m(at.x, at.y + 9), 3.75), "drawn again up to the wall it gets stairs")
+	var stone := sim.stockpile.amount(&"stone")
+	check(roads.build(at + Vector2i(-6, 10), at + Vector2i(6, 13), QUAY_LOW) and is_equal_approx(roads.height_m(at.x, at.y + 9), 2.75)
+		and sim.stockpile.amount(&"stone") == stone, "drawn one cell away it loses them, for free")
+	# stairs at one wall, flush at the other; and the high one built last
+	var other := _sim()
+	other.roads.build(at + Vector2i(-6, -1), at + Vector2i(6, 13), QUAY_LOW)
+	other.roads.build(at + Vector2i(-6, 15), at + Vector2i(6, 18), QUAY_HIGH)
+	check(is_equal_approx(other.roads.height_m(at.x, at.y + 13), 2.75) and is_equal_approx(other.roads.height_m(at.x, at.y + 14), 4.25), "also when the high one comes later")
+	# a low deck drawn over a high one leaves it
+	other.roads.build(at + Vector2i(-6, 14), at + Vector2i(6, 21), QUAY_LOW)
+	check(is_equal_approx(other.roads.height_m(at.x, at.y + 16), 4.25) and other.roads.is_stairs(map.index(at.x, at.y + 19)), "a low quay does not eat a high one")
 
 
 func _limits() -> void:

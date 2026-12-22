@@ -155,8 +155,10 @@ func _drag(at: Vector2) -> void:
 		_refresh()
 
 
-## The cell itself, or a road right by it.
+## The cell itself, or a road right by it. Not in the harbour: there one free cell means "no stairs".
 func _snap(cell: Vector2i) -> Vector2i:
+	if RoadSystem.is_harbour(kind):
+		return cell
 	var sim := runner.simulation
 	var best := cell
 	var best_d := SNAP * SNAP + 1.0
@@ -176,7 +178,8 @@ static func _far(a: Vector2i, b: Vector2i) -> int:
 func _near_line(cell: Vector2i) -> bool:
 	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1)]:
 		var p := cell + d
-		if runner.simulation.region.in_bounds(p.x, p.y) and plan.cells.has(runner.simulation.region.index(p.x, p.y)):
+		if runner.simulation.region.in_bounds(p.x, p.y) and (plan.cells.has(runner.simulation.region.index(p.x, p.y))
+				or plan.walls.has(runner.simulation.region.index(p.x, p.y)) or plan.stairs.has(runner.simulation.region.index(p.x, p.y))):
 			return true
 	return false
 
@@ -190,17 +193,23 @@ func _refresh() -> void:
 	changed.emit()
 
 
-## The cells of the line: green, brown where a bridge will stand, red where it cannot go or cannot be built.
+## The cells of the line: green, brown where a bridge or stairs will be, blue against a wall, red where it cannot go or cannot be built.
 func _line_mesh() -> ArrayMesh:
 	var sim := runner.simulation
 	var size := sim.region.size
 	var m := MeshBuilder.new()
 	var bad := plan.problem != RoadSystem.Problem.NONE and plan.problem != RoadSystem.Problem.NOTHING
-	for cell: int in plan.cells:
+	var shown: Dictionary[int, bool] = {}
+	for cells: Dictionary in [plan.cells, plan.stairs, plan.walls]:
+		for cell: int in cells:
+			shown[cell] = true
+	for cell: int in shown:
 		var color := Color(0.35, 0.95, 0.45, 0.5)
 		if bad or kind == RoadSystem.Kind.NONE:
 			color = Color(1.0, 0.3, 0.25, 0.5)
-		elif plan.decks.has(cell) and plan.cells[cell] == RoadSystem.Kind.BRIDGE:
+		elif plan.walls.has(cell):
+			color = Color(0.35, 0.65, 1.0, 0.75)
+		elif plan.stairs.has(cell) or plan.cells[cell] == RoadSystem.Kind.BRIDGE:
 			color = Color(0.95, 0.72, 0.35, 0.75)
 		@warning_ignore("integer_division")
 		var z := cell / size

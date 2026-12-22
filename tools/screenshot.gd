@@ -587,6 +587,21 @@ func _harbour(game: Node, out: String) -> void:
 		await _frames(12)
 		_save(out, when[0])
 	sim.tick = 660
+	# the same without stairs: first the preview, then built
+	sim.roads.build(at + Vector2i(-4, 11), at + Vector2i(5, 16), K.NONE)
+	game.rig.target = Vector3(at.x + 2, 2.0, at.y + 12)
+	game.rig.yaw = deg_to_rad(-25.0)
+	game.rig.distance = 24.0
+	game.rig.snap()
+	game.road_tool.start(K.QUAY_LOW)
+	game.road_tool.draw_line(at + Vector2i(-4, 12), at + Vector2i(5, 17))
+	await _frames(12)
+	_save(out, "port_flush_plan")
+	sim.roads.build(at + Vector2i(-4, 12), at + Vector2i(5, 17), K.QUAY_LOW)
+	sim.roads.build(at + Vector2i(-5, 24), at + Vector2i(4, 24), K.PIER_LOW)
+	game.road_tool.cancel()
+	await _frames(12)
+	_save(out, "port_flush")
 	game.road_tool.start(K.QUAY_LOW)
 	game.road_tool.draw_line(at + Vector2i(-26, 0), at + Vector2i(-14, 9))
 	game.rig.target = Vector3(at.x - 16, 2.0, at.y + 4)

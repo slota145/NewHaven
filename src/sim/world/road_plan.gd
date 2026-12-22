@@ -22,4 +22,9 @@ var area := Rect2i()
 var depth := 0.0
 ## The pier was to go on, but the water is too deep there.
 var shortened := false
+## New values of RoadSystem.flush.
+var flush: Dictionary[int, int] = {}
+## Cells by a deck of the other height: with stairs, or standing against the wall.
+var stairs: Dictionary[int, bool] = {}
+var walls: Dictionary[int, bool] = {}
 var problem := 0

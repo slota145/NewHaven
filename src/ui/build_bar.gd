@@ -13,7 +13,7 @@ const ROADS: Array[Array] = [
 	[RoadSystem.Kind.NONE, "Usuń drogę", "zwraca połowę", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt."],
 	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "drewno i deski", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna."],
 	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "drewno i deski", "Dla średnich statków: 2 m nad wodą, na grubych palach."],
-	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "kamień", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody."],
+	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "kamień", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów."],
 	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "kamień", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Zjazd na ląd powstaje sam."]]
 
 var _tool: BuildTool
@@ -156,6 +156,10 @@ func _refresh_road() -> void:
 	if RoadSystem.is_harbour(_roads.kind):
 		parts[0] = "%s — %d × %d m" % [title, maxi(p.area.size.x, p.area.size.y), mini(p.area.size.x, p.area.size.y)]
 		parts.append("woda do %.1f m" % p.depth + (" (dalej za głęboko)" if p.shortened else ""))
+		if not p.stairs.is_empty():
+			parts.append("ze schodami (bez nich: zostaw 1 kratkę odstępu)")
+		elif not p.walls.is_empty():
+			parts.append("równo do ściany, bez schodów")
 	if p.bridge_length and not removing:
 		parts.append("w tym most %d m" % p.bridge_length)
 	if not p.cost.is_empty() and (removing or not _sim.setup.free_building):

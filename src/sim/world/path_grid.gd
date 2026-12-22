@@ -20,6 +20,8 @@ const CART_REACH := 5
 const WATER_TIME := 1.5
 const WATER_COST := 12.0
 const TREE_COST := 4.0
+## Climbing between two decks of the harbour without stairs.
+const LADDER_COST := 10.0
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 ## Wear per cell (only cells that have any).
@@ -184,7 +186,7 @@ func _find_cart_way(from: int, to: int) -> PackedInt32Array:
 		_cart_grid.update()
 		_cart_grid.fill_solid_region(_grid.region, true)
 		for cell: int in _sim.roads.kinds:
-			if _sim.roads.is_stairs(cell):
+			if _sim.roads.is_stairs(cell) or _sim.roads.is_wall_foot(cell):
 				continue
 			_cart_grid.set_point_solid(_pos(cell), false)
 			_cart_grid.set_point_weight_scale(_pos(cell), cell_time(cell) / FASTEST)
@@ -328,6 +330,8 @@ func _update_cell(x: int, z: int) -> void:
 		cost += (0.0 if road else maxi(steepest - 1, 0) * 0.6) + (8.0 if steepest > 4 else 0.0)
 		if not road and _map.has_tree(cell) != new_trees.has(cell):
 			cost += TREE_COST
+	elif _sim.roads.is_wall_foot(cell):
+		cost += LADDER_COST
 	# at least 1 everywhere, or the search would not find the best way
 	_grid.set_point_weight_scale(p, maxf(cost / FASTEST, 1.0))
 

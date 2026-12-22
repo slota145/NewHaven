@@ -203,6 +203,8 @@ func _edge_things(m: MeshBuilder, x: int, z: int, d: Vector2i, at: int, top: flo
 			_edge_box(m, x, z, d, 0.33, 0.67, -0.4, 0.74, top + 0.0, top + 0.12, IRON)
 			_edge_box(m, x, z, d, 0.39, 0.61, -0.46, 0.68, top + 0.1, top + 0.5, IRON)
 			_edge_box(m, x, z, d, 0.33, 0.67, -0.4, 0.74, top + 0.45, top + 0.58, IRON)
+	elif _ladder_here(x, z, d, at, top):
+		_ladder(m, x, z, d, _sim.roads.height_m(x + d.x, z + d.y), top)
 	elif top > LOW_LEVEL:
 		# a stone balustrade
 		_edge_box(m, x, z, d, 0.0, 1.0, 0.02, 0.24, top + 0.05, top + 0.17, COPING)
@@ -212,6 +214,20 @@ func _edge_things(m: MeshBuilder, x: int, z: int, d: Vector2i, at: int, top: flo
 		if at % BAY == 0:
 			_edge_box(m, x, z, d, 0.3, 0.7, 0.08, 0.32, top + 0.05, top + 1.0, ARCH)
 			_edge_box(m, x, z, d, 0.26, 0.74, 0.12, 0.36, top + 0.98, top + 1.08, COPING)
+
+
+## A ladder up the wall from a low deck.
+func _ladder_here(x: int, z: int, d: Vector2i, at: int, top: float) -> bool:
+	var map := _sim.region
+	return at % BAY == 1 and map.in_bounds(x + d.x, z + d.y) \
+		and RoadSystem.is_harbour(_sim.roads.kinds.get(map.index(x + d.x, z + d.y), 0)) and _sim.roads.height_m(x + d.x, z + d.y) < top - 0.7
+
+
+static func _ladder(m: MeshBuilder, x: int, z: int, d: Vector2i, foot: float, top: float) -> void:
+	for a: float in [0.26, 0.7]:
+		_edge_box(m, x, z, d, a, a + 0.05, 0.2, -0.13, foot, top + 0.75, IRON)
+	for i: int in floori((top - foot) / 0.3):
+		_edge_box(m, x, z, d, 0.26, 0.75, 0.19, -0.14, foot + 0.25 + i * 0.3, foot + 0.3 + i * 0.3, IRON)
 
 
 ## Stones of the pavement: two rows of two in a cell, not quite in line, over dark joints.
@@ -357,7 +373,8 @@ func _pier(m: MeshBuilder, x: int, z: int, cell: int, h: Vector4) -> void:
 	var bed := map.height_m(x, z) - 0.2
 	for d: Vector2i in NEIGHBOURS:
 		var p := Vector2i(x, z) + d
-		if map.in_bounds(p.x, p.y) and RoadSystem.is_harbour(_sim.roads.kinds.get(map.index(p.x, p.y), 0)):
+		if map.in_bounds(p.x, p.y) and RoadSystem.is_harbour(_sim.roads.kinds.get(map.index(p.x, p.y), 0)) \
+				and _sim.roads.height_m(p.x, p.y) > top - 0.7:
 			continue
 		if not _open_side(x, z, d, top) and map.height_m(p.x, p.y) > top - 0.4:
 			continue
@@ -380,7 +397,9 @@ func _pier(m: MeshBuilder, x: int, z: int, cell: int, h: Vector4) -> void:
 					var y := lerpf(low, top - 0.5, i / 7.0)
 					_edge_box(m, x, z, d, 0.5 + i * 0.25, 0.76 + i * 0.25, 0.0, 0.1, y - 0.12, y + 0.14, BEAM)
 					_edge_box(m, x, z, d, 0.5 + (7 - i) * 0.25, 0.76 + (7 - i) * 0.25, -0.1, 0.2, y - 0.12, y + 0.14, BEAM)
-		if not ship:
+		if _ladder_here(x, z, d, at, top):
+			_ladder(m, x, z, d, _sim.roads.height_m(p.x, p.y), top)
+		elif not ship:
 			# the rope of the railing hangs between the posts
 			for i: int in 4:
 				var t := (i + 0.5) / 8.0 + (0.5 if at % 2 != 0 else 0.0)  # 0..1 from post to post
