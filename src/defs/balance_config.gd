@@ -35,6 +35,13 @@ extends Resource
 ## Piers and quays can stand where the water is this deep (m); later the capital teaches to build deeper.
 @export var harbour_depth: float = 8.0
 
+@export_group("Harbour")
+## Days between two visits of ships.
+@export var ship_gap_days: int = 6
+## Worth of goods when bartering, and what part of it the merchant gives back in goods.
+@export var trade_values: Dictionary[StringName, int] = {&"wood": 2, &"grain": 3, &"planks": 4, &"stone": 4, &"flour": 5, &"bread": 6}
+@export var trade_rate: float = 0.85
+
 @export_group("Food")
 ## Goods people eat, in the order they are taken; and the minute of the day of the meal (20:30).
 @export var foods: Array[StringName] = [&"bread"]

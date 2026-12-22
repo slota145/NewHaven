@@ -29,5 +29,7 @@ signal household_moved(household_id: int)
 signal chronicle_added(entry: Dictionary)
 ## Trees that grew back (cell indices).
 signal trees_grown(cells: PackedInt32Array)
+## A ship came, moored or left, settlers landed, goods were bartered, or a berth is ready.
+signal harbour_changed
 ## A player command could not be done; the text is shown to the player.
 signal command_failed(reason: String)

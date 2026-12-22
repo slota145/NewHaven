@@ -4,6 +4,7 @@ extends PanelContainer
 ## (placeholder colours until icons exist).
 
 signal population_pressed
+signal port_pressed
 
 ## Warn when the food lasts for fewer days.
 const LOW_FOOD_DAYS := 3.0
@@ -13,6 +14,9 @@ var _goods: Dictionary[StringName, GoodDef]
 var _row: HBoxContainer
 var _people: Button
 var _food: Label
+## News of the harbour, once there is one.
+var _port: Button
+var _port_timer := 0.0
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -32,7 +36,15 @@ func _ready() -> void:
 	position = Vector2(0, 66)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 18)
-	add_child(UiStyle.margin(line, 6))
+	var stack := VBoxContainer.new()
+	add_child(UiStyle.margin(stack, 6))
+	stack.add_child(line)
+	_port = UiStyle.button("", Vector2(0, 40), 17)
+	_port.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_port.tooltip_text = "Port: statki, wymiana towarów, osadnicy"
+	_port.pressed.connect(port_pressed.emit)
+	_port.visible = false
+	stack.add_child(_port)
 	_people = UiStyle.button("", Vector2(0, 36), 17)
 	_people.tooltip_text = "Ludność i kronika (P)"
 	_people.pressed.connect(population_pressed.emit)
@@ -43,6 +55,16 @@ func _ready() -> void:
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 18)
 	line.add_child(_row)
+
+
+func _process(delta: float) -> void:
+	_port_timer -= delta
+	if _sim == null or _port_timer > 0.0:
+		return
+	_port_timer = 0.5
+	_port.visible = _sim.harbour.ship != null or _sim.roads.has_harbour()
+	if _port.visible:
+		_port.text = PortPanel.short_text(_sim)
 
 
 func _refresh_people() -> void:

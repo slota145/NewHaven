@@ -12,6 +12,8 @@ var citizens_view: CitizensView
 var build_tool: BuildTool
 var road_tool: RoadTool
 var roads_view: RoadsView
+var ship_view: ShipView
+var port_panel: PortPanel
 var rig: CameraRig
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
@@ -72,6 +74,11 @@ func _ready() -> void:
 	world.add_child(roads_view)
 	roads_view.setup(sim, region_view)
 	citizens_view.roads = roads_view
+	ship_view = ShipView.new()
+	ship_view.name = "Ships"
+	world.add_child(ship_view)
+	ship_view.setup(sim, runner.clock, region_view.ground_material)
+	citizens_view.ships = ship_view
 	sim.events.roads_changed.connect(_on_roads_changed)
 	region_view.show_sea(sim.roads.kinds)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
@@ -136,13 +143,28 @@ func _ready() -> void:
 	ui.add_child(population_panel)
 	population_panel.setup(sim)
 	goods.population_pressed.connect(population_panel.toggle)
+	port_panel = PortPanel.new()
+	ui.add_child(port_panel)
+	port_panel.setup(sim, DefDatabase.goods)
+	port_panel.ship_wanted.connect(show_ship)
+	goods.port_pressed.connect(func() -> void:
+		panel.show_building(0)
+		port_panel.toggle())
+	panel.shown.connect(func(id: int) -> void:
+		if id:
+			port_panel.hide())
+	build_tool.ship_tapped.connect(func() -> void:
+		panel.show_building(0)
+		port_panel.show())
 	sim.events.chronicle_added.connect(_on_chronicle)
 	build_tool.changed.connect(func() -> void:
 		if build_tool.active():
-			panel.show_building(0))
+			panel.show_building(0)
+			port_panel.hide())
 	road_tool.changed.connect(func() -> void:
 		if road_tool.active():
-			panel.show_building(0))
+			panel.show_building(0)
+			port_panel.hide())
 	_message = UiStyle.label("", 22)
 	_message.add_theme_color_override("font_color", UiStyle.BAD)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -171,6 +193,17 @@ func _on_roads_changed(cells: PackedInt32Array) -> void:
 			return
 
 
+## The camera goes to the ship.
+func show_ship() -> void:
+	var ship := runner.simulation.harbour.ship
+	if ship == null:
+		return
+	var at := ship.pose(runner.simulation.tick)
+	rig.target = Vector3(at.x, 0.0, at.y)
+	rig.distance = clampf(rig.distance, 35.0, 60.0)
+	rig.move(0.0, 0.0)
+
+
 ## The performance test runs the game by itself; the player can only stop it.
 func _start_benchmark() -> void:
 	saver.enabled = false
@@ -188,7 +221,8 @@ func _start_benchmark() -> void:
 
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
-	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "hunger", "fed"]:
+	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "hunger", "fed",
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 
 

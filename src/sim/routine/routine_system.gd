@@ -48,7 +48,7 @@ func step() -> void:
 
 ## The person's job or home changed: decide again now (someone on the way finishes the walk first).
 func replan(c: Citizen) -> void:
-	if c.walk == null:
+	if c.walk == null and c.act != Citizen.Act.ABOARD:
 		c.until_tick = 0
 
 
@@ -117,6 +117,11 @@ func home_cell(c: Citizen) -> int:
 func _decide(c: Citizen) -> void:
 	if c.cell < 0:
 		c.cell = home_cell(c)
+	if c.bundle:
+		if c.cell != home_cell(c):
+			_home(c, 20)
+			return
+		c.bundle = false
 	if _sim.logistics.hauls.has(c.id) and _carry(c):
 		return
 	var minute := _sim.calendar.minute_of_day(_sim.tick)

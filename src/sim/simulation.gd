@@ -24,6 +24,7 @@ var workforce: WorkforceSystem
 var paths: PathGrid
 var roads: RoadSystem
 var routine: RoutineSystem
+var harbour: HarbourSystem
 var food: FoodSystem
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
@@ -52,6 +53,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
 	routine = RoutineSystem.new(self)
+	harbour = HarbourSystem.new(self)
 	production = ProductionSystem.new(self)
 	logistics = LogisticsSystem.new(self)
 	rng.seed = hash(world_seed)
@@ -104,6 +106,7 @@ func step() -> void:
 	logistics.step()
 	food.step()
 	population.step()
+	harbour.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -133,6 +136,7 @@ func to_dict() -> Dictionary:
 		"leftover": food.leftover,
 		"routine": routine.to_dict(),
 		"roads": roads.to_dict(),
+		"harbour": harbour.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
 		"new_trees": paths.new_trees.keys(),
@@ -190,6 +194,7 @@ func from_dict(d: Dictionary) -> void:
 			b.wanted_workers = (building_defs[b.def_id] as BuildingDef).workers
 	food.leftover = int(d.get("leftover", 0))
 	routine.from_dict(d.get("routine", {}))
+	harbour.from_dict(d.get("harbour", {}))
 	paths.from_dict(d.get("wear", []), d.get("new_trees", []))
 	for cell: Variant in d.get("walked", []):
 		paths.walked[int(cell)] = true

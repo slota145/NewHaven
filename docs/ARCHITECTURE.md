@@ -331,7 +331,7 @@ Kolejność (każdy krok osobno do pogrania):
 1. ✅ **Morze i kamień (2026-12-22, zob. notatki z realizacji):** głębia do 8–10 m, naturalna zatoka, więcej morza za krawędzią mapy, kolor wody od głębokości,
    kamieniołom. Ląd bez zmian; zapisy mają działać dalej (region powstaje z ziarna, więc sprawdzić stare zapisy).
 2. ✅ **Pomosty i nabrzeża (2026-12-22, zob. notatki z realizacji):** cztery rodzaje.
-3. **Pierwszy statek:** przypłynięcie, cumowanie, osadnicy, wymiana.
+3. ✅ **Pierwszy statek (2026-12-22, zob. notatki z realizacji):** przypłynięcie, cumowanie, osadnicy, wymiana.
 4. **Życie portu:** latarnie, mewy, rekwizyty, mieszkańcy na nabrzeżu.
 
 Potem: dźwig, latarnia morska, stocznia, wielkie okręty.
@@ -639,6 +639,15 @@ Notatki z realizacji:
   Koszt rośnie z głębokością. Granica: `BalanceConfig.harbour_depth` = 8 m, później podniosą ją ulepszenia stolicy.
   Rysuje je `HarbourView` (pale i mury do dna, łuki, pachołki tam, gdzie są 3 m wody). Dno zatoki opada szybko do 4,5 m,
   a dalej łagodnie (`RegionShape.SHELF`), żeby dało się budować daleko od brzegu.
+- **Pierwszy statek (2026-12-22):** `HarbourSystem` (jeden statek naraz) sam szuka miejsca (`Berth`): co najmniej 7 m prostej
+  krawędzi wysokiego pomostu lub nabrzeża, 3 m wody wzdłuż statku, koło na obrót i prosty tor na otwarte morze. Szuka
+  ponownie tylko po zmianie dróg. Rejs (`Ship.track`) jest planowany w całości jak spacer (czas, miejsce, kąt), widok tylko
+  odczytuje położenie. Póki statek jest w regionie, jego tor i miejsce są zajęte (`reserved`, `Problem.SHIP`).
+  Pierwszy statek przypływa rano po powstaniu portu, następne co `BalanceConfig.ship_gap_days` = 6 dni; stoi do następnego
+  dnia do 16:00. Osadnicy (`Act.ABOARD`, potem `bundle`) schodzą po trapie i niosą tobołki do obozu; można ich nie przyjmować
+  (`WelcomeCommand`). Wymiana (`TradeCommand`): wartości w `trade_values`, kupiec oddaje 85% wartości, towar trafia do zapasów
+  po rozładunku. Pierwszy statek przywozi w darze kamień i deski.
+  `ShipMesh` składa bryg z voxeli 20 cm (ok. 15 tys. trójkątów), `ShipView` rusza żaglami, cumami, trapem i załogą.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

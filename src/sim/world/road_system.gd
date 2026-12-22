@@ -10,7 +10,7 @@ extends RefCounted
 enum Kind { NONE, DIRT, PLANKS, BRIDGE, PIER_LOW, PIER_HIGH, QUAY_LOW, QUAY_HIGH }
 ## Where a low deck meets a high one. AUTO: stairs when drawn touching it, none with one free cell between.
 enum Stairs { AUTO, YES, NO }
-enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY }
+enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP }
 const PROBLEM_TEXT := {
 	Problem.NOTHING: "Nic tu nie trzeba zmieniać",
 	Problem.NO_BANK: "Most musi sięgać od brzegu do brzegu",
@@ -19,6 +19,7 @@ const PROBLEM_TEXT := {
 	Problem.TOO_DEEP: "Tu jest za głęboko",
 	Problem.NO_SHORE: "Musi się stykać z brzegiem albo z innym nabrzeżem",
 	Problem.DRY: "To buduje się nad wodą",
+	Problem.SHIP: "To miejsce zajmuje statek",
 }
 ## Time to cross a cell, against a meadow.
 const TIME: Dictionary[int, float] = {Kind.DIRT: 0.6, Kind.PLANKS: 0.5, Kind.BRIDGE: 0.5, Kind.PIER_LOW: 0.5,
@@ -62,6 +63,14 @@ func is_bridge(cell: int) -> bool:
 ## A pier or a quay.
 static func is_harbour(kind: int) -> bool:
 	return kind >= Kind.PIER_LOW
+
+
+## There is a pier or a quay somewhere.
+func has_harbour() -> bool:
+	for cell: int in decks:
+		if is_harbour(kinds[cell]):
+			return true
+	return false
 
 
 static func is_quay(kind: int) -> bool:
@@ -132,6 +141,16 @@ static func cost_of(planks: int, bridge: int) -> Dictionary[StringName, int]:
 
 ## What a road of this kind from one cell to another would be. NONE removes the road along the line.
 func plan(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> RoadPlan:
+	var p := _plan(from, to, kind, stairs)
+	if not _sim.harbour.reserved.is_empty() and p.problem in [Problem.NONE, Problem.COST]:
+		for cell: int in p.cells:
+			if _sim.harbour.reserved.has(cell):
+				p.problem = Problem.SHIP
+				break
+	return p
+
+
+func _plan(from: Vector2i, to: Vector2i, kind: int, stairs: int) -> RoadPlan:
 	if is_harbour(kind):
 		return _plan_harbour(from, to, kind, stairs)
 	var map := _sim.region
@@ -214,6 +233,7 @@ func build(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> bo
 		_sim.events.trees_removed.emit(trees)
 	_sim.paths.on_roads_changed(changed, trees)
 	_sim.routine.on_roads_changed(p.cells)
+	_sim.harbour.on_roads_changed()
 	_sim.events.roads_changed.emit(changed)
 	return true
 

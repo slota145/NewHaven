@@ -27,6 +27,8 @@ var rig: CameraRig
 var buildings: BuildingsView
 ## For the height of ramps on roads (optional).
 var roads: RoadsView
+## Where people still on board of a ship are (optional).
+var ships: ShipView
 ## How many figures were drawn in the last frame.
 var shown := 0
 var _sim: Simulation
@@ -109,6 +111,10 @@ func _process(delta: float) -> void:
 			_driven.erase(id)
 			_right.erase(id)
 			var place := position_of(c, time) if inside == Indoors.NO else _place_inside(c, inside)
+			if c.act == Citizen.Act.ABOARD:
+				place = ships.passenger(c, time) if ships else place
+				_places.erase(id)
+				_behind.erase(id)
 			var target := Vector3(place.x, place.y, place.z)
 			var behind := _follow(id, target, passed)
 			var yaw := place.w if behind.length_squared() < 0.01 else atan2(-behind.x, -behind.z)
@@ -140,7 +146,15 @@ func _process(delta: float) -> void:
 			elif c.act == Citizen.Act.CHOP:
 				pose = 3.0 + fmod(chop + (id % 7) / 7.0, 1.0)
 			var haul: Haul = _sim.logistics.hauls.get(id)
-			if haul and haul.loaded:
+			if c.bundle:
+				var steps := 0.0
+				if c.walk:
+					steps = c.walk.progress(time)
+				elif c.act == Citizen.Act.ABOARD and ShipView.walking(c, time):
+					steps = c.until_tick - time
+				pose = 15.0 + fmod(steps / STEP_LENGTH, 1.0)
+				_show_load(&"bundle", Transform3D(basis, pos + basis * Vector3(0.0, 1.08, 0.42)))
+			elif haul and haul.loaded:
 				if c.walk == null:
 					pose = 15.0
 				elif not _on_water(pos):

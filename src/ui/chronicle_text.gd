@@ -29,6 +29,16 @@ static func line(entry: Dictionary) -> String:
 			return "Zabrakło jedzenia. Głodne rodziny: %s." % a
 		"fed":
 			return "Wszyscy znów jedzą do syta."
+		"port_ready":
+			return "Port może przyjąć statek! Pierwszy powinien przypłynąć niedługo, rano."
+		"ship_sighted":
+			return "Na horyzoncie widać statek! To „%s”." % a
+		"ship_moored":
+			return "Statek „%s” zacumował w porcie." % a
+		"settlers_landed":
+			return "Nowi osadnicy schodzą na ląd (rodzin: %s, osób: %s)." % [a, b]
+		"ship_left":
+			return "Statek „%s” odpłynął." % a
 		"built":
 			return "Ukończono budowę: %s." % a
 	return String(entry.get("k", ""))

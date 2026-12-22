@@ -12,9 +12,9 @@ const ROADS: Array[Array] = [
 	[RoadSystem.Kind.PLANKS, "Droga z desek", "1 deska na metr", "Jeszcze szybsza. Nad wodą powstaje most."],
 	[RoadSystem.Kind.NONE, "Usuń drogę", "zwraca połowę", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt."],
 	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "drewno i deski", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna."],
-	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "drewno i deski", "Dla średnich statków: 2 m nad wodą, na grubych palach."],
+	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "drewno i deski", "Dla średnich statków: 2 m nad wodą, na grubych palach. Przy 3 m wody zacznie tu przypływać statek."],
 	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "kamień", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów."],
-	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "kamień", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Zjazd na ląd powstaje sam."]]
+	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "kamień", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam."]]
 
 ## By RoadSystem.Stairs.
 const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]

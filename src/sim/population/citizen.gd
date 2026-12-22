@@ -4,7 +4,8 @@ extends RefCounted
 
 enum Stage { CHILD, ADULT, ELDER }
 ## What a person does (see RoutineSystem). HOME and WORK are indoors, the rest outside.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL }
+## ABOARD: on a ship in the harbour, about to go ashore.
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD }
 
 var id: int
 var given_name: String
@@ -30,6 +31,8 @@ var until_tick := 0
 var cell := -1
 var building_id := 0
 var walk: Walk
+## Just arrived, carrying their belongings to the new home.
+var bundle := false
 
 
 ## Can be seen outside.
@@ -49,7 +52,7 @@ func to_dict() -> Dictionary:
 	return {"id": id, "n": given_name, "f": family_name, "m": maiden_name, "fem": female, "born": birth_tick,
 		"st": stage, "mo": mother_id, "fa": father_id, "pa": partner_id, "hh": household_id, "wp": workplace_id,
 		"look": appearance_seed, "act": act, "until": until_tick, "cell": cell, "at": building_id,
-		"walk": walk.to_dict() if walk else {}}
+		"walk": walk.to_dict() if walk else {}, "bundle": bundle}
 
 
 static func from_dict(d: Dictionary) -> Citizen:
@@ -74,4 +77,5 @@ static func from_dict(d: Dictionary) -> Citizen:
 	var on_way: Dictionary = d.get("walk", {})
 	if not on_way.is_empty():
 		c.walk = Walk.from_dict(on_way)
+	c.bundle = bool(d.get("bundle", false))
 	return c

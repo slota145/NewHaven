@@ -34,6 +34,28 @@ func _init(sim: Simulation, p_names: NameList) -> void:
 
 ## The settlers of a new game: couples with children, in the camp until houses stand.
 func add_settlers(families: int, children: int) -> void:
+	_make_families(families, children)
+	_sim.chronicle.add(&"founded", [str(families), str(citizens.size()), _sim.setup.settlement_name])
+
+
+## Settlers from a ship: they go ashore one by one at the cell, from the tick on, and walk to the camp with their
+## bundles. Returns how many people came.
+func land_settlers(families: int, children: int, cell: int, tick: int, gap: int) -> int:
+	var n := 0
+	for h: Household in _make_families(families, children):
+		for id: int in h.members():
+			var c: Citizen = citizens[id]
+			c.cell = cell
+			c.act = Citizen.Act.ABOARD
+			c.bundle = true
+			c.until_tick = tick + n * gap
+			n += 1
+		_sim.events.household_moved.emit(h.id)
+	_sim.workforce.mark_changed()
+	return n
+
+
+func _make_families(families: int, children: int) -> Array[Household]:
 	var day := GameCalendar.MINUTES_PER_DAY
 	var b := _sim.balance
 	var list: Array[Household] = []
@@ -51,7 +73,7 @@ func add_settlers(families: int, children: int) -> void:
 			break
 		var h := list[i % list.size()]
 		_new_child(h, _sim.tick - _rand_range(0, (b.childhood_days - 1) * day))
-	_sim.chronicle.add(&"founded", [str(families), str(citizens.size()), _sim.setup.settlement_name])
+	return list
 
 
 # --- each tick -------------------------------------------------------------------------------------------

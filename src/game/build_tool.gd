@@ -11,6 +11,8 @@ extends Node3D
 
 signal changed
 signal selected(building_id: int)
+## Somebody tapped the ship.
+signal ship_tapped
 
 const TAP_MAX_MOVE := 14.0
 ## Grid cells drawn around the footprint.
@@ -188,12 +190,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## The tap is on the ship: near the line from its bow to its stern, up to its yards.
+func _on_ship(screen_pos: Vector2) -> bool:
+	var ship := runner.simulation.harbour.ship
+	if ship == null or camera == null:
+		return false
+	var at := ship.pose(runner.simulation.tick)
+	var ahead := Vector3(sin(at.z), 0.0, cos(at.z))
+	for y: float in [3.0, 6.0, 10.0]:
+		for k: int in range(-9, 10, 3):
+			var p := Vector3(at.x, y, at.y) + ahead * k * (1.0 if y < 5.0 else 0.5)
+			if not camera.is_position_behind(p) and camera.unproject_position(p).distance_to(screen_pos) \
+					< camera.unproject_position(p).distance_to(camera.unproject_position(p + Vector3(0, 2.4, 0))):
+				return true
+	return false
+
+
 func _tap(screen_pos: Vector2) -> void:
 	var cell := _cell_at(screen_pos)
 	if cell == NONE:
 		return
 	if not active():
-		selected.emit(runner.simulation.buildings.at(cell))
+		if _on_ship(screen_pos):
+			ship_tapped.emit()
+		else:
+			selected.emit(runner.simulation.buildings.at(cell))
 		return
 	var before := origin
 	_move_to(cell)

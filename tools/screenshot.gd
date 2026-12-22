@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -54,6 +54,10 @@ func _run() -> void:
 		await _farm(game, out)
 	if part == "harbour":
 		await _harbour(game, out)
+		quit()
+		return
+	if part == "ship":
+		await _ship(game, out)
 		quit()
 		return
 	if part == "sea":
@@ -535,6 +539,60 @@ func _crossing(sim: Simulation, near: Vector2i) -> Array[Vector2i]:
 						best = [Vector2i(x, z), Vector2i(x, z) + step * 20]
 						best_d = d
 	return best
+
+
+## The visit of a ship: at sea, coming in, moored, settlers and goods going ashore, at night, leaving.
+func _ship(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
+	var foot := at
+	while sim.roads.has_deck(sim.region.index(foot.x, foot.y - 1)):
+		foot.y -= 1
+	sim.roads.build(foot + Vector2i(0, -1), foot + Vector2i(0, -14), RoadSystem.Kind.DIRT)
+	var h := sim.harbour
+	while h.ship == null:
+		sim.step()
+	var b := h.ship.berth
+	var c := b.place
+	var shoot := func(name: String, target: Vector2, yaw: float, distance: float) -> void:
+		game.rig.target = Vector3(target.x, 2.0, target.y)
+		game.rig.yaw = deg_to_rad(yaw)
+		game.rig.distance = distance
+		game.rig.snap()
+		await _frames(12)
+		_save(out, name)
+	var p := h.ship.pose(sim.tick)
+	while p.y > sim.region.size + 20:
+		sim.step()
+		p = h.ship.pose(sim.tick)
+	await shoot.call("ship_sea", Vector2(p.x, p.y), 60.0, 48.0)
+	await shoot.call("ship_coming", Vector2(p.x, p.y - 30.0), 15.0, 95.0)
+	while sim.tick < h.ship.sails_tick + 7:
+		sim.step()
+	p = h.ship.pose(sim.tick)
+	await shoot.call("ship_furling", Vector2(p.x, p.y), 40.0, 45.0)
+	while not h.moored() or sim.tick < h.ship.moor_tick + HarbourSystem.PLANK_TICKS + 18:
+		sim.step()
+	await shoot.call("ship_moored", c + Vector2(0, -3), 28.0, 48.0)
+	await shoot.call("ship_landing", Vector2(b.foot) + Vector2(0, 1), -150.0, 20.0)
+	await shoot.call("ship_deck", c, 60.0, 24.0)
+	for i: int in 40:
+		sim.step()
+	game.port_panel.show()
+	await shoot.call("ship_trade", c + Vector2(4, -6), -30.0, 40.0)
+	game.port_panel.hide()
+	while sim.calendar.minute_of_day(sim.tick) != 21 * 60 + 30:
+		sim.step()
+	await shoot.call("ship_night", c + Vector2(0, -2), 150.0 if b.yaw == 90 else -150.0, 38.0)
+	while h.ship.phase != Ship.Phase.LEAVING or sim.tick < h.ship.sails_tick + 30:
+		sim.step()
+	p = h.ship.pose(sim.tick)
+	await shoot.call("ship_leaving", Vector2(p.x, p.y), -30.0, 50.0)
 
 
 ## Quays of both heights with stairs, piers of both heights, a road onto the quay.
