@@ -23,6 +23,10 @@ var _foam := MeshInstance3D.new()
 var _wake := MeshInstance3D.new()
 var _ties := MeshInstance3D.new()
 var _ties_for: Ship
+var _plank := MeshInstance3D.new()
+## The ship's end of the gangplank: on the ship, and from the quay's end when the ship lies level.
+var _plank_gate := Vector3.ZERO
+var _plank_rest := Vector3.UP
 var _cargo := MeshInstance3D.new()
 var _light := OmniLight3D.new()
 var _crew: MultiMesh
@@ -68,6 +72,8 @@ func _build() -> void:
 		add_child(node)
 	_ties.material_override = _wood
 	add_child(_ties)
+	_plank.material_override = _wood
+	add_child(_plank)
 	_cargo.mesh = CitizenMeshes.camp_store()
 	_cargo.material_override = _load_material
 	add_child(_cargo)
@@ -108,17 +114,13 @@ func _process(_delta: float) -> void:
 	var before := ship.pose(time - 1.0)
 	var speed := Vector2(pose.x - before.x, pose.y - before.y).length() / HarbourSystem.SPEED
 	var water := _sim.region.water_level_m() - 0.1
-	# rocking: more at sea than at the wall; in a turn it leans over a little
-	var sea := lerpf(0.35, 1.0, clampf(speed, 0.0, 1.0))
-	var basis := Basis(Vector3.UP, pose.z) * Basis(Vector3.RIGHT, sin(now * 0.8) * 0.012 * sea - 0.012 * clampf(speed, 0.0, 1.0)) \
-		* Basis(Vector3.BACK, sin(now * 0.63 + 1.0) * 0.022 * sea)
-	_ship.transform = Transform3D(basis, Vector3(pose.x, water + sin(now * 0.9) * 0.06 * sea, pose.y))
+	var set_sails := ship.sails(time)
+	_ship.transform = Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, water, pose.y)) * rocking(now, clampf(speed, 0.0, 1.0), set_sails)
 	var flat := Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, water + 0.09, pose.y))
 	_foam.transform = flat.scaled_local(Vector3(1.0 + 0.03 * sin(now * 1.7), 1.0, 1.0))
 	_wake.visible = speed > 0.25
 	_wake.transform = flat.scaled_local(Vector3(1.0, 1.0, clampf(speed, 0.2, 1.0)))
 	_wake.transparency = 1.0 - clampf(speed, 0.0, 1.0)
-	var set_sails := ship.sails(time)
 	for i: int in _sails.size():
 		# one after another
 		var k := smoothstep(0.0, 1.0, clampf(set_sails * 1.8 - i * 0.8 / _sails.size(), 0.0, 1.0))
@@ -130,11 +132,24 @@ func _process(_delta: float) -> void:
 	_light.light_energy = 1.8 * night
 	var tied := moored or (ship.phase == Ship.Phase.LEAVING and time < ship.leave_tick + 2.0)
 	_ties.visible = tied
+	_plank.visible = tied
 	_cargo.visible = moored
 	if tied and _ties_for != ship:
 		_ties_for = ship
 		_tie(ship)
+	if tied:
+		# the gangplank lies on the quay and its other end goes up and down with the ship
+		_plank.basis = Basis(Quaternion(_plank_rest.normalized(), (_ship.transform * _plank_gate - _plank.position).normalized()))
 	_show_crew(ship, time, moored)
+
+
+## How waves move the ship: rolling, pitching and heaving, much more at sea than at the wall. Waves of different
+## lengths meet, so it never looks like a clock. Full sails also make it lean a little.
+static func rocking(now: float, speed: float, sails: float) -> Transform3D:
+	var roll := (sin(now * 0.95) + 0.45 * sin(now * 0.57 + 1.3)) * lerpf(0.02, 0.055, speed) + 0.03 * sails
+	var pitch := (sin(now * 1.15 + 0.7) + 0.4 * sin(now * 0.71)) * lerpf(0.005, 0.028, speed)
+	var heave := (sin(now * 1.05 + 2.0) + 0.4 * sin(now * 0.63)) * lerpf(0.06, 0.16, speed)
+	return Transform3D(Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll), Vector3(0, heave, 0))
 
 
 # --- at the wall ------------------------------------------------------------------------------------------
@@ -161,8 +176,11 @@ func _tie(ship: Ship) -> void:
 	var m := MeshBuilder.new()
 	var side := wall_side(ship)
 	var along := Vector3(absi(b.out.y), 0, absi(b.out.x))
-	var foot := _foot(b) + Vector3(0, 0.06, 0)
-	var gate := _aboard(b, Vector3(side * (ShipMesh.half_width(1.9, 0.0) - 0.3), ShipMesh.DECK + 0.1, 0.0))
+	_plank.position = _foot(b) + Vector3(0, 0.06, 0)
+	_plank_gate = Vector3(side * (ShipMesh.half_width(1.9, 0.0) - 0.3), ShipMesh.DECK + 0.1, 0.0)
+	_plank_rest = _aboard(b, _plank_gate) - _plank.position
+	var foot := Vector3.ZERO
+	var gate := _plank_rest
 	for i: int in 5:
 		ShipMesh._beam(m, gate + along * (i - 2) * 0.24, foot + along * (i - 2) * 0.24, 0.22 if i % 2 else 0.2, ShipMesh.DECK_COLORS[i % 3])
 	for i: int in 5:
@@ -173,6 +191,8 @@ func _tie(ship: Ship) -> void:
 			var p := end + along * s * 0.6
 			ShipMesh._beam(m, p, p + Vector3(0, 0.95, 0), 0.1, ShipMesh.RAIL)
 		_rope(m, gate + along * s * 0.6 + Vector3(0, 0.9, 0), foot + along * s * 0.6 + Vector3(0, 0.9, 0), 0.12)
+	_plank.mesh = m.build()
+	m = MeshBuilder.new()
 	# ropes from the bow and the stern to the edge of the quay
 	for s: int in [-1, 1]:
 		var reach := 0
@@ -228,11 +248,11 @@ func passenger(c: Citizen, time: float) -> Vector4:
 	var spot := Vector3(-side * (0.2 + (i % 3) * 0.75) + 0.8 * side, ShipMesh.DECK, -0.9 - (i % 4) * 0.55)
 	var gate := Vector3(side * 2.3, ShipMesh.DECK, 0.0)
 	if left > PLANK_WALK:
-		var at := _aboard(b, spot)
+		var at := _ship.transform * spot
 		return Vector4(at.x, at.y, at.z, deg_to_rad(b.yaw) + side * PI * 0.5)
 	var k := 1.0 - clampf(left / PLANK_WALK, 0.0, 1.0)
-	var from := _aboard(b, Vector3(0.6 * side, ShipMesh.DECK, -0.9))
-	var middle := _aboard(b, gate) + Vector3(0, 0.12, 0)
+	var from := _ship.transform * Vector3(0.6 * side, ShipMesh.DECK, -0.9)
+	var middle := _ship.transform * gate + Vector3(0, 0.12, 0)
 	var foot := _foot(b) + Vector3(0, 0.12, 0)
 	var pos := from.lerp(middle, k / 0.45) if k < 0.45 else middle.lerp(foot, (k - 0.45) / 0.55)
 	var way := middle - from if k < 0.45 else foot - middle
@@ -288,7 +308,7 @@ func _carry(ship: Ship, time: float, i: int, look: Color) -> void:
 	var across := Vector3(absi(b.out.y), 0, absi(b.out.x))
 	var foot := _foot(b) + Vector3(0, 0.02, 0)
 	var pile := foot - Vector3(b.out.x, 0, b.out.y) * 1.3 + across * 0.9
-	var points: Array[Vector3] = [_aboard(b, Vector3(side * 0.6, ShipMesh.DECK, 0.75)), _aboard(b, Vector3(side * 2.3, ShipMesh.DECK, 0.0)) + Vector3(0, 0.12, 0), foot + Vector3(0, 0.12, 0), pile]
+	var points: Array[Vector3] = [_ship.transform * Vector3(side * 0.6, ShipMesh.DECK, 0.75), _ship.transform * Vector3(side * 2.3, ShipMesh.DECK, 0.0) + Vector3(0, 0.12, 0), foot + Vector3(0, 0.12, 0), pile]
 	var lengths := PackedFloat32Array([0.0])
 	for j: int in range(1, points.size()):
 		lengths.append(lengths[-1] + points[j - 1].distance_to(points[j]))

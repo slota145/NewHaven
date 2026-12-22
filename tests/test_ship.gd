@@ -245,6 +245,15 @@ func _view() -> void:
 	var foot := view.passenger(last, last.until_tick)
 	check(Vector2(deck.x, deck.z).distance_to(b.place) < 4.0, "settlers wait on the deck")
 	check(foot.distance_to(Vector4(b.foot.x + 0.5, level, b.foot.y + 0.5, foot.w)) < 0.3, "and walk down to the quay")
+	# rocking can be seen, but the ship stays at the wall and above the water
+	var moored := 0.0
+	var at_sea := 0.0
+	for i: int in 600:
+		moored = maxf(moored, absf(rad_to_deg(ShipView.rocking(i * 0.1, 0.0, 0.0).basis.get_euler().z)))
+		at_sea = maxf(at_sea, absf(rad_to_deg(ShipView.rocking(i * 0.1, 1.0, 1.0).basis.get_euler().z)))
+	check(moored > 1.2 and moored < 2.5 and at_sea > 4.0 and at_sea < 8.0, "it rocks: %.1f° at the wall, %.1f° at sea" % [moored, at_sea])
+	var gap := (view._ship.transform * view._plank_gate).distance_to(view._plank.transform * view._plank_rest)
+	check(gap < 0.15, "the gangplank follows the deck (%.2f m)" % gap)
 	game.port_panel.show()
 	await wait_frames(3)
 	check(game.port_panel._rows.size() == 4 and game.port_panel._offers.visible, "the panel lists the offers")
