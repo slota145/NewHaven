@@ -18,6 +18,8 @@ const FINISH_EVENT := &"building_finished"
 var buildings: Dictionary[int, Building] = {}
 ## Building id per cell (0 = free).
 var occupancy := PackedInt32Array()
+## Goes up when a building appears, is finished or disappears (for things worked out from their places).
+var version := 0
 
 var _sim: Simulation
 var _next_id := 1
@@ -101,6 +103,7 @@ func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
 	b.finish_event = _sim.scheduler.schedule(b.finish_tick, FINISH_EVENT, {"id": b.id})
 	buildings[b.id] = b
 	_fill(b, b.id)
+	version += 1
 	var trees := _sim.region.remove_trees_in(b.rect())
 	if not trees.is_empty():
 		_sim.events.trees_removed.emit(trees)
@@ -134,6 +137,7 @@ func demolish(id: int) -> void:
 	_sim.stockpile.add_all(b.output)
 	_fill(b, 0)
 	buildings.erase(id)
+	version += 1
 	_sim.paths.update_rect(b.rect())
 	_sim.routine.on_building_removed(b)
 	_sim.events.building_removed.emit(id)
@@ -151,6 +155,7 @@ func _on_finished(event: Dictionary) -> void:
 	if b == null or b.done:
 		return
 	b.done = true
+	version += 1
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	if def:
 		b.wanted_workers = def.workers
@@ -191,6 +196,7 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	buildings.clear()
 	occupancy.fill(0)
+	version += 1
 	_next_id = int(d.get("next_id", 1))
 	for entry: Dictionary in d.get("buildings", []):
 		var b := Building.from_dict(entry)

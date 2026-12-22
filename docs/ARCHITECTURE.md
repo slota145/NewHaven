@@ -576,6 +576,10 @@ Notatki z realizacji:
   (test zaczyna od pustego magazynu). Ładunek 8 sztuk, magazyn ma do 4 tragarzy. Ziemia, po której danego dnia nikt nie szedł,
   zarasta 3× szybciej (`wear_regrow_unused`). **Test wydajności** (`src/game/benchmark.gd`, przycisk w menu): stałe ziarno,
   region 256 m, wioski ok. 40–480 osób, wynik w `user://benchmark.txt`; niczego nie zapisuje jako gry.
+- **Przyspieszenie symulacji (2026-12-22, po teście na Galaxy S25 Ultra: 539 osób, 4,98 ms/tick):** sumy obiecanych towarów
+  liczone na bieżąco (`LogisticsSystem._count`: wołaj przy **każdej** zmianie kursu), lista budynków z czymś do noszenia ważna przez
+  jeden tick, drzwi i najbliższy skład zapamiętane dla `BuildingSystem.version`, przydział pracy przez sortowanie. **Drzewa ścięte
+  i odrosłe trafiają na mapę dróg o północy** (`PathGrid.new_trees`, w zapisie), więc zapamiętane trasy żyją cały dzień.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

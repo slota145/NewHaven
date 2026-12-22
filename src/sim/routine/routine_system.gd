@@ -285,6 +285,9 @@ func _tent(family: int) -> int:
 ## The nearest free flat 3 × 3 place around the centre, looking every `gap` cells.
 func _camp_spot(centre: Vector2i, gap: int, for_tent: bool) -> int:
 	var size := _sim.region.size
+	var taken: Dictionary[int, bool] = {}
+	for family: int in tents:
+		taken[tents[family]] = true
 	@warning_ignore("integer_division")
 	for r: int in range(1 if for_tent else 0, size / 2 / gap):
 		for dz: int in range(-r, r + 1):
@@ -294,8 +297,7 @@ func _camp_spot(centre: Vector2i, gap: int, for_tent: bool) -> int:
 				var p := centre + Vector2i(dx, dz) * gap
 				if not for_tent and not _clearing(p):
 					continue
-				if _free_place(Rect2i(p - Vector2i.ONE, Vector2i(3, 3))) \
-						and _sim.region.index(p.x, p.y) not in tents.values():
+				if not taken.has(_sim.region.index(p.x, p.y)) and _free_place(Rect2i(p - Vector2i.ONE, Vector2i(3, 3))):
 					return _sim.region.index(p.x, p.y)
 	return -1
 

@@ -22,6 +22,19 @@ var hauls: Dictionary[int, Haul] = {}
 var instant := false
 
 var _sim: Simulation
+## Worked out from the trips and kept up to date by _count, so that nobody has to look through all of them:
+## goods on the way to a building, goods somebody is coming to a building for (building -> good -> count)
+## and goods in the stock somebody is coming for.
+var _coming: Dictionary[int, Dictionary] = {}
+var _claimed: Dictionary[int, Dictionary] = {}
+var _booked: Dictionary[StringName, int] = {}
+## Finished stores, and each building's door and the store nearest to it, for the buildings' version.
+var _stores: Array[Building] = []
+var _ways: Dictionary[int, Vector2i] = {}
+var _places_version := -1
+## Buildings that may still have something to carry in this tick (-1 = look at all of them again).
+var _open: Array[int] = []
+var _open_tick := -1
 
 
 func _init(sim: Simulation) -> void:
@@ -43,13 +56,30 @@ func working_hours() -> bool:
 # --- stores -------------------------------------------------------------------------------------------------
 
 func stores() -> Array[Building]:
-	var out: Array[Building] = []
+	_update_places()
+	return _stores
+
+
+func _update_places() -> void:
+	if _places_version == _sim.buildings.version:
+		return
+	_places_version = _sim.buildings.version
+	_ways.clear()
+	_stores = []
 	for id: int in _sim.buildings.buildings:
 		var b: Building = _sim.buildings.buildings[id]
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
 		if b.done and def and def.store:
-			out.append(b)
-	return out
+			_stores.append(b)
+
+
+## The cell in front of the building's door (x) and the one of the nearest store (y).
+func _way_of(b: Building) -> Vector2i:
+	_update_places()
+	if not _ways.has(b.id):
+		var door := _sim.routine.door_cell(b)
+		_ways[b.id] = Vector2i(door, store_near(door))
+	return _ways[b.id]
 
 
 func camp_is_store() -> bool:
@@ -91,6 +121,7 @@ func take_job(c: Citizen, only := 0) -> bool:
 	if h == null:
 		return false
 	hauls[c.id] = h
+	_count(h, 1)
 	return true
 
 
@@ -101,18 +132,20 @@ func next_cell(c: Citizen) -> int:
 	var b: Building = _sim.buildings.buildings.get(h.building_id)
 	if not h.loaded:
 		if b == null:
-			hauls.erase(c.id)
+			_end(c.id)
 			return -1
-		var door := _sim.routine.door_cell(b)
-		var source := store_near(door) if h.deliver else door
+		var way := _way_of(b)
+		var source := way.y if h.deliver else way.x
 		if c.cell != source:
 			return source
 		_load(h, b)
 		if h.count <= 0:
-			hauls.erase(c.id)
+			_end(c.id)
 			return -1
 	if h.deliver and b == null:
+		_count(h, -1)
 		h.deliver = false
+		_count(h, 1)
 	var goal := _sim.routine.door_cell(b) if h.deliver else store_near(c.cell)
 	if c.cell != goal:
 		return goal
@@ -120,8 +153,33 @@ func next_cell(c: Citizen) -> int:
 		b.input[h.good] = b.input.get(h.good, 0) + h.count
 	else:
 		_sim.stockpile.add(h.good, h.count)
-	hauls.erase(c.id)
+	_end(c.id)
 	return -1
+
+
+## The trip is over: what was promised is free again.
+func _end(person: int) -> void:
+	_count(hauls[person], -1)
+	hauls.erase(person)
+	_open_tick = -1
+
+
+## Adds the trip to the sums (1) or takes it out of them (-1); call around every change of a trip.
+func _count(h: Haul, sign_: int) -> void:
+	var n := h.count * sign_
+	if h.deliver:
+		_add(_coming, h.building_id, h.good, n)
+		if not h.loaded:
+			_booked[h.good] = _booked.get(h.good, 0) + n
+	elif not h.loaded:
+		_add(_claimed, h.building_id, h.good, n)
+
+
+static func _add(sums: Dictionary[int, Dictionary], building_id: int, good: StringName, n: int) -> void:
+	if not sums.has(building_id):
+		sums[building_id] = {}
+	var goods := sums[building_id]
+	goods[good] = goods.get(good, 0) + n
 
 
 ## How many of the building's workers are away carrying.
@@ -131,6 +189,16 @@ func away_from(building_id: int) -> int:
 		if _sim.population.citizens[id].workplace_id == building_id:
 			n += 1
 	return n
+
+
+## The same for all buildings at once.
+func away() -> Dictionary[int, int]:
+	var out: Dictionary[int, int] = {}
+	for id: int in hauls:
+		var place := _sim.population.citizens[id].workplace_id
+		if place:
+			out[place] = out.get(place, 0) + 1
+	return out
 
 
 ## Goods in people's hands.
@@ -145,15 +213,18 @@ func carried() -> Dictionary[StringName, int]:
 
 ## The promise becomes a load: as much as there really is (and some more, if more has been made meanwhile).
 func _load(h: Haul, b: Building) -> void:
+	_count(h, -1)
+	_open_tick = -1
 	if h.deliver:
 		h.count = mini(h.count, _sim.stockpile.amount(h.good))
 		_sim.stockpile.add(h.good, -h.count)
 	else:
 		var there: int = b.output.get(h.good, 0)
-		var others := _promised(b.id, h.good, false) - h.count
+		var others := _promised(b.id, h.good, false)
 		h.count = clampi(there - others, mini(h.count, there), mini(_sim.balance.carry_capacity, there))
 		b.output[h.good] = there - h.count
 	h.loaded = true
+	_count(h, 1)
 
 
 func _best(from: int, only: int) -> Haul:
@@ -161,15 +232,22 @@ func _best(from: int, only: int) -> Haul:
 	var best_score := INF
 	var late := _sim.calendar.minute_of_day(_sim.tick) >= TIDY_FROM
 	var capacity := _sim.balance.carry_capacity
-	for id: int in _sim.buildings.buildings:
-		if only and id != only:
-			continue
+	# within a tick others only take jobs, so a building with nothing left to carry can be skipped
+	var fresh := _open_tick != _sim.tick
+	var left: Array[int] = []
+	var ids: Array[int] = []
+	if only:
+		ids.append(only)
+	elif fresh:
+		ids.assign(_sim.buildings.buildings.keys())
+	else:
+		ids = _open
+	for id: int in ids:
 		var b: Building = _sim.buildings.buildings[id]
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
 		if not b.done or def == null or not def.produces():
 			continue
-		var door := -1
-		var store := -1
+		var way := Vector2i(-1, -1)
 		for deliver: bool in [false, true]:
 			if deliver and (b.paused or b.wanted_workers <= 0):
 				continue
@@ -181,17 +259,17 @@ func _best(from: int, only: int) -> Haul:
 					var coming: int = b.input.get(good, 0) + _promised(id, good, true)
 					urgent = coming < recipe[good]
 					count = mini(ProductionSystem.buffer_limit(def, recipe, good) - coming,
-						_sim.stockpile.amount(good) - _promised_stock(good))
+						_sim.stockpile.amount(good) - _booked.get(good, 0))
 				else:
 					count = b.output.get(good, 0) - _promised(id, good, false)
 					urgent = b.status == ProductionSystem.Status.OUTPUT_FULL
 				count = mini(count, capacity)
 				if count <= 0 or (count < MIN_LOAD and not urgent and not (late and not deliver) and not b.paused):
 					continue
-				if door < 0:
-					door = _sim.routine.door_cell(b)
-					store = store_near(door)
-				var score := _metres(from, store if deliver else door) + _metres(door, store) \
+				if way.x < 0:
+					way = _way_of(b)
+					left.append(id)
+				var score := _metres(from, way.y if deliver else way.x) + _metres(way.x, way.y) \
 					- b.priority * PRIORITY_METRES - (URGENT_METRES if urgent else 0.0)
 				if score < best_score:
 					best_score = score
@@ -200,27 +278,16 @@ func _best(from: int, only: int) -> Haul:
 					best.count = count
 					best.building_id = id
 					best.deliver = deliver
+	if not only:
+		_open = left
+		_open_tick = _sim.tick
 	return best
 
 
 ## Goods others are already coming for (or bringing) in this building.
 func _promised(building_id: int, good: StringName, deliver: bool) -> int:
-	var n := 0
-	for id: int in hauls:
-		var h := hauls[id]
-		if h.building_id == building_id and h.deliver == deliver and h.good == good and (deliver or not h.loaded):
-			n += h.count
-	return n
-
-
-## Goods in the stock that somebody is coming for.
-func _promised_stock(good: StringName) -> int:
-	var n := 0
-	for id: int in hauls:
-		var h := hauls[id]
-		if h.deliver and not h.loaded and h.good == good:
-			n += h.count
-	return n
+	var sums := _coming if deliver else _claimed
+	return sums[building_id].get(good, 0) if sums.has(building_id) else 0
 
 
 ## Buildings that stand for want of transport send one of their own.
@@ -278,5 +345,10 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	hauls.clear()
+	_coming.clear()
+	_claimed.clear()
+	_booked.clear()
+	_open_tick = -1
 	for e: Dictionary in d.get("hauls", []):
 		hauls[int(e["who"])] = Haul.from_dict(e)
+		_count(hauls[int(e["who"])], 1)

@@ -122,24 +122,22 @@ func _assign() -> void:
 func _targets(available: int) -> Dictionary[int, int]:
 	var target: Dictionary[int, int] = {}
 	for priority: int in [Priority.HIGH, Priority.NORMAL, Priority.LOW]:
-		var tier: Array[Building] = []
+		# every place as [how full its building is before it is taken, order of the building, building id]
+		var offers: Array = []
+		var order := 0
 		for id: int in _sim.buildings.buildings:
 			var b: Building = _sim.buildings.buildings[id]
-			if b.priority == priority and places(b) > 0:
-				tier.append(b)
-				target[id] = 0
-		while available > 0:
-			var next: Building = null
-			var least := 1.0
-			for b: Building in tier:
-				var filled := float(target[b.id]) / places(b)
-				if filled < least:
-					least = filled
-					next = b
-			if next == null:
-				break
-			target[next.id] += 1
-			available -= 1
+			var count := places(b) if b.priority == priority else 0
+			if count <= 0:
+				continue
+			target[id] = 0
+			for k: int in count:
+				offers.append([float(k) / count, order, id])
+			order += 1
+		offers.sort()
+		for offer: Array in offers.slice(0, maxi(available, 0)):
+			target[offer[2]] += 1
+		available -= mini(offers.size(), maxi(available, 0))
 	return target
 
 

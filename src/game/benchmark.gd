@@ -243,8 +243,8 @@ func _report() -> String:
 	var lines: PackedStringArray = [
 		"NewHaven %s (kompilacja %d) · %s" % [version, Updater.build, Time.get_datetime_string_from_system(false, true)],
 		"%s %s · %s · %s (%d rdzeni)" % [OS.get_name(), OS.get_version(), OS.get_model_name(), OS.get_processor_name(), OS.get_processor_count()],
-		"%s · %d × %d · ekran %.0f Hz · pamięć %d MB" % [RenderingServer.get_video_adapter_name(), size.x, size.y,
-			DisplayServer.screen_get_refresh_rate(), roundi(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)],
+		"%s · %d × %d · ekran %.0f Hz · pamięć grafiki %d MB" % [RenderingServer.get_video_adapter_name(), size.x, size.y,
+			DisplayServer.screen_get_refresh_rate(), roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)],
 		"Płynnie (co najmniej 30 FPS): do %d osób" % _smooth_people if _smooth_people else "Płynnie (co najmniej 30 FPS): na żadnym etapie",
 	]
 	if _stopped != "":

@@ -5,7 +5,8 @@ extends RefCounted
 ## Water can be crossed (by a small boat, until there are bridges), but only when the way around is long.
 ## Every walk wears the ground of its cells a little, each day some of it grows back. Worn cells become a
 ## path: faster, so others choose them too and paths grow by themselves.
-## The path levels (used for choosing ways) change once a day, at midnight; the wear itself at once.
+## The path levels (used for choosing ways) and the trees cut or grown change once a day, at midnight, so the
+## ways found in a day stay known; the wear itself changes at once.
 
 ## Wear needed for a trodden (1) and a beaten (2) path; the most a cell holds.
 const LEVELS: Array[int] = [40, 110]
@@ -27,11 +28,16 @@ var wear_version := 0
 ## Cells walked on since midnight.
 var walked: Dictionary[int, bool] = {}
 
+## Trees cut or grown since midnight: the ways do not know about them yet.
+var new_trees: Dictionary[int, bool] = {}
+
 var _sim: Simulation
 var _map: RegionMap
 var _grid := AStarGrid2D.new()
 var _ground_time := PackedFloat32Array()
 var _routes: Dictionary[int, PackedInt32Array] = {}
+## When each cell of a known way is reached (Walk.times).
+var _times: Dictionary[int, PackedInt32Array] = {}
 
 
 func _init(sim: Simulation) -> void:
@@ -52,10 +58,18 @@ func _init(sim: Simulation) -> void:
 ## Something changed inside the rectangle: a building, trees, the ground.
 func update_rect(rect: Rect2i) -> void:
 	var area := rect.grow(1).intersection(_grid.region)
+	for cell: int in new_trees.keys():
+		if area.has_point(_pos(cell)):
+			new_trees.erase(cell)
+	_read(area)
+
+
+func _read(area: Rect2i) -> void:
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
 			_update_cell(x, z)
 	_routes.clear()
+	_times.clear()
 
 
 func update_cells(cells: PackedInt32Array) -> void:
@@ -63,6 +77,13 @@ func update_cells(cells: PackedInt32Array) -> void:
 		var p := _pos(cell)
 		_update_cell(p.x, p.y)
 	_routes.clear()
+	_times.clear()
+
+
+## A tree was cut or has grown: the ways will know at midnight.
+func tree_changed(cell: int) -> void:
+	if not new_trees.erase(cell):  # twice in a day: as it was
+		new_trees[cell] = true
 
 
 func is_blocked(cell: int) -> bool:
@@ -112,16 +133,25 @@ func walk(way: PackedInt32Array, tick: int) -> Walk:
 	var w := Walk.new()
 	w.cells = way
 	w.depart_tick = tick
+	var key := way[0] * _map.size * _map.size + way[-1]
+	var known: bool = _times.has(key) and _routes.get(key, PackedInt32Array()) == way
+	w.times = _times[key] if known else _times_of(way)
+	if not known and _routes.has(key) and _routes[key] == way:
+		_times[key] = w.times
+	w.arrive_tick = tick + maxi(1, ceili(float(w.times[-1]) / Walk.UNITS))
+	return w
+
+
+func _times_of(way: PackedInt32Array) -> PackedInt32Array:
+	var out := PackedInt32Array([0])
 	var time := 0.0
-	w.times.append(0)
 	for i: int in range(1, way.size()):
 		var a := _pos(way[i - 1])
 		var b := _pos(way[i])
 		var length := Vector2(b - a).length()
 		time += length * (cell_time(way[i - 1]) + cell_time(way[i])) * 0.5 / maxf(_sim.balance.walk_speed, 0.01)
-		w.times.append(roundi(time * Walk.UNITS))
-	w.arrive_tick = tick + maxi(1, ceili(float(w.times[-1]) / Walk.UNITS))
-	return w
+		out.append(roundi(time * Walk.UNITS))
+	return out
 
 
 ## How much longer than on a meadow one walks through the cell.
@@ -140,7 +170,8 @@ func tread(cells: PackedInt32Array) -> void:
 
 ## Once a day: some grass grows back (more where nobody walked), and the path levels follow the wear.
 func on_midnight() -> void:
-	var changed := PackedInt32Array()
+	var changed := PackedInt32Array(new_trees.keys())
+	new_trees.clear()
 	for cell: int in wear.keys():
 		var left := wear[cell] - (_sim.balance.wear_regrow_per_day if walked.has(cell) else _sim.balance.wear_regrow_unused)
 		if left > 0:
@@ -186,7 +217,7 @@ func _update_cell(x: int, z: int) -> void:
 			if _map.in_bounds(x + d.x, z + d.y) and not _map.is_water(x + d.x, z + d.y):
 				steepest = maxi(steepest, absi(_map.height(x + d.x, z + d.y) - h))
 		cost += maxi(steepest - 1, 0) * 0.6 + (8.0 if steepest > 4 else 0.0)
-		if _map.has_tree(cell):
+		if _map.has_tree(cell) != new_trees.has(cell):
 			cost += TREE_COST
 	# at least 1 everywhere, or the search would not find the best way
 	_grid.set_point_weight_scale(p, maxf(cost / LEVEL_TIME[-1], 1.0))
@@ -206,7 +237,10 @@ func to_dict() -> Array:
 
 
 ## Called when the buildings and trees are loaded: also reads the whole grid again.
-func from_dict(list: Array) -> void:
+func from_dict(list: Array, trees: Array = []) -> void:
+	new_trees.clear()
+	for cell: Variant in trees:
+		new_trees[int(cell)] = true
 	wear.clear()
 	levels.clear()
 	walked.clear()
@@ -215,5 +249,5 @@ func from_dict(list: Array) -> void:
 		wear[cell] = int(list[i + 1])
 		if int(list[i + 2]) > 0:
 			levels[cell] = int(list[i + 2])
-	update_rect(_grid.region)
+	_read(_grid.region)
 	wear_version += 1

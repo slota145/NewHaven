@@ -131,6 +131,7 @@ func to_dict() -> Dictionary:
 		"routine": routine.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
+		"new_trees": paths.new_trees.keys(),
 		"chronicle": chronicle.to_dict(),
 		"rng": str(rng.state),
 	}
@@ -182,7 +183,7 @@ func from_dict(d: Dictionary) -> void:
 			b.wanted_workers = (building_defs[b.def_id] as BuildingDef).workers
 	food.leftover = int(d.get("leftover", 0))
 	routine.from_dict(d.get("routine", {}))
-	paths.from_dict(d.get("wear", []))
+	paths.from_dict(d.get("wear", []), d.get("new_trees", []))
 	for cell: Variant in d.get("walked", []):
 		paths.walked[int(cell)] = true
 	workforce.mark_changed()

@@ -15,6 +15,7 @@ func run() -> void:
 	_whole_settlement()
 	_one_mill()
 	_from_nothing()
+	_sums()
 	await _view()
 
 
@@ -224,6 +225,31 @@ func _from_nothing() -> void:
 			sawmill = true
 			_build(sim, &"sawmill", 22.0)
 	check(sawmill and sim.stockpile.amount(&"planks") > 0, "from nothing to planks (%d)" % sim.stockpile.amount(&"planks"))
+
+
+## The sums of promised goods kept on the way are the same as counted from all the trips.
+func _sums() -> void:
+	var sim := _sim(8)
+	for want: Array in [[&"storehouse", 10.0], [&"field", 22.0], [&"mill", 20.0], [&"bakery", 16.0], [&"woodcutter", 25.0], [&"sawmill", 24.0]]:
+		_build(sim, want[0], want[1])
+	var same := true
+	var seen := 0
+	for i: int in 2 * DAY:
+		sim.step()
+		if i == DAY:
+			var ids := sim.buildings.buildings.keys()
+			sim.buildings.demolish(ids[-1])
+		if i % 7:
+			continue
+		var fresh := LogisticsSystem.new(sim)
+		fresh.from_dict(sim.logistics.to_dict())
+		seen = maxi(seen, sim.logistics.hauls.size())
+		for id: int in sim.buildings.buildings:
+			for good: StringName in [&"grain", &"flour", &"bread", &"wood", &"planks"]:
+				for deliver: bool in [false, true]:
+					same = same and sim.logistics._promised(id, good, deliver) == fresh._promised(id, good, deliver)
+				same = same and sim.logistics._booked.get(good, 0) == fresh._booked.get(good, 0)
+	check(same and seen > 1, "promised goods are always counted right (%d trips at once)" % seen)
 
 
 func _view() -> void:

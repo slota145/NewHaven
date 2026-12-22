@@ -28,6 +28,10 @@ const REGROW_EVENT := &"tree_regrow"
 var _sim: Simulation
 ## Trees chosen by a woodcutter (cell -> building id), so two do not cut the same one.
 var _reserved: Dictionary[int, int] = {}
+## Workers out carrying goods, per building, in this tick.
+var _away: Dictionary[int, int] = {}
+## Cells around a woodcutter from the nearest one, for each radius and place within the cell.
+static var _rings: Dictionary[Vector3, Array] = {}
 
 
 func _init(sim: Simulation) -> void:
@@ -38,6 +42,7 @@ func _init(sim: Simulation) -> void:
 func step() -> void:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var working_hours := minute >= _sim.balance.work_start_minute and minute < _sim.balance.work_end_minute
+	_away = _sim.logistics.away()
 	for id: int in _sim.buildings.buildings:
 		var b: Building = _sim.buildings.buildings[id]
 		if not b.done:
@@ -87,7 +92,7 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if not working_hours:
 		return Status.OFF_HOURS
 	# those out carrying goods do not work meanwhile
-	b.work = mini(b.work + maxi(b.workers - _sim.logistics.away_from(b.id), 0), cycle_work(def))
+	b.work = mini(b.work + maxi(b.workers - _away.get(b.id, 0), 0), cycle_work(def))
 	if b.work < cycle_work(def):
 		return Status.WORKING
 	if not _output_room(b, def):
@@ -113,7 +118,7 @@ func _finish(b: Building, def: BuildingDef) -> void:
 		_reserved.erase(cell)
 		b.target = -1
 		_sim.region.removed_trees[cell] = true
-		_sim.paths.update_cells(PackedInt32Array([cell]))
+		_sim.paths.tree_changed(cell)
 		_sim.events.trees_removed.emit(PackedInt32Array([cell]))
 		_sim.scheduler.schedule(_sim.tick + _sim.balance.tree_regrow_days * GameCalendar.MINUTES_PER_DAY,
 			REGROW_EVENT, {"cell": cell})
@@ -149,20 +154,34 @@ static func centre(b: Building) -> Vector2:
 ## Nearest standing tree not chosen by another woodcutter (cell index, -1 = none).
 func nearest_tree(from: Vector2, radius: int) -> int:
 	var map := _sim.region
-	var best := -1
-	var best_d := float(radius * radius) + 0.001
-	for z: int in range(floori(from.y) - radius, floori(from.y) + radius + 1):
-		for x: int in range(floori(from.x) - radius, floori(from.x) + radius + 1):
-			if not map.in_bounds(x, z):
-				continue
-			var d := Vector2(x + 0.5, z + 0.5).distance_squared_to(from)
-			if d >= best_d:
-				continue
+	var corner := Vector2i(floori(from.x), floori(from.y))
+	for d: Vector2i in _ring(from - Vector2(corner), radius):
+		var x := corner.x + d.x
+		var z := corner.y + d.y
+		if map.in_bounds(x, z):
 			var cell := map.index(x, z)
 			if map.has_tree(cell) and not _reserved.has(cell):
-				best = cell
-				best_d = d
-	return best
+				return cell
+	return -1
+
+
+## Steps to all cells within the radius of a point in the cell (0, 0), the nearest first.
+static func _ring(inside: Vector2, radius: int) -> Array:
+	var key := Vector3(inside.x, inside.y, radius)
+	if _rings.has(key):
+		return _rings[key]
+	var found: Array = []
+	for z: int in range(-radius, radius + 1):
+		for x: int in range(-radius, radius + 1):
+			var d := Vector2(x + 0.5, z + 0.5).distance_squared_to(inside)
+			if d < radius * radius + 0.001:
+				found.append([d, z, x])
+	found.sort()
+	var out: Array = []
+	for f: Array in found:
+		out.append(Vector2i(f[2], f[1]))
+	_rings[key] = out
+	return out
 
 
 ## Standing trees within the radius (for the build preview and the info panel).
@@ -188,7 +207,7 @@ func _on_regrow(event: Dictionary) -> void:
 			REGROW_EVENT, {"cell": cell})
 		return
 	if map.removed_trees.erase(cell):
-		_sim.paths.update_cells(PackedInt32Array([cell]))
+		_sim.paths.tree_changed(cell)
 		_sim.events.trees_grown.emit(PackedInt32Array([cell]))
 
 
