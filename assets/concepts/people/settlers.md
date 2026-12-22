@@ -1,0 +1,89 @@
+# Osadnicy, stroje i praca: prompty do Gemini
+
+Do każdego promptu dołącz `../style/village_summer_v01.jpg`, a od drugiego także gotowy obrazek z promptu 1.
+Ludzie mają drobniejsze voxele niż budynki (5 cm zamiast 10 cm), żeby zmieściły się twarze, brody i zgięte łokcie.
+
+## 1. Osadnicy: główny arkusz (`settlers_v01`)
+
+```
+Voxel art character reference sheet of ordinary settlers for a cozy city-building game, in the same style as the attached image. Fictional world mixing late medieval and colonial age of sail.
+Figures built from small cubic voxels (1 voxel = 5 cm), each voxel a single flat color, no textures. An adult is about 1.7 m = 34 voxels tall, slightly stylized: head a little bigger than real, simple friendly face (two dark eyes, small nose, eyebrows), sturdy hands and shoes, readable from far away.
+Row 1: one adult man in shirt, vest, belt and trousers: front, side, back, top view (orthographic) and a 3/4 view, arms slightly away from the body.
+Row 2: one adult woman in blouse, bodice, long skirt and apron: the same five views.
+Row 3: the same man and woman taken apart into separate pieces: head, hair, torso, upper arm, forearm with hand, thigh, lower leg with shoe, skirt.
+Row 4: eight different heads: hairstyles (short, long, braid, bun, curly, bald), beards and moustaches, four skin tones, grey hair.
+Everyday muted colors: linen, brown, moss green, faded blue, rust red.
+Plain light grey background, even soft lighting, no shadows on the background, no text. Consistent proportions between all views.
+```
+
+## 2. Dzieci, starsi i sylwetki (`ages_v01`)
+
+```
+Voxel art character reference sheet, in exactly the same style, voxel size and proportions as the attached settlers sheet. Cozy fictional medieval-colonial village people, flat-colored voxels (1 voxel = 5 cm), no textures.
+Row 1: ages standing side by side on one line for comparing height: toddler, child of 6, child of 10, teenager, adult, elder with grey hair and a walking stick; a boy and a girl or a man and a woman of each age.
+Row 2: different adult body shapes: slim, broad-shouldered, round belly, short and stocky, tall, pregnant woman.
+Row 3: children playing: running, with a wooden hoop, with a toy boat, with a rag doll, sitting on the ground.
+Row 4: the same man and woman dressed for four seasons: spring, light summer clothes, autumn cloak, winter coat with scarf, mittens and fur hat.
+3/4 view. Plain light grey background, even soft lighting, no shadows on the background, no text.
+```
+
+## 3. Stroje: ląd i las (`clothes_land_v01`)
+
+```
+Voxel art character sheet of work clothes, in exactly the same style, voxel size and proportions as the attached settlers sheet. Cozy fictional medieval-colonial settlement, flat-colored voxels (1 voxel = 5 cm), no textures.
+Five professions, each as a man and a woman, each figure in front view, back view and 3/4 view, with the tools of the trade shown separately next to them:
+1. Woodcutter: checked red-brown shirt with rolled sleeves, leather vest, knitted cap, heavy boots, axe carried on the back.
+2. Sawyer: undyed linen shirt, brown leather apron, headband, sawdust on the clothes, long two-man saw.
+3. Stonemason: grey shirt, thick leather apron and gloves, head scarf, stone dust, hammer and chisel, pickaxe.
+4. Farmer: wide straw hat, ochre shirt with suspenders; the woman with a white head scarf and apron; hoe, scythe, seed bag, pitchfork.
+5. Fisher: weathered blue sweater, straw hat or oilskin hat, tall boots, rolled trousers, fishing rod, net over the shoulder, wicker basket of fish.
+Every profession must be recognizable from far away by its silhouette and one main color.
+Plain light grey background, even soft lighting, no shadows on the background, no text.
+```
+
+## 4. Stroje: wieś i droga (`clothes_town_v01`)
+
+```
+Voxel art character sheet of work clothes, in exactly the same style, voxel size and proportions as the attached settlers sheet. Cozy fictional medieval-colonial settlement, flat-colored voxels (1 voxel = 5 cm), no textures.
+Five professions, each as a man and a woman, each figure in front view, back view and 3/4 view, with the tools of the trade shown separately next to them:
+1. Miller: cream shirt and flat soft cap, everything dusted white with flour, a flour sack on the shoulder.
+2. Baker: white apron, white puffy cap, rolled sleeves, rosy cheeks, long wooden bread peel, tray of loaves.
+3. Porter: sleeveless brown tunic, wide belt, padded shoulder strap, wooden carrying frame on the back loaded with crates.
+4. Carter: long dark green coat, wide-brimmed felt hat, neckerchief, gloves, whip and reins.
+5. Builder: ochre shirt, tool belt, small cap, wooden mallet, plank on the shoulder, folding ruler.
+Every profession must be recognizable from far away by its silhouette and one main color.
+Plain light grey background, even soft lighting, no shadows on the background, no text.
+```
+
+## 5. Ruch i praca: klatki animacji (`work_poses_v01`)
+
+```
+Voxel art animation key pose sheet, in exactly the same style, voxel size and proportions as the attached settlers sheet. Characters have bending elbows, knees and waist. Side view, each row is one movement in five steps from left to right, evenly spaced, feet on one line.
+Row 1: walking, relaxed, arms swinging.
+Row 2: carrying a heavy crate in both arms, leaning back a little.
+Row 3: woodcutter swinging an axe into a tree trunk: wind up, over the shoulder, swing, hit, pull out.
+Row 4: farmer mowing grain with a scythe: twist back, sweep, follow through.
+Row 5: baker kneading dough on a table, then sliding a loaf into an oven with a long peel.
+Row 6: stonemason hitting a chisel with a hammer, kneeling on one knee.
+Row 7: fisher rowing a small boat, sitting: lean forward, pull, lean back.
+Flat-colored voxels, no textures, no motion blur. Plain light grey background, even soft lighting, no text, no arrows.
+```
+
+## 6. Wszyscy razem: scena nastroju (`settlers_scene_v01`)
+
+```
+Cozy voxel art scene of a small medieval-colonial settlement by a bay on a busy sunny morning, in the same style as the attached images, people exactly like in the attached character sheets.
+In front: a baker with a tray of bread, a farmer in a straw hat, a woodcutter with an axe on the back, a miller white with flour, a porter with crates, a fisher unloading fish from a small rowing boat into a basket, two children running with a hoop, an old man with a stick on a bench.
+Timber-framed houses with thatched and tiled roofs, dirt road, wooden pier, seagulls. Everybody is busy with something and looks alive.
+Each voxel is a single flat color, warm golden light, soft shadows, tilt-shift miniature look, viewed from a medium high angle like a close-up in a city-building game. No text, no real-world flags.
+```
+
+## 7. Bonus na później: przyszłe zawody (`clothes_future_v01`)
+
+```
+Voxel art character sheet of work clothes, in exactly the same style, voxel size and proportions as the attached settlers sheet. Cozy fictional medieval-colonial settlement, flat-colored voxels (1 voxel = 5 cm), no textures.
+Eight professions, alternating men and women, each figure in front view, back view and 3/4 view, with the tools of the trade shown separately next to them:
+shipwright (tarred apron, adze, caulking mallet), sailor (striped shirt, short jacket, neckerchief), sea fisher (yellow oilskin coat and hat, big net), hunter (green hooded cloak, bow, quiver), gatherer (head scarf, basket of mushrooms and berries), blacksmith (dark leather apron, soot, hammer, tongs), innkeeper (vest, towel, mugs), harbour master (navy blue coat with golden buttons, three-cornered hat, spyglass).
+Every profession must be recognizable from far away by its silhouette and one main color. No real-world uniforms or emblems.
+Plain light grey background, even soft lighting, no shadows on the background, no text.
+```

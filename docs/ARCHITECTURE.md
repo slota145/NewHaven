@@ -429,7 +429,8 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     2026-12-22): rybak łowi (`Citizen.fish_since`; wędka na brzegu 150 ticków na rybę, z łódki 75), ryby leżą w łódce albo w koszu,
     przy brzegu je wyładowuje (`Act.UNLOAD`), a w chacie przybywa ich dopiero, gdy doniesie kosz. Pełna załoga: ok. 17 ryb dziennie.
     Przepis chaty podaje tylko tempo (`recipe_time`), `ProductionSystem` nic tu nie wytwarza. Ryby się nie kończą. `balance.foods`: najpierw ryby, potem chleb.
-- **Żywa praca, osadnicy i stroje** (pomysł autora 2026-12-22, kolejność do potwierdzenia): praca ma być immersyjna i ładnie animowana
+- **Żywa praca, osadnicy i stroje** (pomysł autora 2026-12-22; kolejność przyjęta: nowi osadnicy → stroje zawodów →
+  animacje pracy po 2–3 zawody → dopiero potem stocznia; prompty: `assets/concepts/people/settlers.md`): praca ma być immersyjna i ładnie animowana
   we wszystkich zawodach, obecnych i przyszłych; wcześniej ładniejsze modele osadników; każdy zawód ma charakterystyczne ubranie.
   Zasada: towar przybywa wtedy, gdy ktoś go na oczach gracza zrobi albo przyniesie (wzór: rybacy).
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
