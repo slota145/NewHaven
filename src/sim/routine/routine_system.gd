@@ -6,7 +6,7 @@ extends RefCounted
 ## A person decides only when the last activity ends (Citizen.until_tick); a walk is planned as a whole.
 ## The choices come from a hash of the person and the tick, so they do not disturb the simulation's rng.
 ## Families without a house live in the camp: each has a tent spot around the campfire.
-## Production still counts hired people, not those present (that comes with real transport, M10).
+## Porters and people without a job carry goods; what and where to is LogisticsSystem's choice.
 
 const LEISURE_START := 7 * 60
 const LEISURE_END := 19 * 60
@@ -17,6 +17,8 @@ const OUTSIDE_WORK_TICKS := 10
 ## Woodcutters change between the tree and the hut every so many ticks.
 const HUT_TURN := 120
 const CAMP_GAP := 4
+## How often someone with nothing to carry looks again.
+const IDLE_TICKS := 15
 
 ## Campfire cell (-1 = no camp) and the tent spot of each family living there.
 var campfire := -1
@@ -104,14 +106,32 @@ func home_cell(c: Citizen) -> int:
 func _decide(c: Citizen) -> void:
 	if c.cell < 0:
 		c.cell = home_cell(c)
+	if _sim.logistics.hauls.has(c.id) and _carry(c):
+		return
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var work: Building = _sim.buildings.buildings.get(c.workplace_id)
 	if work:
 		_worker(c, work, minute)
+	elif c.stage != Citizen.Stage.CHILD and _new_haul(c):
+		return
 	elif minute >= LEISURE_START + _pick(c, 1, 60, true) and minute < LEISURE_END:
 		_leisure(c, minute)
 	else:
 		_home(c, _until_minute(minute, LEISURE_START + _pick(c, 1, 60, true)))
+
+
+## Goes on with the trip. False when it is over.
+func _carry(c: Citizen) -> bool:
+	var cell := _sim.logistics.next_cell(c)
+	if cell < 0:
+		return false
+	_go(c, Citizen.Act.HAUL, cell, 1, 0)
+	return true
+
+
+## Takes on a trip if there is something to carry (only: for this building).
+func _new_haul(c: Citizen, only := 0) -> bool:
+	return _sim.logistics.working_hours() and _sim.logistics.take_job(c, only) and _carry(c)
 
 
 func _worker(c: Citizen, work: Building, minute: int) -> void:
@@ -128,6 +148,13 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		_home(c, _until_minute(minute, leave))
 		return
 	var left := end - minute
+	var def: BuildingDef = _sim.building_defs[work.def_id]
+	if def.store:
+		if not _new_haul(c):
+			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
+		return
+	if _sim.logistics.needs_help(work) and _new_haul(c, work.id):
+		return
 	if work.target >= 0 and minute >= b.work_start_minute:
 		# by turns: some time at the tree, some at the hut splitting the wood
 		@warning_ignore("integer_division")
@@ -147,8 +174,10 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 
 
 func _leisure(c: Citizen, minute: int) -> void:
-	var left := LEISURE_END - minute
 	var child := c.stage == Citizen.Stage.CHILD
+	var left := LEISURE_END - minute
+	if not child:
+		left = mini(left, IDLE_TICKS)  # soon ready to carry something
 	# babies stay at home
 	if (child and c.age_days(_sim.tick) < 1.0) or _pick(c, 6, 4) == 0:
 		_home(c, mini(30 + _pick(c, 7, 60), left))
@@ -192,7 +221,8 @@ func _arrive(c: Citizen) -> void:
 		if left > 0:
 			c.until_tick = mini(c.until_tick, _sim.tick + left)
 		var place: Building = _sim.buildings.buildings.get(c.building_id)
-		if place == null or c.workplace_id != place.id or place.target >= 0:
+		if place == null or c.workplace_id != place.id or place.target >= 0 \
+				or (_sim.building_defs[place.def_id] as BuildingDef).store:
 			_decide(c)
 	else:
 		_decide(c)
@@ -232,17 +262,22 @@ func _beside(tree: int, id: int) -> int:
 	return -1
 
 
-## The family's tent spot, chosen when first needed: free ground around the campfire.
-func _tent(family: int) -> int:
-	if tents.has(family):
-		return tents[family]
+## The camp's cell (the campfire); the camp is set up when it is first needed.
+func camp() -> int:
 	var size := _sim.region.size
 	if campfire < 0:
 		@warning_ignore("integer_division")
 		campfire = _camp_spot(Vector2i(size / 2, size * 55 / 100), 1, false)
 		if campfire < 0:
 			campfire = _free_cell(_sim.region.index(size >> 1, size >> 1))
-	var spot := _camp_spot(_pos(campfire), CAMP_GAP, true)
+	return campfire
+
+
+## The family's tent spot, chosen when first needed: free ground around the campfire.
+func _tent(family: int) -> int:
+	if tents.has(family):
+		return tents[family]
+	var spot := _camp_spot(_pos(camp()), CAMP_GAP, true)
 	tents[family] = spot if spot >= 0 else campfire
 	return tents[family]
 

@@ -22,6 +22,7 @@ const STATUS_TEXT := {
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS]
 ## Ticks between searches for a tree when there was none.
 const SEARCH_EVERY := 30
+const MIN_BUFFER := 12
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
@@ -59,9 +60,9 @@ static func progress(b: Building, def: BuildingDef) -> float:
 	return clampf(float(b.work) / cycle_work(def), 0.0, 1.0)
 
 
-## How many goods a full buffer holds.
+## How many goods a full buffer holds: some cycles, but always enough for people to carry a good load.
 static func buffer_limit(def: BuildingDef, recipe: Dictionary[StringName, int], good: StringName) -> int:
-	return recipe.get(good, 0) * maxi(def.buffer_cycles, 1)
+	return maxi(recipe.get(good, 0) * maxi(def.buffer_cycles, 1), MIN_BUFFER)
 
 
 func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
@@ -85,7 +86,8 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.NO_TREES
 	if not working_hours:
 		return Status.OFF_HOURS
-	b.work = mini(b.work + b.workers, cycle_work(def))
+	# those out carrying goods do not work meanwhile
+	b.work = mini(b.work + maxi(b.workers - _sim.logistics.away_from(b.id), 0), cycle_work(def))
 	if b.work < cycle_work(def):
 		return Status.WORKING
 	if not _output_room(b, def):

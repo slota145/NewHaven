@@ -15,7 +15,9 @@ func _sim(seed: int = 1234) -> Simulation:
 	var setup: GameSetup = defs.setup(&"normal")
 	setup.world_seed = seed
 	setup.region_size = 128
-	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	sim.logistics.instant = true  # carrying is test_transport.gd's subject
+	return sim
 
 
 ## Places a building at the first free spot (with trees around for harvesters) and finishes it.
@@ -68,8 +70,7 @@ func _sawmill() -> void:
 	_until_minute(sim, sim.balance.work_start_minute)
 	var wood := sim.stockpile.amount(&"wood")
 	var planks := sim.stockpile.amount(&"planks")
-	# the input buffer filled at once from the stock (instant logistics until M10)
-	check(b.input.get(&"wood", 0) <= 2 and wood < 60, "inputs taken from the stock, buffer holds 2 cycles")
+	check(b.input.get(&"wood", 0) <= ProductionSystem.MIN_BUFFER and wood < 60, "inputs taken from the stock, up to the buffer")
 	# measure a whole cycle: from one batch of planks to the next
 	while sim.stockpile.amount(&"planks") == planks:
 		sim.step()
@@ -101,6 +102,7 @@ func _sawmill() -> void:
 
 	# out of wood
 	sim.stockpile.amounts[&"wood"] = 0
+	b.input.clear()
 	_until_minute(sim, sim.balance.work_start_minute)
 	for i: int in def.recipe_time * 3:
 		sim.step()

@@ -30,6 +30,9 @@ var _sim: Simulation
 var _clock: SimClock
 var _people: Array[MultiMesh] = []
 var _boats: MultiMesh
+## Loads in people's arms, one MultiMesh per kind of goods.
+var _loads: Dictionary[StringName, MultiMesh] = {}
+var _load_counts: Dictionary[StringName, int] = {}
 ## Direction each person looks in (turning smoothly).
 var _yaw: Dictionary[int, float] = {}
 ## Each worker's number in the team (which station they take).
@@ -66,6 +69,7 @@ func _process(delta: float) -> void:
 	var visible_now := rig == null or rig.distance < MAX_DISTANCE
 	var counts: Array[int] = [0, 0]
 	var boats := 0
+	_load_counts.clear()
 	if _stations_old:
 		_number_workers()
 	if visible_now:
@@ -118,6 +122,13 @@ func _process(delta: float) -> void:
 					pose = 1.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 			elif c.act == Citizen.Act.CHOP:
 				pose = 3.0 + fmod(chop + (id % 7) / 7.0, 1.0)
+			var haul: Haul = _sim.logistics.hauls.get(id)
+			if haul and haul.loaded:
+				if c.walk == null:
+					pose = 15.0
+				elif not _on_water(pos):
+					pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
+				_show_load(haul.good, Transform3D(basis, pos + basis * Vector3(0.0, 1.08, 0.42)))
 			var mm := _people[kind]
 			_grow(mm, counts[kind] + 1)
 			mm.set_instance_transform(counts[kind], Transform3D(basis, pos))
@@ -126,7 +137,18 @@ func _process(delta: float) -> void:
 	for kind: int in 2:
 		_people[kind].visible_instance_count = counts[kind]
 	_boats.visible_instance_count = boats
+	for good: StringName in _loads:
+		_loads[good].visible_instance_count = _load_counts.get(good, 0)
 	shown = counts[0] + counts[1]
+
+
+func _show_load(good: StringName, at: Transform3D) -> void:
+	if not _loads.has(good):
+		_loads[good] = _multimesh(CitizenMeshes.load_of(good), _wood, false)
+	var n: int = _load_counts.get(good, 0)
+	_grow(_loads[good], n + 1)
+	_loads[good].set_instance_transform(n, at)
+	_load_counts[good] = n + 1
 
 
 ## How someone who is indoors is shown.
@@ -310,14 +332,14 @@ func _grow(mm: MultiMesh, n: int) -> void:
 
 func _update_camp() -> void:
 	var tents := _sim.routine.tents
-	var state := hash([_sim.routine.campfire, tents])
+	var state := hash([_sim.routine.campfire, tents, _sim.logistics.camp_is_store()])
 	if state != _camp_state:
 		_camp_state = state
 		for child: Node in _camp.get_children():
 			child.queue_free()
 		_flame = null
 		_fire_light = null
-		if not tents.is_empty() and _sim.routine.campfire >= 0:
+		if (not tents.is_empty() or _sim.logistics.camp_is_store()) and _sim.routine.campfire >= 0:
 			_build_camp(tents)
 	if _flame and _clock and not _clock.paused:
 		var t := Time.get_ticks_msec() / 1000.0
@@ -330,6 +352,9 @@ func _build_camp(tents: Dictionary[int, int]) -> void:
 	var fire := Walk.centre(_sim.routine.campfire, _sim.region.size)
 	var at := Vector3(fire.x, _ground(fire), fire.y)
 	_camp_mesh(CitizenMeshes.campfire(), _wood, at, 0.0)
+	if _sim.logistics.camp_is_store():
+		var p := fire + Vector2(1.9, -1.2)
+		_camp_mesh(CitizenMeshes.camp_store(), _wood, Vector3(p.x, _ground(p), p.y), -0.4)
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.vertex_color_use_as_albedo = true

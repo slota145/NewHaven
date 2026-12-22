@@ -97,8 +97,9 @@ func _refresh() -> void:
 	_title.text = def.display_name if def else String(b.def_id)
 	var producer := def != null and def.produces()
 	_pause.visible = b.done and producer
-	_places.visible = b.done and producer
-	_priority.visible = b.done and producer
+	_places.visible = b.done and def != null and def.employs()
+	_priority.visible = _places.visible
+	_bar.visible = not b.done or producer
 	if not b.done:
 		var left := b.finish_tick - _sim.tick
 		@warning_ignore("integer_division")
@@ -109,6 +110,8 @@ func _refresh() -> void:
 		return
 	if not producer:
 		var lines: PackedStringArray = [def.description if def else ""]
+		if def and def.employs():
+			_add_porters(lines, b, def)
 		for w: Dwelling in _sim.population.dwellings_of(b.id):
 			if w.household_id:
 				lines.append(PopulationPanel.family_text(_sim, _sim.population.households[w.household_id]))
@@ -132,14 +135,20 @@ func _refresh() -> void:
 	for c: Citizen in _sim.workforce.workers_of(b.id):
 		team.append(c.given_name)
 	lines.append("Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
-	_places.max_value = def.workers
-	_places.set_value(b.wanted_workers)
-	_priority.set_value(b.priority)
+	var away := _sim.logistics.away_from(b.id)
+	if away:
+		lines.append("Noszą towary: %d" % away)
+	_set_places(b, def)
 	if def.harvest == &"tree":
 		lines.append("Drzewa w zasięgu %d m: %d" % [def.work_radius,
 			_sim.production.trees_in_radius(ProductionSystem.centre(b), def.work_radius)])
 	if not def.recipe_inputs.is_empty():
 		lines.append("W budynku: %s" % (UiStyle.cost_text(b.input, _goods) if _any(b.input) else "nic"))
+	if _any(b.output):
+		lines.append("Czeka na odbiór: %s" % UiStyle.cost_text(b.output, _goods))
+	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b))
+	if way >= 0.0:
+		lines.append("Do najbliższego składu: %d m" % roundi(way))
 	_state.text = "\n".join(lines)
 	_state.remove_theme_color_override("font_color")
 	if status in ProductionSystem.PROBLEMS:
@@ -147,6 +156,29 @@ func _refresh() -> void:
 	_bar.value = ProductionSystem.progress(b, def)
 	_bar.visible = true
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
+
+
+func _set_places(b: Building, def: BuildingDef) -> void:
+	_places.max_value = def.workers
+	_places.set_value(b.wanted_workers)
+	_priority.set_value(b.priority)
+
+
+## Who the porters are and what each carries now.
+func _add_porters(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
+	_set_places(b, def)
+	var team := _sim.workforce.workers_of(b.id)
+	if team.is_empty():
+		lines.append("Tragarze: nikt. Towary noszą ludzie bez pracy.")
+	for c: Citizen in team:
+		var h: Haul = _sim.logistics.hauls.get(c.id)
+		var doing := "czeka na towar"
+		if not _sim.logistics.working_hours() and h == null:
+			doing = "po pracy"
+		elif h:
+			var good: GoodDef = _goods.get(h.good)
+			doing = "%s: %s %d" % ["niesie" if h.loaded else "idzie po", good.display_name if good else String(h.good), h.count]
+		lines.append("%s — %s" % [c.given_name, doing])
 
 
 static func _any(goods: Dictionary[StringName, int]) -> bool:

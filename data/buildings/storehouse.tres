@@ -6,7 +6,7 @@
 script = ExtResource("1_gkqqm")
 id = &"storehouse"
 display_name = "Magazyn"
-description = "Przechowuje towary osady."
+description = "Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej."
 category = &"storage"
 footprint = Vector2i(7, 9)
 build_cost = Dictionary[StringName, int]({
@@ -14,6 +14,12 @@ build_cost = Dictionary[StringName, int]({
 &"wood": 10
 })
 build_time = 360
+workers = 2
+job_male = "tragarz"
+job_female = "tragarka"
+store = true
 wall_color = Color(0.86, 0.79, 0.64, 1)
 roof_color = Color(0.36, 0.41, 0.47, 1)
 wall_height = 3.8
+work_spots = Array[Vector3]([Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0)])
+work_poses = Array[String](["stand", "stand"])

@@ -54,7 +54,7 @@ func vacancies() -> int:
 ## Places a building offers now.
 func places(b: Building) -> int:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
-	if not b.done or b.paused or def == null or not def.produces():
+	if not b.done or b.paused or def == null or not def.employs():
 		return 0
 	return clampi(b.wanted_workers, 0, def.workers)
 

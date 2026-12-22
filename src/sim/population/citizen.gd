@@ -4,7 +4,7 @@ extends RefCounted
 
 enum Stage { CHILD, ADULT, ELDER }
 ## What a person does (see RoutineSystem). HOME and WORK are indoors, the rest outside.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL }
 
 var id: int
 var given_name: String

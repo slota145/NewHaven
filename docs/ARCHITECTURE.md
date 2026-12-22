@@ -491,7 +491,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M7b ✅ | Widoczna praca (D22): wiaty, stanowiska na zewnątrz, zaglądanie do budynków | pracowników widać na stanowiskach, a rodzinę w otwartym domu |
 | M8 ✅ | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
 | M9 ✅ | Zapis/odczyt | zapis → odczyt → identyczny stan |
-| M10 | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
+| M10 ✅ | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
 
 Po prototypie (kolejność do ustalenia): dzień/noc i pory roku (wizualnie), **dekorowanie**, **kronika i pomniki**, **domy rosnące z rodziną**, **zima z mechaniką i święta**, **prestiż i wielkie budowle**, **zamki modułowe**, **rezydencja gubernatora**, **gabinet osobliwości**, **listy ze Starego Kontynentu**, **flaga i herb**, **mapa-pergamin**, **tryb dioramy**, **ekran powrotu**, **wsparcie modów**, etapy osad, eksploracja i mgła, druga osada + przenoszenie rodzin, handel między osadami, **porty i statki (duży, osobny etap)**, stary kontynent i technologie, pogoda, zwierzęta, frakcje i militaria, sterowanie dotykowe.
 
@@ -546,7 +546,7 @@ Notatki z realizacji:
   przyciąga kolejnych). Poziomy ścieżek zmieniają się o północy, żeby wczytana gra wybierała te same trasy.
   `Walk` zna tylko komórki i czasy; `CitizensView` wylicza pozycje i rysuje ludzi w MultiMeshach (chód w shaderze).
   Wodę do czasu mostów pokonuje się łódką (duży koszt trasy). Rodziny bez domu mają namioty wokół ogniska.
-  Produkcja liczy zatrudnionych, nie obecnych na miejscu (do rozważenia przy M10). 300 osób i 54 budynki: ok. 1–2 ms
+  Produkcja liczy zatrudnionych, nie obecnych na miejscu (od M10: bez tych, którzy akurat noszą towary). 300 osób i 54 budynki: ok. 1–2 ms
   na tick na desktopie, pojedyncze skoki do ok. 11 ms; na telefonie niesprawdzone.
 - **M7b:** definicja budynku ma podwórze (`yard`), wiatę (`open_walls`) i stanowiska (`work_spots`, `work_poses`).
   `BuildingModels.parts()` dzieli budynek na podstawę z wnętrzem, cztery ściany i dach; `OpenedBuilding` chowa dach i dwie
@@ -564,6 +564,13 @@ Notatki z realizacji:
   wczytaniem innej gry, przy zamykaniu okna i gdy telefon odkłada aplikację. Plik powstaje obok (`.tmp`) i dopiero gotowy
   zastępuje stary. Scena gry wczytuje stan **przed** utworzeniem widoków. Nowy stan w systemie symulacji = dopisz go do
   `to_dict`/`from_dict`; `tests/test_saves.gd` porównuje cały stan po wczytaniu i dobę później.
+- **M10:** `LogisticsSystem` zamiast zaślepki `InstantLogistics` (jej działanie zostało jako `instant` dla testów produkcji).
+  Kurs (`Haul`): do 6 sztuk (`carry_capacity`) z wyjścia budynku do najbliższego składu albo ze składu na wejście budynku; trwa
+  tyle, co droga, więc odległość się liczy. Noszą **tragarze** (2 miejsca pracy w magazynie, `BuildingDef.store`) i **ludzie bez
+  pracy**; gdy budynek stoi, idzie jego własny pracownik i wtedy nie pracuje, więc nic nie blokuje się na stałe. Bufor mieści co
+  najmniej 12 sztuk. Bez magazynu składem jest obóz. Uproszczenia do zmiany później: wszystkie składy mają **jeden wspólny
+  zapas**, koszt budowy i jedzenie schodzą z niego od razu (bez noszenia), nie ma dostaw wprost między budynkami ani wozów.
+  Towary w budynkach i w rękach nie liczą się do zapasu. „!” pojawia się dopiero po 90 minutach postoju.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

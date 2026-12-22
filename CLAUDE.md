@@ -31,5 +31,5 @@ i `game-desktop.pck` oraz `version.json`; gra pobiera samą paczkę z menu. Przy
 `export_presets.cfg`, samego updatera albo wersji Godota **podbij `BASE_LEVEL`** (gra poprosi wtedy o pełne pobranie;
 CI odmówi publikacji, gdy tego zabraknie). Zmiana `config/version` też jest zmianą `project.godot` — wersję podbijaj
 **tylko na koniec większego etapu** (decyzja autora 2026-12-21), razem z `BASE_LEVEL` i `version/name` w presecie Androida.
-Pojedyncze kroki M nie podbijają wersji — trafiają do graczy paczką przez „Aktualizuj". **Następne podbicie: ukończenie
-prototypu (M10) → 0.2.0.** Unikaj zmian w `project.godot` w trakcie kroków (np. input map, shader globals) — rób to w kodzie.
+Pojedyncze kroki M nie podbijają wersji — trafiają do graczy paczką przez „Aktualizuj". **0.2.0 = ukończony
+prototyp (M10, 2026-12-22); następne podbicie ustalić z autorem.** Unikaj zmian w `project.godot` w trakcie kroków (np. input map, shader globals) — rób to w kodzie.

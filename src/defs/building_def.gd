@@ -27,7 +27,7 @@ extends Resource
 @export var dwellings: Array[int] = []
 
 @export_group("Production")
-## Work places (0 = the building does not produce).
+## Work places (0 = nobody works there).
 @export var workers: int = 0
 ## What its workers are called.
 @export var job_male: String = "robotnik"
@@ -43,6 +43,15 @@ extends Resource
 @export var work_radius: int = 0
 ## How many cycles of goods the input and output buffers hold.
 @export var buffer_cycles: int = 2
+
+
+## Goods can be taken here and fetched from here; its workers are porters.
+@export var store := false
+
+
+## Has work places (for production or porters).
+func employs() -> bool:
+	return workers > 0
 
 
 func produces() -> bool:

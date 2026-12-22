@@ -6,7 +6,7 @@
 // COLOR.b = height of the joint it swings around, in units of 2 m
 // INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour, pose);
 //   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping, 5..6 = sawing (with the saw), 7..8 = sawing
-//   (the other end), 9..10 = busy at a bench, 11 = sitting, 13..14 = hoeing
+//   (the other end), 9..10 = busy at a bench, 11 = sitting, 13..14 = hoeing, 15..16 = walking with a load in the arms
 shader_type spatial;
 render_mode cull_back;
 
@@ -47,7 +47,7 @@ void vertex() {
 	local_pos = VERTEX;
 	float pose = INSTANCE_CUSTOM.w;
 	bool chopping = pose > 2.5 && pose < 4.5;
-	bool hoeing = pose > 12.5;
+	bool hoeing = pose > 12.5 && pose < 14.5;
 	bool saw = pose > 4.5 && pose < 6.5;
 	float angle = 0.0;
 	if (chopping) {
@@ -57,6 +57,10 @@ void vertex() {
 		if (limb == 3 || limb == 4) {
 			angle = -0.7 - 1.9 * lift;
 		}
+	} else if (pose > 14.5) {
+		float s = sin((pose - 15.0) * TAU);
+		angle = limb == 1 ? s * 0.55 : limb == 2 ? -s * 0.55 : limb == 3 || limb == 4 ? -1.25 : 0.0;
+		VERTEX.y += abs(s) * 0.03;
 	} else if (hoeing) {
 		float s = 0.5 + 0.5 * sin((pose - 13.0) * TAU);
 		angle = limb == 3 || limb == 4 ? -0.35 - 0.75 * s : 0.0;

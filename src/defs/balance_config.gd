@@ -24,6 +24,10 @@ extends Resource
 @export var wear_per_walk: int = 6
 @export var wear_regrow_per_day: int = 6
 
+@export_group("Carrying")
+## Goods one person carries at a time.
+@export var carry_capacity: int = 6
+
 @export_group("Food")
 ## Goods people eat, in the order they are taken; and the minute of the day of the meal (20:30).
 @export var foods: Array[StringName] = [&"bread"]

@@ -46,6 +46,42 @@ static func boat() -> ArrayMesh:
 	return b.build()
 
 
+## What somebody carries in their arms, around the middle of the load.
+static func load_of(good: StringName) -> ArrayMesh:
+	var b := MeshBuilder.new()
+	match good:
+		&"wood":
+			for at: Vector2 in [Vector2(-0.1, -0.08), Vector2(0.1, -0.08), Vector2(0.0, 0.1)]:
+				b.box(Vector3(-0.6, at.y - 0.09, at.x - 0.09), Vector3(0.6, at.y + 0.09, at.x + 0.09), Color("#6b4a2e", 0.0))
+				b.box(Vector3(-0.61, at.y - 0.06, at.x - 0.06), Vector3(0.61, at.y + 0.06, at.x + 0.06), Color("#d9b27c", 0.0), true)
+		&"planks":
+			for i: int in 4:
+				b.box(Vector3(-0.75, -0.12 + i * 0.07, -0.16), Vector3(0.75, -0.07 + i * 0.07, 0.16), Color("#d8ab66", 0.0), true)
+		&"bread":
+			b.box(Vector3(-0.3, -0.15, -0.2), Vector3(0.3, 0.08, 0.2), Color("#8a6238", 0.0), true)
+			for i: int in 3:
+				b.box(Vector3(-0.26 + i * 0.18, 0.05, -0.14), Vector3(-0.1 + i * 0.18, 0.17, 0.14), Color("#c78040", 0.0))
+		_:
+			# a sack; grain shows at the top
+			b.box(Vector3(-0.24, -0.2, -0.17), Vector3(0.24, 0.2, 0.17), Color("#e6d9b8" if good == &"flour" else "#b9945a", 0.0), true)
+			b.box(Vector3(-0.14, 0.2, -0.1), Vector3(0.14, 0.28, 0.1), Color("#f3ead6" if good == &"flour" else "#e0b44e", 0.0))
+	return b.build()
+
+
+## Crates and barrels by the campfire while the camp is the store.
+static func camp_store() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	var crate := Color("#9c6e45", 0.0)
+	var beam := Color("#5a3a22", 0.0)
+	for at: Vector3 in [Vector3(-0.8, 0.0, 0.0), Vector3(0.1, 0.0, 0.1), Vector3(-0.35, 0.7, 0.05)]:
+		b.box(at + Vector3(-0.38, 0.0, -0.35), at + Vector3(0.38, 0.7, 0.35), crate)
+		b.box(at + Vector3(-0.4, 0.3, -0.37), at + Vector3(0.4, 0.4, 0.37), beam, true)
+	b.box(Vector3(0.65, 0.0, -0.3), Vector3(1.2, 0.8, 0.25), Color("#7a5232", 0.0))
+	b.box(Vector3(0.62, 0.2, -0.33), Vector3(1.23, 0.28, 0.28), Color("#5f5b55", 0.0), true)
+	b.box(Vector3(0.62, 0.55, -0.33), Vector3(1.23, 0.63, 0.28), Color("#5f5b55", 0.0), true)
+	return b.build()
+
+
 static func tent() -> ArrayMesh:
 	var b := MeshBuilder.new()
 	var steps := 6

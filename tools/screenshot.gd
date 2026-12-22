@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -48,11 +48,13 @@ func _run() -> void:
 		await _inside(game, out)
 	if part == "" or part == "farm":
 		await _farm(game, out)
+	if part == "carry":
+		await _carry(game, out)
 	if part == "saves":
 		for i: int in 300:
 			game.runner.simulation.step()
 		await _saves(game, out)
-	if part == "village" or part == "farm" or part == "saves":
+	if part == "village" or part == "farm" or part == "saves" or part == "carry":
 		quit()
 		return
 	for shot: Array in SHOTS:
@@ -339,3 +341,51 @@ func _saves(game: Node, out: String) -> void:
 	current_scene.open_saves()
 	await _frames(5)
 	_save(out, "load_screen")
+
+
+## People carrying each kind of goods: first to the camp, then porters of a storehouse.
+func _carry(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	for i: int in 60:
+		sim.step()
+	_look(game, sim.routine.campfire, 150.0, 18.0)
+	await _frames(20)
+	_save(out, "carry_camp")
+	# one person with each kind of goods in a row by the river
+	var row := sim.routine.campfire
+	var i_good := 0
+	var goods: Array[StringName] = [&"wood", &"planks", &"grain", &"flour", &"bread"]
+	for id: int in sim.population.citizens:
+		var c: Citizen = sim.population.citizens[id]
+		if c.stage == Citizen.Stage.CHILD or i_good >= goods.size():
+			continue
+		var h := Haul.new()
+		h.good = goods[i_good]
+		h.count = 6
+		h.loaded = true
+		sim.logistics.hauls[id] = h
+		c.walk = null
+		c.act = Citizen.Act.HAUL
+		c.cell = row + 13 + (i_good - 2) * 2 + 3 * sim.region.size
+		c.appearance_seed = (c.appearance_seed & 0xfffff00) + 0x77
+		i_good += 1
+	_look(game, row + 13 + 3 * sim.region.size, 0.0, 13.0)
+	await _frames(12)
+	_save(out, "carry_goods")
+	game.rig.target = Vector3(sim.region.size * 0.5, 0.0, sim.region.size * 0.55)
+	var centre := Vector2i(floori(sim.region.size * 0.5) + 4, floori(sim.region.size * 0.55) - 6)
+	for id: StringName in [&"storehouse", &"woodcutter", &"sawmill", &"field", &"mill", &"bakery"]:
+		sim.stockpile.add(&"wood", 60)
+		sim.stockpile.add(&"planks", 60)
+		_place_near(sim, id, centre)
+	sim.population.add_settlers(8, 4)
+	sim.workforce.mark_changed()
+	for i: int in 2 * GameCalendar.MINUTES_PER_DAY:
+		sim.step()
+	for id: int in sim.buildings.buildings:
+		print("%s: %s" % [sim.buildings.buildings[id].def_id, ProductionSystem.STATUS_TEXT[sim.buildings.buildings[id].status]])
+		if sim.buildings.buildings[id].def_id == &"storehouse":
+			game.build_tool.selected.emit(id)
+	_look(game, sim.logistics.store_near(0), 0.0, 32.0)
+	await _frames(40)
+	_save(out, "carry_store")

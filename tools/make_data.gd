@@ -37,7 +37,10 @@ func _initialize() -> void:
 		{"workers": 2, "inputs": {&"flour": 3}, "outputs": {&"bread": 3}, "time": 75, "jobs": ["piekarz", "piekarka"]}, [],
 		{"yard": 2.6, "spots": [Vector3(1.5, 2.1, 0), Vector3(-1.0, -0.7, 180)], "poses": ["bench", "bench"]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(7, 9), {&"wood": 10, &"planks": 8}, 360,
-		"Przechowuje towary osady.", Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false)
+		"Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej.",
+		Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false,
+		{"workers": 2, "time": 0, "store": true, "jobs": ["tragarz", "tragarka"]}, [],
+		{"spots": [Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0)], "poses": ["stand", "stand"]})
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
 		{&"wood": 60, &"planks": 30, &"bread": 40}, 1.0, false, 3, 2)
 	_setup("peaceful", "Spokojna", "Więcej zapasów i szybsza budowa — na spokojny start.",
@@ -85,6 +88,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.recipe_outputs = outputs
 		def.recipe_time = production["time"]
 		def.harvest = production.get("harvest", &"")
+		def.store = production.get("store", false)
 		def.work_radius = production.get("radius", 0)
 	_save(def, "res://data/buildings/%s.tres" % id)
 

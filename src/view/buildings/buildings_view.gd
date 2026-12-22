@@ -6,6 +6,8 @@ extends Node3D
 
 ## Stages of a growing crop, each its own mesh.
 const CROP_STEPS := 20
+## Game minutes a building must stand before it is marked with "!".
+const MARK_AFTER := 90
 
 var material: Material
 var _sim: Simulation
@@ -13,6 +15,7 @@ var _nodes: Dictionary[int, MeshInstance3D] = {}
 var _shown_step: Dictionary[int, int] = {}
 var _marks: Dictionary[int, Label3D] = {}
 var _mark_timer := 0.0
+var _stuck_since: Dictionary[int, int] = {}
 ## Turning sails of the windmills.
 var _sails: Dictionary[int, MeshInstance3D] = {}
 ## The camera (to know which walls are in the way).
@@ -132,6 +135,12 @@ func _update_marks() -> void:
 	for id: int in _nodes:
 		var b: Building = _sim.buildings.buildings.get(id)
 		var stuck := b != null and b.done and (b.status as ProductionSystem.Status) in ProductionSystem.PROBLEMS
+		# standing for a moment is normal while somebody is on the way with goods
+		if not stuck:
+			_stuck_since.erase(id)
+		elif not _stuck_since.has(id):
+			_stuck_since[id] = _sim.tick
+		stuck = stuck and _sim.tick - _stuck_since[id] >= MARK_AFTER
 		var mark: Label3D = _marks.get(id)
 		if stuck and mark == null:
 			var def: BuildingDef = _sim.building_defs.get(b.def_id)

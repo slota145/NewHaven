@@ -18,7 +18,7 @@ var stockpile := Stockpile.new()
 var balance: BalanceConfig
 var buildings: BuildingSystem
 var production: ProductionSystem
-var logistics: InstantLogistics
+var logistics: LogisticsSystem
 var population: PopulationSystem
 var workforce: WorkforceSystem
 var paths: PathGrid
@@ -51,7 +51,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	paths = PathGrid.new(self)
 	routine = RoutineSystem.new(self)
 	production = ProductionSystem.new(self)
-	logistics = InstantLogistics.new(self)
+	logistics = LogisticsSystem.new(self)
 	rng.seed = hash(world_seed)
 	chronicle = Chronicle.new(self)
 	population = PopulationSystem.new(self, p_names)
@@ -126,6 +126,7 @@ func to_dict() -> Dictionary:
 		"removed_trees": region.removed_trees.keys(),
 		"height_edits": _edits_to_list(),
 		"population": population.to_dict(),
+		"logistics": logistics.to_dict(),
 		"leftover": food.leftover,
 		"routine": routine.to_dict(),
 		"wear": paths.to_dict(),
@@ -158,7 +159,9 @@ func from_dict(d: Dictionary) -> void:
 		paths = PathGrid.new(self)
 		routine = RoutineSystem.new(self)
 		production = ProductionSystem.new(self)
-		logistics = InstantLogistics.new(self)
+		var instant := logistics.instant
+		logistics = LogisticsSystem.new(self)
+		logistics.instant = instant
 		population = PopulationSystem.new(self, population.names)
 	region.removed_trees.clear()
 	for cell: Variant in d.get("removed_trees", []):
@@ -172,6 +175,10 @@ func from_dict(d: Dictionary) -> void:
 	buildings.from_dict(d.get("buildings", {}))
 	production.after_load()
 	population.from_dict(d.get("population", {}))
+	logistics.from_dict(d.get("logistics", {}))
+	if not d.has("logistics"):  # saved before M10: storehouses had no porters yet
+		for b: Building in logistics.stores():
+			b.wanted_workers = (building_defs[b.def_id] as BuildingDef).workers
 	food.leftover = int(d.get("leftover", 0))
 	routine.from_dict(d.get("routine", {}))
 	paths.from_dict(d.get("wear", []))
