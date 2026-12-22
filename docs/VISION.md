@@ -235,6 +235,7 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
 **Osada, która żyje i rośnie sama**
 - **Wydeptane ścieżki** — ludzie wycierają trawę tam, gdzie chodzą; z ścieżek jednym ruchem robi się drogę.
 - **Domy rosną z rodziną** — zadowolona rodzina dodaje kwiaty w oknach, płotek, ogródek, ławkę, przybudówkę.
+- **Święto plonów** (przyjęte 2026-12-22): po żniwach ognisko, stoły i tańce na placu; razem z sezonowym zbożem.
 - **Zima z mechaniką** — drewno na opał, zamarznięta rzeka (statki stoją), roztopy, dożynki i święta sezonowe;
   ozdoby sezonowe (zimowe światełka, wieńce dożynkowe).
 

@@ -407,7 +407,12 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   - warzywa dwa razy w roku (późna wiosna i jesień), zimą liczą się zapasy;
   - rolnicy pracują sezonowo: między siewem a żniwami pomagają gdzie indziej, na żniwa schodzi się wielu ludzi;
   - spichlerz na duże zbiory i licznik „zapasów starczy na X dni, żniwa za Y".
+  - **święto plonów** po żniwach: ognisko, stoły i tańce na placu (przyjęte 2026-12-22);
   - Do rozwiązania: zapisy ze starym cyklem dziennym.
+- **Duże skały i kamieniołomy przy nich** (pomysł autora 2026-12-22, szczegóły do potwierdzenia): w świecie stoją wielkie wystające skały,
+  a kamieniołom przykleja się tyłem do ich ściany; przy jednej skale mieści się kilka. Koniec z modelem uciętym jak wbudowany w ścianę.
+  Skały to nowa wersja `RegionShape` (3), więc zapisane gry zachowują swój ląd, a stare kamieniołomy na płaskiej skale działają dalej.
+  Wzór: `quarry_v01.jpg`. Do rozstrzygnięcia: skała jako wysoki teren (pionowe ściany z komórek) czy osobny model na terenie.
 - **Ustawienia grafiki** (przyjęte przez autora 2026-12-22): jakość dla słabszych telefonów (cienie, odległość wersji uproszczonych, gęstość drobiazgów
   i zboża, limit FPS), zapisywana dla urządzenia, nie w zapisie gry. Punkt odniesienia: test na S25 Ultra (kompilacja 44), 539 osób, 61 FPS z góry, 72 z bliska.
 - **Rybołówstwo w dwóch krokach** (pomysł autora 2026-12-22): (1) rybacy nabrzeżni: wędka z nabrzeża lub mała łódka, także na rzece
@@ -686,6 +691,10 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   trójkątów; `visibility_range`). Budowa ma pięć etapów. Duży dom ma piętro: łóżka stoją na antresoli (`bed_level`).
   Okna mają alfę `GLASS`; świecą w materiale `RegionView.lit_material`, na który `BuildingsView` przełącza domy, w których ktoś nie śpi.
   Dym z kominów to jeden MultiMesh animowany w `smoke.gdshader`. 17 domów z bliska: ok. 200 tys. trójkątów z cieniami, z daleka ok. 40 tys.
+- **Nowe warsztaty (2026-12-22):** `WorkshopModels` (`src/view/buildings/workshop_models.gd`): chata drwala, tartak, młyn, piekarnia, magazyn
+  i wozownia, po dwie odmiany (młyn trzy), z klocków z `HouseModels` (`_slopes`, `_window`, `_stones`…). Też mają prostą wersję z daleka
+  (`BuildingModels.has_far_form`), etapy budowy i części do otwierania. Podwórze jest na poziomie podłogi, bo stoją na nim ludzie; rzeczy muszą
+  pasować do `work_spots` (pilnuje `test_workshops`: przy stanowisku musi być miejsce). Kamieniołom zostaje stary do czasu dużych skał.
 - **Pola (2026-12-22):** pole to `Building` z własną listą kratek (`cells`) i furtką (`gate`); zwykłe budynki dalej zajmują prostokąt. `FieldTool`
   zamienia ruch palca na kratki (prosto = prostokąt, dookoła = kształt), a `BuildingSystem.plan_field` omija wodę, skały, stromizny (ponad 2 stopnie),
   drogi, ognisko i pas 1 m przy budynkach i bierze największy spójny kawałek (20–400 m²). Definicja opisuje pole 80 m²: koszt, obsada, plon

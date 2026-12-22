@@ -571,20 +571,37 @@ static func _roof(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool, share
 	var top := _wall_top(def)
 	var half := _roof_half(def)
 	var low := _eave_y(def)
-	var length := r.size.y * 0.5 + 0.35 + out
-	var z := r.get_center().y
+	_slopes(m, s, half, low, r.size.y * 0.5 + 0.35 + out, r.get_center().y, 1.0, detail, share, _dice(s.size, 5))
+	for wall: int in [2, 3]:
+		_gable(m, s, Face.new(r, wall, out), top, detail)
+	if share < 0.7:
+		return
+	var at := BuildingModels.hearth(def)
+	_chimney(m, Vector2(at.x, at.z), low + half - absf(at.x) - 0.3, low + half + 0.7, detail)
+	if share < 1.0:
+		return
+	if s.size >= 1:
+		_dormer(m, s, r.get_center().y - 1.15, 1.0, half, low, detail)
+	if s.size == 2:
+		_dormer(m, s, r.get_center().y + 1.0, -1.0, half, low, detail)
+		_chimney(m, Vector2(-at.x, r.get_center().y - 1.7), low + half - absf(at.x) - 0.3, low + half + 0.5, detail)
+
+
+## Both slopes of a stepped roof whose ridge runs along z. half: half its width; pitch: rise per metre.
+static func _slopes(m: MeshBuilder, s: Look, half: float, low: float, length: float, z: float, pitch: float, detail: bool,
+		share: float, rng: RandomNumberGenerator) -> void:
 	var step := 0.2 if detail else 0.5
-	var layers := ceili(half / step)
-	var rng := _dice(s.size, 5)
+	var run := step / pitch
+	var layers := ceili(half / run)
 	for i: int in layers:
 		if i >= layers * share:
 			break
 		var y0 := low + i * step
 		var y1 := y0 + step
 		for side: float in [-1.0, 1.0]:
-			var x0 := half - i * step
-			var x1 := maxf(x0 - step, 0.0)
-			var x2 := maxf(x0 - step - 0.22, 0.0)
+			var x0 := half - i * run
+			var x1 := maxf(x0 - run, 0.0)
+			var x2 := maxf(x0 - run - 0.22, 0.0)
 			var n := Vector3(side, 0, 0)
 			var from := -length
 			while from < length - 0.01:
@@ -602,6 +619,10 @@ static func _roof(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool, share
 					Vector3(side * x1, y1, z + from), Vector3.UP, c)
 				m.quad(Vector3(side * edge, y0, z + from), Vector3(side * edge, y0, z + to), Vector3(side * edge, y1, z + to),
 					Vector3(side * edge, y1, z + from), n, _shade(c, 0.86))
+				if bulge > 0.0:
+					# behind it, where its neighbour stands out less
+					m.quad(Vector3(side * x0, y0, z + from), Vector3(side * x0, y0, z + to), Vector3(side * x0, y1, z + to),
+						Vector3(side * x0, y1, z + from), n, _shade(c, 0.8))
 				from = to
 			var under := _shade(s.roof[2], 0.6)
 			if detail:
@@ -613,23 +634,10 @@ static func _roof(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool, share
 	var ridge := low + layers * step
 	if share >= 1.0:
 		m.box(Vector3(-0.16, ridge - 0.12, z - length - 0.03), Vector3(0.16, ridge + 0.06, z + length + 0.03), _shade(s.roof[2], 0.95), true)
-	for wall: int in [2, 3]:
-		_gable(m, s, Face.new(r, wall, out), top, detail)
-	if share < 0.7:
-		return
-	var at := BuildingModels.hearth(def)
-	_chimney(m, Vector2(at.x, at.z), low + half - absf(at.x) - 0.3, low + half + 0.7, detail)
-	if share < 1.0:
-		return
-	if s.size >= 1:
-		_dormer(m, s, r.get_center().y - 1.15, 1.0, half, low, detail)
-	if s.size == 2:
-		_dormer(m, s, r.get_center().y + 1.0, -1.0, half, low, detail)
-		_chimney(m, Vector2(-at.x, r.get_center().y - 1.7), low + half - absf(at.x) - 0.3, low + half + 0.5, detail)
 
 
 ## The wall under the roof at the front or back, with a small window.
-static func _gable(m: MeshBuilder, s: Look, f: Face, top: float, detail: bool) -> void:
+static func _gable(m: MeshBuilder, s: Look, f: Face, top: float, detail: bool, window := true) -> void:
 	var h := f.half
 	for d: float in [0.0, -BuildingModels.WALL]:
 		m.quad(f.at(-h, top, d), f.at(h, top, d), f.at(0, top + h, d), f.at(0, top + h, d), f.n if d == 0.0 else -f.n, _shade(s.plaster, 0.88))
@@ -646,6 +654,8 @@ static func _gable(m: MeshBuilder, s: Look, f: Face, top: float, detail: bool) -
 		_plate(m, f, h * 0.42 - 0.07, h * 0.42 + 0.07, top, top + h * 0.6, 0.0, 0.04, s.timber)
 		_plate(m, f, -0.07, 0.07, top + h * 0.6, top + h * 0.95, 0.0, 0.04, s.timber)
 		_plate(m, f, -h * 0.42, h * 0.42, top + h * 0.56, top + h * 0.56 + 0.13, 0.0, 0.045, s.timber)
+	if not window:
+		return
 	var high := 0.6
 	var y0 := top + h * 0.56 - high - 0.1
 	if s.size == 0:
@@ -735,18 +745,7 @@ static func _inside(m: MeshBuilder, def: BuildingDef, s: Look, r: Rect2) -> void
 	var a := r.position + Vector2(BuildingModels.WALL, BuildingModels.WALL)
 	var b := r.end - Vector2(BuildingModels.WALL, BuildingModels.WALL)
 	_planks(m, a, b, y + 0.02)
-	# the hearth with its fire
-	var at := BuildingModels.hearth(def)
-	m.box(Vector3(at.x - 0.4, y, at.z - 0.6), Vector3(b.x, 0.42, at.z + 0.6), STONES[0])
-	for side: float in [-1.0, 1.0]:
-		m.box(Vector3(at.x - 0.3, 0.42, at.z + side * 0.45 - 0.13), Vector3(b.x, 1.2, at.z + side * 0.45 + 0.13), STONES[1])
-	m.box(Vector3(at.x - 0.36, 1.2, at.z - 0.64), Vector3(b.x, 1.34, at.z + 0.64), WOOD, true)
-	m.box(Vector3(at.x - 0.2, 1.34, at.z - 0.42), Vector3(b.x, 2.1, at.z + 0.42), STONES[3])
-	m.box(Vector3(b.x - 0.06, 0.42, at.z - 0.32), Vector3(b.x - 0.02, 1.2, at.z + 0.32), HOLE)
-	for i: int in 3:
-		m.box(Vector3(at.x - 0.12, 0.42, at.z - 0.25 + i * 0.18), Vector3(at.x + 0.2, 0.54, at.z - 0.13 + i * 0.18), WOOD)
-	m.box(Vector3(at.x - 0.05, 0.54, at.z - 0.2), Vector3(at.x + 0.15, 0.74, at.z + 0.2), Color("#e8762c"))
-	m.box(Vector3(at.x, 0.7, at.z - 0.1), Vector3(at.x + 0.1, 0.95, at.z + 0.1), Color("#ffd05a"))
+	_hearth(m, BuildingModels.hearth(def), b.x)
 	# the table with its benches and dishes
 	var t := BuildingModels._table(def)
 	m.box(Vector3(t.x - 0.85, 0.92, t.y - 0.38), Vector3(t.x + 0.85, 1.0, t.y + 0.38), PALE, true)
@@ -770,6 +769,21 @@ static func _inside(m: MeshBuilder, def: BuildingDef, s: Look, r: Rect2) -> void
 	if s.size == 2:
 		_gallery(m, a, b)
 	_beds(m, def, r, bed_level(def))
+
+
+## The fireplace with its fire, against the wall at x = wall.
+static func _hearth(m: MeshBuilder, at: Vector3, wall: float) -> void:
+	var y := BuildingModels.FLOOR_Y
+	m.box(Vector3(at.x - 0.4, y, at.z - 0.6), Vector3(wall, 0.42, at.z + 0.6), STONES[0])
+	for side: float in [-1.0, 1.0]:
+		m.box(Vector3(at.x - 0.3, 0.42, at.z + side * 0.45 - 0.13), Vector3(wall, 1.2, at.z + side * 0.45 + 0.13), STONES[1])
+	m.box(Vector3(at.x - 0.36, 1.2, at.z - 0.64), Vector3(wall, 1.34, at.z + 0.64), WOOD, true)
+	m.box(Vector3(at.x - 0.2, 1.34, at.z - 0.42), Vector3(wall, 2.1, at.z + 0.42), STONES[3])
+	m.box(Vector3(wall - 0.06, 0.42, at.z - 0.32), Vector3(wall - 0.02, 1.2, at.z + 0.32), HOLE)
+	for i: int in 3:
+		m.box(Vector3(at.x - 0.12, 0.42, at.z - 0.25 + i * 0.18), Vector3(at.x + 0.2, 0.54, at.z - 0.13 + i * 0.18), WOOD)
+	m.box(Vector3(at.x - 0.05, 0.54, at.z - 0.2), Vector3(at.x + 0.15, 0.74, at.z + 0.2), Color("#e8762c"))
+	m.box(Vector3(at.x, 0.7, at.z - 0.1), Vector3(at.x + 0.1, 0.95, at.z + 0.1), Color("#ffd05a"))
 
 
 static func _planks(m: MeshBuilder, a: Vector2, b: Vector2, y: float) -> void:

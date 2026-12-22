@@ -17,7 +17,7 @@ func _initialize() -> void:
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,
 		{"workers": 2, "outputs": {&"wood": 1}, "time": 120, "harvest": &"tree", "radius": 18,
 		"jobs": ["drwal", "drwalka"]}, [],
-		{"yard": 2.0, "spots": [Vector3(-0.35, 1.3, 270), Vector3(1.3, 1.35, 180)], "poses": ["split", "bench"]})
+		{"yard": 1.6, "spots": [Vector3(-0.35, 1.3, 270), Vector3(1.3, 1.35, 180)], "poses": ["split", "bench"]})
 	_building(&"sawmill", "Tartak", &"production", Vector2i(8, 10), {&"wood": 16}, 420,
 		"Przerabia drewno na deski: z jednej kłody dwie deski.", Color(0.75, 0.56, 0.38), Color(0.66, 0.46, 0.12), 3.6, false,
 		{"workers": 3, "inputs": {&"wood": 1}, "outputs": {&"planks": 2}, "time": 90,
@@ -52,7 +52,7 @@ func _initialize() -> void:
 		"Woźnice z końmi i wozami. Wóz bierze 4 razy więcej niż człowiek i jedzie szybciej, ale tylko drogą. Doprowadź drogę do wozowni, magazynu i warsztatów.",
 		Color(0.72, 0.55, 0.38), Color(0.5, 0.32, 0.2), 3.4, false,
 		{"workers": 2, "time": 0, "carts": true, "jobs": ["woźnica", "woźniczka"]}, [],
-		{"yard": 5.0, "open": true, "spots": [Vector3(0, 0.6, 90), Vector3(0, 2.6, 270)], "poses": ["stand", "stand"]})
+		{"yard": 3.2, "open": true, "spots": [Vector3(0, 0.6, 90), Vector3(0, 2.6, 270)], "poses": ["stand", "stand"]})
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
 		{&"wood": 60, &"planks": 30, &"bread": 40}, 1.0, false, 3, 2)
 	_setup("peaceful", "Spokojna", "Więcej zapasów i szybsza budowa — na spokojny start.",

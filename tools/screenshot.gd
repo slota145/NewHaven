@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, fields, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, fields, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -56,6 +56,10 @@ func _run() -> void:
 		await _harbour(game, out)
 		quit()
 		return
+	if part == "workshops":
+		await _workshops(game, out)
+	if part == "workshops_near":
+		await _workshops_near(game, out)
 	if part == "houses":
 		await _houses(game, out)
 		quit()
@@ -883,6 +887,86 @@ func _sea(game: Node, out: String) -> void:
 		await _frames(12)
 		_save(out, when[0])
 	print("stone ", sim.stockpile.amount(&"stone"), " triangles ", game.region_view.triangles)
+
+
+## A quarter of workshops with people at work: from above, each from near and opened, in the evening, half built.
+func _workshops(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(14, 20)
+	var centre := Vector2i(floori(game.rig.target.x), floori(game.rig.target.z))
+	for id: StringName in [&"storehouse", &"mill", &"bakery", &"sawmill", &"cart_shed", &"woodcutter", &"house_medium", &"house_small", &"house_large",
+			&"mill", &"woodcutter", &"bakery", &"sawmill", &"cart_shed", &"storehouse"]:
+		_place_near(sim, id, centre)
+		var b: Building = sim.buildings.buildings[sim.buildings.next_id() - 1]
+		sim.scheduler.cancel(b.finish_event)
+		sim.buildings._on_finished({"data": {"id": b.id}})
+	for good: StringName in [&"wood", &"grain", &"flour", &"bread"]:
+		sim.stockpile.add(good, 60)
+	_hour(sim, 6)
+	_hour(sim, 10)
+	_look(game, sim.region.index(centre.x, centre.y), 30.0, 48.0)
+	await _frames(40)
+	_save(out, "workshops_above")
+	print("triangles %d k" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0))
+	game.rig.distance = 95.0
+	game.rig.snap()
+	await _frames(40)
+	_save(out, "workshops_far")
+	print("triangles %d k" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0))
+	_hour(sim, 19)
+	_look(game, sim.region.index(centre.x, centre.y), 30.0, 42.0)
+	await _frames(50)
+	_save(out, "workshops_evening")
+
+
+## Each workshop alone in the open with its people, shut and opened.
+func _workshops_near(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(10, 2)
+	var built: Array[int] = []
+	for id: StringName in WorkshopModels.IDS:
+		var def: BuildingDef = sim.building_defs[id]
+		var best := Vector2i(-1, -1)
+		var least := 9999
+		for z: int in range(20, sim.region.size - 40, 4):
+			for x: int in range(20, sim.region.size - 40, 4):
+				if sim.buildings.check(id, Vector2i(x, z), 0) != BuildingSystem.Problem.NONE or not _free(sim, Rect2i(x - 6, z - 6, def.footprint.x + 12, def.footprint.y + 12)):
+					continue
+				var trees := absi(x - 64) + absi(z - 80)
+				for cell: int in FieldPlan.rect_cells(Rect2i(x - 3, z - 3, def.footprint.x + 12, def.footprint.y + 14), sim.region.size):
+					trees += 25 if sim.region.has_tree(cell) else 0
+				if trees < least:
+					least = trees
+					best = Vector2i(x, z)
+		sim.buildings.place(id, best, 0)
+		var last: Building = sim.buildings.buildings[sim.buildings.next_id() - 1]
+		sim.scheduler.cancel(last.finish_event)
+		sim.buildings._on_finished({"data": {"id": last.id}})
+		built.append(last.id)
+	for good: StringName in [&"wood", &"grain", &"flour", &"bread"]:
+		sim.stockpile.add(good, 60)
+	_hour(sim, 6)
+	_hour(sim, 10)
+	for i: int in 6:
+		var b: Building = sim.buildings.buildings[built[i]]
+		for k: int in 900:
+			var busy := 0
+			for c: Citizen in sim.workforce.workers_of(b.id):
+				busy += 1 if c.walk == null and c.act == Citizen.Act.WORK else 0
+			var hour := sim.calendar.hour(sim.tick)
+			if hour > 7 and hour < 16 and busy >= (1 if b.def_id == &"woodcutter" else mini(2, sim.building_defs[b.def_id].workers)):
+				break
+			sim.step()
+		var c := ProductionSystem.centre(b)
+		_look(game, sim.region.index(int(c.x), int(c.y)), b.rotation * 90.0 + 30.0, 25.0)
+		await _frames(16)
+		_save(out, "workshops_%s" % b.def_id)
+		game.build_tool.selected.emit(b.id)
+		await _frames(24)
+		_save(out, "workshops_%s_open" % b.def_id)
+		game.build_tool.selected.emit(0)
 
 
 ## A street of dwelling houses of every size: by day, being built, in the evening, opened, in autumn and winter.

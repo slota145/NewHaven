@@ -7,7 +7,7 @@ extends Node3D
 ## Game minutes a building must stand before it is marked with "!".
 const MARK_AFTER := 90
 
-## Beyond this distance houses are drawn in their simple form (m).
+## Beyond this distance buildings are drawn in their simple form (m).
 const FAR := 75.0
 const PUFFS := 8
 const SMOKE_SHADER := preload("res://assets/shaders/smoke.gdshader")
@@ -18,7 +18,7 @@ var lit_material: Material
 var _smoke := MultiMesh.new()
 var _smoking: Array[int] = []
 var _life_timer := 0.0
-## Houses in their simple form, shown from far away.
+## Buildings in their simple form, shown from far away.
 var _far: Dictionary[int, MeshInstance3D] = {}
 var _sim: Simulation
 var _nodes: Dictionary[int, MeshInstance3D] = {}
@@ -130,9 +130,9 @@ func _refresh(id: int) -> void:
 	var centre := Vector2(b.origin) + Vector2(b.size) * 0.5
 	node.transform = Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5),
 		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
-	if HouseModels.is_house(def) and b.done and not _far.has(id):
+	if BuildingModels.has_far_form(def) and b.done and not _far.has(id):
 		var far := MeshInstance3D.new()
-		far.mesh = HouseModels.finished(def, b, false)
+		far.mesh = BuildingModels.finished(def, b, false)
 		far.material_override = node.material_override
 		far.visibility_range_begin = FAR
 		far.visibility_range_begin_margin = 3.0
@@ -141,7 +141,7 @@ func _refresh(id: int) -> void:
 		node.add_child(far)
 		_far[id] = far
 	if def.sails and b.done and not _sails.has(id):
-		_add_sails(id, def)
+		_add_sails(id)
 
 
 ## Where a farmer stands in a field, facing w.
@@ -153,12 +153,12 @@ func shows(id: int) -> bool:
 	return _nodes.has(id)
 
 
-func _add_sails(id: int, def: BuildingDef) -> void:
+func _add_sails(id: int) -> void:
 	var pivot := MeshInstance3D.new()
-	pivot.mesh = BuildingModels.sails()
+	pivot.mesh = WorkshopModels.sails()
 	pivot.material_override = material
 	add_child(pivot)
-	pivot.transform = _nodes[id].transform * Transform3D(Basis.IDENTITY, BuildingModels.sails_place(def))
+	pivot.transform = _nodes[id].transform * Transform3D(Basis.IDENTITY, WorkshopModels.sails_place())
 	_sails[id] = pivot
 
 

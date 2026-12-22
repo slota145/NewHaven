@@ -22,6 +22,9 @@
 | `../buildings/house_small_v01.jpg`, `house_medium_v01.jpg`, `house_large_v01.jpg` | **domy**: rzuty, po trzy warianty i wnętrze. Na arkuszach wszystkie trzy mają tę samą bryłę; w grze trzymamy wymiary z definicji (średni i duży są większe, duży ma prawdziwe piętro) |
 | `../buildings/town_house_v01.jpg` | na później: **dom miejski** w czterech odmianach, przekrój z mieszkaniami i cała uliczka ściana w ścianę |
 | `../buildings/house_details_v01.jpg` | drobiazgi przy domach, okno w dzień i w nocy, dym, **pięć etapów budowy** |
+| `../buildings/woodcutter_v01.jpg`, `sawmill_v01.jpg`, `mill_v01.jpg`, `bakery_v01.jpg` | **warsztaty**: rzuty, warianty, wnętrza i drobiazgi (w grze: `WorkshopModels`) |
+| `../buildings/storage_v01.jpg` | **magazyn i wozownia**, przekroje, skrzynie, beczki, worki, wozy, siano |
+| `../buildings/quarry_v01.jpg` | na później: **kamieniołom wcięty w wystającą skałę**, szary i piaskowcowy; robimy go razem z dużymi skałami |
 | `../buildings/fields_v01.jpg` | **pola rysowane po terenie** i sześć upraw w czterech etapach (pszenica, jęczmień, len, konopie, kapusta, rzepa) |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |
 | `palette_v01.png` | paleta poniżej |
