@@ -12,13 +12,13 @@ func _initialize() -> void:
 		"Dom dla rodziny (5 miejsc).", Color(0.92, 0.86, 0.72), Color(0.55, 0.3, 0.2), 3.4, true, {}, [5])
 	_building(&"house_large", "Duży dom", &"housing", Vector2i(7, 8), {&"wood": 16, &"planks": 18}, 480,
 		"Duży dom dla licznej rodziny (6 miejsc).", Color(0.9, 0.9, 0.86), Color(0.3, 0.36, 0.45), 4.2, true, {}, [6])
-	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(5, 5), {&"wood": 6}, 180,
-		"Drwal ścina drzewa w okolicy i przynosi drewno. Ścięte drzewa odrastają po kilku dniach.",
+	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(5, 5), {}, 180,
+		"Drwal ścina drzewa w okolicy i przynosi drewno. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach.",
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,
 		{"workers": 2, "outputs": {&"wood": 1}, "time": 120, "harvest": &"tree", "radius": 18,
 		"jobs": ["drwal", "drwalka"]}, [],
 		{"yard": 2.0, "spots": [Vector3(-0.35, 1.3, 270), Vector3(1.3, 1.35, 180)], "poses": ["split", "bench"]})
-	_building(&"sawmill", "Tartak", &"production", Vector2i(8, 10), {&"wood": 12, &"planks": 4}, 420,
+	_building(&"sawmill", "Tartak", &"production", Vector2i(8, 10), {&"wood": 16}, 420,
 		"Przerabia drewno na deski: z jednej kłody dwie deski.", Color(0.75, 0.56, 0.38), Color(0.66, 0.46, 0.12), 3.6, false,
 		{"workers": 3, "inputs": {&"wood": 1}, "outputs": {&"planks": 2}, "time": 90,
 		"jobs": ["tracz", "traczka"]}, [],
@@ -29,18 +29,19 @@ func _initialize() -> void:
 		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],
 		{"field": true, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
 	_building(&"mill", "Młyn", &"food", Vector2i(6, 6), {&"wood": 14, &"planks": 14}, 480,
-		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na dwa pola.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,
-		{"workers": 1, "inputs": {&"grain": 4}, "outputs": {&"flour": 4}, "time": 60, "jobs": ["młynarz", "młynarka"]}, [],
+		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na sześć pól.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,
+		{"workers": 1, "inputs": {&"grain": 6}, "outputs": {&"flour": 6}, "time": 35, "buffer": 6, "jobs": ["młynarz", "młynarka"]}, [],
 		{"sails": true, "spots": [Vector3(0, 1.1, 180)], "poses": ["bench"]})
 	_building(&"bakery", "Piekarnia", &"food", Vector2i(6, 8), {&"wood": 10, &"planks": 12}, 420,
-		"Piecze chleb z mąki. Dorosły zjada bochenek dziennie, dziecko pół.", Color(0.94, 0.86, 0.68), Color(0.69, 0.33, 0.2), 3.2, true,
-		{"workers": 2, "inputs": {&"flour": 3}, "outputs": {&"bread": 3}, "time": 75, "jobs": ["piekarz", "piekarka"]}, [],
+		"Piecze chleb z mąki. Jedna piekarnia przerabia wszystko, co zmiele młyn. Dorosły zjada bochenek dziennie, dziecko pół.", Color(0.94, 0.86, 0.68), Color(0.69, 0.33, 0.2), 3.2, true,
+		{"workers": 2, "inputs": {&"flour": 6}, "outputs": {&"bread": 6}, "time": 35, "buffer": 6, "jobs": ["piekarz", "piekarka"]}, [],
 		{"yard": 2.6, "spots": [Vector3(1.5, 2.1, 0), Vector3(-1.0, -0.7, 180)], "poses": ["bench", "bench"]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(7, 9), {&"wood": 10, &"planks": 8}, 360,
 		"Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej.",
 		Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false,
-		{"workers": 2, "time": 0, "store": true, "jobs": ["tragarz", "tragarka"]}, [],
-		{"spots": [Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0)], "poses": ["stand", "stand"]})
+		{"workers": 4, "time": 0, "store": true, "jobs": ["tragarz", "tragarka"]}, [],
+		{"spots": [Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0), Vector3(-0.7, 0.6, 0), Vector3(0.7, 0.6, 0)],
+		"poses": ["stand", "stand", "stand", "stand"]})
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
 		{&"wood": 60, &"planks": 30, &"bread": 40}, 1.0, false, 3, 2)
 	_setup("peaceful", "Spokojna", "Więcej zapasów i szybsza budowa — na spokojny start.",
@@ -88,6 +89,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.recipe_outputs = outputs
 		def.recipe_time = production["time"]
 		def.harvest = production.get("harvest", &"")
+		def.buffer_cycles = production.get("buffer", def.buffer_cycles)
 		def.store = production.get("store", false)
 		def.work_radius = production.get("radius", 0)
 	_save(def, "res://data/buildings/%s.tres" % id)

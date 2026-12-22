@@ -6,7 +6,7 @@
 script = ExtResource("1_d6hix")
 id = &"mill"
 display_name = "Młyn"
-description = "Wiatrak miele zboże na mąkę. Jeden młyn starcza na dwa pola."
+description = "Wiatrak miele zboże na mąkę. Jeden młyn starcza na sześć pól."
 category = &"food"
 footprint = Vector2i(6, 6)
 build_cost = Dictionary[StringName, int]({
@@ -18,12 +18,13 @@ workers = 1
 job_male = "młynarz"
 job_female = "młynarka"
 recipe_inputs = Dictionary[StringName, int]({
-&"grain": 4
+&"grain": 6
 })
 recipe_outputs = Dictionary[StringName, int]({
-&"flour": 4
+&"flour": 6
 })
-recipe_time = 60
+recipe_time = 35
+buffer_cycles = 6
 wall_color = Color(0.6, 0.42, 0.27, 1)
 roof_color = Color(0.36, 0.41, 0.47, 1)
 wall_height = 5.4

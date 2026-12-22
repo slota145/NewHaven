@@ -15,6 +15,8 @@ var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
 var menu: GameMenu
 var saves: SavesScreen
+## The performance test, when this is one.
+var benchmark: Benchmark
 var _ui: CanvasLayer
 var _input: CameraInput
 var _was_paused := false
@@ -33,6 +35,11 @@ func _ready() -> void:
 	add_child(runner)
 	get_tree().quit_on_go_back = false  # the phone's back button opens the menu
 	var saved := GameLaunch.take_saved()
+	var testing := GameLaunch.benchmark
+	GameLaunch.benchmark = false
+	if testing:
+		GameLaunch.setup = Benchmark.setup()
+		saved = {}
 	var setup := GameLaunch.take() if saved.is_empty() else GameSetup.from_dict((saved["sim"] as Dictionary).get("setup", {}))
 	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
 		DefDatabase.names)
@@ -134,6 +141,22 @@ func _ready() -> void:
 	_debug.add_theme_constant_override("outline_size", 4)
 	_debug.visible = false
 	ui.add_child(_debug)
+	if testing:
+		_start_benchmark()
+
+
+## The performance test runs the game by itself; the player can only stop it.
+func _start_benchmark() -> void:
+	saver.enabled = false
+	_input.process_mode = Node.PROCESS_MODE_DISABLED
+	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
+	benchmark = Benchmark.new()
+	benchmark.runner = runner
+	benchmark.rig = rig
+	benchmark.finished.connect(func(report: String) -> void:
+		GameLaunch.benchmark_report = report
+		get_tree().change_scene_to_file.call_deferred(MENU_SCENE))
+	add_child(benchmark)
 
 
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
@@ -175,7 +198,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if menu and key.physical_keycode != KEY_ESCAPE:
+	if (menu or benchmark) and key.physical_keycode != KEY_ESCAPE:
 		return
 	match key.physical_keycode:
 		KEY_SPACE:
@@ -205,7 +228,9 @@ func _notification(what: int) -> void:
 
 ## Esc or the phone's back button: one step back.
 func _back() -> void:
-	if saves:
+	if benchmark:
+		benchmark.stop_test("przerwany")
+	elif saves:
 		_close_saves()
 	elif menu:
 		close_menu()

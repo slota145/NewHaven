@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -21,6 +21,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() > 2 and args[2] == "benchmark":
+		await _benchmark(args[0])
+		quit()
+		return
 	var out := args[0] if args.size() > 0 else "user://screenshots"
 	DirAccess.make_dir_recursive_absolute(out)
 	change_scene_to_file("res://scenes/main_menu.tscn")
@@ -389,3 +393,27 @@ func _carry(game: Node, out: String) -> void:
 	_look(game, sim.logistics.store_near(0), 0.0, 32.0)
 	await _frames(40)
 	_save(out, "carry_store")
+
+
+## The performance test (short), its report and the menu with its button.
+func _benchmark(out: String) -> void:
+	DirAccess.make_dir_recursive_absolute(out)
+	var bench: GDScript = load("res://src/game/benchmark.gd")
+	var few: Array[int] = [1, 4]
+	bench.set("stages", few)
+	bench.set("seconds", 2.0)
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await _frames(10)
+	_save(out, "bench_menu")
+	(load("res://src/game/game_launch.gd") as GDScript).set("benchmark", true)
+	change_scene_to_file("res://scenes/game.tscn")
+	await _frames(4)
+	var game: Node = current_scene
+	while is_instance_valid(game) and not (game.benchmark._label.text as String).ends_with("osób"):
+		await process_frame
+	await _frames(1)
+	_save(out, "bench_run")
+	while is_instance_valid(game):
+		await process_frame
+	await _frames(10)
+	_save(out, "bench_report")

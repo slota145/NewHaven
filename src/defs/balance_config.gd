@@ -23,10 +23,12 @@ extends Resource
 ## How much one walk wears the ground and how much grows back each day (a path shows from about 40, a beaten one from 110).
 @export var wear_per_walk: int = 6
 @export var wear_regrow_per_day: int = 6
+## The same for ground nobody walked on that day: forgotten paths turn to grass in a dozen days.
+@export var wear_regrow_unused: int = 18
 
 @export_group("Carrying")
 ## Goods one person carries at a time.
-@export var carry_capacity: int = 6
+@export var carry_capacity: int = 8
 
 @export_group("Food")
 ## Goods people eat, in the order they are taken; and the minute of the day of the meal (20:30).

@@ -565,12 +565,17 @@ Notatki z realizacji:
   zastępuje stary. Scena gry wczytuje stan **przed** utworzeniem widoków. Nowy stan w systemie symulacji = dopisz go do
   `to_dict`/`from_dict`; `tests/test_saves.gd` porównuje cały stan po wczytaniu i dobę później.
 - **M10:** `LogisticsSystem` zamiast zaślepki `InstantLogistics` (jej działanie zostało jako `instant` dla testów produkcji).
-  Kurs (`Haul`): do 6 sztuk (`carry_capacity`) z wyjścia budynku do najbliższego składu albo ze składu na wejście budynku; trwa
-  tyle, co droga, więc odległość się liczy. Noszą **tragarze** (2 miejsca pracy w magazynie, `BuildingDef.store`) i **ludzie bez
+  Kurs (`Haul`): do 8 sztuk (`carry_capacity`) z wyjścia budynku do najbliższego składu albo ze składu na wejście budynku; trwa
+  tyle, co droga, więc odległość się liczy. Noszą **tragarze** (do 4 miejsc pracy w magazynie, `BuildingDef.store`) i **ludzie bez
   pracy**; gdy budynek stoi, idzie jego własny pracownik i wtedy nie pracuje, więc nic nie blokuje się na stałe. Bufor mieści co
   najmniej 12 sztuk. Bez magazynu składem jest obóz. Uproszczenia do zmiany później: wszystkie składy mają **jeden wspólny
   zapas**, koszt budowy i jedzenie schodzą z niego od razu (bez noszenia), nie ma dostaw wprost między budynkami ani wozów.
   Towary w budynkach i w rękach nie liczą się do zapasu. „!” pojawia się dopiero po 90 minutach postoju.
+- **Po prototypie (2026-12-22, uwagi autora z gry):** jeden młyn i jedna piekarnia przerabiają plony **sześciu pól**
+  (144 sztuki dziennie). **Nie można się zablokować bez desek:** chata drwala jest za darmo, a tartak kosztuje tylko drewno
+  (test zaczyna od pustego magazynu). Ładunek 8 sztuk, magazyn ma do 4 tragarzy. Ziemia, po której danego dnia nikt nie szedł,
+  zarasta 3× szybciej (`wear_regrow_unused`). **Test wydajności** (`src/game/benchmark.gd`, przycisk w menu): stałe ziarno,
+  region 256 m, wioski ok. 40–480 osób, wynik w `user://benchmark.txt`; niczego nie zapisuje jako gry.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

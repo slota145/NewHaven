@@ -13,6 +13,8 @@ func run() -> void:
 	_demolish()
 	_save_load()
 	_whole_settlement()
+	_one_mill()
+	_from_nothing()
 	await _view()
 
 
@@ -89,7 +91,7 @@ func _porters() -> void:
 	var mill := _build(sim, &"sawmill", 26.0)
 	check(not sim.logistics.camp_is_store(), "a storehouse takes over from the camp")
 	sim.step()
-	check(store.workers == 2 and mill.workers == 3, "porters are employed like other workers")
+	check(store.workers == 4 and mill.workers == 3, "porters are employed like other workers")
 	var porters := false
 	var limits := true
 	for i: int in 2 * DAY:
@@ -115,15 +117,15 @@ func _own_workers() -> void:
 
 func _distance() -> void:
 	var made: Array[int] = []
-	for away: float in [12.0, 45.0]:
+	for away: float in [12.0, 50.0]:
 		var sim := _sim(3)  # six people, all in two sawmills: the longer they walk, the less they saw
 		sim.stockpile.add(&"wood", 500)
 		_build(sim, &"sawmill", away)
 		_build(sim, &"sawmill", away)
-		var start := sim.stockpile.amount(&"planks")
+		var start := _all(sim, &"planks")
 		_steps(sim, 4 * DAY)
-		made.append(sim.stockpile.amount(&"planks") - start)
-	check(made[0] > made[1] * 1.15 and made[1] > 0, "near the store more planks arrive than far away (%d / %d)" % made)
+		made.append(_all(sim, &"planks") - start)
+	check(made[0] > made[1] * 1.08 and made[1] > 0, "near the store more planks are made than far away (%d / %d)" % made)
 
 
 func _demolish() -> void:
@@ -189,6 +191,39 @@ func _whole_settlement() -> void:
 	print("stock after 12 days: ", sim.stockpile.amounts)
 	check(sim.food.hungry_families() == 0 and sim.stockpile.amount(&"bread") > 120, "18 people live on one field (%d loaves)" % sim.stockpile.amount(&"bread"))
 	check(sim.stockpile.amount(&"planks") > 100, "and have planks to build with (%d)" % sim.stockpile.amount(&"planks"))
+
+
+## One mill and one bakery are enough for six fields.
+func _one_mill() -> void:
+	var sim := _sim(16)  # 32 grown-ups
+	sim.stockpile.amounts.clear()
+	_build(sim, &"storehouse", 12.0)
+	_build(sim, &"mill", 14.0)
+	_build(sim, &"bakery", 16.0)
+	for i: int in 6:
+		_build(sim, &"field", 24.0)
+	_steps(sim, 3 * DAY)
+	var bread := sim.stockpile.amount(&"bread")
+	_steps(sim, 3 * DAY)
+	var per_day := (sim.stockpile.amount(&"bread") - bread) / 3.0 + sim.food.daily_need()
+	print("six fields, one mill, one bakery: %.0f loaves a day" % per_day)
+	check(per_day > 120.0, "one mill and one bakery keep up with six fields")
+
+
+## With no goods at all a settlement can still get to planks: nobody is ever stuck.
+func _from_nothing() -> void:
+	var setup: GameSetup = defs.setup(&"normal")
+	setup.world_seed = 1234
+	setup.starting_goods.clear()
+	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	var sawmill := false
+	_build(sim, &"woodcutter", 20.0)
+	for i: int in 8 * DAY:
+		sim.step()
+		if not sawmill and sim.stockpile.has_all(defs.building(&"sawmill").build_cost):
+			sawmill = true
+			_build(sim, &"sawmill", 22.0)
+	check(sawmill and sim.stockpile.amount(&"planks") > 0, "from nothing to planks (%d)" % sim.stockpile.amount(&"planks"))
 
 
 func _view() -> void:

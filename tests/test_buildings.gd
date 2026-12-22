@@ -44,7 +44,8 @@ func _has_trees(sim: Simulation, rect: Rect2i) -> bool:
 func _defs() -> void:
 	for id: StringName in [&"house_small", &"woodcutter", &"sawmill", &"storehouse"]:
 		var def: BuildingDef = defs.building(id)
-		check(def != null and def.footprint.x > 0 and not def.build_cost.is_empty(), "building %s defined" % id)
+		check(def != null and def.footprint.x > 0 \
+			and (def.build_cost.is_empty() == (id == &"woodcutter")), "building %s defined" % id)
 	for id: StringName in [&"normal", &"peaceful", &"sandbox"]:
 		check(defs.setup(id) != null, "game setup %s defined" % id)
 	var a: GameSetup = defs.setup(&"normal")
@@ -113,14 +114,14 @@ func _placement() -> void:
 	# not enough goods
 	var poor := _sim()
 	poor.stockpile.amounts.clear()
-	var p := _spot(poor, &"woodcutter")
+	var p := _spot(poor, &"field")
 	check(poor.stockpile.amount(&"wood") == 0, "empty stock")
 	check(p.x == -1, "without goods nothing fits")
-	poor.stockpile.add(&"wood", 6)
-	p = _spot(poor, &"woodcutter")
-	check(p.x >= 0 and poor.buildings.place(&"woodcutter", p, 0) > 0 and poor.stockpile.amount(&"wood") == 0, "exact goods are enough")
-	check(poor.buildings.check(&"woodcutter", _spot_ignoring_cost(poor), 0) == BuildingSystem.Problem.COST, "missing goods refused")
-	check(poor.stockpile.missing(defs.building(&"woodcutter").build_cost)[&"wood"] == 6, "missing goods counted")
+	poor.stockpile.add(&"wood", 4)
+	p = _spot(poor, &"field")
+	check(p.x >= 0 and poor.buildings.place(&"field", p, 0) > 0 and poor.stockpile.amount(&"wood") == 0, "exact goods are enough")
+	check(poor.buildings.check(&"field", _spot_ignoring_cost(poor), 0) == BuildingSystem.Problem.COST, "missing goods refused")
+	check(poor.stockpile.missing(defs.building(&"field").build_cost)[&"wood"] == 4, "missing goods counted")
 
 	# rotation
 	var r := _spot(sim, &"sawmill", 1)
@@ -135,7 +136,7 @@ func _has_trees_left(sim: Simulation, rect: Rect2i) -> bool:
 func _spot_ignoring_cost(sim: Simulation) -> Vector2i:
 	var saved := sim.stockpile.amounts.duplicate()
 	sim.stockpile.add(&"wood", 100)
-	var o := _spot(sim, &"woodcutter")
+	var o := _spot(sim, &"field")
 	sim.stockpile.amounts = saved
 	return o
 

@@ -24,6 +24,9 @@ var levels: Dictionary[int, int] = {}
 ## Goes up with every change of the wear, so the view knows when to redraw.
 var wear_version := 0
 
+## Cells walked on since midnight.
+var walked: Dictionary[int, bool] = {}
+
 var _sim: Simulation
 var _map: RegionMap
 var _grid := AStarGrid2D.new()
@@ -131,14 +134,15 @@ func tread(cells: PackedInt32Array) -> void:
 	for cell: int in cells:
 		if not is_water(cell) and not is_blocked(cell):
 			wear[cell] = mini(wear.get(cell, 0) + _sim.balance.wear_per_walk, MAX_WEAR)
+			walked[cell] = true
 	wear_version += 1
 
 
-## Once a day: some grass grows back, and the path levels follow the wear.
+## Once a day: some grass grows back (more where nobody walked), and the path levels follow the wear.
 func on_midnight() -> void:
 	var changed := PackedInt32Array()
 	for cell: int in wear.keys():
-		var left := wear[cell] - _sim.balance.wear_regrow_per_day
+		var left := wear[cell] - (_sim.balance.wear_regrow_per_day if walked.has(cell) else _sim.balance.wear_regrow_unused)
 		if left > 0:
 			wear[cell] = left
 		else:
@@ -153,6 +157,7 @@ func on_midnight() -> void:
 			else:
 				levels.erase(cell)
 			changed.append(cell)
+	walked.clear()
 	if not changed.is_empty():
 		update_cells(changed)
 	wear_version += 1
@@ -204,6 +209,7 @@ func to_dict() -> Array:
 func from_dict(list: Array) -> void:
 	wear.clear()
 	levels.clear()
+	walked.clear()
 	for i: int in range(0, list.size() - 2, 3):
 		var cell := int(list[i])
 		wear[cell] = int(list[i + 1])

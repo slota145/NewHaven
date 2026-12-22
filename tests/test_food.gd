@@ -81,7 +81,7 @@ func _chain() -> void:
 	for i: int in 12 * DAY:
 		sim.step()
 		for good: StringName in [&"grain", &"flour"]:
-			if sim.stockpile.amount(good) > 0:
+			if sim.stockpile.amount(good) + sim.logistics.carried().get(good, 0) > 0:
 				made[good] = true
 	check(made.has(&"grain"), "the field gives grain")
 	var ate := roundi(sim.food.daily_need()) * 12

@@ -165,7 +165,7 @@ func _worn_paths() -> void:
 	sim.population.citizens.clear()
 	sim.population.households.clear()
 	sim.workforce.mark_changed()
-	for i: int in PathGrid.MAX_WEAR / sim.balance.wear_regrow_per_day + 1:
+	for i: int in PathGrid.MAX_WEAR / sim.balance.wear_regrow_unused + 1:
 		sim.paths.on_midnight()
 	check(sim.paths.wear.is_empty() and sim.paths.levels.is_empty(), "unused paths grow over")
 

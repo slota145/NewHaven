@@ -8,6 +8,9 @@ const GAME_SCENE := "res://scenes/game.tscn"
 static var setup: GameSetup
 ## A saved game to go on with (SaveFiles.read), or empty for a new game.
 static var saved: Dictionary = {}
+## The next game scene is the performance test; and its report, for the menu to show.
+static var benchmark := false
+static var benchmark_report := ""
 
 
 ## The setup to start with, always with a seed. Used once: the next game needs its own.

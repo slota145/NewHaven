@@ -6,7 +6,7 @@
 script = ExtResource("1_c4p6t")
 id = &"bakery"
 display_name = "Piekarnia"
-description = "Piecze chleb z mąki. Dorosły zjada bochenek dziennie, dziecko pół."
+description = "Piecze chleb z mąki. Jedna piekarnia przerabia wszystko, co zmiele młyn. Dorosły zjada bochenek dziennie, dziecko pół."
 category = &"food"
 footprint = Vector2i(6, 8)
 build_cost = Dictionary[StringName, int]({
@@ -18,12 +18,13 @@ workers = 2
 job_male = "piekarz"
 job_female = "piekarka"
 recipe_inputs = Dictionary[StringName, int]({
-&"flour": 3
+&"flour": 6
 })
 recipe_outputs = Dictionary[StringName, int]({
-&"bread": 3
+&"bread": 6
 })
-recipe_time = 75
+recipe_time = 35
+buffer_cycles = 6
 wall_color = Color(0.94, 0.86, 0.68, 1)
 roof_color = Color(0.69, 0.33, 0.2, 1)
 wall_height = 3.2

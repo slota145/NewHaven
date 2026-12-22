@@ -11,11 +11,13 @@ var rig: CameraRig
 var game_id := SaveFiles.new_game_id()
 ## The last picture taken; used when a new one cannot be made.
 var picture := PackedByteArray()
+## Off in the performance test.
+var enabled := true
 var _since := 0.0
 
 
 func _process(delta: float) -> void:
-	if runner.clock.paused:
+	if runner.clock.paused or not enabled:
 		return
 	_since += delta
 	if _since >= AUTOSAVE_SECONDS:
@@ -46,6 +48,8 @@ func save(title: String, over := "") -> Error:
 
 func autosave() -> Error:
 	_since = 0.0
+	if not enabled:
+		return OK
 	var error := SaveFiles.write_auto(_info(runner.simulation.setup.settlement_name), _state(), picture)
 	if error != OK:
 		push_warning("Autosave failed: %s" % error_string(error))

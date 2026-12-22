@@ -10,8 +10,7 @@ description = "Przerabia drewno na deski: z jednej kłody dwie deski."
 category = &"production"
 footprint = Vector2i(8, 10)
 build_cost = Dictionary[StringName, int]({
-&"planks": 4,
-&"wood": 12
+&"wood": 16
 })
 build_time = 420
 workers = 3

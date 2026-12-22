@@ -14,12 +14,12 @@ build_cost = Dictionary[StringName, int]({
 &"wood": 10
 })
 build_time = 360
-workers = 2
+workers = 4
 job_male = "tragarz"
 job_female = "tragarka"
 store = true
 wall_color = Color(0.86, 0.79, 0.64, 1)
 roof_color = Color(0.36, 0.41, 0.47, 1)
 wall_height = 3.8
-work_spots = Array[Vector3]([Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0)])
-work_poses = Array[String](["stand", "stand"])
+work_spots = Array[Vector3]([Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0), Vector3(-0.7, 0.6, 0), Vector3(0.7, 0.6, 0)])
+work_poses = Array[String](["stand", "stand", "stand", "stand"])

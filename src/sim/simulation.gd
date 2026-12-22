@@ -130,6 +130,7 @@ func to_dict() -> Dictionary:
 		"leftover": food.leftover,
 		"routine": routine.to_dict(),
 		"wear": paths.to_dict(),
+		"walked": paths.walked.keys(),
 		"chronicle": chronicle.to_dict(),
 		"rng": str(rng.state),
 	}
@@ -182,6 +183,8 @@ func from_dict(d: Dictionary) -> void:
 	food.leftover = int(d.get("leftover", 0))
 	routine.from_dict(d.get("routine", {}))
 	paths.from_dict(d.get("wear", []))
+	for cell: Variant in d.get("walked", []):
+		paths.walked[int(cell)] = true
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if d.has("rng"):
