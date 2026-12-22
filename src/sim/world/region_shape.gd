@@ -10,6 +10,8 @@ const LATEST := 2
 const WATER_LEVEL_M := 2.0
 ## The deepest sea bed under the water level (m).
 const DEEPEST := 10.0
+## Depth where the steep fall by the shore ends (m).
+const SHELF := 4.5
 
 var world_seed: int
 var size: int
@@ -76,13 +78,16 @@ func coast_z(x: float) -> float:
 		+ bay_half * 0.25 * (1.0 - smoothstep(0.0, 0.5, side))
 
 
-## How deep the sea is `d` metres from the coast: shallows first, then it falls; by the bay almost at once.
+## How deep the sea is `d` metres from the coast: shallows first, then it falls (in the bay
+## almost at once) to a shelf where ships can lie and harbours stand, which goes down slowly to the open sea.
 func depth_at(x: float, z: float, d: float) -> float:
 	var bay := in_bay(x)
 	var shallow := lerpf(10.0, 2.5, bay) + 3.0 * detail.get_noise_2d(x * 0.4, 900.0)
 	var depth := 0.4 + 0.16 * minf(d, shallow) + maxf(d - shallow, 0.0) * lerpf(0.34, 0.7, bay)
-	var bed := DEEPEST - 1.0 + detail.get_noise_2d(x * 0.5, z * 0.5)
-	return clampf(minf(depth, bed), 0.4, DEEPEST)
+	if depth > SHELF:
+		var edge := shallow + (SHELF - 0.4 - 0.16 * shallow) / lerpf(0.34, 0.7, bay)
+		depth = SHELF + (d - edge) * (DEEPEST - SHELF) / (0.24 * size) + 0.4 * detail.get_noise_2d(x * 0.5, z * 0.5)
+	return clampf(depth, 0.4, DEEPEST)
 
 
 ## Height of the ground (m). Also sets `sea` and `on_crag`.

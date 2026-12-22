@@ -17,4 +17,9 @@ var cost: Dictionary[StringName, int] = {}
 ## Metres of road and of bridge in it.
 var length := 0
 var bridge_length := 0
+## A pier or a quay: the level part (cells) and the deepest water under it (m).
+var area := Rect2i()
+var depth := 0.0
+## The pier was to go on, but the water is too deep there.
+var shortened := false
 var problem := 0

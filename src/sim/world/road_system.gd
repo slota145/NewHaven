@@ -2,18 +2,31 @@ class_name RoadSystem
 extends RefCounted
 ## Roads and bridges the player draws (2 m wide, on the 1 m grid). People walk faster on them and carts can
 ## go nowhere else. A road drawn across water becomes a bridge there, with an arched deck between the banks.
+## Piers and quays are harbour roads: they stand on the sea bed with a level deck above the water, slope down
+## to the land by themselves and get stairs where a low one meets a high one.
 ## Building is immediate; removing gives half of the goods back, and a bridge always goes as a whole.
 
-enum Kind { NONE, DIRT, PLANKS, BRIDGE }
-enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST }
+enum Kind { NONE, DIRT, PLANKS, BRIDGE, PIER_LOW, PIER_HIGH, QUAY_LOW, QUAY_HIGH }
+enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY }
 const PROBLEM_TEXT := {
 	Problem.NOTHING: "Nic tu nie trzeba zmieniać",
 	Problem.NO_BANK: "Most musi sięgać od brzegu do brzegu",
 	Problem.TOO_WIDE: "Za szeroko na most",
 	Problem.COST: "Brakuje towarów",
+	Problem.TOO_DEEP: "Tu jest za głęboko",
+	Problem.NO_SHORE: "Musi się stykać z brzegiem albo z innym nabrzeżem",
+	Problem.DRY: "To buduje się nad wodą",
 }
 ## Time to cross a cell, against a meadow.
-const TIME: Dictionary[int, float] = {Kind.DIRT: 0.6, Kind.PLANKS: 0.5, Kind.BRIDGE: 0.5}
+const TIME: Dictionary[int, float] = {Kind.DIRT: 0.6, Kind.PLANKS: 0.5, Kind.BRIDGE: 0.5, Kind.PIER_LOW: 0.5,
+	Kind.PIER_HIGH: 0.5, Kind.QUAY_LOW: 0.5, Kind.QUAY_HIGH: 0.5}
+## Height of the harbour decks above the water (cm).
+const DECK: Dictionary[int, int] = {Kind.PIER_LOW: 75, Kind.PIER_HIGH: 200, Kind.QUAY_LOW: 75, Kind.QUAY_HIGH: 225}
+## The narrowest pier or quay (cells); piers are always this wide.
+const HARBOUR_WIDTH := 3
+## Fall of the ramps to the land and of the stairs between decks (cm per metre).
+const RAMP := 25
+const STAIRS := 50
 const WIDTH := 2
 const MAX_BRIDGE := 40
 ## A line this close to straight (cells) becomes straight.
@@ -39,6 +52,31 @@ func has(cell: int) -> bool:
 
 func is_bridge(cell: int) -> bool:
 	return kinds.get(cell, Kind.NONE) == Kind.BRIDGE
+
+
+## A pier or a quay.
+static func is_harbour(kind: int) -> bool:
+	return kind >= Kind.PIER_LOW
+
+
+static func is_quay(kind: int) -> bool:
+	return kind == Kind.QUAY_LOW or kind == Kind.QUAY_HIGH
+
+
+## Something to walk on that may stand over water: a bridge, a pier or a quay.
+func has_deck(cell: int) -> bool:
+	return decks.has(cell)
+
+
+## Level of the deck of a kind (cm above zero, like `decks`).
+func level_of(kind: int) -> int:
+	return roundi(_sim.region.water_level_m() * 100.0) + DECK[kind]
+
+
+## Stairs up to a higher deck: for feet only.
+func is_stairs(cell: int) -> bool:
+	var kind: int = kinds.get(cell, Kind.NONE)
+	return (kind == Kind.PIER_LOW or kind == Kind.QUAY_LOW) and decks[cell] > level_of(kind)
 
 
 ## Height people walk at: the ground, or the bridge over it (metres).
@@ -67,12 +105,15 @@ static func cost_of(planks: int, bridge: int) -> Dictionary[StringName, int]:
 
 ## What a road of this kind from one cell to another would be. NONE removes the road along the line.
 func plan(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
+	if is_harbour(kind):
+		return _plan_harbour(from, to, kind)
 	var map := _sim.region
 	var top := Vector2i.ONE * (map.size - WIDTH)
 	from = from.clamp(Vector2i.ZERO, top)
 	to = to.clamp(Vector2i.ZERO, top)
 	var d := (to - from).abs()
-	if mini(d.x, d.y) > 0 and (mini(d.x, d.y) <= STRAIGHTEN or (kind != Kind.NONE and _crosses_water(from, to))):
+	var on_harbour := is_harbour(kinds.get(map.index(from.x, from.y), Kind.NONE))
+	if mini(d.x, d.y) > 0 and not (kind == Kind.NONE and on_harbour) and (mini(d.x, d.y) <= STRAIGHTEN or (kind != Kind.NONE and _crosses_water(from, to))):
 		to = Vector2i(to.x, from.y) if d.x >= d.y else Vector2i(from.x, to.y)
 		d = (to - from).abs()
 	var p := RoadPlan.new()
@@ -132,7 +173,10 @@ func build(from: Vector2i, to: Vector2i, kind: int) -> bool:
 			along_x.erase(cell)
 		if p.decks.has(cell):
 			decks[cell] = p.decks[cell]
+		else:
+			decks.erase(cell)
 	var changed := PackedInt32Array(p.cells.keys())
+	changed.append_array(_settle_stairs())
 	if not trees.is_empty():
 		_sim.events.trees_removed.emit(trees)
 	_sim.paths.on_roads_changed(changed, trees)
@@ -141,13 +185,207 @@ func build(from: Vector2i, to: Vector2i, kind: int) -> bool:
 	return true
 
 
+## A pier (a straight line) or a quay (a rectangle between the two corners): a level deck over the water and
+## over lower ground, with a ramp down to the land.
+func _plan_harbour(from: Vector2i, to: Vector2i, kind: int) -> RoadPlan:
+	var map := _sim.region
+	var whole := Rect2i(0, 0, map.size, map.size)
+	from = from.clamp(Vector2i.ZERO, whole.end - Vector2i.ONE)
+	to = to.clamp(Vector2i.ZERO, whole.end - Vector2i.ONE)
+	var d := (to - from).abs()
+	var p := RoadPlan.new()
+	p.along_x = d.x >= d.y
+	if not is_quay(kind):
+		to = Vector2i(to.x, from.y) if p.along_x else Vector2i(from.x, to.y)
+		# a pier ends where its posts no longer reach the bed
+		var across := Vector2i(0, 1) if p.along_x else Vector2i(1, 0)
+		var line := _line(from, to)
+		for i: int in range(1, line.size()):
+			if _too_deep(line[i]) or _too_deep(line[i] - across) or _too_deep(line[i] + across):
+				to = line[i - 1]
+				p.shortened = true
+				break
+	p.from = from
+	p.to = to
+	var area := Rect2i(from.min(to), (to - from).abs() + Vector2i.ONE)
+	for axis: int in 2:
+		if area.size[axis] < HARBOUR_WIDTH and (is_quay(kind) or axis == (1 if p.along_x else 0)):
+			area.position[axis] -= (HARBOUR_WIDTH - area.size[axis]) >> 1
+			area.size[axis] = HARBOUR_WIDTH
+	area.position = area.position.clamp(Vector2i.ZERO, whole.end - area.size.min(whole.size))
+	area = area.intersection(whole)
+	p.area = area
+	p.length = area.size.x if p.along_x else area.size.y
+	var level := level_of(kind)
+	var deep := false
+	var wet := false
+	for z: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			var cell := map.index(x, z)
+			var old: int = kinds.get(cell, Kind.NONE)
+			if _sim.buildings.occupancy[cell] != 0 or cell == _sim.routine.campfire or old == Kind.BRIDGE:
+				p.blocked.append(cell)
+			elif _too_deep(Vector2i(x, z)):
+				p.blocked.append(cell)
+				deep = true
+			elif level > _ground_cm(cell) and (old != kind or decks[cell] < level):
+				p.cells[cell] = kind
+				p.decks[cell] = level
+				wet = wet or map.is_water(x, z)
+				p.depth = maxf(p.depth, map.water_level_m() - map.height_m(x, z))
+	_plan_ramps(p, kind)
+	var metres := 0.0
+	for cell: int in p.cells:
+		metres += (p.decks[cell] - _ground_cm(cell)) / 100.0
+	p.cost = harbour_cost(kind, p.cells.size(), metres)
+	if deep:
+		p.problem = Problem.TOO_DEEP
+	elif p.cells.is_empty():
+		p.problem = Problem.NOTHING
+	elif not wet:
+		p.problem = Problem.DRY
+	elif not _reachable(p):
+		p.problem = Problem.NO_SHORE
+	elif not _sim.setup.free_building and not _sim.stockpile.has_all(p.cost):
+		p.problem = Problem.COST
+	return p
+
+
+## Boards and posts, or stone; more of it the deeper the bed is.
+static func harbour_cost(kind: int, cells: int, metres: float) -> Dictionary[StringName, int]:
+	var out: Dictionary[StringName, int] = {}
+	if cells == 0:
+		return out
+	if is_quay(kind):
+		out[&"stone"] = ceili(metres / 12.0)
+	else:
+		out[&"planks"] = ceili(cells / 2.0)
+		out[&"wood"] = ceili(metres / 12.0)
+	return out
+
+
+## The deck goes down to the land where it meets it: a pier at its ends, a quay along the side with most land.
+func _plan_ramps(p: RoadPlan, kind: int) -> void:
+	var map := _sim.region
+	var sides: Array[Vector2i] = []
+	if is_quay(kind):
+		var most := 0
+		for side: Vector2i in PathGrid.NEIGHBOURS:
+			var land := 0
+			for at: Vector2i in _edge(p.area, side):
+				var next := at + side
+				if p.cells.has(map.index(at.x, at.y)) and map.in_bounds(next.x, next.y) and not map.is_water(next.x, next.y):
+					land += 1
+			if land > most:
+				most = land
+				sides = [side]
+	else:
+		var along := Vector2i(1, 0) if p.along_x else Vector2i(0, 1)
+		sides = [along, -along]
+	for side: Vector2i in sides:
+		for at: Vector2i in _edge(p.area, side):
+			if not p.cells.has(map.index(at.x, at.y)):
+				continue
+			var deck := level_of(kind)
+			while true:
+				at += side
+				deck -= RAMP
+				if not map.in_bounds(at.x, at.y) or map.is_water(at.x, at.y):
+					break
+				var cell := map.index(at.x, at.y)
+				if deck <= _ground_cm(cell) or _sim.buildings.occupancy[cell] != 0 or cell == _sim.routine.campfire \
+						or decks.has(cell):
+					break
+				p.cells[cell] = kind
+				p.decks[cell] = deck
+
+
+static func _edge(area: Rect2i, side: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if side.x != 0:
+		for z: int in range(area.position.y, area.end.y):
+			out.append(Vector2i(area.end.x - 1 if side.x > 0 else area.position.x, z))
+	else:
+		for x: int in range(area.position.x, area.end.x):
+			out.append(Vector2i(x, area.end.y - 1 if side.y > 0 else area.position.y))
+	return out
+
+
+## One can step onto it from the land, a bridge or another part of the harbour.
+func _reachable(p: RoadPlan) -> bool:
+	var map := _sim.region
+	for cell: int in p.cells:
+		for d: Vector2i in PathGrid.NEIGHBOURS:
+			var n := Vector2i(cell % map.size, _row(cell)) + d
+			if not map.in_bounds(n.x, n.y):
+				continue
+			var next := map.index(n.x, n.y)
+			if p.cells.has(next):
+				continue
+			if decks.has(next) or (not map.is_water(n.x, n.y) and absi(_ground_cm(next) - p.decks[cell]) <= 100):
+				return true
+	return false
+
+
+func _too_deep(at: Vector2i) -> bool:
+	var map := _sim.region
+	return map.in_bounds(at.x, at.y) and map.is_water(at.x, at.y) \
+		and map.water_level_m() - map.height_m(at.x, at.y) > _sim.balance.harbour_depth
+
+
+func _ground_cm(cell: int) -> int:
+	return roundi(_sim.region.heights[cell] * RegionMap.HEIGHT_STEP * 100.0)
+
+
+## Rows of stairs on low decks along high ones. Returns the cells that changed.
+func _settle_stairs() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var map := _sim.region
+	for cell: int in kinds:
+		var kind := kinds[cell]
+		if (kind != Kind.PIER_LOW and kind != Kind.QUAY_LOW) or decks[cell] < level_of(kind):
+			continue
+		var deck := level_of(kind)
+		var p := Vector2i(cell % map.size, _row(cell))
+		for d: Vector2i in PathGrid.NEIGHBOURS:
+			for far: int in range(1, 4):
+				var n := p + d * far
+				if not map.in_bounds(n.x, n.y):
+					break
+				var next := map.index(n.x, n.y)
+				var other: int = kinds.get(next, Kind.NONE)
+				if other == Kind.PIER_HIGH or other == Kind.QUAY_HIGH:
+					if decks[next] == level_of(other):
+						deck = maxi(deck, decks[next] - STAIRS * far)
+					break
+				if other != Kind.PIER_LOW and other != Kind.QUAY_LOW:
+					break
+		if deck != decks[cell]:
+			decks[cell] = deck
+			out.append(cell)
+	return out
+
+
 func _plan_removal(p: RoadPlan, line: Array[Vector2i]) -> void:
+	# started on a pier or a quay: everything of the harbour in the rectangle goes
+	var harbour: Dictionary[int, Vector2] = {}
+	var map := _sim.region
+	if is_harbour(kinds.get(map.index(p.from.x, p.from.y), Kind.NONE)):
+		var area := Rect2i(p.from.min(p.to), (p.to - p.from).abs() + Vector2i.ONE * WIDTH).intersection(Rect2i(0, 0, map.size, map.size))
+		line = []
+		for z: int in range(area.position.y, area.end.y):
+			for x: int in range(area.position.x, area.end.x):
+				var cell := map.index(x, z)
+				var kind: int = kinds.get(cell, Kind.NONE)
+				if is_harbour(kind):
+					p.cells[cell] = Kind.NONE
+					harbour[kind] = harbour.get(kind, Vector2.ZERO) + Vector2(1.0, (decks[cell] - _ground_cm(cell)) / 100.0)
 	var planks := 0
 	var bridge := 0
 	var queue: Array[int] = []
 	for at: Vector2i in line:
 		for cell: int in _brush(at):
-			if kinds.has(cell) and not p.cells.has(cell):
+			if kinds.has(cell) and not is_harbour(kinds[cell]) and not p.cells.has(cell):
 				p.cells[cell] = Kind.NONE
 				queue.append(cell)
 	while not queue.is_empty():
@@ -165,6 +403,10 @@ func _plan_removal(p: RoadPlan, line: Array[Vector2i]) -> void:
 					p.cells[next] = Kind.NONE
 					queue.append(next)
 	var full := cost_of(planks, bridge)
+	for kind: int in harbour:
+		var part := harbour_cost(kind, int(harbour[kind].x), harbour[kind].y)
+		for good: StringName in part:
+			full[good] = full.get(good, 0) + part[good]
 	for good: StringName in full:
 		@warning_ignore("integer_division")
 		p.cost[good] = full[good] / 2
@@ -197,7 +439,7 @@ func _plan_bridges(p: RoadPlan, line: Array[Vector2i]) -> void:
 			var t := (k - first + 1) / span
 			var deck := lerpf(bank_a, bank_b, t) + rise * 4.0 * t * (1.0 - t)
 			for cell: int in _brush(line[k]):
-				if is_bridge(cell) or _sim.buildings.occupancy[cell] != 0:
+				if has_deck(cell) or _sim.buildings.occupancy[cell] != 0:
 					continue
 				p.cells[cell] = Kind.BRIDGE
 				p.decks[cell] = roundi(maxf(deck, map.height_m(cell % map.size, _row(cell)) + 0.05) * 100.0)
@@ -212,7 +454,7 @@ func _bank(line: Array[Vector2i], i: int) -> float:
 ## Some of the road's width there is over water without a bridge.
 func _wet(at: Vector2i) -> bool:
 	for cell: int in _brush(at):
-		if _sim.region.terrain[cell] == RegionMap.WATER and not is_bridge(cell):
+		if _sim.region.terrain[cell] == RegionMap.WATER and not has_deck(cell):
 			return true
 	return false
 
@@ -265,5 +507,5 @@ func from_dict(list: Array) -> void:
 		kinds[cell] = int(list[i + 1])
 		if int(list[i + 2]):
 			along_x[cell] = true
-		if kinds[cell] == Kind.BRIDGE:
+		if kinds[cell] >= Kind.BRIDGE:
 			decks[cell] = int(list[i + 3])

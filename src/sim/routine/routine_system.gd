@@ -332,7 +332,7 @@ func _clearing(p: Vector2i) -> bool:
 	var trees := 0
 	for z: int in range(p.y - 6, p.y + 7):
 		for x: int in range(p.x - 6, p.x + 7):
-			if not _sim.paths.can_stand(x, z):
+			if not _sim.paths.can_stand(x, z) or _sim.roads.has_deck(_sim.region.index(x, z)):
 				return false
 			if _sim.region.has_tree(_sim.region.index(x, z)):
 				trees += 1

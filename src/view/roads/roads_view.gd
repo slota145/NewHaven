@@ -14,6 +14,8 @@ const BOARD_TOP := 0.06
 
 var _sim: Simulation
 var _region: RegionView
+## Piers and quays.
+var harbour := HarbourView.new()
 ## Chunk -> its meshes (planks and bridges; ramps of dirt roads).
 var _nodes: Dictionary[Vector2i, Array] = {}
 ## Cells with a ramp -> height of the corners (-x -z, +x -z, -x +z, +x +z), in metres.
@@ -23,6 +25,8 @@ var _ramps: Dictionary[int, Vector4] = {}
 func setup(sim: Simulation, region: RegionView) -> void:
 	_sim = sim
 	_region = region
+	add_child(harbour)
+	harbour.setup(sim, region)
 	sim.events.roads_changed.connect(rebuild)
 	rebuild(PackedInt32Array(sim.roads.kinds.keys()))
 
@@ -38,6 +42,7 @@ func rebuild(cells: PackedInt32Array) -> void:
 			chunks[(p + d).clamp(Vector2i.ZERO, Vector2i.ONE * (size - 1)) / CHUNK] = true
 	for chunk: Vector2i in chunks:
 		_build_chunk(chunk)
+		harbour.build_chunk(chunk)
 
 
 func _build_chunk(chunk: Vector2i) -> void:
@@ -89,6 +94,8 @@ func surface(at: Vector2) -> float:
 		return -INF
 	var cell := map.index(x, z)
 	var kind: int = _sim.roads.kinds.get(cell, RoadSystem.Kind.NONE)
+	if RoadSystem.is_harbour(kind):
+		return harbour.surface(at)
 	if kind != RoadSystem.Kind.DIRT and kind != RoadSystem.Kind.PLANKS:
 		return -INF
 	var up := BOARD_TOP if kind == RoadSystem.Kind.PLANKS else 0.0
@@ -105,6 +112,8 @@ func _corner(x: int, z: int, dx: int, dz: int) -> float:
 			if not map.in_bounds(cx, cz) or not _sim.roads.has(map.index(cx, cz)):
 				continue
 			var h := _sim.roads.height_m(cx, cz)
+			if h - own > 0.4 and RoadSystem.is_harbour(_sim.roads.kinds[map.index(cx, cz)]):
+				continue  # the wall of a quay
 			top = maxf(top, (own + h) * 0.5 if _is_bridge(cx, cz) else h)
 	return top
 

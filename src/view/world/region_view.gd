@@ -188,14 +188,17 @@ func _add_trees(parent: Node3D, map: RegionMap, cells: PackedInt32Array, mesh: A
 	parent.set_meta("triangles", int(parent.get_meta("triangles", 0)) + tris)
 
 
-## Tells the water shader how deep every cell is and how far from the shore.
-func show_sea() -> void:
+## Tells the water shader how deep every cell is and how far from the shore or a quay (RoadSystem.kinds).
+func show_sea(roads: Dictionary[int, int] = {}) -> void:
 	var size := _map.size
 	const FAR := 1000.0
 	var way := PackedFloat32Array()
 	way.resize(size * size)
 	for i: int in size * size:
 		way[i] = FAR if _map.terrain[i] == RegionMap.WATER else 0.0
+	for cell: int in roads:
+		if RoadSystem.is_quay(roads[cell]):
+			way[cell] = 0.0
 	# two sweeps over the map: the way through the neighbours already known
 	for z: int in size:
 		for x: int in size:

@@ -1,6 +1,6 @@
 class_name RoadTool
 extends Node3D
-## Drawing roads and bridges with a finger or the mouse: drag from the start to the end, then tap the line
+## Drawing roads, bridges, piers and quays with a finger or the mouse: drag from the start to the end, then tap the line
 ## (or press "Zbuduj"). An end of the drawn line can be dragged further; a line starting or ending by a road
 ## joins it. Two fingers move the camera meanwhile. The tool only submits commands.
 
@@ -200,7 +200,7 @@ func _line_mesh() -> ArrayMesh:
 		var color := Color(0.35, 0.95, 0.45, 0.5)
 		if bad or kind == RoadSystem.Kind.NONE:
 			color = Color(1.0, 0.3, 0.25, 0.5)
-		elif plan.decks.has(cell):
+		elif plan.decks.has(cell) and plan.cells[cell] == RoadSystem.Kind.BRIDGE:
 			color = Color(0.95, 0.72, 0.35, 0.75)
 		@warning_ignore("integer_division")
 		var z := cell / size
@@ -221,5 +221,5 @@ static func _square(m: MeshBuilder, x: int, z: int, y: float, color: Color) -> v
 func _cell_at(screen_pos: Vector2) -> Vector2i:
 	if camera == null:
 		return NONE
-	var p := TerrainPicker.pick(camera, screen_pos, runner.simulation.region)
+	var p := TerrainPicker.pick(camera, screen_pos, runner.simulation.region, runner.simulation.roads)
 	return NONE if p == Vector3.INF else Vector2i(floori(p.x), floori(p.z))

@@ -72,7 +72,8 @@ func _ready() -> void:
 	world.add_child(roads_view)
 	roads_view.setup(sim, region_view)
 	citizens_view.roads = roads_view
-	sim.events.roads_changed.connect(func(_cells: PackedInt32Array) -> void: _wear_timer = 0.0)
+	sim.events.roads_changed.connect(_on_roads_changed)
+	region_view.show_sea(sim.roads.kinds)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
 	sim.events.trees_removed.connect(region_view.rebuild_trees)
 	sim.events.trees_grown.connect(region_view.rebuild_trees)
@@ -159,6 +160,15 @@ func _ready() -> void:
 	ui.add_child(_debug)
 	if testing:
 		_start_benchmark()
+
+
+func _on_roads_changed(cells: PackedInt32Array) -> void:
+	_wear_timer = 0.0
+	# foam runs up to the walls of quays
+	for cell: int in cells:
+		if runner.simulation.region.terrain[cell] == RegionMap.WATER:
+			region_view.show_sea(runner.simulation.roads.kinds)
+			return
 
 
 ## The performance test runs the game by itself; the player can only stop it.

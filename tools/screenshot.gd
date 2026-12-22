@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -52,6 +52,10 @@ func _run() -> void:
 		await _inside(game, out)
 	if part == "" or part == "farm":
 		await _farm(game, out)
+	if part == "harbour":
+		await _harbour(game, out)
+		quit()
+		return
 	if part == "sea":
 		await _sea(game, out)
 		quit()
@@ -531,6 +535,66 @@ func _crossing(sim: Simulation, near: Vector2i) -> Array[Vector2i]:
 						best = [Vector2i(x, z), Vector2i(x, z) + step * 20]
 						best_d = d
 	return best
+
+
+## Quays of both heights with stairs, piers of both heights, a road onto the quay.
+func _harbour(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	var roads := sim.roads
+	var K := RoadSystem.Kind
+	print("high ", roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 10), K.QUAY_HIGH),
+		" low ", roads.build(at + Vector2i(-4, 11), at + Vector2i(5, 16), K.QUAY_LOW),
+		" pier high ", roads.build(at + Vector2i(-9, 10), at + Vector2i(-9, 34), K.PIER_HIGH),
+		" pier low ", roads.build(at + Vector2i(16, -1), at + Vector2i(16, 13), K.PIER_LOW),
+		" arm ", roads.build(at + Vector2i(15, 12), at + Vector2i(24, 12), K.PIER_LOW),
+		" T ", roads.build(at + Vector2i(-18, 22), at + Vector2i(0, 22), K.PIER_HIGH))
+	var foot := at
+	while roads.has_deck(sim.region.index(foot.x, foot.y - 1)):
+		foot.y -= 1
+	roads.build(foot + Vector2i(0, -1), foot + Vector2i(0, -14), K.DIRT)
+	for i: int in 60:
+		sim.step()
+	var c := Vector2(at)
+	var shots := {
+		"port_all": [c + Vector2(-2, 14), 35.0, 66.0],
+		"port_low": [c + Vector2(2, 12), -25.0, 24.0],
+		"port_piers": [c + Vector2(17, 8), 35.0, 24.0],
+		"port_wall": [c + Vector2(-8, 12), -50.0, 26.0],
+		"port_ramp": [c + Vector2(0, -3), 150.0, 26.0],
+		"port_deep": [c + Vector2(-9, 18), -35.0, 30.0],
+	}
+	for name: String in shots:
+		var s: Array = shots[name]
+		var p: Vector2 = s[0]
+		game.rig.target = Vector3(p.x, 2.0, p.y)
+		game.rig.yaw = deg_to_rad(s[1])
+		game.rig.distance = s[2]
+		game.rig.snap()
+		await _frames(12)
+		_save(out, name)
+	game.rig.target = Vector3(at.x, 2.0, at.y + 11)
+	game.rig.yaw = deg_to_rad(30.0)
+	game.rig.distance = 40.0
+	game.rig.snap()
+	for when: Array in [["port_night", 1320], ["port_winter", 1440 * 20 + 660]]:
+		sim.tick = when[1]
+		await _frames(12)
+		_save(out, when[0])
+	sim.tick = 660
+	game.road_tool.start(K.QUAY_LOW)
+	game.road_tool.draw_line(at + Vector2i(-26, 0), at + Vector2i(-14, 9))
+	game.rig.target = Vector3(at.x - 16, 2.0, at.y + 4)
+	game.rig.yaw = deg_to_rad(20.0)
+	game.rig.distance = 45.0
+	game.rig.snap()
+	await _frames(12)
+	_save(out, "port_draw")
 
 
 ## The bay, the open sea, the edge of the region and a quarry on the crag.

@@ -63,9 +63,11 @@ void fragment() {
 
 	// foam: a ragged edge at the shore and lines of surf running up to it
 	float ragged = 0.35 * sin(TIME * 0.9 + voxel.x * 0.7 + voxel.y * 0.5) + 0.7 * (h - 0.5);
-	float foam = 1.0 - step(0.75 + ragged * 0.6, shore);
+	float deep = smoothstep(1.5, 3.0, depth);
+	// by a wall in deep water only a thin line along it (the wall is half a metre from the middle of its cell)
+	float foam = mix(1.0 - step(0.75 + ragged * 0.6, shore), step(0.42, shore) * (1.0 - step(0.62 + ragged * 0.25, shore)), step(0.5, deep));
 	float surf = fract((shore + TIME * 0.35 + 0.3 * sin(voxel.x * 0.4 + voxel.y * 0.3)) / 3.2);
-	foam = max(foam, step(surf, 0.1) * step(0.35, h) * (1.0 - smoothstep(3.0, 6.0, shore)) * step(0.3, sea.r * 10.0) * 0.8);
+	foam = max(foam, step(surf, 0.1) * step(0.35, h) * (1.0 - smoothstep(3.0, 6.0, shore)) * step(0.3, depth) * (1.0 - deep) * 0.8);
 	foam = max(foam, crest * 0.6);
 	col = mix(col, vec3(0.90, 0.96, 0.95), foam * 0.8);
 

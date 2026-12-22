@@ -10,7 +10,11 @@ const GROUPS: Array[StringName] = [&"housing", &"production", &"food", &"storage
 const ROADS: Array[Array] = [
 	[RoadSystem.Kind.DIRT, "Droga", "za darmo", "Droga gruntowa: ludzie idą szybciej, mogą nią jechać wozy. Nad wodą powstaje most (na metr: 2 deski i 1 drewno)."],
 	[RoadSystem.Kind.PLANKS, "Droga z desek", "1 deska na metr", "Jeszcze szybsza. Nad wodą powstaje most."],
-	[RoadSystem.Kind.NONE, "Usuń drogę", "zwraca połowę", "Usuwa drogi wzdłuż linii, a mosty w całości."]]
+	[RoadSystem.Kind.NONE, "Usuń drogę", "zwraca połowę", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt."],
+	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "drewno i deski", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna."],
+	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "drewno i deski", "Dla średnich statków: 2 m nad wodą, na grubych palach."],
+	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "kamień", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody."],
+	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "kamień", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Zjazd na ląd powstaje sam."]]
 
 var _tool: BuildTool
 var _roads: RoadTool
@@ -43,6 +47,8 @@ func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, goods: Dictionary[
 		b.tooltip_text = road[3]
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.pressed.connect(func() -> void: _roads.start(road[0]))
+		if road[0] == RoadSystem.Kind.PIER_LOW:
+			_menu.add_child(VSeparator.new())
 		_menu.add_child(b)
 	_menu.add_child(VSeparator.new())
 	var group: StringName = &""
@@ -139,15 +145,25 @@ func _refresh_road() -> void:
 	var p := _roads.plan
 	_place.disabled = p == null or p.problem != RoadSystem.Problem.NONE
 	if p == null:
-		_info.text = "%s — przeciągnij po ziemi od początku do końca (dwa palce przesuwają widok)" % title
+		var how := "przeciągnij po ziemi od początku do końca"
+		if RoadSystem.is_quay(_roads.kind):
+			how = "przeciągnij prostokąt od brzegu w głąb wody"
+		elif RoadSystem.is_harbour(_roads.kind):
+			how = "przeciągnij od brzegu w głąb wody"
+		_info.text = "%s — %s (dwa palce przesuwają widok)" % [title, how]
 		return
 	var parts: PackedStringArray = ["%s — %d m" % [title, p.length]]
+	if RoadSystem.is_harbour(_roads.kind):
+		parts[0] = "%s — %d × %d m" % [title, maxi(p.area.size.x, p.area.size.y), mini(p.area.size.x, p.area.size.y)]
+		parts.append("woda do %.1f m" % p.depth + (" (dalej za głęboko)" if p.shortened else ""))
 	if p.bridge_length and not removing:
 		parts.append("w tym most %d m" % p.bridge_length)
 	if not p.cost.is_empty() and (removing or not _sim.setup.free_building):
 		parts.append(("zwrot: " if removing else "koszt: ") + UiStyle.cost_text(p.cost, _goods))
 	if p.problem != RoadSystem.Problem.NONE:
 		var text: String = RoadSystem.PROBLEM_TEXT[p.problem]
+		if p.problem == RoadSystem.Problem.TOO_DEEP:
+			text += " (najwyżej %d m)" % roundi(_sim.balance.harbour_depth)
 		if p.problem == RoadSystem.Problem.COST:
 			text += ": " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
 		parts.append(text)

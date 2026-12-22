@@ -12,6 +12,7 @@
 | `port_day_v01.jpg`, `port_night_v01.jpg` | duże miasto portowe, dzień i noc — wzór oświetlenia nocnego |
 | `ship_arrival_v01.jpg` | statek wpływający do portu, woda, nastrój zachodu słońca |
 | `ship_sheet_v01.jpg` | arkusz referencyjny trójmasztowca (rzuty, żagle rozwinięte/zwinięte, części osobno) |
+| `../ships/brig_sheet_v01.jpg` | **pierwszy statek — główny arkusz**: rzuty z żaglami i bez, kadłub, maszty, żagle, flagi; 20 × 6 m, zanurzenie 2,5 m, maszt 18 m |
 | `../ships/brig_details_v01.jpg` | **pierwszy statek**: pokład, rufa nocą, dziób ze słońcem, trap, ładunek, załoga |
 | `../ships/brig_arrival_v01.jpg` | bryg przy nabrzeżu — wzór całej sceny: niska platforma, szerokie schody, wysokie nabrzeże |
 | `../port/quays_v01.jpg` | pomosty i nabrzeża z przekrojami do dna, rampa, schody, pachołki, latarnia, dźwig |

@@ -330,7 +330,7 @@ Stan wyjściowy: morze to ok. 1/5 regionu, a dno jest najwyżej 2 m pod wodą (w
 Kolejność (każdy krok osobno do pogrania):
 1. ✅ **Morze i kamień (2026-12-22, zob. notatki z realizacji):** głębia do 8–10 m, naturalna zatoka, więcej morza za krawędzią mapy, kolor wody od głębokości,
    kamieniołom. Ląd bez zmian; zapisy mają działać dalej (region powstaje z ziarna, więc sprawdzić stare zapisy).
-2. **Pomosty i nabrzeża:** cztery rodzaje.
+2. ✅ **Pomosty i nabrzeża (2026-12-22, zob. notatki z realizacji):** cztery rodzaje.
 3. **Pierwszy statek:** przypłynięcie, cumowanie, osadnicy, wymiana.
 4. **Życie portu:** latarnie, mewy, rekwizyty, mieszkańcy na nabrzeżu.
 
@@ -628,6 +628,13 @@ Notatki z realizacji:
   Woda: `RegionView.show_sea()` podaje shaderowi głębokość i odległość od brzegu; to, co pod wodą (dno, pale, mury),
   przyciemnia i porasta glonami `terrain.gdshader`. Kamera sięga 40 m w głąb morza.
   **Kamieniołom** (`rock_cells`, `pit`): co najmniej 24 komórki skały pod budynkiem, 3 kamieniarzy, złoże bez końca.
+- **Pomosty i nabrzeża (2026-12-22):** to kolejne rodzaje dróg w `RoadSystem` (`PIER_LOW/HIGH` 0,75 / 2 m, `QUAY_LOW/HIGH`
+  0,75 / 2,25 m nad wodą), więc chodzenie, wozy i zapis działają bez zmian; wysokość pokładu trzyma `decks` jak przy mostach
+  (`has_deck()` = da się stać nad wodą). Pomost to linia o szerokości 3 m (sam kończy się na granicy głębokości), nabrzeże to
+  prostokąt. Zjazd na ląd (25 cm/m) i schody między niskim a wysokim pokładem (50 cm/m, tylko dla pieszych) powstają same.
+  Koszt rośnie z głębokością. Granica: `BalanceConfig.harbour_depth` = 8 m, później podniosą ją ulepszenia stolicy.
+  Rysuje je `HarbourView` (pale i mury do dna, łuki, pachołki tam, gdzie są 3 m wody). Dno zatoki opada szybko do 4,5 m,
+  a dalej łagodnie (`RegionShape.SHELF`), żeby dało się budować daleko od brzegu.
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

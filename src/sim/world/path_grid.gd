@@ -104,7 +104,14 @@ func on_roads_changed(cells: PackedInt32Array, trees: PackedInt32Array) -> void:
 	for cell: int in trees:
 		new_trees.erase(cell)
 	update_cells(trees)
-	update_cells(cells)
+	var around: Dictionary[int, bool] = {}
+	for cell: int in cells:
+		around[cell] = true
+		var p := _pos(cell)
+		for d: Vector2i in NEIGHBOURS:
+			if _map.in_bounds(p.x + d.x, p.y + d.y):
+				around[_map.index(p.x + d.x, p.y + d.y)] = true
+	update_cells(PackedInt32Array(around.keys()))
 	_cart_grid = null
 	wear_version += 1
 
@@ -114,12 +121,12 @@ func is_blocked(cell: int) -> bool:
 
 
 func is_water(cell: int) -> bool:
-	return _map.terrain[cell] == RegionMap.WATER and not _sim.roads.is_bridge(cell)
+	return _map.terrain[cell] == RegionMap.WATER and not _sim.roads.has_deck(cell)
 
 
 ## Free dry ground a person can stand on.
 func can_stand(x: int, z: int) -> bool:
-	return _map.in_bounds(x, z) and not is_blocked(_map.index(x, z)) and not _map.is_water(x, z)
+	return _map.in_bounds(x, z) and not is_blocked(_map.index(x, z)) and not is_water(_map.index(x, z))
 
 
 ## The nearest cell one can stand on, the given one first (-1 = none around).
@@ -177,6 +184,8 @@ func _find_cart_way(from: int, to: int) -> PackedInt32Array:
 		_cart_grid.update()
 		_cart_grid.fill_solid_region(_grid.region, true)
 		for cell: int in _sim.roads.kinds:
+			if _sim.roads.is_stairs(cell):
+				continue
 			_cart_grid.set_point_solid(_pos(cell), false)
 			_cart_grid.set_point_weight_scale(_pos(cell), cell_time(cell) / FASTEST)
 	var out := PackedInt32Array([from])
@@ -308,12 +317,13 @@ func _update_cell(x: int, z: int) -> void:
 	var cost := cell_time(cell)
 	if is_water(cell):
 		cost += WATER_COST
-	elif not _sim.roads.is_bridge(cell):
+	elif not _sim.roads.has_deck(cell):
 		var h := _map.heights[cell]
 		var steepest := 0
 		for d: Vector2i in NEIGHBOURS:
 			if _map.in_bounds(x + d.x, z + d.y) and not _map.is_water(x + d.x, z + d.y):
-				steepest = maxi(steepest, absi(_map.height(x + d.x, z + d.y) - h))
+				# the foot of a quay is a wall as well
+				steepest = maxi(steepest, absi(roundi(_sim.roads.height_m(x + d.x, z + d.y) / RegionMap.HEIGHT_STEP) - h))
 		var road := _sim.roads.has(cell)
 		cost += (0.0 if road else maxi(steepest - 1, 0) * 0.6) + (8.0 if steepest > 4 else 0.0)
 		if not road and _map.has_tree(cell) != new_trees.has(cell):
