@@ -4,14 +4,21 @@ extends Node3D
 ## are rebuilt as their progress grows (in 10 % steps, so only a few meshes change per second).
 ## A "!" floats above a building whose production is stuck (no input, no trees, ...).
 
+## Stages of a growing crop, each its own mesh.
+const CROP_STEPS := 20
+
 var material: Material
 var _sim: Simulation
 var _nodes: Dictionary[int, MeshInstance3D] = {}
 var _shown_step: Dictionary[int, int] = {}
 var _marks: Dictionary[int, Label3D] = {}
 var _mark_timer := 0.0
+## Turning sails of the windmills.
+var _sails: Dictionary[int, MeshInstance3D] = {}
 ## The camera (to know which walls are in the way).
 var rig: CameraRig
+## Optional: nothing turns while the game is paused.
+var clock: SimClock
 ## Buildings one can look into now: the chosen one and those just closing.
 var _opened: Dictionary[int, OpenedBuilding] = {}
 
@@ -33,6 +40,11 @@ func _process(delta: float) -> void:
 	if _mark_timer <= 0.0:
 		_mark_timer = 0.25
 		_update_marks()
+	for id: int in _sails:
+		var mill: Building = _sim.buildings.buildings.get(id)
+		_sails[id].visible = not _opened.has(id)
+		if mill and mill.status == ProductionSystem.Status.WORKING and _clock_runs():
+			_sails[id].rotate_object_local(Vector3.BACK, delta * 1.1)
 	for id: int in _opened:
 		if _opened[id].light:
 			var hours := _sim.calendar.minute_of_day(_sim.tick) / 60.0
@@ -40,7 +52,12 @@ func _process(delta: float) -> void:
 			_opened[id].light.light_energy = (0.3 + 1.7 * dark) * _opened[id].amount
 	for id: int in _nodes:
 		var b: Building = _sim.buildings.buildings.get(id)
-		if b and not b.done and floori(b.progress(_sim.tick) * 10.0) != _shown_step.get(id, -1):
+		if b == null:
+			continue
+		var def: BuildingDef = _sim.building_defs.get(b.def_id)
+		if b.done and def.field and _crop_step(b, def) != _shown_step.get(id, -1):
+			_refresh(id)
+		elif not b.done and floori(b.progress(_sim.tick) * 10.0) != _shown_step.get(id, -1):
 			_refresh(id)
 
 
@@ -50,7 +67,7 @@ func open(id: int) -> void:
 		_opened[other].closing = other != id
 	var b: Building = _sim.buildings.buildings.get(id)
 	var def: BuildingDef = _sim.building_defs.get(b.def_id) if b else null
-	if def == null or not b.done or _opened.has(id):
+	if def == null or not b.done or def.field or _opened.has(id):
 		return
 	var o := OpenedBuilding.new()
 	add_child(o)
@@ -86,10 +103,29 @@ func _refresh(id: int) -> void:
 		_nodes[id] = node
 	var progress := b.progress(_sim.tick)
 	_shown_step[id] = floori(progress * 10.0)
-	node.mesh = BuildingModels.build(def, b, floorf(progress * 10.0) / 10.0)
+	if def.field and b.done:
+		_shown_step[id] = _crop_step(b, def)
+		node.mesh = BuildingModels.build(def, b, 1.0, -1.0, float(_shown_step[id]) / CROP_STEPS)
+	else:
+		node.mesh = BuildingModels.build(def, b, floorf(progress * 10.0) / 10.0)
 	var centre := Vector2(b.origin) + Vector2(b.size) * 0.5
 	node.transform = Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5),
 		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
+	if def.sails and b.done and not _sails.has(id):
+		_add_sails(id, def)
+
+
+func _crop_step(b: Building, def: BuildingDef) -> int:
+	return floori(ProductionSystem.progress(b, def) * CROP_STEPS)
+
+
+func _add_sails(id: int, def: BuildingDef) -> void:
+	var pivot := MeshInstance3D.new()
+	pivot.mesh = BuildingModels.sails()
+	pivot.material_override = material
+	add_child(pivot)
+	pivot.transform = _nodes[id].transform * Transform3D(Basis.IDENTITY, BuildingModels.sails_place(def))
+	_sails[id] = pivot
 
 
 func _update_marks() -> void:
@@ -119,8 +155,15 @@ func _update_marks() -> void:
 			_marks.erase(id)
 
 
+func _clock_runs() -> bool:
+	return clock == null or not clock.paused
+
+
 func _remove(id: int) -> void:
 	_shut(id)
+	if _sails.has(id):
+		_sails[id].queue_free()
+		_sails.erase(id)
 	var mark: Label3D = _marks.get(id)
 	if mark:
 		mark.queue_free()

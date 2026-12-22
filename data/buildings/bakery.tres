@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_c4p6t"]
+
+[resource]
+script = ExtResource("1_c4p6t")
+id = &"bakery"
+display_name = "Piekarnia"
+description = "Piecze chleb z mąki. Dorosły zjada bochenek dziennie, dziecko pół."
+category = &"food"
+footprint = Vector2i(6, 8)
+build_cost = Dictionary[StringName, int]({
+&"planks": 12,
+&"wood": 10
+})
+build_time = 420
+workers = 2
+job_male = "piekarz"
+job_female = "piekarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"flour": 3
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"bread": 3
+})
+recipe_time = 75
+wall_color = Color(0.94, 0.86, 0.68, 1)
+roof_color = Color(0.69, 0.33, 0.2, 1)
+wall_height = 3.2
+chimney = true
+yard = 2.6
+work_spots = Array[Vector3]([Vector3(1.5, 2.1, 0), Vector3(-1, -0.7, 180)])
+work_poses = Array[String](["bench", "bench"])

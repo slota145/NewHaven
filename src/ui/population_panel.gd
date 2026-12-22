@@ -75,10 +75,11 @@ func _refresh() -> void:
 	_title.text = _sim.setup.settlement_name
 	_summary.text = ("Mieszkańcy: %d  (dorośli %d, dzieci %d, starsi %d)\nPracują: %d · wolne ręce: %d · nieobsadzone miejsca pracy: %d\n"
 		+ "Rodziny: %d, w obozie: %d\n"
+		+ "Jedzenie: %s\n"
 		+ "Mieszkania wolne: %d z %d · miejsca zajęte: %d z %d") % [
 		pop.count(), pop.count(Citizen.Stage.ADULT), pop.count(Citizen.Stage.CHILD), pop.count(Citizen.Stage.ELDER),
 		_sim.workforce.hands() - _sim.workforce.unemployed(), _sim.workforce.unemployed(), _sim.workforce.vacancies(),
-		pop.households.size(), pop.homeless().size(), pop.free_dwellings().size(), pop.dwellings.size(),
+		pop.households.size(), pop.homeless().size(), _food_text(), pop.free_dwellings().size(), pop.dwellings.size(),
 		places.x, places.y]
 	for child: Node in _families.get_children():
 		child.queue_free()
@@ -92,6 +93,14 @@ func _refresh() -> void:
 	for entry: Dictionary in _sim.chronicle.latest(30):
 		lines.append(ChronicleText.dated(entry, _sim.calendar))
 	_chronicle.text = "\n".join(lines)
+
+
+## "zjadają 8 dziennie, zapas na 5 dni" and how many families are hungry.
+func _food_text() -> String:
+	var text := "zjadają %s dziennie, zapas na %d dni" % [String.num(_sim.food.daily_need(), 1).trim_suffix(".0").replace(".", ","),
+		floori(minf(_sim.food.days_left(), 9999.0))]
+	var hungry := _sim.food.hungry_families()
+	return text + (" · głodne rodziny: %d" % hungry if hungry else "")
 
 
 ## "Rodzina Kowal (dom) — Jan, Marta; dzieci: Zosia (3 dni), Piotr (dorosły)".

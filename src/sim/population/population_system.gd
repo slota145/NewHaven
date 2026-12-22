@@ -6,7 +6,8 @@ extends RefCounted
 ## - Every evening free adults (a woman and a man from different families) may form a couple, but only when
 ##   a free dwelling waits for them: no free dwellings = no new families. The couple moves out of their
 ##   parents' homes.
-## - Every evening a family with room in its dwelling may get a child (at most max_children, with a gap).
+## - Every evening a family with room in its dwelling may get a child (at most max_children, with a gap), unless
+##   it is hungry (FoodSystem).
 ##   The sex of a newborn leans slightly towards the rarer one, so couples keep forming.
 ## All randomness comes from the simulation's seeded generator: the same game plays out the same.
 
@@ -204,7 +205,8 @@ func _births() -> void:
 	var min_gap := b.birth_gap_days * GameCalendar.MINUTES_PER_DAY
 	for id: int in households.keys():
 		var h: Household = households[id]
-		if h.dwelling_id == 0 or not h.man_id or not h.woman_id or h.born >= b.max_children:
+		if h.dwelling_id == 0 or not h.man_id or not h.woman_id or h.born >= b.max_children \
+				or h.hungry_days > 0:
 			continue
 		var w: Dwelling = dwellings[h.dwelling_id]
 		if h.size() >= w.capacity or _sim.tick - h.last_birth_tick < min_gap:

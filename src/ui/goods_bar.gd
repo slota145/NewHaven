@@ -5,16 +5,21 @@ extends PanelContainer
 
 signal population_pressed
 
+## Warn when the food lasts for fewer days.
+const LOW_FOOD_DAYS := 3.0
+
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _row: HBoxContainer
 var _people: Button
+var _food: Label
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
 	sim.stockpile.changed.connect(_refresh)
+	sim.stockpile.changed.connect(_refresh_people)
 	for s: Signal in [sim.events.citizen_born, sim.events.household_moved, sim.events.citizen_grew_up]:
 		s.connect(func(_id: int) -> void: _refresh_people())
 	sim.events.workforce_changed.connect(_refresh_people)
@@ -32,6 +37,9 @@ func _ready() -> void:
 	_people.tooltip_text = "Ludność i kronika (P)"
 	_people.pressed.connect(population_pressed.emit)
 	line.add_child(_people)
+	_food = UiStyle.label("", 18)
+	_food.add_theme_color_override("font_color", UiStyle.BAD)
+	line.add_child(_food)
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 18)
 	line.add_child(_row)
@@ -41,6 +49,10 @@ func _refresh_people() -> void:
 	var pop := _sim.population
 	var camp := pop.homeless().size()
 	_people.text = "Ludność %d · wolne ręce %d" % [pop.count(), _sim.workforce.unemployed()] + (" · w obozie: %d rodz." % camp if camp else "")
+	# food that runs out soon shows up here before anyone is hungry
+	var days := _sim.food.days_left()
+	_food.visible = days < LOW_FOOD_DAYS
+	_food.text = "Jedzenia na %d dni!" % floori(days) if days >= 1.0 else "Brakuje jedzenia!"
 
 
 func _refresh() -> void:

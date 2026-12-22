@@ -24,6 +24,18 @@ func _initialize() -> void:
 		"jobs": ["tracz", "traczka"]}, [],
 		{"yard": 4.0, "open": true, "poses": ["saw", "saw_other", "bench"],
 		"spots": [Vector3(-1.85, 3.5, 180), Vector3(-1.85, 1.7, 0), Vector3(-2.1, -1.4, 180)]})
+	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
+		"Rolnicy uprawiają zboże. Pełna obsada zbiera plony raz dziennie.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
+		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],
+		{"field": true, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
+	_building(&"mill", "Młyn", &"food", Vector2i(6, 6), {&"wood": 14, &"planks": 14}, 480,
+		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na dwa pola.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,
+		{"workers": 1, "inputs": {&"grain": 4}, "outputs": {&"flour": 4}, "time": 60, "jobs": ["młynarz", "młynarka"]}, [],
+		{"sails": true, "spots": [Vector3(0, 1.1, 180)], "poses": ["bench"]})
+	_building(&"bakery", "Piekarnia", &"food", Vector2i(6, 8), {&"wood": 10, &"planks": 12}, 420,
+		"Piecze chleb z mąki. Dorosły zjada bochenek dziennie, dziecko pół.", Color(0.94, 0.86, 0.68), Color(0.69, 0.33, 0.2), 3.2, true,
+		{"workers": 2, "inputs": {&"flour": 3}, "outputs": {&"bread": 3}, "time": 75, "jobs": ["piekarz", "piekarka"]}, [],
+		{"yard": 2.6, "spots": [Vector3(1.5, 2.1, 0), Vector3(-1.0, -0.7, 180)], "poses": ["bench", "bench"]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(7, 9), {&"wood": 10, &"planks": 8}, 360,
 		"Przechowuje towary osady.", Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false)
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
@@ -55,6 +67,10 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.dwellings.assign(dwellings)
 	def.yard = look.get("yard", 0.0)
 	def.open_walls = look.get("open", false)
+	def.field = look.get("field", false)
+	def.sails = look.get("sails", false)
+	def.max_cut = look.get("cut", def.max_cut)
+	def.max_fill = look.get("fill", def.max_fill)
 	def.work_spots.assign(look.get("spots", []))
 	def.work_poses.assign(look.get("poses", []))
 	if not production.is_empty():

@@ -40,8 +40,9 @@ func _definitions() -> void:
 		var ok := def.work_spots.size() == def.work_poses.size() and (def.workers == 0 or def.work_spots.size() >= def.workers)
 		for i: int in def.work_spots.size():
 			ok = ok and absf(def.work_spots[i].x) < half.x and absf(def.work_spots[i].y) < half.y
-			ok = ok and def.spot_in_open(i)
-		check(ok, "%s: a station for every worker, on its ground, in the open" % id)
+			# a closed building can be opened, but one with a yard has somebody in it
+			ok = ok and (def.spot_in_open(i) or i > 0 or (def.yard == 0.0 and not def.open_walls))
+		check(ok, "%s: a station for every worker, on its ground, where it can be seen" % id)
 
 
 func _opening() -> void:

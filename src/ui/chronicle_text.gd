@@ -25,6 +25,10 @@ static func line(entry: Dictionary) -> String:
 			return "%s jest już dorosła." % a
 		"grew_up_m":
 			return "%s jest już dorosły." % a
+		"hunger":
+			return "Zabrakło jedzenia. Głodne rodziny: %s." % a
+		"fed":
+			return "Wszyscy znów jedzą do syta."
 		"built":
 			return "Ukończono budowę: %s." % a
 	return String(entry.get("k", ""))

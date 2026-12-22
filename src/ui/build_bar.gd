@@ -1,11 +1,15 @@
 class_name BuildBar
 extends PanelContainer
-## Bottom bar: one button per building (name and cost); while placing, the reason the ghost is red
+## Bottom bar: one button per building (name and cost), by groups, scrolled sideways; while placing, the reason the ghost is red
 ## and the buttons Obróć / Postaw / Anuluj (for fingers, the mouse can also use R, click and Esc).
+
+## Order of the building groups (BuildingDef.category).
+const GROUPS: Array[StringName] = [&"housing", &"production", &"food", &"storage"]
 
 var _tool: BuildTool
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
+var _scroll: ScrollContainer
 var _menu: HBoxContainer
 var _placing: HBoxContainer
 var _info: Label
@@ -19,12 +23,21 @@ func setup(sim: Simulation, tool: BuildTool, goods: Dictionary[StringName, GoodD
 	var ids: Array[StringName] = []
 	ids.assign(sim.building_defs.keys())
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool:
-		return sim.building_defs[a].display_name < sim.building_defs[b].display_name)
+		var da: BuildingDef = sim.building_defs[a]
+		var db: BuildingDef = sim.building_defs[b]
+		if da.category != db.category:
+			return GROUPS.find(da.category) < GROUPS.find(db.category)
+		return da.build_time < db.build_time if da.build_time != db.build_time else da.display_name < db.display_name)
+	var group: StringName = &""
 	for id: StringName in ids:
 		var def: BuildingDef = sim.building_defs[id]
+		if group != &"" and def.category != group:
+			_menu.add_child(VSeparator.new())
+		group = def.category
 		var cost := "za darmo" if sim.setup.free_building else UiStyle.cost_text(def.build_cost, goods)
 		var b := UiStyle.button("%s\n%s" % [def.display_name, cost], Vector2(150, 64), 16)
 		b.tooltip_text = def.description
+		b.mouse_filter = Control.MOUSE_FILTER_PASS  # dragging over the buttons scrolls the bar
 		b.pressed.connect(func() -> void: _tool.start(id))
 		_menu.add_child(b)
 	tool.changed.connect(_refresh)
@@ -38,7 +51,11 @@ func _ready() -> void:
 	add_child(UiStyle.margin(stack))
 	_menu = HBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 8)
-	stack.add_child(_menu)
+	_scroll = ScrollContainer.new()
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.add_child(_menu)
+	stack.add_child(_scroll)
 	_placing = HBoxContainer.new()
 	_placing.add_theme_constant_override("separation", 8)
 	stack.add_child(_placing)
@@ -61,7 +78,7 @@ func _ready() -> void:
 
 func _refresh() -> void:
 	var placing := _tool.active()
-	_menu.visible = not placing
+	_scroll.visible = not placing
 	_placing.visible = placing
 	if not placing:
 		return

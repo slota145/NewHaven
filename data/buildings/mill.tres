@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_d6hix"]
+
+[resource]
+script = ExtResource("1_d6hix")
+id = &"mill"
+display_name = "Młyn"
+description = "Wiatrak miele zboże na mąkę. Jeden młyn starcza na dwa pola."
+category = &"food"
+footprint = Vector2i(6, 6)
+build_cost = Dictionary[StringName, int]({
+&"planks": 14,
+&"wood": 14
+})
+build_time = 480
+workers = 1
+job_male = "młynarz"
+job_female = "młynarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"grain": 4
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"flour": 4
+})
+recipe_time = 60
+wall_color = Color(0.6, 0.42, 0.27, 1)
+roof_color = Color(0.36, 0.41, 0.47, 1)
+wall_height = 5.4
+sails = true
+work_spots = Array[Vector3]([Vector3(0, 1.1, 180)])
+work_poses = Array[String](["bench"])

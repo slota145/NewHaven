@@ -60,6 +60,7 @@ func _ready() -> void:
 	citizens_view.rig = rig
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
+	buildings_view.clock = runner.clock
 	var input := CameraInput.new()
 	input.rig = rig
 	add_child(input)
@@ -114,8 +115,8 @@ func _ready() -> void:
 
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
-	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built"]:
-		_show_message(ChronicleText.line(entry), UiStyle.GOLD)
+	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "hunger", "fed"]:
+		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 
 
 func _show_message(text: String, color: Color = UiStyle.BAD) -> void:

@@ -487,7 +487,7 @@ Każdy krok kończy się czymś, co da się uruchomić i sprawdzić. Nie idziemy
 | M6 ✅ | Workforce: przydział mieszkańców do pracy, produkcja zależna od obsady | brak ludzi = brak produkcji |
 | M7 ✅ | Widoczni mieszkańcy: rutyna dnia, ścieżki, MultiMesh, dzieci mniejsze od dorosłych; **ślady ruchu → wydeptane ścieżki** (D21) | ludzie chodzą dom↔praca, dziecko „rośnie" wizualnie |
 | M7b ✅ | Widoczna praca (D22): wiaty, stanowiska na zewnątrz, zaglądanie do budynków | pracowników widać na stanowiskach, a rodzinę w otwartym domu |
-| M8 | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
+| M8 ✅ | Łańcuch 2: Zboże → Młyn → Mąka → Piekarnia → Chleb + konsumpcja żywności wpływająca na narodziny | głód wstrzymuje narodziny, nie zabija |
 | M9 | Zapis/odczyt | zapis → odczyt → identyczny stan |
 | M10 | Logistyka v1: bufory budynków + zadania transportowe | odległość od magazynu ma znaczenie |
 
@@ -551,6 +551,12 @@ Notatki z realizacji:
   ściany od strony kamery (obrót kamery je zamienia). Otwiera się budynek wybrany w panelu. Kto w środku i co robi, wynika
   z rutyny; miejsce w środku i dojście do niego liczy tylko widok (`CitizensView`). Nowe budynki (M8) od razu dostają
   stanowiska: pilnuje tego `tests/test_visible_work.gd`.
+- **M8:** pole (10×8, 24 zboża dziennie przy pełnej obsadzie) → młyn (1:1, starcza na dwa pola) → piekarnia (1:1).
+  `FoodSystem` (`src/sim/needs/`): raz dziennie o 20:30 (`BalanceConfig.meal_minute`) dorosły zjada bochenek, dziecko pół;
+  liczone w połówkach (`leftover`). Gdy brakuje, pierwsze jedzą rodziny głodne najdłużej. `Household.hungry_days` > 0
+  wstrzymuje tylko narodziny; nikt nie umiera. Pasek ostrzega, gdy zapasu jest na mniej niż 3 dni. Pole (`field`) nie ma
+  ścian ani wnętrza, zboże rośnie z postępem pracy (20 stadiów); śmigła młyna (`sails`) kręcą się tylko podczas pracy.
+  Na razie zboże rośnie tak samo o każdej porze roku (zima z mechaniką przyjdzie później).
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.

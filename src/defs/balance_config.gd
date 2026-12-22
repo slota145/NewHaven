@@ -24,6 +24,11 @@ extends Resource
 @export var wear_per_walk: int = 6
 @export var wear_regrow_per_day: int = 6
 
+@export_group("Food")
+## Goods people eat, in the order they are taken; and the minute of the day of the meal (20:30).
+@export var foods: Array[StringName] = [&"bread"]
+@export var meal_minute: int = 1230
+
 @export_group("Population")
 ## Days from birth to adulthood (decision D5: about an hour of play at 1×, a day = 7 minutes).
 @export var childhood_days: int = 8

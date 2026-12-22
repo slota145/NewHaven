@@ -3,7 +3,7 @@ extends RefCounted
 ## The figures of a man and a woman, the boat they cross water in, and the camp's tent and fire. Built from boxes in the style of
 ## the concepts; about 1.7 m tall, looking towards +z. Colours of the figures are codes for citizen.gdshader.
 
-enum Part { SHIRT, TROUSERS, SKIN, HAIR, SHOES, HANDLE, AXE, SAW }
+enum Part { SHIRT, TROUSERS, SKIN, HAIR, SHOES, HANDLE, AXE, SAW, HOE, HOE_HEAD }
 enum Limb { NONE, LEFT_LEG, RIGHT_LEG, LEFT_ARM, RIGHT_ARM, SLIDE }
 
 
@@ -28,6 +28,8 @@ static func person(female: bool) -> ArrayMesh:
 	_box(b, Vector3(0.29, 0.75, 0.6), Vector3(0.07, 0.26, 0.14), Part.AXE, Limb.RIGHT_ARM, 1.25)
 	# a long saw for two, held in front
 	_box(b, Vector3(0.0, 1.08, 1.0), Vector3(0.04, 0.16, 1.5), Part.SAW, Limb.SLIDE)
+	_box(b, Vector3(0.29, 0.8, 0.45), Vector3(0.05, 0.05, 1.2), Part.HOE, Limb.RIGHT_ARM, 1.25)
+	_box(b, Vector3(0.29, 0.7, 1.02), Vector3(0.24, 0.22, 0.05), Part.HOE_HEAD, Limb.RIGHT_ARM, 1.25)
 	return b.build()
 
 

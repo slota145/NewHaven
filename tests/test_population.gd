@@ -20,6 +20,7 @@ func _sim(families: int = 3, children: int = 2, seed: int = 1234) -> Simulation:
 	setup.starting_families = families
 	setup.starting_children = children
 	setup.free_building = true
+	setup.starting_goods[&"bread"] = 100000  # food is test_food.gd's subject
 	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
 
 

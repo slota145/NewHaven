@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder>
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -40,10 +40,17 @@ func _run() -> void:
 	var runner: SimRunner = game.runner
 	var rig: CameraRig = game.rig
 	runner.clock.set_paused(true)
-	await _camp(game, out)
-	await _village(game, out)
-	await _people(game, out)
-	await _inside(game, out)
+	var part := args[2] if args.size() > 2 else ""
+	if part == "" or part == "village":
+		await _camp(game, out)
+		await _village(game, out)
+		await _people(game, out)
+		await _inside(game, out)
+	if part == "" or part == "farm":
+		await _farm(game, out)
+	if part == "village" or part == "farm":
+		quit()
+		return
 	for shot: Array in SHOTS:
 		rig.yaw = deg_to_rad(shot[5])
 		rig.distance = shot[6]
@@ -132,6 +139,39 @@ func _inside(game: Node, out: String) -> void:
 			break
 	game.build_tool.selected.emit(0)
 	await _frames(40)
+
+
+## The bread chain: a field through its stages, the mill and the bakery.
+func _farm(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var centre := Vector2i(floori(sim.region.size * 0.5) + 22, floori(sim.region.size * 0.55) - 8)
+	for id: StringName in [&"field", &"mill", &"bakery", &"field"]:
+		sim.stockpile.add(&"wood", 40)
+		_place_near(sim, id, centre)
+	for i: int in 3 * GameCalendar.MINUTES_PER_DAY:
+		sim.step()
+	while sim.calendar.minute_of_day(sim.tick) != 15 * 60:
+		sim.step()
+	var at: Dictionary[StringName, Building] = {}
+	for id: int in sim.buildings.buildings:
+		var b: Building = sim.buildings.buildings[id]
+		if not at.has(b.def_id):
+			at[b.def_id] = b
+	for want: Array in [[&"field", "field", 22.0, 30.0], [&"mill", "mill", 30.0, 30.0], [&"bakery", "bakery", 16.0, 35.0]]:
+		if not at.has(want[0]):
+			print("no place for ", want[0])
+			continue
+		var b := at[want[0]]
+		var c := ProductionSystem.centre(b)
+		_look(game, sim.region.index(int(c.x), int(c.y)), b.rotation * 90.0 + want[3], want[2])
+		await _frames(50)
+		_save(out, "game_" + want[1])
+		if want[0] != &"field":
+			game.build_tool.selected.emit(b.id)
+			await _frames(50)
+			_save(out, "game_%s_open" % want[1])
+			game.build_tool.selected.emit(0)
+			await _frames(40)
 
 
 ## Sends somebody over the river, so there is a boat to look at.

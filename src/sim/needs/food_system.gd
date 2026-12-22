@@ -1,0 +1,92 @@
+class_name FoodSystem
+extends RefCounted
+## Eating (M8). Every evening each family takes bread from the stock: a grown-up eats a loaf, a child half of
+## one. When there is not enough, the families that went hungry longest are served first. Nobody dies of
+## hunger: hungry families only have no more children until they have eaten.
+
+## Half loaves already cut from the last loaf (0 or 1).
+var leftover := 0
+var _sim: Simulation
+
+
+func _init(sim: Simulation) -> void:
+	_sim = sim
+
+
+func step() -> void:
+	if _sim.calendar.minute_of_day(_sim.tick) == _sim.balance.meal_minute:
+		_meal()
+
+
+## What a family eats in a day, in half loaves.
+func need_of(h: Household) -> int:
+	var halves := 0
+	for id: int in h.members():
+		halves += 1 if _sim.population.citizens[id].stage == Citizen.Stage.CHILD else 2
+	return halves
+
+
+## Loaves the whole settlement eats in a day.
+func daily_need() -> float:
+	var halves := 0
+	for id: int in _sim.population.households:
+		halves += need_of(_sim.population.households[id])
+	return halves * 0.5
+
+
+## Loaves of all kinds of food in the stock.
+func stock() -> int:
+	var n := 0
+	for good: StringName in _sim.balance.foods:
+		n += _sim.stockpile.amount(good)
+	return n
+
+
+## For how many days the stock lasts (INF when nobody eats).
+func days_left() -> float:
+	var need := daily_need()
+	return stock() / need if need > 0.0 else INF
+
+
+func hungry_families() -> int:
+	var n := 0
+	for id: int in _sim.population.households:
+		if _sim.population.households[id].hungry_days > 0:
+			n += 1
+	return n
+
+
+func _meal() -> void:
+	var before := hungry_families()
+	var table: Array[Household] = []
+	for id: int in _sim.population.households:
+		table.append(_sim.population.households[id])
+	table.sort_custom(func(a: Household, b: Household) -> bool:
+		return a.hungry_days > b.hungry_days if a.hungry_days != b.hungry_days else a.id < b.id)
+	var have := stock() * 2 + leftover
+	var eaten := 0
+	for h: Household in table:
+		var need := need_of(h)
+		if need <= have - eaten:
+			eaten += need
+			h.hungry_days = 0
+		else:
+			eaten = have  # they share what is left
+			h.hungry_days += 1
+	_take(eaten)
+	var hungry := hungry_families()
+	if hungry > 0 and before == 0:
+		_sim.chronicle.add(&"hunger", [str(hungry)])
+	elif hungry == 0 and before > 0:
+		_sim.chronicle.add(&"fed", [])
+
+
+func _take(halves: int) -> void:
+	var from_loaves := maxi(halves - leftover, 0)
+	leftover = maxi(leftover - halves, 0) + from_loaves % 2
+	@warning_ignore("integer_division")
+	var loaves := (from_loaves + 1) / 2
+	for good: StringName in _sim.balance.foods:
+		var part := mini(loaves, _sim.stockpile.amount(good))
+		_sim.stockpile.add(good, -part)
+		loaves -= part

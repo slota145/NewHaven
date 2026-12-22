@@ -23,6 +23,7 @@ var population: PopulationSystem
 var workforce: WorkforceSystem
 var paths: PathGrid
 var routine: RoutineSystem
+var food: FoodSystem
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -55,6 +56,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	chronicle = Chronicle.new(self)
 	population = PopulationSystem.new(self, p_names)
 	workforce = WorkforceSystem.new(self)
+	food = FoodSystem.new(self)
 	stockpile.add_all(setup.starting_goods)
 	population.add_settlers(setup.starting_families, setup.starting_children)
 
@@ -93,11 +95,12 @@ func step() -> void:
 			handler.call(event)
 		else:
 			push_warning("Simulation: no handler for event %s" % event["type"])
-	# 3. who works where, what everyone does, production, logistics, population (later: needs, settlements)
+	# 3. who works where, what everyone does, production, logistics, eating, population
 	workforce.update()
 	routine.step()
 	production.step()
 	logistics.step()
+	food.step()
 	population.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
@@ -123,6 +126,7 @@ func to_dict() -> Dictionary:
 		"removed_trees": region.removed_trees.keys(),
 		"height_edits": _edits_to_list(),
 		"population": population.to_dict(),
+		"leftover": food.leftover,
 		"routine": routine.to_dict(),
 		"wear": paths.to_dict(),
 		"chronicle": chronicle.to_dict(),
@@ -168,6 +172,7 @@ func from_dict(d: Dictionary) -> void:
 	buildings.from_dict(d.get("buildings", {}))
 	production.after_load()
 	population.from_dict(d.get("population", {}))
+	food.leftover = int(d.get("leftover", 0))
 	routine.from_dict(d.get("routine", {}))
 	paths.from_dict(d.get("wear", []))
 	workforce.mark_changed()

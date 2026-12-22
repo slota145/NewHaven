@@ -14,6 +14,8 @@ const CHOP_SECONDS := 1.4
 const SAW_SECONDS := 1.1
 ## Metres per tick people walk inside buildings.
 const INDOOR_SPEED := 0.7
+## Ticks a farmer works in one place of the field.
+const FIELD_TURN := 45
 const BABY_SIZE := 0.42
 const GROWN_CHILD_SIZE := 0.85
 
@@ -157,6 +159,14 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	if how == Indoors.WORK:
 		local = def.work_spots[_spot_of(c, def)]
 		local.z = deg_to_rad(local.z)
+		if def.work_poses[_spot_of(c, def)] == "hoe":
+			# another place in the field every now and then
+			@warning_ignore("integer_division")
+			var turn_no := (_sim.tick + c.id * 13) / FIELD_TURN
+			var pick := hash(Vector2i(c.id, turn_no)) & 0xffffff
+			var room := Vector2(def.footprint) - Vector2(2.4, 2.4)
+			local = Vector3(((pick & 255) / 255.0 - 0.5) * room.x, (((pick >> 8) & 255) / 255.0 - 0.5) * room.y,
+				((pick >> 16) & 255) / 255.0 * TAU)
 	else:
 		var h: Household = _sim.population.households[c.household_id]
 		var index := maxi(h.members().find(c.id), 0)
@@ -181,6 +191,8 @@ func _work_pose(c: Citizen, beat: float, chop: float) -> float:
 			return 5.0 + beat
 		"saw_other":
 			return 7.0 + beat
+		"hoe":
+			return 13.0 + beat
 		"bench":
 			return 9.0 + beat
 	return 0.0

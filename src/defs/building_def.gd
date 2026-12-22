@@ -58,12 +58,17 @@ func produces() -> bool:
 @export var yard: float = 0.0
 ## A roof on posts without walls: work inside is always visible.
 @export var open_walls := false
+## A field: no walls and no inside, but a crop that grows with the progress of the work.
+@export var field := false
+## A windmill's sails above the door, turning while it works.
+@export var sails := false
 ## Where the workers stand (x, z from the middle; the door side is +z) and the direction they look in, in
-## degrees (0 = towards the door side); and what each does there: saw, saw_other, split, bench, stand.
+## degrees (0 = towards the door side); and what each does there: saw, saw_other, split, bench, stand,
+## or hoe (walks around the field).
 @export var work_spots: Array[Vector3] = []
 @export var work_poses: Array[String] = []
 
 
 ## The worker's station is in the open (yard or shed), so it can be seen without looking inside.
 func spot_in_open(index: int) -> bool:
-	return open_walls or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)
+	return open_walls or field or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)

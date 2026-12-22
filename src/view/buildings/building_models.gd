@@ -8,6 +8,11 @@ extends RefCounted
 ## between the camera and the furnished inside.
 ## Local space: x across the width, z across the depth, the door faces +z, y = 0 is the floor level.
 
+const EARTH := Color("#6e4a2c")
+const FURROW := Color("#83592f")
+const SPROUT := Color("#7ea83a")
+const RIPE := Color("#e0b44e")
+const SAIL_LENGTH := 3.3
 const STONE := Color("#88837c")
 const BEAM := Color("#5a3a22")
 const POST := Color("#9c6e45")
@@ -19,6 +24,7 @@ const CLOTH: Array[Color] = [Color("#b33a30"), Color("#3f6fb0"), Color("#c9a23e"
 const LINEN := Color("#f3ead6")
 const LOG := Color("#7a5232")
 const LOG_END := Color("#ddb98a")
+const CRUST := Color("#c78040")
 const PLANK := Color("#ddb98a")
 ## Height of the floor above the building's level, and of the wall left standing when a wall is taken away.
 const FLOOR_Y := 0.25
@@ -41,8 +47,13 @@ static func covered(def: BuildingDef) -> Rect2:
 
 ## The whole building as one mesh.
 ## alpha: vertex alpha for the see-through placing preview; below 0 = the normal look.
-static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0) -> ArrayMesh:
+## crop: 0..1 how far the grain on a field is.
+static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0, crop := 0.0) -> ArrayMesh:
 	var m := MeshBuilder.new()
+	if def.field:
+		_field(m, def, b, progress if not b.done else 1.0, crop)
+		_mark(m, 0, alpha if alpha >= 0.0 else OUTSIDE)
+		return m.build()
 	var r := covered(def)
 	_foundation(m, def, b)
 	if not b.done:
@@ -116,6 +127,28 @@ static func bed_count(def: BuildingDef) -> int:
 static func hearth(def: BuildingDef) -> Vector3:
 	var r := covered(def)
 	return Vector3(r.end.x - 0.55, FLOOR_Y, clampf(0.6, r.position.y + 0.6, r.end.y - 0.6))
+
+
+## The four sails of a windmill, turning around z.
+static func sails() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.2, -0.2, -0.3), Vector3(0.2, 0.2, 0.12), BEAM, true)
+	for arm: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)]:
+		var side := Vector2(-arm.y, arm.x)
+		for part: Array in [[0.0, SAIL_LENGTH, -0.06, 0.06, 0.04, BEAM], [0.6, SAIL_LENGTH - 0.1, 0.06, 0.95, 0.0, LINEN],
+				[0.6, 0.7, 0.06, 1.0, 0.03, BEAM], [SAIL_LENGTH * 0.6, SAIL_LENGTH * 0.6 + 0.1, 0.06, 1.0, 0.03, BEAM]]:
+			var p: Vector2 = arm * float(part[0]) + side * float(part[2])
+			var q: Vector2 = arm * float(part[1]) + side * float(part[3])
+			var lo := p.min(q)
+			var hi := p.max(q)
+			var deep: float = part[4]
+			m.box(Vector3(lo.x, lo.y, -0.03 - deep), Vector3(hi.x, hi.y, 0.03 + deep), part[5], true)
+	_mark(m, 0, OUTSIDE)
+	return m.build()
+
+
+static func sails_place(def: BuildingDef) -> Vector3:
+	return Vector3(0.0, FLOOR_Y + def.wall_height - 0.2, covered(def).end.y + 1.0)
 
 
 # --- pieces ------------------------------------------------------------------------------------------------
@@ -223,6 +256,46 @@ static func _shed(m: MeshBuilder, def: BuildingDef) -> void:
 	_mark(m, from, INSIDE)
 
 
+## A field: ploughed rows, the grain growing on them (0..0.7 grows, turns gold, from 0.85 it is mown row by row)
+## and a low fence with a gap at the gate.
+static func _field(m: MeshBuilder, def: BuildingDef, b: Building, progress: float, crop: float) -> void:
+	var half := Vector2(def.footprint) * 0.5
+	var drop := (b.ground_low - b.base_height) * RegionMap.HEIGHT_STEP - 0.3
+	m.box(Vector3(-half.x + 0.05, drop, -half.y + 0.05), Vector3(half.x - 0.05, 0.12, half.y - 0.05), EARTH)
+	var rows := floori((half.x * 2.0 - 1.2) / 0.6)
+	for i: int in ceili(rows * progress):
+		var x := -rows * 0.3 + i * 0.6 + 0.3
+		m.box(Vector3(x - 0.2, 0.12, -half.y + 0.6), Vector3(x + 0.2, FLOOR_Y, half.y - 0.6), FURROW)
+		var mown := crop > 0.85 and i < rows * (crop - 0.85) / 0.15
+		var tall := 0.95 * clampf((crop - 0.08) / 0.62, 0.0, 1.0)
+		if tall < 0.05:
+			continue
+		var color := SPROUT.lerp(RIPE, smoothstep(0.55, 0.8, crop))
+		var z := -half.y + 0.75
+		var n := 0
+		while z < half.y - 0.7:
+			var r := RegionGenerator.hash01(77, i, n)
+			if mown:
+				if n % 5 == 2 and i % 2 == 0:  # a sheaf
+					m.box(Vector3(x - 0.18, FLOOR_Y, z), Vector3(x + 0.18, 0.85, z + 0.36), RIPE)
+					m.box(Vector3(x - 0.2, 0.5, z - 0.02), Vector3(x + 0.2, 0.57, z + 0.38), POST)
+			else:
+				var c := Color(color.r * (0.9 + 0.2 * r), color.g * (0.9 + 0.2 * r), color.b * (0.9 + 0.2 * r))
+				m.box(Vector3(x - 0.15, FLOOR_Y, z), Vector3(x + 0.15, FLOOR_Y + tall * (0.85 + 0.3 * r), z + 0.3), c)
+			z += 0.42
+			n += 1
+	# fence
+	for side: float in [-1.0, 1.0]:
+		var x := side * (half.x - 0.2)
+		for i: int in 5:
+			var z := lerpf(-half.y + 0.2, half.y - 0.2, i / 4.0)
+			m.box(Vector3(x - 0.07, 0.0, z - 0.07), Vector3(x + 0.07, 0.95, z + 0.07), BEAM)
+		if progress >= 1.0:
+			m.box(Vector3(x - 0.04, 0.65, -half.y + 0.2), Vector3(x + 0.04, 0.77, half.y - 0.2), POST, true)
+			m.box(Vector3(-half.x + 0.2, 0.65, -half.y + 0.16), Vector3(half.x - 0.2, 0.77, -half.y + 0.24), POST, true)
+			m.box(Vector3(minf(x, side * 1.0), 0.65, half.y - 0.24), Vector3(maxf(x, side * 1.0), 0.77, half.y - 0.16), POST, true)
+
+
 ## Work stations and stores outdoors, in front of the building.
 static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 	match def.id:
@@ -236,6 +309,23 @@ static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 				for i: int in 3 - row:
 					var z := 1.9 + i * 0.5 + row * 0.25
 					_log(m, Vector3(1.0, FLOOR_Y + row * 0.42, z), Vector3(3.5, FLOOR_Y + 0.42 + row * 0.42, z + 0.44))
+		&"bakery":
+			# a stall with a striped awning and loaves
+			m.box(Vector3(0.5, 0.95, 2.5), Vector3(2.5, 1.05, 3.2), SCAFFOLD, true)
+			for x: float in [0.55, 2.35]:
+				m.box(Vector3(x, FLOOR_Y, 2.55), Vector3(x + 0.1, 0.95, 3.15), BEAM)
+				m.box(Vector3(x, 1.05, 3.1), Vector3(x + 0.1, 2.5, 3.2), BEAM)
+			for i: int in 5:
+				var x := 0.4 + i * 0.44
+				m.box(Vector3(x, 2.5, 1.7), Vector3(x + 0.44, 2.58, 3.45), CLOTH[0] if i % 2 == 0 else LINEN, true)
+			for i: int in 6:
+				var x := 0.7 + (i % 3) * 0.55
+				@warning_ignore("integer_division")
+				var z := 2.6 + (i / 3) * 0.3
+				m.box(Vector3(x, 1.05, z), Vector3(x + 0.36, 1.2, z + 0.2), CRUST)
+		&"mill":
+			for i: int in 3:
+				m.box(Vector3(1.3 + i * 0.42, FLOOR_Y, 2.62), Vector3(1.68 + i * 0.42, 0.8, 2.92), LINEN)
 		&"woodcutter":
 			# the chopping block with a billet, split wood along the wall
 			m.box(Vector3(-1.35, FLOOR_Y, 1.05), Vector3(-0.85, 0.7, 1.55), LOG)
@@ -266,7 +356,28 @@ static func _inside(m: MeshBuilder, def: BuildingDef) -> void:
 		var at := hearth(def)
 		m.box(Vector3(at.x - 0.35, FLOOR_Y, at.z - 0.5), Vector3(at.x + 0.35, 1.3, at.z + 0.5), STONE)
 		m.box(Vector3(at.x - 0.38, FLOOR_Y + 0.05, at.z - 0.28), Vector3(at.x - 0.34, 0.85, at.z + 0.28), Color("#ffb84a"))
-	if not def.dwellings.is_empty():
+	if def.id == &"mill":
+		# the millstones, a hopper with grain and sacks of flour
+		m.box(Vector3(-0.9, FLOOR_Y, -1.3), Vector3(0.9, 0.7, 0.4), BEAM)
+		m.box(Vector3(-0.75, 0.7, -1.15), Vector3(0.75, 0.9, 0.25), STONE)
+		m.box(Vector3(-0.65, 0.92, -1.05), Vector3(0.65, 1.12, 0.15), Color("#b0aba2"))
+		m.box(Vector3(-0.3, 1.12, -0.75), Vector3(0.3, 1.5, -0.15), POST)
+		m.box(Vector3(-0.22, 1.5, -0.67), Vector3(0.22, 1.54, -0.23), RIPE)
+		for i: int in 4:
+			m.box(Vector3(r.position.x + 0.35, FLOOR_Y, r.position.y + 0.4 + i * 0.6),
+				Vector3(r.position.x + 0.85, 0.95, r.position.y + 0.85 + i * 0.6), LINEN)
+	elif def.id == &"bakery":
+		# the kneading table, loaves on a shelf, sacks of flour
+		m.box(Vector3(-1.9, 0.95, -1.9), Vector3(-0.1, 1.05, -1.1), SCAFFOLD, true)
+		for x: float in [-1.8, -0.3]:
+			m.box(Vector3(x, FLOOR_Y, -1.8), Vector3(x + 0.1, 0.95, -1.2), BEAM)
+		m.box(Vector3(-1.2, 1.05, -1.7), Vector3(-0.75, 1.17, -1.35), LINEN)
+		m.box(Vector3(-2.2, 1.5, r.position.y + WALL), Vector3(0.6, 1.58, r.position.y + 0.6), POST, true)
+		for i: int in 6:
+			m.box(Vector3(-2.1 + i * 0.44, 1.58, r.position.y + 0.25), Vector3(-1.76 + i * 0.44, 1.74, r.position.y + 0.5), CRUST)
+		for i: int in 2:
+			m.box(Vector3(1.2 + i * 0.6, FLOOR_Y, -3.2), Vector3(1.65 + i * 0.6, 0.95, -2.8), LINEN)
+	elif not def.dwellings.is_empty():
 		_home(m, def)
 	elif def.category == &"storage":
 		var i := 0
