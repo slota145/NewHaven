@@ -14,4 +14,5 @@ build_cost = Dictionary[StringName, int]({
 &"wood": 8
 })
 dwellings = Array[int]([4])
+wall_height = 2.6
 chimney = true

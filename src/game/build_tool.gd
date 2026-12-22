@@ -259,6 +259,7 @@ func _refresh() -> void:
 	var floor_level := BuildingSystem.level(def, heights)
 	# the building itself, see-through (on steep ground: at the highest point)
 	var b := Building.new()
+	b.id = sim.buildings.next_id()  # so it looks like the one that will stand here
 	b.def_id = def_id
 	b.size = s
 	b.rotation = rotation_q

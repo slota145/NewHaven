@@ -65,6 +65,7 @@ func _ready() -> void:
 	buildings_view = BuildingsView.new()
 	buildings_view.name = "Buildings"
 	world.add_child(buildings_view)
+	buildings_view.lit_material = region_view.lit_material
 	buildings_view.setup(sim, region_view.ground_material)
 	citizens_view = CitizensView.new()
 	citizens_view.name = "Citizens"

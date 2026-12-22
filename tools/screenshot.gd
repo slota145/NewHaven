@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -54,6 +54,10 @@ func _run() -> void:
 		await _farm(game, out)
 	if part == "harbour":
 		await _harbour(game, out)
+		quit()
+		return
+	if part == "houses":
+		await _houses(game, out)
 		quit()
 		return
 	if part == "port" or part == "boat":
@@ -796,3 +800,68 @@ func _sea(game: Node, out: String) -> void:
 		await _frames(12)
 		_save(out, when[0])
 	print("stone ", sim.stockpile.amount(&"stone"), " triangles ", game.region_view.triangles)
+
+
+## A street of dwelling houses of every size: by day, being built, in the evening, opened, in autumn and winter.
+func _houses(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var rig: CameraRig = game.rig
+	sim.setup.free_building = true
+	var centre := Vector2i(floori(rig.target.x), floori(rig.target.z))
+	sim.population.add_settlers(14, 20)
+	var built: Array[int] = []
+	for i: int in 17:
+		var id: StringName = [&"house_small", &"house_medium", &"house_large"][i % 3]
+		if i < 2:
+			# these stand alone, to look inside
+			id = [&"house_large", &"house_small"][i]
+		_place_near(sim, id, centre + ([Vector2i(38, -4), Vector2i(26, 30)][i] if i < 2 else Vector2i.ZERO))
+		var last := sim.buildings.next_id() - 1
+		if i < 15:
+			var b: Building = sim.buildings.buildings[last]
+			sim.scheduler.cancel(b.finish_event)
+			sim.buildings._on_finished({"data": {"id": last}})
+			built.append(last)
+	var shoot := func(name: String, yaw: float, distance: float) -> void:
+		rig.yaw = deg_to_rad(yaw)
+		rig.distance = distance
+		rig.snap()
+		await _frames(30)
+		_save(out, name)
+		print("saved with %d k triangles, %d calls" % [Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0,
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+		game.buildings_view.visible = false
+		await _frames(3)
+		print("saved, without buildings %d k" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0))
+		game.buildings_view.visible = true
+	_hour(sim, 10)
+	await shoot.call("houses_day", 30.0, 45.0)
+	await shoot.call("houses_near", 20.0, 24.0)
+	_hour(sim, 11)
+	await shoot.call("houses_far", 30.0, 110.0)
+	_hour(sim, 20)
+	await shoot.call("houses_evening", 30.0, 45.0)
+	for size: StringName in [&"house_large", &"house_small"]:
+		_hour(sim, 23 if size == &"house_large" else 20)
+		for id: int in built:
+			var b: Building = sim.buildings.buildings[id]
+			var w := sim.population.dwellings_of(id)[0]
+			if b.def_id == size and w.household_id > 0:
+				_look(game, sim.region.index(int(ProductionSystem.centre(b).x), int(ProductionSystem.centre(b).y)), b.rotation * 90.0 + 35.0, 15.0)
+				game.build_tool.selected.emit(id)
+				await _frames(60)
+				_save(out, "%s_open" % size)
+				break
+		game.build_tool.selected.emit(0)
+	# only the look of the seasons: time itself is moved, nothing is simulated
+	rig.target = Vector3(centre.x, 0.0, centre.y)
+	_hour(sim, 11)
+	for day: int in [13, 19]:
+		sim.tick = day * 1440 + 13 * 60
+		await shoot.call("houses_autumn" if day == 13 else "houses_winter", 30.0, 45.0)
+
+
+func _hour(sim: Simulation, hour: int) -> void:
+	sim.step()
+	while sim.calendar.minute_of_day(sim.tick) != hour * 60:
+		sim.step()

@@ -20,6 +20,7 @@
 | `../port/buildings_v01.jpg` | na później: tawerna, magazyn portowy, dźwig, mała i duża stocznia |
 | `../port/decorations_v01.jpg` | na później: wędzarnia, stragan rybny, sieci, pomnik kotwicy i inne dekoracje |
 | `../buildings/house_small_v01.jpg`, `house_medium_v01.jpg`, `house_large_v01.jpg` | **domy**: rzuty, po trzy warianty i wnętrze. Na arkuszach wszystkie trzy mają tę samą bryłę; w grze trzymamy wymiary z definicji (średni i duży są większe, duży ma prawdziwe piętro) |
+| `../buildings/town_house_v01.jpg` | na później: **dom miejski** w czterech odmianach, przekrój z mieszkaniami i cała uliczka ściana w ścianę |
 | `../buildings/house_details_v01.jpg` | drobiazgi przy domach, okno w dzień i w nocy, dym, **pięć etapów budowy** |
 | `../buildings/fields_v01.jpg` | **pola rysowane po terenie** i sześć upraw w czterech etapach (pszenica, jęczmień, len, konopie, kapusta, rzepa) |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |

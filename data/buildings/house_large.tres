@@ -17,5 +17,5 @@ build_time = 480
 dwellings = Array[int]([6])
 wall_color = Color(0.9, 0.9, 0.86, 1)
 roof_color = Color(0.3, 0.36, 0.45, 1)
-wall_height = 4.2
+wall_height = 4.7
 chimney = true

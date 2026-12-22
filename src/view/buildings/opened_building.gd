@@ -30,8 +30,9 @@ func setup(def: BuildingDef, b: Building, material: Material, p_rig: CameraRig) 
 	if def.chimney:
 		light = OmniLight3D.new()
 		light.light_color = Color("#ffb84a")
-		light.omni_range = 8.0
-		light.position = BuildingModels.hearth(def) + Vector3(-0.8, 1.4, 0.0)
+		light.omni_range = 8.0 + HouseModels.bed_level(def)
+		# above the gallery where there is one, so it reaches the beds too
+		light.position = BuildingModels.hearth(def) + Vector3(-0.8, 1.4 + HouseModels.bed_level(def), 0.0)
 		add_child(light)
 
 

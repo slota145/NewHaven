@@ -15,6 +15,8 @@ var tree_material := ShaderMaterial.new()
 var water_material := ShaderMaterial.new()
 ## The ground's own material: like ground_material (used by buildings too), with the trodden paths.
 var land_material := ShaderMaterial.new()
+## Like ground_material, with shining windows: for buildings where somebody is up in the dark.
+var lit_material := ShaderMaterial.new()
 var triangles := 0
 var chunks := 0
 var _map: RegionMap
@@ -34,6 +36,8 @@ func _init() -> void:
 	ground_material.shader = TERRAIN_SHADER
 	tree_material.shader = TERRAIN_SHADER
 	land_material.shader = TERRAIN_SHADER
+	lit_material.shader = TERRAIN_SHADER
+	lit_material.set_shader_parameter("glow", 1.0)
 	tree_material.set_shader_parameter("use_instance_tint", true)
 	water_material.shader = WATER_SHADER
 
@@ -269,5 +273,6 @@ func ground_color(x: int, z: int) -> Color:
 
 func set_season(value: float) -> void:
 	land_material.set_shader_parameter("season", value)
+	lit_material.set_shader_parameter("season", value)
 	ground_material.set_shader_parameter("season", value)
 	tree_material.set_shader_parameter("season", value)

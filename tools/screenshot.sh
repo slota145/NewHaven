@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Screenshots of the menu and the game screen (tools/screenshot.gd) on Linux without a monitor (Xvfb + software Vulkan).
 # Usage: tools/screenshot.sh [output folder] [region seed] [part]
-# (default: build/screenshots, seed 1234, everything; parts can run side by side: village, farm, light, saves, carry, roads, sea, benchmark)
+# (default: build/screenshots, seed 1234, everything; parts can run side by side: village, farm, light, saves, carry, roads, sea, houses, benchmark)
 set -euo pipefail
 project="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(realpath -m "${1:-$project/build/screenshots}")"

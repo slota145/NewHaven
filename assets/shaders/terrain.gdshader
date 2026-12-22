@@ -1,6 +1,6 @@
 // Ground, trees and (later) buildings: flat vertex colours with a 10 cm voxel pattern and the seasons.
 // COLOR.rgb = base colour, COLOR.a = how the season treats it (see TerrainDef.vegetation):
-//   0 = not alive, 0.25 = not alive and under a roof (no snow), 0.5 = evergreen (snow only), 0.75 = grass (mild), 1 = leaves (strong autumn colours).
+//   0 = not alive, 0.1 = window or lantern (shines with `glow`), 0.25 = not alive and under a roof (no snow), 0.5 = evergreen (snow only), 0.75 = grass (mild), 1 = leaves (strong autumn colours).
 // For MultiMesh trees INSTANCE_CUSTOM.rgb tints the foliage of each tree.
 shader_type spatial;
 render_mode cull_back;
@@ -14,6 +14,8 @@ uniform sampler2D wear_map : filter_linear, repeat_disable, hint_default_black;
 uniform float region_size = 0.0;
 // surface of the water: what is under it fades into the deep
 uniform float water_y = 1.9;
+// how brightly windows shine (the material of buildings where somebody is up in the dark)
+uniform float glow = 0.0;
 uniform vec3 snow_color : source_color = vec3(0.94, 0.95, 0.97);
 
 varying vec3 world_pos;
@@ -98,6 +100,8 @@ void fragment() {
 	}
 
 	ALBEDO = to_linear(col);
+	float lamp = step(0.05, COLOR.a) * step(COLOR.a, 0.15) * glow;
+	EMISSION = vec3(1.0, 0.55, 0.16) * (0.75 + 0.35 * h) * lamp;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }

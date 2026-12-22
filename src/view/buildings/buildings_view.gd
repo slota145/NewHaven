@@ -9,7 +9,19 @@ const CROP_STEPS := 20
 ## Game minutes a building must stand before it is marked with "!".
 const MARK_AFTER := 90
 
+## Beyond this distance houses are drawn in their simple form (m).
+const FAR := 75.0
+const PUFFS := 8
+const SMOKE_SHADER := preload("res://assets/shaders/smoke.gdshader")
+
 var material: Material
+## The same with shining windows (null: windows stay dark).
+var lit_material: Material
+var _smoke := MultiMesh.new()
+var _smoking: Array[int] = []
+var _life_timer := 0.0
+## Houses in their simple form, shown from far away.
+var _far: Dictionary[int, MeshInstance3D] = {}
 var _sim: Simulation
 var _nodes: Dictionary[int, MeshInstance3D] = {}
 var _shown_step: Dictionary[int, int] = {}
@@ -29,6 +41,7 @@ var _opened: Dictionary[int, OpenedBuilding] = {}
 func setup(sim: Simulation, p_material: Material) -> void:
 	_sim = sim
 	material = p_material
+	_add_smoke()
 	sim.events.building_placed.connect(_refresh)
 	sim.events.building_completed.connect(_refresh)
 	sim.events.building_removed.connect(_remove)
@@ -43,6 +56,10 @@ func _process(delta: float) -> void:
 	if _mark_timer <= 0.0:
 		_mark_timer = 0.25
 		_update_marks()
+	_life_timer -= delta
+	if _life_timer <= 0.0:
+		_life_timer = 0.5
+		_update_life()
 	for id: int in _sails:
 		var mill: Building = _sim.buildings.buildings.get(id)
 		_sails[id].visible = not _opened.has(id)
@@ -114,6 +131,16 @@ func _refresh(id: int) -> void:
 	var centre := Vector2(b.origin) + Vector2(b.size) * 0.5
 	node.transform = Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5),
 		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
+	if HouseModels.is_house(def) and b.done and not _far.has(id):
+		var far := MeshInstance3D.new()
+		far.mesh = HouseModels.finished(def, b, false)
+		far.material_override = node.material_override
+		far.visibility_range_begin = FAR
+		far.visibility_range_begin_margin = 3.0
+		node.visibility_range_end = FAR
+		node.visibility_range_end_margin = 3.0
+		node.add_child(far)
+		_far[id] = far
 	if def.sails and b.done and not _sails.has(id):
 		_add_sails(id, def)
 
@@ -129,6 +156,74 @@ func _add_sails(id: int, def: BuildingDef) -> void:
 	add_child(pivot)
 	pivot.transform = _nodes[id].transform * Transform3D(Basis.IDENTITY, BuildingModels.sails_place(def))
 	_sails[id] = pivot
+
+
+func _add_smoke() -> void:
+	var puff := BoxMesh.new()
+	puff.size = Vector3.ONE * 0.38
+	var look := ShaderMaterial.new()
+	look.shader = SMOKE_SHADER
+	puff.material = look
+	_smoke.transform_format = MultiMesh.TRANSFORM_3D
+	_smoke.use_custom_data = true
+	_smoke.mesh = puff
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = _smoke
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-10, -10, -10), Vector3(_sim.region.size + 20, 100, _sim.region.size + 20))
+	add_child(node)
+
+
+## Windows shine where somebody is up in the dark, and chimneys smoke where there is a fire.
+func _update_life() -> void:
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	var winter := _sim.calendar.season(_sim.tick) == 3
+	var homes: Dictionary[int, bool] = {}
+	for w: Dwelling in _sim.population.dwellings.values():
+		if w.household_id > 0:
+			homes[w.building_id] = true
+	var smoking: Array[int] = []
+	for id: int in _nodes:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done:
+			continue
+		var def: BuildingDef = _sim.building_defs.get(b.def_id)
+		var home := homes.has(id)
+		var shines := lit_material != null and (home and home_lit(id, minute) or b.workers > 0 and minute >= 17 * 60 + 30 and minute < 20 * 60)
+		var look := lit_material if shines else material
+		if _nodes[id].material_override != look:
+			_nodes[id].material_override = look
+			if _far.has(id):
+				_far[id].material_override = look
+		if def.chimney and (home and home_fire(id, minute, winter) or b.status == ProductionSystem.Status.WORKING):
+			smoking.append(id)
+	if smoking == _smoking:
+		return
+	_smoking = smoking
+	_smoke.instance_count = smoking.size() * PUFFS
+	for i: int in smoking.size():
+		var b := _sim.buildings.buildings[smoking[i]]
+		var top := _nodes[b.id].transform * BuildingModels.chimney_top(_sim.building_defs[b.def_id])
+		for k: int in PUFFS:
+			_smoke.set_instance_transform(i * PUFFS + k, Transform3D(Basis(Vector3.UP, k * 0.7), top))
+			var own := absi(hash(Vector2i(b.id, k))) % 100 / 100.0
+			_smoke.set_instance_custom_data(i * PUFFS + k, Color(fposmod(float(k) / PUFFS + b.id * 0.37, 1.0), own, 0, 0))
+
+
+## Whether a family has its lamps lit: each goes to bed and gets up at its own time, some leave a candle burning.
+static func home_lit(id: int, minute: int) -> bool:
+	var own := absi(hash(Vector2i(id, 3)))
+	var evening := minute >= 17 * 60 + 15 + own % 30 and minute < 21 * 60 + 40 + own % 80
+	var morning := minute >= 5 * 60 + own % 50 and minute < 6 * 60 + 40
+	var dark := minute < 6 * 60 or minute >= 18 * 60
+	return evening or morning or (dark and own % 5 == 0)
+
+
+## Whether they keep a fire: for cooking, and all day long in winter.
+static func home_fire(id: int, minute: int, winter: bool) -> bool:
+	var own := absi(hash(Vector2i(id, 5))) % 60
+	return (minute >= 5 * 60 + own and minute < 8 * 60 + own) or (minute >= 11 * 60 + own and minute < 13 * 60 + own) \
+		or (minute >= 16 * 60 + own and minute < 21 * 60 + own) or (winter and minute >= 5 * 60)
 
 
 func _update_marks() -> void:
@@ -180,5 +275,7 @@ func _remove(id: int) -> void:
 	var node: MeshInstance3D = _nodes.get(id)
 	if node:
 		node.queue_free()
+	_far.erase(id)
+	_life_timer = 0.0
 	_nodes.erase(id)
 	_shown_step.erase(id)

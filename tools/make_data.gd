@@ -7,11 +7,11 @@ extends SceneTree
 
 func _initialize() -> void:
 	_building(&"house_small", "Mały dom", &"housing", Vector2i(5, 6), {&"wood": 8, &"planks": 4}, 240,
-		"Dom dla jednej rodziny (4 miejsca).", Color(0.94, 0.89, 0.78), Color(0.71, 0.26, 0.18), 3.0, true, {}, [4])
+		"Dom dla jednej rodziny (4 miejsca).", Color(0.94, 0.89, 0.78), Color(0.71, 0.26, 0.18), 2.6, true, {}, [4])
 	_building(&"house_medium", "Średni dom", &"housing", Vector2i(6, 7), {&"wood": 12, &"planks": 10}, 360,
-		"Dom dla rodziny (5 miejsc).", Color(0.92, 0.86, 0.72), Color(0.55, 0.3, 0.2), 3.4, true, {}, [5])
+		"Dom dla rodziny (5 miejsc).", Color(0.92, 0.86, 0.72), Color(0.55, 0.3, 0.2), 2.9, true, {}, [5])
 	_building(&"house_large", "Duży dom", &"housing", Vector2i(7, 8), {&"wood": 16, &"planks": 18}, 480,
-		"Duży dom dla licznej rodziny (6 miejsc).", Color(0.9, 0.9, 0.86), Color(0.3, 0.36, 0.45), 4.2, true, {}, [6])
+		"Duży dom dla licznej rodziny (6 miejsc).", Color(0.9, 0.9, 0.86), Color(0.3, 0.36, 0.45), 4.7, true, {}, [6])
 	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(5, 5), {}, 180,
 		"Drwal ścina drzewa w okolicy i przynosi drewno. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach.",
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,

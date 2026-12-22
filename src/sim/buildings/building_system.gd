@@ -27,6 +27,11 @@ var _sim: Simulation
 var _next_id := 1
 
 
+## The id the next building will get.
+func next_id() -> int:
+	return _next_id
+
+
 func _init(sim: Simulation) -> void:
 	_sim = sim
 	occupancy.resize(sim.region.size * sim.region.size)

@@ -1,6 +1,6 @@
 class_name BuildingModels
 extends RefCounted
-## Placeholder voxel models of buildings until the MagicaVoxel ones (M-art): a stone foundation that levels
+## Voxel models of buildings; the dwelling houses are in HouseModels. The others still have placeholders: a stone foundation that levels
 ## the ground, timber-framed walls, a stepped gable roof, a door, windows and a chimney, in the colours of
 ## the concepts. A construction site shows the foundation, wooden posts and walls growing with progress.
 ## Work can be watched (decision D22): a building may have a yard in front with work stations, be a shed
@@ -49,6 +49,8 @@ static func covered(def: BuildingDef) -> Rect2:
 ## alpha: vertex alpha for the see-through placing preview; below 0 = the normal look.
 ## crop: 0..1 how far the grain on a field is.
 static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0, crop := 0.0) -> ArrayMesh:
+	if HouseModels.is_house(def):
+		return HouseModels.finished(def, b, true, alpha) if b.done else HouseModels.site(def, b, progress)
 	var m := MeshBuilder.new()
 	if def.field:
 		_field(m, def, b, progress if not b.done else 1.0, crop)
@@ -80,6 +82,8 @@ static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0,
 ## The building in pieces, for looking inside: {"base": foundation, floor, furniture and stubs of the walls,
 ## "walls": one mesh per WALL_DIRS (none for a shed), "roof"}.
 static func parts(def: BuildingDef, b: Building) -> Dictionary:
+	if HouseModels.is_house(def):
+		return HouseModels.parts(def, b)
 	var base := MeshBuilder.new()
 	_foundation(base, def, b)
 	_yard(base, def)
@@ -131,6 +135,14 @@ static func bed_count(def: BuildingDef) -> int:
 static func hearth(def: BuildingDef) -> Vector3:
 	var r := covered(def)
 	return Vector3(r.end.x - 0.55, FLOOR_Y, clampf(0.6, r.position.y + 0.6, r.end.y - 0.6))
+
+
+## Where smoke comes out.
+static func chimney_top(def: BuildingDef) -> Vector3:
+	if HouseModels.is_house(def):
+		return HouseModels.chimney_top(def)
+	var r := covered(def)
+	return hearth(def) + Vector3(0.0, def.wall_height + minf(r.size.x, r.size.y) * 0.55 + 0.6, 0.0)
 
 
 ## The four sails of a windmill, turning around z.
@@ -191,6 +203,7 @@ static func _wall(m: MeshBuilder, def: BuildingDef, wall: int) -> void:
 	var hi := box.end
 	m.box(Vector3(lo.x, FLOOR_Y, lo.y), Vector3(hi.x, FLOOR_Y + h, hi.y), def.wall_color)
 	var along_x := wall >= 2
+	var glass: Array[int] = []
 	for corner: Vector2 in [lo, hi]:
 		# the corner of the building, on the outer side of the wall
 		var c := Vector2(corner.x, hi.y if wall == 2 else lo.y) if along_x else Vector2(hi.x if wall == 0 else lo.x, corner.y)
@@ -201,10 +214,14 @@ static func _wall(m: MeshBuilder, def: BuildingDef, wall: int) -> void:
 		var wy := FLOOR_Y + h * 0.55
 		for share: float in [0.22, 0.78]:
 			var wx := lerpf(lo.x, hi.x, share)
+			glass.append(m.colors.size())
 			m.box(Vector3(wx - 0.35, wy, lo.y - 0.08), Vector3(wx + 0.35, wy + 0.7, hi.y + 0.08), WINDOW, true)
 	if wall == 2:
 		m.box(Vector3(-0.5, FLOOR_Y, lo.y - 0.08), Vector3(0.5, 2.05, hi.y + 0.08), DOOR)
 	_mark(m, from, OUTSIDE)
+	for pane: int in glass:
+		for i: int in 24:
+			m.colors[pane + i].a = HouseModels.GLASS
 
 
 ## A stepped gable roof along the longer side, with the chimney.
@@ -445,8 +462,6 @@ static func _inside(m: MeshBuilder, def: BuildingDef) -> void:
 			m.box(Vector3(-2.1 + i * 0.44, 1.58, r.position.y + 0.25), Vector3(-1.76 + i * 0.44, 1.74, r.position.y + 0.5), CRUST)
 		for i: int in 2:
 			m.box(Vector3(1.2 + i * 0.6, FLOOR_Y, -3.2), Vector3(1.65 + i * 0.6, 0.95, -2.8), LINEN)
-	elif not def.dwellings.is_empty():
-		_home(m, def)
 	elif def.category == &"storage":
 		var i := 0
 		for z: float in [r.position.y + 0.9, r.position.y + 2.5, r.position.y + 4.1, r.position.y + 5.7]:
@@ -468,27 +483,6 @@ static func _inside(m: MeshBuilder, def: BuildingDef) -> void:
 static func _table(def: BuildingDef) -> Vector2:
 	var r := covered(def)
 	return Vector2(r.get_center().x - 0.45, r.position.y + WALL + BED_LENGTH + (r.size.y - WALL * 2.0 - BED_LENGTH) * 0.55)
-
-
-static func _home(m: MeshBuilder, def: BuildingDef) -> void:
-	var r := covered(def)
-	var beds := bed_count(def)
-	var pitch := r.size.x / beds
-	var back := r.position.y + WALL
-	for i: int in beds:
-		var x := r.position.x + pitch * (i + 0.5)
-		var w := minf(pitch * 0.5 - 0.06, 0.42)
-		m.box(Vector3(x - w, FLOOR_Y, back), Vector3(x + w, 0.6, back + BED_LENGTH), POST)
-		m.box(Vector3(x - w + 0.05, 0.6, back + 0.02), Vector3(x + w - 0.05, 0.63, back + 0.5), LINEN)
-		m.box(Vector3(x - w - 0.01, 0.6, back + 0.6), Vector3(x + w + 0.01, 0.79, back + BED_LENGTH + 0.01), CLOTH[i % CLOTH.size()])
-	var t := _table(def)
-	m.box(Vector3(t.x - 0.85, 0.92, t.y - 0.38), Vector3(t.x + 0.85, 1.0, t.y + 0.38), SCAFFOLD, true)
-	for x: float in [-0.7, 0.6]:
-		m.box(Vector3(t.x + x, FLOOR_Y, t.y - 0.25), Vector3(t.x + x + 0.1, 0.92, t.y + 0.25), BEAM)
-	for side: float in [-1.0, 1.0]:
-		var z := t.y + side * 0.75
-		m.box(Vector3(t.x - 0.85, 0.6, z - 0.15), Vector3(t.x + 0.85, 0.68, z + 0.15), POST, true)
-	m.box(Vector3(t.x - 0.15, 1.0, t.y - 0.12), Vector3(t.x + 0.15, 1.12, t.y + 0.12), Color("#cf6a45"))
 
 
 static func _site(m: MeshBuilder, def: BuildingDef, x0: float, x1: float, z0: float, z1: float, h: float,

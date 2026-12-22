@@ -395,7 +395,7 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
 - Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
-- **Nowe modele budynków** (przyjęte przez autora 2026-12-22, następny duży krok, przed rybołówstwem): domy z wariantami → warsztaty →
+- **Nowe modele budynków** (przyjęte przez autora 2026-12-22, przed rybołówstwem): ✅ domy z wariantami → warsztaty →
   magazyn, wozownia, drobiazgi. Zaglądanie do środka zostaje. Prompty do Gemini: `assets/concepts/buildings/houses.md`.
 - **Pola rysowane po terenie** (pomysł autora 2026-12-22): gracz rysuje obszar, pole układa się na kształcie terenu zamiast go wyrównywać;
   plon i liczba pracowników z powierzchni; przyszłe prace ziemne (D19) mogą je spłaszczyć. Później wybór uprawy (kapusta, rzepa, pszenica,
@@ -670,3 +670,9 @@ Notatki z realizacji:
   a `tests/test_export.gd` eksportuje paczkę i porównuje wszystkie dane ze źródłem.
 
 Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane, ID zamiast referencji) — wtedy jego implementacja to kilka godzin, a nie przepisywanie projektu.
+- **Nowe domy (2026-12-22):** `HouseModels` (`src/view/buildings/house_models.gd`) buduje trzy wielkości po trzy odmiany według
+  `assets/concepts/buildings/`. Odmiana wynika z ID budynku (`look_of`), więc nie jest zapisywana, a podgląd stawiania pokazuje właściwą
+  (`BuildingSystem.next_id()`). Takie same domy współdzielą mesh (`finished`). Od 75 m rysuje się wersja uproszczona (ok. 5 razy mniej
+  trójkątów; `visibility_range`). Budowa ma pięć etapów. Duży dom ma piętro: łóżka stoją na antresoli (`bed_level`).
+  Okna mają alfę `GLASS`; świecą w materiale `RegionView.lit_material`, na który `BuildingsView` przełącza domy, w których ktoś nie śpi.
+  Dym z kominów to jeden MultiMesh animowany w `smoke.gdshader`. 17 domów z bliska: ok. 200 tys. trójkątów z cieniami, z daleka ok. 40 tys.

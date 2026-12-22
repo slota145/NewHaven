@@ -322,7 +322,8 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	var turn := b.rotation * PI * 0.5
 	var p := Vector3(local.x, 0.0, local.y).rotated(Vector3.UP, turn)
 	var centre := ProductionSystem.centre(b)
-	return Vector4(centre.x + p.x, b.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y + 0.02, centre.y + p.z,
+	var up := HouseModels.bed_level(def) if how == Indoors.BED else 0.0
+	return Vector4(centre.x + p.x, b.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y + 0.02 + up, centre.y + p.z,
 		wrapf(local.z + turn, -PI, PI))
 
 
