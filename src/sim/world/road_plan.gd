@@ -6,7 +6,7 @@ extends RefCounted
 var cells: Dictionary[int, int] = {}
 ## Height of the deck of new bridge cells, in centimetres.
 var decks: Dictionary[int, int] = {}
-## Cells the road cannot take (buildings, the campfire); it goes on behind them.
+## Cells the road cannot take (buildings, big rocks, the campfire); it goes on behind them.
 var blocked: Array[int] = []
 ## The road runs along x (otherwise along z): planks lie across.
 var along_x := true

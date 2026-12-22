@@ -18,6 +18,8 @@ const TAP_MAX_MOVE := 14.0
 ## Grid cells drawn around the footprint.
 const GRID_RADIUS := 5
 const NONE := Vector2i(-1, -1)
+## A quarry looks for its place at a big rock this far around (m).
+const ROCK_REACH := 12
 
 var runner: SimRunner
 ## While roads are drawn, touches are not for this tool.
@@ -86,6 +88,11 @@ func rotate_building() -> void:
 	if not active():
 		return
 	var centre := _centre_cell()
+	if _seeks_rock() and origin != NONE:
+		# another side of the rock that is near enough
+		for k: int in range(1, 4):
+			if _to_rock(centre, (rotation_q + k) % 4):
+				return
 	rotation_q = (rotation_q + 1) % 4
 	if origin != NONE:
 		origin = NONE
@@ -162,7 +169,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_drag_moved = true
 			var cell := _cell_at(d.position)
 			if _drag_moved and cell != NONE:
-				_set_origin(cell + _drag_offset)
+				_move_to(cell + _drag_offset + _half())
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
@@ -224,10 +231,32 @@ func _tap(screen_pos: Vector2) -> void:
 
 
 ## Puts the preview so that the given cell is in its middle.
+## A quarry goes to the nearest free place at a big rock by itself and turns its back to it.
 func _move_to(cell: Vector2i) -> void:
+	if not _seeks_rock() or not _to_rock(cell):
+		_set_origin(cell - _half())
+
+
+func _half() -> Vector2i:
 	var s := size()
 	@warning_ignore("integer_division")
-	_set_origin(cell - Vector2i(s.x / 2, s.y / 2))
+	return Vector2i(s.x / 2, s.y / 2)
+
+
+func _seeks_rock() -> bool:
+	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
+	return def != null and def.rock_cells > 0 and RockFace.applies(runner.simulation.region)
+
+
+func _to_rock(cell: Vector2i, only := -1) -> bool:
+	var spot := RockFace.nearest(runner.simulation, runner.simulation.building_defs[def_id], cell, ROCK_REACH, only)
+	if spot.z < 0:
+		return false
+	if spot.z != rotation_q:
+		rotation_q = spot.z
+		origin = NONE
+	_set_origin(Vector2i(spot.x, spot.y))
+	return true
 
 
 func _set_origin(o: Vector2i) -> void:
@@ -267,6 +296,11 @@ func _refresh() -> void:
 	b.done = true
 	b.ground_low = heights.x
 	b.base_height = floor_level if floor_level >= 0 else heights.y
+	if _seeks_rock():
+		b.face = true
+		b.base_height = RockFace.floor_of(sim.region, Rect2i(origin, s), rotation_q) - 1
+		b.ground_low = b.base_height
+	_preview_material.no_depth_test = b.face  # seen through the rock that will be cut away
 	_preview.mesh = BuildingModels.build(def, b, 1.0, 1.0)
 	var centre := Vector2(origin) + Vector2(s) * 0.5
 	_preview.transform = Transform3D(Basis(Vector3.UP, rotation_q * PI * 0.5),

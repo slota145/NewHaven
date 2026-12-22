@@ -346,7 +346,14 @@ func camp() -> int:
 	var size := _sim.region.size
 	if campfire < 0:
 		@warning_ignore("integer_division")
-		campfire = _camp_spot(Vector2i(size / 2, size * 55 / 100), 1, false)
+		var centre := Vector2i(size / 2, size * 55 / 100)
+		if _sim.region.version >= 3:
+			# on the same side of the river as the nearest big rock
+			var shape := RegionShape.new(_sim.region.world_seed, size, _sim.region.version)
+			if not shape.rocks.is_empty():
+				campfire = _camp_spot(centre, 1, false, shape)
+		if campfire < 0:
+			campfire = _camp_spot(centre, 1, false)
 		if campfire < 0:
 			campfire = _free_cell(_sim.region.index(size >> 1, size >> 1))
 	return campfire
@@ -361,8 +368,9 @@ func _tent(family: int) -> int:
 	return tents[family]
 
 
-## The nearest free flat 3 × 3 place around the centre, looking every `gap` cells.
-func _camp_spot(centre: Vector2i, gap: int, for_tent: bool) -> int:
+## The nearest free flat 3 × 3 place around the centre, looking every `gap` cells. shape: only on the side of the river
+## where its first rock is.
+func _camp_spot(centre: Vector2i, gap: int, for_tent: bool, shape: RegionShape = null) -> int:
 	var size := _sim.region.size
 	var taken: Dictionary[int, bool] = {}
 	for family: int in tents:
@@ -374,6 +382,8 @@ func _camp_spot(centre: Vector2i, gap: int, for_tent: bool) -> int:
 				if maxi(absi(dx), absi(dz)) != r:
 					continue
 				var p := centre + Vector2i(dx, dz) * gap
+				if shape and (p.x > shape.river_x(p.y)) != (shape.crag.x > shape.river_x(shape.crag.y)):
+					continue
 				if not for_tent and not _clearing(p):
 					continue
 				if not taken.has(_sim.region.index(p.x, p.y)) and _free_place(Rect2i(p - Vector2i.ONE, Vector2i(3, 3))):

@@ -8,7 +8,7 @@ func run() -> void:
 		_model(defs.building(id))
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.building(id)
-		check(BuildingModels.has_far_form(def) or def.pit or def.field, "%s: has a model" % id)
+		check(WorkshopModels.is_workshop(def) or HouseModels.is_house(def) or def.pit or def.field, "%s: has a model" % id)
 	await _in_the_world()
 	WorkshopModels.clear()
 	HouseModels.clear()

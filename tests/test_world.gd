@@ -5,6 +5,8 @@ extends "res://tests/test_base.gd"
 
 ## Checksum of the land of region 1234 as it was before version 2.
 const OLD_LAND := 124972092
+## The same for version 2 (before the big rocks).
+const BAY_LAND := 90741440
 
 
 func run() -> void:
@@ -83,14 +85,20 @@ func _sea() -> void:
 	var all := 5 * GameSetup.REGION_SIZES.size()
 	check(bays == all, "4 m of water within 10 m from the shore of every bay (%d/%d)" % [bays, all])
 	check(crags == all, "rock to quarry in every region (%d/%d)" % [crags, all])
-	var old := RegionGenerator.generate(1234, 128, 1)
+	check(_land(1) == OLD_LAND, "the land from before the harbours has not changed (%d)" % _land(1))
+	check(_land(2) == BAY_LAND, "nor has the land from before the big rocks (%d)" % _land(2))
+
+
+func _land(version: int) -> int:
+	var old := RegionGenerator.generate(1234, 128, version)
 	var hash_of := 0
 	for i: int in old.heights.size():
 		if old.terrain[i] != RegionMap.WATER:
 			hash_of = (hash_of * 31 + old.heights[i] * 7 + old.terrain[i]) & 0x3fffffff
-	check(hash_of == OLD_LAND, "the land of older games has not changed (%d)" % hash_of)
+	return hash_of
 
 
+## A quarry on flat rock, as in games from before the big rocks.
 func _quarry() -> void:
 	var setup: GameSetup = defs.setup(&"normal")
 	setup.world_seed = 1234
@@ -98,6 +106,9 @@ func _quarry() -> void:
 	setup.starting_families = 6
 	setup.starting_goods[&"bread"] = 5000
 	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	var before := sim.to_dict()
+	before["region_version"] = 2
+	sim.from_dict(before)
 	var at := Vector2i(-1, -1)
 	var refused := false
 	for z: int in range(0, 118):
@@ -114,7 +125,7 @@ func _quarry() -> void:
 	var b: Building = sim.buildings.buildings[id]
 	check(b.workers == 3 and sim.stockpile.amount(&"stone") >= 20, "stone comes to the store (%d in 3 days)" % sim.stockpile.amount(&"stone"))
 	var old := sim.to_dict()
-	check(int(old["region_version"]) == RegionShape.LATEST, "the save knows the version of its region")
+	check(int(old["region_version"]) == 2 and not sim.buildings.buildings[id].face, "the save knows the version of its region")
 	var early := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
 	early.from_dict({"seed": 1234, "region_size": 128})
 	check(early.region.version == 1 and early.region.terrain == RegionGenerator.generate(1234, 128, 1).terrain,

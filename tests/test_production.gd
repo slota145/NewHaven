@@ -163,7 +163,12 @@ func _woodcutter() -> void:
 	sim.events.trees_grown.connect(func(cells: PackedInt32Array) -> void: grown.append_array(cells))
 	for i: int in sim.balance.tree_regrow_days * GameCalendar.MINUTES_PER_DAY:
 		sim.step()
-	check(grown.has(first), "a cut tree grows back after %d days" % sim.balance.tree_regrow_days)
+	var back := 0
+	var trodden := 0
+	for i: int in per_day:
+		back += 1 if grown.has(cut[i]) else 0
+		trodden += 1 if sim.paths.levels.has(cut[i]) else 0
+	check(back > 0 and back + trodden >= per_day, "cut trees grow back after %d days, but not on a path (%d + %d of %d)" % [sim.balance.tree_regrow_days, back, trodden, per_day])
 
 	# no trees left in range
 	var lonely := _sim(77)

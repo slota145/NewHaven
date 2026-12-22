@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, fields, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, fields, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -58,6 +58,8 @@ func _run() -> void:
 		return
 	if part == "workshops":
 		await _workshops(game, out)
+	if part == "rocks":
+		await _rocks(game, out)
 	if part == "workshops_near":
 		await _workshops_near(game, out)
 	if part == "houses":
@@ -849,14 +851,9 @@ func _sea(game: Node, out: String) -> void:
 	sim.population.add_settlers(8, 0)
 	var size := sim.region.size
 	var shape := RegionShape.new(sim.world_seed, size, sim.region.version)
-	var best := Vector2i(-1, -1)
-	for r: int in 14:
-		for turn: int in 4:
-			for z: int in range(int(shape.crag.y) - 4 - r, int(shape.crag.y) - 4 + r + 1):
-				for x: int in range(int(shape.crag.x) - 4 - r, int(shape.crag.x) - 4 + r + 1):
-					if best.x < 0 and sim.buildings.check(&"quarry", Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
-						best = Vector2i(x, z)
-	print("bay at x ", shape.bay_x, ", quarry at ", best, " id ", sim.buildings.place(&"quarry", best, 0))
+	var spot := RockFace.nearest(sim, sim.building_defs[&"quarry"], Vector2i(shape.crag), 34)
+	var best := Vector2i(spot.x, spot.y)
+	print("bay at x ", shape.bay_x, ", quarry at ", best, " id ", sim.buildings.place(&"quarry", best, spot.z))
 	for i: int in 1440 + 240:
 		sim.step()
 	var shots := {
@@ -864,7 +861,7 @@ func _sea(game: Node, out: String) -> void:
 		"sea_shore": [Vector2(shape.bay_x - 4, shape.coast_z(shape.bay_x) + 2), -30.0, 22.0],
 		"sea_far": [Vector2(size * 0.5, size * 0.8), 180.0, 170.0],
 		"sea_open": [Vector2(shape.bay_x, size + 20), 150.0, 110.0],
-		"sea_quarry": [Vector2(best) + Vector2(4, 5), 25.0, 19.0],
+		"sea_quarry": [Vector2(best) + Vector2(4, 4), spot.z * 90.0 + 25.0, 19.0],
 		"sea_edge": [Vector2(4, size * 0.6), 60.0, 110.0],
 	}
 	for name: String in shots:
@@ -918,6 +915,56 @@ func _workshops(game: Node, out: String) -> void:
 	_look(game, sim.region.index(centre.x, centre.y), 30.0, 42.0)
 	await _frames(50)
 	_save(out, "workshops_evening")
+
+
+## A big rock with quarries around it: planned, being built, working, in the evening and in winter.
+func _rocks(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	var rock: RegionShape.Rock = RegionShape.new(sim.world_seed, sim.region.size, sim.region.version).rocks[0]
+	var centre := Vector2i(rock.at)
+	_hour(sim, 10)
+	_look(game, sim.region.index(centre.x, centre.y), 25.0, 42.0)
+	await _frames(20)
+	_save(out, "rocks_before")
+	game.build_tool.start(&"quarry")
+	game.build_tool._move_to(centre + Vector2i(4, int(rock.radius) + 2))
+	var ghost: BuildTool = game.build_tool
+	_look(game, sim.region.index(ghost.origin.x + 4, ghost.origin.y + 4), ghost.rotation_q * 90.0 + 25.0, 24.0)
+	await _frames(20)
+	_save(out, "rocks_plan")
+	game.build_tool.cancel()
+	var made: Array[int] = []
+	for i: int in 4:
+		var spot := RockFace.nearest(sim, sim.building_defs[&"quarry"], centre + Vector2i(6, 14), 34)
+		if spot.z < 0:
+			break
+		made.append(sim.buildings.place(&"quarry", Vector2i(spot.x, spot.y), spot.z))
+		if i != 1:
+			var b: Building = sim.buildings.buildings[made[-1]]
+			sim.scheduler.cancel(b.finish_event)
+			sim.buildings._on_finished({"data": {"id": b.id}})
+	print("quarries: ", made.size(), " (triangles below)")
+	_hour(sim, 6)
+	_hour(sim, 8)
+	await _frames(20)
+	_save(out, "rocks_after")
+	print("triangles %d k" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0))
+	_hour(sim, 11)
+	for i: int in mini(made.size(), 3):
+		var b: Building = sim.buildings.buildings[made[i]]
+		var c := ProductionSystem.centre(b)
+		_look(game, sim.region.index(int(c.x), int(c.y)), b.rotation * 90.0 + [28.0, -30.0, 20.0][i], 19.0)
+		await _frames(20)
+		_save(out, "rocks_near%d" % i)
+	_look(game, sim.region.index(centre.x, centre.y), 60.0, 100.0)
+	await _frames(20)
+	_save(out, "rocks_far")
+	sim.tick = 20 * 1440 + 11 * 60
+	_look(game, sim.region.index(centre.x, centre.y), 25.0, 45.0)
+	await _frames(20)
+	_save(out, "rocks_winter")
 
 
 ## Each workshop alone in the open with its people, shut and opened.

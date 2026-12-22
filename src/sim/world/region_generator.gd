@@ -18,8 +18,10 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 	var moisture := RegionShape.noise(world_seed + 3, 0.05, 2)
 	var sea := PackedFloat32Array()  # > 0: how far into the sea (m)
 	sea.resize(size * size)
-	var crags := PackedByteArray()
-	crags.resize(size * size)
+	var stony := PackedByteArray()
+	stony.resize(size * size)
+	var by_rock := PackedByteArray()
+	by_rock.resize(size * size)
 	for z: int in size:
 		var river := shape.river_x(z)
 		var half := shape.river_half(z)
@@ -27,7 +29,9 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 			var i := z * size + x
 			map.heights[i] = roundi(shape.height_m(x, z, river, half) / STEP)
 			sea[i] = shape.sea
-			crags[i] = 1 if shape.on_crag else 0
+			stony[i] = 1 if shape.on_crag or shape.on_rubble else 0
+			by_rock[i] = 1 if shape.by_rock else 0
+			map.crags[i] = 1 if shape.on_crag and version >= 3 else 0
 
 	# terrain kinds
 	for z: int in size:
@@ -39,7 +43,7 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 				kind = RegionMap.WATER
 			elif sea[i] == 0.0 and h <= map.water_level + 3 and _near_sea(map, sea, x, z, 4):
 				kind = RegionMap.SAND
-			elif crags[i] or h * STEP > 6.3 or _steepness(map, x, z) >= 4:
+			elif stony[i] or h * STEP > 6.3 or _steepness(map, x, z) >= 4:
 				kind = RegionMap.ROCK
 			elif h <= map.water_level + 3 and moisture.get_noise_2d(x, z) > 0.2 and not _near_sea(map, sea, x, z, 10):
 				kind = RegionMap.MARSH
@@ -58,6 +62,8 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 				chance = 0.012
 			elif kind == RegionMap.MARSH:
 				chance = 0.03
+			if by_rock[z * size + x]:
+				chance *= 0.15
 			if chance > 0.0 and hash01(world_seed, x, z) < chance:
 				map.tree_cells.append(z * size + x)
 				var high := map.height(x, z) * STEP > 5.0

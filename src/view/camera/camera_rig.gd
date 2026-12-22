@@ -23,6 +23,8 @@ var camera := Camera3D.new()
 var _shown_target := Vector3.ZERO
 var _shown_yaw := 0.0
 var _shown_distance := 60.0
+## How much the camera is raised to stay over a rock it would be inside of (m).
+var _lift := 0.0
 
 
 func _ready() -> void:
@@ -39,6 +41,7 @@ func snap() -> void:
 	_shown_target = target
 	_shown_yaw = yaw
 	_shown_distance = distance
+	_lift = _needed_lift()
 	_place()
 
 
@@ -80,6 +83,7 @@ func _process(delta: float) -> void:
 	_shown_target = _shown_target.lerp(target, k)
 	_shown_yaw = lerpf(_shown_yaw, yaw, k)
 	_shown_distance = lerpf(_shown_distance, distance, k)
+	_lift = lerpf(_lift, _needed_lift(), k * 0.7)
 	_place()
 
 
@@ -90,8 +94,21 @@ func _clamp() -> void:
 		target.y = ground_height.call(target.x, target.z)
 
 
-func _place() -> void:
+func _offset() -> Vector3:
 	var pitch := pitch_for(_shown_distance)
-	var offset := Vector3(sin(_shown_yaw) * cos(pitch), sin(pitch), cos(_shown_yaw) * cos(pitch)) * _shown_distance
-	camera.global_position = _shown_target + offset
+	return Vector3(sin(_shown_yaw) * cos(pitch), sin(pitch), cos(_shown_yaw) * cos(pitch)) * _shown_distance
+
+
+func _needed_lift() -> float:
+	if not ground_height.is_valid():
+		return 0.0
+	var at := _shown_target + _offset()
+	var highest := -INF
+	for d: Vector2 in [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+		highest = maxf(highest, float(ground_height.call(at.x + d.x, at.z + d.y)))
+	return maxf(highest + 1.5 - at.y, 0.0)
+
+
+func _place() -> void:
+	camera.global_position = _shown_target + _offset() + Vector3(0, _lift, 0)
 	camera.look_at(_shown_target, Vector3.UP)

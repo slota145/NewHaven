@@ -4,9 +4,9 @@ extends RefCounted
 ## bay with deep water by the shore, and crags. Also answers outside the region (the view draws the land and
 ## sea around it). RegionGenerator turns it into the cells of a RegionMap.
 ## Versions: 1 = regions of games started before the harbours (the same land for old saves, only a deeper
-## sea), 2 = a wider sea, a natural bay and a crag to quarry.
+## sea), 2 = a wider sea, a natural bay and a crag to quarry, 3 = big rocks standing out of the land instead of it.
 
-const LATEST := 2
+const LATEST := 3
 const WATER_LEVEL_M := 2.0
 ## The deepest sea bed under the water level (m).
 const DEEPEST := 10.0
@@ -23,13 +23,31 @@ var meander: FastNoiseLite
 ## The middle of the bay (x), and half its width.
 var bay_x := 0.0
 var bay_half := 20.0
+## The rock to quarry nearest to the start (its radius only in version 2).
 var crag := Vector2.ZERO
 var crag_radius := 0.0
+var rocks: Array[Rock] = []
 ## > 0: how far into the sea the place asked about last is (m).
 var sea := 0.0
 ## The place asked about last is a crag.
 var on_crag := false
+## Fallen stones around a big rock.
+var on_rubble := false
+## At the foot of a big rock, where few trees grow.
+var by_rock := false
 var _phase: float
+
+
+## A big rock: steep walls all around, higher ledges towards its middle.
+class Rock:
+	var at: Vector2
+	var radius: float
+	## Height of the ground it stands on and of its top above that (m).
+	var ground: float
+	var high: float
+	var turn: float
+	## Longer one way than the other.
+	var squash: float
 
 
 func _init(p_seed: int, p_size: int, p_version: int = LATEST) -> void:
@@ -48,12 +66,103 @@ func _init(p_seed: int, p_size: int, p_version: int = LATEST) -> void:
 	bay_half = clampf(width * 0.32, 8.0, 26.0)
 	var play := (RegionGenerator.hash01(p_seed, 11, 3) - 0.5) * 0.16 * width
 	bay_x = (width * 0.48 if left else size - width * 0.48) + play
-	if version >= 2:
+	if version >= 3:
+		_place_rocks()
+	elif version == 2:
 		crag_radius = clampf(size * 0.075, 6.0, 13.0)
 		var z := size * (0.3 + 0.12 * RegionGenerator.hash01(p_seed, 13, 5))
 		var river := river_x(z)
 		var side := river * 0.45 if river > size * 0.5 else river + (size - river) * 0.55
 		crag = Vector2(side, z)
+
+
+## The first rock stands a short walk from where the settlers camp, on the same side of the river as the bay if there
+## is room; the others anywhere with room around them.
+func _place_rocks() -> void:
+	var camp := Vector2(size * 0.5, size * 0.55)
+	_place_first_rock(camp)
+	for i: int in range(1, clampi(roundi(size / 32.0) - 1, 1, 8)):
+		var r := minf(size * 0.12, 9.0 + 6.0 * _dice(i, 0))
+		for attempt: int in range(1, 300):
+			var at := Vector2(_dice(i, attempt), _dice(i + 500, attempt)) * (size - 2.0 * r - 8.0) + Vector2.ONE * (r + 4.0)
+			if _room_for_rock(at, r, camp):
+				_add_rock(at, r, i)
+				break
+
+
+func _place_first_rock(camp: Vector2) -> void:
+	var bay_right := bay_x > river_x(size * 0.8)
+	for bay_side: bool in [true, false]:
+		for r: float in [12.0, 10.0, 8.0]:
+			var places: Array[Vector2] = []
+			for z: int in range(0, size, 4):
+				for x: int in range(0, size, 4):
+					var at := Vector2(x, z)
+					if at.distance_to(camp) < 65.0 and (not bay_side or (x > river_x(z)) == bay_right) and _room_for_rock(at, r, camp):
+						places.append(at)
+			if places.is_empty():
+				continue
+			places.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.distance_squared_to(camp) < q.distance_squared_to(camp))
+			# one of the nearest
+			_add_rock(places[floori(_dice(0, 1) * mini(places.size(), 12))], r, 0)
+			crag = rocks[0].at
+			return
+
+
+func _add_rock(at: Vector2, r: float, i: int) -> void:
+	var rock := Rock.new()
+	rock.at = at.round()
+	rock.radius = r
+	rock.ground = snappedf(clampf(_hills(rock.at.x, rock.at.y), 2.75, 4.5), 0.25)
+	rock.high = r * 0.5 + 1.0 + 2.5 * _dice(i, 9001)
+	rock.turn = _dice(i + 500, 9002) * PI
+	rock.squash = lerpf(0.85, 1.15, _dice(i + 1000, 9003))
+	rocks.append(rock)
+
+
+func _dice(rock: int, n: int) -> float:
+	return RegionGenerator.hash01(world_seed + 61, rock * 131 + 7, n)
+
+
+## Dry flat land for a rock and for quarries around it.
+func _room_for_rock(at: Vector2, r: float, camp: Vector2) -> bool:
+	var reach := r + 9.0
+	if at.x < r + 4.0 or at.y < r + 4.0 or at.x > size - r - 4.0 or at.distance_to(camp) < r + 13.0:
+		return false
+	for k: int in range(-1, 2):
+		if coast_z(at.x + k * r) - at.y < reach + 3.0 or absf(at.x - river_x(at.y + k * reach)) < reach + 3.0:
+			return false
+	for other: Rock in rocks:
+		if at.distance_to(other.at) < r + other.radius + 16.0:
+			return false
+	return true
+
+
+## The land without the sea, the river and rocks (m).
+func _hills(x: float, z: float) -> float:
+	return 2.6 + 5.5 * pow(0.5 + 0.5 * hills.get_noise_2d(x, z), 1.6) + 0.35 * detail.get_noise_2d(x, z)
+
+
+## The land with the big rocks: flat around each, then steep walls.
+func _with_rocks(x: int, z: int, h: float) -> float:
+	for rock: Rock in rocks:
+		var d := Vector2(x, z) - rock.at
+		if d.length_squared() > rock.radius * rock.radius * 6.0:
+			continue
+		d = d.rotated(rock.turn)
+		var ragged := RegionGenerator.hash01(world_seed + 31, floori(x / 2.0), floori(z / 2.0))
+		var far := Vector2(d.x * rock.squash, d.y / rock.squash).length() / rock.radius + 0.2 * detail.get_noise_2d(x + 300, z) + 0.12 * (ragged - 0.5)
+		h = lerpf(rock.ground, h, smoothstep(1.35, 2.1, far))
+		by_rock = by_rock or far < 1.8
+		if far < 1.0:
+			on_crag = true
+			var block := RegionGenerator.hash01(world_seed + 37, floori((x + 1) / 3.0), floori(z / 3.0))
+			var ledge := snappedf((rock.high - 3.0) * smoothstep(0.1, 0.8, 1.0 - far), 1.25)
+			h = rock.ground + snappedf(3.0 + ledge + 1.1 * block + 0.3 * ragged, 0.25)
+		elif far < 1.35 and RegionGenerator.hash01(world_seed + 43, x, z) < 0.05:
+			on_rubble = true
+			h += 0.5 if ragged < 0.6 else 0.75
+	return h
 
 
 func river_x(z: float) -> float:
@@ -90,7 +199,7 @@ func depth_at(x: float, z: float, d: float) -> float:
 	return clampf(depth, 0.4, DEEPEST)
 
 
-## Height of the ground (m). Also sets `sea` and `on_crag`.
+## Height of the ground (m). Also sets `sea`, `on_crag`, `on_rubble` and `by_rock`.
 func height_m(x: int, z: int, river := NAN, half := NAN) -> float:
 	if is_nan(river):
 		river = river_x(z)
@@ -99,6 +208,10 @@ func height_m(x: int, z: int, river := NAN, half := NAN) -> float:
 	var h := 2.6 + 5.5 * pow(hill, 1.6) + 0.35 * detail.get_noise_2d(x, z)
 	sea = 0.0
 	on_crag = false
+	on_rubble = false
+	by_rock = false
+	if not rocks.is_empty():
+		h = _with_rocks(x, z, h)
 	if crag_radius > 0.0:
 		var far := Vector2(x, z).distance_to(crag) / crag_radius + 0.35 * detail.get_noise_2d(x + 300, z)
 		if far < 1.0:

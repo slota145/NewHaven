@@ -129,7 +129,7 @@ func on_roads_changed(cells: PackedInt32Array, trees: PackedInt32Array) -> void:
 
 
 func is_blocked(cell: int) -> bool:
-	return _sim.buildings.occupancy[cell] != 0 and _sim.buildings.fields[cell] == 0
+	return _sim.buildings.occupancy[cell] != 0 and _sim.buildings.fields[cell] == 0 or _map.is_crag(cell)
 
 
 func is_water(cell: int) -> bool:
@@ -139,7 +139,7 @@ func is_water(cell: int) -> bool:
 ## Free dry ground a person can stand on.
 func can_stand(x: int, z: int) -> bool:
 	return _map.in_bounds(x, z) and _sim.buildings.occupancy[_map.index(x, z)] == 0 and not is_water(_map.index(x, z)) \
-		and not is_cluttered(_map.index(x, z))
+		and not is_cluttered(_map.index(x, z)) and not _map.is_crag(_map.index(x, z))
 
 
 func is_cluttered(cell: int) -> bool:

@@ -409,10 +409,13 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   - spichlerz na duże zbiory i licznik „zapasów starczy na X dni, żniwa za Y".
   - **święto plonów** po żniwach: ognisko, stoły i tańce na placu (przyjęte 2026-12-22);
   - Do rozwiązania: zapisy ze starym cyklem dziennym.
-- **Duże skały i kamieniołomy przy nich** (pomysł autora 2026-12-22, szczegóły do potwierdzenia): w świecie stoją wielkie wystające skały,
-  a kamieniołom przykleja się tyłem do ich ściany; przy jednej skale mieści się kilka. Koniec z modelem uciętym jak wbudowany w ścianę.
-  Skały to nowa wersja `RegionShape` (3), więc zapisane gry zachowują swój ląd, a stare kamieniołomy na płaskiej skale działają dalej.
-  Wzór: `quarry_v01.jpg`. Do rozstrzygnięcia: skała jako wysoki teren (pionowe ściany z komórek) czy osobny model na terenie.
+- **Duże skały i kamieniołomy przy nich** (pomysł autora, zrobione 2026-12-22, ląd w wersji 3): skała to po prostu wysoki teren
+  o stromych ścianach (`RegionShape.rocks`, komórki w `RegionMap.crags`), 2–7 na region, pierwsza zawsze blisko obozu (zwykle 20–50 m), z miejscem
+  na co najmniej 3 kamieniołomy (zwykle 5–8). Skała, obóz i zatoka są w miarę możności po tej samej stronie rzeki. Nikt się na nią nie wspina, drogi ją omijają. Kamieniołom (`RockFace`) stoi tyłem w skale
+  i przodem na płaskim; budowa wycina w terenie podłogę i dwie półki, więc ściany są prawdziwą skałą. Narzędzie budowy samo szuka
+  najbliższego miejsca do 12 m od palca i obraca budynek, „Obróć" przeskakuje na inny bok skały. Kamień jest nieskończony, ograniczona
+  jest liczba miejsc. Regiony starszych gier mają swój ląd i starą zasadę (płaska skała, 24 komórki); ich kamieniołomy dostają
+  własny mały pagórek. Kamera unosi się, gdy weszłaby w skałę. Na później: skały z piaskowca.
 - **Ustawienia grafiki** (przyjęte przez autora 2026-12-22): jakość dla słabszych telefonów (cienie, odległość wersji uproszczonych, gęstość drobiazgów
   i zboża, limit FPS), zapisywana dla urządzenia, nie w zapisie gry. Punkt odniesienia: test na S25 Ultra (kompilacja 44), 539 osób, 61 FPS z góry, 72 z bliska.
 - **Rybołówstwo w dwóch krokach** (pomysł autora 2026-12-22): (1) rybacy nabrzeżni: wędka z nabrzeża lub mała łódka, także na rzece
@@ -648,8 +651,9 @@ Notatki z realizacji:
   Do zrobienia później: bruk (gdy będzie kamień), budowa dróg trwająca w czasie.
 - **Morze i kamień (2026-12-22):** kształt terenu liczy `RegionShape` (także poza regionem), a `RegionGenerator` robi z niego
   komórki. Region ma **wersję** (`region_version` w zapisie): 1 = gry sprzed portów (ląd bez zmian, pogłębione tylko morze),
-  2 = szersze morze, zatoka z 4 m wody najdalej 10 m od brzegu i skała na kamieniołom. **Zmiana wyglądu lądu = nowa wersja**
-  (pilnuje tego `OLD_LAND` w `test_world`). Dno sięga 10 m pod wodę, więc `RegionMap.heights` może być ujemne; wysokość
+  2 = szersze morze, zatoka z 4 m wody najdalej 10 m od brzegu i skała na kamieniołom,
+  3 = zamiast niej duże wystające skały. **Zmiana wyglądu lądu = nowa wersja**
+  (pilnują tego `OLD_LAND` i `BAY_LAND` w `test_world`). Dno sięga 10 m pod wodę, więc `RegionMap.heights` może być ujemne; wysokość
   powierzchni (ląd albo woda) daje `surface_m()`. `Surroundings` rysuje ląd i morze 256 m wokół regionu, tylko w widoku.
   Woda: `RegionView.show_sea()` podaje shaderowi głębokość i odległość od brzegu; to, co pod wodą (dno, pale, mury),
   przyciemnia i porasta glonami `terrain.gdshader`. Kamera sięga 40 m w głąb morza.

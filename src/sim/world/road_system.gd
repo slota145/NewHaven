@@ -177,7 +177,7 @@ func _plan(from: Vector2i, to: Vector2i, kind: int, stairs: int) -> RoadPlan:
 		for cell: int in _brush(at):
 			if p.cells.has(cell) or p.blocked.has(cell):
 				continue
-			if _sim.buildings.occupancy[cell] != 0 or cell == _sim.routine.campfire:
+			if _sim.buildings.occupancy[cell] != 0 or cell == _sim.routine.campfire or map.is_crag(cell):
 				p.blocked.append(cell)
 			elif not map.is_water(cell % map.size, _row(cell)) and kinds.get(cell, Kind.NONE) < kind:
 				p.cells[cell] = kind

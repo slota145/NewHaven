@@ -17,6 +17,8 @@ var ground_low: int
 var cells := PackedInt32Array()
 ## A drawn field's gate: the cell outside it ((-1, -1) = in the middle of the front, as in a building).
 var gate := Vector2i(-1, -1)
+## A quarry cut into a big rock (RockFace), not lying on flat rock.
+var face := false
 var done := false
 var started_tick: int
 var finish_tick: int
@@ -76,6 +78,8 @@ func to_dict() -> Dictionary:
 		"event": finish_event, "workers": workers, "wanted": wanted_workers, "prio": priority,
 		"paused": paused, "input": input, "output": output,
 		"cycle": cycle_active, "work": work, "target": target, "status": status}
+	if face:
+		d["face"] = true
 	if not cells.is_empty():
 		d["cells"] = Array(cells)
 		d["gate"] = [gate.x, gate.y]
@@ -95,6 +99,7 @@ static func from_dict(d: Dictionary) -> Building:
 		b.cells.append(int(cell))
 	var way_in: Array = d.get("gate", [-1, -1])
 	b.gate = Vector2i(int(way_in[0]), int(way_in[1]))
+	b.face = bool(d.get("face", false))
 	b.done = bool(d["done"])
 	b.started_tick = int(d["start"])
 	b.finish_tick = int(d["finish"])

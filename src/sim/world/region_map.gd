@@ -20,6 +20,8 @@ var version := 0
 var heights := PackedInt32Array()
 ## Index into TERRAIN_IDS, per cell.
 var terrain := PackedByteArray()
+## 1 where a big rock stands (regions since version 3): too steep to climb, but quarries can be cut into it.
+var crags := PackedByteArray()
 ## Cells below this height (in steps) are under water.
 var water_level: int
 ## Trees: cell index and kind (parallel arrays).
@@ -38,6 +40,7 @@ func _init(p_world_seed: int = 0, p_size: int = 0) -> void:
 	size = p_size
 	heights.resize(size * size)
 	terrain.resize(size * size)
+	crags.resize(size * size)
 
 
 func index(x: int, z: int) -> int:
@@ -76,6 +79,11 @@ func is_water(x: int, z: int) -> bool:
 
 func water_level_m() -> float:
 	return water_level * HEIGHT_STEP
+
+
+## A big rock still stands there (nobody has cut it away).
+func is_crag(cell: int) -> bool:
+	return crags[cell] != 0 and not height_edits.has(cell)
 
 
 ## How many cells of each terrain kind (for tests and the debug panel).

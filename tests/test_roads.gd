@@ -21,6 +21,7 @@ func run() -> void:
 func _sim(families := 3, free := false) -> Simulation:
 	var setup: GameSetup = defs.setup(&"normal")
 	setup.world_seed = 1234
+	setup.region_size = 192  # long free strips are needed
 	setup.starting_families = families
 	setup.starting_children = 0
 	setup.starting_goods[&"bread"] = 5000

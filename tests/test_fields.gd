@@ -112,7 +112,8 @@ func _by_size() -> void:
 
 func _ways() -> void:
 	var sim := _sim(true)
-	var o := _land(sim, Vector2i(24, 14))
+	# with free ground around it
+	var o := _land(sim, Vector2i(32, 22)) + Vector2i(4, 4)
 	var size := sim.region.size
 	# a ring of field around a free yard
 	var wanted := PackedInt32Array()

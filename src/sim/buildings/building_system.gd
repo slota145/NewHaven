@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -14,6 +14,7 @@ const PROBLEM_TEXT := {
 	Problem.COST: "Brakuje towarów",
 	Problem.ROAD: "Tędy biegnie droga",
 	Problem.NO_ROCK: "Kamieniołom musi stać na skałach (szare miejsca)",
+	Problem.NO_FACE: "Kamieniołom musi stać tyłem do dużej skały",
 	Problem.TOO_SMALL: "Za małe pole",
 	Problem.TOO_BIG: "Za duże pole",
 }
@@ -84,9 +85,14 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 				bad_terrain = true
 	if bad_terrain:
 		return Problem.TERRAIN
-	if rock < def.rock_cells:
+	if _at_rock(def):
+		if not RockFace.fits(map, rect, rotation):
+			return Problem.NO_FACE
+	elif rock < def.rock_cells:
 		return Problem.NO_ROCK
-	if def.field:
+	if _at_rock(def):
+		pass  # the rock is cut as deep as needed
+	elif def.field:
 		for cell: int in FieldPlan.rect_cells(rect, map.size):
 			if _too_steep(cell):
 				return Problem.STEEP
@@ -101,6 +107,11 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
 		return Problem.COST
 	return Problem.NONE
+
+
+## A quarry here is cut into a big rock; in older regions it lies on flat rock.
+func _at_rock(def: BuildingDef) -> bool:
+	return def.rock_cells > 0 and RockFace.applies(_sim.region)
 
 
 ## Starts a construction site; returns its id, or 0 when it cannot be placed (command_failed is emitted).
@@ -261,6 +272,13 @@ func _start(b: Building, def: BuildingDef) -> int:
 	b.ground_low = heights.x
 	if def.field:
 		b.base_height = heights.y
+	elif _at_rock(def):
+		# the ground itself is its floor: models put theirs one step above the base
+		b.face = true
+		b.base_height = RockFace.floor_of(_sim.region, b.rect(), b.rotation) - 1
+		b.ground_low = b.base_height
+		RockFace.carve(_sim.region, b.rect(), b.rotation)
+		_sim.events.terrain_changed.emit(b.rect())
 	else:
 		b.base_height = level(def, heights)
 		_dig(b)

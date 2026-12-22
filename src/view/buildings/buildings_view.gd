@@ -130,7 +130,7 @@ func _refresh(id: int) -> void:
 	var centre := Vector2(b.origin) + Vector2(b.size) * 0.5
 	node.transform = Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5),
 		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
-	if BuildingModels.has_far_form(def) and b.done and not _far.has(id):
+	if b.done and not _far.has(id):
 		var far := MeshInstance3D.new()
 		far.mesh = BuildingModels.finished(def, b, false)
 		far.material_override = node.material_override
