@@ -141,6 +141,16 @@ Sama produkcja nie wystarczy — trzeba zadbać o przewóz. W przyszłości: woz
 - **Porty mają wyglądać pięknie** — to miejsce, gdzie gracz chętnie przybliża kamerę: statki wpływające i cumujące, rozładunek skrzyń, mewy, światła nocą.
 - **Statki również mają być dopracowane wizualnie**: szczegółowe modele voxelowe, animowane żagle i flagi, kołysanie na falach, różne klasy statków.
 
+### Port — przyjęte pomysły (2026-12-22)
+
+- Nabrzeża i pomosty budujemy **daleko w głąb wody**; stoją **na dnie** (widać je przez wodę), nie na wodzie, i są wysokie.
+- Niskie na łodzie i małe statki, wysokie na średnie i duże okręty. Ulepszenia ze stolicy pozwalają budować **głębiej**.
+- Pierwszy statek to **wydarzenie**: pojawia się na horyzoncie, dzwoni dzwon portowy, wolni mieszkańcy idą popatrzeć,
+  statek zwija żagle, cumuje, schodzą osadnicy z tobołkami, załoga i mieszkańcy noszą skrzynie. Odpływa aż za horyzont.
+- Kołysanie, kilwater, piana przy dziobie i palach; mokre, porośnięte glonami drewno i kamień przy wodzie.
+- Port sam obrasta życiem: beczki, skrzynie, liny, sieci, pachołki tam, gdzie coś się dzieje; mewy zrywają się przy cumowaniu.
+- Latarnie nocą odbijają się w wodzie. Kamera „śledź statek”. Dźwięki (fale, mewy, skrzypienie) jako osobny krok.
+
 ## 9. Stary kontynent i progresja technologiczna
 
 Gracz pozostaje ekonomicznie i technologicznie powiązany ze stolicą. Eksport towarów do starego kontynentu odblokowuje: nowe budynki, technologie, łańcuchy produkcyjne, narzędzia, możliwości transportowe, typy statków, budynki usługowe i dekoracyjne.

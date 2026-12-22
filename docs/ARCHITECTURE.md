@@ -308,6 +308,34 @@ W prezentacji (tu jest „wow"):
 
 Wymaganie dla generatora regionów: regiony nadbrzeżne muszą mieć ciekawą linię brzegową z różną głębokością (płycizny, głęboka zatoka = „naturalny port" z wizji).
 
+#### Plan portu i pierwszego statku (przyjęty przez autora 2026-12-22)
+
+Stan wyjściowy: morze to ok. 1/5 regionu, a dno jest najwyżej 2 m pod wodą (wysokości są obcinane do 0).
+
+| Rodzaj | Wysokość nad wodą | Dla kogo |
+|---|---|---|
+| Niski pomost (drewno) | ok. 0,75 m | łodzie, małe statki |
+| Wysoki pomost (grube pale) | ok. 2 m | średnie statki |
+| Niskie nabrzeże (kamień) | ok. 0,75 m | łodzie, rynek rybny |
+| Wysokie nabrzeże (kamień) | ok. 2–2,5 m | średnie i duże okręty |
+
+- Rysowanie linią jak drogi, nabrzeża także prostokątem. Pale i ściany sięgają dna; koszt rośnie z głębokością.
+  Między poziomami same powstają rampy lub schody; wozy wjeżdżają na nabrzeże.
+- **Zasięg budowy = głębokość dna** (np. 4 m → 7 m → bez limitu), nie odległość od brzegu. Na początku stały limit;
+  ulepszenia razem z eksportem do stolicy.
+- **Kamień** z nowego kamieniołomu na skałach, a na start trochę przywiezione statkiem.
+- **Handel pierwszym statkiem:** wymiana towar za towar, bez pieniędzy.
+- Pierwszy statek: dwumasztowy **bryg kupiecki** ok. 20 m pod flagą Starego Królestwa (`assets/concepts/ships/brig.md`).
+
+Kolejność (każdy krok osobno do pogrania):
+1. **Morze i kamień:** głębia do 8–10 m, naturalna zatoka, więcej morza za krawędzią mapy, kolor wody od głębokości,
+   kamieniołom. Ląd bez zmian; zapisy mają działać dalej (region powstaje z ziarna, więc sprawdzić stare zapisy).
+2. **Pomosty i nabrzeża:** cztery rodzaje.
+3. **Pierwszy statek:** przypłynięcie, cumowanie, osadnicy, wymiana.
+4. **Życie portu:** latarnie, mewy, rekwizyty, mieszkańcy na nabrzeżu.
+
+Potem: dźwig, latarnia morska, stocznia, wielkie okręty.
+
 ### 8b. Dekoracje, prestiż, zamki (DECYZJA D21)
 
 - **Dekoracje** to lekkie obiekty bez symulacji: `DecorationDef` (model, koszt, wpływ na zadowolenie w promieniu).
