@@ -269,3 +269,24 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
 **Pętla motywacji:** krótko — zamówienia, budowa, narodziny; średnio — etapy osady, nowe łańcuchy, port; długo —
 prestiż, okręty, zamek, wielkie budowle, kolekcja, druga i kolejne osady.
 
+## 17. Wcielenie się w postać i wyprawy dla króla (pomysły autora, 2026-12-22)
+
+Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z autorem.
+
+**Spacer po własnym mieście**
+- Gracz wciela się w swojego ludzika i ogląda wioskę lub miasto **z pierwszej albo trzeciej osoby**.
+
+**Za sterem okrętu**
+- Gracz przejmuje stery i wypływa **na otwarty ocean**, także z całą swoją flotą, i bierze udział w **bitwach morskich**.
+- **Okrętów nie traci się na zawsze**: zatopiony wypada tylko do końca wyprawy, a potem jakiś czas naprawia się w porcie.
+
+**Zadania od króla**
+- **Opcjonalne**: uporać się z piratami, wspomóc króla w wojnie.
+- **Bitwy lądowe** na podobnej zasadzie: wysyłamy żołnierzy na bitwy, które wyznacza król.
+- Na długo: **wyzwanie rzucone samemu królowi** i starcie z jego ogromnymi armiami.
+
+**Propozycje do dyskusji (jeszcze nieprzyjęte)**
+- Bitwy toczą się na wyprawach, a osada zostaje bezpieczna i cozy (zgodnie z sekcją 10: wojsko nie dominuje).
+- Żołnierze jak okręty: ranni wracają do domu i zdrowieją, nikt z imieniem i rodziną nie ginie.
+- W czasie wyprawy osada stoi albo żyje dalej spokojnie; do wyboru w ustawieniach.
+- Kolejność: spacer → sterowanie statkiem w zatoce → otwarte morze → piraci → flota i zadania króla → bitwy lądowe → bunt.

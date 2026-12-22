@@ -395,6 +395,9 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 ### Otwarte kwestie (do ustalenia później, nie blokują M0–M3)
 
 - Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
+- Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
+  Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę
+  okrętów lub żołnierzy i zwraca wynik (uszkodzenia, łupy). Symulacja osady nie zna szczegółów bitwy.
 
 ---
 
@@ -652,7 +655,7 @@ Notatki z realizacji:
   nie jest zapisywany i zmienia się sam po każdej przebudowie. Miejsce cumowania zostaje wolne. Zajęte komórki (`blocked`)
   są droższe dla ścieżek, więc ludzie i wozy je omijają. Czynność `Act.WATCH`: tłum przychodzi do przypływającego statku,
   w zwykłe dni dzieci siadają nad wodą (na niskich nabrzeżach część z wędką, na razie tylko dla ozdoby).
-  `PortLifeView` rysuje wszystko jednym meshem; mewy liczy sam widok. Światło latarni to plamy na pokładzie i wodzie
+  `PortLifeView` rysuje wszystko jednym meshem; mewy liczy sam widok (omijają statek, mury, drzewa i dachy). Światło latarni to plamy na pokładzie i wodzie
   (`lamp_light.gdshader`), a prawdziwe światła dostają tylko 4 latarnie najbliższe kamerze (limit renderera Mobile).
 - **Eksport (2026-12-21):** Godot 4.7.2 gubi w wyeksportowanej grze wartości typu `Packed…Array` z plików `.tres` (na
   telefonie znikały imiona i mieszkania w domach). W definicjach używamy tablic typowanych (`Array[int]`, `Array[String]`),

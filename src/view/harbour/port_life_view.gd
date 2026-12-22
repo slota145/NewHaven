@@ -9,8 +9,11 @@ const LIGHT_SHADER := preload("res://assets/shaders/lamp_light.gdshader")
 const POOL := 4.5
 const REAL_LIGHTS := 4
 const MAX_GULLS := 14
-## How long landing or taking off takes (s).
-const LANDING := 5.0
+## Heights for the gulls (m): where new ones come from, trees, roofs, and the top of a ship.
+const SKY := 16.0
+const TREE := 5.5
+const ROOF := 9.0
+const SHIP_TOP := 21.5
 ## Waterline of the rowing boats above the surface of the sea as it is drawn (m).
 const BOAT_ABOVE := 0.02
 
@@ -37,22 +40,30 @@ var _centre := Vector3.ZERO
 var _home := Vector3.ZERO
 var _spread := 10.0
 var _light_timer := 0.0
+## The ship, when it is near the harbour: x, z and its angle.
+var _ship_near := false
+var _ship_pose := Vector3.ZERO
 
 
 class Gull:
+	enum State { FLY, LAND, SIT, RISE }
+	var state := State.FLY
 	var angle := 0.0
 	var radius := 10.0
 	var height := 9.0
-	var speed := 0.6
-	## 0 in the air, 1 on its perch.
-	var down := 0.0
-	var landing := false
-	var perch := 0
+	## 1 or -1: which way round it circles.
+	var way := 1.0
+	var perch := -1
 	## When it changes its mind (s).
 	var change := 0.0
 	var at := Vector3.ZERO
+	var speed := Vector3.ZERO
+	## The lowest it may fly here, following what is ahead of it.
+	var safe := 0.0
 	var yaw := 0.0
 	var flap := 0.0
+	## 0 in the air, 1 on its perch with folded wings.
+	var folded := 0.0
 
 
 func setup(sim: Simulation, ground: Material) -> void:
@@ -288,13 +299,16 @@ func _gather() -> void:
 		var i := gulls.size()
 		g.angle = i * 2.4
 		g.radius = 7.0 + (i * 5) % 9
-		g.height = 7.0 + (i * 3) % 7
-		g.speed = (0.42 + 0.05 * (i % 4)) * (1.0 if i % 3 else -1.0)
-		g.change = i * 3.0
-		g.at = _home + Vector3(cos(g.angle), 0, sin(g.angle)) * g.radius
+		g.height = 9.0 + (i * 3) % 7
+		g.way = 1.0 if i % 3 else -1.0
+		g.change = Time.get_ticks_msec() / 1000.0 + i * 3.0
+		g.at = _home + Vector3(cos(g.angle) * g.radius, SKY, sin(g.angle) * g.radius)
+		g.safe = SKY
 		gulls.append(g)
-	for i: int in gulls.size():
-		gulls[i].perch = _free_perch(gulls[i], i)
+	for g: Gull in gulls:  # the posts have changed
+		g.perch = -1
+		if g.state != Gull.State.FLY:
+			g.state = Gull.State.RISE
 	if _flock.mesh == null:
 		_flock.mesh = PortMeshes.gull()
 	_flock.instance_count = gulls.size()
@@ -305,7 +319,7 @@ func _free_perch(g: Gull, seed_no: int) -> int:
 		return -1
 	for i: int in 6:
 		var p := absi(hash(Vector2i(seed_no, i))) % _perches.size()
-		var free := true
+		var free := _perch_clear(p)
 		for other: Gull in gulls:
 			free = free and (other == g or other.perch != p)
 		if free:
@@ -314,39 +328,156 @@ func _free_perch(g: Gull, seed_no: int) -> int:
 
 
 func _fly(delta: float, now: float, night: float) -> void:
-	# they fly out to a ship under way and come in with it
+	# they fly out to a ship under way and come in with it, and circle over a moored one
 	var goal := _home
 	var ship := _sim.harbour.ship
-	if ship and ship.phase != Ship.Phase.MOORED:
-		var at := ship.pose(_sim.tick)
-		if at.y < _sim.region.size + 40:
-			goal = Vector3(at.x, 6.0, at.y)
+	_ship_near = ship != null and ship.pose(_sim.tick).y < _sim.region.size + 60
+	if _ship_near:
+		_ship_pose = ship.pose(_sim.tick)
+		if ship.phase != Ship.Phase.MOORED and _ship_pose.y < _sim.region.size + 40:
+			goal = Vector3(_ship_pose.x, 0.0, _ship_pose.y)
 	_centre = _centre.move_toward(goal, delta * 7.0)
-	var wide := clampf(_spread / 14.0, 0.7, 2.2)
+	var wide := clampf(_spread / 14.0, 0.8, 2.2)
+	if goal != _home:
+		wide = 1.7  # around the whole ship
 	for i: int in gulls.size():
+		_move(gulls[i], i, delta, now, night, wide)
 		var g := gulls[i]
-		if now > g.change and (g.down == 0.0 or g.down == 1.0):
-			g.landing = not g.landing
-			g.change = now + (12.0 if g.landing else 25.0) + absi(hash(Vector2i(i, floori(now)))) % 20
-			if g.landing:
-				g.perch = _free_perch(g, i * 31 + floori(now))
-		var rest := (g.landing or night > 0.6) and g.perch >= 0 and g.perch < _perches.size()
-		g.down = move_toward(g.down, 1.0 if rest else 0.0, delta / LANDING)
-		g.angle = fposmod(g.angle + g.speed * delta * lerpf(1.0, 0.4, g.down), TAU)
-		var air := _centre + Vector3(cos(g.angle) * g.radius * wide, g.height + sin(now * 0.4 + i) * 1.2, sin(g.angle) * g.radius * wide * 0.75)
-		var to := air
-		if g.down > 0.0 and g.perch >= 0 and g.perch < _perches.size():
-			to = air.lerp(_perches[g.perch], smoothstep(0.0, 1.0, g.down))
-		var move := to - g.at
-		g.at = to
-		if move.length() > 0.2 * delta and g.down < 1.0:
-			g.yaw = lerp_angle(g.yaw, atan2(move.x, move.z), 1.0 - exp(-delta * 6.0))
-		var climbing := move.y / maxf(delta, 0.001)
-		# beats its wings when it climbs, starts or lands; glides otherwise
-		var effort := clampf(climbing * 0.5 + (0.9 if g.down > 0.05 and g.down < 0.98 else 0.0) + 0.6 * sin(now * 0.7 + i * 1.7), 0.0, 1.0)
+		var flat := Vector2(g.speed.x, g.speed.z)
+		var turn := 0.0
+		if flat.length() > 0.4 and g.state != Gull.State.SIT:
+			var yaw := lerp_angle(g.yaw, atan2(flat.x, flat.y), 1.0 - exp(-delta * 5.0))
+			turn = wrapf(yaw - g.yaw, -PI, PI) / maxf(delta, 0.001)
+			g.yaw = wrapf(yaw, -PI, PI)
+		# beats its wings when it climbs, brakes or starts; glides otherwise
+		var slow := 1.0 - clampf(flat.length() / 3.5, 0.0, 1.0)
+		var effort := clampf(g.speed.y * 0.5 + slow + 0.6 * sin(now * 0.7 + i * 1.7), 0.0, 1.0)
 		g.flap = lerpf(g.flap, effort, 1.0 - exp(-delta * 3.0))
+		g.folded = move_toward(g.folded, 1.0 if g.state == Gull.State.SIT else 0.0, delta * 3.0)
 		var wings := sin(now * 11.0 + i * 1.3) * g.flap * 0.75 + 0.08 * sin(now * 1.5 + i)
-		var bank := -signf(g.speed) * 0.3 * (1.0 - g.down)
+		var bank := clampf(-turn * 0.35, -0.5, 0.5)
 		var basis := Basis(Vector3.UP, g.yaw) * Basis(Vector3.BACK, bank)
 		_flock.set_instance_transform(i, Transform3D(basis.scaled(Vector3.ONE * 1.15), g.at))
-		_flock.set_instance_custom_data(i, Color(wings, smoothstep(0.93, 1.0, g.down), 0, 0))
+		_flock.set_instance_custom_data(i, Color(wings, smoothstep(0.0, 1.0, g.folded), 0, 0))
+
+
+## One step of a gull. It flies towards a point that circles, comes down to its post from above, and keeps out of
+## everything solid: over decks, trees and roofs, around the ship.
+func _move(g: Gull, i: int, delta: float, now: float, night: float, wide: float) -> void:
+	var round_trip := g.radius * wide
+	g.angle = fposmod(g.angle + g.way * delta * 5.5 / round_trip, TAU)
+	var target := _centre + Vector3(cos(g.angle) * round_trip, g.height + sin(now * 0.4 + i) * 1.2, sin(g.angle) * round_trip * 0.8)
+	var has_perch := g.perch >= 0 and g.perch < _perches.size() and _perch_clear(g.perch)
+	var tired := night > 0.6 or now > g.change
+	match g.state:
+		Gull.State.FLY:
+			if tired:
+				g.perch = _free_perch(g, i * 31 + floori(now))
+				g.change = now + 8.0
+				if g.perch >= 0:
+					g.state = Gull.State.LAND
+		Gull.State.LAND:
+			if not has_perch:
+				g.state = Gull.State.RISE
+			else:
+				var post := _perches[g.perch]
+				var far := Vector2(post.x - g.at.x, post.z - g.at.z).length()
+				target = post + Vector3(0, minf(sqrt(maxf(far - 0.06, 0.0)) * 2.4, 8.0), 0)
+				if g.at.distance_to(post) < 0.12:
+					g.state = Gull.State.SIT
+					g.at = post
+					g.speed = Vector3.ZERO
+					g.change = now + 10.0 + absi(hash(Vector2i(i, floori(now)))) % 20
+		Gull.State.SIT:
+			if not has_perch or (now > g.change and night < 0.4):
+				g.state = Gull.State.RISE
+			else:
+				g.at = _perches[g.perch]
+				return
+		Gull.State.RISE:
+			target = g.at + Vector3(sin(g.yaw) * 0.6, 4.0, cos(g.yaw) * 0.6)
+			if g.at.y > _clearance(g.at) + 0.5:
+				g.state = Gull.State.FLY
+				g.perch = -1
+				g.change = now + 20.0 + absi(hash(Vector2i(i, floori(now)))) % 25
+	# what is ahead decides how high it must be
+	if g.state == Gull.State.FLY:
+		var ahead := Vector3(g.speed.x, 0, g.speed.z)
+		var need := maxf(_clearance(g.at), maxf(_clearance(g.at + ahead * 0.5), _clearance(g.at + ahead)))
+		g.safe = need if need > g.safe else move_toward(g.safe, need, delta * 2.0)
+		target.y = maxf(target.y, g.safe + 0.8)
+	var way := target - g.at
+	var pace := clampf(way.length() * 1.4 + 0.4, 0.5, 7.5) if g.state == Gull.State.LAND else minf(way.length() * 1.2, 7.5)
+	if g.state == Gull.State.RISE:
+		pace = 3.5
+	var wanted := way.normalized() * pace
+	if g.state == Gull.State.FLY and g.at.y < g.safe:
+		wanted = Vector3(wanted.x * 0.5, 5.0, wanted.z * 0.5)  # first up
+	g.speed = g.speed.lerp(wanted, 1.0 - exp(-delta * (6.0 if g.state == Gull.State.LAND else 2.5)))
+	g.at += g.speed * delta
+	_avoid_ship(g, delta)
+	# never into a deck, a wall or a tree
+	if g.perch < 0 or Vector2(g.at.x - _perches[g.perch].x, g.at.z - _perches[g.perch].z).length() > 0.6:
+		var solid := _solid(g.at) + 0.45
+		if g.at.y < solid:
+			g.at.y = minf(solid, g.at.y + delta * 8.0)
+			g.speed.y = maxf(g.speed.y, 0.0)
+			g.speed.x *= 0.8
+			g.speed.z *= 0.8
+
+
+## Top of what stands at the place: water, ground, deck, tree or roof (m).
+func _solid(at: Vector3) -> float:
+	var map := _sim.region
+	var x := floori(at.x)
+	var z := floori(at.z)
+	if not map.in_bounds(x, z):
+		return map.water_level_m()
+	var cell := map.index(x, z)
+	var h := maxf(_sim.roads.height_m(x, z), map.water_level_m())
+	if map.has_tree(cell):
+		h += TREE
+	elif _sim.buildings.occupancy[cell]:
+		h += ROOF
+	return h
+
+
+## How high gulls fly over the place: also over lanterns, masts of flags and the trees around.
+func _clearance(at: Vector3) -> float:
+	var h := 0.0
+	for d: Vector3 in [Vector3.ZERO, Vector3(1.6, 0, 0), Vector3(-1.6, 0, 0), Vector3(0, 0, 1.6), Vector3(0, 0, -1.6)]:
+		h = maxf(h, _solid(at + d))
+	h += 1.2
+	var cell := _sim.region.index(floori(at.x), floori(at.z)) if _sim.region.in_bounds(floori(at.x), floori(at.z)) else -1
+	if cell >= 0 and _sim.roads.has_deck(cell):
+		h += PortMeshes.LANTERN_HEIGHT
+		if _flag.visible and Vector2(at.x - _flag.position.x, at.z - _flag.position.z).length() < 5.0:
+			h = maxf(h, _flag.position.y + 1.2)
+	return h
+
+
+## Where the point is in the oval around the ship: below 1 = inside. Its hull, yards and bowsprit fit in it.
+func _by_ship(at: Vector3) -> float:
+	var flat := Vector2(at.x - _ship_pose.x, at.z - _ship_pose.y)
+	var ahead := Vector2(sin(_ship_pose.z), cos(_ship_pose.z))
+	return Vector2(flat.dot(Vector2(ahead.y, -ahead.x)) / 6.6, (flat.dot(ahead) - 1.5) / 14.5).length()
+
+
+func _avoid_ship(g: Gull, delta: float) -> void:
+	if not _ship_near or g.at.y > SHIP_TOP:
+		return
+	var inside := _by_ship(g.at)
+	if inside >= 1.15:
+		return
+	var out := Vector3(g.at.x - _ship_pose.x, 0, g.at.z - _ship_pose.y)
+	out = out.normalized() if out.length() > 0.1 else Vector3.RIGHT
+	# away from it, and along it, so nobody is stuck behind it
+	var push := clampf((1.15 - inside) / 0.15, 0.0, 1.0)
+	var inwards := minf(g.speed.dot(out), 0.0)
+	g.speed -= out * inwards * push
+	g.at += (out * 6.0 + Vector3(out.z, 0, -out.x) * 3.0 * g.way) * push * delta
+
+
+## Nobody sits under the yards of a ship.
+func _perch_clear(p: int) -> bool:
+	return not _ship_near or _by_ship(_perches[p]) > 1.2

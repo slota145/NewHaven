@@ -302,6 +302,7 @@ func _view() -> void:
 	var before := life.gulls[0].at
 	await wait_frames(5)
 	check(life.gulls[0].at != before and life.gulls[0].at.y > 2.0, "gulls fly")
+	_gulls(sim, life, "no ship")
 	_until(sim, Ship.Phase.ARRIVING)
 	await wait_frames(3)
 	check(view.visible and view._sails[0][0].scale.y > 0.99 and view._wake.visible, "at sea: full sails and a wake")
@@ -337,8 +338,38 @@ func _view() -> void:
 	await wait_frames(3)
 	check(game.port_panel._rows.size() == 4 and game.port_panel._offers.visible, "the panel lists the offers")
 	check(view._loads.size() > 0, "sailors carry goods ashore")
+	_gulls(sim, life, "moored")
 	_until(sim, Ship.Phase.LEAVING)
+	_gulls(sim, life, "leaving")
 	_until(sim, -1)
 	await wait_frames(3)
 	check(not view.visible and not game.port_panel._offers.visible, "gone")
 	remove_tree(SaveFiles.folder)
+
+
+## Three minutes of flying: no gull inside a quay, a tree, a roof or the ship. While the ship moves, so does the time.
+func _gulls(sim: Simulation, life: PortLifeView, when: String) -> void:
+	var inside := 0
+	var in_ship := 0
+	var sat := 0
+	var fastest := 0.0
+	var moving := sim.harbour.ship != null and sim.harbour.ship.phase != Ship.Phase.MOORED
+	var now := Time.get_ticks_msec() / 1000.0
+	for g: PortLifeView.Gull in life.gulls:
+		g.change = minf(g.change, now + 30.0)
+	for i: int in 180 * 30:
+		if moving and i % 9 == 0 and sim.harbour.ship and sim.tick < sim.harbour.ship.end_tick() - 1:
+			sim.step()
+		var before: Array[Vector3] = []
+		for g: PortLifeView.Gull in life.gulls:
+			before.append(g.at)
+		life._fly(1.0 / 30.0, now + i / 30.0, 0.0)
+		for k: int in life.gulls.size():
+			var g := life.gulls[k]
+			fastest = maxf(fastest, g.at.distance_to(before[k]) * 30.0)
+			sat += 1 if g.state == PortLifeView.Gull.State.SIT else 0
+			if g.state != PortLifeView.Gull.State.SIT:
+				inside += 1 if g.at.y < life._solid(g.at) else 0
+				in_ship += 1 if life._ship_near and g.at.y < 18.0 and life._by_ship(g.at) < 0.8 else 0
+	check(inside == 0 and in_ship == 0, "%s: gulls fly through nothing (%d solid, %d ship)" % [when, inside, in_ship])
+	check(sat > 0 and fastest < 16.0, "%s: they rest %.0f%% of the time, at most %.1f m/s" % [when, sat * 100.0 / (180 * 30 * life.gulls.size()), fastest])
