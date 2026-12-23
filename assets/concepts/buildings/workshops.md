@@ -78,6 +78,8 @@ Simple, chunky shapes that read well from far away. Plain light grey background,
 
 ## 7. Garbarnia (`tannery_v01`)
 
+✅ Obrazek od autora 2026-12-23, w grze od tego samego dnia.
+
 Dołącz `house_small_v01.jpg` i `hunter_gatherer_v01.jpg`.
 
 ```
@@ -92,6 +94,8 @@ Simple, chunky shapes that read well from far away. Plain light grey background,
 ```
 
 ## 8. Warsztat szewca (`shoemaker_v01`)
+
+✅ Obrazek od autora 2026-12-23, w grze od tego samego dnia.
 
 Dołącz `house_small_v01.jpg` i `bakery_v01.jpg`.
 

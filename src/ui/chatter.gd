@@ -89,6 +89,12 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		return out
 	if _sim.logistics.hauls.has(c.id) and _sim.logistics.hauls[c.id].loaded and not _sim.logistics.carts.has(c.id):
 		out[&"carry"] = 4.0
+	if c.act == Citizen.Act.SHOES:
+		out[&"to_shoes" if c.walk else &"new_shoes"] = 9.0
+	elif _sim.shoes.wants(c):
+		out[&"no_shoes"] = 0.9
+	elif c.shoes_until - now > (_sim.balance.shoe_days - 5) * GameCalendar.MINUTES_PER_DAY:
+		out[&"new_shoes"] = 0.8
 	if c.act == Citizen.Act.CATCH and c.fish:
 		out[&"bring_fish"] = 6.0
 	if c.wood:

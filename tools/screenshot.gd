@@ -114,6 +114,10 @@ func _run() -> void:
 		await _forage(game, out, part)
 		quit()
 		return
+	if part.begins_with("leather_"):
+		await _leather(game, out, part)
+		quit()
+		return
 	if part.begins_with("hunt_"):
 		await _hunt(game, out, part)
 		quit()
@@ -1848,6 +1852,105 @@ func _hunt(game: Node, out: String, part: String) -> void:
 		_look(game, sim.region.index(int(ahead.x), int(ahead.y)), yaw, g[2])
 		game.rig.target = Vector3(ahead.x, sim.region.surface_m(int(ahead.x), int(ahead.y)) + 0.6, ahead.y)
 		game.rig.snap()
+		await _settle(game)
+		_save(out, "%s_%d" % [part, n])
+		n += 1
+
+
+## Hides, leather and shoes. leather_houses_tan, leather_houses_shoes: both looks, from far, opened;
+## leather_tan, leather_shoes: the work, step by step; leather_carry: a hide from the beam to the vat; leather_people: old and new shoes, trying them on, clothes, loads.
+func _leather(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(6, 1)
+	sim.stockpile.add_all({&"bread": 900} as Dictionary[StringName, int])
+	game.runner.clock.set_paused(true)
+	var tan := part in ["leather_tan", "leather_carry"]
+	if part.begins_with("leather_houses"):
+		_hour(sim, 9)
+		for id: StringName in [&"tannery" if part.ends_with("tan") else &"shoemaker"]:
+			for look: int in 2:
+				# the look goes by the number of the building
+				while posmod(sim.buildings.next_id(), 2) != look:
+					sim.buildings.set("_next_id", sim.buildings.next_id() + 1)
+				var b: Building = sim.buildings.buildings[_place_apart(sim, id)]
+				b.input = {(&"hide" if id == &"tannery" else &"leather"): 5}
+				b.output = {(&"leather" if id == &"tannery" else &"shoes"): 6}
+				game.citizens_view._stations_old = true
+				var house := sim.region.index(b.rect().get_center().x, b.rect().get_center().y + 1)
+				for i: int in 2 if look == 0 else 1:
+					_look(game, house, [28.0, -35.0][i], 17.0)
+					await _settle(game)
+					_save(out, "%s_%d_%d" % [id, look, i])
+				if look == 0:
+					_look(game, house, 28.0, 60.0)
+					await _settle(game)
+					_save(out, "%s_far" % id)
+					game.buildings_view.open(b.id)
+					for i: int in 2:
+						_look(game, sim.region.index(b.rect().get_center().x, b.rect().get_center().y - 1), [20.0, 200.0][i], 11.0)
+						await _frames(40)
+						_save(out, "%s_open_%d" % [id, i])
+		game.build_bar.open(3)
+		await _frames(20)
+		_save(out, "cards")
+		return
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"tannery" if tan else &"shoemaker")]
+	var def: BuildingDef = sim.building_defs[b.def_id]
+	_hour(sim, 6)
+	_hour(sim, 9)
+	sim.region.remove_trees_in(b.rect().grow(5))
+	game.region_view.rebuild_trees(PackedInt32Array(range(sim.region.size * sim.region.size)))
+	var middle := ProductionSystem.centre(b)
+	if part == "leather_people":
+		var row := 0
+		var meadow := sim.region.index(int(middle.x), b.rect().position.y - 11)
+		_clear_around(game, meadow, 9.0)
+		for c: Citizen in sim.population.citizens.values():
+			if c.stage == Citizen.Stage.CHILD or row >= 6:
+				continue
+			c.walk = null
+			c.act = Citizen.Act.SHOES
+			c.building_id = 0
+			c.cell = meadow + (row - 3) * 2
+			c.until_tick = sim.tick + [10, 8, 5, 3, 2, 0][row]
+			c.shoes_until = 0 if row in [0, 3] else sim.tick + 9000
+			row += 1
+		for i: int in 2:
+			_look(game, meadow, [0.0, 40.0][i], [9.0, 6.0][i])
+			await _settle(game)
+			_save(out, "people_%d" % i)
+		return
+	if part.ends_with("_new"):
+		for c: Citizen in sim.population.citizens.values():
+			c.shoes_until = 1 << 30
+	var tan_steps: Array = [0.1, 0.16, 0.22, 0.5, 0.56, 0.68, 0.8, 0.95]
+	var steps := tan_steps if tan else [0.05, 0.2, 0.24, 0.34, 0.45, 0.47]
+	if part == "leather_carry":
+		for k: int in 900:
+			b.input[&"hide"] = 4
+			b.output.clear()
+			if b.cycle_active and b.workers == 2 and absf(ProductionSystem.smooth_progress(b, def, 0.0) - 0.41) < 0.012:
+				break
+			sim.step()
+		_look(game, sim.region.index(int(middle.x), int(middle.y) + 1), 10.0, 9.0)
+		await _settle(game)
+		game.runner.clock.set_paused(false)
+		for i: int in 6:
+			await create_timer(0.45).timeout
+			_save(out, "carry_%d" % i)
+		return
+	var n := 0
+	for goal: float in steps:
+		for k: int in 900:
+			b.input[&"hide" if tan else &"leather"] = 4
+			b.output = {(&"leather" if tan else &"shoes"): 5}
+			if b.cycle_active and b.workers == 2 and absf(ProductionSystem.smooth_progress(b, def, 0.0) - goal) < 0.012:
+				break
+			sim.step()
+		game.citizens_view.set("_seconds", n * 0.93 + 0.4)
+		game.citizens_view._stations_old = true
+		_look(game, sim.region.index(int(middle.x) + (0 if tan else 2), int(middle.y) + (1 if tan else -1)), ([10.0, 60.0, -30.0] if tan else [70.0, 110.0, 5.0])[n % 3], 9.0 if tan else 7.5)
 		await _settle(game)
 		_save(out, "%s_%d" % [part, n])
 		n += 1

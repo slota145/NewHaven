@@ -492,8 +492,15 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     dopiero przy chacie.** Bez krwi. Lis, wiewiórki, jeże, sowy i kaczki to tylko ozdoba w `WildlifeView`, nikt na nie nie poluje.
     Wygląd: `AnimalMeshes`, `animal.gdshader`, `HunterWork`; skóra na ramie i szynki w wędzarni tylko wtedy, gdy naprawdę są w chacie.
     Testy: `tests/test_hunters.gd`, zrzuty: `hunt_herd`, `hunt_lodge`, `hunt_go`, `hunt_home`.
-  - **Skóra** (pomysł autora 2026-12-23): myśliwi przynoszą ją od razu; na razie leży w składzie albo idzie na handel. Dalej: garbarz → szewc
-    i krawiec → buty i **ubrania zimowe** (zima dostaje znaczenie), dużo później skórzane pancerze; skór dołożą też zwierzęta hodowlane.
+  - ✅ **Garbarz, szewc i buty (2026-12-23):** `tannery` (1 skóra → 2 wyprawione) i `shoemaker` (1 wyprawiona → 1 para) to zwykłe warsztaty
+    z przepisem. `ShoeSystem`: dorosły bez dobrych butów (`Citizen.shoes_until`, ok. 24 dni) sam idzie po parę z lady szewca albo do
+    najbliższego składu (`Act.SHOES`), **najwyżej 3 osoby naraz**. Tragarze zostawiają na ladzie tyle par, ilu ludzi na nie czeka.
+    W butach chodzi się o 15% szybciej (`shoe_pace`), bez nich nic złego się nie dzieje. Dzieci na razie butów nie potrzebują.
+    Wygląd: `LeatherModels` (kalenica wzdłuż frontu), `LeatherWork` (kto, gdzie i z czym według postępu pracy), `PersonPose` (te same kąty
+    co w pozach 112 i 114 w `citizen.gdshader`), pozy 108–119, sloty koloru 7 i 8 = but i cholewka (+64 w danych osoby = buty zdarte).
+    Testy: `tests/test_shoes.gd`, zrzuty: `leather_houses_tan`, `leather_houses_shoes`, `leather_tan`, `leather_shoes`, `leather_people`.
+  - **Skóra dalej** (pomysł autora 2026-12-23): krawiec i **ubrania zimowe** (zima dostaje znaczenie), dużo później skórzane pancerze;
+    skór dołożą też zwierzęta hodowlane.
   - ✅ **Zbieracze i dary lasu (2026-12-23):** `ForageSystem` rozstawia z ziarna regionu borówki, maliny, grzyby, zioła, leszczyny i dzikie
     jabłonie; stan rośliny (młoda, kwitnie, dojrzała, zebrana, zimowa) wynika z kalendarza (`TIMES`), w zapisie jest tylko to, co zebrano.
     Zioła rosną wiosną, jagody latem, grzyby, orzechy i jabłka jesienią, zimą nic: zbieracze noszą wtedy towary. **Chata zbieraczy**

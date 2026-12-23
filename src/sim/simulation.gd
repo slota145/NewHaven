@@ -28,6 +28,7 @@ var harbour: HarbourSystem
 ## Shipyards and our own ships.
 var fleet: FleetSystem
 var food: FoodSystem
+var shoes: ShoeSystem
 ## Wild animals and the hunters after them.
 var wildlife: WildlifeSystem
 var hunting: Hunting
@@ -71,6 +72,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	population = PopulationSystem.new(self, p_names)
 	workforce = WorkforceSystem.new(self)
 	food = FoodSystem.new(self)
+	shoes = ShoeSystem.new(self)
 	wildlife = WildlifeSystem.new(self)
 	hunting = Hunting.new(self)
 	forage = ForageSystem.new(self)
@@ -154,6 +156,7 @@ func to_dict() -> Dictionary:
 		"population": population.to_dict(),
 		"logistics": logistics.to_dict(),
 		"leftover": food.leftover,
+		"shoes": shoes.to_dict(),
 		"routine": routine.to_dict(),
 		"roads": roads.to_dict(),
 		"harbour": harbour.to_dict(),
@@ -219,6 +222,7 @@ func from_dict(d: Dictionary) -> void:
 		for b: Building in logistics.stores():
 			b.wanted_workers = (building_defs[b.def_id] as BuildingDef).workers
 	food.leftover = int(d.get("leftover", 0))
+	shoes.from_dict(d.get("shoes", {}))
 	routine.from_dict(d.get("routine", {}))
 	fleet.from_dict(d.get("fleet", {}))
 	harbour.from_dict(d.get("harbour", {}))

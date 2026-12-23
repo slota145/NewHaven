@@ -94,6 +94,8 @@ var _leaders: Dictionary[int, Transform3D] = {}
 var _stations_old := true
 ## The people of each bakery, in the order of their numbers.
 var _bakers: Dictionary[int, Array] = {}
+## The same for tanneries and shoemakers' workshops (LeatherWork).
+var _crafts: Dictionary[int, Array] = {}
 ## Where each person belongs now (without smoothing) and how far behind the figure still is: entering a
 ## building and changing places is walked, not jumped.
 var _places: Dictionary[int, Vector3] = {}
@@ -256,6 +258,9 @@ func _process(delta: float) -> void:
 				pos.y += 0.43 - SITTING * tall
 			elif inside == Indoors.WORK:
 				pose = _work_pose(c, beat, chop, Transform3D(basis, pos), yaw)
+				if LeatherWork.sits(pose):
+					pos.y += LeatherModels.STOOL - SITTING * tall
+					_show_craft(c, pose, Transform3D(basis, pos))
 				if pose >= 3.0 and pose < 4.0:
 					_split(c, pose - 3.0, pos, yaw)
 			elif afloat:
@@ -313,6 +318,8 @@ func _process(delta: float) -> void:
 				basis = Basis(Vector3.UP, how[1]).scaled(Vector3.ONE * tall)
 				pos = how[2]
 				_yaw[id] = how[1]
+			elif c.act == Citizen.Act.SHOES:
+				pose = LeatherWork.TRY_ON + clampf(1.0 - (c.until_tick - time) / ShoeSystem.TRY_ON, 0.0, 0.998)
 			elif c.act == Citizen.Act.CHOP:
 				pose = _chop(c, time, fmod(chop + (id % 7) / 7.0, 1.0), pos, yaw)
 			var haul: Haul = _sim.logistics.hauls.get(id)
@@ -343,6 +350,11 @@ func _process(delta: float) -> void:
 				var arms := Transform3D(basis, pos + basis * LOAD)
 				_show_load(&"basket", arms)
 				_show_load(StringName("heap_" + c.basket_good), arms)
+			elif inside == Indoors.WORK and behind.length_squared() >= 0.01 and _crafts.has(c.building_id):
+				var what := _craft_load(c)
+				if what != &"":
+					pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
+					_show_load(what, Transform3D(basis, pos + basis * LOAD))
 			if hunt:
 				_show_hunt(c, hunt, Transform3D(basis.orthonormalized(), pos), time)
 			if pose == 0.0 and not afloat and (inside == Indoors.NO or inside == Indoors.WORK) and _shows_gestures(id, pos):
@@ -358,6 +370,7 @@ func _process(delta: float) -> void:
 		_park()
 		_moor()
 		_bakeries(time)
+		_leather()
 		_show_lodges()
 		_show_trays()
 	_carts.visible_instance_count = carts_shown
@@ -868,6 +881,55 @@ func _bakeries(time: float) -> void:
 			_show_load(thing[0], room * (thing[1] as Transform3D))
 
 
+## Which of those at work in a tannery or at a shoemaker's somebody is: 0 = the first (-1 = not at work).
+func _turn_of(c: Citizen, building_id: int) -> int:
+	var n := 0
+	for id: int in _crafts.get(building_id, []):
+		var other: Citizen = _sim.population.citizens.get(id)
+		if other and other.act == Citizen.Act.WORK and other.walk == null and other.building_id == building_id:
+			if other == c:
+				return n
+			n += 1
+	return -1
+
+
+func _progress(b: Building) -> float:
+	return ProductionSystem.smooth_progress(b, _sim.building_defs[b.def_id], _part_of_tick())
+
+
+## What a tanner brings from one place to the next.
+func _craft_load(c: Citizen) -> StringName:
+	var b: Building = _sim.buildings.buildings[c.building_id]
+	if b.status != ProductionSystem.Status.WORKING or not b.cycle_active:
+		return &""
+	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b))
+
+
+## The boot and the thread in the shoemaker's hands.
+func _show_craft(c: Citizen, pose: float, at: Transform3D) -> void:
+	for thing: Array in LeatherWork.in_hands(_progress(_sim.buildings.buildings[c.building_id]), pose):
+		_show_load(thing[0], at * (thing[1] as Transform3D))
+
+
+## Hides, leather and shoes at the tanneries and shoemakers', as many as there really are.
+func _leather() -> void:
+	for id: int in _crafts:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done:
+			continue
+		var middle := ProductionSystem.centre(b)
+		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(middle) > 110.0:
+			continue
+		var yard := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
+		var walking := false
+		for who: int in _crafts[id]:
+			var c: Citizen = _sim.population.citizens.get(who)
+			if c and _turn_of(c, id) == 0:
+				walking = _behind.has(who) and _behind[who].length_squared() >= 0.01 and _craft_load(c) != &""
+		for thing: Array in LeatherWork.things(b, _progress(b), walking, _seconds):
+			_show_load(thing[0], yard * (thing[1] as Transform3D))
+
+
 ## The arrow in the air, the game and the pole it hangs on.
 func _show_hunt(c: Citizen, h: Hunt, at: Transform3D, time: float) -> void:
 	var first := h.party[0] == c.id
@@ -1041,6 +1103,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		var job := _bakes(c, b)
 		local = Bakery.place(b, def, job) if job >= 0 else def.work_spots[0]
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
+		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b))
+		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK:
 		local = def.work_spots[_spot_of(c, def)]
 		local.z = deg_to_rad(local.z)
@@ -1208,6 +1273,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 	if b.def_id == &"bakery":
 		var job := _bakes(c, b)
 		return Bakery.pose(b, def, _part_of_tick(), beat) if job >= 0 else 9.0 + beat * 0.5
+	if LeatherWork.does(b.def_id):
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + c.id * 1.7)
 	match def.work_poses[spot]:
 		"split":
 			return 3.0 + chop
@@ -1226,6 +1293,7 @@ func _number_workers() -> void:
 	_stations_old = false
 	_station.clear()
 	_bakers.clear()
+	_crafts.clear()
 	_net_houses.clear()
 	_lodges.clear()
 	_gatherers.clear()
@@ -1236,6 +1304,8 @@ func _number_workers() -> void:
 			_lodges.append(house.id)
 		elif house.def_id == &"gatherer_hut":
 			_gatherers.append(house.id)
+		elif LeatherWork.does(house.def_id):
+			_crafts[house.id] = []
 	var count: Dictionary[int, int] = {}
 	# in the order of RoutineSystem.rank_of
 	var ids := _sim.population.citizens.keys()
@@ -1249,6 +1319,8 @@ func _number_workers() -> void:
 				if not _bakers.has(place):
 					_bakers[place] = []
 				_bakers[place].append(id)
+			if _crafts.has(place):
+				_crafts[place].append(id)
 			count[place] = _station[id] + 1
 
 
@@ -1406,6 +1478,8 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 	var l := _look(c, inside)
 	var data := l.colours
 	data.a = pose
+	if l.stage != Citizen.Stage.CHILD and not _sim.shoes.wears(c):
+		data.g += 64.0
 	if l.stage == Citizen.Stage.CHILD:
 		# the smaller, the bigger the head
 		data.b += 8 * roundi(remap(at.basis.y.length(), BABY_SIZE, GROWN_CHILD_SIZE, 13.0, 3.0))
@@ -1475,6 +1549,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= LeatherWork.SCRAPE:
+		return &"scraper" if pose < LeatherWork.HAMMER else &"cobbler_hammer" if pose < LeatherWork.THREAD else &"paddle" if pose >= LeatherWork.STIR else &""
 	if pose >= 80.0:
 		pose = 0.0  # a gesture while standing
 	if (pose >= 3.0 and pose < 5.0) or (pose >= 24.0 and pose < 26.0):

@@ -324,7 +324,7 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
   czwartą ścianę i mówią wprost do gracza. **Humor jest bardzo ważny, ale gra nie ma być parodią.**
 - **Bardzo dużo różnorodnych towarów**, które mają sens i pasują do sielskiego klimatu.
 
-**Zasady przyjęte przez autora (2026-12-23)**; kolejność: ✅ zboże i święto plonów → ✅ dźwięki (autor wybrał nagrania 2026-12-23; muzyka ma brzmieć **średniowiecznie albo fantasy, nie współcześnie**) → ✅ bezczynność i dymki → interfejs i ikony (✅ krok 1: belki, przyciski, skrzynia z kartami; ✅ krok 2: panele, ustawienia i menu główne) → garbarz, buty, zimowe ubrania
+**Zasady przyjęte przez autora (2026-12-23)**; kolejność: ✅ zboże i święto plonów → ✅ dźwięki (autor wybrał nagrania 2026-12-23; muzyka ma brzmieć **średniowiecznie albo fantasy, nie współcześnie**) → ✅ bezczynność i dymki → interfejs i ikony (✅ krok 1: belki, przyciski, skrzynia z kartami; ✅ krok 2: panele, ustawienia i menu główne) → ✅ garbarz, szewc i buty → zimowe ubrania
 - Dźwięki: otoczenie zależne od miejsca kamery (morze, las, wieś), odgłosy pracy równo z animacją, cicha muzyka co jakiś czas;
   osobne suwaki; przy szybkim czasie odgłosy pracy cichną.
 - Ikony towarów i budynków renderowane z modeli z gry; z Gemini tylko symbole i ramki.

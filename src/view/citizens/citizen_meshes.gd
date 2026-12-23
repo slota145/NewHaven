@@ -81,6 +81,56 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.325, -0.07, -0.08), Vector3(0.325, 0.07, 0.08), Color("#dcb98c", 0.0), true)
 			for x: float in [-0.18, 0.18]:
 				b.box(Vector3(x - 0.02, -0.13, -0.14), Vector3(x + 0.02, 0.13, 0.14), Color("#4a3020", 0.0), true)
+		&"wet_hide":
+			# over both arms, dripping
+			b.box(Vector3(-0.36, -0.04, -0.17), Vector3(0.36, 0.04, 0.17), Color("#8f4f30", 0.0), true)
+			for z: float in [-0.19, 0.15]:
+				b.box(Vector3(-0.3, -0.4, z), Vector3(0.3, 0.03, z + 0.04), Color("#9a5836", 0.0), true)
+			b.box(Vector3(-0.1, -0.52, 0.15), Vector3(0.06, -0.38, 0.19), Color("#8f4f30", 0.0), true)
+		&"hanging_hide":
+			# from the pole down; the pole is the origin
+			for part: Array in [[-0.2, 0.2, -0.74, -0.03], [-0.27, 0.27, -0.26, -0.1], [-0.26, 0.26, -0.72, -0.56], [-0.07, 0.07, -0.86, -0.7]]:
+				b.box(Vector3(part[0], part[2], -0.025), Vector3(part[1], part[3], 0.025), Color("#a8683c", 0.0), true)
+			b.box(Vector3(-0.12, -0.62, 0.025), Vector3(0.12, -0.16, 0.033), Color("#c08455", 0.0), true)
+			b.box(Vector3(-0.12, -0.62, -0.033), Vector3(0.12, -0.16, -0.025), Color("#8f5630", 0.0), true)
+			for x: float in [-0.14, 0.14]:
+				b.box(Vector3(x - 0.02, -0.06, -0.05), Vector3(x + 0.02, 0.07, 0.05), Color("#e8dfc8", 0.0), true)
+		&"beam_hide":
+			# over the round top of the beam, along z
+			for part: Array in [[-0.19, 0.19, 0.17, 0.205, -0.42, 0.44], [-0.25, -0.17, -0.12, 0.19, -0.36, 0.38], [0.17, 0.25, -0.12, 0.19, -0.36, 0.38],
+					[-0.27, -0.2, -0.24, -0.1, -0.3, -0.12], [0.2, 0.27, -0.24, -0.1, 0.12, 0.32], [-0.1, 0.1, 0.165, 0.2, 0.42, 0.55]]:
+				b.box(Vector3(part[0], part[2], part[4]), Vector3(part[1], part[3], part[5]), Color("#b06f44", 0.0), true)
+			b.box(Vector3(-0.12, 0.205, -0.36), Vector3(0.12, 0.212, 0.2), Color("#dcb08a", 0.0), true)
+		&"soaking_hide":
+			for part: Array in [[-0.3, 0.3, -0.24, 0.24], [-0.44, 0.44, -0.2, -0.06], [-0.42, 0.42, 0.1, 0.22]]:
+				b.box(Vector3(part[0], -0.03, part[2]), Vector3(part[1], 0.02, part[3]), Color("#8a4b2e", 0.0), true)
+		&"leather":
+			# rolled up and tied
+			b.box(Vector3(-0.34, -0.12, -0.13), Vector3(0.34, 0.12, 0.13), Color("#b5672f", 0.0), true)
+			b.box(Vector3(-0.345, -0.07, -0.08), Vector3(0.345, 0.07, 0.08), Color("#8a4a22", 0.0), true)
+			b.box(Vector3(-0.3, -0.14, 0.1), Vector3(0.3, -0.1, 0.24), Color("#c47a40", 0.0), true)
+			for x: float in [-0.04, 0.05]:
+				b.box(Vector3(x - 0.02, -0.13, -0.14), Vector3(x + 0.02, 0.13, 0.14), Color("#e8dfc8", 0.0), true)
+		&"leather_sheet":
+			b.box(Vector3(-0.3, 0.0, -0.2), Vector3(0.3, 0.022, 0.2), Color("#a85c2c", 0.0), true)
+			b.box(Vector3(-0.29, 0.022, -0.19), Vector3(0.28, 0.043, 0.18), Color("#c1763f", 0.0))
+		&"boot", &"boot_raw":
+			_boot(b, Vector3.ZERO, good == &"boot")
+		&"boots":
+			_boot(b, Vector3(-0.075, 0, 0.0), true)
+			_boot(b, Vector3(0.075, 0, -0.03), true)
+		&"shoes":
+			# a crate with tops of boots looking out
+			b.box(Vector3(-0.32, -0.16, -0.19), Vector3(0.32, 0.03, 0.19), Color("#b98a58", 0.0), true)
+			for y: float in [-0.15, -0.02]:
+				b.box(Vector3(-0.335, y, -0.205), Vector3(0.335, y + 0.04, 0.205), Color("#8a6238", 0.0), true)
+			for i: int in 6:
+				@warning_ignore("integer_division")
+				var at := Vector3(-0.2 + (i % 3) * 0.2, 0.0, -0.08 + (i / 3) * 0.17)
+				b.box(at + Vector3(-0.055, 0, -0.055), at + Vector3(0.055, 0.12 + 0.03 * (i % 2), 0.055), Color("#7d4a2a" if i % 2 else "#8f5630", 0.0))
+				b.box(at + Vector3(-0.065, 0.09 + 0.03 * (i % 2), -0.065), at + Vector3(0.065, 0.13 + 0.03 * (i % 2), 0.065), Color("#b0744a", 0.0))
+		&"thread":
+			b.box(Vector3(-0.007, -0.007, 0.0), Vector3(0.007, 0.007, 1.0), Color("#f0e6cc", 0.0), true)
 		&"stretched_hide":
 			# the middle of the frame is the origin; the smooth side to the front
 			for part: Array in [[-0.34, 0.34, -0.42, 0.4], [-0.5, 0.5, 0.22, 0.44], [-0.5, 0.5, -0.5, -0.3], [-0.12, 0.12, 0.4, 0.62], [-0.05, 0.05, -0.64, -0.4]]:
@@ -147,6 +197,22 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.24, -0.2, -0.17), Vector3(0.24, 0.2, 0.17), Color("#e6d9b8" if good == &"flour" else "#b9945a", 0.0), true)
 			b.box(Vector3(-0.14, 0.2, -0.1), Vector3(0.14, 0.28, 0.1), Color("#f3ead6" if good == &"flour" else "#e0b44e", 0.0))
 	return b.build()
+
+
+## A boot standing with its toe to +z; unfinished: only a piece of leather over the wooden foot.
+static func _boot(b: MeshBuilder, at: Vector3, finished: bool) -> void:
+	var brown := Color("#8a4f2c", 0.0)
+	var wood := Color("#ddb98a", 0.0)
+	b.box(at + Vector3(-0.052, 0.0, -0.09), at + Vector3(0.052, 0.025, 0.17), Color("#4a2c1a", 0.0) if finished else wood, true)
+	b.box(at + Vector3(-0.05, 0.025, 0.02), at + Vector3(0.05, 0.085, 0.165), brown, true)
+	b.box(at + Vector3(-0.05, 0.025, -0.085), at + Vector3(0.05, 0.12, 0.05), brown, true)
+	if finished:
+		b.box(at + Vector3(-0.05, 0.1, -0.085), at + Vector3(0.05, 0.25, 0.03), brown, true)
+		b.box(at + Vector3(-0.06, 0.21, -0.095), at + Vector3(0.06, 0.26, 0.04), Color("#b0744a", 0.0), true)
+		for i: int in 3:
+			b.box(at + Vector3(-0.03, 0.1 + i * 0.035, 0.03), at + Vector3(0.03, 0.115 + i * 0.035, 0.057), Color("#e8dfc8", 0.0), true)
+	else:
+		b.box(at + Vector3(-0.036, 0.11, -0.075), at + Vector3(0.036, 0.2, 0.0), wood, true)
 
 
 ## Crates and barrels by the campfire while the camp is the store.

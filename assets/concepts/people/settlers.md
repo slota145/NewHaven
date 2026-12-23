@@ -90,6 +90,8 @@ Plain light grey background, even soft lighting, no shadows on the background, n
 
 ## Garbarz i szewc: stroje i ruchy (`leather_workers_v01`)
 
+✅ Obrazek od autora 2026-12-23, w grze od tego samego dnia.
+
 Dołącz `settlers_v01.jpg` i `work_poses_v01.jpg`.
 
 ```

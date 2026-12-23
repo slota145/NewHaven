@@ -57,6 +57,10 @@ static func line(entry: Dictionary) -> String:
 			return "Zbieracze przynieśli pierwszy kosz z lasu. Pachnie cała chata!"
 		"first_game":
 			return "Myśliwi wrócili z pierwszą zdobyczą. Dziś w chacie pachnie pieczenią!"
+		"first_shoes_f", "first_shoes_m":
+			return "%s %s do domu w pierwszych butach naszej roboty. Skrzypią jak trzeba!" % [a, "wróciła" if entry["k"] == "first_shoes_f" else "wrócił"]
+		"all_shod":
+			return "Wszyscy dorośli chodzą w porządnych butach. Kamyki straciły zajęcie."
 		"first_net":
 			return "Załoga kutra „%s” wyciągnęła pierwszą sieć pełną ryb!" % a
 		"built":
@@ -78,7 +82,7 @@ static func symbol(kind: String) -> String:
 			return "rings"
 		"moved_in", "to_camp", "founded":
 			return "house"
-		"grew_up_f", "grew_up_m":
+		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod":
 			return "people"
 		"hunger", "fed", "first_harvest", "grain_reserve", "first_forage", "first_game":
 			return "bread"

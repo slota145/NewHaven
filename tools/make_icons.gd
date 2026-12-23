@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish"]:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes"]:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	for id: StringName in defs.buildings:
@@ -202,6 +202,21 @@ static func _good(id: StringName) -> ArrayMesh:
 				m.box(Vector3(x * 0.8 - 0.2, 1.15, 0.0), Vector3(x * 0.8 + 0.2, 1.42, 0.1), Color("#a8693c"))
 				m.box(Vector3(x * 0.8 - 0.2, 0.08, 0.0), Vector3(x * 0.8 + 0.2, 0.35, 0.1), Color("#a8693c"))
 			m.box(Vector3(-0.2, 1.5, 0.0), Vector3(0.2, 1.75, 0.1), Color("#8f5630"))
+		&"leather":
+			for i: int in 3:
+				m.box(Vector3(-0.85, i * 0.2, -0.5), Vector3(0.85 - 0.08 * i, i * 0.2 + 0.17, 0.5), Color(["#9a5226", "#b5672f", "#c47a40"][i]))
+			_lump(m, Vector3(-0.05, 0.85, 0.05), Vector3(0.8, 0.27, 0.3), 0.0, Color("#b5672f"))
+			for x: float in [-0.4, 0.3]:
+				m.box(Vector3(x, 0.55, -0.28), Vector3(x + 0.12, 1.15, 0.38), Color("#f0e6cc"))
+		&"shoes":
+			for k: int in 2:
+				var at := Vector3(-0.1, 0, -0.5) if k == 0 else Vector3(0.0, 0, 0.32)
+				m.box(at + Vector3(-0.62, 0, -0.27), at + Vector3(0.85, 0.14, 0.27), Color("#4a2c1a"))
+				m.box(at + Vector3(-0.6, 0.14, -0.24), at + Vector3(0.0, 1.3, 0.24), Color("#8a4f2c"))
+				m.box(at + Vector3(-0.1, 0.14, -0.24), at + Vector3(0.82, 0.52, 0.24), Color("#96582f"))
+				m.box(at + Vector3(-0.66, 1.18, -0.3), at + Vector3(0.06, 1.46, 0.3), Color("#c08455"))
+				for i: int in 3:
+					m.box(at + Vector3(-0.02, 0.6 + i * 0.2, -0.16), at + Vector3(0.05, 0.68 + i * 0.2, 0.16), Color("#f0e6cc"))
 		&"wood":
 			for at: Vector3 in [Vector3(-0.36, 0.3, 0), Vector3(0.36, 0.3, 0.06), Vector3(0, 0.88, -0.04)]:
 				for k: int in 2:

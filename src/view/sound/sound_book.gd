@@ -17,6 +17,9 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"caulking": [["mallet_b"], -14.0, SoundSettings.WORK],
 	&"hammer": [["hammer_b"], -9.0, SoundSettings.WORK],
 	&"hoe": [["hoe_a", "hoe_b"], -12.0, SoundSettings.WORK],
+	&"scrape": [["hoe_a", "hoe_b"], -19.0, SoundSettings.WORK],
+	&"cobbler": [["mallet_b", "mallet_c"], -16.0, SoundSettings.WORK],
+	&"stir": [["oar_a", "oar_b", "oar_c"], -20.0, SoundSettings.WORK],
 	&"oar": [["oar_a", "oar_b", "oar_c"], -13.0, SoundSettings.WORK],
 	&"fish": [["fish_a"], -10.0, SoundSettings.WORK],
 	&"bow": [["bow_a"], -8.0, SoundSettings.WORK],
@@ -80,6 +83,9 @@ const STRIKES: Dictionary[int, Array] = {
 	62: [[0.99], &"bow"],
 	64: [[0.4], &"rustle"],
 	66: [[0.4], &"rustle"],
+	108: [[0.3], &"scrape"],
+	110: [[0.78], &"cobbler"],
+	118: [[0.25], &"stir"],
 }
 
 static var _streams: Dictionary[String, AudioStream] = {}

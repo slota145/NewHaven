@@ -93,6 +93,9 @@ func _refresh() -> void:
 		_sim.workforce.hands() - _sim.workforce.unemployed(), _sim.workforce.unemployed(), _sim.workforce.vacancies(),
 		pop.households.size(), pop.homeless().size(), _food_text(), pop.free_dwellings().size(), pop.dwellings.size(),
 		places.x, places.y]
+	var shod := _sim.shoes.count()
+	if _sim.shoes.first_told:
+		summary += "\nW dobrych butach: %d z %d dorosłych" % [shod.x, shod.y]
 	_write(_summary, summary)
 	var lines: PackedStringArray = []
 	if _tab == 0:

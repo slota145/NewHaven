@@ -112,7 +112,7 @@ func _nearest_store(cell: int) -> int:
 	var best_d := INF
 	for b: Building in stores():
 		var door := _sim.routine.door_cell(b)
-		var d := _metres(cell, door)
+		var d := metres(cell, door)
 		if d < best_d:
 			best = door
 			best_d = d
@@ -131,7 +131,7 @@ func store_distance(cell: int) -> float:
 	var store := _nearest_store(cell)
 	if store < 0:
 		store = _sim.routine.campfire
-	return _metres(cell, store) if store >= 0 else -1.0
+	return metres(cell, store) if store >= 0 else -1.0
 
 
 ## Finished cart sheds.
@@ -321,6 +321,8 @@ func _best(from: int, only: int, cart := false) -> Haul:
 						_sim.stockpile.amount(good) - _booked.get(good, 0))
 				else:
 					count = b.output.get(good, 0) - _promised(id, good, false)
+					if good == ShoeSystem.SHOES and b.status != ProductionSystem.Status.OUTPUT_FULL:
+						count -= _sim.shoes.kept_back(b)
 					urgent = b.status == ProductionSystem.Status.OUTPUT_FULL \
 						or (served and b.output.get(good, 0) >= ProductionSystem.buffer_limit(def, recipe, good) * CROWDED)
 				count = mini(count, capacity)
@@ -334,7 +336,7 @@ func _best(from: int, only: int, cart := false) -> Haul:
 				if cart and (_sim.paths.cart_way(from, way.y if deliver else way.x).is_empty() \
 						or _sim.paths.cart_way(way.x, way.y).is_empty()):
 					continue
-				var score := _metres(from, way.y if deliver else way.x) + _metres(way.x, way.y) \
+				var score := metres(from, way.y if deliver else way.x) + metres(way.x, way.y) \
 					- b.priority * PRIORITY_METRES - (URGENT_METRES if urgent else 0.0)
 				if score < best_score:
 					best_score = score
@@ -353,6 +355,11 @@ func _best(from: int, only: int, cart := false) -> Haul:
 func _promised(building_id: int, good: StringName, deliver: bool) -> int:
 	var sums := _coming if deliver else _claimed
 	return sums[building_id].get(good, 0) if sums.has(building_id) else 0
+
+
+## Goods in a building somebody is coming to carry away.
+func claimed(building_id: int, good: StringName) -> int:
+	return _promised(building_id, good, false)
 
 
 ## Buildings that stand for want of transport send one of their own.
@@ -392,7 +399,7 @@ func _move_all() -> void:
 
 
 @warning_ignore("integer_division")
-func _metres(a: int, b: int) -> float:
+func metres(a: int, b: int) -> float:
 	var size := _sim.region.size
 	return Vector2(a % size, a / size).distance_to(Vector2(b % size, b / size))
 

@@ -1,9 +1,9 @@
 // People (PersonMeshes): meshes for everyone in MultiMeshes. Clothes, hair and the movement come from the instance's data,
 // so there are no skeletons (docs/ARCHITECTURE.md, section 5). Joints: hips, waist, neck, shoulders, elbows and knees.
-// UV.x = where the colour comes from (0 COLOR itself, 1 shirt, 2 trousers or skirt, 3 skin, 4 hair, 5 white of an eye, 6 eye;
+// UV.x = where the colour comes from (0 COLOR itself, 1 shirt, 2 trousers or skirt, 3 skin, 4 hair, 5 white of an eye, 6 eye, 7 shoe, 8 shaft of a boot;
 //   those are multiplied by COLOR)
 // UV.y = the bone (0 torso, 1 head, 2/3 upper arms, 4/5 forearms, 6/7 thighs, 8/9 shins, 10 skirt, 11 tool, 12 saw, 14 arrow); odd = the right one
-// INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour + 8 × size of the head (0..15) + 128 × bent with age, pose);
+// INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin + 64 when the shoes are worn out, hair colour + 8 × size of the head (0..15) + 128 × bent with age, pose);
 //   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping, 5..6 = sawing (with the saw), 7..8 = sawing
 //   (the other end), 9..10 = busy at a bench, 11 = sitting, 13..14 = hoeing, 15..16 = walking with a load in the arms,
 //   17..18 = waving, 19..20 = rowing, 21..22 = bending down to something ahead, up, and down again, 23 = lying,
@@ -11,7 +11,9 @@
 //   30..31 = mowing with a scythe, 32..33 = walking and sowing, 34..35 = a pickaxe against a wall, 36..37 = levering with a
 //   crowbar, 38..39 = hammer and chisel ... 56..57 = sneaking, 58..59 = with the bow on one knee, 60..61 = busy on both knees,
 //   62..63 = with the bow, standing, 64..65 = picking from a bush, 66..67 = reaching up,
-//   68..69 = dancing in a ring, 70..71 = clapping, 72..73 = the fiddle, 74..75 = the flute, 76..77 = at a table with a mug, 78..79 = a drum
+//   68..69 = dancing in a ring, 70..71 = clapping, 72..73 = the fiddle, 74..75 = the flute, 76..77 = at a table with a mug, 78..79 = a drum,
+//   80..105 = gestures (Idling), 108..109 = scraping a hide, 110..111 = sitting, with a small hammer, 112..113 = sitting, pulling a thread,
+//   114..115 = sitting, holding something up to look at it, 116..117 = trying on new shoes, 118..119 = as 52, with a paddle
 shader_type spatial;
 render_mode cull_back;
 
@@ -21,7 +23,7 @@ const vec3 SHIRTS[8] = {
 const vec3 TROUSERS[6] = {
 	vec3(0.36, 0.26, 0.17), vec3(0.38, 0.37, 0.36), vec3(0.23, 0.34, 0.50), vec3(0.50, 0.36, 0.24),
 	vec3(0.50, 0.23, 0.18), vec3(0.34, 0.44, 0.24) };
-const vec3 SKINS[4] = { vec3(0.95, 0.78, 0.65), vec3(0.88, 0.68, 0.53), vec3(0.71, 0.48, 0.34), vec3(0.42, 0.28, 0.21) };
+const vec3 SKINS[4] = { vec3(0.97, 0.76, 0.60), vec3(0.90, 0.67, 0.50), vec3(0.71, 0.48, 0.34), vec3(0.42, 0.28, 0.21) };
 const vec3 HAIRS[6] = {
 	vec3(0.27, 0.17, 0.11), vec3(0.44, 0.29, 0.19), vec3(0.83, 0.66, 0.36), vec3(0.62, 0.28, 0.14),
 	vec3(0.15, 0.13, 0.13), vec3(0.74, 0.74, 0.73) };  // the last one: grey, for elders
@@ -77,8 +79,11 @@ void vertex() {
 	int head = int(round(INSTANCE_CUSTOM.z));
 	float seed = fract(float(INSTANCE_ID) * 0.6180339 + INSTANCE_CUSTOM.x * 0.13);
 	float pose = INSTANCE_CUSTOM.w;
+	if (pose > 117.5) {
+		pose -= 66.0;
+	}
 	bool lying = pose > 22.5 && pose < 23.5;
-	vec3 skin = SKINS[clamp(lower / 16, 0, 3)];
+	vec3 skin = SKINS[(lower / 16) % 4];
 	tint = COLOR.rgb;
 	if (slot == 1) {
 		tint *= SHIRTS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)];
@@ -88,6 +93,15 @@ void vertex() {
 		tint *= skin;
 	} else if (slot == 4) {
 		tint *= HAIRS[clamp(head % 8, 0, 5)];
+	} else if (slot >= 7) {
+		// worn out: faded boots, one with a patch, and a toe looks out of the other one
+		if (lower >= 64) {
+			bool left = bone % 2 == 0;
+			tint = slot == 8 ? vec3(0.53, 0.47, 0.38) * (left && NORMAL.z > 0.5 ? 0.78 : 1.0) : vec3(0.44, 0.38, 0.31);
+			if (slot == 7 && !left && NORMAL.z > 0.5) {
+				tint = skin;
+			}
+		}
 	} else if (slot >= 5) {
 		// eyes: they blink now and then, and are shut in bed
 		bool shut = lying || fract(TIME * 0.23 + seed) < 0.035;
@@ -446,6 +460,65 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 115.5) {
+		// new shoes: looks at the one, at the other, stamps, and a hop for joy
+		float t = pose - 116.0;
+		float a = smoothstep(0.02, 0.12, t) * (1.0 - smoothstep(0.26, 0.34, t));
+		float b = smoothstep(0.36, 0.46, t) * (1.0 - smoothstep(0.58, 0.66, t));
+		float h = abs(sin((t - 0.68) * 19.6)) * step(0.68, t) * step(t, 0.999);
+		hip = vec2(-0.75 * a, -0.75 * b) - 0.3 * h;
+		knee = vec2(0.45 * a, 0.45 * b) + 0.5 * h;
+		nod = 0.4 * max(a, b) - 0.1 * h;
+		bend = 0.16 * max(a, b);
+		turned = 0.25 * (b - a);
+		arm = vec2(-0.2 - 1.5 * h);
+		elbow = vec2(-0.3);
+		spread = vec2(0.12 + 0.45 * max(a, b));
+		jump = 0.16 * h;
+	} else if (pose > 109.5) {
+		// the shoemaker on the stool: the angles of the arms in 112 and 114 are also in PersonPose
+		feet_down = false;
+		hip = vec2(-1.47);
+		knee = vec2(1.3, 1.45);
+		if (pose < 111.5) {
+			float t = pose - 110.0;
+			float lift = smoothstep(0.0, 0.5, t) * (1.0 - smoothstep(0.66, 0.78, t));
+			arm = vec2(-0.6, -0.5 - 0.85 * lift);
+			elbow = vec2(-1.15, -1.15 - 0.75 * lift);
+			grip = 0.35;
+			swing = 0.25;
+			wrist = 1.9 - 0.9 * lift;
+			bend = 0.14 - 0.06 * lift;
+			nod = 0.24;
+		} else if (pose < 113.5) {
+			float w = 0.5 - 0.5 * cos((pose - 112.0) * TAU);
+			arm = vec2(-0.6 - 0.35 * w);
+			elbow = vec2(-1.25 + 0.45 * w);
+			grip = 0.6 * (1.0 - w);
+			spread = vec2(0.06 + 0.75 * w);
+			bend = 0.12 - 0.08 * w;
+			nod = 0.24 - 0.1 * w;
+		} else {
+			float t = pose - 114.0;
+			float e = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.85, 1.0, t));
+			arm = vec2(-0.5, -0.6 - 1.15 * e);
+			elbow = vec2(-1.0, -1.1 + 0.35 * e);
+			swing = 0.35;
+			nod = 0.2 - 0.42 * e;
+			lean = 0.07 * sin(t * TAU) * e;
+			turned = 0.0;
+		}
+	} else if (pose > 107.5) {
+		// scrapes a hide on the beam: leans on the knife, pushes it down, draws it back
+		float t = pose - 108.0;
+		float push = smoothstep(0.08, 0.5, t) * (1.0 - smoothstep(0.62, 0.96, t));
+		arm = vec2(-0.7 - 0.35 * push);
+		elbow = vec2(-0.7 + 0.45 * push);
+		spread = vec2(0.0);
+		bend = 0.3 + 0.38 * push;
+		nod = -0.12 - 0.1 * push;
+		hip = vec2(-0.55, 0.32);
+		knee = vec2(0.6, 0.12);
 	} else if (pose > 79.5) {
 		// what people do while they stand about (Idling): each gesture begins and ends in the plain standing pose
 		int kind = int(floor(pose * 0.5)) * 2;

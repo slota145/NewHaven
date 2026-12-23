@@ -75,6 +75,8 @@ func produces() -> bool:
 @export var chimney := false
 ## Metres of the depth in front of the walls left open as a yard with work stations.
 @export var yard: float = 0.0
+## Metres of the width left open at the right side of the walls (a lean-to with a workbench).
+@export var side: float = 0.0
 ## A roof on posts without walls: work inside is always visible.
 @export var open_walls := false
 ## A field: no walls and no inside, but a crop that grows with the progress of the work.
@@ -94,4 +96,6 @@ func produces() -> bool:
 
 ## The worker's station is in the open (yard or shed), so it can be seen without looking inside.
 func spot_in_open(index: int) -> bool:
+	if side > 0.0 and work_spots[index].x > footprint.x * 0.5 - side - 0.45:
+		return true
 	return open_walls or field or pit or slip or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)

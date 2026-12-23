@@ -20,10 +20,11 @@ const WALL_DIRS: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1),
 const BED_LENGTH := 1.8
 
 
-## The walled (or roofed) part of the footprint: x and z from position to end; the yard is in front of it.
+## The walled (or roofed) part of the footprint: x and z from position to end; the yard is in front of it,
+## and some have a strip of ground at the right side too.
 static func covered(def: BuildingDef) -> Rect2:
 	var half := Vector2(def.footprint) * 0.5
-	return Rect2(-half.x + INSET, -half.y + INSET, half.x * 2.0 - INSET * 2.0, half.y * 2.0 - INSET * 2.0 - def.yard)
+	return Rect2(-half.x + INSET, -half.y + INSET, half.x * 2.0 - INSET * 2.0 - def.side, half.y * 2.0 - INSET * 2.0 - def.yard)
 
 
 ## The whole building as one mesh.

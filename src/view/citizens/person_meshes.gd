@@ -6,7 +6,7 @@ extends RefCounted
 ## UV.x = where the colour comes from (Tint), UV.y = the bone that moves them (Bone), COLOR = the colour or its shade.
 ## The simple form (detail = false) is one mesh with its hair, for people far from the camera.
 
-enum Tint { FIXED, SHIRT, LOWER, SKIN, HAIR, EYE_WHITE, EYE }
+enum Tint { FIXED, SHIRT, LOWER, SKIN, HAIR, EYE_WHITE, EYE, SHOE, SHAFT }
 enum Bone { TORSO, HEAD, UPPER_ARM_L, UPPER_ARM_R, FOREARM_L, FOREARM_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SKIRT, TOOL, SAW, _FREE, ARROW }
 
 const CUBE := 0.05
@@ -17,12 +17,13 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
-	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug"]
+	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
+	&"scraper", &"cobbler_hammer", &"paddle"]
 ## Hairstyles; the last of each fit under a hat.
 const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
 const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
@@ -243,6 +244,22 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.apron = WHITE if female else Color.TRANSPARENT
 			c.vest = Color("#6f4a2e") if female else Color("#5f7a3f")
 			c.hat = &"white_scarf" if female else &"straw"
+		&"tannery":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#c2622c")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#5a3b2a") if female else Color("#45423f")
+			c.apron = Color("#6e4129")
+			c.bib = true
+			c.hat = &"khaki_scarf"
+		&"shoemaker":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#3f8088")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#34475e")
+			c.apron = Color("#b39a70")
+			c.bib = true
+			c.hat = &"khaki_cap"
 	return c
 
 
@@ -326,9 +343,9 @@ func _legs(c: Clothes, outfit: StringName, female: bool) -> void:
 		var color := ONE if female else c.lower_color
 		if female:
 			_b(shin, tint, color, x + 0.6, 2.0, -1.4, x + 3.4, 7.5, 1.4)
-			_b(shin, Tint.FIXED, c.boots, x + 0.2, 0.6, -1.9, x + 3.8, 2.8, 2.0, false)
-			_b(shin, Tint.FIXED, _dark(c.boots), x + 0.2, 0.0, -1.9, x + 3.8, 0.6, 3.6)
-			_b(shin, Tint.FIXED, c.boots, x + 0.4, 0.6, 2.0, x + 3.6, 1.7, 3.4)
+			_b(shin, Tint.SHAFT, c.boots, x + 0.2, 0.6, -1.9, x + 3.8, 2.8, 2.0, false)
+			_b(shin, Tint.SHOE, _dark(c.boots), x + 0.2, 0.0, -1.9, x + 3.8, 0.6, 3.6)
+			_b(shin, Tint.SHOE, c.boots, x + 0.4, 0.6, 2.0, x + 3.6, 1.7, 3.4)
 			continue
 		_b(thigh, tint, color, x, 6.6, -2.1, x + 4.0, 13.2, 2.1, false)
 		if outfit == CHILD:
@@ -336,11 +353,11 @@ func _legs(c: Clothes, outfit: StringName, female: bool) -> void:
 			_b(shin, tint, color, x - 0.1, 5.6, -2.15, x + 4.1, 7.6, 2.15)
 		else:
 			_b(shin, tint, color, x + 0.05, 5.0, -2.05, x + 3.95, 7.6, 2.05, false)
-			_b(shin, Tint.FIXED, _light(c.boots), x - 0.2, 4.4, -2.35, x + 4.2, 5.6, 2.35)
-			_b(shin, Tint.FIXED, c.boots, x + 0.1, 1.0, -2.0, x + 3.9, 4.6, 2.0, false)
-		_b(shin, Tint.FIXED, _dark(c.boots, 0.7), x, 0.0, -2.1, x + 4.0, 0.6, 4.1)
-		_b(shin, Tint.FIXED, c.boots, x + 0.1, 0.6, -2.0, x + 3.9, 2.0, 2.9)
-		_b(shin, Tint.FIXED, c.boots, x + 0.4, 0.6, 2.9, x + 3.6, 1.4, 3.9)
+			_b(shin, Tint.SHAFT, _light(c.boots), x - 0.2, 4.4, -2.35, x + 4.2, 5.6, 2.35)
+			_b(shin, Tint.SHAFT, c.boots, x + 0.1, 1.0, -2.0, x + 3.9, 4.6, 2.0, false)
+		_b(shin, Tint.SHOE, _dark(c.boots, 0.7), x, 0.0, -2.1, x + 4.0, 0.6, 4.1)
+		_b(shin, Tint.SHOE, c.boots, x + 0.1, 0.6, -2.0, x + 3.9, 2.0, 2.9)
+		_b(shin, Tint.SHOE, c.boots, x + 0.4, 0.6, 2.9, x + 3.6, 1.4, 3.9)
 	if female:
 		# a skirt in rings that get wider, open below
 		var top := 14.6
@@ -499,6 +516,14 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 			for s: int in [-1, 1]:
 				_b(t, Tint.FIXED, LEATHER, s * 3.3 - 0.5, 15.0, 2.7, s * 3.3 + 0.5, 23.7, 2.95 if not female else 3.7)
 				_b(t, Tint.FIXED, LEATHER, s * 3.3 - 0.5, 23.3, -3.4, s * 3.3 + 0.5, 23.8, 2.9)
+		&"tannery":
+			# stains of the liquor
+			for i: int in 6:
+				_b(t, Tint.FIXED, _dark(c.apron, 0.72 if i % 2 else 1.25), -2.8 + (i * 5) % 6, 14.4 + (i * 7) % 6, 3.15, -1.9 + (i * 5) % 6, 15.2 + (i * 7) % 6, 3.2)
+		&"shoemaker":
+			# tools in the pocket
+			for i: int in 3:
+				_b(t, Tint.FIXED, IRON if i != 1 else HANDLE, -1.2 + i * 0.9, 16.8, 3.2, -0.8 + i * 0.9, 18.4 - 0.5 * (i % 2), 3.4)
 		&"mill":
 			# flour everywhere
 			for i: int in 9:
@@ -556,6 +581,13 @@ func _face(female: bool, outfit: StringName) -> void:
 			_b(h, Tint.SKIN, Color(1.12, 0.84, 0.8), minf(s * 2.2, s * 3.5), 27.1, 3.7, maxf(s * 2.2, s * 3.5), 28.1, 3.84)
 	_b(h, Tint.SKIN, Color(1.05, 0.9, 0.86), -0.65, 27.4, 3.7, 0.65, 29.0, 4.6)
 	_b(h, Tint.SKIN, Color(1.0, 0.62, 0.58) if female else Color(0.92, 0.66, 0.6), -1.1, 26.0, 3.7, 1.1, 26.5, 3.86)
+	if outfit == &"shoemaker" and not female:
+		# round glasses
+		for s: int in [-1, 1]:
+			for r: Array in [[0.7, 3.0, 28.0, 28.35], [0.7, 3.0, 30.25, 30.6], [0.7, 1.0, 28.35, 30.25], [2.7, 3.0, 28.35, 30.25]]:
+				_b(h, Tint.FIXED, GOLD, minf(s * float(r[0]), s * float(r[1])), r[2], 3.9, maxf(s * float(r[0]), s * float(r[1])), r[3], 4.25)
+			_b(h, Tint.FIXED, GOLD, minf(s * 3.0, s * 4.2), 29.6, 3.7, maxf(s * 3.0, s * 4.2), 29.9, 4.1)
+		_b(h, Tint.FIXED, GOLD, -0.7, 29.5, 4.0, 0.7, 29.85, 4.25)
 	for s: int in [-1, 1]:  # the corners go up: a friendly face
 		_b(h, Tint.SKIN, Color(1.0, 0.62, 0.58) if female else Color(0.92, 0.66, 0.6), minf(s * 1.1, s * 1.6), 26.3, 3.7, maxf(s * 1.1, s * 1.6), 26.8, 3.86)
 
@@ -683,8 +715,8 @@ func _hat(hat: StringName) -> void:
 			_b(h, f, LINEN, -1.0, 30.6, -5.6, 1.0, 32.4, -4.8)
 			_b(h, f, _dark(LINEN, 0.92), 0.4, 28.2, -5.5, 1.5, 30.8, -5.0)
 			_b(h, f, _dark(LINEN, 0.92), -1.5, 28.8, -5.5, -0.4, 30.8, -5.0)
-		&"kerchief", &"white_scarf", &"linen_scarf":
-			var c := Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#b3a488")
+		&"kerchief", &"white_scarf", &"linen_scarf", &"khaki_scarf":
+			var c := Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#a3936c") if hat == &"khaki_scarf" else Color("#b3a488")
 			_round(f, c, 4.9, 31.0, 34.0, 0.7, -0.2, false)
 			_round(f, _light(c, 1.06), 4.2, 34.0, 35.2, 0.9, -0.2)
 			_b(h, f, _dark(c, 0.9), -4.9, 31.0, 4.4, 4.9, 31.8, 4.95)
@@ -713,8 +745,8 @@ func _hat(hat: StringName) -> void:
 			_round(f, _light(c, 1.06), 4.95, 32.0, 34.2, 0.8, 0.0, false)
 			_round(f, c, 4.2, 34.2, 35.5, 1.0)
 			_b(h, f, _dark(c, 0.85), -0.3, 32.0, -5.05, 0.3, 35.6, 5.05)
-		&"flat":
-			var c := Color("#e2d6ba")
+		&"flat", &"khaki_cap":
+			var c := Color("#e2d6ba") if hat == &"flat" else Color("#9c8b66")
 			_round(f, _dark(c, 0.88), 4.8, 31.4, 32.6, 0.7, 0.0)
 			_round(f, c, 5.6, 32.6, 34.4, 1.3, 0.2, false)
 			_round(f, _light(c, 1.05), 4.5, 34.4, 35.2, 1.4, 0.0)
@@ -820,6 +852,21 @@ func _tool(what: StringName) -> void:
 			_b(t, f, IRON, X - 1.4, Y - 3.2, 12.0, X + 1.4, Y + 3.2, 15.0)
 		&"pole":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 16.0)
+		&"paddle":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 14.0)
+			_b(t, f, _light(HANDLE), X - 1.8, Y - 0.4, 13.0, X + 1.8, Y + 0.4, 19.0)
+		&"scraper":
+			# a bent blade between both hands
+			for i: int in 6:
+				var a := -4.8 + i * 1.6
+				var z := 1.5 - absf(i - 2.5) * 0.5
+				_b(t, f, IRON_LIGHT if i % 2 else _light(IRON), a, Y - 0.9, z, a + 1.65, Y + 0.2, z + 1.0)
+			for s: int in [-1, 1]:
+				_b(t, f, HANDLE, minf(s * 4.8, s * 8.0), Y - 0.5, -0.1, maxf(s * 4.8, s * 8.0), Y + 0.5, 0.9)
+		&"cobbler_hammer":
+			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -1.5, X + 0.35, Y + 0.35, 6.4)
+			_b(t, f, IRON, X - 0.8, Y - 2.4, 5.4, X + 0.8, Y + 1.4, 7.0)
+			_b(t, f, IRON_LIGHT, X - 1.1, Y - 2.8, 5.1, X + 1.1, Y - 2.1, 7.3)
 		&"pickaxe":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -4.0, X + 0.4, Y + 0.4, 14.0)
 			for i: int in 4:

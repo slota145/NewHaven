@@ -74,6 +74,16 @@ func _initialize() -> void:
 		"Piecze chleb z mąki. Jedna piekarnia przerabia wszystko, co zmiele młyn. Dorosły zjada bochenek dziennie, dziecko pół.", Color(0.94, 0.86, 0.68), Color(0.69, 0.33, 0.2), 3.2, true,
 		{"workers": 2, "inputs": {&"flour": 6}, "outputs": {&"bread": 6}, "time": 35, "buffer": 6, "jobs": ["piekarz", "piekarka"]}, [],
 		{"yard": 2.6, "spots": [Vector3(1.5, 2.1, 0), Vector3(-1.0, -0.7, 180)], "poses": ["bench", "bench"]})
+	_building(&"tannery", "Garbarnia", &"production", Vector2i(8, 8), {&"wood": 14, &"planks": 8}, 360,
+		"Garbarze skrobią skóry od myśliwych, moczą je w kadziach i suszą na ramie. Z jednej skóry wychodzą dwa kawałki wyprawionej. Pachnie… wyraziście, więc sąsiedzi będą to komentować.",
+		Color(0.85, 0.66, 0.36), Color(0.42, 0.5, 0.25), 2.55, true,
+		{"workers": 2, "inputs": {&"hide": 1}, "outputs": {&"leather": 2}, "time": 120, "buffer": 5, "jobs": ["garbarz", "garbarka"]}, [],
+		{"yard": 3.7, "spots": [Vector3(1.2, 2.05, 0), Vector3(-2.85, 1.9, 0)], "poses": ["bench", "bench"]})
+	_building(&"shoemaker", "Warsztat szewca", &"production", Vector2i(8, 7), {&"wood": 10, &"planks": 14}, 360,
+		"Szewc szyje buty z wyprawionej skóry. Dorośli sami przychodzą po nową parę, gdy stara się zedrze, a w dobrych butach chodzą trochę szybciej. Nadwyżka trafia do magazynu i na handel.",
+		Color(0.42, 0.62, 0.63), Color(0.58, 0.32, 0.2), 2.6, true,
+		{"workers": 2, "inputs": {&"leather": 1}, "outputs": {&"shoes": 1}, "time": 90, "buffer": 8, "jobs": ["szewc", "szewcowa"]}, [],
+		{"yard": 2.1, "side": 1.75, "spots": [Vector3(2.72, -0.95, 0), Vector3(-1.75, -1.0, 180)], "poses": ["bench", "bench"]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(7, 9), {&"wood": 10, &"planks": 8}, 360,
 		"Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej.",
 		Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false,
@@ -113,6 +123,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.chimney = chimney
 	def.dwellings.assign(dwellings)
 	def.yard = look.get("yard", 0.0)
+	def.side = look.get("side", 0.0)
 	def.open_walls = look.get("open", false)
 	def.field = look.get("field", false)
 	def.pit = look.get("pit", false)

@@ -5,7 +5,7 @@ extends RefCounted
 ## a simple form for the distance and stages of construction. The ground of the plot is level with the floor here,
 ## because people work in front of the building. Things around them match the work stations in the definitions.
 
-const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut"]
+const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER]
 const TIMBER := HouseModels.TIMBER
 const WOOD := HouseModels.WOOD
 const LIGHT := HouseModels.WOOD_LIGHT
@@ -112,6 +112,8 @@ static func look(def: BuildingDef, which: int) -> Look:
 	var russet_moss: Array[Color] = [Color("#8a4230", 0.0), Color("#97503a", 0.0), Color("#7c3a29", 0.0), Color("#6f7a34", 0.0), Color("#93492f", 0.0), Color("#a25a40", 0.0)]
 	var pine: Array[Color] = [Color("#46503c", 0.0), Color("#505a42", 0.0), Color("#3d4636", 0.0), Color("#5f7038", 0.0), Color("#4a5544", 0.0)]
 	s.roof = brown
+	if LeatherModels.has(def):
+		LeatherModels.look(s, def.id, which)
 	match def.id:
 		&"woodcutter":
 			s.roof = moss if which == 0 else straw
@@ -281,7 +283,9 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	else:
 		HouseModels._base(m, s, r, lerpf(0.35, BASE, clampf((progress - 0.15) / 0.1, 0.0, 1.0)), true)
 		if progress >= 0.3:
-			HouseModels._frame(m, def, r, progress >= 0.45)
+			HouseModels._frame(m, def, r, progress >= 0.45 and not LeatherModels.has(def))
+			if progress >= 0.45 and LeatherModels.has(def):
+				LeatherModels.rafters(m, def, _top(def))
 		if progress >= 0.58:
 			for wall: int in 4:
 				if wall == 1 or wall == 3 or progress >= 0.68:
@@ -294,6 +298,8 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 
 ## The middle of the fireplace or oven on the floor.
 static func hearth(def: BuildingDef) -> Vector3:
+	if LeatherModels.has(def):
+		return LeatherModels.hearth(def)
 	var r := BuildingModels.covered(def)
 	if def.id == &"bakery":
 		return Vector3(r.end.x - 1.05, BuildingModels.FLOOR_Y, -1.55)
@@ -380,11 +386,15 @@ static func _low(def: BuildingDef, pitch: float) -> float:
 
 
 static func _ridge(def: BuildingDef, pitch: float) -> float:
-	return _low(def, pitch) + (BuildingModels.covered(def).size.x * 0.5 + EAVES) * pitch
+	var r := BuildingModels.covered(def)
+	return _low(def, pitch) + ((r.size.y if LeatherModels.has(def) else r.size.x) * 0.5 + EAVES) * pitch
 
 
 ## The roof with its gables and chimney, ridge from front to back. share: how much is covered already.
 static func _roof(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool, share: float) -> void:
+	if LeatherModels.has(def):
+		LeatherModels.roof(m, def, s, detail, share, _low(def, s.pitch), _top(def))
+		return
 	var r := BuildingModels.covered(def)
 	var rng := HouseModels._dice(def.footprint.x, 5)
 	HouseModels._slopes(m, s, r.size.x * 0.5 + EAVES, _low(def, s.pitch), r.size.y * 0.5 + 0.35, r.get_center().y, s.pitch, detail, share, rng)
@@ -441,11 +451,15 @@ static func _bricks(m: MeshBuilder, f: HouseModels.Face, y0: float, y1: float, r
 # --- closed buildings --------------------------------------------------------------------------------------
 
 static func _door_u(def: BuildingDef) -> float:
+	if LeatherModels.has(def):
+		return LeatherModels.door_u(def)
 	return {&"woodcutter": -0.95, &"fisher_hut": -0.85, &"net_house": 0.0, &"bakery": -1.35}.get(def.id, 0.0)
 
 
 ## Windows of a wall as seen from outside: along it, height, width.
 static func _panes(def: BuildingDef, wall: int) -> Array[Vector3]:
+	if LeatherModels.has(def):
+		return LeatherModels.panes(def, wall)
 	match def.id:
 		&"woodcutter":
 			if wall == 2:
@@ -506,6 +520,8 @@ static func _wall(m: MeshBuilder, def: BuildingDef, s: Look, wall: int, detail: 
 			_gate(m, f, s, detail)
 		else:
 			HouseModels._door(m, f, _door_u(def), s, detail)
+	if LeatherModels.has(def):
+		LeatherModels.wall(m, def, s, f, wall, detail)
 	if def.id == &"woodcutter" and wall == 0:
 		_wood_store(m, f, s, detail)
 	if def.id == &"bakery" and wall == 2 and detail:
@@ -944,6 +960,8 @@ static func _loaves(m: MeshBuilder, at: Vector3, count: int, along: float) -> vo
 # --- in front of the building ------------------------------------------------------------------------------
 
 static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
+	if LeatherModels.has(def):
+		LeatherModels.yard(m, def)
 	var y := BuildingModels.FLOOR_Y
 	match def.id:
 		&"woodcutter":
@@ -1412,6 +1430,8 @@ static func _inside(m: MeshBuilder, def: BuildingDef) -> void:
 	var a := r.position + edge
 	var b := r.end - edge
 	HouseModels._planks(m, a, b, y + 0.02)
+	if LeatherModels.has(def):
+		LeatherModels.inside(m, def, a, b)
 	match def.id:
 		&"woodcutter":
 			HouseModels._hearth(m, hearth(def), b.x)

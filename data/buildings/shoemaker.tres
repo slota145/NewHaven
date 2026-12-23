@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_q7783"]
+
+[resource]
+script = ExtResource("1_q7783")
+id = &"shoemaker"
+display_name = "Warsztat szewca"
+description = "Szewc szyje buty z wyprawionej skóry. Dorośli sami przychodzą po nową parę, gdy stara się zedrze, a w dobrych butach chodzą trochę szybciej. Nadwyżka trafia do magazynu i na handel."
+category = &"production"
+footprint = Vector2i(8, 7)
+build_cost = Dictionary[StringName, int]({
+&"planks": 14,
+&"wood": 10
+})
+build_time = 360
+workers = 2
+job_male = "szewc"
+job_female = "szewcowa"
+recipe_inputs = Dictionary[StringName, int]({
+&"leather": 1
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"shoes": 1
+})
+recipe_time = 90
+buffer_cycles = 8
+wall_color = Color(0.42, 0.62, 0.63, 1)
+roof_color = Color(0.58, 0.32, 0.2, 1)
+wall_height = 2.6
+chimney = true
+yard = 2.1
+side = 1.75
+work_spots = Array[Vector3]([Vector3(2.72, -0.95, 0), Vector3(-1.75, -1, 180)])
+work_poses = Array[String](["bench", "bench"])
