@@ -10,7 +10,7 @@
 //   24..25 = felling a tree with sideways strokes, 26..27 = kneading, 28..29 = holding a long shovel (.0) and reaching out with it,
 //   30..31 = mowing with a scythe, 32..33 = walking and sowing, 34..35 = a pickaxe against a wall, 36..37 = levering with a
 //   crowbar, 38..39 = hammer and chisel ... 56..57 = sneaking, 58..59 = with the bow on one knee, 60..61 = busy on both knees,
-//   62..63 = with the bow, standing
+//   62..63 = with the bow, standing, 64..65 = picking from a bush, 66..67 = reaching up
 shader_type spatial;
 render_mode cull_back;
 
@@ -443,6 +443,17 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 63.5) {
+		// picks from a bush (64) or high up in a tree (66), one hand after the other; the left one brings it to the basket
+		bool high = pose > 65.5;
+		float s = sin((pose - (high ? 66.0 : 64.0)) * TAU);
+		hip = vec2(-0.12, 0.1);
+		knee = vec2(0.15, 0.05);
+		bend = high ? -0.06 : 0.24 + 0.04 * s;
+		arm = high ? vec2(-2.35, -2.35) + vec2(0.35, -0.35) * s : vec2(-1.05) + vec2(0.25, -0.25) * s;
+		elbow = high ? vec2(-0.3) + vec2(-0.35, 0.35) * s : vec2(-0.5) + vec2(-0.3, 0.3) * s;
+		grip = 0.15;
+		nod = high ? -0.4 : 0.12;
 	} else {
 		// on both knees, busy with something on the ground
 		float s = sin((pose - 60.0) * TAU);

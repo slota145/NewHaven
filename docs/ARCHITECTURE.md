@@ -480,8 +480,13 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Testy: `tests/test_hunters.gd`, zrzuty: `hunt_herd`, `hunt_lodge`, `hunt_go`, `hunt_home`.
   - **Skóra** (pomysł autora 2026-12-23): myśliwi przynoszą ją od razu; na razie leży w składzie albo idzie na handel. Dalej: garbarz → szewc
     i krawiec → buty i **ubrania zimowe** (zima dostaje znaczenie), dużo później skórzane pancerze; skór dołożą też zwierzęta hodowlane.
-  - **Teraz: zbieracze** (przyjęte 2026-12-23): krzaki, grzyby, zioła, leszczyna i dzikie jabłonie naprawdę rosną w regionie, widocznie owocują
-    i pustoszeją po zebraniu: wiosną zioła, latem jagody, jesienią grzyby, orzechy i jabłka, zimą prawie nic.
+  - ✅ **Zbieracze i dary lasu (2026-12-23):** `ForageSystem` rozstawia z ziarna regionu borówki, maliny, grzyby, zioła, leszczyny i dzikie
+    jabłonie; stan rośliny (młoda, kwitnie, dojrzała, zebrana, zimowa) wynika z kalendarza (`TIMES`), w zapisie jest tylko to, co zebrano.
+    Zioła rosną wiosną, jagody latem, grzyby, orzechy i jabłka jesienią, zimą nic: zbieracze noszą wtedy towary. **Chata zbieraczy**
+    (`gatherer_hut`, 3 osoby): idą do prawdziwego krzaka, zrywają (roślina zostaje pusta na kilka dni, orzechy i jabłka do następnego roku),
+    a **jedzenie liczy się dopiero, gdy kosz jest w chacie**. `balance.foods` zaczyna się od darów lasu. Wygląd: `ForageMeshes`, `ForageView`
+    (siatki po 64 m), pozy 64 i 66 w `citizen.gdshader`, na stołach leży tylko to, co jest w chacie (`WorkshopModels.TRAYS`).
+    Testy: `tests/test_gatherers.gd`, zrzuty: `forage_hut`, `forage_pick`, `forage_year`.
   - Potem: zboże sezonowe i święto plonów. Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.

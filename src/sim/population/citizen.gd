@@ -11,7 +11,8 @@ enum Stage { CHILD, ADULT, ELDER }
 ## CREW: on board of a cutter, or on the way to it. LOAD: filling a basket from its hold.
 ## Hunters (Hunting): TRACK: on the way to or from the game. STALK: sneaking. AIM: kneeling with the bow. DRESS: getting the
 ## game ready to carry. GAME: carrying it to the lodge.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME }
+## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut.
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER }
 
 var id: int
 var given_name: String
@@ -46,6 +47,12 @@ var fish_since := -1
 var fish_effort := 0
 ## Woodcutters: wood in their arms, not in the hut yet.
 var wood := 0
+## Gatherers: the plant they go to or pick (cell, -1 = none), since when they pick it (-1 = on the way), and what is in
+## the basket, not in the hut yet.
+var plant := -1
+var plant_since := -1
+var basket := 0
+var basket_good := &""
 
 
 ## Can be seen outside.
@@ -68,6 +75,8 @@ func to_dict() -> Dictionary:
 		"walk": walk.to_dict() if walk else {}, "bundle": bundle, "fish": [fish, fish_since, fish_effort]}
 	if wood:
 		d["wood"] = wood
+	if plant >= 0 or basket:
+		d["forage"] = [plant, plant_since, basket, basket_good]
 	return d
 
 
@@ -99,4 +108,9 @@ static func from_dict(d: Dictionary) -> Citizen:
 	c.fish_since = int(caught[1])
 	c.fish_effort = int(caught[2])
 	c.wood = int(d.get("wood", 0))
+	var forage: Array = d.get("forage", [-1, -1, 0, ""])
+	c.plant = int(forage[0])
+	c.plant_since = int(forage[1])
+	c.basket = int(forage[2])
+	c.basket_good = StringName(forage[3])
 	return c

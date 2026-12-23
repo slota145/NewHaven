@@ -7,10 +7,13 @@ signal population_pressed
 signal port_pressed
 
 ## Warn when the food lasts for fewer days.
+## So many kinds of goods fit in one line.
+const ONE_LINE := 6
 const LOW_FOOD_DAYS := 3.0
 
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
+var _meals: HBoxContainer
 var _row: HBoxContainer
 var _people: Button
 var _food: Label
@@ -55,6 +58,9 @@ func _ready() -> void:
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 18)
 	line.add_child(_row)
+	_meals = HBoxContainer.new()
+	_meals.add_theme_constant_override("separation", 18)
+	stack.add_child(_meals)
 
 
 func _process(delta: float) -> void:
@@ -78,11 +84,14 @@ func _refresh_people() -> void:
 
 
 func _refresh() -> void:
-	for child: Node in _row.get_children():
+	for child: Node in _row.get_children() + _meals.get_children():
 		child.queue_free()
 	var ids: Array[StringName] = []
 	ids.assign(_goods.keys())
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	# with many kinds the food gets a line of its own, or they would not fit on a phone
+	var many := ids.filter(func(id: StringName) -> bool: return _sim.stockpile.amount(id) > 0).size() > ONE_LINE
+	_meals.visible = many
 	for id: StringName in ids:
 		var amount := _sim.stockpile.amount(id)
 		if amount == 0:
@@ -95,4 +104,4 @@ func _refresh() -> void:
 		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(swatch)
 		box.add_child(UiStyle.label("%s %d" % [def.display_name, amount], 18))
-		_row.add_child(box)
+		(_meals if many and id in _sim.balance.foods else _row).add_child(box)

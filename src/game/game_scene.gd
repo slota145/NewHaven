@@ -20,6 +20,7 @@ var fleet_view: FleetView
 var felling: FellingView
 var birds: BirdsView
 var wildlife: WildlifeView
+var forage: ForageView
 var rig: CameraRig
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
@@ -115,6 +116,10 @@ func _ready() -> void:
 	wildlife.citizens = citizens_view
 	wildlife.process_priority = 1  # after the people: hunters hand it the game they carry
 	citizens_view.wildlife = wildlife
+	forage = ForageView.new()
+	forage.name = "Forage"
+	world.add_child(forage)
+	forage.setup(sim, region_view.tree_material)
 	sim.events.roads_changed.connect(_on_roads_changed)
 	region_view.show_sea(sim.roads.kinds)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)

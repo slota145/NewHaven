@@ -17,12 +17,12 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
-	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow"]
+	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket"]
 ## Hairstyles; the last of each fit under a hat.
 const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
 const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
@@ -235,6 +235,14 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.lower_color = Color("#465061")
 			c.vest = Color("#7a5232")
 			c.hat = &"hood"
+		&"gatherer_hut":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#efe4c8")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#7a5236") if female else Color("#6a5a3c")
+			c.apron = WHITE if female else Color.TRANSPARENT
+			c.vest = Color("#6f4a2e") if female else Color("#5f7a3f")
+			c.hat = &"white_scarf" if female else &"straw"
 	return c
 
 
@@ -481,6 +489,16 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				var ax := 3.0 + (i % 3) * 0.75
 				_b(t, Tint.FIXED, HANDLE, ax, 24.0, -5.9 + i * 0.3, ax + 0.35, 27.4 + (i % 2) * 0.8, -5.5 + i * 0.3)
 				_b(t, Tint.FIXED, WHITE, ax - 0.15, 26.4 + (i % 2) * 0.8, -6.0 + i * 0.3, ax + 0.5, 28.2 + (i % 2) * 0.8, -5.4 + i * 0.3)
+		&"gatherer_hut":
+			# the big basket on the back, with its straps
+			_b(t, Tint.FIXED, Color("#c39a5c"), -3.9, 12.8, -8.4, 3.9, 22.4, -3.4, false)
+			for i: int in 3 if _detail else 0:
+				_b(t, Tint.FIXED, Color("#a67c42"), -4.1, 14.0 + i * 3.0, -8.6, 4.1, 15.2 + i * 3.0, -3.2)
+			_b(t, Tint.FIXED, Color("#dab877"), -4.3, 22.0, -8.8, 4.3, 23.2, -3.2)
+			_b(t, Tint.FIXED, Color("#5d4326"), -3.4, 23.2, -7.9, 3.4, 23.3, -4.1)
+			for s: int in [-1, 1]:
+				_b(t, Tint.FIXED, LEATHER, s * 3.3 - 0.5, 15.0, 2.7, s * 3.3 + 0.5, 23.7, 2.95 if not female else 3.7)
+				_b(t, Tint.FIXED, LEATHER, s * 3.3 - 0.5, 23.3, -3.4, s * 3.3 + 0.5, 23.8, 2.9)
 		&"mill":
 			# flour everywhere
 			for i: int in 9:
@@ -807,6 +825,15 @@ func _tool(what: StringName) -> void:
 			for i: int in 4:
 				_b(t, f, IRON if i < 3 else IRON_LIGHT, X - 0.6, Y + 0.2 + i * 1.6, 12.6 - i * 0.5, X + 0.6, Y + 1.9 + i * 1.6, 13.8 - i * 0.5)
 				_b(t, f, IRON if i < 3 else IRON_LIGHT, X - 0.6, Y - 1.9 - i * 1.6, 12.6 - i * 0.5, X + 0.6, Y - 0.2 - i * 1.6, 13.8 - i * 0.5)
+		&"arm_basket":
+			# hangs from the left forearm
+			var l := Bone.FOREARM_L
+			_b(l, f, Color("#c39a5c"), -X - 2.6, 5.4, -3.4, -X + 2.6, 9.0, 3.4)
+			_b(l, f, Color("#a67c42"), -X - 2.8, 6.6, -3.6, -X + 2.8, 7.6, 3.6)
+			_b(l, f, Color("#dab877"), -X - 2.9, 9.0, -3.7, -X + 2.9, 9.8, 3.7)
+			for z: float in [-3.3, 2.7]:
+				_b(l, f, Color("#a67c42"), -X - 0.4, 9.8, z, -X + 0.4, 14.4, z + 0.6)
+			_b(l, f, Color("#a67c42"), -X - 0.4, 14.2, -3.3, -X + 0.4, 14.9, 3.3)
 		&"bow", &"bow_arrow":
 			# in the left hand, across the forearm: upright when the arm points ahead. The string follows the arrow.
 			var l := Bone.FOREARM_L

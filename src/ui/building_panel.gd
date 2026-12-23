@@ -9,7 +9,7 @@ const PRIORITIES: Array[String] = ["niskie", "zwykłe", "wysokie"]
 signal shown(building_id: int)
 
 ## What people of these bring has no fixed pace.
-const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST]
+const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST]
 ## By Animal.Kind.
 const GAME_NAMES: Array[String] = ["jeleń", "dzik", "zając", "bażant"]
 
@@ -178,6 +178,8 @@ func _refresh() -> void:
 		recipe = "1 drzewo  →  " + recipe
 	elif def.harvest == &"fish":
 		recipe = "Rybacy przynoszą to, co sami złowią"
+	elif ForageSystem.gathers(def):
+		recipe = "Zbieracze przynoszą to, co dojrzało: wiosną zioła, latem jagody, jesienią grzyby, orzechy i jabłka"
 	elif Hunting.hunts_here(def):
 		recipe = "Myśliwi przynoszą to, co upolują: mięso, a z dużej zwierzyny także skóry"
 	elif SeaFishing.fishes(def):
@@ -209,6 +211,9 @@ func _refresh() -> void:
 		lines.append("Złowione, jeszcze nie w chacie: %d" % out)
 	elif SeaFishing.fishes(def):
 		_add_cutter(lines, b)
+	elif ForageSystem.gathers(def):
+		var near := _sim.forage.around(ProductionSystem.centre(b), def.work_radius)
+		lines.append("Dojrzałe rośliny w zasięgu %d m: %d z %d" % [def.work_radius, near.y, near.x])
 	elif Hunting.hunts_here(def):
 		_add_hunt(lines, b, def)
 	if not def.recipe_inputs.is_empty():

@@ -56,6 +56,12 @@ func _initialize() -> void:
 		{"workers": 2, "outputs": {&"meat": 14, &"hide": 2}, "time": 300, "harvest": &"game", "radius": 70,
 		"jobs": ["myśliwy", "myśliwa"]}, [],
 		{"yard": 4.0, "spots": [Vector3(-2.75, 2.3, 180), Vector3(0.0, 3.0, 90)], "poses": ["bench", "bench"]})
+	_building(&"gatherer_hut", "Chata zbieraczy", &"food", Vector2i(8, 9), {&"wood": 10}, 200,
+		"Zbieracze chodzą z koszami do prawdziwych krzaków: wiosną po zioła, latem po jagody i maliny, jesienią po grzyby, orzechy i jabłka. Zimą prawie nic nie rośnie, wtedy pomagają nosić towary. Postaw ją blisko lasu i łąk.",
+		Color(0.78, 0.66, 0.46), Color(0.85, 0.7, 0.35), 2.5, true,
+		{"workers": 3, "outputs": {&"berries": 1, &"mushrooms": 1, &"herbs": 1, &"nuts": 1, &"apples": 1}, "time": 60, "harvest": &"forage", "radius": 45,
+		"jobs": ["zbieracz", "zbieraczka"]}, [],
+		{"yard": 4.0, "spots": [Vector3(-2.35, 2.5, 180), Vector3(1.9, 1.75, 180), Vector3(-0.95, 1.3, 180)], "poses": ["bench", "bench", "bench"]})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej rolników i zboża. Pełna obsada zbiera plony mniej więcej raz dziennie.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],

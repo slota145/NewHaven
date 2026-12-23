@@ -5,7 +5,7 @@ extends RefCounted
 ## a simple form for the distance and stages of construction. The ground of the plot is level with the floor here,
 ## because people work in front of the building. Things around them match the work stations in the definitions.
 
-const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge"]
+const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut"]
 const TIMBER := HouseModels.TIMBER
 const WOOD := HouseModels.WOOD
 const LIGHT := HouseModels.WOOD_LIGHT
@@ -30,6 +30,8 @@ const EAVES := HouseModels.EAVES
 ## Before the hunters' lodge: the middle of the frame for hides and the floor of the smokehouse, from the middle of the plot.
 const HIDE_FRAME := Vector3(-2.75, 1.05, 1.35)
 const SMOKEHOUSE := Vector3(2.85, 0.1, 1.1)
+## On the tables of the gatherers' hut: the trays for what they brought (drawn by CitizensView).
+const TRAYS: Array[Vector3] = [Vector3(-2.85, 0.98, 1.75), Vector3(-2.25, 0.98, 1.75), Vector3(-1.65, 0.98, 1.75), Vector3(1.6, 0.98, 1.05), Vector3(2.2, 0.98, 1.05)]
 ## The mill, an octagon: half its width at the ground, above the gallery and under the cap; the gallery's height and reach.
 const MILL_FOOT := 2.25
 const MILL_LOW := 2.0
@@ -106,6 +108,7 @@ static func look(def: BuildingDef, which: int) -> Look:
 	var straw: Array[Color] = [Color("#d9b25a", 0.0), Color("#e0be6c", 0.0), Color("#cca34b", 0.0), Color("#e6cc7a", 0.0)]
 	var blue: Array[Color] = [Color("#4b6484", 0.0), Color("#567192", 0.0), Color("#425974", 0.0), Color("#627e9f", 0.0)]
 	var russet: Array[Color] = [Color("#8a4a30", 0.0), Color("#97563a", 0.0), Color("#7c4029", 0.0), Color("#a26244", 0.0)]
+	var hay: Array[Color] = [Color("#b8934f", 0.0), Color("#c49f5a", 0.0), Color("#a98443", 0.0), Color("#cdaa68", 0.0)]
 	var russet_moss: Array[Color] = [Color("#8a4230", 0.0), Color("#97503a", 0.0), Color("#7c3a29", 0.0), Color("#6f7a34", 0.0), Color("#93492f", 0.0), Color("#a25a40", 0.0)]
 	var pine: Array[Color] = [Color("#46503c", 0.0), Color("#505a42", 0.0), Color("#3d4636", 0.0), Color("#5f7038", 0.0), Color("#4a5544", 0.0)]
 	s.roof = brown
@@ -131,6 +134,14 @@ static func look(def: BuildingDef, which: int) -> Look:
 			s.roof = russet_moss if which == 0 else pine
 			s.plaster = Color("#5f412a", 0.0)
 			s.timber = TIMBER
+		&"gatherer_hut":
+			s.boards = true
+			s.paint = Color("#cfae76", 0.0) if which == 0 else Color("#b08d5c", 0.0)
+			s.roof = straw if which == 0 else hay
+			s.thatch = true
+			s.plaster = Color("#c09f68", 0.0) if which == 0 else Color("#a38152", 0.0)
+			s.timber = WOOD if which == 0 else Color("#5f8fae", 0.0)
+			s.shutter = WOOD if which == 0 else Color("#5f8fae", 0.0)
 		&"net_house":
 			s.boards = true
 			s.paint = Color("#a34a33", 0.0) if which == 0 else Color("#4f7a86", 0.0)
@@ -383,6 +394,8 @@ static func _roof(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool, share
 		return
 	for wall: int in [2, 3]:
 		HouseModels._gable(m, s, HouseModels.Face.new(r, wall), _top(def), detail, wall == 3 or def.id != &"storehouse")
+	if def.id == &"gatherer_hut" and detail and share >= 1.0:
+		_thatch_top(m, def, s)
 	if not def.chimney or share < 0.7:
 		return
 	var at := chimney_top(def)
@@ -449,6 +462,9 @@ static func _panes(def: BuildingDef, wall: int) -> Array[Vector3]:
 				return [Vector3(-1.75, 1.35, 0.7), Vector3(1.55, 1.35, 0.7)]
 			if wall < 2:
 				return [Vector3(-0.9, 1.35, 0.7)] if wall == 0 else [Vector3(0.0, 1.35, 0.7)]
+		&"gatherer_hut":
+			if wall < 2:
+				return [Vector3(-1.0, 1.3, 0.75)] if wall == 0 else [Vector3(1.0, 1.3, 0.75)]
 		&"net_house":
 			if wall == 2:
 				return [Vector3(-2.0, 1.35, 0.8), Vector3(2.0, 1.35, 0.8)]
@@ -496,6 +512,8 @@ static func _wall(m: MeshBuilder, def: BuildingDef, s: Look, wall: int, detail: 
 		_pretzel_sign(m, f)
 	if def.id == &"net_house" and detail:
 		_net_house_wall(m, f, wall)
+	if def.id == &"gatherer_hut" and wall < 3 and detail:
+		_herb_wall(m, f, wall)
 	if def.id == &"hunter_lodge" and wall == 2:
 		_trophy(m, f)
 	if def.id == &"fisher_hut" and detail:
@@ -559,6 +577,95 @@ static func _gate(m: MeshBuilder, f: HouseModels.Face, s: Look, detail: bool) ->
 	HouseModels._plate(m, f, -0.05, 0.05, y + 1.1, y + 1.38, 0.55, 0.69, IRON)
 	HouseModels._plate(m, f, -0.02, 0.02, y - 0.45, y + 1.15, 0.6, 0.64, HouseModels.ROPE)
 	HouseModels._plate(m, f, -0.05, 0.09, y - 0.62, y - 0.45, 0.59, 0.65, IRON)
+
+
+## Bunches of herbs drying under the eaves.
+static func _herb_wall(m: MeshBuilder, f: HouseModels.Face, wall: int) -> void:
+	var places: Array[float] = [0.4, 0.85, 1.3, 1.75]
+	if wall == 1:
+		places = [-1.75, -1.3, -0.85, -0.4]
+	elif wall == 2:
+		places = [-2.3, -1.85, -1.4, 1.4, 1.85, 2.3]
+	var greens: Array[Color] = [Color("#5f9a45", 0.0), Color("#b9a35c", 0.0), Color("#4f8648", 0.0), Color("#8a6fae", 0.0)]
+	HouseModels._plate(m, f, places[0] - 0.2, -1.2 if wall == 2 else places[-1] + 0.2, 2.06, 2.12, 0.06, 0.2, WOOD)
+	if wall == 2:
+		HouseModels._plate(m, f, 1.2, 2.5, 2.06, 2.12, 0.06, 0.2, WOOD)
+	for i: int in places.size():
+		var u := places[i]
+		HouseModels._plate(m, f, u - 0.02, u + 0.02, 1.94, 2.06, 0.11, 0.15, LINEN)
+		HouseModels._plate(m, f, u - 0.05, u + 0.05, 1.78, 1.95, 0.08, 0.18, _tint(greens[i % 4], 0.85))
+		HouseModels._plate(m, f, u - 0.13, u + 0.13, 1.45, 1.8, 0.07, 0.24, greens[i % 4])
+
+
+## Crossed poles that hold the thatch on the ridge, and grass and flowers that have taken root in it.
+static func _thatch_top(m: MeshBuilder, def: BuildingDef, s: Look) -> void:
+	var r := BuildingModels.covered(def)
+	var top := _ridge(def, s.pitch)
+	var out := 0.62
+	for i: int in 6:
+		var z := lerpf(r.position.y - 0.1, r.end.y + 0.1, i / 5.0)
+		for side: float in [-1.0, 1.0]:
+			m.beam(Vector3(side * out, top - out * s.pitch + 0.16, z), Vector3(-side * 0.26, top + 0.26 * s.pitch + 0.16, z), 0.09, WOOD)
+	var dice := HouseModels._dice(9, 4)
+	for i: int in 7:
+		var side := -1.0 if i % 2 else 1.0
+		var x := dice.randf_range(0.9, r.size.x * 0.5) * side
+		var at := Vector3(x, top - absf(x) * s.pitch + 0.1, dice.randf_range(r.position.y + 0.3, r.end.y - 0.3))
+		m.box(at + Vector3(-0.2, -0.05, -0.16), at + Vector3(0.2, 0.09, 0.16), Color("#74a044", 0.75), true)
+		for k: int in 3:
+			var p := at + Vector3(-0.13 + k * 0.13, 0.1, dice.randf_range(-0.1, 0.1))
+			m.box(p - Vector3(0.035, 0.03, 0.035), p + Vector3(0.035, 0.07, 0.035), [LINEN, Color("#e9c93f", 0.0), Color("#e79bb0", 0.0)][k])
+
+
+## Tables with trays, straw beehives, clay jars, baskets and a bed of herbs.
+static func _gatherers_yard(m: MeshBuilder, y: float) -> void:
+	_bench(m, Vector3(-3.2, y, 1.45), Vector3(-1.3, 0.86, 2.05))
+	_bench(m, Vector3(1.25, y, 0.75), Vector3(2.6, 0.86, 1.35))
+	for t: Vector3 in TRAYS:
+		m.box(t + Vector3(-0.27, -0.12, -0.2), t + Vector3(0.27, -0.09, 0.2), LIGHT)
+		for side: float in [-1.0, 1.0]:
+			m.box(t + Vector3(-0.27, -0.12, side * 0.19 - 0.02), t + Vector3(0.27, -0.01, side * 0.19 + 0.02), WOOD)
+			m.box(t + Vector3(side * 0.26 - 0.02, -0.12, -0.2), t + Vector3(side * 0.26 + 0.02, -0.01, 0.2), WOOD)
+	# beehives on a low bench
+	m.box(Vector3(2.75, y + 0.28, 1.9), Vector3(3.45, y + 0.35, 3.4), LIGHT, true)
+	for z: float in [2.0, 3.2]:
+		m.box(Vector3(2.85, y, z), Vector3(3.35, y + 0.28, z + 0.1), WOOD)
+	for z: float in [2.25, 3.02]:
+		for i: int in 6:
+			var half: float = [0.3, 0.32, 0.31, 0.27, 0.2, 0.1][i]
+			var c := HAY if i % 2 else _tint(HAY, 0.88)
+			m.box(Vector3(3.1 - half, y + 0.35 + i * 0.105, z - half * 0.72), Vector3(3.1 + half, y + 0.455 + i * 0.105, z + half * 0.72), c)
+			m.box(Vector3(3.1 - half * 0.72, y + 0.35 + i * 0.105, z - half), Vector3(3.1 + half * 0.72, y + 0.455 + i * 0.105, z + half), c)
+		m.box(Vector3(2.77, y + 0.4, z - 0.06), Vector3(2.8, y + 0.5, z + 0.06), HOLE)
+	# clay jars
+	for jar: Array in [[-3.0, 2.75, 0.2, 0.5], [-2.55, 2.95, 0.16, 0.38], [0.95, 1.0, 0.18, 0.46]]:
+		var at := Vector3(jar[0], y, jar[1])
+		var k: float = jar[2]
+		var h: float = jar[3]
+		var clay := Color("#b8623c", 0.0) if k > 0.17 else Color("#9a4c30", 0.0)
+		m.box(at + Vector3(-k * 0.7, 0, -k * 0.7), at + Vector3(k * 0.7, h * 0.2, k * 0.7), clay)
+		m.box(at + Vector3(-k, h * 0.2, -k * 0.75), at + Vector3(k, h * 0.7, k * 0.75), clay)
+		m.box(at + Vector3(-k * 0.75, h * 0.2, -k), at + Vector3(k * 0.75, h * 0.7, k), clay)
+		m.box(at + Vector3(-k * 0.55, h * 0.7, -k * 0.55), at + Vector3(k * 0.55, h, k * 0.55), _tint(clay, 1.12))
+		m.quad(at + Vector3(-k * 0.4, h + 0.005, -k * 0.4), at + Vector3(k * 0.4, h + 0.005, -k * 0.4), at + Vector3(k * 0.4, h + 0.005, k * 0.4), at + Vector3(-k * 0.4, h + 0.005, k * 0.4), Vector3.UP, HOLE)
+	# the bed of herbs behind its little fence
+	m.box(Vector3(-3.3, y, 3.35), Vector3(-1.5, y + 0.1, 4.25), Color("#6b4a30", 0.0))
+	for i: int in 10:
+		var at := Vector3(-3.1 + (i % 5) * 0.36, y + 0.1, 3.58 + float(i % 2) * 0.42)
+		m.box(at - Vector3(0.09, 0, 0.09), at + Vector3(0.09, 0.2 + 0.05 * (i % 3), 0.09), Color("#5fa048", 0.75) if i % 2 else Color("#4a8a42", 0.75))
+		m.box(at + Vector3(-0.035, 0.25, -0.035), at + Vector3(0.035, 0.36, 0.035), [LINEN, Color("#8e62c4", 0.0), Color("#e9c93f", 0.0)][i % 3])
+	for x: float in [-3.36, -2.43, -1.5]:
+		for z: float in [3.3, 4.25]:
+			m.box(Vector3(x, y, z), Vector3(x + 0.07, y + 0.45, z + 0.07), WOOD)
+	for h: float in [0.16, 0.34]:
+		for z: float in [3.31, 4.27]:
+			m.box(Vector3(-3.36, y + h, z), Vector3(-1.43, y + h + 0.06, z + 0.04), LIGHT)
+		for x: float in [-3.34, -1.48]:
+			m.box(Vector3(x, y + h, 3.3), Vector3(x + 0.04, y + h + 0.06, 4.3), LIGHT)
+	for at: Vector3 in [Vector3(1.6, y, 3.95), Vector3(0.95, y, 1.75)]:
+		m.box(at + Vector3(-0.24, 0, -0.18), at + Vector3(0.24, 0.13, 0.18), PALE)
+		m.box(at + Vector3(-0.28, 0.13, -0.21), at + Vector3(0.28, 0.24, 0.21), LIGHT, true)
+		m.box(at + Vector3(-0.23, 0.2, -0.16), at + Vector3(0.23, 0.245, 0.16), TIMBER)
 
 
 ## White antlers over the door.
@@ -873,6 +980,8 @@ static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 			m.beam(Vector3(0.05, y + 0.05, 2.75), Vector3(0.35, y + 0.05, 2.95), 0.08, IRON)
 			m.beam(Vector3(0.65, y + 0.05, 2.75), Vector3(0.35, y + 0.05, 2.95), 0.08, IRON)
 			m.beam(Vector3(0.15, y + 0.05, 2.1), Vector3(0.55, y + 0.05, 2.1), 0.07, WOOD)
+		&"gatherer_hut":
+			_gatherers_yard(m, y)
 		&"hunter_lodge":
 			_lodge_yard(m, y)
 		&"net_house":
@@ -1333,6 +1442,22 @@ static func _inside(m: MeshBuilder, def: BuildingDef) -> void:
 			_barrel(m, Vector3(a.x + 0.35, y, b.y - 0.4), 0.28, 0.8)
 			_barrel(m, Vector3(b.x - 0.4, y, b.y - 0.4), 0.27, 0.75)
 			PortMeshes._coil(m, Vector3(b.x - 1.1, y, b.y - 0.45), 0.25)
+		&"gatherer_hut":
+			HouseModels._hearth(m, hearth(def), b.x)
+			# shelves with jars, a table, a bed, bunches of herbs spread on the floor
+			for h: float in [0.6, 1.1, 1.6]:
+				m.box(Vector3(a.x + 0.05, h, a.y + 0.05), Vector3(a.x + 1.7, h + 0.06, a.y + 0.4), LIGHT, true)
+				for i: int in 4:
+					var x := a.x + 0.25 + i * 0.4
+					m.box(Vector3(x - 0.1, h + 0.06, a.y + 0.12), Vector3(x + 0.1, h + 0.26, a.y + 0.32), [Color("#b8623c", 0.0), Color("#4b62a8", 0.0), Color("#5f9a45", 0.0), LINEN][(i + roundi(h * 2.0)) % 4])
+			for x: float in [a.x + 0.05, a.x + 1.62]:
+				m.box(Vector3(x, y, a.y + 0.05), Vector3(x + 0.08, 1.95, a.y + 0.4), WOOD)
+			_bench(m, Vector3(-1.0, y, -1.75), Vector3(0.6, 0.92, -1.05))
+			m.box(Vector3(a.x + 0.08, y + 0.05, b.y - 1.1), Vector3(a.x + 1.9, y + 0.32, b.y - 0.2), LIGHT, true)
+			m.box(Vector3(a.x + 0.5, y + 0.3, b.y - 1.12), Vector3(a.x + 1.92, y + 0.42, b.y - 0.18), Color("#6b9a52", 0.0))
+			m.box(Vector3(a.x + 0.1, y + 0.3, b.y - 1.05), Vector3(a.x + 0.45, y + 0.44, b.y - 0.25), LINEN)
+			for i: int in 6:
+				m.box(Vector3(0.0 + i * 0.18, y + 0.02, -0.6), Vector3(0.1 + i * 0.18, y + 0.06, 0.0), Color("#8fae58", 0.0) if i % 2 else HAY)
 		&"hunter_lodge":
 			HouseModels._hearth(m, hearth(def), b.x)
 			# a bunk bed, a table with benches, furs on the floor, barrels

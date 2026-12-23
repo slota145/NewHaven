@@ -39,12 +39,12 @@ extends Resource
 ## Days between two visits of ships.
 @export var ship_gap_days: int = 6
 ## Worth of goods when bartering, and what part of it the merchant gives back in goods.
-@export var trade_values: Dictionary[StringName, int] = {&"wood": 2, &"grain": 3, &"planks": 4, &"stone": 4, &"flour": 5, &"bread": 6, &"fish": 4, &"meat": 5, &"hide": 8}
+@export var trade_values: Dictionary[StringName, int] = {&"wood": 2, &"grain": 3, &"planks": 4, &"stone": 4, &"flour": 5, &"bread": 6, &"fish": 4, &"meat": 5, &"hide": 8, &"berries": 3, &"mushrooms": 3, &"herbs": 3, &"nuts": 4, &"apples": 3}
 @export var trade_rate: float = 0.85
 
 @export_group("Food")
 ## Goods people eat, in the order they are taken; and the minute of the day of the meal (20:30).
-@export var foods: Array[StringName] = [&"fish", &"meat", &"bread"]
+@export var foods: Array[StringName] = [&"berries", &"herbs", &"mushrooms", &"apples", &"nuts", &"fish", &"meat", &"bread"]
 @export var meal_minute: int = 1230
 
 @export_group("Population")

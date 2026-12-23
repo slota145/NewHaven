@@ -331,6 +331,9 @@ func _refresh() -> void:
 	elif def.harvest == &"fish":
 		var g := sim.buildings.grounds_at(def, origin, rotation_q)
 		hint = "łódki: %d, miejsca z wędką: %d" % [g.boats, g.places.size()]
+	elif ForageSystem.gathers(def):
+		var plants := sim.forage.around(centre, def.work_radius)
+		hint = "rośliny w zasięgu: %d, dojrzałych teraz: %d" % [plants.x, plants.y]
 	elif Hunting.hunts_here(def):
 		var near := sim.hunting.game_near(centre, def.work_radius)
 		hint = "zwierzyna w zasięgu: %d" % near.x

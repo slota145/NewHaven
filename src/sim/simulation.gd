@@ -31,6 +31,7 @@ var food: FoodSystem
 ## Wild animals and the hunters after them.
 var wildlife: WildlifeSystem
 var hunting: Hunting
+var forage: ForageSystem
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -69,6 +70,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	food = FoodSystem.new(self)
 	wildlife = WildlifeSystem.new(self)
 	hunting = Hunting.new(self)
+	forage = ForageSystem.new(self)
 	stockpile.add_all(setup.starting_goods)
 	population.add_settlers(setup.starting_families, setup.starting_children)
 	wildlife.populate()
@@ -152,6 +154,7 @@ func to_dict() -> Dictionary:
 		"fleet": fleet.to_dict(),
 		"wildlife": wildlife.to_dict(),
 		"hunting": hunting.to_dict(),
+		"forage": forage.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
 		"new_trees": paths.new_trees.keys(),
@@ -216,6 +219,7 @@ func from_dict(d: Dictionary) -> void:
 		paths.walked[int(cell)] = true
 	wildlife.from_dict(d.get("wildlife", {}))
 	hunting.from_dict(d.get("hunting", {}))
+	forage.from_dict(d.get("forage", {}))
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if d.has("rng"):

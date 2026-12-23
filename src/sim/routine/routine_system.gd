@@ -175,6 +175,8 @@ func _decide(c: Citizen) -> void:
 			c.fish_since = -1
 			c.fish = 0
 			c.fish_effort = 0
+	if (c.basket or c.plant >= 0) and (work == null or not ForageSystem.gathers(_sim.building_defs[work.def_id])):
+		_sim.forage.drop(c)
 	if work:
 		_worker(c, work, minute)
 	elif c.stage != Citizen.Stage.CHILD and _new_haul(c):
@@ -226,6 +228,9 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 			# also after hours: nobody takes the catch home
 			_go(c, Citizen.Act.CATCH, door, 1, work.id)
 			return
+	var gathers := ForageSystem.gathers(def)
+	if gathers and (c.plant >= 0 or c.basket) and _sim.forage.next(c, work, b.work_end_minute - minute):
+		return
 	var way := _sim.paths.route(home_cell(c), door)
 	var lead := _pick(c, 2, 8, true)
 	if not way.is_empty():
@@ -253,12 +258,17 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	if fishes and minute >= b.work_start_minute:
 		_fisher(c, work, left)
 		return
+	if gathers and minute >= b.work_start_minute:
+		# nothing ripe (winter): they carry goods for the others
+		if not _sim.forage.next(c, work, b.work_end_minute - minute) and not _new_haul(c):
+			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
+		return
 	if Hunting.hunts_here(def) and minute >= b.work_start_minute:
 		if not _sim.hunting.set_out(c, work, b.work_end_minute - minute):
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
 	if work.target >= 0 and minute >= b.work_start_minute:
-		var cell := _beside(work.target, c.id)
+		var cell := beside(work.target, c.id)
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
 			return
@@ -280,6 +290,11 @@ func _put_wood(c: Citizen, hut: Building) -> void:
 	if hut:
 		hut.output[&"wood"] = hut.output.get(&"wood", 0) + c.wood
 	c.wood = 0
+
+
+## For other systems: somebody goes to a cell and does something there for so many ticks.
+func stay(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) -> void:
+	_go(c, act, cell, ticks, building_id)
 
 
 # --- hunters (Hunting) --------------------------------------------------------------------------------------
@@ -557,6 +572,8 @@ func _arrive(c: Citizen) -> void:
 			_land(c, hut)
 		c.act = Citizen.Act.WORK
 		c.until_tick = _sim.tick + HUT_TICKS + _pick(c, 61, HUT_TICKS)
+	elif c.act == Citizen.Act.PICK:
+		_sim.forage.arrive(c)
 	elif c.act == Citizen.Act.BRING:
 		var hut: Building = _sim.buildings.buildings.get(c.building_id)
 		_put_wood(c, hut)
@@ -657,7 +674,8 @@ func _harbour_spot(c: Citizen, child: bool) -> int:
 
 
 ## A free cell next to a tree; people with different ids take different sides.
-func _beside(tree: int, id: int) -> int:
+## A free cell next to a tree or a plant (-1 = none).
+func beside(tree: int, id: int) -> int:
 	var p := _pos(tree)
 	for i: int in 4:
 		var d := PathGrid.NEIGHBOURS[(id + i) % 4]

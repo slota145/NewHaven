@@ -59,6 +59,10 @@ static func load_of(good: StringName) -> ArrayMesh:
 			return PortMeshes.fish_lying(true)
 		&"fish":
 			return PortMeshes.fish_basket()
+		&"berries", &"mushrooms", &"herbs", &"nuts", &"apples":
+			return ForageMeshes.basket(good, true)
+		&"heap_berries", &"heap_mushrooms", &"heap_herbs", &"heap_nuts", &"heap_apples":
+			return ForageMeshes.basket(StringName(String(good).trim_prefix("heap_")))
 		&"meat":
 			# a board with two hams
 			b.box(Vector3(-0.3, -0.12, -0.18), Vector3(0.3, -0.07, 0.18), Color("#8a6238", 0.0), true)

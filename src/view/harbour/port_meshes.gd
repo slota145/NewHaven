@@ -417,6 +417,13 @@ static func fish_lying(red: bool) -> ArrayMesh:
 
 ## A basket full of fish, held in the arms.
 static func fish_basket(full := true) -> ArrayMesh:
+	var m := basket_shape()
+	if full:
+		_fish_heap(m, Vector3(0, 0.08, 0), 0.26, FISH)
+	return m.build()
+
+
+static func basket_shape() -> MeshBuilder:
 	var m := MeshBuilder.new()
 	# wicker: a bottom, sides in rows of two colours, a rim and two handles
 	m.box(Vector3(-0.26, -0.16, -0.18), Vector3(0.26, 0.0, 0.18), WOOD_DARK, true)
@@ -431,9 +438,7 @@ static func fish_basket(full := true) -> ArrayMesh:
 		m.box(Vector3(-0.33, 0.06, s * 0.225 - 0.025), Vector3(0.33, 0.1, s * 0.225 + 0.025), WOOD_LIGHT, true)
 		m.box(Vector3(s * 0.305 - 0.025, 0.06, -0.2), Vector3(s * 0.305 + 0.025, 0.1, 0.2), WOOD_LIGHT, true)
 		m.box(Vector3(s * 0.32 - 0.02, 0.1, -0.07), Vector3(s * 0.32 + 0.02, 0.17, 0.07), WOOD_DARK, true)
-	if full:
-		_fish_heap(m, Vector3(0, 0.08, 0), 0.26, FISH)
-	return m.build()
+	return m
 
 
 ## COLOR.a = 0 body, 0.25 legs (only when sitting), 0.5 inner and 1 outer wing (moved by gull.gdshader);

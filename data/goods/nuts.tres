@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nuts"
+display_name = "Orzechy"
+category = &"food"
+color = Color(0.7, 0.5, 0.28, 1)

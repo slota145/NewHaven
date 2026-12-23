@@ -84,6 +84,10 @@ func _run() -> void:
 		await _trip(game, out, part)
 		quit()
 		return
+	if part.begins_with("forage_"):
+		await _forage(game, out, part)
+		quit()
+		return
 	if part.begins_with("hunt_"):
 		await _hunt(game, out, part)
 		quit()
@@ -1834,3 +1838,98 @@ func _settle(game: Node) -> void:
 	await _frames(24)
 	_arrive(game)
 	await _frames(3)
+
+
+## Gatherers. forage_hut: the hut and a basket on the way; forage_pick: people at every kind of plant; forage_year: the same
+## place in four seasons.
+func _forage(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(4, 2)
+	sim.stockpile.add_all({&"bread": 9000} as Dictionary[StringName, int])
+	var season := sim.calendar.days_per_season * GameCalendar.MINUTES_PER_DAY
+	if part == "forage_year":
+		var best := 0
+		var most := -1
+		for cell: int in sim.forage.plants:
+			var kinds := {}
+			for other: int in sim.forage.plants:
+				if Walk.centre(cell, sim.region.size).distance_to(Walk.centre(other, sim.region.size)) < 9.0:
+					kinds[sim.forage.plants[other].kind] = true
+			if kinds.size() > most:
+				most = kinds.size()
+				best = cell
+		_clear_around(game, best, 10.0)
+		for i: int in 4:
+			@warning_ignore("integer_division")
+			sim.tick = roundi(season * [0.7, 1.5, 2.4, 3.4][i]) / 1440 * 1440 + 660
+			_look(game, best, 30.0, 15.0)
+			game.forage.refresh()
+			await _frames(40)
+			_save(out, "forage_year_%d" % i)
+		return
+	var b: Building = null
+	var camp := Walk.centre(sim.routine.camp(), sim.region.size)
+	for r: int in range(16, 60, 3):
+		for i: int in 12:
+			var at := Vector2i((camp + Vector2.from_angle(i * TAU / 12.0) * r).floor())
+			if b == null and sim.buildings.check(&"gatherer_hut", at, 0) == BuildingSystem.Problem.NONE:
+				b = sim.buildings.buildings[sim.buildings.place(&"gatherer_hut", at, 0)]
+	_done_at_once(sim, b)
+	sim.region.remove_trees_in(b.rect().grow(5))
+	game.region_view.rebuild_trees(PackedInt32Array(range(sim.region.size * sim.region.size)))
+	var house := sim.region.index(b.rect().get_center().x, b.rect().get_center().y + 1)
+	if part == "forage_hut":
+		_hour(sim, 9)
+		b.output = {&"berries": 6, &"mushrooms": 4, &"herbs": 4, &"nuts": 3, &"apples": 6}
+		for c: Citizen in sim.workforce.workers_of(b.id):
+			c.cell = sim.routine.door_cell(b)
+			c.walk = null
+			c.act = Citizen.Act.WORK
+			c.building_id = b.id
+			c.until_tick = 1 << 30
+		b.status = ProductionSystem.Status.WORKING
+		game.citizens_view._stations_old = true
+		for i: int in 3:
+			_look(game, house, [28.0, -35.0, 150.0][i], [14.0, 14.0, 20.0][i])
+			await _settle(game)
+			_save(out, "gatherers_%d" % i)
+		game.build_tool.selected.emit(b.id)
+		_look(game, house, 10.0, 12.0)
+		await _settle(game)
+		_save(out, "gatherers_panel")
+		return
+	for goal: Array in [["herbs", 0.0, ForagePlant.Kind.HERBS], ["berries", 1.5, ForagePlant.Kind.BLUEBERRY], ["raspberries", 1.5, ForagePlant.Kind.RASPBERRY], ["mushrooms", 2.4, ForagePlant.Kind.MUSHROOM], ["nuts", 2.4, ForagePlant.Kind.HAZEL], ["apples", 2.4, ForagePlant.Kind.APPLE]]:
+		@warning_ignore("integer_division")
+		sim.tick = maxi(sim.tick, roundi(season * goal[1]) / 1440 * 1440 + 361)
+		var found: Citizen = null
+		for i: int in 1440 * 3:
+			sim.step()
+			for c: Citizen in sim.workforce.workers_of(b.id):
+				if c.act == Citizen.Act.PICK and c.plant_since >= 0 and sim.tick - c.plant_since > 22 and sim.forage.plants[c.plant].kind == goal[2]:
+					found = c
+			if found:
+				break
+		if found == null:
+			print("nobody at ", goal[0])
+			continue
+		_clear_around(game, found.plant, 6.0)
+		var way := Walk.centre(found.plant, sim.region.size) - Walk.centre(found.cell, sim.region.size)
+		_look(game, found.plant, rad_to_deg(atan2(way.x, way.y)) + 70.0, 6.5)
+		game.forage.refresh()
+		await _settle(game)
+		_save(out, "pick_" + str(goal[0]))
+	for i: int in 400:
+		var carrier: Citizen = null
+		for c: Citizen in sim.workforce.workers_of(b.id):
+			if c.act == Citizen.Act.GATHER and c.walk and c.walk.progress(sim.tick) > 3.0:
+				carrier = c
+		if carrier:
+			var at := game.citizens_view.position_of(carrier, sim.tick) as Vector4
+			var cell := sim.region.index(int(at.x), int(at.z))
+			_clear_around(game, cell, 6.0)
+			_look(game, cell, rad_to_deg(at.w) + 40.0, 7.0)
+			await _settle(game)
+			_save(out, "pick_carry")
+			break
+		sim.step()
