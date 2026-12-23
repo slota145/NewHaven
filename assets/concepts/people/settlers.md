@@ -104,3 +104,33 @@ Row 5: shoemaker sitting on a low stool with a boot between the knees, side view
 Both professions must be recognizable from far away by their silhouette and one main color. Characters have bending elbows, knees and waist.
 Plain light grey background, even soft lighting, no shadows on the background, no text.
 ```
+
+## Zimowe stroje (`clothes_winter_v01`)
+
+Dołącz `settlers_v01.jpg`, `ages_v01.jpg` i `clothes_town_v01.jpg`.
+
+```
+Voxel art character sheet of winter clothes, in exactly the same style, voxel size and proportions as the attached settlers sheets. Cozy fictional medieval-colonial settlement, flat-colored voxels (1 voxel = 5 cm), no textures.
+Row 1: winter coat for a man and for a woman, each in front view, back view and 3/4 view: a thick knee-length coat of tanned hide with a cream fur collar, fur cuffs and a fur hem, a belt, mittens, warm trousers or a long skirt, tall boots with a fur edge.
+Row 2: four color variants of the same coat, 3/4 view: chestnut brown, moss green, faded blue, rust red, all with the same cream fur trim.
+Row 3: a boy and a girl in small padded coats with big hats and scarves that are slightly too large for them, and an old man and an old woman in long coats with shawls, front view and 3/4 view.
+Row 4: six working people in winter, 3/4 view, each wearing the winter coat together with one clear sign of the trade, so that the trade is still recognizable from far away: woodcutter (axe, red scarf), baker (white apron over the coat), fisher (yellow oilskin hood), farmer (straw-colored shawl), hunter (green hooded cloak with fur), shoemaker (tan apron over the coat).
+Row 5, separate pieces: fur hat with ear flaps, knitted cap, hood with fur edge, wool shawl, long scarf, mittens, coat without a person in front and back view.
+Bulky, soft, friendly silhouettes that clearly differ from the summer clothes. No real-world folk costumes or emblems.
+Plain light grey background, even soft lighting, no shadows on the background, no text.
+```
+
+## Krawiec i zimowe gesty (`tailor_winter_poses_v01`)
+
+Dołącz `settlers_v01.jpg`, `leather_workers_v01.jpg` i gotowy `clothes_winter_v01`.
+
+```
+Voxel art character sheet, in exactly the same style, voxel size and proportions as the attached sheets. Cozy fictional medieval-colonial settlement, flat-colored voxels (1 voxel = 5 cm), no textures.
+Row 1: tailor, a man and a woman, each in front view, back view and 3/4 view: cream shirt, plum-colored vest or bodice, a yellow measuring tape around the neck, a small red pincushion on the wrist, dark trousers or skirt, no hat; tools next to them: large shears, needle with thread, thread spool.
+Row 2: tailor sitting cross-legged on a low table and sewing a coat on the lap, side view, five steps: push the needle in, pull the thread high up, bite the thread, shake the coat out, look at it with pride.
+Row 3: tailor standing at a table and cutting a hide with large shears, side view, four steps.
+Row 4: a person WITHOUT a winter coat on a cold day, in ordinary shirt and vest, front view and side view, five poses: rub the hands, blow into the hands, hug the own shoulders and shiver, stamp the feet, warm the hands over a small campfire. A little funny and endearing, not sad.
+Row 5: a person putting on a new winter coat, five steps: hold it up, one arm in, both arms in, close the belt, turn around happily.
+Characters have bending elbows, knees and waist.
+Plain light grey background, even soft lighting, no shadows on the background, no text.
+```

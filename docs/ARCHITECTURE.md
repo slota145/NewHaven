@@ -501,6 +501,9 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Testy: `tests/test_shoes.gd`, zrzuty: `leather_houses_tan`, `leather_houses_shoes`, `leather_tan`, `leather_shoes`, `leather_people`.
   - **Skóra dalej** (pomysł autora 2026-12-23): krawiec i **ubrania zimowe** (zima dostaje znaczenie), dużo później skórzane pancerze;
     skór dołożą też zwierzęta hodowlane.
+    Zimowe ubrania mają mieć **leciutką karę** (pomysł autora 2026-12-23): kto zimą nie ma kożucha, chodzi i pracuje trochę wolniej, chucha w dłonie
+    i grzeje się przy ogniu. Propozycje do potwierdzenia: ok. 10%, tylko na dworze, po ogrzaniu się kara na jakiś czas znika, pierwsza zima
+    bez kary (stare płaszcze z podróży), dzieci bez kary, nikt nie choruje, przy ogniu najwyżej kilka osób naraz.
   - ✅ **Zbieracze i dary lasu (2026-12-23):** `ForageSystem` rozstawia z ziarna regionu borówki, maliny, grzyby, zioła, leszczyny i dzikie
     jabłonie; stan rośliny (młoda, kwitnie, dojrzała, zebrana, zimowa) wynika z kalendarza (`TIMES`), w zapisie jest tylko to, co zebrano.
     Zioła rosną wiosną, jagody latem, grzyby, orzechy i jabłka jesienią, zimą nic: zbieracze noszą wtedy towary. **Chata zbieraczy**

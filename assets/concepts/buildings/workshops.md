@@ -109,3 +109,18 @@ Row 3: on the left the workshop with the roof and two walls removed, showing a l
 Row 4, separate items: pair of brown work boots, pair of tall winter boots with a fur edge, pair of small children's shoes, wooden shoe form, shoemaker's hammer, awl and thread, roll of leather, three-legged stool, hanging boot sign.
 Simple, chunky shapes that read well from far away. Plain light grey background, even soft lighting, no shadows on the background, no text.
 ```
+
+## 9. Pracownia krawca (`tailor_v01`)
+
+Dołącz `house_small_v01.jpg` i `shoemaker_v01.jpg`.
+
+```
+Voxel art reference sheet of a tailor's workshop for a cozy voxel city-building game. Same art style, palette and level of detail as the attached sheets, so that they clearly belong to the same village.
+Fictional mix of medieval and colonial times. Footprint 7 m wide and 7 m deep including the yard, about 6 m tall to the roof ridge (1 voxel = 10 cm, a person is 18 voxels tall). Every voxel is a single flat color, no textures, no gradients.
+A cozy timber-framed house with a fieldstone base, faded rose plaster, dark beams, a steep slate-blue shingle roof and one stone chimney. It takes up the back part of the plot. One big wide window with many small panes, so that the tailor has light, and behind it a wooden dress form with a warm sheepskin coat. Above the door hangs a big pair of wooden scissors as a sign (no letters). In the open front yard: a long rack under a small canopy with finished winter coats hanging in a row, a wooden cutting table with a hide and shears on it, a bench, a basket with rolled fur, a chest and a flower pot. Everything in the yard must be visible from a high angle.
+Row 1: the same building in exactly the same proportions, orthographic: front, side, back, top view, plus one 3/4 view.
+Row 2: two variants with the same footprint and height, 3/4 view: A. faded rose plaster and slate-blue shingle roof; B. cream plaster and rust-red shingle roof with moss-green door and shutters.
+Row 3: on the left the workshop with the roof and two walls removed, showing a large low table, shelves with folded leather and fur, two dress forms, a wall rack with colorful thread spools, a mirror, a warm fireplace and an iron on the hearth; on the right a tailor sitting cross-legged on the low table and sewing a coat, and a second worker cutting a hide with big shears at the table in the yard.
+Row 4, separate items: folded winter coat, coat on a dress form, fur hat, pair of mittens, large shears, needle with thread, thread spools, measuring tape, rolled fur, hanging scissors sign.
+Simple, chunky shapes that read well from far away. Plain light grey background, even soft lighting, no shadows on the background, no text.
+```
