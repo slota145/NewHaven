@@ -302,14 +302,14 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
 - W czasie wyprawy osada stoi albo żyje dalej spokojnie; do wyboru w ustawieniach.
 - Kolejność: spacer → sterowanie statkiem w zatoce → otwarte morze → piraci → flota i zadania króla → bitwy lądowe → bunt.
 
-## 18. Menażeria (pomysł autora, 2026-12-23 — do ustalenia)
+## 18. Menażeria (plan przyjęty przez autora 2026-12-23, na **zdecydowanie później**)
 
 - Gracz **kolekcjonuje zwierzęta w menażerii** (koncept: `assets/concepts/buildings/menagerie_v01.jpg`).
 - **Lekka nuta fantasy**: zwierzęta fantasy, których rzadkie jaja można jakoś zdobyć i wyhodować w menażerii
   (koncept: `assets/concepts/buildings/menagerie_fantasy_v01.jpg`).
 
-**Propozycje do dyskusji (jeszcze nieprzyjęte)**
+**Plan**
 - Zwykłe zwierzęta przypływają statkami (kupcy, dar od króla), mają opiekunów, karmę i zwiedzających. Przestronne wybiegi zamiast małych klatek.
-- Fantasy rzadko i jako wielkie wydarzenie: jedno jajo, wysiadywanie i dorastanie na oczach gracza, bez wpływu na gospodarkę;
+- Fantasy rzadko i jako wielkie wydarzenie: na początek jedno lub dwa stworzenia (np. gryf i wąż morski w basenie przy porcie), jedno jajo, wysiadywanie i dorastanie na oczach gracza, bez wpływu na gospodarkę;
   przełącznik przy zakładaniu nowej gry.
 - Kolejność: źródła jedzenia → zwierzęta w ogóle (hodowla) → menażeria → pierwsze jajo.

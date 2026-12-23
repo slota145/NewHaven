@@ -470,7 +470,11 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Cały rejs jest zaplanowany przy wyjściu (`Boat.track`, `Boat.casts`), więc widok wynika z zapisu: `SeaWork` (kto co robi na pokładzie),
     `NetsView` (pływaki, sieć z rybami, ładownia), ryby w skrzynkach przed Sieciarnią (`WorkshopModels.fish_in_crates`).
     Kuter na kotwicy sam przechodzi do pomostu, gdy taki powstanie. Testy: `tests/test_sea_fishers.gd`, zrzuty: `trip_shore`, `trip_net`, `trip_hold`.
-  - Następne: do ustalenia z autorem (myśliwi i zbieracze, potem zboże sezonowe). Do piekarza kiedyś: chleb zanoszony na stragan.
+  - **Następne (przyjęte 2026-12-23): myśliwi, zbieracze i dzika zwierzyna w świecie.** Prompty: `assets/concepts/nature/wildlife.md`
+    (najpierw obrazki od autora). Zwierzęta naprawdę żyją w regionie, a mięso i dary lasu liczą się dopiero po przyniesieniu.
+    Propozycje, jeszcze nieprzyjęte: stada się rozmnażają, a myśliwi oszczędzają młode i ostatnie pary; polowanie z łukiem, bez krwi;
+    lis, wiewiórka, jeż i sowa tylko dla klimatu; krzaki widocznie owocują i pustoszeją według pór roku.
+  - Potem: zboże sezonowe i święto plonów. Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę
