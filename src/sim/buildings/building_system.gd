@@ -62,6 +62,44 @@ static func rotated_size(def: BuildingDef, rotation: int) -> Vector2i:
 	return Vector2i(def.footprint.y, def.footprint.x) if rotation % 2 == 1 else def.footprint
 
 
+## Where a cell of the footprint lies when the building is turned (the same way as its model).
+static func turned(def: BuildingDef, cell: Vector2i, rotation: int) -> Vector2i:
+	match posmod(rotation, 4):
+		1:
+			return Vector2i(cell.y, def.footprint.x - 1 - cell.x)
+		2:
+			return def.footprint - Vector2i.ONE - cell
+		3:
+			return Vector2i(def.footprint.y - 1 - cell.y, cell.x)
+	return cell
+
+
+## The cells the building really covers there, sorted.
+static func cells_at(def: BuildingDef, origin: Vector2i, rotation: int, map_size: int) -> PackedInt32Array:
+	var out := FieldPlan.rect_cells(Rect2i(origin, rotated_size(def, rotation)), map_size)
+	if def.gaps.is_empty():
+		return out
+	var free: Dictionary[int, bool] = {}
+	for gap: Rect2i in def.gaps:
+		for z: int in range(gap.position.y, gap.end.y):
+			for x: int in range(gap.position.x, gap.end.x):
+				var p := origin + turned(def, Vector2i(x, z), rotation)
+				free[p.y * map_size + p.x] = true
+	var own := PackedInt32Array()
+	for cell: int in out:
+		if not free.has(cell):
+			own.append(cell)
+	return own
+
+
+## The lowest and the highest ground on these cells.
+static func heights_of(map: RegionMap, cells: PackedInt32Array) -> Vector2i:
+	var out := Vector2i(1 << 20, -(1 << 20))
+	for cell: int in cells:
+		out = Vector2i(mini(out.x, map.heights[cell]), maxi(out.y, map.heights[cell]))
+	return out
+
+
 ## Why a building cannot stand there (Problem.NONE = it can).
 func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 	var def: BuildingDef = _sim.building_defs.get(def_id)
@@ -75,18 +113,21 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 		return _check_shore(def, rect, rotation)
 	var bad_terrain := false
 	var rock := 0
-	for z: int in range(rect.position.y, rect.end.y):
-		for x: int in range(rect.position.x, rect.end.x):
-			if map.is_water(x, z):
-				return Problem.WATER
-			var tid := map.terrain_id(x, z)
-			var tdef: TerrainDef = _sim.terrain_defs.get(tid)
-			if tid == &"rock":
-				rock += 1
-				if def.rock_cells > 0:
-					continue
-			if (tdef != null and not tdef.buildable) or (not def.allowed_terrain.is_empty() and tid not in def.allowed_terrain):
-				bad_terrain = true
+	var cells := cells_at(def, origin, rotation, map.size)
+	for cell: int in cells:
+		var x := cell % map.size
+		@warning_ignore("integer_division")
+		var z := cell / map.size
+		if map.is_water(x, z):
+			return Problem.WATER
+		var tid := map.terrain_id(x, z)
+		var tdef: TerrainDef = _sim.terrain_defs.get(tid)
+		if tid == &"rock":
+			rock += 1
+			if def.rock_cells > 0:
+				continue
+		if (tdef != null and not tdef.buildable) or (not def.allowed_terrain.is_empty() and tid not in def.allowed_terrain):
+			bad_terrain = true
 	if bad_terrain:
 		return Problem.TERRAIN
 	if _at_rock(def):
@@ -97,17 +138,16 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 	if _at_rock(def):
 		pass  # the rock is cut as deep as needed
 	elif def.field:
-		for cell: int in FieldPlan.rect_cells(rect, map.size):
+		for cell: int in cells:
 			if _too_steep(cell):
 				return Problem.STEEP
-	elif level(def, map.height_range(rect)) < 0:
+	elif level(def, heights_of(map, cells)) < 0:
 		return Problem.STEEP
-	for z: int in range(rect.position.y, rect.end.y):
-		for x: int in range(rect.position.x, rect.end.x):
-			if occupancy[map.index(x, z)] != 0:
-				return Problem.OCCUPIED
-			if _sim.roads.has(map.index(x, z)):
-				return Problem.ROAD
+	for cell: int in cells:
+		if occupancy[cell] != 0:
+			return Problem.OCCUPIED
+		if _sim.roads.has(cell):
+			return Problem.ROAD
 	if def.harvest == &"fish" and not grounds_at(def, origin, rotation, true).enough():
 		return Problem.NO_WATER
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
@@ -167,6 +207,10 @@ func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
 	b.size = rotated_size(def, b.rotation)
 	if def.field:
 		b.cells = FieldPlan.rect_cells(b.rect(), _sim.region.size)
+	elif not def.gaps.is_empty():
+		b.shape = cells_at(def, origin, b.rotation, _sim.region.size)
+	if def.door.x >= 0:
+		b.gate = origin + turned(def, def.door, b.rotation)
 	return _start(b, def)
 
 
@@ -284,7 +328,7 @@ func _choose_gate(b: Building) -> Vector2i:
 	var own: Dictionary[int, bool] = {}
 	for cell: int in b.cells:
 		own[cell] = true
-	var goal := _sim.logistics.nearest_store_or_camp(map.index(b.origin.x + b.size.x / 2, b.origin.y + b.size.y / 2))
+	var goal := _sim.logistics.nearest_store_or_camp(map.index(b.origin.x + b.size.x / 2, b.origin.y + b.size.y / 2), true)
 	var to := Vector2(goal % map.size, goal / map.size) if goal >= 0 else Vector2.ONE * map.size * 0.5
 	var best := Vector2i(-1, -1)
 	var best_score := INF
@@ -310,7 +354,7 @@ func _start(b: Building, def: BuildingDef) -> int:
 		_sim.stockpile.take_all(cost_of(def, b.cells.size()))
 	b.id = _next_id
 	_next_id += 1
-	var heights := _sim.region.height_range(b.rect())
+	var heights := heights_of(_sim.region, cells_of(b))
 	b.ground_low = heights.x
 	if def.field:
 		b.base_height = heights.y
@@ -390,6 +434,8 @@ func demolish(id: int) -> void:
 
 ## All cells the building covers.
 func cells_of(b: Building) -> PackedInt32Array:
+	if not b.shape.is_empty():
+		return b.shape
 	return b.cells if not b.cells.is_empty() else FieldPlan.rect_cells(b.rect(), _sim.region.size)
 
 
@@ -418,15 +464,14 @@ func _on_finished(event: Dictionary) -> void:
 ## Lowers the ground under the building that is above its floor.
 func _dig(b: Building) -> void:
 	var map := _sim.region
-	var rect := b.rect()
 	var changed := false
-	for z: int in range(rect.position.y, rect.end.y):
-		for x: int in range(rect.position.x, rect.end.x):
-			if map.height(x, z) > b.base_height:
-				map.set_height(x, z, b.base_height)
-				changed = true
+	for cell: int in cells_of(b):
+		if map.heights[cell] > b.base_height:
+			@warning_ignore("integer_division")
+			map.set_height(cell % map.size, cell / map.size, b.base_height)
+			changed = true
 	if changed:
-		_sim.events.terrain_changed.emit(rect)
+		_sim.events.terrain_changed.emit(b.rect())
 
 
 func _fill(b: Building, value: int) -> void:

@@ -36,6 +36,8 @@ const CROWD := 9
 const LAUNCH_WALK := 120
 ## How often someone with nothing to carry looks again.
 const IDLE_TICKS := 15
+## Keepers of a granary see to the grain and the cat between two trips.
+const KEEP_TICKS := 25
 ## Of a hundred people with a free moment, how many go to talk to somebody who stands near, and how near that is.
 const COMPANY := 45
 const COMPANY_REACH := 14
@@ -204,8 +206,8 @@ func _carry(c: Citizen) -> bool:
 
 
 ## Takes on a trip if there is something to carry (only: for this building).
-func _new_haul(c: Citizen, only := 0, cart := false) -> bool:
-	return _sim.logistics.working_hours() and _sim.logistics.take_job(c, only, cart) and _carry(c)
+func _new_haul(c: Citizen, only := 0, cart := false, food_only := false) -> bool:
+	return _sim.logistics.working_hours() and _sim.logistics.take_job(c, only, cart, food_only) and _carry(c)
 
 
 func _worker(c: Citizen, work: Building, minute: int) -> void:
@@ -248,8 +250,11 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		_home(c, _until_minute(minute, leave))
 		return
 	var left := end - minute
+	if def.food_only and c.act == Citizen.Act.HAUL and _pick(c, 9, 2) == 0:
+		_go(c, Citizen.Act.WORK, door, mini(KEEP_TICKS + _pick(c, 10, 30), left), work.id)
+		return
 	if def.store or def.carts:
-		if (def.carts and c.cell != door) or not _new_haul(c, 0, def.carts):
+		if (def.carts and c.cell != door) or not _new_haul(c, 0, def.carts, def.food_only):
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
 	if at_sea and minute >= b.work_start_minute and _sailor(c, work):

@@ -99,6 +99,12 @@ func _initialize() -> void:
 		{"workers": 4, "time": 0, "store": true, "jobs": ["tragarz", "tragarka"]}, [],
 		{"spots": [Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0), Vector3(-0.7, 0.6, 0), Vector3(0.7, 0.6, 0)],
 		"poses": ["stand", "stand", "stand", "stand"]})
+	_building(&"granary", "Spichlerz", &"storage", Vector2i(10, 10), {&"wood": 14, &"planks": 14, &"stone": 6}, 420,
+		"Osobny skład na jedzenie, zboże i mąkę. Postaw go między polami, młynem i piekarnią, a wszyscy będą mieli bliżej. Spichlerznicy noszą tylko jedzenie, a w wolnych chwilach pilnują zboża i głaszczą kota. Jedzenie się tu nie psuje: kot nie pozwala.",
+		Color(0.88, 0.71, 0.36), Color(0.66, 0.28, 0.18), 3.5, false,
+		{"workers": 3, "time": 0, "store": true, "food_only": true, "jobs": ["spichlerznik", "spichlerzniczka"]}, [],
+		{"spots": [Vector3(1.8, 0.66, 90), Vector3(-0.62, 3.12, 180), Vector3(3.68, 0.42, 90)], "poses": ["stand", "stand", "stand"],
+		"gaps": [Rect2i(5, 6, 5, 4)], "door": Vector2i(7, 6)})
 	_building(&"cart_shed", "Wozownia", &"storage", Vector2i(8, 10), {&"wood": 14, &"planks": 12}, 420,
 		"Woźnice z końmi i wozami. Wóz bierze 4 razy więcej niż człowiek i jedzie szybciej, ale tylko drogą. Doprowadź drogę do wozowni, magazynu i warsztatów.",
 		Color(0.72, 0.55, 0.38), Color(0.5, 0.32, 0.2), 3.4, false,
@@ -134,6 +140,8 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.yard = look.get("yard", 0.0)
 	def.side = look.get("side", 0.0)
 	def.open_walls = look.get("open", false)
+	def.gaps.assign(look.get("gaps", []))
+	def.door = look.get("door", Vector2i(-1, -1))
 	def.field = look.get("field", false)
 	def.garden = look.get("garden", false)
 	def.pit = look.get("pit", false)
@@ -158,6 +166,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.harvest = production.get("harvest", &"")
 		def.buffer_cycles = production.get("buffer", def.buffer_cycles)
 		def.store = production.get("store", false)
+		def.food_only = production.get("food_only", false)
 		def.carts = production.get("carts", false)
 		def.work_radius = production.get("radius", 0)
 	_save(def, "res://data/buildings/%s.tres" % id)

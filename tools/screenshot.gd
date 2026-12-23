@@ -94,6 +94,10 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part.begins_with("granary_"):
+		await _granary(game, out, part)
+		quit()
+		return
 	if part.begins_with("garden_"):
 		await _garden(game, out, part)
 		quit()
@@ -1323,6 +1327,153 @@ func _harvest(game: Node, out: String) -> void:
 
 
 ## The vegetable garden: how it grows, each vegetable, the work, and choosing what grows there.
+func _granary(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(6, 0)
+	sim.stockpile.add(&"bread", 40)
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"granary")]
+	var def: BuildingDef = sim.building_defs[b.def_id]
+	var middle := sim.region.index(b.rect().get_center().x, b.rect().get_center().y)
+	_clear_around(game, middle, 18.0)
+	var goods: Dictionary[StringName, int] = {&"grain": 420, &"flour": 95, &"carrots": 46, &"onions": 38, &"beans": 20, &"pumpkins": 40, &"cabbages": 45, &"turnips": 14,
+		&"fish": 40, &"meat": 25, &"berries": 8, &"mushrooms": 5, &"nuts": 6, &"apples": 9, &"herbs": 3}
+	for good: StringName in goods:
+		sim.stockpile.add(good, goods[good])
+	if part == "granary_look":
+		b.wanted_workers = 0
+		_hour(sim, 10)
+		for which: int in 3:
+			while WorkshopModels.look_of(def, b) != which:
+				sim.buildings.buildings.erase(b.id)
+				game.buildings_view._remove(b.id)
+				b.id += 1
+				sim.buildings.buildings[b.id] = b
+			sim.buildings.version += 1
+			game.buildings_view._refresh(b.id)
+			game.citizens_view._stations_old = true
+			_look(game, middle, 30.0, 27.0)
+			await _frames(12)
+			_save(out, "look_%d" % which)
+		for yaw: float in [-40.0, 130.0, 215.0]:
+			_look(game, middle, yaw, 22.0)
+			await _frames(12)
+			_save(out, "around_%d" % roundi(yaw + 40.0))
+		_look(game, middle, 25.0, 11.0)
+		await _frames(12)
+		_save(out, "near")
+		_look(game, middle, 30.0, 90.0)
+		await _frames(12)
+		_save(out, "far")
+		b.done = false
+		game.buildings_view._remove(b.id)
+		for p: float in [0.1, 0.4, 0.65, 0.85]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 30.0, 27.0)
+			await _frames(12)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	if part == "granary_ui":
+		game.build_bar.open(3)
+		_look(game, middle, 30.0, 26.0)
+		await _frames(20)
+		_save(out, "cards")
+		game.build_bar.open(-1)
+		game.build_tool.start(&"granary")
+		game.build_tool._set_origin(b.origin + Vector2i(5, 6))
+		await _frames(20)
+		_save(out, "nook_bad")
+		game.build_tool._set_origin(b.origin + Vector2i(12, 1))
+		await _frames(20)
+		_save(out, "placing")
+		game.build_tool.cancel()
+		_hour(sim, 11)
+		game.build_tool.selected.emit(b.id)
+		await _frames(40)
+		_save(out, "panel")
+		return
+	b.wanted_workers = 3
+	_hour(sim, 6)
+	_hour(sim, 10)
+	if part == "granary_inside":
+		game.buildings_view.open(b.id)
+		for k: int in 1500:
+			if GranaryWork.job(b, 0, sim.tick, 100) == GranaryWork.Job.POUR and sim.calendar.minute_of_day(sim.tick) in range(500, 1000):
+				var first := sim.workforce.workers_of(b.id).filter(func(w: Citizen) -> bool: return w.walk == null and w.act == Citizen.Act.WORK and game.citizens_view._turn_of(w, b.id) == 0)
+				if not first.is_empty():
+					break
+			sim.step()
+		for t: float in [0.8, 3.0]:
+			_look(game, sim.region.index(b.origin.x + 5, b.origin.y + 2), 215.0, 8.0)
+			await _frames(30)
+			game.citizens_view._seconds = t
+			await _frames(1)
+			_save(out, "pour_%d" % roundi(t))
+		for yaw: float in [35.0, -20.0, 200.0]:
+			_look(game, middle, yaw, 14.0)
+			await _frames(40)
+			_save(out, "inside_%d" % roundi(yaw + 20.0))
+		_look(game, middle, 60.0, 9.0)
+		await _frames(30)
+		_save(out, "near")
+		for good: StringName in goods:
+			sim.stockpile.add(good, -sim.stockpile.amount(good))
+		sim.stockpile.add(&"grain", 60)
+		_look(game, middle, 35.0, 14.0)
+		await _frames(30)
+		_save(out, "nearly_empty")
+		return
+	if part == "granary_carry":
+		var mill: Building = sim.buildings.buildings[_place_apart(sim, &"mill")]
+		mill.paused = true
+		var shots := 0
+		for k: int in 4000:
+			mill.output[&"flour"] = 40
+			mill.output[&"grain"] = 40
+			sim.step()
+			if sim.calendar.minute_of_day(sim.tick) not in range(500, 1000):
+				continue
+			for w: Citizen in sim.workforce.workers_of(b.id):
+				var h: Haul = sim.logistics.hauls.get(w.id)
+				if h and h.loaded and w.walk and (h.good == &"grain") == (shots == 1) and shots < 2:
+					await _frames(2)
+					var p := game.citizens_view._place_of(w) as Vector3 if game.citizens_view.has_method("_place_of") else Vector3.ZERO
+					_look(game, w.cell, 40.0 + 180.0 * shots, 9.0)
+					if p != Vector3.ZERO:
+						game.rig.target = p
+						game.rig.snap()
+					await _frames(12)
+					_save(out, "carry_%d" % shots)
+					shots += 1
+			if shots == 2:
+				return
+		return
+	# what a keeper does, exactly at some moments
+	var view: CitizensView = game.citizens_view
+	for goal: Array in [["hoist_a", 0, 2.2, 40.0], ["hoist_b", 0, 5.8, -30.0], ["turn_a", 1, 0.4, 60.0], ["turn_b", 1, 1.5, 60.0], ["pet_a", 2, 0.6, -30.0], ["pet_b", 2, 1.4, 40.0]]:
+		for k: int in 2500:
+			var ready := false
+			for w: Citizen in sim.workforce.workers_of(b.id):
+				ready = ready or (w.walk == null and w.act == Citizen.Act.WORK and view._turn_of(w, b.id) == 0)
+			if ready and GranaryWork.job(b, 0, sim.tick, 100) == goal[1] and sim.tick % GranaryWork.SLOT > 25 and sim.calendar.minute_of_day(sim.tick) in range(500, 1000):
+				break
+			sim.step()
+		view._process(0.0)
+		await _frames(30)
+		var place: Vector3 = GranaryWork.AT[goal[1]]
+		var at := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(ProductionSystem.centre(b).x, 0, ProductionSystem.centre(b).y)) * Vector3(place.x, 0, place.y)
+		_look(game, sim.region.index(floori(at.x), floori(at.z)), goal[3], 9.0)
+		game.rig.target -= Vector3(sin(game.rig.yaw), 0, cos(game.rig.yaw)) * 1.6
+		game.rig.snap()
+		view._seconds = goal[2]
+		await _frames(3)
+		view._seconds = goal[2]
+		await _frames(1)
+		_save(out, goal[0])
+
+
 func _garden(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true

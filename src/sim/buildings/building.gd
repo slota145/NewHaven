@@ -15,7 +15,9 @@ var base_height: int
 var ground_low: int
 ## A field's own shape: its cells, sorted (empty for buildings, which fill their rectangle).
 var cells := PackedInt32Array()
-## A drawn field's gate: the cell outside it ((-1, -1) = in the middle of the front, as in a building).
+## The cells of a building that does not fill its rectangle (BuildingDef.gaps), sorted; empty = it does.
+var shape := PackedInt32Array()
+## The cell before the door where the building has its own place for it. A drawn field's gate: the cell outside it ((-1, -1) = in the middle of the front, as in a building).
 var gate := Vector2i(-1, -1)
 ## A quarry cut into a big rock (RockFace), not lying on flat rock.
 var face := false
@@ -121,6 +123,8 @@ func to_dict() -> Dictionary:
 		d["order"] = order.to_dict()
 	if not cells.is_empty():
 		d["cells"] = Array(cells)
+	if not shape.is_empty():
+		d["shape"] = Array(shape)
 	if gate.x >= 0:
 		d["gate"] = [gate.x, gate.y]
 	return d
@@ -137,6 +141,8 @@ static func from_dict(d: Dictionary) -> Building:
 	b.ground_low = int(d["low"])
 	for cell: Variant in d.get("cells", []):
 		b.cells.append(int(cell))
+	for cell: Variant in d.get("shape", []):
+		b.shape.append(int(cell))
 	var way_in: Array = d.get("gate", [-1, -1])
 	b.gate = Vector2i(int(way_in[0]), int(way_in[1]))
 	b.face = bool(d.get("face", false))

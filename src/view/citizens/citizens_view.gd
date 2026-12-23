@@ -104,6 +104,8 @@ var _stations_old := true
 var _bakers: Dictionary[int, Array] = {}
 ## The same for tanneries and shoemakers' workshops (LeatherWork).
 var _crafts: Dictionary[int, Array] = {}
+## What the keepers of each granary do in this frame (GranaryWork.Job).
+var _keeping: Dictionary[int, Array] = {}
 ## Where each person belongs now (without smoothing) and how far behind the figure still is: entering a
 ## building and changing places is walked, not jumped.
 var _places: Dictionary[int, Vector3] = {}
@@ -350,7 +352,14 @@ func _process(delta: float) -> void:
 					pose = 15.0
 				elif not _on_water(pos):
 					pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
-				_show_load(haul.good, Transform3D(basis, pos + basis * LOAD))
+				var keeper: Building = _sim.buildings.buildings.get(c.workplace_id)
+				if keeper and keeper.def_id == GranaryModels.GRANARY and haul.good in LogisticsSystem.RAW_FOOD and not (c.walk and _on_water(pos)):
+					# keepers take a sack on the shoulder
+					pose += GranaryWork.SHOULDER - 15.0
+					_show_load(&"grain_sack" if haul.good == &"grain" else &"flour_sack", Transform3D(basis, pos)
+						* Transform3D(Basis(Vector3.BACK, 1.45), GranaryWork.ON_SHOULDER + (Vector3.ZERO if haul.good == &"grain" else Vector3(0.28, -0.03, 0))))
+				else:
+					_show_load(haul.good, Transform3D(basis, pos + basis * LOAD))
 			elif c.wood and not (c.walk and _on_water(pos)):
 				pose = 15.0 + (fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) if c.walk else 0.0)
 				_show_load(&"wood", Transform3D(basis, pos + basis * LOAD))
@@ -388,6 +397,7 @@ func _process(delta: float) -> void:
 		_moor()
 		_bakeries(time)
 		_leather()
+		_granaries(time)
 		_show_lodges()
 		_show_trays()
 	_carts.visible_instance_count = carts_shown
@@ -932,7 +942,7 @@ func _show_craft(c: Citizen, pose: float, at: Transform3D) -> void:
 func _leather() -> void:
 	for id: int in _crafts:
 		var b: Building = _sim.buildings.buildings.get(id)
-		if b == null or not b.done:
+		if b == null or not b.done or b.def_id == GranaryModels.GRANARY:
 			continue
 		var middle := ProductionSystem.centre(b)
 		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(middle) > 110.0:
@@ -945,6 +955,43 @@ func _leather() -> void:
 				walking = _behind.has(who) and _behind[who].length_squared() >= 0.01 and _craft_load(c) != &""
 		for thing: Array in LeatherWork.things(b, _progress(b), walking, _seconds):
 			_show_load(thing[0], yard * (thing[1] as Transform3D))
+
+
+## What a keeper of a granary does now.
+func _keeps(c: Citizen, b: Building) -> GranaryWork.Job:
+	return GranaryWork.job(b, maxi(_turn_of(c, b.id), 0), _sim.tick, _sim.stockpile.amount(&"grain"))
+
+
+## The stock, the cats and the mouse of the granaries. Several granaries share what there is.
+func _granaries(time: float) -> void:
+	var all: Array[Building] = []
+	for id: int in _crafts:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b and b.done and b.def_id == GranaryModels.GRANARY:
+			all.append(b)
+	for b: Building in all:
+		var middle := ProductionSystem.centre(b)
+		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(middle) > 110.0:
+			continue
+		var place := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
+		var stock: Dictionary[StringName, int] = {}
+		for good: StringName in _sim.stockpile.amounts:
+			stock[good] = ceili(float(_sim.stockpile.amounts[good]) / all.size())
+		var grain: int = stock.get(&"grain", 0)
+		var open := buildings != null and buildings.is_open(b.id)
+		var things := GranaryWork.in_yard(grain)
+		if open:
+			things.append_array(GranaryWork.inside(stock))
+		var jobs: Array = _keeping.get(b.id, [])
+		for what: GranaryWork.Job in jobs:
+			things.append_array(GranaryWork.with_keeper(what, _seconds, grain))
+		if GranaryWork.Job.HOIST not in jobs:
+			things.append_array(GranaryWork.resting_rope())
+		things.append_array(GranaryWork.cats(b, time, _seconds, GranaryWork.Job.PET in jobs, open, _sim.coats.winter()))
+		things.append_array(GranaryWork.mouse(b, time))
+		for thing: Array in things:
+			_show_load(thing[0], place * (thing[1] as Transform3D))
+	_keeping.clear()
 
 
 ## The arrow in the air, the game and the pole it hangs on.
@@ -1086,6 +1133,8 @@ func _indoors(c: Citizen) -> Indoors:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	var open := buildings != null and buildings.is_open(b.id)
 	if c.act == Citizen.Act.WORK:
+		if b.def_id == GranaryModels.GRANARY:
+			return Indoors.WORK if open or GranaryWork.in_open(_keeps(c, b)) else Indoors.UNSEEN
 		if def.work_spots.is_empty() or not (open or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
@@ -1122,6 +1171,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
 		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b))
+		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
+		local = GranaryWork.AT[_keeps(c, b)]
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK:
 		local = def.work_spots[_spot_of(c, def)]
@@ -1307,6 +1359,12 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	var def: BuildingDef = _sim.building_defs[b.def_id]
 	var spot := _spot_of(c, def)
+	if b.def_id == GranaryModels.GRANARY:
+		var what := _keeps(c, b)
+		if not _keeping.has(b.id):
+			_keeping[b.id] = []
+		_keeping[b.id].append(what)
+		return GranaryWork.pose(what, _seconds)
 	if def.slip:
 		return _ship_pose(c, b, def, chop, at, yaw)
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
@@ -1352,7 +1410,7 @@ func _number_workers() -> void:
 			_lodges.append(house.id)
 		elif house.def_id == &"gatherer_hut":
 			_gatherers.append(house.id)
-		elif LeatherWork.does(house.def_id):
+		elif LeatherWork.does(house.def_id) or house.def_id == GranaryModels.GRANARY:
 			_crafts[house.id] = []
 	var count: Dictionary[int, int] = {}
 	# in the order of RoutineSystem.rank_of
@@ -1645,6 +1703,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:
+		return &"grain_shovel" if pose < GranaryWork.PULL else &""
 	if pose >= 138.34 and pose < 140.0:
 		return &""  # the trowel lies beside
 	if pose >= 138.0:

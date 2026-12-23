@@ -10,6 +10,11 @@ extends Resource
 @export var category: StringName
 ## Size in metres (cells) before rotation: x = width, y = depth.
 @export var footprint := Vector2i(4, 4)
+## Parts of that rectangle where the building does not stand (before turning; the door side is at the greatest y): others
+## may use them. So a building can have the shape of an L or a T.
+@export var gaps: Array[Rect2i] = []
+## The cell before the door, counted in the footprint like gaps ((-1, -1) = before the middle of the front).
+@export var door := Vector2i(-1, -1)
 ## Goods taken from the settlement stock when the building is placed.
 @export var build_cost: Dictionary[StringName, int] = {}
 ## Game minutes (ticks) the construction takes.
@@ -50,6 +55,8 @@ extends Resource
 
 ## Goods can be taken here and fetched from here; its workers are porters.
 @export var store := false
+## A store only for food, and for grain and flour (a granary).
+@export var food_only := false
 ## Its workers drive carts (one each), which go only on roads.
 @export var carts := false
 

@@ -73,6 +73,17 @@ static func pulled(t: float, fell: bool) -> Vector3:
 	return hand(1, a) - Vector3(0, 0.12 * (1.0 - up), 0)
 
 
+## Hand over hand on a rope that comes from above: both reach up, then draw it down.
+static func pull(t: float) -> Angles:
+	var down := smoothstep(0.25, 0.85, t) * (1.0 - smoothstep(0.9, 1.0, t))
+	var a := Angles.new()
+	a.arm = Vector2(-2.3 + 1.35 * down, -2.55 + 1.35 * down)
+	a.elbow = Vector2(-0.35 - 0.75 * down, -0.3 - 0.75 * down)
+	a.grip = 0.55
+	a.bend = -0.12 + 0.3 * down
+	return a
+
+
 ## The needle goes in, then the hand draws the thread high up.
 static func sew(t: float) -> Angles:
 	var u := smoothstep(0.3, 0.62, t) * (1.0 - smoothstep(0.78, 1.0, t))

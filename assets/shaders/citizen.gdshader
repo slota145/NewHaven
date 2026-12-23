@@ -17,7 +17,8 @@
 //   120..125 = on a table with the legs crossed: sewing, biting off the thread, holding up a coat, 126..127 = cutting with shears,
 //   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat,
 //   138..139 = planting on both knees, 140..141 = with a watering can, 142..143 = pulling up a vegetable,
-//   144..145 = the same with a fall and a very small carrot (these numbers are in PersonPose as well)
+//   144..145 = the same with a fall and a very small carrot, 146..147 = turning grain with a shovel, 148..149 = drawing a rope down,
+//   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
 render_mode cull_back;
 
@@ -469,6 +470,70 @@ void vertex() {
 		hip = kneels ? vec2(-1.5, 0.05) : vec2(-0.25, 0.22);
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
+		nod = 0.05;
+	} else if (pose > 153.5) {
+		float s = sin((pose - 154.0) * TAU);
+		hip = vec2(s, -s) * 0.5;
+		knee = vec2(max(-s, 0.0), max(s, 0.0)) * 0.75;
+		arm = vec2(-0.35 * s, -2.75);
+		elbow = vec2(-0.3, -1.15);
+		swing = -0.12;
+		bend = 0.2;
+		lean = -0.05 + 0.03 * s;
+		nod = -0.12;
+	} else if (pose > 151.5) {
+		// stands with the sack on the shoulder, tips it over the bin, shakes it, takes the next one
+		float t = pose - 152.0;
+		float tip = smoothstep(0.24, 0.42, t) * (1.0 - smoothstep(0.86, 0.92, t));
+		float next = smoothstep(0.86, 0.92, t) * (1.0 - smoothstep(0.96, 1.0, t));
+		float shake = tip * step(0.6, t) * sin(t * 150.0) * 0.05;
+		arm = mix(vec2(-1.5, -2.75), vec2(-1.25), tip) + shake;
+		elbow = mix(vec2(-1.3, -1.15), vec2(-0.35), tip);
+		grip = 0.45 * tip;
+		swing = -0.12 * (1.0 - tip);
+		arm = mix(arm, vec2(-0.9), next);
+		elbow = mix(elbow, vec2(-0.2), next);
+		bend = 0.08 + 0.2 * tip + 0.6 * next;
+		hip = vec2(-0.25, 0.2) * tip + vec2(-0.5) * next;
+		knee = vec2(0.3, 0.05) * tip + vec2(0.7) * next;
+		nod = 0.12 * tip;
+	} else if (pose > 149.5) {
+		// a hand goes slowly along the cat, again and again; the head bends down to it
+		float s = sin((pose - 150.0) * TAU * 2.0);
+		arm = vec2(-0.35, -1.05 - 0.22 * s);
+		elbow = vec2(-1.1, -0.25 - 0.12 * s);
+		swing = 0.32 + 0.22 * s;
+		bend = 0.42;
+		nod = 0.16 + 0.05 * s;
+		hip = vec2(-0.4, -0.12);
+		knee = vec2(0.6, 0.45);
+		lean = 0.04;
+	} else if (pose > 147.5) {
+		// the same angles as PersonPose.pull
+		float t = pose - 148.0;
+		float down = smoothstep(0.25, 0.85, t) * (1.0 - smoothstep(0.9, 1.0, t));
+		arm = vec2(-2.3, -2.55) + 1.35 * down;
+		elbow = vec2(-0.35, -0.3) - 0.75 * down;
+		grip = 0.55;
+		bend = -0.12 + 0.3 * down;
+		hip = vec2(-0.3, 0.25) - 0.25 * down;
+		knee = vec2(0.25, 0.1) + 0.4 * down;
+		nod = -0.35 + 0.3 * down;
+	} else if (pose > 145.5) {
+		// into the grain, up, over to the left side, and it runs off the shovel
+		float t = pose - 146.0;
+		float dig = smoothstep(0.02, 0.22, t) * (1.0 - smoothstep(0.32, 0.5, t));
+		float toss = smoothstep(0.38, 0.56, t) * (1.0 - smoothstep(0.76, 0.98, t));
+		arm = vec2(-0.95 - 0.12 * toss, -0.72 + 0.15 * dig - 0.2 * toss);
+		elbow = vec2(-0.45 - 0.35 * toss, -0.75 + 0.35 * dig - 0.15 * toss);
+		grip = 0.35;
+		swing = 0.25;
+		wrist = 1.1 - 0.35 * dig + 0.25 * toss;
+		roll = 1.4 * smoothstep(0.5, 0.62, t) * (1.0 - smoothstep(0.76, 0.9, t));
+		twist = 0.12 + 0.3 * toss;
+		bend = 0.35 + 0.24 * dig - 0.15 * toss;
+		hip = vec2(-0.45, 0.25);
+		knee = vec2(0.5 + 0.2 * dig, 0.15);
 		nod = 0.05;
 	} else if (pose > 143.5) {
 		float t = pose - 144.0;

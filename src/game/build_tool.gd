@@ -303,7 +303,8 @@ func _refresh() -> void:
 	problem = sim.buildings.check(def_id, origin, rotation_q)
 	var ok := problem == BuildingSystem.Problem.NONE
 	var s := size()
-	var heights := sim.region.height_range(Rect2i(origin, s))
+	var cells := BuildingSystem.cells_at(def, origin, rotation_q, sim.region.size)
+	var heights := BuildingSystem.heights_of(sim.region, cells) if not cells.is_empty() else sim.region.height_range(Rect2i(origin, s))
 	var floor_level := BuildingSystem.level(def, heights)
 	# the building itself, see-through (on steep ground: at the highest point)
 	var b := Building.new()
@@ -332,7 +333,7 @@ func _refresh() -> void:
 		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP + 0.02, centre.y))
 	_preview_material.albedo_color = Color(1, 1, 1, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55)
 	_preview.visible = true
-	_grid.mesh = _grid_mesh(Rect2i(origin, s), ok)
+	_grid.mesh = _grid_mesh(Rect2i(origin, s), cells, ok)
 	hint = ""
 	if def.harvest == &"tree":
 		var trees := sim.production.trees_in_radius(centre, def.work_radius)
@@ -354,7 +355,7 @@ func _refresh() -> void:
 			sim.workforce.unemployed()]
 	if def.works():
 		var way := sim.logistics.store_distance(sim.region.index(clampi(floori(centre.x), 0, sim.region.size - 1),
-			clampi(floori(centre.y), 0, sim.region.size - 1)))
+			clampi(floori(centre.y), 0, sim.region.size - 1)), sim.logistics.food_maker(def))
 		if way >= 0.0:
 			hint += " · do składu: %d m" % roundi(way)
 	_grid.visible = true
@@ -363,7 +364,7 @@ func _refresh() -> void:
 
 ## Cell outlines around the footprint (fading with distance) and the footprint filled: green where the
 ## building may stand, red on cells that stop it (water, bad ground, other buildings).
-func _grid_mesh(foot: Rect2i, ok: bool) -> ArrayMesh:
+func _grid_mesh(foot: Rect2i, cells: PackedInt32Array, ok: bool) -> ArrayMesh:
 	var sim := runner.simulation
 	var map := sim.region
 	var def: BuildingDef = sim.building_defs.get(def_id)
@@ -373,9 +374,10 @@ func _grid_mesh(foot: Rect2i, ok: bool) -> ArrayMesh:
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
 			var y := map.surface_m(x, z) + 0.03
-			var inside := foot.has_point(Vector2i(x, z))
+			var inside := cells.has(map.index(x, z))
 			var bad := _cell_blocks(def, x, z)
-			var dist := maxf(maxi(foot.position.x - x, x - foot.end.x + 1), maxi(foot.position.y - z, z - foot.end.y + 1))
+			var dist := maxi(maxi(foot.position.x - x, x - foot.end.x + 1), maxi(foot.position.y - z, z - foot.end.y + 1))
+			dist = maxi(dist, 0)
 			var fade := 1.0 if inside else clampf(1.0 - dist / float(GRID_RADIUS + 1), 0.0, 1.0)
 			if inside:
 				var fill := Color(0.35, 0.95, 0.45, 0.32) if ok and not bad else Color(1.0, 0.3, 0.25, 0.42)

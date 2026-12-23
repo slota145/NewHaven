@@ -6,7 +6,7 @@ extends RefCounted
 ## nobody comes, its own workers go themselves (and do not work meanwhile), so nothing is ever stuck for good.
 ## Drivers of a cart shed take much more at once and go faster, but only where a road leads to the door. What
 ## they can reach is left to them, unless a building is about to stand.
-## Until there is a storehouse, the camp is the store. All stores share one stock of the settlement; goods in
+## Until there is a storehouse, the camp is the store; a granary takes only food, grain and flour. All stores share one stock of the settlement; goods in
 ## buildings and in people's hands are not in it.
 
 ## Smaller loads wait for more, unless the building stands or the day is ending.
@@ -20,6 +20,9 @@ const HELP_EVERY := 10
 ## Metres of walking a load is worth more: by the building's priority, and when it stands.
 const PRIORITY_METRES := 20.0
 const URGENT_METRES := 60.0
+
+## Kept in a granary though nobody eats it as it is.
+const RAW_FOOD: Array[StringName] = [&"grain", &"flour"]
 
 ## Trips under way: person id -> trip.
 var hauls: Dictionary[int, Haul] = {}
@@ -35,7 +38,7 @@ var _sim: Simulation
 var _coming: Dictionary[int, Dictionary] = {}
 var _claimed: Dictionary[int, Dictionary] = {}
 var _booked: Dictionary[StringName, int] = {}
-## Finished stores, and each building's door and the store nearest to it, for the buildings' version.
+## Finished stores, and each building's door and the store nearest to it (_way_key), for the buildings' version.
 var _stores: Array[Building] = []
 var _sheds: Array[Building] = []
 ## Buildings carts serve, for this tick.
@@ -88,29 +91,57 @@ func _update_places() -> void:
 			_sheds.append(b)
 
 
-## The cell in front of the building's door (x) and the one of the nearest store (y).
-func _way_of(b: Building) -> Vector2i:
+## The cell in front of the building's door (x) and the one of the nearest store (y) that takes food, or other goods.
+func _way_of(b: Building, food := false) -> Vector2i:
 	_update_places()
-	if not _ways.has(b.id):
+	var key := _way_key(b, food)
+	if not _ways.has(key):
 		var door := _sim.routine.door_cell(b)
-		_ways[b.id] = Vector2i(door, store_near(door))
-	return _ways[b.id]
+		_ways[key] = Vector2i(door, _store_or_camp(door, food))
+	return _ways[key]
 
 
+static func _way_key(b: Building, food: bool) -> int:
+	return b.id * 2 + int(food)
+
+
+func is_food(good: StringName) -> bool:
+	return good in _sim.balance.foods or good in RAW_FOOD
+
+
+## What the building makes goes to a granary (if any of it can be eaten).
+func makes_food(b: Building) -> bool:
+	return food_maker(_sim.building_defs.get(b.def_id))
+
+
+func food_maker(def: BuildingDef) -> bool:
+	return def != null and def.recipe_outputs.keys().any(is_food)
+
+
+## Somewhere goods that no granary takes must lie: in the camp, until there is a storehouse.
 func camp_is_store() -> bool:
-	return stores().is_empty()
+	for b: Building in stores():
+		if not (_sim.building_defs[b.def_id] as BuildingDef).food_only:
+			return false
+	return true
 
 
-## The cell where goods are handed over in the store nearest to a cell.
-func store_near(cell: int) -> int:
-	var best := _nearest_store(cell)
+## The cell where such goods are handed over in the store nearest to a cell.
+func store_near(cell: int, good: StringName = &"") -> int:
+	return _store_or_camp(cell, is_food(good))
+
+
+func _store_or_camp(cell: int, food: bool) -> int:
+	var best := _nearest_store(cell, food)
 	return best if best >= 0 else _sim.routine.camp()
 
 
-func _nearest_store(cell: int) -> int:
+func _nearest_store(cell: int, food := false) -> int:
 	var best := -1
 	var best_d := INF
 	for b: Building in stores():
+		if not food and (_sim.building_defs[b.def_id] as BuildingDef).food_only:
+			continue
 		var door := _sim.routine.door_cell(b)
 		var d := metres(cell, door)
 		if d < best_d:
@@ -120,15 +151,15 @@ func _nearest_store(cell: int) -> int:
 
 
 ## The same, but -1 when there is no store and no camp yet (changes nothing).
-func nearest_store_or_camp(cell: int) -> int:
-	var best := _nearest_store(cell)
+func nearest_store_or_camp(cell: int, food := false) -> int:
+	var best := _nearest_store(cell, food)
 	return best if best >= 0 else _sim.routine.campfire
 
 
 ## Metres in a straight line from a cell to the nearest store (-1 = no store and no camp yet). For the UI:
 ## changes nothing.
-func store_distance(cell: int) -> float:
-	var store := _nearest_store(cell)
+func store_distance(cell: int, food := false) -> float:
+	var store := _nearest_store(cell, food)
 	if store < 0:
 		store = _sim.routine.campfire
 	return metres(cell, store) if store >= 0 else -1.0
@@ -141,8 +172,8 @@ func sheds() -> Array[Building]:
 
 
 ## A road leads from the building's door to the nearest store and to a cart shed.
-func on_cart_road(b: Building) -> bool:
-	var way := _way_of(b)
+func on_cart_road(b: Building, food := false) -> bool:
+	var way := _way_of(b, food)
 	if _sim.paths.cart_way(way.x, way.y).is_empty():
 		return false
 	for shed: Building in sheds():
@@ -152,26 +183,27 @@ func on_cart_road(b: Building) -> bool:
 
 
 ## Carts come here, so people leave the goods to them.
-func _is_served(b: Building) -> bool:
+func _is_served(b: Building, food: bool) -> bool:
 	_update_places()
 	if _sheds.is_empty():
 		return false
 	if _served_tick != _sim.tick:
 		_served_tick = _sim.tick
 		_served.clear()
-	if not _served.has(b.id):
+	var key := _way_key(b, food)
+	if not _served.has(key):
 		var driven := false
 		for shed: Building in _sheds:
 			driven = driven or shed.workers > 0
-		_served[b.id] = driven and on_cart_road(b)
-	return _served[b.id]
+		_served[key] = driven and on_cart_road(b, food)
+	return _served[key]
 
 
 # --- trips --------------------------------------------------------------------------------------------------
 
-## Finds the best trip for the person and takes it on. only: the one building to help (0 = any).
-func take_job(c: Citizen, only := 0, cart := false) -> bool:
-	var h := _best(c.cell, only, cart) if not instant else null
+## Finds the best trip for the person and takes it on. only: the one building to help (0 = any). food_only: nothing else.
+func take_job(c: Citizen, only := 0, cart := false, food_only := false) -> bool:
+	var h := _best(c.cell, only, cart, food_only) if not instant else null
 	if h == null:
 		return false
 	h.cart = cart
@@ -191,7 +223,7 @@ func next_cell(c: Citizen) -> int:
 		if b == null:
 			_end(c.id)
 			return -1
-		var way := _way_of(b)
+		var way := _way_of(b, is_food(h.good))
 		var source := way.y if h.deliver else way.x
 		if c.cell != source:
 			return source
@@ -203,7 +235,7 @@ func next_cell(c: Citizen) -> int:
 		_count(h, -1)
 		h.deliver = false
 		_count(h, 1)
-	var goal := _sim.routine.door_cell(b) if h.deliver else store_near(c.cell)
+	var goal := _sim.routine.door_cell(b) if h.deliver else store_near(c.cell, h.good)
 	if c.cell != goal:
 		return goal
 	if h.deliver:
@@ -284,7 +316,7 @@ func _load(h: Haul, b: Building) -> void:
 	_count(h, 1)
 
 
-func _best(from: int, only: int, cart := false) -> Haul:
+func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 	var best: Haul = null
 	var best_score := INF
 	var late := _sim.calendar.minute_of_day(_sim.tick) >= TIDY_FROM
@@ -296,7 +328,7 @@ func _best(from: int, only: int, cart := false) -> Haul:
 	var ids: Array[int] = []
 	if only:
 		ids.append(only)
-	elif fresh or cart:
+	elif fresh or cart or food_only:
 		ids.assign(_sim.buildings.buildings.keys())
 	else:
 		ids = _open
@@ -305,13 +337,16 @@ func _best(from: int, only: int, cart := false) -> Haul:
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
 		if not b.done or def == null or not def.works():
 			continue
-		var way := Vector2i(-1, -1)
-		var served := not cart and not only and _is_served(b)
+		var seen := false
 		for deliver: bool in [false, true]:
 			if deliver and (b.paused or b.wanted_workers <= 0):
 				continue
 			var recipe := ProductionSystem.needs(b, def) if deliver else ProductionSystem.outputs(b, def)
 			for good: StringName in recipe:
+				var food := is_food(good)
+				if food_only and not food:
+					continue
+				var served := not cart and not only and _is_served(b, food)
 				var count := 0
 				var urgent := false
 				if deliver:
@@ -333,8 +368,9 @@ func _best(from: int, only: int, cart := false) -> Haul:
 					continue
 				if count <= 0 or (count < least and not urgent and not (late and not deliver) and not b.paused):
 					continue
-				if way.x < 0:
-					way = _way_of(b)
+				var way := _way_of(b, food)
+				if not seen:
+					seen = true
 					left.append(id)
 				if cart and (_sim.paths.cart_way(from, way.y if deliver else way.x).is_empty() \
 						or _sim.paths.cart_way(way.x, way.y).is_empty()):
@@ -348,7 +384,7 @@ func _best(from: int, only: int, cart := false) -> Haul:
 					best.count = count
 					best.building_id = id
 					best.deliver = deliver
-	if not only and not cart:
+	if not only and not cart and not food_only:
 		_open = left
 		_open_tick = _sim.tick
 	return best

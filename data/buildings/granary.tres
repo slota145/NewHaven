@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_0l553"]
+
+[resource]
+script = ExtResource("1_0l553")
+id = &"granary"
+display_name = "Spichlerz"
+description = "Osobny skład na jedzenie, zboże i mąkę. Postaw go między polami, młynem i piekarnią, a wszyscy będą mieli bliżej. Spichlerznicy noszą tylko jedzenie, a w wolnych chwilach pilnują zboża i głaszczą kota. Jedzenie się tu nie psuje: kot nie pozwala."
+category = &"storage"
+footprint = Vector2i(10, 10)
+gaps = Array[Rect2i]([Rect2i(5, 6, 5, 4)])
+door = Vector2i(7, 6)
+build_cost = Dictionary[StringName, int]({
+&"planks": 14,
+&"stone": 6,
+&"wood": 14
+})
+build_time = 420
+workers = 3
+job_male = "spichlerznik"
+job_female = "spichlerzniczka"
+store = true
+food_only = true
+wall_color = Color(0.88, 0.71, 0.36, 1)
+roof_color = Color(0.66, 0.28, 0.18, 1)
+wall_height = 3.5
+work_spots = Array[Vector3]([Vector3(1.8, 0.66, 90), Vector3(-0.62, 3.12, 180), Vector3(3.68, 0.42, 90)])
+work_poses = Array[String](["stand", "stand", "stand"])

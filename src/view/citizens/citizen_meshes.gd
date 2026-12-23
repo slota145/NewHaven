@@ -226,6 +226,54 @@ static func load_of(good: StringName) -> ArrayMesh:
 				var at := Vector3(-0.1 + (i % 3) * 0.1, 0.12, -0.05 + (i / 3) * 0.1)
 				b.box(at + Vector3(-0.01, 0, -0.01), at + Vector3(0.01, 0.07, 0.01), Color("#7fbf4c", 0.0))
 				b.box(at + Vector3(-0.04, 0.07, -0.02), at + Vector3(0.04, 0.09, 0.02), Color("#8fcf58", 0.0), true)
+		&"rope":
+			b.box(Vector3(-0.016, -0.016, 0.0), Vector3(0.016, 0.016, 1.0), HouseModels.ROPE, true)
+		&"hook":
+			b.box(Vector3(-0.025, -0.14, -0.025), Vector3(0.025, 0.02, 0.025), HouseModels.IRON, true)
+			b.box(Vector3(-0.025, -0.2, -0.025), Vector3(0.09, -0.14, 0.025), HouseModels.IRON, true)
+			b.box(Vector3(0.05, -0.15, -0.025), Vector3(0.09, -0.08, 0.025), HouseModels.IRON, true)
+		&"hung_sack":
+			_sack(b, Vector3(0, -0.68, 0), WorkshopModels.SACKING)
+		&"flour_sack":
+			_sack(b, Vector3.ZERO, Color("#e6d9b8", 0.0), 0.88)
+		&"grain_sack":
+			# held at its middle
+			_sack(b, Vector3(0, -0.3, 0), WorkshopModels.SACKING, 0.95)
+		&"grain":
+			b.box(Vector3.ONE * -0.022, Vector3.ONE * 0.022, Color("#e8c25a", 0.0), true)
+		&"grain_box", &"grain_bin":
+			_grain(b, GranaryModels.BOX if good == &"grain_box" else GranaryModels.BIN)
+		&"grain_tower":
+			for i: int in 8:
+				var one := MeshBuilder.new()
+				var r := GranaryModels.TOWER_R - 0.14
+				var h := r * tan(PI / 8.0)
+				one.quad(Vector3(r, 0, -h), Vector3(r, 0, h), Vector3(r, 1, h), Vector3(r, 1, -h), Vector3.RIGHT, Color("#cf9f3c", 0.0))
+				one.quad(Vector3(0, 1.03, 0), Vector3(r, 1, -h), Vector3(r, 1, h), Vector3(0, 1.03, 0), Vector3.UP, Color("#e6bb52" if i % 2 else "#dfb148", 0.0))
+				b.append(one, Transform3D(Basis(Vector3.UP, i * PI / 4.0), Vector3.ZERO))
+		&"onion_braid":
+			b.box(Vector3(-0.012, -0.62, -0.012), Vector3(0.012, 0.16, 0.012), GardenModels.STRAW, true)
+			for i: int in 8:
+				var a := i * 2.2
+				var at := Vector3(cos(a) * 0.065, -0.58 + i * 0.08, sin(a) * 0.065)
+				b.box(at - Vector3(0.055, 0.045, 0.055), at + Vector3(0.055, 0.05, 0.055), GardenModels.RED_ONION if i == 3 else GardenModels.ONION, true)
+			_plain(b)
+		&"hung_fish":
+			b.box(Vector3(-0.008, -0.02, -0.008), Vector3(0.008, 0.16, 0.008), HouseModels.ROPE, true)
+			b.box(Vector3(-0.025, -0.12, -0.05), Vector3(0.025, 0.0, 0.05), Color("#7f98a8", 0.0), true)
+			b.box(Vector3(-0.035, -0.34, -0.065), Vector3(0.035, -0.12, 0.065), Color("#8fa9b8", 0.0), true)
+			b.box(Vector3(-0.02, -0.4, -0.03), Vector3(0.02, -0.34, 0.03), Color("#7f98a8", 0.0), true)
+			b.box(Vector3(-0.015, -0.47, -0.075), Vector3(0.015, -0.4, 0.075), Color("#6d8594", 0.0), true)
+		&"mouse":
+			b.box(Vector3(-0.035, 0.0, -0.06), Vector3(0.035, 0.065, 0.05), Color("#8d8378", 0.0))
+			b.box(Vector3(-0.025, 0.01, 0.05), Vector3(0.025, 0.055, 0.1), Color("#9a9085", 0.0))
+			for s: float in [-0.025, 0.025]:
+				b.box(Vector3(s - 0.017, 0.05, 0.035), Vector3(s + 0.017, 0.085, 0.05), Color("#e3b3a8", 0.0), true)
+			b.box(Vector3(-0.007, 0.01, -0.2), Vector3(0.007, 0.022, -0.06), Color("#d9a598", 0.0), true)
+		&"cat_sit_0", &"cat_sit_1", &"cat_sit_2", &"cat_sit_b_0", &"cat_sit_b_1", &"cat_sit_b_2", &"cat_sleep_0", &"cat_sleep_1", &"cat_sleep_2", \
+				&"cat_walk_a_0", &"cat_walk_a_1", &"cat_walk_a_2", &"cat_walk_b_0", &"cat_walk_b_1", &"cat_walk_b_2":
+			var what := String(good)
+			CatMeshes.add(b, what.substr(4, what.length() - 6), what.right(1).to_int())
 		&"drop":
 			b.box(Vector3(-0.012, -0.035, -0.012), Vector3(0.012, 0.035, 0.012), Color("#8fd0ee", 0.0), true)
 		&"seed":
@@ -267,6 +315,30 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.24, -0.2, -0.17), Vector3(0.24, 0.2, 0.17), Color("#e6d9b8" if good == &"flour" else "#b9945a", 0.0), true)
 			b.box(Vector3(-0.14, 0.2, -0.1), Vector3(0.14, 0.28, 0.1), Color("#f3ead6" if good == &"flour" else "#e0b44e", 0.0))
 	return b.build()
+
+
+## A tied sack standing at `at`.
+static func _sack(b: MeshBuilder, at: Vector3, c: Color, k := 1.0) -> void:
+	var one := MeshBuilder.new()
+	one.box(Vector3(-0.21, 0, -0.17), Vector3(0.21, 0.12, 0.17), WorkshopModels._tint(c, 0.92), true)
+	one.box(Vector3(-0.23, 0.08, -0.19), Vector3(0.23, 0.4, 0.19), c, true)
+	one.box(Vector3(-0.17, 0.4, -0.14), Vector3(0.17, 0.5, 0.14), WorkshopModels._tint(c, 0.97))
+	one.box(Vector3(-0.065, 0.5, -0.065), Vector3(0.065, 0.56, 0.065), HouseModels.ROPE)
+	one.box(Vector3(-0.11, 0.56, -0.09), Vector3(0.11, 0.66, 0.09), WorkshopModels._tint(c, 1.06), true)
+	b.append(one, Transform3D(Basis.from_scale(Vector3.ONE * k), at))
+
+
+## Grain that fills a bin of this size to the brim, heaped up a little.
+static func _grain(b: MeshBuilder, half: Vector3) -> void:
+	var x := half.x - 0.055
+	var z := half.z - 0.055
+	var rng := HouseModels._dice(3, 77)
+	b.box(Vector3(-x, 0.0, -z), Vector3(x, half.y - 0.08, z), Color("#d9aa42", 0.0))
+	b.box(Vector3(-x * 0.72, half.y - 0.08, -z * 0.72), Vector3(x * 0.72, half.y - 0.02, z * 0.72), Color("#e2b54c", 0.0))
+	b.box(Vector3(-x * 0.36, half.y - 0.02, -z * 0.36), Vector3(x * 0.36, half.y + 0.035, z * 0.36), Color("#e9c05a", 0.0))
+	for i: int in 12:
+		var at := Vector3(rng.randf_range(-x, x - 0.08), half.y - 0.08, rng.randf_range(-z, z - 0.08))
+		b.box(at, at + Vector3(0.08, 0.018, 0.08), Color(["#edc968", "#cf9d38"][i % 2], 0.0))
 
 
 ## A boot standing with its toe to +z; unfinished: only a piece of leather over the wooden foot.

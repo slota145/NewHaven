@@ -406,12 +406,21 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   - Widok: `GardenNode` (grządki, ścieżki, płotek z wikliny, beczka, kompost, wiata, słoneczniki, wrona na strachu), `GardenModels`, `garden.gdshader`;
     pozy 138-145. Podlewanie jest tylko ozdobą (robi to ktoś bez zajęcia). Co siódme warzywo wyrywa się z upadkiem i mikromarchewką.
   - Testy: `test_garden.gd`; zrzuty: `garden_look`, `garden_kinds`, `garden_work`, `garden_ui`.
-- **Następny krok: spichlerz** (`granary_v01.jpg`, plan L z ośmiokątną wieżą, potwierdzony przez autora 2026-12-23): jedzenie się nie psuje,
-  w środku widać, ile jest zapasów, praca spichlerznika, dźwig na worki i obowiązkowo **koty** (siedzący i śpiący).
+- ✅ **Spichlerz** (`granary`, zrobione 2026-12-23; `granary_v01.jpg`): pierwszy budynek, który nie jest prostokątem.
+  - Obrys: `BuildingDef.gaps` (części planu, których budynek nie zajmuje) i `door` (kratka przed drzwiami). Prawdziwe kratki liczy
+    `BuildingSystem.cells_at()`, zapisują się w `Building.shape` (puste = zwykły prostokąt, więc stare zapisy działają bez zmian). Wolny zaułek 5×4 jest gracza.
+  - Skład tylko na jedzenie, zboże i mąkę (`food_only`, `LogisticsSystem.is_food`). Reszta idzie do magazynu, a dopóki go nie ma, do obozu.
+    Zapas osady jest dalej jeden, wspólny; kilka spichlerzy pokazuje go po równo. Jedzenie się nie psuje.
+  - Spichlerznicy noszą tylko jedzenie (worki na ramieniu), a co drugi raz zostają chwilę przy pracy: worek na linie, szuflowanie, wsypywanie do
+    skrzyni, kot. Bez zboża liczą pustki albo głaszczą kota. Sama praca przy zbożu jest ozdobą. Pozy 146-155.
+  - Zapas widać w skrzyniach na podwórku, a po otwarciu także w skrzyniach, wieży, na półkach i pod belkami (`GranaryWork.inside`).
+  - Dwa **koty** (`CatMeshes`, `GranaryWork.cats`): chodzą, siedzą, śpią, zimą jeden siedzi w środku. Czasem przebiega mysz. Na wieży kurek w kształcie kota.
+  - Testy: `test_granary.gd`; zrzuty: `granary_look`, `granary_inside`, `granary_work`, `granary_carry`, `granary_ui`.
+  - Pomysły do uzgodnienia: mruczenie po stuknięciu kota, koty także w porcie, na targu i przy domach.
 - Len i konopie dopiero, gdy będzie z nich pożytek (tkacz, powroźnik).
 - **Mniej budynków na planie prostego prostokąta** (życzenie autora 2026-12-23): nowe budynki projektujemy na planie L, T, U, z przybudówką
-  albo wieżyczką; obecne domy i warsztaty dostaną takie kształty stopniowo. Propozycja: budynek zajmuje tylko kratki pod sobą (pole umie to już
-  dzięki `Building.cells`), a w zaułku można coś postawić. Przy zmianie obecnych budynków stare zapisy muszą dalej działać.
+  albo wieżyczką; obecne domy i warsztaty dostaną takie kształty stopniowo (następny krok, `building_shapes_v01.jpg`). Budynek zajmuje tylko
+  kratki pod sobą, a w zaułku można coś postawić (silnik gotowy od spichlerza). Przy zmianie obecnych budynków stare zapisy muszą dalej działać.
 - ✅ **Pola rysowane po terenie** (pomysł autora, zrobione 2026-12-22, opis w notatkach na końcu). Zostało na później:
   inne zboża, len i konopie (koncept `fields_v01.jpg`), powiększanie istniejącego pola, prace ziemne (D19).
 - ✅ **Zboże według pór roku i święto plonów** (plan autora z 2026-12-22, zrobione 2026-12-23; opis też w `src/sim/farm/`):

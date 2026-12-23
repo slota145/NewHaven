@@ -589,8 +589,8 @@ static func _roof(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool, share
 
 ## Both slopes of a stepped roof whose ridge runs along z. half: half its width; pitch: rise per metre.
 static func _slopes(m: MeshBuilder, s: Look, half: float, low: float, length: float, z: float, pitch: float, detail: bool,
-		share: float, rng: RandomNumberGenerator) -> void:
-	var step := 0.2 if detail else 0.5
+		share: float, rng: RandomNumberGenerator, row := 0.2) -> void:
+	var step := row if detail else 0.5
 	var run := step / pitch
 	var layers := ceili(half / run)
 	for i: int in layers:
