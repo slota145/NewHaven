@@ -43,6 +43,13 @@ func _initialize() -> void:
 		{"workers": 4, "inputs": {&"wood": 4, &"planks": 6}, "time": 240, "jobs": ["szkutnik", "szkutniczka"]}, [],
 		{"slip": true, "spots": [Vector3(-2.6, 0, 90), Vector3(2.6, -2, 270), Vector3(-2.6, -3, 90), Vector3(2.6, 2, 270)],
 		"poses": ["ship", "ship", "ship", "ship"]})
+	_building(&"net_house", "Sieciarnia", &"food", Vector2i(8, 10), {&"wood": 14, &"planks": 12}, 300,
+		"Dom rybaków morskich. Załoga wypływa kutrem na głęboką wodę, zarzuca sieć, a potem nosi ryby w koszach na brzeg. Potrzebny jest kuter ze stoczni i pomost przy głębokiej wodzie, do którego da się dojść. Postaw ją blisko pomostu.",
+		Color(0.62, 0.3, 0.22), Color(0.36, 0.41, 0.47), 2.8, true,
+		{"workers": 4, "outputs": {&"fish": 1}, "time": 25, "harvest": &"sea_fish", "buffer": 60,
+		"jobs": ["rybak morski", "rybaczka morska"]}, [],
+		{"yard": 4.6, "spots": [Vector3(-2.3, 2.1, 180), Vector3(-0.9, 2.1, 180), Vector3(1.55, 3.3, 0), Vector3(2.75, 3.3, 0)],
+		"poses": ["bench", "bench", "bench", "bench"]})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej rolników i zboża. Pełna obsada zbiera plony mniej więcej raz dziennie.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],

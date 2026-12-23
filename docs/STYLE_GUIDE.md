@@ -26,6 +26,8 @@
 | `../buildings/storage_v01.jpg` | **magazyn i wozownia**, przekroje, skrzynie, beczki, worki, wozy, siano |
 | `../buildings/quarry_v01.jpg` | **kamieniołom wcięty w wystającą skałę** (`QuarryModels`): półki, dźwig, drabiny, wiata, bloki, taczka; piaskowcowy na później |
 | `../buildings/fields_v01.jpg` | **pola rysowane po terenie** i sześć upraw w czterech etapach (pszenica, jęczmień, len, konopie, kapusta, rzepa) |
+| `../buildings/menagerie_v01.jpg` | pomysł na później: **menażeria** ze zwykłymi zwierzętami (lwy, słoń, niedźwiedzie, zebry, ptaszarnia) |
+| `../buildings/menagerie_fantasy_v01.jpg` | pomysł na później: **menażeria ze zwierzętami fantasy** (gryfy, hipogryfy, smok, wąż morski) |
 | `../people/settlers_v01.jpg`, `ages_v01.jpg` | **osadnicy**: sylwetka z podziałem na części, twarze, fryzury, brody, dzieci i starsi, ubrania na pory roku (w grze: `PersonMeshes`) |
 | `../people/clothes_land_v01.jpg`, `clothes_town_v01.jpg` | **stroje zawodów** i ich narzędzia; budowniczy na później |
 | `../people/work_poses_v01.jpg` | klatki ruchu: chód, noszenie, siekiera, kosa, ciasto, dłuto, wiosła — wzór dla animacji pracy |
@@ -34,7 +36,7 @@
 | `../ships/cutter_sheet_v01.jpg` | **kuter rybacki — główny arkusz** (w grze: `CutterMesh`, `CutterRig`) |
 | `../ships/cutter_stages_v01.jpg` | **siedem etapów budowy kutra** na pochylni |
 | `../ships/launch_v01.jpg` | wodowanie: plusk, chorągiewki, mewy i mały tłumek |
-| `../ships/cutter_fishing_v01.jpg` | na następny krok: rybacy morscy z siecią na kutrze |
+| `../ships/cutter_fishing_v01.jpg` | **rybacy morscy** z siecią na kutrze (w grze: `NetsView`, `SeaWork`) |
 | `../port/shipyard_beach_v01.jpg`, `shipyard_quay_v01.jpg` | **mała stocznia** na plaży i na kamiennym nabrzeżu (`ShipyardModels`) |
 | `../people/shipwright_poses_v01.jpg` | praca szkutników: młotek, uszczelnianie, smoła, cieślica, kołowrót, noszenie desek (`ShipWork`) |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |

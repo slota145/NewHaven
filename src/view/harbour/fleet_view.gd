@@ -14,6 +14,9 @@ var _nodes: Dictionary[int, Ship3D] = {}
 var _drops := MultiMesh.new()
 var _drops_node := MultiMeshInstance3D.new()
 var _splash := 0.0
+var _nets := NetsView.new()
+## The catch in a hold, by how full it is (0..8).
+var _heaps: Dictionary[int, ArrayMesh] = {}
 
 
 class Ship3D:
@@ -28,6 +31,8 @@ class Ship3D:
 	var crew := MultiMesh.new()
 	var crew_node := MultiMeshInstance3D.new()
 	var wood := ShaderMaterial.new()
+	var fish := MeshInstance3D.new()
+	var level := -1
 
 
 func setup(sim: Simulation, clock: SimClock) -> void:
@@ -51,6 +56,11 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 	_drops_node.custom_aabb = AABB(Vector3(-100, -5, -100), Vector3(sim.region.size + 200, 60, sim.region.size + 300))
 	_drops_node.visible = false
 	add_child(_drops_node)
+	var plain := ShaderMaterial.new()
+	plain.shader = ShipView.SHADER
+	plain.set_shader_parameter("water_y", _water())
+	add_child(_nets)
+	_nets.setup(plain, sim.region.size, _water())
 
 
 func _make(boat: Boat) -> Ship3D:
@@ -104,6 +114,8 @@ func _make(boat: Boat) -> Ship3D:
 	s.crew_node.material_override = look
 	s.crew_node.custom_aabb = AABB(Vector3(-7, -3, -7), Vector3(14, 14, 14))
 	s.hull.add_child(s.crew_node)
+	s.fish.material_override = s.wood
+	s.hull.add_child(s.fish)
 	return s
 
 
@@ -132,10 +144,12 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	var night := PortLifeView.night_of(_sim)
 	_splash = 0.0
+	_nets.begin()
 	for id: int in boats:
 		if not _nodes.has(id):
 			_nodes[id] = _make(boats[id])
 		_show(boats[id], _nodes[id], time, now, night)
+	_nets.end()
 	if _splash <= 0.0 and _drops_node.visible:
 		_drops_node.visible = false
 
@@ -171,10 +185,17 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	var flat := level.translated(Vector3(0, 0.09, 0))
 	s.foam.visible = afloat > 0.5
 	s.foam.transform = flat.scaled_local(Vector3(1.0 + 0.05 * sin(now * 1.7 + boat.id), 1.0, 1.0))
-	s.wake.visible = speed > 0.3 and afloat > 0.5 and boat.phase == Boat.Phase.SAIL
+	s.wake.visible = speed > 0.3 and afloat > 0.5 and boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT]
 	s.wake.transform = flat.scaled_local(Vector3(0.55, 1.0, 0.5 * clampf(fast, 0.2, 1.0)))
 	s.wake.transparency = 1.0 - fast
-	s.rig.pose(sails, 0.38 * sails + 0.03 * sin(now * 0.8 + boat.id))
+	# the boom is swung away from the net that hangs over the hold
+	var part := SeaWork.stage(boat, time)
+	var aside := smoothstep(0.3, 0.6, part.y) if part.x == 1.0 else 1.0 - smoothstep(0.9, 1.0, part.y) if part.x == 2.0 else 0.0
+	var boom := lerpf(0.38 * sails + 0.03 * sin(now * 0.8 + boat.id), -0.75 * boat.side, aside)
+	s.rig.pose(sails, boom)
+	if boat.home:
+		_nets.show_net(boat, s.hull.transform, time, now)
+	_fill(boat, s, part)
 	s.wood.set_shader_parameter("night", night)
 	s.light.visible = night > 0.05
 	s.light.light_energy = 1.2 * night
@@ -183,9 +204,50 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	if tied and s.tied_to != boat.place:
 		s.tied_to = boat.place
 		_tie(boat, s, level)
-	s.crew_node.visible = boat.phase != Boat.Phase.MOORED
+	s.crew_node.visible = boat.phase != Boat.Phase.MOORED and boat.crew.is_empty()
 	if s.crew_node.visible:
 		_crew(boat, s, sails, now)
+
+
+## Where somebody of its crew is and what they do: [place in the world, direction (radians), what].
+func crew_place(boat: Boat, c: Citizen, time: float) -> Array:
+	var job := SeaWork.job(maxi(boat.crew.find(c.id), 0), boat.crew.size(), boat, time)
+	return _on_board(boat, job.at, job.look) + [job.does]
+
+
+## Beside the hold, where baskets are filled; rank: whose turn. [place, direction, middle of the hold, the basket].
+func hold_place(boat: Boat, rank: int) -> Array:
+	var s := -1.0 if rank % 2 else 1.0
+	if rank % 4 < 2:
+		# at the sides, the basket next to them
+		var side := _on_board(boat, Vector3(s * 1.05, SeaWork.DECK, -1.0), -90.0 * s)
+		return side + [_deck(boat) * Vector3(s * 0.3, 0.95, -1.0), _deck(boat) * Vector3(s * 1.05, SeaWork.DECK + 0.16, -0.35)]
+	# before it, one beside the other
+	return _on_board(boat, Vector3(s * 0.36, SeaWork.DECK, 0.24), 180.0) \
+		+ [_deck(boat) * Vector3(s * 0.3, 0.95, -0.5), _deck(boat) * Vector3(s * 0.95, SeaWork.DECK + 0.16, 0.3)]
+
+
+func _deck(boat: Boat) -> Transform3D:
+	return _nodes[boat.id].hull.transform if _nodes.has(boat.id) else Transform3D.IDENTITY
+
+
+func _on_board(boat: Boat, at: Vector3, look: float) -> Array:
+	var deck := _deck(boat)
+	var ahead := deck.basis * Vector3(sin(deg_to_rad(look)), 0, cos(deg_to_rad(look)))
+	return [deck * at, atan2(ahead.x, ahead.z)]
+
+
+func _fill(boat: Boat, s: Ship3D, part: Vector2) -> void:
+	var count := float(boat.hold)
+	if part.x == 2.0:
+		count += SeaFishing.EACH * boat.crew.size() * smoothstep(0.4, 0.85, part.y)
+	var level := ceili(clampf(count / SeaFishing.HOLD, 0.0, 1.0) * 8.0)
+	if level == s.level:
+		return
+	s.level = level
+	if level and not _heaps.has(level):
+		_heaps[level] = NetsView.heap(level / 8.0)
+	s.fish.mesh = _heaps[level] if level else null
 
 
 ## One at the tiller, one on the foredeck: at the launch they wave, then they work the ropes.

@@ -10,13 +10,14 @@ var _main := MeshInstance3D.new()
 var _staysail := MeshInstance3D.new()
 var _jib := MeshInstance3D.new()
 var _pennant := MeshInstance3D.new()
+var _roll := MeshInstance3D.new()
 
 
 ## wood: the material of the hull; the sails get their own.
 func setup(wood: Material, water_y: float) -> void:
 	if _meshes.is_empty():
 		_meshes = [CutterMesh.boom(), CutterMesh.gaff(), CutterMesh.mainsail(), CutterMesh.headsail(CutterMesh.STAYSAIL),
-			CutterMesh.headsail(CutterMesh.JIB), CutterMesh.pennant()]
+			CutterMesh.headsail(CutterMesh.JIB), CutterMesh.pennant(), CutterMesh.rolled_main()]
 	var cloth := ShaderMaterial.new()
 	var flag := ShaderMaterial.new()
 	for m: ShaderMaterial in [cloth, flag]:
@@ -28,6 +29,9 @@ func setup(wood: Material, water_y: float) -> void:
 	for i: int in parts.size():
 		parts[i].mesh = _meshes[i]
 		parts[i].material_override = wood if i < 2 else cloth if i < 5 else flag
+	_roll.mesh = _meshes[6]
+	_roll.material_override = wood
+	_boom.add_child(_roll)
 	_boom.position = Vector3(0, CutterMesh.BOOM_Y, CutterMesh.MAST_Z - 0.2)
 	_staysail.position = CutterMesh.STAYSAIL[0]
 	_jib.position = CutterMesh.JIB[0]
@@ -42,6 +46,11 @@ func setup(wood: Material, water_y: float) -> void:
 func pose(k: float, out: float) -> void:
 	_boom.rotation.y = out
 	_main.basis = _between(CutterMesh.furled_main(), smoothstep(0.0, 0.75, k))
+	# the cloth ends up in the roll
+	var rolled := 1.0 - smoothstep(0.02, 0.4, k)
+	_main.visible = k > 0.02
+	_roll.visible = rolled > 0.01
+	_roll.scale = Vector3(maxf(rolled, 0.01), maxf(rolled, 0.01), 1.0)
 	var from := _main.transform * CutterMesh.THROAT
 	var to := _main.transform * CutterMesh.PEAK
 	# at the end the gaff lies on the folded sail

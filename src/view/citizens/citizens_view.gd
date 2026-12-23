@@ -42,6 +42,8 @@ var buildings: BuildingsView
 var roads: RoadsView
 ## Where people still on board of a ship are (optional).
 var ships: ShipView
+## The cutters, for those on board (may be missing in tests).
+var fleet: FleetView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
 var frozen := Vector2(0.2, 0.3)
 ## Trees being cut: where the woodcutters stand (optional).
@@ -77,6 +79,7 @@ var _hull := Transform3D.IDENTITY
 var _yaw: Dictionary[int, float] = {}
 ## Each worker's number in the team (which station they take).
 var _station: Dictionary[int, int] = {}
+var _net_houses: Array[int] = []
 var _stations_old := true
 ## The people of each bakery, in the order of their numbers.
 var _bakers: Dictionary[int, Array] = {}
@@ -158,6 +161,17 @@ func _process(delta: float) -> void:
 			else:
 				_bow.erase(id)
 			var unload_pose := -1.0
+			var boat := _sim.fleet.fishing.ship_of(c) if fleet else null
+			if boat:
+				# on board of a cutter
+				var how := fleet.crew_place(boat, c, time)
+				var spot: Vector3 = how[0]
+				place = Vector4(spot.x, spot.y, spot.z, how[1])
+				unload_pose = SeaWork.pose(how[2], Time.get_ticks_msec() / 1000.0, id)
+			elif fleet and c.act == Citizen.Act.LOAD and c.walk == null:
+				var how := _fill_basket(c, time)
+				place = how[0]
+				unload_pose = how[1]
 			if c.act == Citizen.Act.UNLOAD and c.walk == null:
 				var how := _unload(c, time)
 				place = how[0]
@@ -492,6 +506,26 @@ func _show_fish(who: int, count: int, at: Transform3D) -> void:
 		_show_load(_fish_kind(who, i / 2), at * Transform3D(Basis(Vector3.UP, 0.4 * sin(i * 2.3) + (PI if i % 2 else 0.0)), spot))
 
 
+## Takes fish out of the hold of a cutter into a basket. Returns [place and direction, pose].
+func _fill_basket(c: Citizen, time: float) -> Array:
+	var boat := _sim.fleet.fishing.boat_of(c.building_id)
+	if boat == null:
+		return [position_of(c, time), 0.0]
+	var how := fleet.hold_place(boat, _station.get(c.id, 0))
+	var spot: Vector3 = how[0]
+	var yaw: float = how[1]
+	var basket: Vector3 = how[3]
+	var gone := (time - (c.until_tick - SeaFishing.FILL_TICKS * c.fish)) / SeaFishing.FILL_TICKS
+	var done := clampi(floori(gone), 0, c.fish)
+	var part := clampf(gone - done, 0.0, 1.0) if gone > 0.0 and done < c.fish else 0.0
+	_show_load(&"basket", Transform3D(Basis(Vector3.UP, yaw), basket))
+	_show_fish(c.id, done, Transform3D(Basis(Vector3.UP, yaw), basket + Vector3(0, 0.02, 0)))
+	if part > 0.1:
+		var fly := (how[2] as Vector3).lerp(basket + Vector3(0, 0.1, 0), part) + Vector3(0, sin(part * PI) * 0.5, 0)
+		_show_load(_fish_kind(c.id, done), Transform3D(Basis(Vector3.UP, yaw + part * 3.0), fly))
+	return [Vector4(spot.x, spot.y, spot.z, yaw), 21.0 + fmod(maxf(gone, 0.0) * 0.5, 1.0)]
+
+
 ## What somebody has caught by now, at this place too.
 func _caught(c: Citizen, time: float) -> int:
 	var work: Building = _sim.buildings.buildings.get(c.building_id)
@@ -628,8 +662,17 @@ func _bakes(c: Citizen, b: Building) -> int:
 	return -1
 
 
-## Dough, loaves, the shovel and the glow of the oven in bakeries one can look into.
+## Dough, loaves, the shovel and the glow of the oven in bakeries one can look into; the catch before net houses.
 func _bakeries(time: float) -> void:
+	for id: int in _net_houses:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b and b.done and b.output.get(&"fish", 0) > 0:
+			var middle := ProductionSystem.centre(b)
+			var yard := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
+			var i := 0
+			for at: Transform3D in WorkshopModels.fish_in_crates(b.output[&"fish"]):
+				_show_load(_fish_kind(id, i), yard * at)
+				i += 1
 	for id: int in _bakers:
 		if buildings == null or not buildings.is_open(id):
 			continue
@@ -904,6 +947,10 @@ func _number_workers() -> void:
 	_stations_old = false
 	_station.clear()
 	_bakers.clear()
+	_net_houses.clear()
+	for house: Building in _sim.buildings.buildings.values():
+		if house.def_id == &"net_house":
+			_net_houses.append(house.id)
 	var count: Dictionary[int, int] = {}
 	# in the order of RoutineSystem.rank_of
 	var ids := _sim.population.citizens.keys()
@@ -1149,6 +1196,8 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 			return &"axe_back"
 		&"storehouse":
 			return &"frame"
+		&"net_house":
+			return &"net" if pose >= 1.0 and pose < 3.0 and c.act == Citizen.Act.CREW and c.id % 2 == 0 else &""
 		&"fisher_hut":
 			return &"net" if pose >= 1.0 and pose < 3.0 and c.id % 2 == 0 else &""
 		PersonMeshes.ELDER:

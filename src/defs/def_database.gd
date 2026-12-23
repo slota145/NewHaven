@@ -52,9 +52,9 @@ func load_all() -> void:
 		for good: StringName in b.recipe_inputs.keys() + b.recipe_outputs.keys():
 			if not goods.has(good):
 				errors.append("building %s uses an unknown good %s in its recipe" % [b.id, good])
-		if b.harvest != &"" and b.harvest not in [&"tree", &"fish"]:
+		if b.harvest != &"" and b.harvest not in [&"tree", &"fish", &"sea_fish"]:
 			errors.append("building %s harvests an unknown thing %s" % [b.id, b.harvest])
-		if b.harvest != &"" and b.work_radius < 1:
+		if b.harvest != &"" and b.harvest != &"sea_fish" and b.work_radius < 1:
 			errors.append("building %s harvests without a work radius" % b.id)
 		if b.footprint.x < 1 or b.footprint.y < 1:
 			errors.append("building %s has an empty footprint" % b.id)

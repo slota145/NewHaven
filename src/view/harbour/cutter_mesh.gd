@@ -21,7 +21,7 @@ const JIB: Array[Vector3] = [Vector3(0, 2.45, 7.6), Vector3(0, 6.7, -6.2), Vecto
 ## Where people stand on deck: the helm, and a hand at the winch.
 const HELM := Vector3(0.45, DECK, -4.55)
 const FOREDECK := Vector3(-0.7, DECK, 2.6)
-const GAFF_REST := Vector3(0, 0.16, 0)
+const GAFF_REST := Vector3(0, 0.26, 0)
 const HOLD := Rect2(-0.65, -1.5, 1.3, 1.3)
 
 const HULL: Array[Color] = [Color("#8a5a36", 0.0), Color("#7e5030", 0.0), Color("#94633d", 0.0)]
@@ -342,6 +342,22 @@ static func gaff() -> ArrayMesh:
 
 static func mainsail() -> ArrayMesh:
 	return ShipMesh._sheet([THROAT, PEAK, Vector3(0, 0.34, -5.5), Vector3.ZERO], 0.4)
+
+
+## The big sail taken in: a thick roll along the boom, tied with ropes (in the boom's space).
+static func rolled_main() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	for i: int in 10:
+		var z := -0.35 - i * 0.5
+		var y := lerpf(0.05, 0.36, i / 10.0)
+		var r := lerpf(0.23, 0.13, i / 10.0)
+		var c := Color(ShipMesh.CLOTH[i % 3], 0.0)
+		m.box(Vector3(-r, y, z - 0.5), Vector3(r, y + r * 1.5, z), c)
+		m.box(Vector3(-r * 0.7, y + r * 1.5, z - 0.46 - 0.03 * (i % 2)), Vector3(r * 0.75, y + r * 1.9, z - 0.02), c.darkened(0.06))
+		m.box(Vector3(r * (1.0 if i % 2 else -1.25), y + 0.03, z - 0.4), Vector3(r * (1.25 if i % 2 else -1.0), y + r, z - 0.1), c.darkened(0.04))
+		if i % 2:
+			m.box(Vector3(-r - 0.03, y - 0.14, z - 0.05), Vector3(r + 0.03, y + r * 1.9 + 0.02, z + 0.03), ShipMesh.ROPE)
+	return m.build()
 
 
 ## The big sail folded onto its boom.

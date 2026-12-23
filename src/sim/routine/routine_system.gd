@@ -8,6 +8,7 @@ extends RefCounted
 ## Families without a house live in the camp: each has a tent spot around the campfire.
 ## Drivers fetch their cart from the shed, go from job to job with it and bring it back.
 ## Fishers go to the water with a rod or a boat, stay there for a while and bring what they caught to the hut.
+## Sea fishers go on board of their cutter (SeaFishing) and carry its catch to the net house.
 ## Porters and people without a job carry goods; what and where to is LogisticsSystem's choice.
 
 const LEISURE_START := 7 * 60
@@ -65,7 +66,7 @@ func step() -> void:
 
 ## The person's job or home changed: decide again now (someone on the way finishes the walk first).
 func replan(c: Citizen) -> void:
-	if c.walk == null and c.act != Citizen.Act.ABOARD:
+	if c.walk == null and c.act != Citizen.Act.ABOARD and _sim.fleet.fishing.ship_of(c) == null:
 		c.until_tick = 0
 
 
@@ -144,6 +145,9 @@ func home_cell(c: Citizen) -> int:
 # --- decisions ------------------------------------------------------------------------------------------
 
 func _decide(c: Citizen) -> void:
+	if _sim.fleet.fishing.ship_of(c):
+		c.until_tick = SeaFishing.FAR  # until they go ashore
+		return
 	if c.cell < 0:
 		c.cell = home_cell(c)
 	if c.bundle:
@@ -164,7 +168,7 @@ func _decide(c: Citizen) -> void:
 	if _sim.logistics.carts.has(c.id) and (work == null or not (_sim.building_defs[work.def_id] as BuildingDef).carts):
 		_sim.logistics.carts.erase(c.id)  # no driver any more
 	if c.fish_since >= 0 or c.fish or c.fish_effort:
-		if work == null or (_sim.building_defs[work.def_id] as BuildingDef).harvest != &"fish":
+		if work == null or (_sim.building_defs[work.def_id] as BuildingDef).harvest not in [&"fish", SeaFishing.HARVEST]:
 			c.fish_since = -1
 			c.fish = 0
 			c.fish_effort = 0
@@ -206,11 +210,13 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		_sim.logistics.carts.erase(c.id)
 	# how long before work this person must leave home
 	var fishes := def.harvest == &"fish"
+	var at_sea := SeaFishing.fishes(def)
 	if fishes and c.act == Citizen.Act.BOAT and _sim.paths.is_water(c.cell):
 		_fish_on(c, work, b.work_end_minute - minute)
 		return
-	if fishes:
-		_pull_in(c, def)
+	if fishes or at_sea:
+		if fishes:
+			_pull_in(c, def)
 		if c.fish and c.cell == door:
 			_land(c, work)
 		elif c.fish:
@@ -230,6 +236,8 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	if def.store or def.carts:
 		if (def.carts and c.cell != door) or not _new_haul(c, 0, def.carts):
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
+		return
+	if at_sea and minute >= b.work_start_minute and _sailor(c, work):
 		return
 	if _sim.logistics.needs_help(work) and _new_haul(c, work.id):
 		return
@@ -282,6 +290,26 @@ func rank_of(c: Citizen) -> int:
 		if id < c.id and _sim.population.citizens[id].workplace_id == c.workplace_id:
 			n += 1
 	return n
+
+
+## What the crew of a cutter does next: carries the catch ashore, or goes on board. False when there is nothing to do
+## at the pier; then they mend their nets.
+func _sailor(c: Citizen, work: Building) -> bool:
+	var sea := _sim.fleet.fishing
+	var boat := sea.boat_of(work.id)
+	if boat == null or boat.phase != Boat.Phase.MOORED or (boat.hold == 0 and not sea.wants_out(boat, work)):
+		return false
+	var cells := sea.gangway(boat, work)
+	if cells.is_empty():
+		return false
+	var cell := cells[rank_of(c) % cells.size()]
+	if c.cell != cell:
+		_go(c, Citizen.Act.CREW, cell, 1, work.id)
+	elif boat.hold:
+		sea.fill_basket(boat, c)
+	else:
+		sea.board(boat, c)
+	return true
 
 
 ## The boat somebody of that number uses (-1 = fishes with a rod from the bank).

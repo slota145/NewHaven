@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -20,9 +20,12 @@ const STATUS_TEXT := {
 	Status.CLOSED: "Zamknięty (0 miejsc pracy)",
 	Status.NO_ORDER: "Czeka na zamówienie",
 	Status.LAUNCH: "Gotowy do wodowania!",
+	Status.NO_CUTTER: "Brak wolnego kutra — zamów go w stoczni",
+	Status.NO_PIER: "Kuter nie ma miejsca przy pomoście, do którego da się dojść",
+	Status.SMALL_CREW: "Za mała załoga — trzeba co najmniej 2 osób",
 }
 ## Statuses that need the player's attention (the view marks the building).
-const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS]
+const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS, Status.NO_CUTTER, Status.NO_PIER, Status.SMALL_CREW]
 ## Ticks between searches for a tree when there was none.
 const SEARCH_EVERY := 30
 const MIN_BUFFER := 24
@@ -166,6 +169,12 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.CLOSED
 	if b.workers <= 0:
 		return Status.NO_WORKERS
+	if SeaFishing.fishes(def):
+		b.cycle_active = false
+		if fish_full(b, def):
+			return Status.OUTPUT_FULL
+		var state := _sim.fleet.fishing.status(b)
+		return Status.OFF_HOURS if state == Status.WORKING and not working_hours else state
 	if def.harvest == &"fish":
 		b.cycle_active = false
 		return Status.OUTPUT_FULL if fish_full(b, def) else Status.WORKING if working_hours else Status.OFF_HOURS

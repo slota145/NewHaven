@@ -8,7 +8,8 @@ enum Stage { CHILD, ADULT, ELDER }
 ## UNLOAD: taking the fish out of the boat at the landing.
 ## ABOARD: on a ship in the harbour, about to go ashore. WATCH: at the harbour, looking at the ship or the sea.
 ## BRING: a woodcutter with the logs of a tree on the way to the hut.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING }
+## CREW: on board of a cutter, or on the way to it. LOAD: filling a basket from its hold.
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD }
 
 var id: int
 var given_name: String

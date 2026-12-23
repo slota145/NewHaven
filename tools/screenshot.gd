@@ -80,6 +80,10 @@ func _run() -> void:
 		await _harvest(game, out)
 		quit()
 		return
+	if part.begins_with("trip"):
+		await _trip(game, out, part)
+		quit()
+		return
 	if part in ["shipyard", "shipyard_late", "launch", "shipyard_quay", "shipyard_ui"]:
 		await _shipyard(game, out, part)
 		quit()
@@ -1607,3 +1611,111 @@ func _shipyard(game: Node, out: String, part: String) -> void:
 		game.rig.target = Vector3(at.x, 0, at.y)
 		await _frames(40)
 		_save(out, "launch_" + str(goal[0]))
+
+
+## Sea fishers. trip_shore: the net house, going on board, carrying the catch; trip_net: laying the net and winding it
+## in; trip_hold: emptying it, the way home.
+func _trip(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 8)
+	sim.stockpile.add_all({&"bread": 900, &"wood": 900, &"planks": 900} as Dictionary[StringName, int])
+	var yard_def: BuildingDef = sim.building_defs[&"shipyard"]
+	var spot := ShoreFace.nearest(sim, yard_def, Vector2i(roundi(map.size * 0.5), map.size - 40), 70)
+	var yard: Building = sim.buildings.buildings[sim.buildings.place(&"shipyard", Vector2i(spot.x, spot.y), spot.z)]
+	_done_at_once(sim, yard)
+	yard.wanted_workers = 0
+	var shore := Vector2i.ZERO
+	for dx: int in [-24, -30, 28, 34, 40]:
+		var x := yard.origin.x + dx
+		var z := map.size - 1
+		while z > 0 and map.is_water(x, z):
+			z -= 1
+		var plan := sim.roads.plan(Vector2i(x, z), Vector2i(x + 2, mini(z + 22, map.size - 2)), RoadSystem.Kind.PIER_LOW)
+		if plan.problem == RoadSystem.Problem.NONE:
+			sim.roads.build(plan.from, plan.to, RoadSystem.Kind.PIER_LOW)
+			shore = Vector2i(x, z)
+			break
+	var b: Building = null
+	for i: int in 1600:
+		@warning_ignore("integer_division")
+		var o := shore + Vector2i(i % 40 - 20, -10 - i / 40)
+		if sim.buildings.check(&"net_house", o, 0) == BuildingSystem.Problem.NONE:
+			b = sim.buildings.buildings[sim.buildings.place(&"net_house", o, 0)]
+			break
+	_done_at_once(sim, b)
+	map.remove_trees_in(b.rect().grow(9))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	sim.fleet.order(yard.id, "Niezatapialny 2")
+	yard.order.stage = ShipOrder.STAGES
+	while sim.fleet.boats.is_empty() or sim.fleet.boats.values()[0].phase != Boat.Phase.MOORED:
+		sim.step()
+	var boat: Boat = sim.fleet.boats.values()[0]
+	_hour(sim, 6)
+	var house := map.index(b.rect().get_center().x, b.rect().get_center().y + 1)
+	if part == "trip_shore":
+		for near: int in 2:
+			_look(game, house, 28.0 if near == 0 else -30.0, 13.0 if near == 0 else 20.0)
+			await _frames(40)
+			_save(out, "trip_house_%d" % near)
+		game.build_tool.selected.emit(b.id)
+		while boat.crew.size() < 3 and boat.phase == Boat.Phase.MOORED:
+			sim.step()
+		await _boat_shot(game, out, "trip_board", 60.0, 16.0)
+	while boat.phase != Boat.Phase.OUT:
+		sim.step()
+	if part == "trip_net":
+		while sim.tick < boat.casts[0] - 50:
+			sim.step()
+		await _boat_shot(game, out, "trip_sail", 130.0, 12.0)
+		for goal: Array in [["cast", 0, 0.35, 60.0, 17.0], ["ring", 0, 0.9, 100.0, 22.0], ["haul", 1, 0.35, 100.0, 16.0], ["winch", 1, 0.65, 70.0, 14.0], ["lift", 1, 0.95, 60.0, 14.0]]:
+			while sim.tick < lerpf(boat.casts[goal[1]], boat.casts[goal[1] + 1], goal[2]):
+				sim.step()
+			await _boat_shot(game, out, "trip_" + str(goal[0]), goal[3] * boat.side, goal[4])
+	elif part == "trip_hold":
+		for goal: Array in [["over", 0.3, 140.0, 14.0], ["pour", 0.6, 60.0, 13.0], ["poured", 0.75, 130.0, 12.0]]:
+			while sim.tick < lerpf(boat.casts[2], boat.casts[3], goal[1]):
+				sim.step()
+			await _boat_shot(game, out, "trip_" + str(goal[0]), goal[2] * boat.side, goal[3])
+		while boat.phase != Boat.Phase.SAIL:
+			sim.step()
+		for i: int in 40:
+			sim.step()
+		await _boat_shot(game, out, "trip_home", 60.0, 13.0)
+	else:
+		while boat.phase != Boat.Phase.MOORED:
+			sim.step()
+		for goal: int in [1, 2]:
+			for i: int in 60:
+				sim.step()
+				var busy := 0
+				for w: Citizen in sim.workforce.workers_of(b.id):
+					busy += 1 if w.act == Citizen.Act.LOAD and w.until_tick - sim.tick < 12 else 0
+				if busy >= goal:
+					break
+			await _boat_shot(game, out, "trip_unload_%d" % goal, 70.0 if goal == 1 else -60.0, 13.0)
+		for i: int in 14:
+			sim.step()
+		await _boat_shot(game, out, "trip_carry", 150.0, 15.0)
+		_hour(sim, 19)
+		game.build_tool.selected.emit(0)
+		_look(game, house, 28.0, 13.0)
+		await _frames(30)
+		_save(out, "trip_stock")
+
+
+func _done_at_once(sim: Simulation, b: Building) -> void:
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+
+
+func _boat_shot(game: Node, out: String, file_name: String, turn: float, distance: float) -> void:
+	var sim: Simulation = game.runner.simulation
+	var at: Vector3 = sim.fleet.boats.values()[0].pose(sim.tick)
+	_arrive(game)
+	_look(game, 0, rad_to_deg(at.z) + turn, distance)
+	game.rig.target = Vector3(at.x, 1.0, at.y)
+	game.rig.snap()
+	await _frames(24)
+	_save(out, file_name)

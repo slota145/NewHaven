@@ -29,6 +29,9 @@ var boats: Dictionary[int, Boat] = {}
 ## Water kept free: in front of the slipways and where ships lie.
 var occupied: Dictionary[int, bool] = {}
 
+## Trips of the sea fishers.
+var fishing: SeaFishing
+
 var _sim: Simulation
 var _next_id := 1
 var _chart: SeaChart
@@ -39,6 +42,7 @@ var _stands: Dictionary[int, PackedInt32Array] = {}
 
 func _init(sim: Simulation) -> void:
 	_sim = sim
+	fishing = SeaFishing.new(sim, self)
 
 
 # --- orders -------------------------------------------------------------------------------------------------
@@ -213,14 +217,16 @@ func step() -> void:
 					boat.phase = Boat.Phase.REST
 			Boat.Phase.REST:
 				if tick >= boat.end_tick() + REST_TICKS and tick % 5 == 0:
-					_sail_to_place(boat)
+					sail_to_place(boat)
 			Boat.Phase.SAIL:
 				if tick >= boat.end_tick():
 					boat.phase = Boat.Phase.MOORED
+					fishing.go_ashore(boat)
 					_sim.events.fleet_changed.emit()
 			Boat.Phase.MOORED:
-				if tick % 60 == boat.id % 60 and _in_the_way(boat):
-					_sail_to_place(boat)
+				if boat.crew.is_empty() and tick % 60 == boat.id % 60 and _in_the_way(boat):
+					sail_to_place(boat)
+	fishing.step()
 
 
 ## People want to see it, so not at night and not without a word.
@@ -331,25 +337,26 @@ func _in_the_way(boat: Boat) -> bool:
 
 
 ## Plans the way to a free place. When there is none now it stays and looks again later.
-func _sail_to_place(boat: Boat) -> void:
+func sail_to_place(boat: Boat) -> void:
 	var visitor := _sim.harbour.ship
 	if visitor and visitor.phase != Ship.Phase.MOORED:
 		return
 	var here := boat.pose(_sim.tick)
 	var from := Vector2(here.x, here.y)
-	var start := from + Vector2(boat.out) * 4.0
+	var at_sea := boat.phase == Boat.Phase.OUT
+	var start := from if at_sea else from + Vector2(boat.out) * 4.0
 	boat.has_place = false
 	_note_occupied()
-	var avoid: Array[Vector2] = []
-	for other: Boat in boats.values():
-		if other != boat:
-			var at := other.pose(_sim.tick)
-			avoid.append(Vector2(at.x, at.y))
-			if other.has_place:
-				avoid.append(Vector2(other.place.x, other.place.y) / 100.0)
-	for spot: Array in _places(start, avoid):
+	var avoid := others(boat)
+	for spot: Array in _places(start, avoid, boat):
 		var at: Vector2 = spot[1]
 		var out: Vector2i = spot[2]
+		if at_sea:
+			# turns towards home in a bow over the water where its net was
+			var bow := _bow_home(boat, from, at + Vector2(out) * 4.0, avoid)
+			if bow.size() >= 2:
+				_plan(boat, from, bow, at, out, true)
+				break
 		var way := chart().way(start, at + Vector2(out) * 4.0, avoid)
 		if way.size() < 2:
 			continue
@@ -358,22 +365,50 @@ func _sail_to_place(boat: Boat) -> void:
 	refresh()
 
 
-## [how good (less is better), middle, direction to the water]: decks first, then anchorages.
-func _places(from: Vector2, avoid: Array[Vector2]) -> Array[Array]:
-	var out: Array[Array] = []
-	var keep := _sim.harbour.lane()
-	for cell: int in _sim.roads.decks:
-		var kind: int = _sim.roads.kinds[cell]
-		if not RoadSystem.is_harbour(kind) or _sim.roads.decks[cell] != _sim.roads.level_of(kind):
+## Where the others are and where they will lie.
+func others(boat: Boat) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for other: Boat in boats.values():
+		if other != boat:
+			var at := other.pose(_sim.tick)
+			out.append(Vector2(at.x, at.y))
+			if other.has_place:
+				out.append(Vector2(other.place.x, other.place.y) / 100.0)
+			if other.phase == Boat.Phase.OUT:
+				out.append(Vector2(other.track[-3], other.track[-2]) / 100.0)
+	return out
+
+
+## There is a free place at a deck its crew can walk to.
+func has_pier(boat: Boat) -> bool:
+	return not _piers(Vector2.ZERO, boat).is_empty()
+
+
+## The way home from the open sea: round the circle until the bow points there, then straight on.
+func _bow_home(boat: Boat, from: Vector2, to: Vector2, avoid: Array[Vector2]) -> PackedVector2Array:
+	var degrees := boat.track[-1] / 100.0
+	var heading := Berth.direction(degrees)
+	var path := PackedVector2Array([from])
+	for k: int in 32:
+		var a := TAU * k / 32.0
+		var p := SeaFishing.ring_point(from, heading, boat.side, a)
+		if k:
+			path.append(p)
+		var way := chart().way(p, to, avoid) if k % 2 == 0 else PackedVector2Array()
+		if way.size() < 2:
 			continue
-		var at := Vector2i(cell % _sim.region.size, floori(cell / float(_sim.region.size)))
-		for d: Vector2i in PathGrid.NEIGHBOURS:
-			if _alongside(at, d, kind, keep):
-				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + HALF_WIDTH)
-				out.append([middle.distance_to(from) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0, middle, d])
-	out.sort()
-	if out.size() > 8:
-		out.resize(8)  # the others are much like these
+		var ahead := way[1] - way[0]
+		if absf(wrapf(rad_to_deg(atan2(ahead.x, ahead.y)) - degrees - rad_to_deg(a) * boat.side, -180.0, 180.0)) < 14.0:
+			var rest := SeaChart.rounded(way)
+			path.append_array(rest.slice(1))
+			return path
+	return PackedVector2Array()
+
+
+## [how good (less is better), middle, direction to the water]: decks first, then anchorages.
+func _places(from: Vector2, avoid: Array[Vector2], boat: Boat) -> Array[Array]:
+	var out := _piers(from, boat)
+	var keep := _sim.harbour.lane()
 	var anchor: Array[Array] = []
 	for z: int in range(-ANCHOR_TO, ANCHOR_TO + 1, 4):
 		for x: int in range(-ANCHOR_TO, ANCHOR_TO + 1, 4):
@@ -398,6 +433,34 @@ func _places(from: Vector2, avoid: Array[Vector2]) -> Array[Array]:
 	return out
 
 
+## The same for decks alone: for a boat with a crew, those near its net house that can be reached on foot.
+func _piers(from: Vector2, boat: Boat) -> Array[Array]:
+	var out: Array[Array] = []
+	var keep := _sim.harbour.lane()
+	var home: Building = _sim.buildings.buildings.get(boat.home)
+	var near := ProductionSystem.centre(home) if home else from
+	for cell: int in _sim.roads.decks:
+		var kind: int = _sim.roads.kinds[cell]
+		if not RoadSystem.is_harbour(kind) or _sim.roads.decks[cell] != _sim.roads.level_of(kind):
+			continue
+		var at := Vector2i(cell % _sim.region.size, floori(cell / float(_sim.region.size)))
+		for d: Vector2i in PathGrid.NEIGHBOURS:
+			if _alongside(at, d, kind, keep):
+				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + HALF_WIDTH)
+				out.append([middle.distance_to(near) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0, middle, d])
+	out.sort()
+	if home:
+		# only those its crew can walk to, unless there are none
+		var good: Array[Array] = []
+		for i: int in range(0, mini(out.size(), 160), 4):
+			if good.size() < 8 and not fishing.beside(out[i][1], out[i][2], home).is_empty():
+				good.append(out[i])
+		return good
+	if out.size() > 8:
+		out.resize(8)  # the others are much like these
+	return out
+
+
 ## A straight wall with free deep water, long enough for the ship.
 func _alongside(at: Vector2i, out: Vector2i, kind: int, keep: Dictionary[int, bool]) -> bool:
 	if not SeaChart.free_water(_sim, at + out):
@@ -418,19 +481,51 @@ func _alongside(at: Vector2i, out: Vector2i, kind: int, keep: Dictionary[int, bo
 	return true
 
 
-func _plan(boat: Boat, from: Vector2, way: PackedVector2Array, place: Vector2, out: Vector2i) -> void:
+func _plan(boat: Boat, from: Vector2, way: PackedVector2Array, place: Vector2, out: Vector2i, under_way := false) -> void:
+	var time := float(_sim.tick)
+	var path := way
+	if under_way:
+		var angle := boat.track[-1] / 100.0
+		boat.track.clear()
+		boat.add_key(time, from, angle)
+		boat.set_tick = roundi(time) - 4
+	else:
+		path = SeaChart.rounded(way)
+		time = leave(boat, from, path)
+	time = follow(boat, time, path)
+	boat.phase = Boat.Phase.SAIL
+	var angle := boat.track[-1] / 100.0
+	boat.furl_tick = maxi(roundi(time) - 26, boat.set_tick + 12)
+	if out != Vector2i.ZERO:
+		# lies along the wall, whichever way round is nearer
+		var along := 90.0 if out.y else 0.0
+		if absf(wrapf(along - angle, -180.0, 180.0)) > 90.0:
+			along += 180.0
+		time = _turn(boat, time, path[path.size() - 1], angle, along)
+		angle = boat.track[-1] / 100.0
+		_pull(boat, time, path[path.size() - 1], place, angle)
+	boat.place = Vector3i(roundi(place.x * 100.0), roundi(place.y * 100.0), roundi(fposmod(angle, 360.0)))
+	boat.out = out
+	boat.has_place = true
+
+
+## A new track: away from where it lies, and the bow turned along the path. Returns the time when it is done.
+func leave(boat: Boat, from: Vector2, path: PackedVector2Array) -> float:
 	var angle := boat.track[-1] / 100.0
 	boat.track.clear()
-	boat.phase = Boat.Phase.SAIL
 	var time := float(_sim.tick)
 	boat.add_key(time, from, angle)
-	if from.distance_to(way[0]) > 0.5:
-		time = _pull(boat, time, from, way[0], angle)
-	var path := SeaChart.rounded(way)
+	if from.distance_to(path[0]) > 0.5:
+		time = _pull(boat, time, from, path[0], angle)
 	var first := path[1] - path[0]
 	time = _turn(boat, time, path[0], angle, rad_to_deg(atan2(first.x, first.y)))
-	angle = boat.track[-1] / 100.0
 	boat.set_tick = roundi(time) - 6
+	return time
+
+
+## Sails along the path, slowly at both ends. Returns the time when it is at its end.
+func follow(boat: Boat, time: float, path: PackedVector2Array) -> float:
+	var angle := boat.track[-1] / 100.0
 	var all := 0.0
 	for i: int in path.size() - 1:
 		all += path[i].distance_to(path[i + 1])
@@ -444,18 +539,7 @@ func _plan(boat: Boat, from: Vector2, way: PackedVector2Array, place: Vector2, o
 			time += length / parts / clampf(0.3 + minf(gone, all - gone) * 0.05, 0.3, SPEED)
 			angle += clampf(wrapf(way_angle - angle, -180.0, 180.0), -14.0, 14.0)
 			boat.add_key(time, path[i].lerp(path[i + 1], k / float(parts)), angle)
-	boat.furl_tick = maxi(roundi(time) - 26, boat.set_tick + 12)
-	if out != Vector2i.ZERO:
-		# lies along the wall, whichever way round is nearer
-		var along := 90.0 if out.y else 0.0
-		if absf(wrapf(along - angle, -180.0, 180.0)) > 90.0:
-			along += 180.0
-		time = _turn(boat, time, path[path.size() - 1], angle, along)
-		angle = boat.track[-1] / 100.0
-		_pull(boat, time, path[path.size() - 1], place, angle)
-	boat.place = Vector3i(roundi(place.x * 100.0), roundi(place.y * 100.0), roundi(fposmod(angle, 360.0)))
-	boat.out = out
-	boat.has_place = true
+	return time
 
 
 static func _turn(boat: Boat, time: float, at: Vector2, from: float, to: float) -> float:
@@ -484,7 +568,7 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for boat: Boat in boats.values():
 		list.append(boat.to_dict())
-	return {"next": _next_id, "boats": list}
+	return {"next": _next_id, "boats": list, "fishing": fishing.to_dict()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -492,6 +576,7 @@ func from_dict(d: Dictionary) -> void:
 	_stands.clear()
 	_chart = null
 	_next_id = int(d.get("next", 1))
+	fishing.from_dict(d.get("fishing", {}))
 	for e: Dictionary in d.get("boats", []):
 		var boat := Boat.from_dict(e)
 		boats[boat.id] = boat

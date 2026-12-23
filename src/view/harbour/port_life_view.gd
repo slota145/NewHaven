@@ -380,6 +380,8 @@ func _fly(delta: float, now: float, night: float) -> void:
 		_hulls.append(_cutter(pose, 14.5 if boat.phase == Boat.Phase.SLIDE else 11.5))
 		if feast and boat.yard == feast.id and boat.phase <= Boat.Phase.REST:
 			goal = Vector3(pose.x, 0.0, pose.y)
+		elif goal == _home and pose.y < _sim.region.size + 40 and (boat.hold > 0 or SeaWork.stage(boat, _sim.tick).x > 0.0):
+			goal = Vector3(pose.x, 0.0, pose.y)  # there is fish on board!
 	for b: Building in _sim.fleet.yards():
 		if b.order and b.order.stage > 0:
 			var at := ShoreFace.at(b, 0.0, ShoreFace.STOCKS)

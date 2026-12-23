@@ -331,6 +331,9 @@ func _refresh() -> void:
 	elif def.harvest == &"fish":
 		var g := sim.buildings.grounds_at(def, origin, rotation_q)
 		hint = "łódki: %d, miejsca z wędką: %d" % [g.boats, g.places.size()]
+	elif SeaFishing.fishes(def):
+		var free := sim.fleet.boats.values().filter(func(boat: Boat) -> bool: return boat.home == 0).size()
+		hint = "wolne kutry: %d" % free
 	if def.employs():
 		hint += "%smiejsca pracy: %d (wolne ręce: %d)" % [" · " if hint != "" else "", def.workers,
 			sim.workforce.unemployed()]

@@ -1,11 +1,11 @@
 class_name WorkshopModels
 extends RefCounted
 ## Voxel models of the workshops and stores, after the concepts in assets/concepts/buildings: woodcutter, sawmill,
-## mill, bakery, storehouse, cart shed and fisher's hut. Built from the same pieces as HouseModels (walls, windows, roofs), also with
+## mill, bakery, storehouse, cart shed, fisher's hut and net house. Built from the same pieces as HouseModels (walls, windows, roofs), also with
 ## a simple form for the distance and stages of construction. The ground of the plot is level with the floor here,
 ## because people work in front of the building. Things around them match the work stations in the definitions.
 
-const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut"]
+const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house"]
 const TIMBER := HouseModels.TIMBER
 const WOOD := HouseModels.WOOD
 const LIGHT := HouseModels.WOOD_LIGHT
@@ -121,6 +121,13 @@ static func look(def: BuildingDef, which: int) -> Look:
 			s.shutter = LINEN
 			s.plaster = Color("#51758a", 0.0) if which == 0 else Color("#8a4431", 0.0)
 			s.timber = LINEN if which == 0 else PALE
+		&"net_house":
+			s.boards = true
+			s.paint = Color("#a34a33", 0.0) if which == 0 else Color("#4f7a86", 0.0)
+			s.roof = blue if which == 0 else russet
+			s.shutter = LINEN
+			s.plaster = Color("#8a3f2c", 0.0) if which == 0 else Color("#456c77", 0.0)
+			s.timber = LINEN
 		&"sawmill":
 			s.roof = brown if which == 0 else red
 			s.boards = which == 1
@@ -411,7 +418,7 @@ static func _bricks(m: MeshBuilder, f: HouseModels.Face, y0: float, y1: float, r
 # --- closed buildings --------------------------------------------------------------------------------------
 
 static func _door_u(def: BuildingDef) -> float:
-	return {&"woodcutter": -0.95, &"fisher_hut": -0.85, &"bakery": -1.35}.get(def.id, 0.0)
+	return {&"woodcutter": -0.95, &"fisher_hut": -0.85, &"net_house": 0.0, &"bakery": -1.35}.get(def.id, 0.0)
 
 
 ## Windows of a wall as seen from outside: along it, height, width.
@@ -427,6 +434,11 @@ static func _panes(def: BuildingDef, wall: int) -> Array[Vector3]:
 				return [Vector3(1.05, 1.3, 0.8)]
 			if wall == 1:
 				return [Vector3(0.0, 1.3, 0.8)]
+		&"net_house":
+			if wall == 2:
+				return [Vector3(-2.0, 1.35, 0.8), Vector3(2.0, 1.35, 0.8)]
+			if wall < 2:
+				return [Vector3(0.0, 1.35, 0.8)]
 		&"bakery":
 			if wall == 2:
 				return [Vector3(1.4, 1.3, 1.2)]
@@ -467,6 +479,8 @@ static func _wall(m: MeshBuilder, def: BuildingDef, s: Look, wall: int, detail: 
 		_wood_store(m, f, s, detail)
 	if def.id == &"bakery" and wall == 2 and detail:
 		_pretzel_sign(m, f)
+	if def.id == &"net_house" and detail:
+		_net_house_wall(m, f, wall)
 	if def.id == &"fisher_hut" and detail:
 		_fishing_gear(m, f, wall)
 	if inside:
@@ -827,6 +841,8 @@ static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 			m.beam(Vector3(0.05, y + 0.05, 2.75), Vector3(0.35, y + 0.05, 2.95), 0.08, IRON)
 			m.beam(Vector3(0.65, y + 0.05, 2.75), Vector3(0.35, y + 0.05, 2.95), 0.08, IRON)
 			m.beam(Vector3(0.15, y + 0.05, 2.1), Vector3(0.55, y + 0.05, 2.1), 0.07, WOOD)
+		&"net_house":
+			_net_yard(m, y)
 		&"sawmill":
 			# a log on two trestles, where two people saw; logs waiting; sawdust
 			for x: float in [-2.75, -0.95]:
@@ -897,6 +913,85 @@ static func _fishing_gear(m: MeshBuilder, f: HouseModels.Face, wall: int) -> voi
 			HouseModels._plate(m, f, u - 0.01, u + 0.01, y, y + 0.35, 0.09, 0.11, HouseModels.ROPE)
 			HouseModels._plate(m, f, u - 0.11, u + 0.11, y - 0.24, y, 0.08, 0.28, c)
 			HouseModels._plate(m, f, u - 0.115, u + 0.115, y - 0.15, y - 0.09, 0.075, 0.285, LINEN if i % 2 == 0 else PortMeshes.RED)
+
+
+## Crates before the net house, and how many fish are to be seen in each.
+const NET_CRATES: Array[Vector3] = [Vector3(3.3, BuildingModels.FLOOR_Y, 1.3), Vector3(3.3, BuildingModels.FLOOR_Y, 2.05), Vector3(2.3, BuildingModels.FLOOR_Y, 1.3)]
+const IN_CRATE := 10
+
+
+## Where the fish lie that wait at the net house: one drawn for two in store.
+static func fish_in_crates(count: int) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i: int in mini(ceili(count * 0.5), IN_CRATE * NET_CRATES.size()):
+		@warning_ignore("integer_division")
+		var k := i / IN_CRATE
+		var n := i % IN_CRATE
+		@warning_ignore("integer_division")
+		var at := NET_CRATES[k] + Vector3((n % 2) * 0.36 - 0.18, 0.1 + 0.07 * (n / 5) + 0.02 * (n % 2), (n % 5) * 0.11 - 0.22)
+		out.append(Transform3D(Basis(Vector3.UP, ((n * 5) % 7 - 3) * 0.12 + (PI if n % 3 == 0 else 0.0)), at))
+	return out
+
+
+## In front of the net house: a long net drying on poles, a table where nets are mended, crates of fish, floats.
+static func _net_yard(m: MeshBuilder, y: float) -> void:
+	# the big net, over two poles and sagging between them
+	for x: float in [-3.4, -1.6, 0.2]:
+		m.box(Vector3(x - 0.07, y, 1.13), Vector3(x + 0.07, 2.5, 1.27), TIMBER)
+	m.beam(Vector3(-3.55, 2.4, 1.2), Vector3(0.35, 2.4, 1.2), 0.1, WOOD)
+	for i: int in 25:
+		var x := -3.3 + i * 0.14
+		var low := 0.75 + 0.22 * sin(i * 0.75)
+		m.box(Vector3(x, low, 1.27), Vector3(x + 0.022, 2.42, 1.29), PortMeshes.NET, true)
+	for i: int in 11:
+		var h := 2.3 - i * 0.14
+		m.box(Vector3(-3.3, h, 1.265), Vector3(0.08, h + 0.022, 1.285), PortMeshes.NET, true)
+	for i: int in 9:
+		m.box(Vector3(-3.3 + i * 0.4, 0.62 + 0.2 * sin(i * 2.1), 1.2), Vector3(-3.12 + i * 0.4, 0.78 + 0.2 * sin(i * 2.1), 1.36), NetsView.CORK, true)
+	# a second one spread on the ground, with its floats
+	for i: int in 10:
+		m.box(Vector3(-3.4 + i * 0.27, y + 0.01, 2.9), Vector3(-3.37 + i * 0.27, y + 0.03, 4.5), PortMeshes.NET)
+	for i: int in 7:
+		m.box(Vector3(-3.45, y + 0.01, 2.95 + i * 0.25), Vector3(-0.9, y + 0.03, 2.98 + i * 0.25), PortMeshes.NET)
+	for i: int in 8:
+		var a := i / 8.0 * TAU
+		var at := Vector3(-2.17 + 1.28 * signf(cos(a)) * minf(absf(cos(a)) * 1.4, 1.0), y, 3.72 + 0.8 * signf(sin(a)) * minf(absf(sin(a)) * 1.4, 1.0))
+		m.box(at - Vector3(0.09, 0, 0.09), at + Vector3(0.09, 0.15, 0.09), NetsView.CORK)
+	# the table for mending, with a net over it
+	_bench(m, Vector3(1.0, y, 3.8), Vector3(3.3, 1.0, 4.45))
+	m.box(Vector3(1.2, 1.0, 3.78), Vector3(2.7, 1.07, 4.47), PortMeshes.NET)
+	m.box(Vector3(1.25, 0.62, 3.76), Vector3(2.4, 1.05, 3.79), _tint(PortMeshes.NET, 0.9))
+	for i: int in 4:
+		m.box(Vector3(1.3 + i * 0.35, 1.07, 4.2), Vector3(1.46 + i * 0.35, 1.18, 4.34), NetsView.CORK)
+	# crates and baskets for the catch
+	for at: Vector3 in NET_CRATES:
+		# open boxes; the fish in them are drawn as they come (CitizensView)
+		m.box(at - Vector3(0.42, 0, 0.32), at + Vector3(0.42, 0.08, 0.32), LIGHT)
+		for s: int in [-1, 1]:
+			m.box(at + Vector3(-0.42, 0.08, s * 0.29 - 0.03), at + Vector3(0.42, 0.34, s * 0.29 + 0.03), LIGHT)
+			m.box(at + Vector3(s * 0.39 - 0.03, 0.08, -0.26), at + Vector3(s * 0.39 + 0.03, 0.34, 0.26), LIGHT)
+	_barrel(m, Vector3(-3.5, y, 2.2), 0.28, 0.8)
+
+
+## Oars, a lifebelt and floats on its walls, an anchor over the door.
+static func _net_house_wall(m: MeshBuilder, f: HouseModels.Face, wall: int) -> void:
+	if wall == 2:
+		HouseModels._plate(m, f, -0.045, 0.045, 2.35, 2.72, 0.09, 0.15, IRON)
+		HouseModels._plate(m, f, -0.15, 0.15, 2.62, 2.67, 0.09, 0.15, IRON)
+		HouseModels._plate(m, f, -0.22, 0.22, 2.33, 2.4, 0.09, 0.15, IRON)
+		for s: int in [-1, 1]:
+			HouseModels._plate(m, f, s * 0.21 - 0.03, s * 0.21 + 0.03, 2.38, 2.48, 0.09, 0.15, IRON)
+			# strings of floats beside the door
+			for i: int in 5:
+				HouseModels._plate(m, f, s * 0.95 - 0.08, s * 0.95 + 0.08, 1.0 + i * 0.26, 1.16 + i * 0.26, 0.08, 0.24, [NetsView.CORK, LINEN, PortMeshes.RED][i % 3])
+			HouseModels._plate(m, f, s * 0.95 - 0.012, s * 0.95 + 0.012, 1.0, 2.35, 0.14, 0.17, HouseModels.ROPE)
+	elif wall < 2:
+		for i: int in 2:
+			var y := 2.3 + i * 0.17
+			HouseModels._plate(m, f, -1.6, 0.9, y, y + 0.07, 0.09, 0.15, PALE)
+			HouseModels._plate(m, f, 0.9, 1.6, y - 0.05, y + 0.12, 0.1, 0.14, PortMeshes.BLUE if i else LINEN)
+		for part: Array in [[-1.3, -0.8, 1.3, 1.44], [-1.3, -0.8, 1.68, 1.82], [-1.38, -1.24, 1.38, 1.74], [-0.86, -0.72, 1.38, 1.74]]:
+			HouseModels._plate(m, f, part[0], part[1], part[2], part[3], 0.08, 0.17, LINEN if part[1] - part[0] > 0.2 else PortMeshes.RED)
 
 
 ## The baker's stall: a counter with loaves; the striped awning over it is separate.
@@ -1149,6 +1244,20 @@ static func _inside(m: MeshBuilder, def: BuildingDef) -> void:
 			_barrel(m, Vector3(a.x + 0.35, y, b.y - 0.4), 0.28, 0.8)
 			_barrel(m, Vector3(b.x - 0.4, y, b.y - 0.4), 0.27, 0.75)
 			PortMeshes._coil(m, Vector3(b.x - 1.1, y, b.y - 0.45), 0.25)
+		&"net_house":
+			HouseModels._hearth(m, hearth(def), b.x)
+			# rolled nets on shelves, a table, oilskins on hooks, barrels of salt
+			for h: float in [0.7, 1.35, 2.0]:
+				m.box(Vector3(a.x + 0.05, h, a.y + 0.05), Vector3(a.x + 0.7, h + 0.06, b.y - 0.9), LIGHT, true)
+				for i: int in 4:
+					m.box(Vector3(a.x + 0.1, h + 0.06, a.y + 0.15 + i * 0.75), Vector3(a.x + 0.62, h + 0.36, a.y + 0.7 + i * 0.75), _tint(PortMeshes.NET, 0.9 + 0.08 * (i % 3)))
+			_bench(m, Vector3(-0.8, y, -2.4), Vector3(0.9, 1.0, -1.6))
+			m.box(Vector3(-0.6, 1.0, -2.3), Vector3(0.3, 1.1, -1.7), PortMeshes.NET)
+			for i: int in 4:
+				m.box(Vector3(-0.6 + i * 0.5, 1.15, a.y + 0.04), Vector3(-0.25 + i * 0.5, 2.05, a.y + 0.18), Color("#e0b43c", 0.0))
+			_barrel(m, Vector3(b.x - 0.4, y, b.y - 0.4), 0.28, 0.8)
+			_barrel(m, Vector3(b.x - 1.05, y, b.y - 0.4), 0.27, 0.75)
+			PortMeshes._coil(m, Vector3(b.x - 0.5, y, a.y + 0.5), 0.3)
 		&"bakery":
 			_oven(m, hearth(def), b.x)
 			# the kneading table with dough and flour

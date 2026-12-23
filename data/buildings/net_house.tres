@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_a6sab"]
+
+[resource]
+script = ExtResource("1_a6sab")
+id = &"net_house"
+display_name = "Sieciarnia"
+description = "Dom rybaków morskich. Załoga wypływa kutrem na głęboką wodę, zarzuca sieć, a potem nosi ryby w koszach na brzeg. Potrzebny jest kuter ze stoczni i pomost przy głębokiej wodzie, do którego da się dojść. Postaw ją blisko pomostu."
+category = &"food"
+footprint = Vector2i(8, 10)
+build_cost = Dictionary[StringName, int]({
+&"planks": 12,
+&"wood": 14
+})
+build_time = 300
+workers = 4
+job_male = "rybak morski"
+job_female = "rybaczka morska"
+recipe_outputs = Dictionary[StringName, int]({
+&"fish": 1
+})
+recipe_time = 25
+harvest = &"sea_fish"
+buffer_cycles = 60
+wall_color = Color(0.62, 0.3, 0.22, 1)
+roof_color = Color(0.36, 0.41, 0.47, 1)
+wall_height = 2.8
+chimney = true
+yard = 4.6
+work_spots = Array[Vector3]([Vector3(-2.3, 2.1, 180), Vector3(-0.9, 2.1, 180), Vector3(1.55, 3.3, 0), Vector3(2.75, 3.3, 0)])
+work_poses = Array[String](["bench", "bench", "bench", "bench"])

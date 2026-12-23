@@ -89,6 +89,8 @@ func _ready() -> void:
 	fleet_view.name = "Fleet"
 	world.add_child(fleet_view)
 	fleet_view.setup(sim, runner.clock)
+	fleet_view.process_priority = -1  # the decks move before the people on them
+	citizens_view.fleet = fleet_view
 	port_life = PortLifeView.new()
 	port_life.name = "PortLife"
 	world.add_child(port_life)

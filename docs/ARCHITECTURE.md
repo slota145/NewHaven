@@ -461,9 +461,16 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Wodowanie ogląda **najwyżej 15 osób** (`CROWD`), tylko tych, którzy mają wolne; ludzie mają `GATHER` minut na dojście
     (decyzja autora: gospodarka nie może stanąć, a w dużym mieście nie schodzi się całe miasto).
     Wygląd: `ShipyardModels`, `ShipOnStocks` (statek z postępu pracy, nic nie pamięta), `ShipWork` (kto gdzie stoi i co robi),
-    `CutterMesh`, `CutterRig`, `FleetView`. Kuter na razie nie łowi.
+    `CutterMesh`, `CutterRig`, `FleetView`.
     Testy: `tests/test_shipyard.gd`, zrzuty: `shipyard`, `shipyard_late`, `shipyard_quay`, `shipyard_ui`, `launch`.
-  - Następne: rybacy morscy z sieciami na kutrze (`assets/concepts/ships/cutter_fishing_v01.jpg`). Do piekarza kiedyś: chleb zanoszony na stragan.
+  - ✅ **Rybacy morscy (2026-12-23):** budynek **Sieciarnia** (`net_house`, `harvest = sea_fish`) dostaje najbliższy wolny kuter
+    (`Boat.home`). `SeaFishing` prowadzi rejs: załoga (co najmniej 2 osoby) wchodzi na pokład przy pomoście, do którego da się dojść
+    suchą nogą, kuter płynie na głęboką wodę, zarzuca sieć w kręgu, wciąga ją i wysypuje do ładowni (do 3 razy, ładownia 48),
+    po czym wraca przed końcem pracy. **Ryby liczą się dopiero, gdy załoga zaniesie je w koszach do Sieciarni** (`RoutineSystem._sailor`).
+    Cały rejs jest zaplanowany przy wyjściu (`Boat.track`, `Boat.casts`), więc widok wynika z zapisu: `SeaWork` (kto co robi na pokładzie),
+    `NetsView` (pływaki, sieć z rybami, ładownia), ryby w skrzynkach przed Sieciarnią (`WorkshopModels.fish_in_crates`).
+    Kuter na kotwicy sam przechodzi do pomostu, gdy taki powstanie. Testy: `tests/test_sea_fishers.gd`, zrzuty: `trip_shore`, `trip_net`, `trip_hold`.
+  - Następne: do ustalenia z autorem (myśliwi i zbieracze, potem zboże sezonowe). Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę

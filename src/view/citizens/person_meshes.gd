@@ -17,10 +17,10 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole"]
 ## Hairstyles; the last of each fit under a hat.
@@ -218,6 +218,15 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.apron = Color("#4b3a30")
 			c.bib = true
 			c.hat = &"linen_scarf"
+		&"net_house":
+			# yellow oilskins
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#34507a")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#d9a92c")
+			c.coat = Color("#eab93a")
+			c.boots = Color("#3c4148")
+			c.hat = &"souwester"
 	return c
 
 
