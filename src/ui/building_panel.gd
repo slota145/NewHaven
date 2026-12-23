@@ -8,6 +8,11 @@ const PRIORITIES: Array[String] = ["niskie", "zwykłe", "wysokie"]
 ## The panel now shows this building (0 = closed).
 signal shown(building_id: int)
 
+## What people of these bring has no fixed pace.
+const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST]
+## By Animal.Kind.
+const GAME_NAMES: Array[String] = ["jeleń", "dzik", "zając", "bażant"]
+
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _id := 0
@@ -173,11 +178,13 @@ func _refresh() -> void:
 		recipe = "1 drzewo  →  " + recipe
 	elif def.harvest == &"fish":
 		recipe = "Rybacy przynoszą to, co sami złowią"
+	elif Hunting.hunts_here(def):
+		recipe = "Myśliwi przynoszą to, co upolują: mięso, a z dużej zwierzyny także skóry"
 	elif SeaFishing.fishes(def):
 		recipe = "Załoga kutra przynosi to, co złowi w sieć"
 	var time := roundi(float(ProductionSystem.cycle_work(b, def)) / ProductionSystem.staff(b, def))
 	@warning_ignore("integer_division")
-	lines.append(recipe if def.harvest in [&"fish", SeaFishing.HARVEST] else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+	lines.append(recipe if def.harvest in OWN_PACE else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if not b.cells.is_empty():
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
@@ -202,6 +209,8 @@ func _refresh() -> void:
 		lines.append("Złowione, jeszcze nie w chacie: %d" % out)
 	elif SeaFishing.fishes(def):
 		_add_cutter(lines, b)
+	elif Hunting.hunts_here(def):
+		_add_hunt(lines, b, def)
 	if not def.recipe_inputs.is_empty():
 		lines.append("W budynku: %s" % (UiStyle.cost_text(b.input, _goods) if _any(b.input) else "nic"))
 	if _any(b.output):
@@ -216,8 +225,30 @@ func _refresh() -> void:
 	if status in ProductionSystem.PROBLEMS:
 		_state.add_theme_color_override("font_color", UiStyle.GOLD)
 	_bar.value = ProductionSystem.progress(b, def)
-	_bar.visible = def.harvest not in [&"fish", SeaFishing.HARVEST]
+	_bar.visible = def.harvest not in OWN_PACE
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
+
+
+## What the hunters are doing now and the game around.
+func _add_hunt(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
+	var h: Hunt = _sim.hunting.hunts.get(b.id)
+	if h:
+		var what: String = GAME_NAMES[h.kind]
+		match h.stage:
+			Hunt.Stage.TRACK:
+				lines.append("Tropią: %s" % what)
+			Hunt.Stage.STALK, Hunt.Stage.AIM, Hunt.Stage.SHOT:
+				lines.append("Podchodzą po cichu: %s" % what)
+			Hunt.Stage.FETCH, Hunt.Stage.TIE:
+				lines.append("Upolowali: %s" % what)
+			Hunt.Stage.CARRY:
+				lines.append("Niosą do chaty: %s" % what)
+			Hunt.Stage.HOME:
+				lines.append("Wracają z pustymi rękami")
+	var near := _sim.hunting.game_near(ProductionSystem.centre(b), def.work_radius)
+	lines.append("Zwierzyna w zasięgu %d m: %d (do upolowania: %d)" % [def.work_radius, near.x, near.y])
+	if b.workers == 1:
+		lines.append("W pojedynkę: tylko zające i bażanty — jelenia muszą nieść dwie osoby")
 
 
 ## A shipyard: the ordered ship, what it still needs, and the ships built so far.

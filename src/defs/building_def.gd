@@ -40,7 +40,7 @@ extends Resource
 @export var recipe_outputs: Dictionary[StringName, int] = {}
 @export var recipe_time: int = 0
 ## What each cycle takes from the land: &"tree" = cuts the nearest tree within work_radius; &"fish" = its people fish
-## at the water within work_radius.
+## at the water within work_radius; &"game" = its people hunt.
 @export var harvest: StringName = &""
 ## Metres from the building's centre.
 @export var work_radius: int = 0

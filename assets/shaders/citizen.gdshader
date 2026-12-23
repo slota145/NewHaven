@@ -2,14 +2,15 @@
 // so there are no skeletons (docs/ARCHITECTURE.md, section 5). Joints: hips, waist, neck, shoulders, elbows and knees.
 // UV.x = where the colour comes from (0 COLOR itself, 1 shirt, 2 trousers or skirt, 3 skin, 4 hair, 5 white of an eye, 6 eye;
 //   those are multiplied by COLOR)
-// UV.y = the bone (0 torso, 1 head, 2/3 upper arms, 4/5 forearms, 6/7 thighs, 8/9 shins, 10 skirt, 11 tool, 12 saw); odd = the right one
+// UV.y = the bone (0 torso, 1 head, 2/3 upper arms, 4/5 forearms, 6/7 thighs, 8/9 shins, 10 skirt, 11 tool, 12 saw, 14 arrow); odd = the right one
 // INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour + 8 × size of the head (0..15) + 128 × bent with age, pose);
 //   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping, 5..6 = sawing (with the saw), 7..8 = sawing
 //   (the other end), 9..10 = busy at a bench, 11 = sitting, 13..14 = hoeing, 15..16 = walking with a load in the arms,
 //   17..18 = waving, 19..20 = rowing, 21..22 = bending down to something ahead, up, and down again, 23 = lying,
 //   24..25 = felling a tree with sideways strokes, 26..27 = kneading, 28..29 = holding a long shovel (.0) and reaching out with it,
 //   30..31 = mowing with a scythe, 32..33 = walking and sowing, 34..35 = a pickaxe against a wall, 36..37 = levering with a
-//   crowbar, 38..39 = hammer and chisel
+//   crowbar, 38..39 = hammer and chisel ... 56..57 = sneaking, 58..59 = with the bow on one knee, 60..61 = busy on both knees,
+//   62..63 = with the bow, standing
 shader_type spatial;
 render_mode cull_back;
 
@@ -108,6 +109,8 @@ void vertex() {
 	float wrist = 0.0;
 	float slide = 0.0;
 	float roll = 0.0;     // of the tool around its handle
+	float arrow = 0.0;    // how far the string is drawn (m)
+	float turned = 0.0;   // of the left arm and the head, against the twist of the body
 	bool feet_down = true;
 	if (pose < 0.5) {
 		// standing: breathes, looks around a little
@@ -399,7 +402,7 @@ void vertex() {
 		twist = 0.16 * cos(a);
 		bend = 0.12 + 0.05 * sin(a);
 		nod = 0.1;
-	} else {
+	} else if (pose < 55.5) {
 		// walks with a plank on the right shoulder, one hand on it
 		float a = (pose - 54.0) * TAU;
 		float s = sin(a);
@@ -410,6 +413,46 @@ void vertex() {
 		elbow = vec2(-0.35, -1.7);
 		spread.y = 0.22;
 		bend = 0.05;
+	} else if (pose < 57.5) {
+		// sneaks: bent low, one foot after the other, the bow ready
+		float a = (pose - 56.0) * TAU;
+		float s = sin(a);
+		float c = cos(a);
+		hip = vec2(s, -s) * 0.36 - 0.75;
+		knee = 1.05 + 0.4 * vec2(max(-c, 0.0), max(c, 0.0));
+		bend = 0.55;
+		nod = -0.45;
+		arm = vec2(-0.75, -0.55);
+		elbow = vec2(-0.35, -1.0);
+		grip = 0.2;
+	} else if (pose < 59.5 || (pose > 61.5 && pose < 63.5)) {
+		// with bow and arrow, on one knee (58) or standing (62): lifts it, then draws; .0 of the next number = just shot
+		bool kneels = pose < 60.0;
+		float d = pose - (kneels ? 58.0 : 62.0);
+		float raise = d > 0.995 ? 1.0 : smoothstep(0.0, 0.4, d);
+		float pull = d > 0.995 ? 0.0 : smoothstep(0.42, 0.98, d);
+		arrow = pull * 0.3;
+		arm = vec2(-0.7 - 0.85 * raise, -0.7 - 0.72 * raise + 0.12 * pull);
+		elbow = vec2(-0.45 + 0.42 * raise, -0.75 - 0.15 * raise - 1.25 * pull);
+		grip = 0.0;
+		swing = 1.15 - 0.55 * pull;
+		spread = vec2(0.0, 0.0);
+		twist = -0.45 * raise;
+		turned = 0.45 * raise;
+		hip = kneels ? vec2(-1.5, 0.05) : vec2(-0.25, 0.22);
+		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
+		bend = 0.22 * (1.0 - raise);
+		nod = 0.05;
+	} else {
+		// on both knees, busy with something on the ground
+		float s = sin((pose - 60.0) * TAU);
+		hip = vec2(-0.1);
+		knee = vec2(1.62);
+		bend = 0.62 + 0.05 * s;
+		arm = vec2(-0.75) + vec2(0.16, -0.16) * s;
+		elbow = vec2(-0.35) + vec2(0.2, -0.2) * s;
+		grip = 0.35;
+		nod = -0.2;
 	}
 	if (head >= 128 && !lying) {
 		bend += 0.2;
@@ -450,6 +493,7 @@ void vertex() {
 			v.y = NECK + (v.y - NECK) * (1.0 + 0.045 * float((head % 128) / 8));
 			v.xz *= 1.0 + 0.045 * float((head % 128) / 8);
 			turn_x(v, n, nod, NECK, 0.0);
+			turn_y(v, n, turned, 0.0);
 		} else if (bone == 12) {
 			v.z += slide;
 		} else if (bone >= 2) {
@@ -461,11 +505,14 @@ void vertex() {
 				turn_z(v, n, roll, x, HAND);
 				turn_x(v, n, wrist, HAND, 0.0);
 			}
+			if (bone == 14) {
+				v.y += arrow;
+			}
 			if (bone >= 4) {
 				turn_x(v, n, e, ELBOW, 0.0);
 			}
 			turn_x(v, n, u, SHOULDER, 0.0);
-			turn_y(v, n, -side * grip - (right == 1 ? swing : 0.0), x);
+			turn_y(v, n, -side * grip - (right == 1 ? swing : -turned), x);
 			turn_z(v, n, side * (right == 1 ? spread.y : spread.x) * (1.0 - grip), x, SHOULDER);
 		}
 		if (bone != 12) {

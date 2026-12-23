@@ -470,10 +470,18 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Cały rejs jest zaplanowany przy wyjściu (`Boat.track`, `Boat.casts`), więc widok wynika z zapisu: `SeaWork` (kto co robi na pokładzie),
     `NetsView` (pływaki, sieć z rybami, ładownia), ryby w skrzynkach przed Sieciarnią (`WorkshopModels.fish_in_crates`).
     Kuter na kotwicy sam przechodzi do pomostu, gdy taki powstanie. Testy: `tests/test_sea_fishers.gd`, zrzuty: `trip_shore`, `trip_net`, `trip_hold`.
-  - **Następne (przyjęte 2026-12-23): myśliwi, zbieracze i dzika zwierzyna w świecie.** Prompty: `assets/concepts/nature/wildlife.md`
-    (najpierw obrazki od autora). Zwierzęta naprawdę żyją w regionie, a mięso i dary lasu liczą się dopiero po przyniesieniu.
-    Propozycje, jeszcze nieprzyjęte: stada się rozmnażają, a myśliwi oszczędzają młode i ostatnie pary; polowanie z łukiem, bez krwi;
-    lis, wiewiórka, jeż i sowa tylko dla klimatu; krzaki widocznie owocują i pustoszeją według pór roku.
+  - ✅ **Dzika zwierzyna i myśliwi (2026-12-23):** `WildlifeSystem` trzyma stada jeleni i dzików, zające i bażanty: pasą się, śpią w nocy,
+    wędrują po łąkach i lasach, uciekają przed ludźmi i hałasem budowy, rodzą młode. Stary zapis dostaje zwierzęta przy wczytaniu.
+    Pierwsze stado każdego gatunku mieszka tam, dokąd z obozu da się dojść suchą nogą. **Chata myśliwych** (`hunter_lodge`, 2 osoby):
+    `Hunting` prowadzi polowanie (`Hunt`: tropienie, podchodzenie, celowanie, strzał, wiązanie, niesienie), oszczędza młode i ostatnie pary
+    (`may_hunt`), a po kilku nieudanych próbach myśliwi wracają z niczym. Dużą zwierzynę biorą tylko we dwoje. **Mięso i skóry liczą się
+    dopiero przy chacie.** Bez krwi. Lis, wiewiórki, jeże, sowy i kaczki to tylko ozdoba w `WildlifeView`, nikt na nie nie poluje.
+    Wygląd: `AnimalMeshes`, `animal.gdshader`, `HunterWork`; skóra na ramie i szynki w wędzarni tylko wtedy, gdy naprawdę są w chacie.
+    Testy: `tests/test_hunters.gd`, zrzuty: `hunt_herd`, `hunt_lodge`, `hunt_go`, `hunt_home`.
+  - **Skóra** (pomysł autora 2026-12-23): myśliwi przynoszą ją od razu; na razie leży w składzie albo idzie na handel. Dalej: garbarz → szewc
+    i krawiec → buty i **ubrania zimowe** (zima dostaje znaczenie), dużo później skórzane pancerze; skór dołożą też zwierzęta hodowlane.
+  - **Teraz: zbieracze** (przyjęte 2026-12-23): krzaki, grzyby, zioła, leszczyna i dzikie jabłonie naprawdę rosną w regionie, widocznie owocują
+    i pustoszeją po zebraniu: wiosną zioła, latem jagody, jesienią grzyby, orzechy i jabłka, zimą prawie nic.
   - Potem: zboże sezonowe i święto plonów. Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.

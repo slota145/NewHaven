@@ -19,6 +19,7 @@ var port_life: PortLifeView
 var fleet_view: FleetView
 var felling: FellingView
 var birds: BirdsView
+var wildlife: WildlifeView
 var rig: CameraRig
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
@@ -107,6 +108,13 @@ func _ready() -> void:
 	birds.setup(sim)
 	birds.citizens = citizens_view
 	birds.buildings = buildings_view
+	wildlife = WildlifeView.new()
+	wildlife.name = "Wildlife"
+	world.add_child(wildlife)
+	wildlife.setup(sim, runner.clock)
+	wildlife.citizens = citizens_view
+	wildlife.process_priority = 1  # after the people: hunters hand it the game they carry
+	citizens_view.wildlife = wildlife
 	sim.events.roads_changed.connect(_on_roads_changed)
 	region_view.show_sea(sim.roads.kinds)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
@@ -123,6 +131,7 @@ func _ready() -> void:
 	citizens_view.rig = rig
 	port_life.rig = rig
 	birds.rig = rig
+	wildlife.rig = rig
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
 	buildings_view.clock = runner.clock

@@ -1,0 +1,438 @@
+class_name AnimalMeshes
+extends RefCounted
+## Animals after assets/concepts/nature/wildlife_v01.jpg, made of boxes measured in cubes of 5 cm, looking towards +z.
+## COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
+
+enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK }
+enum Bone { BODY, NECK, HEAD, FORE_L, FORE_R, HIND_L, HIND_R, TAIL, WING, WING_TIP }
+
+const CUBE := 0.05
+const SHADER := preload("res://assets/shaders/animal.gdshader")
+const DEER := Color("#b5683a")
+const DEER_DARK := Color("#8f4e2c")
+const CREAM := Color("#e6cba4")
+const FLECK := Color("#efdcb8")
+const HOOF := Color("#3a2a24")
+const ANTLER := Color("#8f7550")
+const EYE := Color("#1b1512")
+
+static var _kept: Dictionary[Model, ArrayMesh] = {}
+static var _materials: Dictionary[Model, ShaderMaterial] = {}
+
+var _m := MeshBuilder.new()
+
+
+static func mesh(model: Model) -> ArrayMesh:
+	if not _kept.has(model):
+		var a := AnimalMeshes.new()
+		a._make(model)
+		_kept[model] = a._m.build()
+	return _kept[model]
+
+
+static func material(model: Model) -> ShaderMaterial:
+	if _materials.has(model):
+		return _materials[model]
+	var s := ShaderMaterial.new()
+	s.shader = SHADER
+	# fore, hind (height, z, knee), neck, head (height, z), turns when grazing, sitting up, half width, leap
+	var j: Array = []
+	match model:
+		Model.STAG, Model.DOE:
+			j = [Vector3(14, 7, 7), Vector3(15, -8.3, 8), Vector2(18.5, 8), Vector2(28.5, 12.5), Vector2(2.5, -1.15), 0.0, 3.4, 0.3]
+		Model.FAWN:
+			j = [Vector3(10, 4.4, 5), Vector3(10.6, -5.2, 5.6), Vector2(12.6, 5), Vector2(18, 7.4), Vector2(2.5, -1.1), 0.0, 2.2, 0.25]
+		Model.BOAR, Model.SOW:
+			j = [Vector3(7.5, 5.5, 3.6), Vector3(8, -6.5, 4), Vector2(12, 7), Vector2(11.5, 10), Vector2(0.5, 0.12), 0.0, 4.0, 0.12]
+		Model.PIGLET:
+			j = [Vector3(3.8, 2.8, 1.8), Vector3(4, -3.4, 2), Vector2(5.6, 3.6), Vector2(5.4, 5), Vector2(0.55, 0.1), 0.0, 2.0, 0.08]
+		Model.HARE:
+			j = [Vector3(2.8, 2.6, 1.2), Vector3(3.2, -2.6, 1.0), Vector2(4.6, 3), Vector2(5.4, 4), Vector2(0.55, 0.1), 0.75, 1.6, 0.2]
+		Model.FOX:
+			j = [Vector3(6.4, 4.4, 3), Vector3(6.6, -5, 3.4), Vector2(9, 5), Vector2(10.5, 7), Vector2(1.1, -0.3), 0.0, 1.9, 0.16]
+		Model.SQUIRREL:
+			j = [Vector3(2.4, 1.2, 1.2), Vector3(1.6, -1, 0.8), Vector2(4, 1.0), Vector2(4.8, 1.4), Vector2(0.5, 0.0), 0.5, 1.1, 0.14]
+		Model.HEDGEHOG:
+			j = [Vector3(1.2, 1.4, 0.6), Vector3(1.2, -1.4, 0.6), Vector2(2, 2.2), Vector2(2, 2.6), Vector2(0.3, 0.0), 0.0, 1.8, 0.0]
+		_:
+			# birds: the legs are the hind ones
+			j = [Vector3(4, 1, 2), Vector3(4, 0, 2), Vector2(7, 2.4), Vector2(10, 3.2), Vector2(1.9, -0.9), 0.0, 1.9, 0.0]
+			if model == Model.OWL:
+				j[2] = Vector2(6, 0.5)
+				j[3] = Vector2(7.5, 0.5)
+				j[4] = Vector2(0.25, 0.0)
+			elif model in [Model.DRAKE, Model.DUCK]:
+				j[4] = Vector2(1.5, -0.7)
+	s.set_shader_parameter("fore", (j[0] as Vector3) * CUBE)
+	s.set_shader_parameter("hind", (j[1] as Vector3) * CUBE)
+	s.set_shader_parameter("neck", (j[2] as Vector2) * CUBE)
+	s.set_shader_parameter("skull", (j[3] as Vector2) * CUBE)
+	s.set_shader_parameter("grazes", j[4])
+	s.set_shader_parameter("sits", j[5])
+	s.set_shader_parameter("side_width", float(j[6]) * CUBE)
+	s.set_shader_parameter("leap", j[7])
+	_materials[model] = s
+	return s
+
+
+func _make(model: Model) -> void:
+	match model:
+		Model.STAG:
+			_deer(true)
+		Model.DOE:
+			_deer(false)
+		Model.FAWN:
+			_fawn()
+		Model.BOAR:
+			_boar(Color("#4a413b"), Color("#2e2826"), true)
+		Model.SOW:
+			_boar(Color("#6b5644"), Color("#4a3a30"), false)
+		Model.PIGLET:
+			_piglet()
+		Model.HARE:
+			_hare()
+		Model.COCK:
+			_pheasant(true)
+		Model.HEN:
+			_pheasant(false)
+		Model.FOX:
+			_fox()
+		Model.SQUIRREL:
+			_squirrel()
+		Model.HEDGEHOG:
+			_hedgehog()
+		Model.OWL:
+			_owl()
+		Model.DRAKE:
+			_duck(true)
+		Model.DUCK:
+			_duck(false)
+
+
+# --- pieces ------------------------------------------------------------------------------------------------
+
+func _b(bone: Bone, c: Color, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> void:
+	_m.box(Vector3(x0, y0, z0) * CUBE, Vector3(x1, y1, z1) * CUBE, Color(c, bone / 16.0), true, 0.9)
+
+
+## The same on both sides (x0 and x1 from the middle).
+func _pair(bone: Bone, c: Color, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> void:
+	_b(bone, c, x0, y0, z0, x1, y1, z1)
+	_b(bone, c, -x1, y0, z0, -x0, y1, z1)
+
+
+## Legs: part by part the forelegs or the hind ones.
+func _legs(front: bool, c: Color, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> void:
+	_b(Bone.FORE_R if front else Bone.HIND_R, c, x0, y0, z0, x1, y1, z1)
+	_b(Bone.FORE_L if front else Bone.HIND_L, c, -x1, y0, z0, -x0, y1, z1)
+
+
+static func _dark(c: Color, k := 0.82) -> Color:
+	return Color(c.r * k, c.g * k, c.b * k)
+
+
+# --- deer --------------------------------------------------------------------------------------------------
+
+func _deer(stag: bool) -> void:
+	var w := 3.4 if stag else 3.0
+	var c := DEER if stag else Color("#c07a4a")
+	_b(Bone.BODY, c, -w, 13.6, -10, w, 21.2, -3.6)
+	_b(Bone.BODY, c, -w + 0.3, 13.8, -3.6, w - 0.3, 20.9, 2.6)
+	_b(Bone.BODY, c, -w, 12.4, 2.6, w, 21.4, 9)
+	_b(Bone.BODY, c, -w + 0.5, 13.2, -11.2, w - 0.5, 20.6, -10)
+	_b(Bone.BODY, c, -w + 0.5, 13.0, 9, w - 0.5, 20.2, 10.4)
+	_b(Bone.BODY, _dark(c, 0.92), -w + 1, 21.2, -9.4, w - 1, 22, 8.4)
+	_b(Bone.BODY, CREAM, -w + 0.7, 13.0, -8, w - 0.7, 13.8, 2.6)
+	_b(Bone.BODY, CREAM, -w + 0.7, 11.7, 2.6, w - 0.7, 12.5, 8.4)
+	_b(Bone.BODY, CREAM, -2, 14, -11.5, 2, 19.4, -11.2)
+	_b(Bone.TAIL, _dark(c), -0.8, 16.4, -12.5, 0.8, 20, -11.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i: int in 22:
+		var z := rng.randf_range(-9.5, 7.5)
+		var y := rng.randf_range(17.5, 20.6)
+		_pair(Bone.BODY, c.lerp(FLECK, 0.45), w, y, z, w + 0.06, y + 0.5, z + 0.6)
+	# neck
+	for i: int in 5:
+		var y := 17.5 + i * 2.2
+		var z := 6.4 + i * 1.15
+		var half := (2.5 if stag else 2.0) - i * 0.12
+		_b(Bone.NECK, c, -half, y, z, half, y + 2.6, z + 4.6 - i * 0.2)
+		_b(Bone.NECK, CREAM, -half + 0.8, y, z + 4.5 - i * 0.2, half - 0.8, y + 2.2, z + 4.9 - i * 0.2)
+	# head
+	_b(Bone.HEAD, c, -2, 27.6, 11, 2, 31.6, 15.6)
+	_b(Bone.HEAD, c, -1.4, 27.8, 15.6, 1.4, 30.2, 18.8)
+	_b(Bone.HEAD, CREAM, -1.3, 27.2, 13, 1.3, 27.9, 18.6)
+	_b(Bone.HEAD, HOOF, -1.0, 28.8, 18.8, 1.0, 30.3, 19.4)
+	_pair(Bone.HEAD, EYE, 2, 29.7, 13.8, 2.12, 30.7, 14.8)
+	_pair(Bone.HEAD, CREAM, 2, 30.7, 13.8, 2.08, 31.0, 14.8)
+	for i: int in 3:
+		_pair(Bone.HEAD, c if i < 2 else _dark(c), 1.8 + i * 1.1, 30.4 + i * 0.6, 11.3, 3.0 + i * 1.1, 32 + i * 0.6 - (0.6 if i == 2 else 0.0), 12.4)
+	if stag:
+		_antlers()
+	for front: bool in [true, false]:
+		var z := 7.0 if front else -8.3
+		if front:
+			_legs(true, c, 1.0, 7, z - 1.5, w - 0.1, 14.5, z + 1.6)
+		else:
+			_legs(false, c, 0.9, 11, z - 2.4, w + 0.1, 17.5, z + 2.4)
+			_legs(false, c, 1.0, 8, z - 1.7, w - 0.3, 11, z + 1.4)
+		_legs(front, _dark(c, 0.92), 1.3, 1.2, z - 1.0, 2.9, 7 if front else 8, z + 0.9)
+		_legs(front, HOOF, 1.2, 0, z - 1.0, 3.0, 1.2, z + 1.3)
+
+
+func _antlers() -> void:
+	# the beam goes out, up and a little back; tines forwards and up
+	var p := Vector3(1.0, 31.4, 12.6)
+	var steps: Array[Vector3] = [Vector3(0.9, 1.3, -0.5), Vector3(1.2, 1.2, -0.6), Vector3(1.2, 1.3, -0.4), Vector3(0.9, 1.5, -0.1), Vector3(0.5, 1.6, 0.2),
+		Vector3(0.2, 1.6, 0.4), Vector3(-0.1, 1.5, 0.5)]
+	for i: int in steps.size():
+		_pair(Bone.HEAD, ANTLER, p.x, p.y, p.z - 0.65, p.x + 1.3, p.y + 1.9, p.z + 0.65)
+		if i in [1, 3, 5]:
+			for k: int in 3:
+				var q := p + Vector3(0.15 * k, 0.5 + k * 0.75, 0.6 + k * 0.8)
+				_pair(Bone.HEAD, ANTLER.lightened(0.12 * k), q.x + 0.1, q.y, q.z - 0.5, q.x + 1.1, q.y + 1.1, q.z + 0.6)
+		p += steps[i]
+	for d: Vector3 in [Vector3(0.9, 0.2, -0.9), Vector3(-0.8, 0.4, 0.7)]:
+		for k: int in 2:
+			var q := p + d * (k + 0.6)
+			_pair(Bone.HEAD, ANTLER.lightened(0.2), q.x + 0.1, q.y + k * 0.7 - 0.6, q.z - 0.5, q.x + 1.1, q.y + k * 0.7 + 0.8, q.z + 0.5)
+
+
+func _fawn() -> void:
+	var c := Color("#c4814f")
+	_b(Bone.BODY, c, -2.2, 9, -6.4, 2.2, 14.2, 5.6)
+	_b(Bone.BODY, c, -1.8, 9.4, -7.2, 1.8, 13.8, -6.4)
+	_b(Bone.BODY, _dark(c, 0.92), -1.5, 14.2, -6, 1.5, 14.8, 5)
+	_b(Bone.BODY, CREAM, -1.6, 8.4, -5, 1.6, 9, 4.4)
+	_b(Bone.BODY, CREAM, -1.4, 9.8, -7.4, 1.4, 13, -7.2)
+	_b(Bone.TAIL, _dark(c), -0.6, 11, -8.1, 0.6, 13.4, -7.4)
+	for row: int in 3:
+		for i: int in 7:
+			var z := -5.6 + i * 1.5 + (row % 2) * 0.7
+			_pair(Bone.BODY, FLECK, 2.2, 10.8 + row * 1.2, z, 2.26, 11.3 + row * 1.2, z + 0.5)
+			if row == 0:
+				_pair(Bone.BODY, FLECK, 0.7, 14.8, z, 1.2, 14.84, z + 0.5)
+	for i: int in 3:
+		_b(Bone.NECK, c, -1.4, 11.8 + i * 2, 4 + i * 0.9, 1.4, 14.2 + i * 2, 7 + i * 0.8)
+	_b(Bone.HEAD, c, -1.6, 17.2, 6, 1.6, 20.4, 9.4)
+	_b(Bone.HEAD, c, -1.1, 17.2, 9.4, 1.1, 19, 11.4)
+	_b(Bone.HEAD, HOOF, -0.7, 18.2, 11.4, 0.7, 19.1, 11.8)
+	_pair(Bone.HEAD, EYE, 1.6, 18.7, 7.8, 1.72, 19.7, 8.8)
+	for i: int in 3:
+		_pair(Bone.HEAD, c if i < 2 else _dark(c), 1.4 + i * 0.9, 19.6 + i * 0.6, 6.3, 2.4 + i * 0.9, 21.2 + i * 0.5, 7.2)
+	for front: bool in [true, false]:
+		var z := 4.4 if front else -5.2
+		_legs(front, c, 0.6, 5.2, z - 1.2, 2.2, 10.6, z + 1.2)
+		_legs(front, _dark(c, 0.94), 0.8, 0.9, z - 0.7, 1.9, 5.3, z + 0.7)
+		_legs(front, HOOF, 0.7, 0, z - 0.7, 2.0, 0.9, z + 0.9)
+
+
+# --- boars ------------------------------------------------------------------------------------------------
+
+func _boar(c: Color, dark: Color, male: bool) -> void:
+	_b(Bone.BODY, c, -4, 6, -9.4, 4, 14.6, 2)
+	_b(Bone.BODY, c, -3.4, 6.6, -10.4, 3.4, 13.6, -9.4)
+	_b(Bone.BODY, c, -4.2, 6, 2, 4.2, 15.6, 7.6)
+	_b(Bone.BODY, _dark(c, 0.85), -3.2, 5.2, -8, 3.2, 6, 6.4)
+	# bristles along the back
+	for i: int in 9:
+		var z := -8.6 + i * 1.75
+		_b(Bone.BODY, dark, -1.6 + 0.2 * (i % 2), 14.4 + (0.9 if i > 5 else 0.0), z, 1.6 - 0.2 * (i % 2), 15.6 + minf(i, 6) * 0.22, z + 1.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i: int in 16:
+		var z := rng.randf_range(-9, 1)
+		var y := rng.randf_range(9, 13.6)
+		_pair(Bone.BODY, c.lightened(0.14), 4, y, z, 4.06, y + 0.35, z + 1.1)
+	_b(Bone.TAIL, dark, -0.4, 8.6, -11.2, 0.4, 13, -10.4)
+	_b(Bone.TAIL, dark, -0.7, 7.4, -11.4, 0.7, 8.8, -10.3)
+	# a long wedge of a head
+	_b(Bone.NECK, c, -3.6, 6.4, 7, 3.6, 14.4, 9.6)
+	_b(Bone.HEAD, c, -3, 6.4, 9.4, 3, 13, 12.4)
+	_b(Bone.HEAD, c, -2.2, 6.2, 12.4, 2.2, 10.8, 15)
+	_b(Bone.HEAD, _dark(c, 0.9), -1.6, 6.2, 15, 1.6, 9.4, 17.4)
+	_b(Bone.HEAD, Color("#6e5750"), -1.5, 6.4, 17.4, 1.5, 9.3, 17.9)
+	_pair(Bone.HEAD, EYE, 0.3, 7.4, 17.9, 0.9, 8.2, 17.96)
+	_pair(Bone.HEAD, EYE, 3, 10.4, 11, 3.08, 11.2, 11.8)
+	_pair(Bone.HEAD, dark, 1.6, 12.8, 9.2, 3.4, 15.8, 10.4)
+	if male:
+		_pair(Bone.HEAD, Color("#f1ead8"), 1.6, 7.2, 15.2, 2.4, 9.6, 16)
+	for front: bool in [true, false]:
+		var z := 5.5 if front else -6.5
+		_legs(front, c, 1.2, 3.8, z - 1.9, 3.9, 9, z + 1.9)
+		_legs(front, dark, 1.5, 0.9, z - 1.2, 3.4, 4, z + 1.1)
+		_legs(front, _dark(dark, 0.7), 1.4, 0, z - 1.2, 3.5, 0.9, z + 1.5)
+
+
+func _piglet() -> void:
+	var c := Color("#c79a5e")
+	var stripe := Color("#7a5230")
+	_b(Bone.BODY, c, -2, 3, -4.8, 2, 7, 4)
+	_b(Bone.BODY, c, -1.6, 3.4, -5.4, 1.6, 6.6, -4.8)
+	for x: float in [0.0, 1.3]:
+		_pair(Bone.BODY, stripe, x, 7, -4.6, x + 0.5, 7.08, 3.8)
+	for y: float in [4.2, 5.7]:
+		_pair(Bone.BODY, stripe, 2, y, -4.6, 2.07, y + 0.55, 3.8)
+	_b(Bone.TAIL, stripe, -0.25, 4.8, -6.4, 0.25, 6.2, -5.4)
+	_b(Bone.HEAD, c, -1.6, 3.4, 3.8, 1.6, 6.8, 6.2)
+	_b(Bone.HEAD, c, -1, 3.4, 6.2, 1, 5.4, 7.8)
+	_b(Bone.HEAD, Color("#8a5f4c"), -0.8, 3.6, 7.8, 0.8, 5.2, 8.1)
+	_pair(Bone.HEAD, EYE, 1.6, 5.4, 5, 1.68, 6, 5.6)
+	_pair(Bone.HEAD, stripe, 0.8, 6.6, 4, 1.8, 8, 4.7)
+	for front: bool in [true, false]:
+		var z := 2.8 if front else -3.4
+		_legs(front, c, 0.6, 1.8, z - 0.9, 1.9, 4, z + 0.9)
+		_legs(front, _dark(c, 0.8), 0.7, 0, z - 0.6, 1.7, 1.9, z + 0.7)
+
+
+# --- small ones -------------------------------------------------------------------------------------------
+
+func _hare() -> void:
+	var c := Color("#a47e55")
+	var pale := Color("#dcc6a4")
+	_b(Bone.BODY, c, -1.6, 1.8, -3.8, 1.6, 5.4, 1)
+	_b(Bone.BODY, c, -1.35, 2, 1, 1.35, 4.8, 3.6)
+	_b(Bone.BODY, pale, -1, 1.5, -2.8, 1, 1.9, 3)
+	_b(Bone.TAIL, WHITE_FUR, -0.7, 2.8, -4.9, 0.7, 4.4, -3.8)
+	_b(Bone.HEAD, c, -1.2, 4.2, 2.8, 1.2, 6.8, 5.2)
+	_b(Bone.HEAD, c, -0.8, 4.2, 5.2, 0.8, 5.8, 6.2)
+	_b(Bone.HEAD, pale, -0.75, 4.1, 5.0, 0.75, 4.8, 6.3)
+	_b(Bone.HEAD, Color("#c98d80"), -0.25, 5.2, 6.2, 0.25, 5.6, 6.32)
+	_pair(Bone.HEAD, EYE, 1.2, 5.4, 4.1, 1.28, 6.1, 4.8)
+	for i: int in 3:
+		_pair(Bone.HEAD, c if i < 2 else _dark(c, 0.55), 0.25 + i * 0.12, 6.8 + i * 1.3, 3.2 - i * 0.35, 1.0 + i * 0.12, 8.1 + i * 1.3, 3.8 - i * 0.35)
+	_legs(true, _dark(c, 0.95), 0.4, 0, 2.1, 1.3, 2.8, 3.1)
+	_legs(true, pale, 0.4, 0, 3.1, 1.3, 0.6, 3.6)
+	_legs(false, c, 0.6, 1.0, -3.8, 1.9, 4.2, -0.8)
+	_legs(false, pale, 0.7, 0, -3.8, 1.7, 1.0, -0.2)
+
+
+const WHITE_FUR := Color("#f2ece0")
+
+
+## Wings lie along x and are folded by the shader.
+func _wings(a: Color, tip: Color, y: float, z0: float, z1: float, near: float, reach: float) -> void:
+	_pair(Bone.WING, a, near, y, z0, near + reach * 0.5, y + 0.5, z1)
+	_pair(Bone.WING_TIP, tip, near + reach * 0.5, y, z0, near + reach, y + 0.45, z1 - 0.6)
+
+
+func _bird_legs(c: Color, high: float, z := 0.0) -> void:
+	_legs(false, c, 0.5, 0.3, z - 0.2, 0.95, high, z + 0.25)
+	_legs(false, c, 0.3, 0, z - 0.4, 1.2, 0.35, z + 1.2)
+
+
+func _pheasant(cock: bool) -> void:
+	var c := Color("#8c3a22") if cock else Color("#a98560")
+	var breast := Color("#c8662a") if cock else Color("#c6a47c")
+	_b(Bone.BODY, c, -1.9, 3.6, -3, 1.9, 7, 2)
+	_b(Bone.BODY, breast, -1.6, 3.6, 2, 1.6, 7.2, 3.3)
+	_b(Bone.BODY, Color("#4a2030") if cock else _dark(c), -1.4, 3.1, -2.4, 1.4, 3.7, 2.4)
+	for i: int in 6:
+		_pair(Bone.BODY, (Color("#e8a23a") if cock else _dark(c, 0.7)), 1.9, 4.2 + (i % 3) * 0.9, -2.4 + i * 0.75, 1.96, 4.7 + (i % 3) * 0.9, -2.0 + i * 0.75)
+	# the tail: long and thin, striped
+	var n := 9 if cock else 5
+	for i: int in n:
+		var half := 1.1 - i * 0.09
+		var y := 6 + i * (0.42 if cock else 0.05)
+		_b(Bone.BODY, (Color("#c9964f") if i % 2 else Color("#7c5230")) if cock else (_dark(c, 0.95 if i % 2 else 0.75)), -half, y, -4 - i * 1.1, half, y + 0.7, -2.9 - i * 1.1)
+	for i: int in 3:
+		_b(Bone.NECK, (Color("#f4f0e6") if i == 0 else Color("#1f5a5a")) if cock else c, -1.05, 6.6 + i, 1.8 + i * 0.35, 1.05, 7.7 + i, 3.8 + i * 0.35)
+	_b(Bone.HEAD, Color("#1d4f63") if cock else c, -1.05, 9.4, 2.4, 1.05, 11.4, 4.6)
+	_pair(Bone.HEAD, Color("#cf2f2a") if cock else c.lightened(0.15), 1.05, 9.9, 3.2, 1.14, 11, 4.5)
+	_pair(Bone.HEAD, EYE, 1.14, 10.3, 3.7, 1.2, 10.7, 4.1)
+	_b(Bone.HEAD, Color("#e6d3a0"), -0.35, 9.9, 4.6, 0.35, 10.6, 5.6)
+	_wings(Color("#b07a48") if cock else _dark(c, 0.88), _dark(c, 0.75), 6.2, -2.2, 2.0, 1.9, 7.6)
+	_bird_legs(Color("#8a8f78"), 4)
+
+
+func _duck(drake: bool) -> void:
+	var grey := Color("#c9c6bf") if drake else Color("#a8845a")
+	_b(Bone.BODY, grey, -1.9, 2.4, -3.4, 1.9, 5.4, 1.4)
+	_b(Bone.BODY, Color("#7a4632") if drake else Color("#8d6a45"), -1.7, 2.6, 1.4, 1.7, 5.8, 3.2)
+	_b(Bone.BODY, Color("#2f3a35") if drake else _dark(grey), -1.2, 4, -4.8, 1.2, 5.2, -3.4)
+	_b(Bone.BODY, WHITE_FUR if drake else _dark(grey, 0.9), -0.8, 4.9, -5.4, 0.8, 5.6, -4.4)
+	_pair(Bone.BODY, Color("#3557a8"), 1.9, 3.8, -2.2, 2.4, 4.6, -0.8)
+	_b(Bone.NECK, WHITE_FUR if drake else grey, -0.9, 5.4, 1.8, 0.9, 6.2, 3.4)
+	_b(Bone.NECK, Color("#1f7a45") if drake else grey, -0.95, 6.2, 1.9, 0.95, 8.4, 3.6)
+	_b(Bone.HEAD, Color("#1f7a45") if drake else _dark(grey, 0.9), -1.15, 8, 1.9, 1.15, 10.2, 4.3)
+	_pair(Bone.HEAD, EYE, 1.15, 9.1, 3.2, 1.22, 9.6, 3.7)
+	_b(Bone.HEAD, Color("#e8b433") if drake else Color("#c98a3c"), -0.7, 8.4, 4.3, 0.7, 9, 6)
+	_wings(_dark(grey, 0.86), _dark(grey, 0.6), 4.8, -2.4, 1.2, 1.9, 7.0)
+	_bird_legs(Color("#e07a2c"), 2.6)
+
+
+func _fox() -> void:
+	var c := Color("#d9692a")
+	var dark := Color("#3a2620")
+	_b(Bone.BODY, c, -1.9, 5.6, -5.8, 1.9, 9.6, 5)
+	_b(Bone.BODY, WHITE_FUR, -1.3, 5.2, 0, 1.3, 5.7, 5)
+	_b(Bone.BODY, WHITE_FUR, -1.2, 5.6, 5, 1.2, 9, 5.5)
+	for i: int in 4:
+		var half: float = [0.9, 1.4, 1.5, 1.0][i]
+		_b(Bone.TAIL, c if i < 3 else WHITE_FUR, -half, 7.4 - i * 1.0 - half, -8 - i * 2.1, half, 7.6 - i * 1.0 + half, -5.7 - i * 2.1)
+	_b(Bone.NECK, c, -1.5, 7.4, 4, 1.5, 11, 7)
+	_b(Bone.HEAD, c, -1.8, 9.4, 6, 1.8, 12.4, 8.8)
+	_b(Bone.HEAD, c, -0.9, 9.6, 8.8, 0.9, 11, 11)
+	_b(Bone.HEAD, WHITE_FUR, -1.4, 9.1, 7.4, 1.4, 9.8, 10.6)
+	_b(Bone.HEAD, EYE, -0.4, 10.4, 11, 0.4, 11.1, 11.4)
+	_pair(Bone.HEAD, EYE, 1.0, 11, 8.8, 1.5, 11.6, 8.9)
+	_pair(Bone.HEAD, c, 0.7, 12.4, 6.4, 1.9, 13.6, 7.2)
+	_pair(Bone.HEAD, dark, 0.95, 13.6, 6.5, 1.7, 14.6, 7.1)
+	for front: bool in [true, false]:
+		var z := 4.0 if front else -4.8
+		_legs(front, c, 0.6, 3.6, z - 1.0, 1.8, 7, z + 1.0)
+		_legs(front, dark, 0.7, 0, z - 0.6, 1.6, 3.7, z + 0.6)
+		_legs(front, dark, 0.7, 0, z + 0.6, 1.6, 0.6, z + 1.1)
+
+
+func _squirrel() -> void:
+	var c := Color("#b95a26")
+	_b(Bone.BODY, c, -1.1, 0.8, -1.6, 1.1, 3.4, 1.0)
+	_b(Bone.BODY, WHITE_FUR, -0.7, 1, 1.0, 0.7, 3.2, 1.25)
+	for part: Array in [[1.0, 2.6, -2.7, -1.6], [2.0, 5.2, -3.6, -2.0], [4.4, 6.4, -3.2, -1.4], [5.4, 6.6, -2.0, -0.9]]:
+		_b(Bone.TAIL, c, -0.75, part[0], part[2], 0.75, part[1], part[3])
+	_b(Bone.HEAD, c, -0.95, 3.4, 0, 0.95, 5.1, 2.0)
+	_b(Bone.HEAD, c, -0.5, 3.5, 2.0, 0.5, 4.4, 2.6)
+	_pair(Bone.HEAD, EYE, 0.95, 4.2, 1.1, 1.02, 4.7, 1.6)
+	_pair(Bone.HEAD, _dark(c), 0.45, 5.1, 0.3, 0.9, 6.2, 0.7)
+	_legs(true, c, 0.3, 1.9, 0.8, 0.8, 2.6, 2.0)
+	_legs(false, c, 0.5, 0, -1.4, 1.4, 1.7, 0.4)
+	_legs(false, _dark(c), 0.5, 0, 0.4, 1.3, 0.4, 1.1)
+
+
+func _hedgehog() -> void:
+	var c := Color("#5d4a3a")
+	_b(Bone.BODY, c, -1.8, 0.7, -2.4, 1.8, 2.7, 1.6)
+	_b(Bone.BODY, _dark(c, 0.9), -1.4, 2.7, -1.9, 1.4, 3.3, 1.2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for i: int in 34:
+		var x := rng.randf_range(-1.7, 1.7)
+		var z := rng.randf_range(-2.4, 1.5)
+		var y := 3.2 if absf(x) < 1.3 and z > -1.8 and z < 1.1 else 2.6
+		_b(Bone.BODY, Color("#a99476"), x - 0.1, y, z - 0.1, x + 0.1, y + 0.45, z + 0.1)
+	_b(Bone.HEAD, Color("#c4a27c"), -1.1, 0.6, 1.6, 1.1, 2.2, 2.7)
+	_b(Bone.HEAD, Color("#c4a27c"), -0.5, 0.7, 2.7, 0.5, 1.4, 3.6)
+	_b(Bone.HEAD, EYE, -0.25, 1.0, 3.6, 0.25, 1.4, 3.8)
+	_pair(Bone.HEAD, EYE, 0.6, 1.5, 2.7, 0.9, 1.8, 2.76)
+	for front: bool in [true, false]:
+		var z := 1.0 if front else -1.6
+		_legs(front, Color("#8a6d52"), 0.6, 0, z - 0.4, 1.4, 0.9, z + 0.6)
+
+
+func _owl() -> void:
+	var c := Color("#8a6238")
+	var face := Color("#ecd9b4")
+	_b(Bone.BODY, c, -1.9, 1.2, -1.6, 1.9, 6.6, 1.2)
+	_b(Bone.BODY, face, -1.5, 1.4, 1.2, 1.5, 6.2, 1.6)
+	for i: int in 7:
+		_b(Bone.BODY, c, -1.2 + (i % 3) * 0.95, 1.9 + i * 0.55, 1.6, -0.9 + (i % 3) * 0.95, 2.4 + i * 0.55, 1.65)
+	_b(Bone.BODY, _dark(c, 0.8), -1.1, 0, -2.2, 1.1, 2.6, -1.4)
+	_b(Bone.HEAD, c, -2, 6.4, -1.5, 2, 9.8, 1.2)
+	_b(Bone.HEAD, face, -1.7, 6.7, 1.2, 1.7, 9.2, 1.6)
+	_pair(Bone.HEAD, EYE, 0.4, 7.7, 1.6, 1.2, 8.5, 1.7)
+	_b(Bone.HEAD, Color("#c98a3c"), -0.25, 7.1, 1.6, 0.25, 7.8, 2.0)
+	for i: int in 3:
+		_pair(Bone.BODY, _dark(c, 0.88 - i * 0.08), 1.9, 1.6 + i * 0.3, -1.9 + i * 0.4, 2.35 - i * 0.05, 6.2 - i * 1.4, 0.9 - i * 0.5)
+	_legs(false, Color("#d8bd8e"), 0.4, 0, 0, 1.2, 1.3, 1.0)

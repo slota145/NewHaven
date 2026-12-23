@@ -32,7 +32,12 @@
 | `../people/clothes_land_v01.jpg`, `clothes_town_v01.jpg` | **stroje zawodów** i ich narzędzia; budowniczy na później |
 | `../people/work_poses_v01.jpg` | klatki ruchu: chód, noszenie, siekiera, kosa, ciasto, dłuto, wiosła — wzór dla animacji pracy |
 | `../people/settlers_scene_v01.jpg` | cała osada przy pracy: nastrój, do którego dążymy |
-| `../people/clothes_future_v01.jpg` | na później: szkutnik, marynarz, rybak morski, myśliwy, zbieraczka, kowal, karczmarz, kapitan portu |
+| `../nature/wildlife_v01.jpg`, `wildlife_poses_v01.jpg` | **dzika zwierzyna**: jelenie, dziki, zające, bażanty, a dla klimatu lis, wiewiórka, jeż, sowa i kaczki; klatki ruchu (w grze: `AnimalMeshes`, `WildlifeView`) |
+| `../nature/forage_v01.jpg` | **dary lasu**: krzaki, grzyby, zioła, leszczyna i dzika jabłoń w pięciu stanach (dla zbieraczy) |
+| `../nature/forest_scene_v01.jpg` | las z myśliwymi i zbieraczami: nastrój, do którego dążymy |
+| `../buildings/hunter_gatherer_v01.jpg` | **chata myśliwych** (w grze: `WorkshopModels`) i chata zbieraczy |
+| `../people/hunter_poses_v01.jpg` | praca myśliwych (`HunterWork`) i zbieraczy: klatki ruchu |
+| `../people/clothes_future_v01.jpg` | szkutnik, marynarz, rybak morski, myśliwy; na później: zbieraczka, kowal, karczmarz, kapitan portu |
 | `../ships/cutter_sheet_v01.jpg` | **kuter rybacki — główny arkusz** (w grze: `CutterMesh`, `CutterRig`) |
 | `../ships/cutter_stages_v01.jpg` | **siedem etapów budowy kutra** na pochylni |
 | `../ships/launch_v01.jpg` | wodowanie: plusk, chorągiewki, mewy i mały tłumek |

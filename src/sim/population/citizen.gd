@@ -9,7 +9,9 @@ enum Stage { CHILD, ADULT, ELDER }
 ## ABOARD: on a ship in the harbour, about to go ashore. WATCH: at the harbour, looking at the ship or the sea.
 ## BRING: a woodcutter with the logs of a tree on the way to the hut.
 ## CREW: on board of a cutter, or on the way to it. LOAD: filling a basket from its hold.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD }
+## Hunters (Hunting): TRACK: on the way to or from the game. STALK: sneaking. AIM: kneeling with the bow. DRESS: getting the
+## game ready to carry. GAME: carrying it to the lodge.
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME }
 
 var id: int
 var given_name: String

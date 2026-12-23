@@ -37,6 +37,14 @@ static func centre(cell: int, map_size: int) -> Vector2:
 	return Vector2(cell % map_size + 0.5, cell / map_size + 0.5)
 
 
+## Ends the way at that cell of it.
+func cut(at: int) -> void:
+	if at < cells.size() - 1:
+		cells = cells.slice(0, at + 1)
+		times = times.slice(0, at + 1)
+		arrive_tick = depart_tick + ceili(times[-1] / float(UNITS))
+
+
 func to_dict() -> Dictionary:
 	return {"c": Array(cells), "t": Array(times), "from": depart_tick, "to": arrive_tick}
 

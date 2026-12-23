@@ -84,6 +84,10 @@ func _run() -> void:
 		await _trip(game, out, part)
 		quit()
 		return
+	if part.begins_with("hunt_"):
+		await _hunt(game, out, part)
+		quit()
+		return
 	if part in ["shipyard", "shipyard_late", "launch", "shipyard_quay", "shipyard_ui"]:
 		await _shipyard(game, out, part)
 		quit()
@@ -1719,3 +1723,114 @@ func _boat_shot(game: Node, out: String, file_name: String, turn: float, distanc
 	game.rig.snap()
 	await _frames(24)
 	_save(out, file_name)
+
+
+## Wild animals and hunters. hunt_herd: the herds; hunt_lodge: the lodge in the day; hunt_go: a hunt from sneaking to the shot;
+## hunt_home: tying and carrying the game.
+func _hunt(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(4, 2)
+	sim.stockpile.add_all({&"bread": 900} as Dictionary[StringName, int])
+	if part == "hunt_herd":
+		_hour(sim, 8)
+		for kind: int in Animal.Kind.size():
+			for h: WildlifeSystem.Herd in sim.wildlife.herds.values():
+				if h.kind == kind:
+					for i: int in 200:
+						if h.members.all(func(id: int) -> bool: return not sim.wildlife.animals[id].moving()):
+							break
+						sim.step()
+					var middle := Vector2.ZERO
+					for id: int in h.members:
+						middle += sim.wildlife.animals[id].at(sim.tick) / h.members.size()
+					_clear_around(game, sim.region.index(int(middle.x), int(middle.y)), 8.0)
+					_look(game, sim.region.index(int(middle.x), int(middle.y)), 40.0, 17.0 if kind < 2 else 11.0)
+					await _settle(game)
+					_save(out, "herd_%d" % kind)
+					var a := sim.wildlife.animals[h.members[0]]
+					sim.wildlife.frighten_herd(h.id, middle + Vector2(3, 3))
+					for i: int in 2:
+						sim.step()
+					_look(game, sim.region.index(int(a.at(sim.tick).x), int(a.at(sim.tick).y)), 60.0, 10.0)
+					await _settle(game)
+					_save(out, "herd_%d_run" % kind)
+					break
+		return
+	var camp := Walk.centre(sim.routine.camp(), sim.region.size)
+	var b: Building = null
+	for r: int in range(16, 60, 3):
+		for i: int in 12:
+			var at := Vector2i((camp + Vector2.from_angle(i * TAU / 12.0) * r).floor())
+			if b == null and sim.buildings.check(&"hunter_lodge", at, 0) == BuildingSystem.Problem.NONE:
+				b = sim.buildings.buildings[sim.buildings.place(&"hunter_lodge", at, 0)]
+	_done_at_once(sim, b)
+	sim.region.remove_trees_in(b.rect().grow(5))
+	game.region_view.rebuild_trees(PackedInt32Array(range(sim.region.size * sim.region.size)))
+	var house := sim.region.index(b.rect().get_center().x, b.rect().get_center().y + 1)
+	if part == "hunt_lodge":
+		_hour(sim, 9)
+		for i: int in 3:
+			sim.step()
+		b.output = {&"meat": 14, &"hide": 2}
+		sim.hunting.hunts.clear()
+		sim.hunting._of.clear()
+		game.citizens_view._stations_old = true
+		sim.logistics.instant = false
+		for id: int in sim.population.citizens:
+			var c := sim.population.citizens[id]
+			if c.workplace_id == b.id:
+				c.cell = sim.routine.door_cell(b)
+				c.walk = null
+				c.act = Citizen.Act.WORK
+				c.building_id = b.id
+				c.until_tick = 1 << 30
+		b.status = ProductionSystem.Status.WORKING
+		game.runner.clock.set_paused(true)
+		for i: int in 3:
+			_look(game, house, [28.0, -35.0, 150.0][i], [15.0, 15.0, 22.0][i])
+			await _settle(game)
+			_save(out, "lodge_%d" % i)
+		game.build_tool.selected.emit(b.id)
+		_look(game, house, 10.0, 12.0)
+		await _settle(game)
+		_save(out, "lodge_panel")
+		return
+	var goals: Array = [[Hunt.Stage.STALK, 6, 11.0], [Hunt.Stage.AIM, 11, 6.0], [Hunt.Stage.SHOT, 1, 13.0]] if part == "hunt_go" \
+		else [[Hunt.Stage.TIE, 8, 8.0], [Hunt.Stage.CARRY, 9, 9.0], [Hunt.Stage.CARRY, 30, 9.0]]
+	var n := 0
+	for g: Array in goals:
+		var h: Hunt = null
+		for i: int in 6000:
+			h = sim.hunting.hunts.get(b.id)
+			if h and h.stage == g[0] and sim.tick - h.since >= g[1] and (Hunt.big(h.kind) or part == "hunt_go"):
+				break
+			sim.step()
+		var c: Citizen = sim.population.citizens[h.party[0]]
+		var at := game.citizens_view.position_of(c, sim.tick) as Vector4
+		var ahead := Vector2(at.x, at.z)
+		var yaw := 60.0
+		if sim.wildlife.animals.has(h.prey):
+			var prey := sim.wildlife.animals[h.prey].at(sim.tick)
+			yaw = rad_to_deg(atan2(prey.x - ahead.x, prey.y - ahead.y)) + 75.0
+			ahead = ahead.lerp(prey, 1.0 if part == "hunt_home" else 0.1 if g[0] == Hunt.Stage.AIM else 0.5)
+		else:
+			yaw = rad_to_deg(at.w) + 70.0
+		_clear_around(game, sim.region.index(int(ahead.x), int(ahead.y)), 9.0)
+		_look(game, sim.region.index(int(ahead.x), int(ahead.y)), yaw, g[2])
+		game.rig.target = Vector3(ahead.x, sim.region.surface_m(int(ahead.x), int(ahead.y)) + 0.6, ahead.y)
+		game.rig.snap()
+		await _settle(game)
+		_save(out, "%s_%d" % [part, n])
+		n += 1
+
+
+## Paused, with everybody where they belong; the animals still finish lying down or lifting the head.
+func _settle(game: Node) -> void:
+	_arrive(game)
+	game.wildlife._states.clear()
+	for i: int in 14:
+		game.wildlife.step(0.1, float(game.runner.simulation.tick) + 0.01, 1.0, Vector2(game.rig.target.x, game.rig.target.z), 20.0)
+	await _frames(24)
+	_arrive(game)
+	await _frames(3)

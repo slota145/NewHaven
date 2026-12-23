@@ -50,6 +50,12 @@ func _initialize() -> void:
 		"jobs": ["rybak morski", "rybaczka morska"]}, [],
 		{"yard": 4.6, "spots": [Vector3(-2.3, 2.1, 180), Vector3(-0.9, 2.1, 180), Vector3(1.55, 3.3, 0), Vector3(2.75, 3.3, 0)],
 		"poses": ["bench", "bench", "bench", "bench"]})
+	_building(&"hunter_lodge", "Chata myśliwych", &"food", Vector2i(8, 9), {&"wood": 14, &"planks": 6}, 300,
+		"Dwoje myśliwych tropi prawdziwą zwierzynę: podchodzą ją po cichu i przynoszą mięso oraz skóry. Młodych i ostatnich par nie ruszają, więc las się nie wyludni. Postaw ją z dala od gwaru, blisko lasu i polan.",
+		Color(0.42, 0.3, 0.2), Color(0.45, 0.3, 0.2), 2.6, true,
+		{"workers": 2, "outputs": {&"meat": 14, &"hide": 2}, "time": 300, "harvest": &"game", "radius": 70,
+		"jobs": ["myśliwy", "myśliwa"]}, [],
+		{"yard": 4.0, "spots": [Vector3(-2.75, 2.3, 180), Vector3(0.0, 3.0, 90)], "poses": ["bench", "bench"]})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej rolników i zboża. Pełna obsada zbiera plony mniej więcej raz dziennie.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],

@@ -28,6 +28,9 @@ var harbour: HarbourSystem
 ## Shipyards and our own ships.
 var fleet: FleetSystem
 var food: FoodSystem
+## Wild animals and the hunters after them.
+var wildlife: WildlifeSystem
+var hunting: Hunting
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -64,8 +67,11 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	population = PopulationSystem.new(self, p_names)
 	workforce = WorkforceSystem.new(self)
 	food = FoodSystem.new(self)
+	wildlife = WildlifeSystem.new(self)
+	hunting = Hunting.new(self)
 	stockpile.add_all(setup.starting_goods)
 	population.add_settlers(setup.starting_families, setup.starting_children)
+	wildlife.populate()
 
 
 ## Queues a player action for the start of the next tick.
@@ -111,6 +117,8 @@ func step() -> void:
 	population.step()
 	harbour.step()
 	fleet.step()
+	wildlife.step()
+	hunting.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -142,6 +150,8 @@ func to_dict() -> Dictionary:
 		"roads": roads.to_dict(),
 		"harbour": harbour.to_dict(),
 		"fleet": fleet.to_dict(),
+		"wildlife": wildlife.to_dict(),
+		"hunting": hunting.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
 		"new_trees": paths.new_trees.keys(),
@@ -204,6 +214,8 @@ func from_dict(d: Dictionary) -> void:
 	paths.from_dict(d.get("wear", []), d.get("new_trees", []))
 	for cell: Variant in d.get("walked", []):
 		paths.walked[int(cell)] = true
+	wildlife.from_dict(d.get("wildlife", {}))
+	hunting.from_dict(d.get("hunting", {}))
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if d.has("rng"):

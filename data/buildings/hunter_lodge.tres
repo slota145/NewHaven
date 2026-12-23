@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_ehjlc"]
+
+[resource]
+script = ExtResource("1_ehjlc")
+id = &"hunter_lodge"
+display_name = "Chata myśliwych"
+description = "Dwoje myśliwych tropi prawdziwą zwierzynę: podchodzą ją po cichu i przynoszą mięso oraz skóry. Młodych i ostatnich par nie ruszają, więc las się nie wyludni. Postaw ją z dala od gwaru, blisko lasu i polan."
+category = &"food"
+footprint = Vector2i(8, 9)
+build_cost = Dictionary[StringName, int]({
+&"planks": 6,
+&"wood": 14
+})
+build_time = 300
+workers = 2
+job_male = "myśliwy"
+job_female = "myśliwa"
+recipe_outputs = Dictionary[StringName, int]({
+&"hide": 2,
+&"meat": 14
+})
+recipe_time = 300
+harvest = &"game"
+work_radius = 70
+wall_color = Color(0.42, 0.3, 0.2, 1)
+roof_color = Color(0.45, 0.3, 0.2, 1)
+wall_height = 2.6
+chimney = true
+yard = 4.0
+work_spots = Array[Vector3]([Vector3(-2.75, 2.3, 180), Vector3(0, 3, 90)])
+work_poses = Array[String](["bench", "bench"])

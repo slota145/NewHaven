@@ -7,7 +7,7 @@ extends RefCounted
 ## The simple form (detail = false) is one mesh with its hair, for people far from the camera.
 
 enum Tint { FIXED, SHIRT, LOWER, SKIN, HAIR, EYE_WHITE, EYE }
-enum Bone { TORSO, HEAD, UPPER_ARM_L, UPPER_ARM_R, FOREARM_L, FOREARM_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SKIRT, TOOL, SAW }
+enum Bone { TORSO, HEAD, UPPER_ARM_L, UPPER_ARM_R, FOREARM_L, FOREARM_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SKIRT, TOOL, SAW, _FREE, ARROW }
 
 const CUBE := 0.05
 ## Clothes by the building somebody works in; without work PLAIN.
@@ -17,12 +17,12 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
-	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole"]
+	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow"]
 ## Hairstyles; the last of each fit under a hat.
 const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
 const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
@@ -42,6 +42,7 @@ const STRAW := Color("#dcb556")
 const STRAW_DARK := Color("#b98d3a")
 const RED := Color("#b5412f")
 const NAVY := Color("#2f3f63")
+const CLOAK := Color("#4c7a3a")
 const ONE := Color.WHITE
 
 static var _kept: Dictionary[StringName, ArrayMesh] = {}
@@ -227,6 +228,13 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.coat = Color("#eab93a")
 			c.boots = Color("#3c4148")
 			c.hat = &"souwester"
+		&"hunter_lodge":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#cbb48c")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#465061")
+			c.vest = Color("#7a5232")
+			c.hat = &"hood"
 	return c
 
 
@@ -261,6 +269,18 @@ func _b(bone: Bone, tint: Tint, c: Color, x0: float, y0: float, z0: float, x1: f
 				_indices.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
 
 
+## Half of a bow's string: the first end belongs to the bow, the second to the arrow.
+func _string(from: Vector3, to: Vector3) -> void:
+	for side: Vector3 in [Vector3(0.12, 0, 0), Vector3(-0.12, 0, 0)]:
+		var start := _vertices.size()
+		_vertices.append_array([(from + side) * CUBE, (from - side) * CUBE, (to - side) * CUBE, (to + side) * CUBE])
+		for i: int in 4:
+			_normals.append(Vector3.UP)
+			_colors.append(LINEN)
+			_uv.append(Vector2(Tint.FIXED, Bone.FOREARM_L if i < 2 else Bone.ARROW))
+		_indices.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
+
+
 func _build() -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -280,7 +300,7 @@ static func _dark(c: Color, k := 0.82) -> Color:
 
 func _body(outfit: StringName, female: bool) -> void:
 	var c := clothes(outfit, female)
-	_legs(c, outfit, female)
+	_legs(c, outfit, female and outfit != &"hunter_lodge")
 	_torso(c, outfit, female)
 	for side: int in 2:
 		_arm(c, side, outfit)
@@ -445,6 +465,22 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				_b(t, Tint.SHIRT, ONE, -5.6, 19.6, -3.3, 5.6, 23.3, 3.3, false)
 				_b(t, Tint.SHIRT, _dark(ONE, 0.85), -3.4, 17.4, 3.0, 3.4, 19.8, 3.5)
 				_b(t, Tint.SHIRT, _dark(ONE, 0.85), -4.0, 16.6, -3.4, 4.0, 19.8, -2.8)
+		&"hunter_lodge":
+			# a cloak over the shoulders and down the back, a belt across the chest, the quiver
+			_b(t, Tint.FIXED, CLOAK, -6.6, 21.6, -3.4, 6.6, 23.5, 3.3, false)
+			_b(t, Tint.FIXED, _light(CLOAK, 1.12), -4.4, 23.0, -3.3, 4.4, 24.5, 3.5)
+			_b(t, Tint.FIXED, CLOAK, -5.6, 12.6 if _detail else 6.0, -4.0, 5.6, 22.0, -3.2, false)
+			_b(Bone.SKIRT, Tint.FIXED, _dark(CLOAK, 0.92), -5.9, 5.4, -4.3, 5.9, 13.2, -3.3)
+			for i: int in 3 if _detail else 0:
+				_b(Bone.SKIRT, Tint.FIXED, _dark(CLOAK, 0.78), -4.2 + i * 3.8, 5.5, -4.42, -3.6 + i * 3.8, 13.0, -4.2)
+			for i: int in 7 if _detail else 0:
+				_b(t, Tint.FIXED, LEATHER_DARK, -4.6 + i * 1.3, 20.2 - i, 2.9, -2.9 + i * 1.3, 21.6 - i, 3.16 if not female or i > 3 else 3.75)
+			for i: int in 5 if _detail else 0:
+				_b(t, Tint.FIXED, LEATHER, 0.2 + i * 0.65, 14.6 + i * 1.9, -6.3, 3.0 + i * 0.65, 17.0 + i * 1.9, -4.0, i % 2 == 0)
+			for i: int in 5 if _detail else 0:
+				var ax := 3.0 + (i % 3) * 0.75
+				_b(t, Tint.FIXED, HANDLE, ax, 24.0, -5.9 + i * 0.3, ax + 0.35, 27.4 + (i % 2) * 0.8, -5.5 + i * 0.3)
+				_b(t, Tint.FIXED, WHITE, ax - 0.15, 26.4 + (i % 2) * 0.8, -6.0 + i * 0.3, ax + 0.5, 28.2 + (i % 2) * 0.8, -5.4 + i * 0.3)
 		&"mill":
 			# flour everywhere
 			for i: int in 9:
@@ -474,6 +510,9 @@ func _arm(c: Clothes, side: int, outfit: StringName) -> void:
 		if not c.bare_arms:
 			_b(upper, tint, _light(sleeve, 1.08) if tint == Tint.FIXED else _dark(ONE, 0.88), x - 0.25, 16.3, -1.95, x + 3.25, 17.6, 1.95)
 		_b(fore, Tint.SKIN, ONE, x + 0.2, 12.6, -1.4, x + 2.8, 17.0, 1.4, false)
+	if outfit == &"hunter_lodge":
+		_b(fore, Tint.FIXED, LEATHER, x - 0.1, 12.8, -1.7, x + 3.1, 16.2, 1.7)
+		_b(fore, Tint.FIXED, LEATHER_DARK, x - 0.2, 14.2, -1.8, x + 3.2, 14.8, 1.8)
 	var hand := Tint.SKIN if c.gloves.a == 0.0 else Tint.FIXED
 	var skin := ONE if c.gloves.a == 0.0 else c.gloves
 	_b(fore, hand, skin, x + 0.1, 10.6, -1.5, x + 2.9, 12.9, 1.5, false)
@@ -662,6 +701,15 @@ func _hat(hat: StringName) -> void:
 			_round(f, c, 5.6, 32.6, 34.4, 1.3, 0.2, false)
 			_round(f, _light(c, 1.05), 4.5, 34.4, 35.2, 1.4, 0.0)
 			_b(h, f, _dark(c, 0.8), -3.4, 31.4, 4.4, 3.4, 32.0, 6.2)
+		&"hood":
+			_b(h, f, CLOAK, -4.9, 31.6, -5.0, 4.9, 34.6, 4.7, false)
+			_b(h, f, _light(CLOAK, 1.1), -4.0, 34.6, -4.6, 4.0, 35.8, 3.4)
+			_b(h, f, CLOAK, -5.0, 24.6, -5.5, 5.0, 33.6, -3.2 if _detail else 0.6, false)
+			_b(h, f, _dark(CLOAK, 0.9), -2.2, 30.4, -6.6, 2.2, 34.4, -5.4)
+			for s: int in [-1, 1]:
+				_b(h, f, CLOAK, minf(s * 4.35, s * 5.1), 24.8, -3.4, maxf(s * 4.35, s * 5.1), 32.0, 3.6)
+				_b(h, f, _light(CLOAK, 1.14), minf(s * 4.1, s * 5.2), 25.4, 3.4, maxf(s * 4.1, s * 5.2), 32.4, 4.6)
+			_b(h, f, _light(CLOAK, 1.14), -5.0, 31.6, 4.4, 5.0, 33.0, 5.1)
 		&"baker":
 			_round(f, _dark(WHITE, 0.93), 4.75, 31.4, 33.2, 0.7, 0.0, false)
 			_round(f, WHITE, 5.7, 33.2, 35.6, 1.4, 0.0, false)
@@ -759,6 +807,20 @@ func _tool(what: StringName) -> void:
 			for i: int in 4:
 				_b(t, f, IRON if i < 3 else IRON_LIGHT, X - 0.6, Y + 0.2 + i * 1.6, 12.6 - i * 0.5, X + 0.6, Y + 1.9 + i * 1.6, 13.8 - i * 0.5)
 				_b(t, f, IRON if i < 3 else IRON_LIGHT, X - 0.6, Y - 1.9 - i * 1.6, 12.6 - i * 0.5, X + 0.6, Y - 0.2 - i * 1.6, 13.8 - i * 0.5)
+		&"bow", &"bow_arrow":
+			# in the left hand, across the forearm: upright when the arm points ahead. The string follows the arrow.
+			var l := Bone.FOREARM_L
+			for i: int in 10:
+				var z0 := -13.0 + i * 2.6
+				var middle := absf(z0 + 1.3) / 13.0
+				var y := 10.2 + 5.4 * middle * middle
+				_b(l, f, HANDLE if i in [4, 5] else LEATHER_LIGHT, -X - 0.4, y - 0.7 - 0.5 * middle, z0 - 0.1, -X + 0.4, y + 0.6 + 0.6 * middle, z0 + 2.7)
+			for s: int in [-1, 1]:
+				_string(Vector3(-X, 15.6, s * 12.8), Vector3(-X, 15.6, 0))
+			if what == &"bow_arrow":
+				_b(Bone.ARROW, f, HANDLE, -X - 0.2, 1.4, -0.2, -X + 0.2, 15.6, 0.2)
+				_b(Bone.ARROW, f, IRON, -X - 0.35, 0.0, -0.35, -X + 0.35, 1.5, 0.35)
+				_b(Bone.ARROW, f, WHITE, -X - 0.5, 13.0, -0.12, -X + 0.5, 15.2, 0.12)
 		&"stick":
 			# down to the ground along the arm
 			_b(t, f, LEATHER, X - 0.4, 0.2, 1.2, X + 0.4, 14.6, 2.0)

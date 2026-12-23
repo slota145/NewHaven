@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -23,9 +23,10 @@ const STATUS_TEXT := {
 	Status.NO_CUTTER: "Brak wolnego kutra — zamów go w stoczni",
 	Status.NO_PIER: "Kuter nie ma miejsca przy pomoście, do którego da się dojść",
 	Status.SMALL_CREW: "Za mała załoga — trzeba co najmniej 2 osób",
+	Status.NO_GAME: "W okolicy nie ma teraz zwierzyny do upolowania",
 }
 ## Statuses that need the player's attention (the view marks the building).
-const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS, Status.NO_CUTTER, Status.NO_PIER, Status.SMALL_CREW]
+const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS, Status.NO_CUTTER, Status.NO_PIER, Status.SMALL_CREW, Status.NO_GAME]
 ## Ticks between searches for a tree when there was none.
 const SEARCH_EVERY := 30
 const MIN_BUFFER := 24
@@ -178,6 +179,13 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if def.harvest == &"fish":
 		b.cycle_active = false
 		return Status.OUTPUT_FULL if fish_full(b, def) else Status.WORKING if working_hours else Status.OFF_HOURS
+	if Hunting.hunts_here(def):
+		b.cycle_active = false
+		if _sim.hunting.full(b):
+			return Status.OUTPUT_FULL
+		if not working_hours:
+			return Status.OFF_HOURS
+		return Status.NO_GAME if _sim.hunting.nothing_found(b) else Status.WORKING
 	if not b.cycle_active:
 		for good: StringName in def.recipe_inputs:
 			if b.input.get(good, 0) < def.recipe_inputs[good]:

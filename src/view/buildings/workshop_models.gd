@@ -5,7 +5,7 @@ extends RefCounted
 ## a simple form for the distance and stages of construction. The ground of the plot is level with the floor here,
 ## because people work in front of the building. Things around them match the work stations in the definitions.
 
-const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house"]
+const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge"]
 const TIMBER := HouseModels.TIMBER
 const WOOD := HouseModels.WOOD
 const LIGHT := HouseModels.WOOD_LIGHT
@@ -27,6 +27,9 @@ const BRICKS: Array[Color] = [Color("#9c4a38", 0.0), Color("#ab5542", 0.0), Colo
 ## Top of the stone base of the walls, and how far roofs reach beyond the walls (m).
 const BASE := 0.72
 const EAVES := HouseModels.EAVES
+## Before the hunters' lodge: the middle of the frame for hides and the floor of the smokehouse, from the middle of the plot.
+const HIDE_FRAME := Vector3(-2.75, 1.05, 1.35)
+const SMOKEHOUSE := Vector3(2.85, 0.1, 1.1)
 ## The mill, an octagon: half its width at the ground, above the gallery and under the cap; the gallery's height and reach.
 const MILL_FOOT := 2.25
 const MILL_LOW := 2.0
@@ -103,6 +106,8 @@ static func look(def: BuildingDef, which: int) -> Look:
 	var straw: Array[Color] = [Color("#d9b25a", 0.0), Color("#e0be6c", 0.0), Color("#cca34b", 0.0), Color("#e6cc7a", 0.0)]
 	var blue: Array[Color] = [Color("#4b6484", 0.0), Color("#567192", 0.0), Color("#425974", 0.0), Color("#627e9f", 0.0)]
 	var russet: Array[Color] = [Color("#8a4a30", 0.0), Color("#97563a", 0.0), Color("#7c4029", 0.0), Color("#a26244", 0.0)]
+	var russet_moss: Array[Color] = [Color("#8a4230", 0.0), Color("#97503a", 0.0), Color("#7c3a29", 0.0), Color("#6f7a34", 0.0), Color("#93492f", 0.0), Color("#a25a40", 0.0)]
+	var pine: Array[Color] = [Color("#46503c", 0.0), Color("#505a42", 0.0), Color("#3d4636", 0.0), Color("#5f7038", 0.0), Color("#4a5544", 0.0)]
 	s.roof = brown
 	match def.id:
 		&"woodcutter":
@@ -121,6 +126,11 @@ static func look(def: BuildingDef, which: int) -> Look:
 			s.shutter = LINEN
 			s.plaster = Color("#51758a", 0.0) if which == 0 else Color("#8a4431", 0.0)
 			s.timber = LINEN if which == 0 else PALE
+		&"hunter_lodge":
+			s.logs = true
+			s.roof = russet_moss if which == 0 else pine
+			s.plaster = Color("#5f412a", 0.0)
+			s.timber = TIMBER
 		&"net_house":
 			s.boards = true
 			s.paint = Color("#a34a33", 0.0) if which == 0 else Color("#4f7a86", 0.0)
@@ -434,6 +444,11 @@ static func _panes(def: BuildingDef, wall: int) -> Array[Vector3]:
 				return [Vector3(1.05, 1.3, 0.8)]
 			if wall == 1:
 				return [Vector3(0.0, 1.3, 0.8)]
+		&"hunter_lodge":
+			if wall == 2:
+				return [Vector3(-1.75, 1.35, 0.7), Vector3(1.55, 1.35, 0.7)]
+			if wall < 2:
+				return [Vector3(-0.9, 1.35, 0.7)] if wall == 0 else [Vector3(0.0, 1.35, 0.7)]
 		&"net_house":
 			if wall == 2:
 				return [Vector3(-2.0, 1.35, 0.8), Vector3(2.0, 1.35, 0.8)]
@@ -481,6 +496,8 @@ static func _wall(m: MeshBuilder, def: BuildingDef, s: Look, wall: int, detail: 
 		_pretzel_sign(m, f)
 	if def.id == &"net_house" and detail:
 		_net_house_wall(m, f, wall)
+	if def.id == &"hunter_lodge" and wall == 2:
+		_trophy(m, f)
 	if def.id == &"fisher_hut" and detail:
 		_fishing_gear(m, f, wall)
 	if inside:
@@ -542,6 +559,21 @@ static func _gate(m: MeshBuilder, f: HouseModels.Face, s: Look, detail: bool) ->
 	HouseModels._plate(m, f, -0.05, 0.05, y + 1.1, y + 1.38, 0.55, 0.69, IRON)
 	HouseModels._plate(m, f, -0.02, 0.02, y - 0.45, y + 1.15, 0.6, 0.64, HouseModels.ROPE)
 	HouseModels._plate(m, f, -0.05, 0.09, y - 0.62, y - 0.45, 0.59, 0.65, IRON)
+
+
+## White antlers over the door.
+static func _trophy(m: MeshBuilder, f: HouseModels.Face) -> void:
+	var bone := Color("#e6dcc4", 0.0)
+	HouseModels._plate(m, f, -0.11, 0.11, 2.62, 2.98, 0.08, 0.24, bone)
+	HouseModels._plate(m, f, -0.07, 0.07, 2.45, 2.64, 0.08, 0.26, _tint(bone, 0.93))
+	for s: float in [-1.0, 1.0]:
+		HouseModels._plate(m, f, minf(s * 0.03, s * 0.08), maxf(s * 0.03, s * 0.08), 2.78, 2.84, 0.24, 0.25, HOLE)
+		var p := Vector2(s * 0.1, 2.95)
+		for step: Vector2 in [Vector2(0.24, 0.1), Vector2(0.2, 0.2), Vector2(0.1, 0.24), Vector2(0.06, 0.2)]:
+			var q := p + Vector2(step.x * s, step.y)
+			m.beam(f.at(p.x, p.y, 0.18), f.at(q.x, q.y, 0.22), 0.075, bone)
+			m.beam(f.at(q.x, q.y, 0.22), f.at(q.x - s * 0.1, q.y + 0.2, 0.36), 0.055, bone)
+			p = q
 
 
 static func _pretzel_sign(m: MeshBuilder, f: HouseModels.Face) -> void:
@@ -841,6 +873,8 @@ static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 			m.beam(Vector3(0.05, y + 0.05, 2.75), Vector3(0.35, y + 0.05, 2.95), 0.08, IRON)
 			m.beam(Vector3(0.65, y + 0.05, 2.75), Vector3(0.35, y + 0.05, 2.95), 0.08, IRON)
 			m.beam(Vector3(0.15, y + 0.05, 2.1), Vector3(0.55, y + 0.05, 2.1), 0.07, WOOD)
+		&"hunter_lodge":
+			_lodge_yard(m, y)
 		&"net_house":
 			_net_yard(m, y)
 		&"sawmill":
@@ -889,6 +923,61 @@ static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 				var wheel := MeshBuilder.new()
 				_wheel(wheel, Vector3.ZERO, 0.28)
 				m.append(wheel, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(2.3, y + 0.31, z)))
+
+
+## The frame for hides, a bench for making arrows, the smokehouse, the target and a rack with bows. The hides and the
+## meat are drawn by CitizensView, when there are any.
+static func _lodge_yard(m: MeshBuilder, y: float) -> void:
+	var at := HIDE_FRAME
+	for s: float in [-1.0, 1.0]:
+		m.box(Vector3(at.x + s * 0.74 - 0.05, y, at.z - 0.05), Vector3(at.x + s * 0.74 + 0.05, 2.05, at.z + 0.05), WOOD)
+		m.beam(Vector3(at.x + s * 0.74, y, at.z - 0.35), Vector3(at.x + s * 0.74, 0.9, at.z), 0.06, WOOD)
+	for h: float in [0.28, 1.86]:
+		m.box(Vector3(at.x - 0.84, h, at.z - 0.04), Vector3(at.x + 0.84, h + 0.08, at.z + 0.04), LIGHT, true)
+	# shafts and feathers on a low bench
+	m.box(Vector3(-3.1, y + 0.24, 1.58), Vector3(-2.4, y + 0.3, 1.86), LIGHT, true)
+	for x: float in [-3.04, -2.52]:
+		m.box(Vector3(x, y, 1.62), Vector3(x + 0.07, y + 0.24, 1.82), WOOD)
+	for i: int in 5:
+		m.box(Vector3(-3.0, y + 0.3, 1.61 + i * 0.045), Vector3(-2.45, y + 0.32, 1.63 + i * 0.045), PALE)
+		m.box(Vector3(-3.0, y + 0.3, 1.6 + i * 0.045), Vector3(-2.88, y + 0.335, 1.64 + i * 0.045), LINEN)
+	# the smokehouse, open to the front
+	var h := SMOKEHOUSE
+	m.box(h + Vector3(-0.55, -0.02, -0.5), h + Vector3(0.55, 0.1, 0.5), HouseModels.STONES[1])
+	for part: Array in [[-0.5, -0.44, -0.45, 0.42], [0.44, 0.5, -0.45, 0.42], [-0.5, 0.5, -0.45, -0.39]]:
+		m.box(h + Vector3(part[0], 0.1, part[2]), h + Vector3(part[1], 1.5, part[3]), WOOD)
+	m.box(h + Vector3(-0.44, 0.1, -0.39), h + Vector3(0.44, 0.14, 0.42), HOLE)
+	m.box(h + Vector3(-0.46, 1.46, 0.05), h + Vector3(0.46, 1.52, 0.12), LIGHT, true)
+	m.box(h + Vector3(-0.46, 1.46, -0.24), h + Vector3(0.46, 1.52, -0.17), LIGHT, true)
+	for i: int in 4:
+		var half := 0.68 - i * 0.18
+		m.box(h + Vector3(-half, 1.5 + i * 0.14, -0.58), h + Vector3(half, 1.66 + i * 0.14, 0.58), _tint(TIMBER, 1.0 + 0.12 * (i % 2)), true)
+	for i: int in 3:
+		m.box(h + Vector3(-0.3 + i * 0.2, 0.14, -0.2), h + Vector3(-0.16 + i * 0.2, 0.26, 0.3), BARK if i % 2 else PALE)
+	# the target looks to the left, at whoever shoots
+	var t := Vector3(3.2, 1.12, 3.0)
+	var rings: Array[Color] = [HAY, Color("#c98a3c", 0.0), HAY, Color("#b4472c", 0.0)]
+	for i: int in 4:
+		var r := 0.48 - i * 0.12
+		var d := t.x - 0.02 * i
+		m.box(Vector3(d - 0.05, t.y - r, t.z - r * 0.62), Vector3(3.3, t.y + r, t.z + r * 0.62), rings[i], true)
+		m.box(Vector3(d - 0.05, t.y - r * 0.62, t.z - r), Vector3(3.3, t.y + r * 0.62, t.z + r), rings[i], true)
+	for z: float in [-0.35, 0.35]:
+		m.beam(Vector3(3.1, y, t.z + z), Vector3(3.34, 1.6, t.z + z * 0.3), 0.07, WOOD)
+	m.beam(Vector3(3.75, y, t.z), Vector3(3.34, 1.6, t.z), 0.07, WOOD)
+	# spare bows by the wall
+	for x: float in [-1.35, -0.75]:
+		m.box(Vector3(x - 0.04, y, 0.78), Vector3(x + 0.04, 1.35, 0.86), WOOD)
+	m.box(Vector3(-1.45, 1.27, 0.78), Vector3(-0.65, 1.35, 0.86), LIGHT, true)
+	for x: float in [-1.18, -0.92]:
+		var before := Vector3(x, 0.3, 0.9)
+		for i: int in 6:
+			var k := (i + 1) / 6.0
+			var next := Vector3(x + 0.14 * sin(k * PI), 0.3 + k * 1.2, 0.9)
+			m.beam(before, next, 0.035, CRUST)
+			before = next
+	_stump(m, Vector3(1.75, y, 1.3), 0.25, 0.4)
+	_barrel(m, Vector3(1.6, y, 4.0), 0.27, 0.75)
 
 
 ## Floats, a net and a lifebelt of cork on the walls of the fisher's hut, a wooden fish over the door.
@@ -1244,6 +1333,21 @@ static func _inside(m: MeshBuilder, def: BuildingDef) -> void:
 			_barrel(m, Vector3(a.x + 0.35, y, b.y - 0.4), 0.28, 0.8)
 			_barrel(m, Vector3(b.x - 0.4, y, b.y - 0.4), 0.27, 0.75)
 			PortMeshes._coil(m, Vector3(b.x - 1.1, y, b.y - 0.45), 0.25)
+		&"hunter_lodge":
+			HouseModels._hearth(m, hearth(def), b.x)
+			# a bunk bed, a table with benches, furs on the floor, barrels
+			for h: float in [0.35, 1.45]:
+				m.box(Vector3(a.x + 0.05, h, a.y + 0.05), Vector3(a.x + 1.95, h + 0.22, a.y + 0.9), LIGHT, true)
+				m.box(Vector3(a.x + 0.1, h + 0.22, a.y + 0.1), Vector3(a.x + 0.45, h + 0.34, a.y + 0.85), LINEN)
+				m.box(Vector3(a.x + 0.5, h + 0.2, a.y + 0.03), Vector3(a.x + 1.97, h + 0.33, a.y + 0.92), Color("#5c7a45", 0.0) if h < 1.0 else Color("#8a5c36", 0.0))
+			for p: Vector2 in [Vector2(0.05, 0.05), Vector2(1.87, 0.05), Vector2(0.05, 0.82), Vector2(1.87, 0.82)]:
+				m.box(Vector3(a.x + p.x, y, a.y + p.y), Vector3(a.x + p.x + 0.09, 2.0, a.y + p.y + 0.09), WOOD)
+			_bench(m, Vector3(-1.2, y, -1.7), Vector3(0.5, 0.95, -0.95))
+			for z: float in [-2.15, -0.75]:
+				_bench(m, Vector3(-1.1, y, z), Vector3(0.4, 0.55, z + 0.28))
+			m.box(Vector3(-2.7, y + 0.02, -1.6), Vector3(-1.7, y + 0.06, -0.6), Color("#a8683c", 0.0))
+			_barrel(m, Vector3(a.x + 0.4, y, b.y - 0.45), 0.28, 0.8)
+			_barrel(m, Vector3(a.x + 1.05, y, b.y - 0.45), 0.27, 0.75)
 		&"net_house":
 			HouseModels._hearth(m, hearth(def), b.x)
 			# rolled nets on shelves, a table, oilskins on hooks, barrels of salt

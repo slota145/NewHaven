@@ -1,5 +1,7 @@
 # Zwierzyna, myśliwi i zbieracze: prompty do Gemini
 
+**Obrazki są gotowe (2026-12-23).** Opisy: `docs/STYLE_GUIDE.md`.
+
 Kolejność ma znaczenie: najpierw prompt 1, potem jego gotowy obrazek dołączaj do 2, 5 i 6.
 Najważniejsze są 1, 2 i 3. Stroje myśliwego i zbieraczki już mamy (`people/clothes_future_v01.jpg`).
 

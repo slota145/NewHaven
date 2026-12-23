@@ -59,6 +59,41 @@ static func load_of(good: StringName) -> ArrayMesh:
 			return PortMeshes.fish_lying(true)
 		&"fish":
 			return PortMeshes.fish_basket()
+		&"meat":
+			# a board with two hams
+			b.box(Vector3(-0.3, -0.12, -0.18), Vector3(0.3, -0.07, 0.18), Color("#8a6238", 0.0), true)
+			for i: int in 2:
+				b.box(Vector3(-0.26 + i * 0.27, -0.07, -0.12), Vector3(-0.02 + i * 0.27, 0.1, 0.1), Color("#b4523f", 0.0))
+				b.box(Vector3(-0.19 + i * 0.27, -0.03, 0.1), Vector3(-0.09 + i * 0.27, 0.05, 0.22), Color("#efe6d2", 0.0), true)
+		&"ham":
+			# hangs from its bone
+			b.box(Vector3(-0.012, 0.0, -0.012), Vector3(0.012, 0.16, 0.012), Color("#d8c9a4", 0.0), true)
+			b.box(Vector3(-0.03, -0.1, -0.03), Vector3(0.03, 0.02, 0.03), Color("#efe6d2", 0.0), true)
+			b.box(Vector3(-0.085, -0.4, -0.075), Vector3(0.085, -0.08, 0.075), Color("#b4523f", 0.0), true)
+			b.box(Vector3(-0.09, -0.34, -0.05), Vector3(-0.07, -0.16, 0.05), Color("#e6b8a0", 0.0), true)
+		&"hide":
+			# rolled up and tied
+			b.box(Vector3(-0.32, -0.12, -0.13), Vector3(0.32, 0.12, 0.13), Color("#a8683c", 0.0), true)
+			b.box(Vector3(-0.325, -0.07, -0.08), Vector3(0.325, 0.07, 0.08), Color("#dcb98c", 0.0), true)
+			for x: float in [-0.18, 0.18]:
+				b.box(Vector3(x - 0.02, -0.13, -0.14), Vector3(x + 0.02, 0.13, 0.14), Color("#4a3020", 0.0), true)
+		&"stretched_hide":
+			# the middle of the frame is the origin; the smooth side to the front
+			for part: Array in [[-0.34, 0.34, -0.42, 0.4], [-0.5, 0.5, 0.22, 0.44], [-0.5, 0.5, -0.5, -0.3], [-0.12, 0.12, 0.4, 0.62], [-0.05, 0.05, -0.64, -0.4]]:
+				b.box(Vector3(part[0], part[2], -0.02), Vector3(part[1], part[3], 0.02), Color("#b87848", 0.0), true)
+			b.box(Vector3(-0.2, -0.32, 0.02), Vector3(0.2, 0.32, 0.028), Color("#d3a072", 0.0), true)
+			for x: float in [-1.0, 1.0]:
+				for y: float in [-0.42, 0.34]:
+					b.beam(Vector3(x * 0.48, y, 0), Vector3(x * 0.68, y * 1.25, 0), 0.02, Color("#e8dfc8", 0.0))
+		&"arrow":
+			# flies towards +z, the point is the origin
+			b.box(Vector3(-0.01, -0.01, -0.72), Vector3(0.01, 0.01, -0.06), Color("#9a6b3e", 0.0), true)
+			b.box(Vector3(-0.018, -0.018, -0.07), Vector3(0.018, 0.018, 0.0), Color("#8f9498", 0.0), true)
+			b.box(Vector3(-0.03, -0.005, -0.72), Vector3(0.03, 0.005, -0.6), Color("#f4f0e6", 0.0), true)
+		&"game_pole":
+			b.box(Vector3(-0.035, -0.035, -1.65), Vector3(0.035, 0.035, 1.65), Color("#6b4527", 0.0), true)
+			for z: float in [-0.5, 0.3]:
+				b.box(Vector3(-0.06, -0.09, z - 0.05), Vector3(0.06, 0.05, z + 0.05), Color("#e8dfc8", 0.0), true)
 		&"bread":
 			b.box(Vector3(-0.3, -0.15, -0.2), Vector3(0.3, 0.08, 0.2), Color("#8a6238", 0.0), true)
 			for i: int in 3:

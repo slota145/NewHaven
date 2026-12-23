@@ -344,6 +344,7 @@ func _start(b: Building, def: BuildingDef) -> int:
 	_sim.paths.clear_wear(cells_of(b))
 	_sim.paths.update_rect(b.rect())
 	_sim.routine.on_building_placed(b)
+	_sim.wildlife.on_building_placed(b.rect())
 	if def.slip:
 		_sim.fleet.refresh()
 	_sim.events.building_placed.emit(b.id)

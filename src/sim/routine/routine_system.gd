@@ -66,7 +66,7 @@ func step() -> void:
 
 ## The person's job or home changed: decide again now (someone on the way finishes the walk first).
 func replan(c: Citizen) -> void:
-	if c.walk == null and c.act != Citizen.Act.ABOARD and _sim.fleet.fishing.ship_of(c) == null:
+	if c.walk == null and c.act != Citizen.Act.ABOARD and _sim.fleet.fishing.ship_of(c) == null and _sim.hunting.hunt_of(c) == null:
 		c.until_tick = 0
 
 
@@ -147,6 +147,9 @@ func home_cell(c: Citizen) -> int:
 func _decide(c: Citizen) -> void:
 	if _sim.fleet.fishing.ship_of(c):
 		c.until_tick = SeaFishing.FAR  # until they go ashore
+		return
+	if _sim.hunting.hunt_of(c):
+		c.until_tick = SeaFishing.FAR  # Hunting says what is next
 		return
 	if c.cell < 0:
 		c.cell = home_cell(c)
@@ -250,6 +253,10 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	if fishes and minute >= b.work_start_minute:
 		_fisher(c, work, left)
 		return
+	if Hunting.hunts_here(def) and minute >= b.work_start_minute:
+		if not _sim.hunting.set_out(c, work, b.work_end_minute - minute):
+			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
+		return
 	if work.target >= 0 and minute >= b.work_start_minute:
 		var cell := _beside(work.target, c.id)
 		if cell >= 0:
@@ -273,6 +280,52 @@ func _put_wood(c: Citizen, hut: Building) -> void:
 	if hut:
 		hut.output[&"wood"] = hut.output.get(&"wood", 0) + c.wood
 	c.wood = 0
+
+
+# --- hunters (Hunting) --------------------------------------------------------------------------------------
+
+## Where somebody is now, also on the way.
+func cell_now(c: Citizen) -> int:
+	return c.walk.cells[clampi(roundi(c.walk.progress(_sim.tick)), 0, c.walk.cells.size() - 1)] if c.walk else c.cell
+
+
+## Sends somebody to a place, where they wait for what is next.
+func send(c: Citizen, act: Citizen.Act, cell: int, building_id: int, pace: float) -> void:
+	c.cell = cell_now(c)
+	c.walk = null
+	c.act = act
+	c.building_id = building_id
+	c.until_tick = SeaFishing.FAR
+	if c.cell == cell:
+		return
+	var way := _sim.paths.route(c.cell, cell)
+	if way.is_empty():
+		c.cell = cell
+	else:
+		c.walk = _sim.paths.walk(way, _sim.tick, pace)
+		c.until_tick = c.walk.arrive_tick
+
+
+## Ends the way at the next cell.
+func halt(c: Citizen) -> void:
+	if c.walk:
+		c.walk.cut(ceili(c.walk.progress(_sim.tick)))
+		c.until_tick = maxi(c.walk.arrive_tick, _sim.tick + 1)
+
+
+## Decides on their own again.
+func let_go(c: Citizen) -> void:
+	c.until_tick = c.walk.arrive_tick if c.walk else 0
+
+
+## At the workplace for a while after coming back.
+func rest_at_work(c: Citizen, building_id: int, ticks: int) -> void:
+	if c.walk:
+		return
+	c.act = Citizen.Act.WORK
+	c.building_id = building_id
+	var left := _sim.balance.work_end_minute - _sim.calendar.minute_of_day(_sim.tick)
+	c.until_tick = _sim.tick + clampi(ticks, 1, maxi(left, 1))
 
 
 # --- fishers ------------------------------------------------------------------------------------------------

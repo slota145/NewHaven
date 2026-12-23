@@ -44,6 +44,8 @@ var roads: RoadsView
 var ships: ShipView
 ## The cutters, for those on board (may be missing in tests).
 var fleet: FleetView
+## Draws the game hunters carry (optional).
+var wildlife: WildlifeView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
 var frozen := Vector2(0.2, 0.3)
 ## Trees being cut: where the woodcutters stand (optional).
@@ -80,6 +82,9 @@ var _yaw: Dictionary[int, float] = {}
 ## Each worker's number in the team (which station they take).
 var _station: Dictionary[int, int] = {}
 var _net_houses: Array[int] = []
+var _lodges: Array[int] = []
+## Where the first hunter of a hunt was drawn in this frame, for the pole between the two.
+var _leaders: Dictionary[int, Transform3D] = {}
 var _stations_old := true
 ## The people of each bakery, in the order of their numbers.
 var _bakers: Dictionary[int, Array] = {}
@@ -118,6 +123,7 @@ func _process(delta: float) -> void:
 	var boats := 0
 	_load_counts.clear()
 	_out.clear()
+	_leaders.clear()
 	carts_shown = 0
 	if _stations_old:
 		_number_workers()
@@ -170,6 +176,11 @@ func _process(delta: float) -> void:
 				unload_pose = SeaWork.pose(how[2], Time.get_ticks_msec() / 1000.0, id)
 			elif fleet and c.act == Citizen.Act.LOAD and c.walk == null:
 				var how := _fill_basket(c, time)
+				place = how[0]
+				unload_pose = how[1]
+			var hunt := _sim.hunting.hunt_of(c)
+			if hunt and not (c.walk and _on_water(Vector3(place.x, 0, place.z))):
+				var how := HunterWork.look(self, _sim, c, hunt, time)
 				place = how[0]
 				unload_pose = how[1]
 			if c.act == Citizen.Act.UNLOAD and c.walk == null:
@@ -276,10 +287,13 @@ func _process(delta: float) -> void:
 				var arms := Transform3D(basis, pos + basis * LOAD)
 				_show_load(&"basket", arms)
 				_show_fish(id, c.fish, arms * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
+			if hunt:
+				_show_hunt(c, hunt, Transform3D(basis.orthonormalized(), pos), time)
 			_show_person(c, Transform3D(basis, pos), pose, inside)
 		_park()
 		_moor()
 		_bakeries(time)
+		_show_lodges()
 	_carts.visible_instance_count = carts_shown
 	for key: int in _pieces:
 		_pieces[key].visible_instance_count = _piece_counts.get(key, 0)
@@ -690,6 +704,63 @@ func _bakeries(time: float) -> void:
 			_show_load(thing[0], room * (thing[1] as Transform3D))
 
 
+## The arrow in the air, the game and the pole it hangs on.
+func _show_hunt(c: Citizen, h: Hunt, at: Transform3D, time: float) -> void:
+	var first := h.party[0] == c.id
+	if first:
+		for a: Transform3D in HunterWork.arrow(self, _sim, h, time):
+			_show_load(&"arrow", a)
+	if h.stage != Hunt.Stage.CARRY or wildlife == null:
+		return
+	if first:
+		_leaders[h.lodge] = at
+	if Hunt.big(h.kind) and h.party.size() > 1:
+		if first or not _leaders.has(h.lodge):
+			return  # drawn with the second one
+	elif not first:
+		return
+	var alone := Transform3D(at.basis, at * Vector3(0, 0, -HunterWork.POLE))  # the other one has left: the end drags behind
+	var things := HunterWork.carried(h, _leaders[h.lodge], at if not first else alone)
+	wildlife.carry(things[0], things[1], things[2])
+	if things[3] != null:
+		_show_load(&"game_pole", things[3])
+
+
+## Hides on the frame and meat in the smokehouse of hunters' lodges, as much as there really is.
+func _show_lodges() -> void:
+	for id: int in _lodges:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done:
+			continue
+		var middle := ProductionSystem.centre(b)
+		var yard := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
+		if b.output.get(Hunting.HIDE, 0) > 0:
+			_show_load(&"stretched_hide", yard * Transform3D(Basis.IDENTITY, WorkshopModels.HIDE_FRAME))
+		for i: int in mini(ceili(b.output.get(Hunting.MEAT, 0) / 5.0), 6):
+			@warning_ignore("integer_division")
+			_show_load(&"ham", yard * Transform3D(Basis(Vector3.UP, i * 0.7), WorkshopModels.SMOKEHOUSE + Vector3(-0.24 + (i % 3) * 0.24, 1.32, 0.12 - (i / 3) * 0.3)))
+
+
+## A hunter at the lodge: scrapes a hide or makes arrows; the other one shoots at the target.
+func _lodge_pose(b: Building, spot: int, beat: float, at: Transform3D) -> float:
+	if spot == 0:
+		return 9.0 + beat if b.output.get(Hunting.HIDE, 0) > 0 else 60.0 + beat * 0.99
+	var t := fmod(Time.get_ticks_msec() / 1000.0, 5.0) if _clock and not _clock.paused else 2.5
+	var target := at * Vector3(0, 1.12, HunterWork.POLE + 0.7)
+	if t < 3.0:
+		return 62.0 + HunterWork.draw(t / 3.0)
+	if t < 3.16:
+		_show_load(&"arrow", HunterWork.fly(at * Vector3(0, 1.15, 0.8), target, (t - 3.0) / 0.16))
+	else:
+		_show_load(&"arrow", Transform3D(at.basis.orthonormalized(), target))
+	return 63.0
+
+
+## Height of the ground, on roads their surface.
+func ground_at(at: Vector2) -> float:
+	return _smooth_ground(at)
+
+
 ## Between the hands of somebody bending down (pose 21..22 of citizen.gdshader), from their feet.
 static func _hands(phase: float) -> Vector3:
 	const HIP := 0.65
@@ -920,6 +991,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 	var spot := _spot_of(c, def)
 	if def.slip:
 		return _ship_pose(c, b, def, chop, at, yaw)
+	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
+		return _lodge_pose(b, spot, beat, at)
 	if b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
 		return 0.0
 	if def.field and buildings and buildings.field(b.id):
@@ -948,9 +1021,12 @@ func _number_workers() -> void:
 	_station.clear()
 	_bakers.clear()
 	_net_houses.clear()
+	_lodges.clear()
 	for house: Building in _sim.buildings.buildings.values():
 		if house.def_id == &"net_house":
 			_net_houses.append(house.id)
+		elif house.def_id == &"hunter_lodge":
+			_lodges.append(house.id)
 	var count: Dictionary[int, int] = {}
 	# in the order of RoutineSystem.rank_of
 	var ids := _sim.population.citizens.keys()
@@ -1190,10 +1266,13 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 		return &"hoe"
 	if pose >= 30.0:
 		return [&"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel",
-			&"mallet", &"caulking", &"brush", &"adze", &"", &"sledge", &"pole", &""][clampi(floori((pose - 30.0) / 2.0), 0, 12)]
+			&"mallet", &"caulking", &"brush", &"adze", &"", &"sledge", &"pole", &"", &"bow", &"bow_arrow" if fposmod(pose, 2.0) < 0.995 else &"bow", &"",
+			&"bow_arrow" if fposmod(pose, 2.0) < 0.995 else &"bow"][clampi(floori((pose - 30.0) / 2.0), 0, 16)]
 	match outfit:
 		&"woodcutter":
 			return &"axe_back"
+		&"hunter_lodge":
+			return &"bow" if c.act == Citizen.Act.TRACK or c.act == Citizen.Act.GAME else &""
 		&"storehouse":
 			return &"frame"
 		&"net_house":
