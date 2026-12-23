@@ -313,3 +313,25 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
 - Fantasy rzadko i jako wielkie wydarzenie: na początek jedno lub dwa stworzenia (np. gryf i wąż morski w basenie przy porcie), jedno jajo, wysiadywanie i dorastanie na oczach gracza, bez wpływu na gospodarkę;
   przełącznik przy zakładaniu nowej gry.
 - Kolejność: źródła jedzenia → zwierzęta w ogóle (hodowla) → menażeria → pierwsze jajo.
+
+## 18. Dźwięki, interfejs, humor i dużo towarów (2026-12-23)
+
+**Pomysły autora**
+- **Dźwięki i muzyka** z PixelLab: gra bardzo ich potrzebuje.
+- **Nowy interfejs** odtworzony według konceptu z Gemini (`assets/concepts/ui/ui.md`), do tego ikony towarów.
+- **Kilka wariantów animacji bezczynności** dla mieszkańców.
+- **Dymki mieszkańców**: komentują to, co się dzieje, same z siebie albo po tapnięciu. Przyjaźnie i żartobliwie, okazjonalnie burzą
+  czwartą ścianę i mówią wprost do gracza. **Humor jest bardzo ważny, ale gra nie ma być parodią.**
+- **Bardzo dużo różnorodnych towarów**, które mają sens i pasują do sielskiego klimatu.
+
+**Propozycje do dyskusji (jeszcze nieprzyjęte)**
+- Dźwięki: otoczenie zależne od miejsca kamery (morze, las, wieś), odgłosy pracy równo z animacją, cicha muzyka co jakiś czas;
+  osobne suwaki; przy szybkim czasie odgłosy pracy cichną.
+- Ikony towarów i budynków renderowane z modeli z gry; z Gemini tylko symbole i ramki.
+- Dymki: mało naraz, bez powtórek, teksty wynikają z prawdziwej sytuacji (zawód, pogoda, połów, nazwa kutra);
+  czwarta ściana najwyżej raz na kilkadziesiąt dymków; wyłączane w ustawieniach.
+- Towary: **mało potrzeb, dużo sposobów na ich spełnienie**. Mieszkaniec chce „coś do jedzenia”, nie konkretnie jagód; różnorodność
+  cieszy (weselszy dom, kwiaty w oknach), a jej brak nie karze.
+- Każdy towar ma co najmniej dwa zastosowania i widać go w świecie. Łańcuch ma najwyżej trzy kroki.
+- Region ma swoje specjały, reszta przypływa statkiem albo z innych osad (sekcja 8).
+- Na górnym pasku grupy zamiast wszystkich towarów, po tapnięciu szczegóły; album odkrytych towarów z żartobliwymi opisami.
