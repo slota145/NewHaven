@@ -4,6 +4,8 @@ Pomysł autora (2026-12-23). Najpierw prompt 1 (jak to ma wyglądać), potem jeg
 Gra składa interfejs sama: teksty pisze czcionką z polskimi literami, a z obrazków bierze ramki, deski, pergamin i symbole.
 Ikony towarów i budynków robimy z modeli z gry, nie z Gemini.
 
+**Wszystkie trzy obrazki są od 2026-12-23**: `screen_v01.jpg`, `parts_v01.jpg`, `symbols_v01.jpg`.
+
 | Prompt | Dołącz | Plik |
 |---|---|---|
 | 1. Cały ekran | zrzut z gry, `style/village_summer_v01.jpg`, `style/flags_v01.jpg` | `ui/screen_v01` |

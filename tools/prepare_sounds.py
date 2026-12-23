@@ -17,10 +17,10 @@ def limit(a,top=.89):
     g=np.convolve(np.pad(g,(k,k),'edge'),np.ones(2*k+1)/(2*k+1),'valid'); return np.clip(a*g,-top,top)
 # name: (from, to) seconds; the hit is right at the start
 ONE=dict(axe_a=(.24,1.0),axe_b=(.026,.29),axe_c=(.07,.9),split_a=(.04,1.1),split_b=(0,.9),tree_a=(.2,3.4),tree_b=(0,2.2),saw_a=(.04,.6),saw_b=(.06,.62),
- scythe_a=(.18,.72),scythe_b=(0,.9),scythe_c=(.15,.8),pick_a=(0,.9),pick_b=(.18,.55),chisel_a=(0,.5),chisel_b=(.04,.4),mallet_b=(0,.5),mallet_c=(0,.7),mallet_d=(.27,.8),
- hammer_a=(.19,.49),hammer_b=(.24,.7),hoe_a=(.05,.6),hoe_b=(.02,.6),oar_a=(.03,1.4),oar_b=(.03,1.15),oar_c=(0,1.25),fish_a=(.05,1.15),bow_a=(.09,.7),
+ scythe_a=(.18,.72),scythe_b=(0,.9),scythe_c=(.15,.8),pick_a=(0,.9),chisel_a=(0,.5),mallet_b=(0,.5),mallet_c=(0,.7),
+ hammer_b=(.24,.7),hoe_a=(.05,.6),hoe_b=(.02,.6),oar_a=(.03,1.4),oar_b=(.03,1.15),oar_c=(0,1.25),fish_a=(.05,1.15),bow_a=(.09,.7),
  rustle_a=(.1,.95),rustle_b=(0,.95),wings_a=(.1,1.6),wings_b=(.03,1.0),gull_a=(0,2),gull_b=(.1,2.95),gull_c=(.05,1.15),gull_d=(0,3),crow_a=(.08,1.5),
- song_a=(0,2.2),song_b=(.3,1.5),bell_a=(0,3),cheer_a=(0,3),tap_a=(0,.4),tap_b=(0,.4),place_a=(.28,.9),done_a=(0,1.6))
+ song_a=(0,2.2),song_b=(.3,1.5),bell_a=(0,3),cheer_a=(0,3),done_b=(0,1.6),done_c=(0,1.6),tap_a=(0,.4),tap_b=(0,.4),place_a=(.28,.9))
 def one(n):
     a=rd(n); s,e=ONE[n]; a=a[int(s*R):int(e*R)].copy()
     # exact start: just before the first real sound
@@ -39,7 +39,7 @@ def loop(n):
     w=wave.open(p,'w'); w.setparams((1,2,R,0,'NONE','')); w.writeframes((np.clip(a*g,-1,1)*32767).astype('<i2').tobytes()); w.close()
     a=a*g*10**((-24-lufs(p))/20); wr(n,limit(a),1 if n.startswith('amb') else 2,32000 if n.startswith('amb') else R)
     return n,len(a)/R,abs(a[0]-a[-1])/np.abs(np.diff(a)).max()
-MUS=['music_feast','music_feast_2','music_calm','music_calm_2','music_harbour','music_harbour_2']
+MUS=['music_feast','music_feast_2','med_meadow','med_tavern','med_fantasy','med_harbour']
 def mus(n):
     subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'raw/{n}.mp3','-af',f'volume={-18-lufs(f"raw/{n}.mp3"):.2f}dB','-ar','44100','-map_metadata','-1','-map','0:a','-c:a','libvorbis','-q:a','0',f'{OUT}/{n}.ogg'],check=True); return n
 if __name__=='__main__':

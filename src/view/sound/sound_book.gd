@@ -11,11 +11,11 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"split": [["split_a", "split_b"], -4.0, SoundSettings.WORK],
 	&"saw": [["saw_a", "saw_b"], -13.0, SoundSettings.WORK],
 	&"scythe": [["scythe_a", "scythe_b", "scythe_c"], -13.0, SoundSettings.WORK],
-	&"pick": [["pick_a", "pick_b"], -4.0, SoundSettings.WORK],
-	&"chisel": [["chisel_a", "chisel_b"], -12.0, SoundSettings.WORK],
-	&"mallet": [["mallet_b", "mallet_c", "mallet_d"], -5.0, SoundSettings.WORK],
+	&"pick": [["pick_a"], -4.0, SoundSettings.WORK],
+	&"chisel": [["chisel_a"], -12.0, SoundSettings.WORK],
+	&"mallet": [["mallet_b", "mallet_c"], -5.0, SoundSettings.WORK],
 	&"caulking": [["mallet_b"], -14.0, SoundSettings.WORK],
-	&"hammer": [["hammer_a", "hammer_b"], -9.0, SoundSettings.WORK],
+	&"hammer": [["hammer_b"], -9.0, SoundSettings.WORK],
 	&"hoe": [["hoe_a", "hoe_b"], -12.0, SoundSettings.WORK],
 	&"oar": [["oar_a", "oar_b", "oar_c"], -13.0, SoundSettings.WORK],
 	&"fish": [["fish_a"], -10.0, SoundSettings.WORK],
@@ -32,7 +32,7 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"bell": [["bell_a"], -10.0, SoundSettings.INTERFACE],
 	&"tap": [["tap_a", "tap_b"], -16.0, SoundSettings.INTERFACE],
 	&"place": [["place_a"], -9.0, SoundSettings.INTERFACE],
-	&"done": [["done_a"], -11.0, SoundSettings.INTERFACE],
+	&"done": [["done_b", "done_c"], -11.0, SoundSettings.INTERFACE],
 }
 ## Sounds without an end: [recordings, volume (dB), bus]. Several recordings of different length play together, so that
 ## the ear does not find where they begin again.
@@ -50,8 +50,8 @@ const LOOPS: Dictionary[StringName, Array] = {
 	&"ship": [["loop_ship_a"], -7.0, SoundSettings.WORK],
 	&"cart": [["loop_cart_a"], -7.0, SoundSettings.WORK],
 }
-const CALM: Array[String] = ["music_calm", "music_harbour", "music_calm_2", "music_harbour_2"]
-const MENU := "music_harbour"
+const CALM: Array[String] = ["med_meadow", "med_tavern", "med_fantasy", "med_harbour"]
+const MENU := "med_fantasy"
 
 ## Songs of the harvest festival: [recording, where it starts (s), its first beat (s), seconds of one beat]. Each is as long
 ## as FeastView.SONG; the later ones run to the last chord.

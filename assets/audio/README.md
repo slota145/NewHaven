@@ -23,15 +23,14 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | bow_a | fa7031f5-aa4b-4176-a08e-89b1f233f6f9 |
 | cheer_a | a95f5842-8e95-4027-8d73-f31590201825 |
 | chisel_a | 76ce8770-3563-445f-9853-7262066520de |
-| chisel_b | 4b964276-88a0-4c8f-b176-61978a24ebf3 |
 | crow_a | 6d5be9cc-c8da-4e90-bc81-0cb5845f2872 |
-| done_a | 528aa17a-7256-4772-8448-2da46e299a7a |
+| done_b | 8a3189b3-d97d-4d85-b83b-2418007d9487 |
+| done_c | 89f84f3d-a4dd-45f4-a24c-13809234e0aa |
 | fish_a | 55a483d0-49af-4147-98d1-6bceab07e4b5 |
 | gull_a | ce00b019-fe49-488d-8d4d-61aa82f23152 |
 | gull_b | c915b802-0ccd-490a-ad22-0b240c3755de |
 | gull_c | 2e5b3be8-25da-435c-861c-e08908cc2de8 |
 | gull_d | 104ee841-6d1e-4b97-9d1f-195583b1c457 |
-| hammer_a | a4ef3af7-38ce-4428-a4ce-ff198782a83a |
 | hammer_b | 2f08e7d2-75d9-467f-86c9-2ce08e9cd6ba |
 | hoe_a | f4afd93c-914e-42ab-8d7c-df83020896e3 |
 | hoe_b | 44fc852f-c208-4823-a492-b72c37e83eae |
@@ -41,18 +40,16 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | loop_ship_a | a6540973-229b-476f-a61f-f12fea809185 |
 | mallet_b | 6bc45c6d-ba73-4608-b510-d675c11d1f6b |
 | mallet_c | 6ffc10df-b623-4360-8038-dd400a74d60f |
-| mallet_d | 47682b0c-7cd7-4a8b-b01e-3083245e224e |
-| music_calm | 0bd918cf-6852-40af-910e-a1711d6fe098 |
-| music_calm_2 | f01f75ce-e612-4f25-81c9-34eb33653a6f |
+| med_fantasy | 8c903234-dad6-4dbd-aa65-73684c32edac |
+| med_harbour | 163dc6d8-9284-410f-ab5d-221aff7bc75e |
+| med_meadow | cbfd14d5-5359-45ef-b850-f5946c52b4c8 |
+| med_tavern | 6ee526c3-8515-4e05-a71d-6a2be86d5f84 |
 | music_feast | 0b1e948b-47d9-4607-83d6-0b5b0ebdc585 |
 | music_feast_2 | 2be2780e-9b94-4498-838e-baf4135eb01f |
-| music_harbour | cbb45679-629a-4d67-b64c-8b329a333c3d |
-| music_harbour_2 | fc6603e7-4da2-4351-8816-90da39faf260 |
 | oar_a | fa3714f9-46e0-41c1-a63c-aba0a17c81c9 |
 | oar_b | 65577313-dc52-4b13-ad76-234897bd9d75 |
 | oar_c | 29b3003a-338e-423d-b662-9807d66b0a0b |
 | pick_a | 45aa1f76-f700-45dc-9399-300ed3722f57 |
-| pick_b | 873ce163-efea-4889-bbcb-1e9c5f50e0ef |
 | place_a | c403a3c1-2ea2-4f01-8053-0ab50001cb6e |
 | rustle_a | 77d04dd5-978f-435b-9986-bc9f9386220d |
 | rustle_b | e42780ae-12ac-47c4-b2df-1a30c26bf64f |
@@ -71,3 +68,5 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | tree_b | 75836517-25b3-4949-941c-36806c964644 |
 | wings_a | 9634282d-2a1d-44af-9d0a-b1f7c56b97b9 |
 | wings_b | 9530c742-ce52-498b-9d31-295dd8a3e600 |
+
+Drugie wykonania czekające na wybór autora: med_meadow_2 `74b80489-dfe3-409e-8f4d-38c4a4c99e93`, med_tavern_2 `5bf32abc-3b59-4816-9e29-5ddbfd19b89c`, med_fantasy_2 `563dd52d-e68f-4eb9-b432-f42770247d3e`, med_harbour_2 `94e6956c-eb4d-4b37-a00c-2c049afe12c4`.
