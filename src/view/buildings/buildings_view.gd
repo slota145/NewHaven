@@ -86,9 +86,17 @@ func _process(delta: float) -> void:
 		if b.done and def.field:
 			var field := _nodes[id] as FieldNode
 			field.share_out(b.workers)
-			field.grow(ProductionSystem.smooth_progress(b, def, clock.alpha() if clock else 0.0), ceili(float(b.output.get(&"grain", 0)) / Farming.SHEAF))
+			field.grow(ProductionSystem.smooth_progress(b, def, clock.alpha() if clock else 0.0), _waiting(b, def))
 		elif not b.done and floori(b.progress(_sim.tick) * 10.0) != _shown_step.get(id, -1):
 			_refresh(id)
+
+
+## Sheaves or crates at the gate of a field.
+static func _waiting(b: Building, def: BuildingDef) -> int:
+	var n := 0
+	for good: StringName in b.output:
+		n += b.output[good]
+	return ceili(float(n) / Farming.load_size(def))
 
 
 ## Opens the building to look inside and shuts the one open before (0 = only shut).
@@ -127,7 +135,7 @@ func _refresh(id: int) -> void:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	var node: MeshInstance3D = _nodes.get(id)
 	if node == null:
-		node = FieldNode.new() if def.field else MeshInstance3D.new()
+		node = GardenNode.new() if def.garden else FieldNode.new() if def.field else MeshInstance3D.new()
 		if def.field:
 			(node as FieldNode).setup(_sim, b)
 		node.material_override = material

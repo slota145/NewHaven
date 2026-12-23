@@ -182,7 +182,7 @@ static func cost_of(def: BuildingDef, area: int) -> Dictionary[StringName, int]:
 
 ## What a field on the wanted cells would be like: it goes around water, rocks, steep places, roads and
 ## buildings (leaving a way around these), and only its largest piece counts.
-func plan_field(def_id: StringName, wanted: PackedInt32Array) -> FieldPlan:
+func plan_field(def_id: StringName, wanted: PackedInt32Array, crop := Crops.MIXED) -> FieldPlan:
 	var p := FieldPlan.new()
 	var def: BuildingDef = _sim.building_defs.get(def_id)
 	if def == null or not def.field:
@@ -206,6 +206,7 @@ func plan_field(def_id: StringName, wanted: PackedInt32Array) -> FieldPlan:
 		p.skipped[cell] = Problem.TOO_SMALL
 	var b := Building.new()
 	b.cells = p.cells
+	b.crop = crop
 	p.cost = cost_of(def, p.cells.size())
 	if not p.cells.is_empty():
 		p.workers = ProductionSystem.staff(b, def)
@@ -223,14 +224,16 @@ func plan_field(def_id: StringName, wanted: PackedInt32Array) -> FieldPlan:
 
 
 ## Lays out a field on the wanted cells; returns its id, or 0 when it cannot be there.
-func place_field(def_id: StringName, wanted: PackedInt32Array) -> int:
-	var p := plan_field(def_id, wanted)
+func place_field(def_id: StringName, wanted: PackedInt32Array, crop := Crops.MIXED) -> int:
+	var p := plan_field(def_id, wanted, crop)
 	if p.problem != Problem.NONE:
 		_sim.events.command_failed.emit(PROBLEM_TEXT[p.problem])
 		return 0
 	var b := Building.new()
 	b.def_id = def_id
 	b.cells = p.cells
+	if (_sim.building_defs[def_id] as BuildingDef).garden:
+		b.crop = crop if crop in Crops.CHOICES else Crops.MIXED
 	var rect := FieldPlan.bounds(p.cells, _sim.region.size)
 	b.origin = rect.position
 	b.size = rect.size

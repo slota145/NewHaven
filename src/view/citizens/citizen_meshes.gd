@@ -16,6 +16,12 @@ static func boat() -> ArrayMesh:
 	return b.build()
 
 
+## The terrain material reads the alpha of a colour as something green.
+static func _plain(b: MeshBuilder) -> void:
+	for i: int in b.colors.size():
+		b.colors[i].a = 0.0
+
+
 ## What somebody carries in their arms, around the middle of the load.
 static func load_of(good: StringName) -> ArrayMesh:
 	var b := MeshBuilder.new()
@@ -195,6 +201,33 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.06, -0.012, -0.045), Vector3(0.06, 0.012, 0.045), Color("#5c7f2c", 1.0), true)
 		&"needle":
 			b.box(Vector3(-0.06, -0.012, -0.045), Vector3(0.06, 0.012, 0.045), Color("#2f4a2c", 0.5), true)
+		&"crate_mixed", &"crate_carrots", &"crate_onions", &"crate_beans", &"crate_pumpkins", &"crate_cabbages", &"crate_turnips":
+			GardenModels.crate_with(b, StringName(String(good).trim_prefix("crate_")), Vector3(0, -0.12, 0))
+			_plain(b)
+		&"carrots", &"onions", &"beans", &"pumpkins", &"cabbages", &"turnips":
+			GardenModels.crate_with(b, good, Vector3(0, -0.12, 0))
+			_plain(b)
+		&"one_carrots", &"one_onions", &"one_beans", &"one_pumpkins", &"one_cabbages", &"one_turnips":
+			GardenModels.single(b, StringName(String(good).trim_prefix("one_")))
+			_plain(b)
+		&"tiny_carrot":
+			GardenModels.single(b, &"carrots", 0.45)
+			_plain(b)
+		&"seedling":
+			b.box(Vector3(-0.03, -0.04, -0.03), Vector3(0.03, 0.02, 0.03), Color("#5d3d25", 0.0), true)
+			b.beam(Vector3.ZERO, Vector3(0, 0.12, 0), 0.02, Color("#7fbf4c", 0.0))
+			for s: float in [-1.0, 1.0]:
+				b.box(Vector3(s * 0.045 - 0.035, 0.11, -0.025), Vector3(s * 0.045 + 0.035, 0.135, 0.025), Color("#7fbf4c", 0.0), true)
+		&"seedlings":
+			b.box(Vector3(-0.17, 0, -0.12), Vector3(0.17, 0.11, 0.12), Color("#a87846", 0.0))
+			b.box(Vector3(-0.15, 0.1, -0.1), Vector3(0.15, 0.12, 0.1), Color("#5d3d25", 0.0))
+			for i: int in 6:
+				@warning_ignore("integer_division")
+				var at := Vector3(-0.1 + (i % 3) * 0.1, 0.12, -0.05 + (i / 3) * 0.1)
+				b.box(at + Vector3(-0.01, 0, -0.01), at + Vector3(0.01, 0.07, 0.01), Color("#7fbf4c", 0.0))
+				b.box(at + Vector3(-0.04, 0.07, -0.02), at + Vector3(0.04, 0.09, 0.02), Color("#8fcf58", 0.0), true)
+		&"drop":
+			b.box(Vector3(-0.012, -0.035, -0.012), Vector3(0.012, 0.035, 0.012), Color("#8fd0ee", 0.0), true)
 		&"seed":
 			b.box(Vector3.ONE * -0.018, Vector3.ONE * 0.018, Color("#e8c76a", 0.0), true)
 		&"straw":

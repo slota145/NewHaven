@@ -277,6 +277,11 @@ func _table(side: float, foods: Array[StringName]) -> MeshBuilder:
 		m.box(at + Vector3(-0.2, -0.04, -0.15), at + Vector3(0.2, 0.015, 0.15), WOOD)
 		if good in ForageSystem.GOODS:
 			ForageMeshes.heap(m, good, at + Vector3(0, 0.02, 0), Vector2(0.17, 0.12))
+		elif good in Crops.KINDS:
+			var from := m.colors.size()
+			GardenModels.contents(m, good, at + Vector3(0, 0.05, 0), Vector2(0.17, 0.12))
+			for k: int in range(from, m.colors.size()):
+				m.colors[k].a = 0.0
 		else:
 			_dish(m, good, at)
 	var middle := Vector3(0, TOP + 0.01, 0.0)

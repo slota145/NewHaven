@@ -15,7 +15,9 @@
 //   80..105 = gestures (Idling), 108..109 = scraping a hide, 110..111 = sitting, with a small hammer, 112..113 = sitting, pulling a thread,
 //   114..115 = sitting, holding something up to look at it, 116..117 = trying on new shoes, 118..119 = as 52, with a paddle,
 //   120..125 = on a table with the legs crossed: sewing, biting off the thread, holding up a coat, 126..127 = cutting with shears,
-//   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat
+//   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat,
+//   138..139 = planting on both knees, 140..141 = with a watering can, 142..143 = pulling up a vegetable,
+//   144..145 = the same with a fall and a very small carrot (these numbers are in PersonPose as well)
 shader_type spatial;
 render_mode cull_back;
 
@@ -468,6 +470,65 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 143.5) {
+		float t = pose - 144.0;
+		float tug = smoothstep(0.1, 0.18, t) * (0.75 + 0.25 * sin(t * 90.0));
+		float f = smoothstep(0.42, 0.5, t);
+		float show = smoothstep(0.66, 0.76, t);
+		float kick = f * (1.0 - smoothstep(0.5, 0.62, t));
+		bend = mix(0.95 - 0.75 * tug, -0.35 + 0.3 * show, f);
+		arm = mix(vec2(-0.95), vec2(0.75, 0.75 - 2.4 * show) - vec2(1.6 * kick), f);
+		elbow = mix(vec2(-0.1), vec2(-0.1, -0.1 - 0.75 * show), f);
+		grip = 0.7 * (1.0 - f);
+		spread = vec2(0.3 * f + 0.06, 0.06 + 0.2 * f);
+		hip = mix(vec2(-0.75, -0.6), vec2(-1.35, -1.55) - vec2(0.5, 0.3) * kick, f);
+		knee = mix(vec2(0.75, 0.6), vec2(0.5, 0.25), f);
+		feet_down = f < 0.02;
+		jump = -0.53 * f + 0.12 * f * (1.0 - f) * 4.0;
+		nod = mix(-0.25, 0.1 - 0.2 * show, f);
+	} else if (pose > 141.5) {
+		float t = pose - 142.0;
+		float up = smoothstep(0.62, 0.74, t);
+		float tug = smoothstep(0.12, 0.2, t) * (0.6 + 0.4 * sin(t * 60.0)) * (1.0 - up);
+		float down = 1.0 - smoothstep(0.9, 1.0, t);
+		bend = mix(0.95 - 0.35 * tug, 0.05, up);
+		arm = mix(vec2(-0.95), vec2(-0.5, -1.15 * down), up);
+		elbow = mix(vec2(-0.1), vec2(-0.6, -0.75 * down - 0.1), up);
+		grip = 0.7 * (1.0 - up);
+		hip = vec2(-0.75, -0.6) * (1.0 - up);
+		knee = vec2(0.75, 0.6) * (1.0 - up);
+		nod = -0.25 * (1.0 - up) + 0.12 * up;
+	} else if (pose > 139.5) {
+		// the can goes slowly from side to side over the plants
+		float s = sin((pose - 140.0) * TAU);
+		arm = vec2(0.12, -0.85);
+		elbow = vec2(-0.3, -0.55);
+		wrist = 1.75;
+		spread = vec2(0.22, 0.02);
+		twist = 0.32 * s - 0.1;
+		bend = 0.12;
+		lean = 0.05;
+		nod = 0.22;
+		hip = vec2(-0.12, 0.1);
+		knee = vec2(0.15, 0.05);
+	} else if (pose > 137.5) {
+		// digs a hole, takes a seedling from the box at the right, puts it in, presses the soil, wipes the forehead
+		float t = pose - 138.0;
+		float dig = 1.0 - smoothstep(0.26, 0.32, t);
+		float take = smoothstep(0.28, 0.36, t) * (1.0 - smoothstep(0.4, 0.5, t));
+		float pat = smoothstep(0.58, 0.64, t) * (1.0 - smoothstep(0.84, 0.88, t));
+		float wipe = smoothstep(0.86, 0.91, t) * (1.0 - smoothstep(0.96, 1.0, t));
+		float d = sin(t * 60.0);
+		hip = vec2(-0.1);
+		knee = vec2(1.62);
+		bend = 0.66 - 0.18 * take - 0.5 * wipe;
+		arm = vec2(-0.75, -0.8 + 0.18 * d * dig - 0.1 * take - 1.25 * wipe) + vec2(0.08 * sin(t * 80.0)) * pat;
+		elbow = vec2(-0.35, -0.3 - 0.15 * d * dig - 1.6 * wipe);
+		grip = 0.4 * (1.0 - take) * (1.0 - wipe);
+		swing = -0.85 * take + 0.5 * wipe;
+		wrist = 0.9;
+		twist = -0.2 * take;
+		nod = -0.2 + 0.1 * wipe;
 	} else if (pose > 135.5) {
 		// a new coat: holds it up, one arm in, the other one, closes the belt, turns around
 		float t = pose - 136.0;

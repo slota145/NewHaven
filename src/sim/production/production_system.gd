@@ -25,7 +25,7 @@ const STATUS_TEXT := {
 	Status.SMALL_CREW: "Za mała załoga — trzeba co najmniej 2 osób",
 	Status.NO_GAME: "W okolicy nie ma teraz zwierzyny do upolowania",
 	Status.OFF_SEASON: "Nic teraz nie dojrzewa w zasięgu",
-	Status.GROWING: "Zboże rośnie",
+	Status.GROWING: "Rośnie",
 	Status.FALLOW: "Czeka na siew",
 }
 ## Statuses that need the player's attention (the view marks the building).
@@ -84,6 +84,8 @@ static func staff(b: Building, def: BuildingDef) -> int:
 static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	if b.cells.is_empty():
 		return def.recipe_outputs
+	if def.garden:
+		return Crops.harvest(b)
 	var out: Dictionary[StringName, int] = {}
 	for good: StringName in def.recipe_outputs:
 		out[good] = maxi(roundi(def.recipe_outputs[good] * share(b, def)), 1)

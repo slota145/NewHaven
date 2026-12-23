@@ -397,14 +397,23 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 - Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
 - **Nowe modele budynków** (przyjęte przez autora 2026-12-22, przed rybołówstwem): ✅ domy z wariantami → warsztaty →
   magazyn, wozownia, drobiazgi. Zaglądanie do środka zostaje. Prompty do Gemini: `assets/concepts/buildings/houses.md`.
-- **Następny krok: spichlerz i uprawy** (wybór autora 2026-12-23); prompty: `assets/concepts/buildings/granary_crops.md`.
-  Propozycje do potwierdzenia: jedzenie się nie psuje (bez nowej kary), w spichlerzu widać, ile jest zapasów; warzywa: zbiór latem i jesienią;
-  zmiana uprawy daje małą premię, a jej brak nie karze; len i konopie dopiero, gdy będzie z nich pożytek (tkacz, powroźnik).
+- ✅ **Ogród warzywny** (wybór autora, zrobione 2026-12-23); koncepty `vegetables_v01`, `garden_poses_v01`:
+  - Osobna karta `garden` (`BuildingDef.field` + `garden`), rysowana jak pole. Gracz wybiera przy rysowaniu i w panelu (`CropPicker`, `SetCropCommand`):
+    marchew, cebulę, fasolę, dynie, kapustę, rzepę albo po trochu wszystkiego (`Crops`). Zmiana działa od następnego sadzenia (`Building.crop`, `planted`, `previous`).
+  - Te same etapy co pole (`Farming`), ale dwa razy w roku: zbiór 2 dni po początku lata i jesieni, żeby nie wchodził na żniwa. Zimą odpoczywa.
+    Inna uprawa niż ostatnio daje **+15%**, ta sama nie jest karana, mieszanka jest bez premii. Rzepy jest najwięcej, dynia jest najdroższa w porcie.
+  - Warzywa je się od razu; idą na stół przed rybami, mięsem i chlebem. To nie są żniwa: nie wywołują święta plonów.
+  - Widok: `GardenNode` (grządki, ścieżki, płotek z wikliny, beczka, kompost, wiata, słoneczniki, wrona na strachu), `GardenModels`, `garden.gdshader`;
+    pozy 138-145. Podlewanie jest tylko ozdobą (robi to ktoś bez zajęcia). Co siódme warzywo wyrywa się z upadkiem i mikromarchewką.
+  - Testy: `test_garden.gd`; zrzuty: `garden_look`, `garden_kinds`, `garden_work`, `garden_ui`.
+- **Następny krok: spichlerz** (`granary_v01.jpg`, plan L z ośmiokątną wieżą, potwierdzony przez autora 2026-12-23): jedzenie się nie psuje,
+  w środku widać, ile jest zapasów, praca spichlerznika, dźwig na worki i obowiązkowo **koty** (siedzący i śpiący).
+- Len i konopie dopiero, gdy będzie z nich pożytek (tkacz, powroźnik).
 - **Mniej budynków na planie prostego prostokąta** (życzenie autora 2026-12-23): nowe budynki projektujemy na planie L, T, U, z przybudówką
   albo wieżyczką; obecne domy i warsztaty dostaną takie kształty stopniowo. Propozycja: budynek zajmuje tylko kratki pod sobą (pole umie to już
   dzięki `Building.cells`), a w zaułku można coś postawić. Przy zmianie obecnych budynków stare zapisy muszą dalej działać.
-- ✅ **Pola rysowane po terenie** (pomysł autora, zrobione 2026-12-22, opis w notatkach na końcu). Zostało na później: **wybór uprawy**
-  (kapusta, rzepa, pszenica, jęczmień, len, konopie; koncept `fields_v01.jpg`), powiększanie istniejącego pola, żyzność gleby, prace ziemne (D19).
+- ✅ **Pola rysowane po terenie** (pomysł autora, zrobione 2026-12-22, opis w notatkach na końcu). Zostało na później:
+  inne zboża, len i konopie (koncept `fields_v01.jpg`), powiększanie istniejącego pola, prace ziemne (D19).
 - ✅ **Zboże według pór roku i święto plonów** (plan autora z 2026-12-22, zrobione 2026-12-23; opis też w `src/sim/farm/`):
   - `Farming`: siew latem lub jesienią, zaraz po zbiorach; zimą zielone pędy, od pierwszego dnia lata żniwa, raz w roku. Pole 80 m² daje 576 zboża
     (tyle co dawne 24 dni). Pole założone wiosną czeka do lata z siewem, więc pierwsze żniwa są po roku (**bez ulgowego roku**, decyzja autora).
@@ -428,7 +437,6 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   - `UiSound`: przyciski, dzwon, dobre wieści. `SoundSettings` (`src/core/`): szyny tworzone w kodzie i pięć suwaków w `user://settings.cfg` (nie w zapisie gry).
   - Nagrania z PixelLab (opis i identyfikatory: `assets/audio/README.md`), wyrównane do jednej głośności; razem poniżej 8 MB (pilnuje `tests/test_sound.gd`).
   - Testy: `test_farming.gd`, `test_feast.gd`; zrzuty: `seasons`, `harvest`, `feast`, `feast_near`.
-  - Na później: spichlerz (skład nie ma limitu, brak konceptu), warzywa dwa razy w roku, wybór uprawy.
 - **Duże skały i kamieniołomy przy nich** (pomysł autora, zrobione 2026-12-22, ląd w wersji 3): skała to po prostu wysoki teren
   o stromych ścianach (`RegionShape.rocks`, komórki w `RegionMap.crags`), 2–7 na region, pierwsza zawsze blisko obozu (zwykle 20–50 m), z miejscem
   na co najmniej 3 kamieniołomy (zwykle 5–8). Skała, obóz i zatoka są w miarę możności po tej samej stronie rzeki. Nikt się na nią nie wspina, drogi ją omijają. Kamieniołom (`RockFace`) stoi tyłem w skale

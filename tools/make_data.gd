@@ -66,6 +66,10 @@ func _initialize() -> void:
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej zboża. Sieje się latem i jesienią, a żniwa są raz w roku, na początku lata: wtedy pomaga każdy, kto ma wolne ręce. Jeden zbiór starcza na długo, więc do pierwszych żniw osadę muszą wyżywić rybacy, myśliwi i zbieracze.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 576}, "time": 1680, "jobs": ["rolnik", "rolniczka"]}, [],
 		{"field": true, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
+	_building(&"garden", "Ogród warzywny", &"food", Vector2i(8, 6), {&"wood": 4}, 180,
+		"Obrysuj grządki i wybierz, co ma na nich rosnąć. Dwa zbiory w roku: latem i jesienią, a warzywa je się od razu, bez młyna i pieca. Gdy zmienisz uprawę na inną, ziemia odwdzięczy się trochę większym plonem.", Color(0.36, 0.25, 0.16), Color(0.36, 0.55, 0.24), 1.0, false,
+		{"workers": 2, "outputs": {&"carrots": 1, &"onions": 1, &"beans": 1, &"pumpkins": 1, &"cabbages": 1, &"turnips": 1}, "time": 900, "jobs": ["ogrodnik", "ogrodniczka"]}, [],
+		{"field": true, "garden": true, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
 	_building(&"mill", "Młyn", &"food", Vector2i(6, 6), {&"wood": 14, &"planks": 14}, 480,
 		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na sześć pól.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,
 		{"workers": 1, "inputs": {&"grain": 6}, "outputs": {&"flour": 6}, "time": 35, "buffer": 6, "jobs": ["młynarz", "młynarka"]}, [],
@@ -131,6 +135,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.side = look.get("side", 0.0)
 	def.open_walls = look.get("open", false)
 	def.field = look.get("field", false)
+	def.garden = look.get("garden", false)
 	def.pit = look.get("pit", false)
 	def.slip = look.get("slip", false)
 	def.rock_cells = look.get("rock", 0)

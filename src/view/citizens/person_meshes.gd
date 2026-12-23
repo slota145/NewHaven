@@ -17,13 +17,13 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl"]
@@ -194,6 +194,15 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.lower_color = Color("#6d7038") if female else Color("#69492f")
 			c.apron = WHITE if female else Color.TRANSPARENT
 			c.hat = &"white_scarf" if female else &"straw"
+		&"garden":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#e8dcbf")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#544639") if female else Color("#3f4147")
+			c.apron = Color("#587a3a")
+			c.bib = true
+			c.boots = Color("#5b3b22")
+			c.hat = &"straw_green"
 		&"fisher_hut":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#456c9c")
@@ -764,10 +773,10 @@ func _hat(hat: StringName) -> void:
 				_b(h, f, _dark(c, 0.85), -1.1, 29.8, -5.9, 1.1, 31.6, -4.8)
 				for s: int in [-1, 1]:
 					_b(h, f, c, s * 1.2 - 0.7, 27.2, -5.8, s * 1.2 + 0.7, 30.2, -5.2)
-		&"straw":
+		&"straw", &"straw_green":
 			_round(f, STRAW, 8.0, 31.6, 32.3, 2.2, 0.0, false)
 			_round(f, STRAW_DARK, 7.0, 31.3, 31.6, 1.8)
-			_round(f, LEATHER, 4.95, 32.3, 33.3, 0.8)
+			_round(f, LEATHER if hat == &"straw" else Color("#587a3a"), 4.95, 32.3, 33.3, 0.8)
 			_round(f, STRAW, 4.75, 32.3, 35.2, 0.9, 0.0, false)
 			_round(f, _light(STRAW, 1.08), 3.8, 35.2, 35.9, 1.1)
 			for i: int in 6:
@@ -973,6 +982,21 @@ func _tool(what: StringName) -> void:
 			_b(Bone.TORSO, f, LINEN, -6.4, 10.2, 1.6, -1.4, 14.6, 5.0)
 			_b(Bone.TORSO, f, WHITE, -6.7, 14.4, 1.3, -1.1, 15.2, 5.3)
 			_b(Bone.TORSO, f, Color("#e8c76a"), -6.0, 15.0, 2.0, -1.8, 15.5, 4.6)
+		&"trowel":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -1.0, X + 0.4, Y + 0.4, 2.2)
+			_b(t, f, IRON, X - 0.2, Y - 0.2, 2.2, X + 0.2, Y + 0.2, 3.4)
+			_b(t, f, IRON_LIGHT, X - 0.8, Y - 0.15, 3.4, X + 0.8, Y + 0.15, 6.2)
+		&"watering_can":
+			# hangs from the hand, the spout ahead
+			var tin := Color("#a08f7c")
+			_b(t, f, tin, X - 0.3, Y - 0.3, -1.8, X + 0.3, Y + 0.3, 1.8)
+			for z: float in [-1.8, 1.4]:
+				_b(t, f, tin, X - 0.3, Y - 2.4, z, X + 0.3, Y, z + 0.5)
+			_b(t, f, tin, X - 1.9, Y - 6.2, -2.2, X + 1.9, Y - 2.2, 2.2)
+			_b(t, f, _dark(tin), X - 2.0, Y - 5.2, -2.3, X + 2.0, Y - 4.8, 2.3)
+			for i: int in 5:
+				_b(t, f, tin, X - 0.4, Y - 5.4 + i * 0.75, 2.2 + i * 0.75, X + 0.4, Y - 4.6 + i * 0.75, 3.1 + i * 0.75)
+			_b(t, f, _dark(tin), X - 0.9, Y - 2.4, 5.8, X + 0.9, Y - 0.9, 6.5)
 		&"crowbar":
 			_b(t, f, IRON, X - 0.35, Y - 0.35, -5.0, X + 0.35, Y + 0.35, 19.0)
 			_b(t, f, IRON_LIGHT, X - 0.55, Y - 0.1, 19.0, X + 0.55, Y + 0.7, 21.0)

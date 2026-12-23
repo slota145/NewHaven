@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_qf0fy"]
+
+[resource]
+script = ExtResource("1_qf0fy")
+id = &"garden"
+display_name = "Ogród warzywny"
+description = "Obrysuj grządki i wybierz, co ma na nich rosnąć. Dwa zbiory w roku: latem i jesienią, a warzywa je się od razu, bez młyna i pieca. Gdy zmienisz uprawę na inną, ziemia odwdzięczy się trochę większym plonem."
+category = &"food"
+footprint = Vector2i(8, 6)
+build_cost = Dictionary[StringName, int]({
+&"wood": 4
+})
+build_time = 180
+max_cut = 4
+max_fill = 4
+workers = 2
+job_male = "ogrodnik"
+job_female = "ogrodniczka"
+recipe_outputs = Dictionary[StringName, int]({
+&"beans": 1,
+&"cabbages": 1,
+&"carrots": 1,
+&"onions": 1,
+&"pumpkins": 1,
+&"turnips": 1
+})
+recipe_time = 900
+wall_color = Color(0.36, 0.25, 0.16, 1)
+roof_color = Color(0.36, 0.55, 0.24, 1)
+wall_height = 1.0
+field = true
+garden = true
+work_spots = Array[Vector3]([Vector3(-2, 0, 0), Vector3(2, 1, 180)])
+work_poses = Array[String](["hoe", "hoe"])

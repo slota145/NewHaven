@@ -39,6 +39,8 @@ var _along_z := false
 var _stubble := false
 var _crops: Array[GeometryInstance3D] = []
 var _strips: Array[MultiMesh] = []
+## Places in `crop` of the instances of each strip (empty = all of them in order).
+var _places: Array[PackedInt32Array] = []
 var _bundles: MultiMesh
 var _pile: MultiMesh
 
@@ -118,8 +120,10 @@ class Job:
 	extends RefCounted
 	## Place, and direction in w.
 	var at := Vector4.ZERO
-	## sow, hoe, mow, walk, carry, bend (with empty hands), lift and lower (bending with a sheaf)
+	## sow, hoe, mow, plant, water, pull, fall, walk, carry, bend (with empty hands), lift and lower (bending with a sheaf)
 	var does := &"hoe"
+	## What grows there (in a garden).
+	var crop: StringName = &""
 	## Metres walked, or 0..1 of bending down and up.
 	var step := 0.0
 
@@ -132,14 +136,17 @@ func share_out(farmers: int) -> void:
 	if lanes and not is_equal_approx(growth, 0.0) and (growth < Farming.SOWN or growth > Farming.MOW_FROM + 0.004) and growth < Farming.GATHER_FROM:
 		return
 	lanes = farmers
-	for mm: MultiMesh in _strips:
-		for i: int in crop.size():
+	for s: int in _strips.size():
+		var mm := _strips[s]
+		for i: int in mm.instance_count:
 			var own := mm.get_instance_custom_data(i)
-			own.r = _turn_of(i)
+			var k := _places[s][i] if s < _places.size() else i
+			own.r = _turn_of(k)
+			own.a = _turn_takes(k)
 			mm.set_instance_custom_data(i, own)
 	if _bundles:
 		for k: int in _bundles.instance_count:
-			_bundles.set_instance_custom_data(k, Color(_turn_of(_sheaf_cell(k)), 0.5, _taken(k), 0))
+			_bundles.set_instance_custom_data(k, Color(_turn_of(_sheaf_cell(k)), 0.5, _taken(k), _turn_takes(_sheaf_cell(k))))
 
 
 ## Farmer number `rank` at this moment of the field's year; pick = a random number for places to hoe.
@@ -248,6 +255,14 @@ func _turn_of(i: int) -> float:
 	return clampf(float(i - _strip(lane)) / maxi(_strip(lane + 1) - _strip(lane), 1), 0.0, 0.999)
 
 
+## How long it takes, in the same measure.
+func _turn_takes(i: int) -> float:
+	var lane := 0
+	while lane < lanes - 1 and _strip(lane + 1) <= i:
+		lane += 1
+	return 1.0 / maxi(_strip(lane + 1) - _strip(lane), 1)
+
+
 ## Middle of the place for sheaves at the gate.
 func _heap() -> Vector2:
 	return Vector2(_pos(yard[0])) + Vector2(0.5, 0.5)
@@ -281,7 +296,8 @@ func _soil(m: MeshBuilder, ploughed: Dictionary[int, bool]) -> void:
 		var h := map.height_m(p.x, p.y)
 		var y := h + SOIL_Y
 		var shade := 0.94 + 0.12 * RegionGenerator.hash01(61, p.x, p.y)
-		var c := Color(SOIL.r * shade, SOIL.g * shade, SOIL.b * shade, 0.0)
+		var soil := _soil_color(cell)
+		var c := Color(soil.r * shade, soil.g * shade, soil.b * shade, 0.0)
 		m.quad(Vector3(p.x, y, p.y), Vector3(p.x + 1, y, p.y), Vector3(p.x + 1, y, p.y + 1), Vector3(p.x, y, p.y + 1), Vector3.UP, c)
 		for d: Vector2i in PathGrid.NEIGHBOURS:
 			var q := p + d
@@ -294,13 +310,17 @@ func _soil(m: MeshBuilder, ploughed: Dictionary[int, bool]) -> void:
 			var a := Vector3(p.x + maxi(d.x, 0), y, p.y + maxi(d.y, 0)) + Vector3(d.x, 0, d.y) * 0.015
 			var e := a + Vector3(absi(d.y), 0, absi(d.x))
 			m.quad(a, e, Vector3(e.x, low, e.z), Vector3(a.x, low, a.z), Vector3(d.x, 0, d.y), c.darkened(0.12))
+			var in_ := Vector3(d.x, 0, d.y) * 0.015
+			m.quad(a, e, e - in_, a - in_, Vector3.UP, c)  # no grass between
 		# two furrows, each in one piece over even ground
+		if not _furrowed(cell):
+			continue
 		var back := p - (Vector2i(0, 1) if _along_z else Vector2i(1, 0))
-		if map.in_bounds(back.x, back.y) and ploughed.has(map.index(back.x, back.y)) and map.height_m(back.x, back.y) == h:
+		if map.in_bounds(back.x, back.y) and ploughed.has(map.index(back.x, back.y)) and _furrowed(map.index(back.x, back.y)) and map.height_m(back.x, back.y) == h:
 			continue
 		var end := p
 		var step := Vector2i(0, 1) if _along_z else Vector2i(1, 0)
-		while map.in_bounds(end.x + step.x, end.y + step.y) and ploughed.has(map.index(end.x + step.x, end.y + step.y)) \
+		while map.in_bounds(end.x + step.x, end.y + step.y) and ploughed.has(map.index(end.x + step.x, end.y + step.y)) and _furrowed(map.index(end.x + step.x, end.y + step.y)) \
 				and map.height_m(end.x + step.x, end.y + step.y) == h:
 			end += step
 		for side: float in [0.25, 0.75]:
@@ -308,6 +328,14 @@ func _soil(m: MeshBuilder, ploughed: Dictionary[int, bool]) -> void:
 				m.box(Vector3(p.x + side - 0.15, y, p.y + 0.04), Vector3(p.x + side + 0.15, y + 0.09, end.y + 0.96), Color(RIDGE, 0.0))
 			else:
 				m.box(Vector3(p.x + 0.04, y, p.y + side - 0.15), Vector3(end.x + 0.96, y + 0.09, p.y + side + 0.15), Color(RIDGE, 0.0))
+
+
+func _soil_color(_cell: int) -> Color:
+	return SOIL
+
+
+func _furrowed(_cell: int) -> bool:
+	return true
 
 
 ## Sides of the field facing other land: [cell, direction].
@@ -440,11 +468,15 @@ func _multimesh(p_mesh: Mesh, count: int) -> MultiMesh:
 func _show(mm: MultiMesh, shadows: GeometryInstance3D.ShadowCastingSetting) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
-	node.material_override = crop_material()
+	node.material_override = _look()
 	node.cast_shadow = shadows
 	add_child(node)
 	_crops.append(node)
 	return node
+
+
+func _look() -> ShaderMaterial:
+	return crop_material()
 
 
 ## One cell of grain around its middle: two rows of stalks with ears.

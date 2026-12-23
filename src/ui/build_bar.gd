@@ -55,6 +55,7 @@ var _cards: Array[BuildCard] = []
 var _placing: PanelContainer
 var _info: Label
 var _place: Button
+var _crops: CropPicker
 
 
 func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -248,6 +249,9 @@ func _ready() -> void:
 			_fields.confirm()
 		else:
 			_tool.confirm())
+	_crops = CropPicker.new(52.0)
+	_crops.picked.connect(func(crop: StringName) -> void: _fields.set_crop(crop))
+	line.add_child(_crops)
 	line.add_child(_place)
 	var cancel := UiStyle.button("Anuluj", Vector2(92, 52))
 	cancel.tooltip_text = "Anuluj (Esc, prawy przycisk myszy)"
@@ -311,6 +315,7 @@ func _write() -> void:
 	_turn.visible = _tool.active()
 	_stairs.visible = _roads.active() and RoadSystem.is_harbour(_roads.kind)
 	_stairs.text = STAIRS[_roads.stairs]
+	_crops.visible = _fields.active() and _sim.building_defs[_fields.def_id].garden
 	_place.text = "Postaw"
 	if _roads.active():
 		_refresh_road()
@@ -337,16 +342,21 @@ func _write() -> void:
 func _refresh_field() -> void:
 	var def: BuildingDef = _sim.building_defs[_fields.def_id]
 	var p := _fields.plan
-	_place.text = "Zasiej"
+	_place.text = "Zasadź" if def.garden else "Zasiej"
 	_place.disabled = p == null or p.problem != BuildingSystem.Problem.NONE
 	_info.add_theme_color_override("font_color", UiTheme.INK)
+	if def.garden:
+		_crops.choose(_fields.crop)
+	if p == null and def.garden:
+		_info.text = "%s: %s — obrysuj grządki palcem albo przeciągnij na skos" % [def.display_name, CropPicker.name_of(_fields.crop).to_lower()]
+		return
 	if p == null:
 		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
 		return
 	var parts: PackedStringArray = ["%s — %d m²" % [def.display_name, p.cells.size()]]
 	if p.problem == BuildingSystem.Problem.NONE or p.problem == BuildingSystem.Problem.COST:
-		parts.append("rolnicy: %d (wolne ręce: %d)" % [p.workers, _sim.workforce.unemployed()])
-		parts.append("plon raz w roku: " + UiStyle.cost_text(p.harvest, _goods))
+		parts.append(("ogrodnicy: %d (wolne ręce: %d)" if def.garden else "rolnicy: %d (wolne ręce: %d)") % [p.workers, _sim.workforce.unemployed()])
+		parts.append(("plon latem i jesienią: " if def.garden else "plon raz w roku: ") + UiStyle.cost_text(p.harvest, _goods))
 		if not _sim.setup.free_building:
 			parts.append("koszt: " + UiStyle.cost_text(p.cost, _goods))
 	if p.problem != BuildingSystem.Problem.NONE:
@@ -359,7 +369,7 @@ func _refresh_field() -> void:
 			text += ": brakuje " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
 		parts.append(text)
 		_info.add_theme_color_override("font_color", GoodsBar.RED)
-	else:
+	elif not def.garden:
 		parts.append("dotknij pola, by zasiać, albo rysuj dalej od jego środka, by je powiększyć")
 	_info.text = " · ".join(parts)
 

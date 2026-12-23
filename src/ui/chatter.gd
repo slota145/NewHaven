@@ -138,7 +138,7 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 			out[&"no_trade"] = 1.5
 		return
 	var def: BuildingDef = _sim.building_defs[work.def_id]
-	if def.field and _sim.farming.busy(work, def) and _sim.farming.stage(work, def) >= Farming.Stage.MOW:
+	if def.field and not def.garden and _sim.farming.busy(work, def) and _sim.farming.stage(work, def) >= Farming.Stage.MOW:
 		out[&"harvest"] = 5.0
 	if SpeechLines.LINES.has(work.def_id):
 		out[work.def_id] = 5.0 if c.act != Citizen.Act.STROLL else 2.0

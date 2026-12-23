@@ -143,6 +143,14 @@ const LINES: Dictionary[StringName, Array] = {
 		"Posieję, poczekam, pogadam z chmurami.",
 		"Kiedyś to wszystko będzie bułką. Wzruszające.",
 	],
+	&"garden": [
+		"Rozmawiam z marchewką. Ona przynajmniej nie przerywa.",
+		"Tę dynię podlewam sercem. No i konewką.",
+		"Cebula mnie wzrusza. Za każdym razem.",
+		"Im mniejsza marchewka, tym mocniej się trzyma.",
+		"Wrona siedzi na strachu na wróble. Chyba się polubili.",
+		"Rzepa rośnie, jak chce. Mamy ze sobą wiele wspólnego.",
+	],
 	&"mill": [
 		"Wszystko się kręci. I dobrze!",
 		"Nie posiwiał[em|am]. To mąka.",
@@ -397,7 +405,7 @@ const TALKS: Dictionary[StringName, Array] = {
 const TRADES: Dictionary[StringName, Array] = {
 	&"woodcutter": ["drwal", "drwalka"], &"sawmill": ["tracz", "traczka"], &"quarry": ["kamieniarz", "kamieniarka"],
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
-	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"mill": ["młynarz", "młynarka"],
+	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
 	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"shipyard": ["szkutnik", "szkutniczka"],

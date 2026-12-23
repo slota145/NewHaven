@@ -54,6 +54,25 @@ static func thread(t: float) -> Angles:
 	return a
 
 
+## The hand of somebody who pulls up a vegetable (142), and of one who fell and shows what it was (144): the right one.
+static func pulled(t: float, fell: bool) -> Vector3:
+	var a := Angles.new()
+	if fell:
+		var show := smoothstep(0.66, 0.76, t)
+		a.bend = -0.35 + 0.3 * show
+		a.arm = Vector2(0.75, 0.75 - 2.4 * show)
+		a.elbow = Vector2(-0.1, -0.1 - 0.75 * show)
+		a.spread = Vector2(0.36, 0.26)
+		return hand(1, a) + Vector3(0, -0.53, 0)
+	var up := smoothstep(0.62, 0.74, t)
+	var down := 1.0 - smoothstep(0.9, 1.0, t)
+	a.bend = lerpf(0.6, 0.05, up)
+	a.arm = Vector2(-0.5, lerpf(-0.95, -1.15 * down, up))
+	a.elbow = Vector2(-0.6, lerpf(-0.1, -0.75 * down - 0.1, up))
+	a.grip = 0.7 * (1.0 - up)
+	return hand(1, a) - Vector3(0, 0.12 * (1.0 - up), 0)
+
+
 ## The needle goes in, then the hand draws the thread high up.
 static func sew(t: float) -> Angles:
 	var u := smoothstep(0.3, 0.62, t) * (1.0 - smoothstep(0.78, 1.0, t))

@@ -5,6 +5,8 @@ Każdy arkusz to osobny obrazek.
 
 ## 1. Spichlerz na planie litery L (`granary_v01`)
 
+✅ Obrazek od autora 2026-12-23.
+
 Dołącz `house_small_v01.jpg` i `storage_v01.jpg`.
 
 ```
@@ -21,6 +23,8 @@ Simple, chunky shapes that read well from far away. Plain light grey background,
 
 ## 2. Ogród warzywny (`vegetables_v01`)
 
+✅ Obrazek od autora 2026-12-23.
+
 Dołącz `fields_v01.jpg`.
 
 ```
@@ -32,6 +36,8 @@ Each crop must be recognizable from far away by one main color and its silhouett
 ```
 
 ## 3. Praca w ogrodzie i w spichlerzu (`garden_poses_v01`)
+
+✅ Obrazek od autora 2026-12-23.
 
 Dołącz `settlers_v01.jpg`, `clothes_land_v01.jpg` i `work_poses_v01.jpg`.
 
@@ -47,6 +53,8 @@ Plain light grey background, even soft lighting, no shadows on the background, n
 ```
 
 ## 4. Budynki, które nie są prostokątem (`building_shapes_v01`)
+
+✅ Obrazek od autora 2026-12-23.
 
 Dołącz `house_medium_v01.jpg`, `house_large_v01.jpg` i `bakery_v01.jpg`.
 

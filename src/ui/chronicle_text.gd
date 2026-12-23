@@ -47,6 +47,8 @@ static func line(entry: Dictionary) -> String:
 			return "Kuter „%s” zjechał na wodę!" % a
 		"first_harvest":
 			return "Pierwsze żniwa za nami! Tego zboża nikt nam nie przywiózł, sami je wyhodowaliśmy."
+		"first_vegetables":
+			return "Pierwsze warzywa z własnego ogrodu! Jedna marchewka była tak mała, że dostała imię."
 		"grain_reserve":
 			return "Od teraz żniwa są raz w roku. Do najbliższych mamy w składzie zapas zboża: %s." % a
 		"feast_today":
@@ -92,7 +94,7 @@ static func symbol(kind: String) -> String:
 			return "house"
 		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm":
 			return "people"
-		"hunger", "fed", "first_harvest", "grain_reserve", "first_forage", "first_game":
+		"hunger", "fed", "first_harvest", "first_vegetables", "grain_reserve", "first_forage", "first_game":
 			return "bread"
 		"feast_today", "feast":
 			return "bell"

@@ -18,6 +18,8 @@ var runner: SimRunner
 var camera: Camera3D
 var def_id: StringName = &""
 var plan: FieldPlan
+## For a vegetable garden; the last choice stays for the next one.
+var crop: StringName = Crops.MIXED
 
 var _wanted: Dictionary[int, bool] = {}
 var _before: Dictionary[int, bool] = {}
@@ -53,6 +55,11 @@ func start(p_def_id: StringName) -> void:
 	_clear()
 
 
+func set_crop(p_crop: StringName) -> void:
+	crop = p_crop
+	_refresh()
+
+
 func cancel() -> void:
 	def_id = &""
 	_clear()
@@ -60,7 +67,7 @@ func cancel() -> void:
 
 func confirm() -> void:
 	if active() and plan and plan.problem == BuildingSystem.Problem.NONE:
-		runner.simulation.submit(PlaceFieldCommand.new(def_id, plan.cells))
+		runner.simulation.submit(PlaceFieldCommand.new(def_id, plan.cells, crop))
 		_clear()
 
 
@@ -88,7 +95,7 @@ func _process(delta: float) -> void:
 	_check_in -= delta
 	if active() and plan and _touch < 0 and _check_in <= 0.0:
 		_check_in = 0.5
-		var now := runner.simulation.buildings.plan_field(def_id, PackedInt32Array(_wanted.keys()))
+		var now := runner.simulation.buildings.plan_field(def_id, PackedInt32Array(_wanted.keys()), crop)
 		if now.problem != plan.problem or now.cells != plan.cells:
 			_refresh()
 
@@ -210,7 +217,7 @@ func _refresh() -> void:
 	plan = null
 	_mesh.mesh = null
 	if active() and not _wanted.is_empty():
-		plan = runner.simulation.buildings.plan_field(def_id, PackedInt32Array(_wanted.keys()))
+		plan = runner.simulation.buildings.plan_field(def_id, PackedInt32Array(_wanted.keys()), crop)
 		_mesh.mesh = _picture()
 	changed.emit()
 

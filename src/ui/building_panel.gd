@@ -27,6 +27,8 @@ var _bar: ProgressBar
 var _pause: Button
 var _places: Stepper
 var _priority: Stepper
+## What grows in a vegetable garden.
+var _crops: CropPicker
 ## Ordering a ship in a yard.
 var _order_row: HBoxContainer
 var _ship_name: LineEdit
@@ -80,6 +82,9 @@ func _ready() -> void:
 			_sim.submit(SetWorkersCommand.new(_id, _places.value, _priority.value)))
 		UiTheme.to_ink(s)
 		stack.add_child(s)
+	_crops = CropPicker.new(45.0, 4)
+	_crops.picked.connect(func(crop: StringName) -> void: _sim.submit(SetCropCommand.new(_id, crop)))
+	stack.add_child(_crops)
 	_order_row = HBoxContainer.new()
 	_order_row.add_theme_constant_override("separation", 8)
 	stack.add_child(_order_row)
@@ -181,6 +186,9 @@ func _refresh() -> void:
 	if _order_row.visible and _ship_name.text == "" and not _ship_name.has_focus():
 		_ship_name.text = _sim.fleet.free_name()
 	_pause.visible = b.done and producer
+	_crops.visible = b.done and def != null and def.garden
+	if _crops.visible and b.crop != _crops.current and b.crop != &"":
+		_crops.choose(b.crop)
 	_places.visible = b.done and def != null and def.employs()
 	_priority.visible = _places.visible
 	_bar.visible = not b.done or producer
@@ -279,6 +287,9 @@ static func _days(n: int) -> String:
 
 ## The year of a field: what it gives and what comes next.
 func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
+	if def.garden:
+		_add_garden(lines, b, def)
+		return
 	lines.append("Zbiór raz w roku: %s" % UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods))
 	match _sim.farming.stage(b, def):
 		Farming.Stage.FALLOW:
@@ -293,6 +304,31 @@ func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 			lines.append("Żniwa! Kto ma wolne ręce, pomaga kosić")
 		Farming.Stage.GATHER:
 			lines.append("Żniwa! Snopki idą do bramy: %d z %d" % [b.gathered, Farming.sheaves(b, def)])
+
+
+## A vegetable garden: what grows, when it is picked and what comes after it.
+func _add_garden(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
+	var grows := CropPicker.name_of(b.planted if b.planted != &"" else b.crop).to_lower()
+	lines.append("Jeden zbiór: %s" % UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods))
+	if Crops.fresh(b):
+		lines.append(UiTheme.colored("Nowa uprawa: plon większy o %d%%" % Crops.FRESH, Color("#3f7a2c")))
+	match _sim.farming.stage(b, def):
+		Farming.Stage.FALLOW:
+			lines.append("Ogród odpoczywa. Sadzenie wiosną (za %s)" % _days(_sim.farming.days_to_planting()))
+		Farming.Stage.SOW:
+			lines.append("Ogrodnicy sadzą: %s" % grows)
+		Farming.Stage.GROW:
+			@warning_ignore("integer_division")
+			var days := _sim.farming.ripe_of(b, def) / GameCalendar.MINUTES_PER_DAY - _sim.calendar.day(_sim.tick)
+			lines.append("Rośnie: %s. Zbiór za %s" % [grows, _days(days)])
+		Farming.Stage.MOW:
+			lines.append("Zbiory! Wszyscy wyrywają: %s" % grows)
+		Farming.Stage.GATHER:
+			lines.append("Zbiory! Skrzynki idą do bramy: %d z %d" % [b.gathered, Farming.sheaves(b, def)])
+	if b.planted != &"" and b.crop != b.planted:
+		lines.append("Potem: %s" % CropPicker.name_of(b.crop).to_lower())
+	elif b.planted == &"" and b.previous != &"" and b.crop == b.previous and b.crop != Crops.MIXED:
+		lines.append("Wskazówka: inna uprawa niż ostatnio da trochę więcej")
 
 
 ## What the hunters are doing now and the game around.

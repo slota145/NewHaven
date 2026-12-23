@@ -81,6 +81,8 @@ func produces() -> bool:
 @export var open_walls := false
 ## A field: no walls and no inside, but a crop that grows with the progress of the work.
 @export var field := false
+## A field for vegetables: the player chooses the plants, and there are two harvests a year.
+@export var garden := false
 ## An open quarry: ledges cut into the rock, no walls and no inside.
 @export var pit := false
 ## A windmill's sails above the door, turning while it works.

@@ -94,6 +94,10 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part.begins_with("garden_"):
+		await _garden(game, out, part)
+		quit()
+		return
 	if part == "harvest":
 		await _harvest(game, out)
 		quit()
@@ -1316,6 +1320,116 @@ func _harvest(game: Node, out: String) -> void:
 			_arrive(game)
 			await _frames(30)
 			_save(out, "harvest_%s_%d" % [goal[0], near])
+
+
+## The vegetable garden: how it grows, each vegetable, the work, and choosing what grows there.
+func _garden(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	sim.stockpile.add(&"bread", 400)
+	var size := sim.region.size
+	var o := Vector2i.ZERO
+	for z: int in range(40, size - 50, 3):
+		for x: int in range(40, size - 50, 3):
+			var rect := Rect2i(x - 3, z - 3, 20, 17)
+			if o == Vector2i.ZERO and _free(sim, rect) and sim.buildings.plan_field(&"garden", FieldPlan.rect_cells(Rect2i(x, z, 13, 10), size)).cells.size() == 130:
+				o = Vector2i(x, z)
+	var wanted := PackedInt32Array()
+	for cell: int in FieldPlan.rect_cells(Rect2i(o, Vector2i(13, 10)), size):
+		# rounded corners, as a finger draws
+		@warning_ignore("integer_division")
+		var q := Vector2(cell % size - o.x - 6.0, cell / size - o.y - 4.5) / Vector2(7.4, 5.6)
+		if q.length() < 1.12:
+			wanted.append(cell)
+	var middle := sim.region.index(o.x + 6, o.y + 5)
+	_clear_around(game, middle, 16.0)
+	if part == "garden_ui":
+		game.build_bar.open(2)
+		_look(game, middle, 30.0, 26.0)
+		await _frames(20)
+		_save(out, "cards")
+		game.field_tool.start(&"garden")
+		game.field_tool.draw_stroke([o, o + Vector2i(12, 9)] as Array[Vector2i])
+		game.field_tool.set_crop(&"pumpkins")
+		await _frames(20)
+		_save(out, "drawing")
+		game.field_tool.cancel()
+	var b: Building = sim.buildings.buildings[sim.buildings.place_field(&"garden", wanted, Crops.MIXED)]
+	var def: BuildingDef = sim.building_defs[b.def_id]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	b.planted = &"carrots" if part == "garden_work" else Crops.MIXED
+	b.crop = b.planted
+	b.sown_tick = sim.tick
+	var yaw := 30.0
+	if part in ["garden_look", "garden_kinds"]:
+		b.wanted_workers = 0
+		_hour(sim, 10)
+		await _frames(5)
+		for goal: Array in ([["seedlings", 0.2], ["growing", 0.36], ["flowers", 0.46], ["ripe", 0.615], ["picked", 0.79]] if part == "garden_look" else [["carrots", 0.6], ["onions", 0.6], ["beans", 0.6], ["pumpkins", 0.6], ["cabbages", 0.6], ["turnips", 0.6]]):
+			if part == "garden_kinds":
+				b.planted = goal[0]
+			Farming.put(b, def, goal[1], sim.tick)
+			var near: bool = part == "garden_kinds" or goal[0] == "ripe"
+			_look(game, middle, yaw, 9.0 if part == "garden_kinds" else 19.0)
+			await _frames(12)
+			_save(out, goal[0])
+			if near and part == "garden_look":
+				_look(game, middle, yaw + 150.0, 10.0)
+				await _frames(12)
+				_save(out, "ripe_near")
+		return
+	b.wanted_workers = 2
+	b.sown_tick = -1
+	_hour(sim, 6)
+	_hour(sim, 9)
+	var node: GardenNode = game.buildings_view.field(b.id)
+	await _frames(5)
+	if part == "garden_ui":
+		b.previous = &"onions"
+		b.planted = &"carrots"
+		b.crop = &"pumpkins"
+		Farming.put(b, def, 0.4, sim.tick)
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, yaw, 26.0)
+		await _frames(20)
+		_save(out, "panel")
+		return
+	for goal: Array in [["dig", 0.05, 0.1], ["take", 0.06, 0.4], ["put", 0.06, 0.55], ["wipe", 0.06, 0.93], ["water", 0.4, 0.0], ["pull", 0.7, 0.3], ["held", 0.7, 0.8],
+			["fall_a", 0.7, 0.3], ["fall_b", 0.7, 0.54], ["fall_c", 0.7, 0.85], ["crate", 0.9, 0.0]]:
+		Farming.put(b, def, goal[1], sim.tick)
+		for k: int in 600:
+			var ready := 0
+			for w: Citizen in sim.workforce.workers_of(b.id):
+				ready += 1 if w.walk == null and w.act == Citizen.Act.WORK else 0
+			var minute := sim.calendar.minute_of_day(sim.tick)
+			if ready >= 1 and minute > 500 and minute < 1000:
+				break
+			sim.step()
+			Farming.put(b, def, goal[1], sim.tick)
+		await _frames(3)
+		var p: float = goal[1]
+		if goal[2] > 0.0:
+			# the first gardener exactly at that moment
+			var from := 0.0 if p < Farming.SOWN else Farming.MOW_FROM
+			var long := Farming.SOWN if p < Farming.SOWN else Farming.GATHER_FROM - Farming.MOW_FROM
+			var n := node._strip(1)
+			for i: int in range(floori(n * 0.4), n):
+				if String(goal[0]).begins_with("fall") != (hash(Vector2i(b.id, i)) % GardenNode.STUBBORN == 0):
+					continue
+				p = from + long * (i + GardenNode.STEP + (1.0 - GardenNode.STEP) * (goal[2] as float)) / n
+				break
+			Farming.put(b, def, p, sim.tick)
+		var who: Citizen = sim.workforce.workers_of(b.id)[0]
+		for w: Citizen in sim.workforce.workers_of(b.id):
+			who = w if game.citizens_view._station.get(w.id, 1) == 0 else who
+		var j := node.job(0, ProductionSystem.progress(b, def), hash(Vector2i(who.id, (sim.tick + who.id * 13) / 45)) & 0xffffff)
+		_look(game, sim.region.index(floori(j.at.x), floori(j.at.z)), rad_to_deg(j.at.w) + (-50.0 if String(goal[0]).begins_with("fall") else 60.0), 5.0)
+		game.citizens_view.frozen = Vector2(0.2, 0.62)
+		_arrive(game)
+		await _frames(12)
+		_save(out, "work_" + goal[0])
 
 
 ## The stonecutters through one cycle.

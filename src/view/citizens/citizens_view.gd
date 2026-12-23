@@ -1201,7 +1201,27 @@ func _farms(c: Citizen, b: Building, def: BuildingDef) -> FieldNode.Job:
 func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: float, at: Transform3D, yaw: float) -> float:
 	var job := _farms(c, b, def)
 	var walked := fposmod(job.step / STEP_LENGTH, 1.0)
+	var load_name := &"sheaf"
+	if def.garden:
+		load_name = StringName("crate_" + (buildings.field(b.id) as GardenNode).kind)
 	match job.does:
+		&"plant":
+			var side := Vector3(-0.55, 0.0, 0.25)
+			_show_load(&"seedlings", Transform3D(at.basis, at * side))
+			if job.step > 0.36 and job.step < 0.56:
+				# from the box into the hole
+				var u := smoothstep(0.4, 0.52, job.step)
+				_show_load(&"seedling", Transform3D(at.basis, at * (side + Vector3(0.05, 0.2, 0.0)).lerp(Vector3(-0.05, 0.1, 0.66), u)))
+			return 138.0 + minf(job.step, 0.999)
+		&"water":
+			_sprinkle(c.id, at, sin(beat * 0.5 * TAU))
+			return 140.0 + fposmod(beat * 0.5, 1.0)
+		&"pull", &"fall":
+			var fell := job.does == &"fall"
+			if job.step > (0.66 if fell else 0.62):
+				var what := &"tiny_carrot" if fell else StringName("one_" + job.crop)
+				_show_load(what, Transform3D(at.basis, at * (PersonPose.pulled(job.step, fell) + (Vector3(0, 0.15, 0.03) if fell else Vector3.ZERO))))
+			return (144.0 if fell else 142.0) + minf(job.step, 0.999)
 		&"sow":
 			_scatter(c.id, walked, at.origin, yaw)
 			return 32.0 + walked
@@ -1213,16 +1233,26 @@ func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: fl
 		&"walk":
 			return 1.0 + walked
 		&"carry":
-			_show_load(&"sheaf", Transform3D(at.basis, at * LOAD))
+			_show_load(load_name, Transform3D(at.basis, at * LOAD))
 			return 15.002 + walked * 0.99
 		&"bend", &"lift", &"lower":
 			var phase := fposmod(0.5 + job.step, 1.0)
 			if job.does != &"bend":
-				_show_load(&"sheaf", Transform3D(at.basis, at * _hands(phase)))
+				_show_load(load_name, Transform3D(at.basis, at * _hands(phase)))
 			return 21.0 + phase
 		&"stand":
 			return 0.0
 	return 13.0 + beat
+
+
+## Water from the can, over the plants ahead.
+func _sprinkle(who: int, at: Transform3D, side: float) -> void:
+	for i: int in 14:
+		var h := hash(Vector2i(who, i))
+		var t := fposmod(_seconds * 2.1 + i / 14.0, 1.0)
+		var turn := Basis(Vector3.UP, 0.32 * side - 0.1)
+		var p := Vector3(-0.3 + ((h & 31) / 31.0 - 0.5) * (0.06 + 0.24 * t), 0.82 + 0.1 * t - 0.85 * t * t, 0.72 + 0.42 * t + ((h >> 5 & 31) / 31.0 - 0.5) * 0.16 * t)
+		_show_load(&"drop", Transform3D(Basis.IDENTITY, at * (turn * p)))
 
 
 ## Seed flies from the hand in a wide bow and falls on the soil.
@@ -1281,7 +1311,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return _ship_pose(c, b, def, chop, at, yaw)
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
 		return _lodge_pose(b, spot, beat, at)
-	if b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
+	var tends := def.field and b.status == ProductionSystem.Status.GROWING
+	if not tends and b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
 		return 0.0
 	if def.field and buildings and buildings.field(b.id):
 		return _farm_pose(c, b, def, beat, chop, at, yaw)
@@ -1614,6 +1645,10 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= 138.34 and pose < 140.0:
+		return &""  # the trowel lies beside
+	if pose >= 138.0:
+		return ([&"trowel", &"watering_can", &"", &""] as Array[StringName])[clampi(floori((pose - 138.0) / 2.0), 0, 3)]
 	if pose >= TailorWork.SEW:
 		return &"shears" if pose >= TailorWork.CUT and pose < Idling.BLOW else &""
 	if pose >= LeatherWork.SCRAPE:

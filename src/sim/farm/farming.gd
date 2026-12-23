@@ -4,6 +4,8 @@ extends RefCounted
 ## spring and is ripe on the first day of summer: one harvest a year. A field sown late is ripe at the same time.
 ## Farmers are needed only for sowing and for the harvest; between them WorkforceSystem gives them other work.
 ## Whoever has no work helps with the harvest. Ripe grain waits as long as it must: nothing is ever lost.
+## A vegetable garden (BuildingDef.garden) goes through the same stages twice a year: planted in spring, picked in
+## summer after the grain, planted again and picked in autumn; it rests in winter.
 ## Building.work counts the worker-minutes of the year, Building.sown_tick says when the sowing was done.
 
 enum Stage { FALLOW, SOW, GROW, MOW, GATHER }
@@ -17,6 +19,13 @@ const SOW_WORK := 1.0 / 7.0
 const MOW_WORK := 0.5
 ## Grain in one sheaf.
 const SHEAF := 12
+## Vegetables in one crate.
+const CRATE := 4
+## Parts of the work in a garden: planting, and pulling up.
+const PLANT_WORK := 0.35
+const PULL_WORK := 0.7
+## Fewest days a vegetable needs.
+const QUICKEST := 3
 const RIPE_SEASON := 1
 const LAST_SOWING := 2
 ## How grown (0..1) the crop is when winter comes, and how many days it needs for that.
@@ -29,6 +38,8 @@ const OLD_DAILY := 24
 
 ## The last year (as in GameCalendar.year) somebody finished a harvest in (-1 = never).
 var harvest_year := -1
+## Somebody has finished a harvest of vegetables.
+var picked := false
 var _sim: Simulation
 ## What each field offered in the last tick; when that changes, everyone's work is shared out again.
 var _offers: Dictionary[int, int] = {}
@@ -43,10 +54,12 @@ func _init(sim: Simulation) -> void:
 func stage(b: Building, def: BuildingDef) -> Stage:
 	if b.sown_tick < 0:
 		var season := _sim.calendar.season(_sim.tick)
+		if def.garden:
+			return Stage.SOW if b.work > 0 or season <= 1 else Stage.FALLOW
 		return Stage.SOW if b.work > 0 or (season >= RIPE_SEASON and season <= LAST_SOWING) else Stage.FALLOW
 	if b.work >= _mown(b, def):
 		return Stage.GATHER
-	return Stage.MOW if b.work > _sown(b, def) or _sim.tick >= ripe_tick(b) else Stage.GROW
+	return Stage.MOW if b.work > _sown(b, def) or _sim.tick >= ripe_of(b, def) else Stage.GROW
 
 
 ## All hands are needed on the field now.
@@ -64,7 +77,29 @@ func ripe_tick(b: Building) -> int:
 	return (summer if day < summer else summer + year) * GameCalendar.MINUTES_PER_DAY
 
 
-## Days until the next harvest begins (0 = it goes on, -1 = nothing is sown).
+## When what was planted there can be harvested.
+func ripe_of(b: Building, def: BuildingDef) -> int:
+	return _garden_ripe(b) if def.garden else ripe_tick(b)
+
+
+## Vegetables are ripe two days (a third of a season) into summer or autumn, so not in the days of the grain harvest.
+@warning_ignore("integer_division")
+func _garden_ripe(b: Building) -> int:
+	var length := _sim.calendar.days_per_season
+	var day := _sim.calendar.day(b.sown_tick if b.sown_tick >= 0 else _sim.tick)
+	var start := day - day % _sim.calendar.days_per_year()
+	var summer := start + length + length / 3
+	var ripe := summer if day < summer else summer + length
+	return maxi(ripe, day + mini(QUICKEST, length)) * GameCalendar.MINUTES_PER_DAY
+
+
+## Days until planting begins in a garden that rests (in spring).
+@warning_ignore("integer_division")
+func days_to_planting() -> int:
+	return posmod(-_sim.calendar.day(_sim.tick), _sim.calendar.days_per_year())
+
+
+## Days until the grain harvest begins (0 = it goes on, -1 = nothing is sown).
 @warning_ignore("integer_division")
 func days_to_harvest() -> int:
 	var best := -1
@@ -83,19 +118,22 @@ func days_to_sowing() -> int:
 	return posmod(RIPE_SEASON * _sim.calendar.days_per_season - day, _sim.calendar.days_per_year())
 
 
-## Finished fields.
+## Finished fields of grain.
 func fields() -> Array[Building]:
 	var out: Array[Building] = []
 	for b: Building in _sim.buildings.buildings.values():
-		if b.done and (_sim.building_defs[b.def_id] as BuildingDef).field:
+		var def: BuildingDef = _sim.building_defs.get(b.def_id)
+		if b.done and def and def.field and not def.garden:
 			out.append(b)
 	return out
 
 
 ## 0..1 how far the crop has grown.
-func _growth(b: Building) -> float:
+func _growth(b: Building, def: BuildingDef) -> float:
 	if b.sown_tick < 0:
 		return 0.0
+	if def.garden:
+		return clampf(float(_sim.tick - b.sown_tick) / maxf(_garden_ripe(b) - b.sown_tick, 1.0), 0.0, 1.0)
 	var ripe := ripe_tick(b)
 	var spring := ripe - _sim.calendar.days_per_season * GameCalendar.MINUTES_PER_DAY
 	if _sim.tick >= spring:
@@ -104,11 +142,11 @@ func _growth(b: Building) -> float:
 
 
 static func _sown(b: Building, def: BuildingDef) -> int:
-	return roundi(ProductionSystem.cycle_work(b, def) * SOW_WORK)
+	return roundi(ProductionSystem.cycle_work(b, def) * (PLANT_WORK if def.garden else SOW_WORK))
 
 
 static func _mown(b: Building, def: BuildingDef) -> int:
-	return roundi(ProductionSystem.cycle_work(b, def) * MOW_WORK)
+	return roundi(ProductionSystem.cycle_work(b, def) * (PULL_WORK if def.garden else MOW_WORK))
 
 
 ## 0..1 through the field's year, for the view. ahead: work done since the last tick.
@@ -141,15 +179,27 @@ static func put(b: Building, def: BuildingDef, p: float, now: int) -> void:
 		b.gathered = floori(inverse_lerp(GATHER_FROM, 1.0, p) * sheaves(b, def))
 
 
-## Sheaves a field gives in one harvest.
+## Sheaves (or crates of vegetables) one harvest gives.
 static func sheaves(b: Building, def: BuildingDef) -> int:
 	var all := 0
 	for n: int in ProductionSystem.outputs(b, def).values():
 		all += n
-	return maxi(ceili(float(all) / SHEAF), 1)
+	return maxi(ceili(float(all) / load_size(def)), 1)
+
+
+## Goods carried to the gate at once.
+static func load_size(def: BuildingDef) -> int:
+	return CRATE if def.garden else SHEAF
 
 
 # --- the work -----------------------------------------------------------------------------------------------
+
+## The player's choice; plants that are in the ground already stay there.
+func choose(building_id: int, crop: StringName) -> void:
+	var b: Building = _sim.buildings.buildings.get(building_id)
+	if b and crop in Crops.CHOICES and (_sim.building_defs[b.def_id] as BuildingDef).garden:
+		b.crop = crop
+
 
 ## Whether the farmers' own places are offered now.
 func needs_farmers(b: Building, def: BuildingDef) -> bool:
@@ -164,13 +214,14 @@ func extra_places(b: Building, def: BuildingDef) -> int:
 		Stage.MOW, Stage.GATHER:
 			return b.wanted_workers * HELPERS
 		Stage.GROW:
-			return 1 if _sim.calendar.season(_sim.tick) == 0 else 0
+			# somebody waters the vegetables all the time
+			return 1 if def.garden or _sim.calendar.season(_sim.tick) == 0 else 0
 	return 0
 
 
 ## One tick of a field; hands = the people working on it now.
 func work(b: Building, def: BuildingDef, working_hours: bool, hands: int) -> ProductionSystem.Status:
-	b.grown = _growth(b)
+	b.grown = _growth(b, def)
 	var offers := _sim.workforce.places(b) * 100 + extra_places(b, def)
 	if _offers.get(b.id, -1) != offers:
 		_offers[b.id] = offers
@@ -189,6 +240,9 @@ func work(b: Building, def: BuildingDef, working_hours: bool, hands: int) -> Pro
 	if not working_hours:
 		return ProductionSystem.Status.OFF_HOURS
 	b.cycle_active = true
+	if def.garden and now == Stage.SOW and b.work == 0:
+		b.crop = b.crop if b.crop != &"" else Crops.MIXED
+		b.planted = b.crop
 	var all := ProductionSystem.cycle_work(b, def)
 	# each kind of work is finished before the next one begins
 	b.work = mini(b.work + hands, _sown(b, def) if now == Stage.SOW else _mown(b, def) if now == Stage.MOW else all)
@@ -197,7 +251,7 @@ func work(b: Building, def: BuildingDef, working_hours: bool, hands: int) -> Pro
 	elif now == Stage.GATHER:
 		_gather(b, def)
 		if b.work >= all:
-			_finish(b)
+			_finish(b, def)
 	return ProductionSystem.Status.WORKING
 
 
@@ -214,13 +268,20 @@ func _gather(b: Building, def: BuildingDef) -> void:
 	b.gathered = here
 
 
-func _finish(b: Building) -> void:
+func _finish(b: Building, def: BuildingDef) -> void:
 	b.gathered = 0  # it is all at the gate
 	b.cycle_active = false
 	b.work = 0
 	b.sown_tick = -1
 	b.grown = 0.0
 	b.harvested = true
+	if def.garden:
+		b.previous = b.planted
+		b.planted = &""
+		if not picked:
+			picked = true
+			_sim.chronicle.add(&"first_vegetables", [])
+		return
 	if harvest_year < 0:
 		_sim.chronicle.add(&"first_harvest", [])
 	harvest_year = _sim.calendar.year(_sim.tick)
@@ -229,14 +290,20 @@ func _finish(b: Building) -> void:
 # --- save ---------------------------------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"year": harvest_year}
+	var d := {"year": harvest_year}
+	if picked:
+		d["picked"] = true
+	return d
 
 
 func from_dict(d: Dictionary) -> void:
 	_offers.clear()
 	harvest_year = int(d.get("year", -1))
-	for b: Building in fields():
-		b.grown = _growth(b)
+	picked = bool(d.get("picked", false))
+	for b: Building in _sim.buildings.buildings.values():
+		var def: BuildingDef = _sim.building_defs.get(b.def_id)
+		if b.done and def and def.field:
+			b.grown = _growth(b, def)
 
 
 ## A game saved when a field gave grain every day: the fields are sown and ripen next summer, and what they would have
@@ -249,7 +316,7 @@ func from_daily_harvests() -> void:
 		b.work = _sown(b, def)
 		b.cycle_active = true
 		b.gathered = 0
-		b.grown = _growth(b)
+		b.grown = _growth(b, def)
 		@warning_ignore("integer_division")
 		var days := ripe_tick(b) / GameCalendar.MINUTES_PER_DAY - _sim.calendar.day(_sim.tick)
 		reserve += ceili(OLD_DAILY * ProductionSystem.share(b, def) * days * minf(float(b.workers) / ProductionSystem.staff(b, def), 1.0))

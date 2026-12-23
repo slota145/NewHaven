@@ -58,13 +58,14 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat"]:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
+	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.buildings[id]
 		if def.field:
-			await _take([_field()], out.path_join("build_%s.png" % id))
+			await _take([_garden() if def.garden else _field()], out.path_join("build_%s.png" % id))
 			continue
 		var b := Building.new()
 		b.id = 3
@@ -186,6 +187,47 @@ static func _good(id: StringName) -> ArrayMesh:
 			_lump(m, Vector3(-0.5, 0.42, 0.2), Vector3(0.55, 0.42, 0.45), 0.3, Color("#9a958d"))
 			_lump(m, Vector3(0.55, 0.36, 0.15), Vector3(0.46, 0.36, 0.42), -0.5, Color("#86827f"))
 			_lump(m, Vector3(0.05, 1.05, -0.05), Vector3(0.48, 0.36, 0.42), 0.8, Color("#aaa59b"))
+		&"carrots":
+			for i: int in 3:
+				var one := MeshBuilder.new()
+				one.box(Vector3(-0.13, -0.1, -0.13), Vector3(0.13, 0.35, 0.13), GardenModels.CARROT, true)
+				one.box(Vector3(-0.09, -0.5, -0.09), Vector3(0.09, -0.1, 0.09), GardenModels.CARROT.darkened(0.06), true)
+				one.box(Vector3(-0.04, -0.75, -0.04), Vector3(0.04, -0.5, 0.04), GardenModels.CARROT.darkened(0.1), true)
+				for k: int in 5:
+					var d := Vector2.from_angle(k * 1.26) * 0.26
+					one.beam(Vector3(0, 0.33, 0), Vector3(d.x, 0.95, d.y), 0.13, [GardenModels.GREEN, GardenModels.FRESH, GardenModels.DEEP][k % 3])
+				m.append(one, Transform3D(Basis(Vector3.BACK, (i - 1) * 0.42), Vector3(-(i - 1) * 0.16, 0, 0.12 * (i % 2))))
+		&"onions":
+			m.box(Vector3(-0.03, 0.6, -0.03), Vector3(0.03, 1.5, 0.03), GardenModels.STRAW)
+			for i: int in 9:
+				var a := i * 2.1
+				var at := Vector3(cos(a) * 0.24, 1.25 - i * 0.17, sin(a) * 0.24)
+				_lump(m, at, Vector3(0.23, 0.2, 0.23), a, GardenModels.RED_ONION if i in [3, 7] else GardenModels.ONION)
+		&"beans":
+			m.append(PortMeshes.basket_shape(), Transform3D(Basis.from_scale(Vector3.ONE * 2.2), Vector3.ZERO))
+			for i: int in 14:
+				var one := MeshBuilder.new()
+				one.box(Vector3(-0.3, 0, -0.045), Vector3(0.3, 0.08, 0.045), GardenModels.POD if i % 3 else GardenModels.FRESH, true)
+				m.append(one, Transform3D(Basis(Vector3.UP, i * 0.9), Vector3(cos(i * 2.4) * 0.22, 0.02 + i * 0.022, sin(i * 2.4) * 0.12)))
+		&"pumpkins":
+			for i: int in 8:
+				var one := MeshBuilder.new()
+				one.box(Vector3(-0.2, 0.06, 0.28), Vector3(0.2, 0.66, 0.6), GardenModels.PUMPKIN if i % 2 else GardenModels.PUMPKIN_DARK, true)
+				m.append(one, Transform3D(Basis(Vector3.UP, i * PI / 4.0), Vector3.ZERO))
+			_lump(m, Vector3(0, 0.38, 0), Vector3(0.5, 0.38, 0.5), 0.0, GardenModels.PUMPKIN)
+			m.beam(Vector3(0, 0.7, 0), Vector3(0.12, 1.02, 0.03), 0.13, GardenModels.DEEP)
+		&"cabbages":
+			_lump(m, Vector3(0, 0.42, 0), Vector3(0.42, 0.42, 0.42), 0.3, GardenModels.CABBAGE)
+			for k: int in 7:
+				var d := Vector2.from_angle(k * TAU / 7.0)
+				m.beam(Vector3(d.x * 0.15, 0.06, d.y * 0.15), Vector3(d.x * 0.62, 0.5, d.y * 0.62), 0.3, [GardenModels.DEEP, GardenModels.GREEN][k % 2])
+		&"turnips":
+			_lump(m, Vector3(0, 0.3, 0), Vector3(0.42, 0.3, 0.42), 0.2, GardenModels.TURNIP)
+			_lump(m, Vector3(0, 0.55, 0), Vector3(0.4, 0.2, 0.4), 0.2, GardenModels.TURNIP_TOP)
+			m.box(Vector3(-0.05, -0.25, -0.05), Vector3(0.05, 0.05, 0.05), GardenModels.TURNIP, true)
+			for k: int in 5:
+				var d := Vector2.from_angle(k * 1.26) * 0.42
+				m.beam(Vector3(0, 0.7, 0), Vector3(d.x, 1.35, d.y), 0.2, [GardenModels.GREEN, GardenModels.DEEP][k % 2])
 		&"flour":
 			_lump(m, Vector3(0, 0.55, 0), Vector3(0.55, 0.55, 0.46), 0.0, Color("#e6d6b0"))
 			m.box(Vector3(-0.22, 1.05, -0.2), Vector3(0.22, 1.2, 0.2), Color("#a9743f"))
@@ -298,6 +340,29 @@ static func _quay(high: float) -> ArrayMesh:
 			m.box(Vector3(6.1, r * tall, i), Vector3(6.5, (r + 1) * tall - 0.03, i + 0.96), Color("#8f8a84").lerp(Color("#757078"), _dice(r * 5 + i + 70)))
 	for x: float in [1.4, 5.4]:
 		m.box(Vector3(x - 0.17, high, 2.3), Vector3(x + 0.17, high + 0.5, 2.64), Color("#4a4642"))
+	return m.build()
+
+
+static func _garden() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.2, 0), Vector3(5, 0.0, 4), Color("#7fa848"))
+	var kinds: Array[StringName] = [&"beans", &"carrots", &"cabbages", &"pumpkins"]
+	for i: int in 4:
+		m.box(Vector3(0.35, 0, 0.3 + i * 0.88), Vector3(4.65, 0.09, 1.06 + i * 0.88), GardenModels.BED)
+		for x: int in 4:
+			var p := GardenModels.Plants.new()
+			GardenModels._patch(p, kinds[i])
+			var one := MeshBuilder.new()
+			for f: int in range(0, p.m.vertices.size(), 4):
+				if roundi(p.parts[f].y) in [GardenModels.Part.LEAF, GardenModels.Part.FRUIT, GardenModels.Part.POLE]:
+					one.quad(p.m.vertices[f], p.m.vertices[f + 1], p.m.vertices[f + 2], p.m.vertices[f + 3], p.m.normals[f], Color(p.m.colors[f], 1.0))
+			m.append(one, Transform3D(Basis(), Vector3(0.95 + x * 1.03, 0.09, 0.68 + i * 0.88)))
+	for x: int in 5:
+		GardenModels.fence(m, Vector3(x, 0, 3.95), Vector3.RIGHT, x % 2 == 0, 0.6)
+	for z: int in 4:
+		GardenModels.fence(m, Vector3(4.95, 0, z), Vector3.BACK, z % 2 == 0, 0.6)
+	for i: int in m.colors.size():
+		m.colors[i].a = 1.0
 	return m.build()
 
 
