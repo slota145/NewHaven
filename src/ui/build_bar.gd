@@ -1,24 +1,42 @@
 class_name BuildBar
-extends PanelContainer
-## Bottom bar: one button per building (name and cost), by groups, scrolled sideways; while placing, the reason the ghost is red
-## and the buttons Obróć / Postaw / Anuluj (for fingers, the mouse can also use R, click and Esc).
+extends Control
+## The building chest at the bottom: a round button for each group; a tap opens the chest and its cards stand up
+## (a picture, a name, the cost), scrolled sideways when they do not fit. While placing, a plank instead of it: the reason
+## the ghost is red and the buttons Obróć / Postaw / Anuluj (for fingers, the mouse can also use R, click and Esc).
 
-## Order of the building groups (BuildingDef.category).
-const GROUPS: Array[StringName] = [&"housing", &"production", &"food", &"storage"]
+signal opened
 
-## Roads come first: [RoadSystem.Kind, name, cost, tooltip].
+## The groups: [symbol, name, categories of buildings (BuildingDef.category), single buildings that belong here].
+const GROUPS: Array[Array] = [
+	["road", "Drogi", [], []],
+	["house", "Domy", [&"housing"], []],
+	["bread", "Jedzenie", [&"food"], []],
+	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
+	["anchor", "Port", [], [&"shipyard", &"net_house"]]]
+
+const FREE: Dictionary[StringName, int] = {}
+const PIER_COST: Dictionary[StringName, int] = {&"wood": 0, &"planks": 0}
+const QUAY_COST: Dictionary[StringName, int] = {&"stone": 0}
+const BOARD_COST: Dictionary[StringName, int] = {&"planks": 1}
+
+## [RoadSystem.Kind, name, picture, cost, note, tooltip, groups].
 const ROADS: Array[Array] = [
-	[RoadSystem.Kind.DIRT, "Droga", "za darmo", "Droga gruntowa: ludzie idą szybciej, mogą nią jechać wozy. Nad wodą powstaje most (na metr: 2 deski i 1 drewno)."],
-	[RoadSystem.Kind.PLANKS, "Droga z desek", "1 deska na metr", "Jeszcze szybsza. Nad wodą powstaje most."],
-	[RoadSystem.Kind.NONE, "Usuń drogę", "zwraca połowę", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt."],
-	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "drewno i deski", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna."],
-	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "drewno i deski", "Dla średnich statków: 2 m nad wodą, na grubych palach. Przy 3 m wody zacznie tu przypływać statek."],
-	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "kamień", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów."],
-	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "kamień", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam."]]
+	[RoadSystem.Kind.DIRT, "Droga", "road_dirt", FREE, "za darmo", "Droga gruntowa: ludzie idą szybciej, mogą nią jechać wozy. Nad wodą powstaje most (na metr: 2 deski i 1 drewno).", [0]],
+	[RoadSystem.Kind.PLANKS, "Droga z desek", "road_planks", BOARD_COST, "na metr", "Jeszcze szybsza. Nad wodą powstaje most.", [0]],
+	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "road_pier_low", PIER_COST, "", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna.", [4]],
+	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "road_pier_high", PIER_COST, "", "Dla średnich statków: 2 m nad wodą, na grubych palach. Przy 3 m wody zacznie tu przypływać statek.", [4]],
+	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "road_quay_low", QUAY_COST, "", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów.", [4]],
+	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "road_quay_high", QUAY_COST, "", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam.", [4]],
+	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 4]]]
 
 ## By RoadSystem.Stairs.
 const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]
+const RING := 76.0
+## How deep the cards stand in the chest.
+const SUNK := 16
 
+## The group whose cards are out (-1 = the chest is closed).
+var group := -1
 var _tool: BuildTool
 var _roads: RoadTool
 var _fields: FieldTool
@@ -26,9 +44,14 @@ var _turn: Button
 var _stairs: Button
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
+var _column: VBoxContainer
+var _chest: PanelContainer
 var _scroll: ScrollContainer
 var _menu: HBoxContainer
-var _placing: HBoxContainer
+var _buttons: Array[Button] = []
+var _glow: TextureRect
+var _cards: Array[BuildCard] = []
+var _placing: PanelContainer
 var _info: Label
 var _place: Button
 
@@ -39,78 +62,184 @@ func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool,
 	_roads = roads
 	_fields = fields
 	_goods = goods
-	var ids: Array[StringName] = []
-	ids.assign(sim.building_defs.keys())
-	ids.sort_custom(func(a: StringName, b: StringName) -> bool:
-		var da: BuildingDef = sim.building_defs[a]
-		var db: BuildingDef = sim.building_defs[b]
-		if da.category != db.category:
-			return GROUPS.find(da.category) < GROUPS.find(db.category)
-		return da.build_time < db.build_time if da.build_time != db.build_time else da.display_name < db.display_name)
+	sim.stockpile.changed.connect(_refresh_cards)
+	tool.changed.connect(_refresh)
+	roads.changed.connect(_refresh)
+	fields.changed.connect(_refresh)
+	get_viewport().size_changed.connect(_fit)
+	_refresh()
+	_fit()
+
+
+## The buildings of a group, the quickest first.
+static func buildings_of(g: int, defs: Dictionary[StringName, BuildingDef]) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id: StringName in defs:
+		var single := -1
+		for k: int in GROUPS.size():
+			if id in GROUPS[k][3]:
+				single = k
+		if single == g or (single < 0 and defs[id].category in GROUPS[g][2]):
+			out.append(id)
+	out.sort_custom(func(a: StringName, b: StringName) -> bool:
+		return defs[a].build_time < defs[b].build_time if defs[a].build_time != defs[b].build_time else defs[a].display_name < defs[b].display_name)
+	return out
+
+
+## Opens the chest at a group, or closes it (-1, or the same group again).
+func open(g: int) -> void:
+	group = -1 if g == group else g
+	for i: int in _buttons.size():
+		_buttons[i].set_pressed_no_signal(i == group)
+	for card: BuildCard in _cards:
+		_menu.remove_child(card)
+		card.queue_free()
+	_cards.clear()
+	_scroll.visible = group >= 0
+	_glow.visible = group >= 0
+	if group >= 0:
+		_glow.reparent(_buttons[group], false)
+		_scroll.scroll_horizontal = 0
+		_fill()
+		opened.emit()
+	_fit()
+
+
+func close() -> void:
+	open(-1)
+
+
+func is_open() -> bool:
+	return group >= 0 and _column.visible
+
+
+## How much of the bottom of the screen is taken (for messages above it).
+func height() -> float:
+	return (_placing if _placing.visible else _column).size.y
+
+
+func _fill() -> void:
 	for road: Array in ROADS:
-		var cost: String = "za darmo" if sim.setup.free_building and road[0] != RoadSystem.Kind.NONE else road[2]
-		var b := UiStyle.button("%s\n%s" % [road[1], cost], Vector2(150, 64), 16)
-		b.tooltip_text = road[3]
-		b.mouse_filter = Control.MOUSE_FILTER_PASS
-		b.pressed.connect(func() -> void: _roads.start(road[0]))
-		if road[0] == RoadSystem.Kind.PIER_LOW:
-			_menu.add_child(VSeparator.new())
-		_menu.add_child(b)
-	_menu.add_child(VSeparator.new())
-	var group: StringName = &""
-	for id: StringName in ids:
-		var def: BuildingDef = sim.building_defs[id]
-		if group != &"" and def.category != group:
-			_menu.add_child(VSeparator.new())
-		group = def.category
-		var cost := "za darmo" if sim.setup.free_building or def.build_cost.is_empty() else UiStyle.cost_text(def.build_cost, goods)
-		if def.field and cost != "za darmo":
-			cost += " na %d m²" % (def.footprint.x * def.footprint.y)
-		var b := UiStyle.button("%s\n%s" % [def.display_name, cost], Vector2(150, 64), 16)
-		b.tooltip_text = def.description
-		b.mouse_filter = Control.MOUSE_FILTER_PASS  # dragging over the buttons scrolls the bar
-		b.pressed.connect(func() -> void:
+		if group not in road[6]:
+			continue
+		var free: bool = _sim.setup.free_building and road[0] != RoadSystem.Kind.NONE
+		var card := BuildCard.new(UiTheme.icon(road[2]), road[1], FREE if free else road[3], "za darmo" if free else road[4])
+		card.tooltip_text = road[5]
+		card.pressed.connect(func() -> void: _roads.start(road[0]))
+		_add(card)
+	for id: StringName in buildings_of(group, _sim.building_defs):
+		var def: BuildingDef = _sim.building_defs[id]
+		var free := _sim.setup.free_building or def.build_cost.is_empty()
+		var note := "za darmo" if free else "/ %d m²" % (def.footprint.x * def.footprint.y) if def.field else ""
+		var card := BuildCard.new(UiTheme.icon("build_" + id), def.display_name, FREE if free else def.build_cost, note)
+		card.tooltip_text = def.description
+		card.pressed.connect(func() -> void:
 			if def.field:
 				_fields.start(id)
 			else:
 				_tool.start(id))
-		_menu.add_child(b)
-	tool.changed.connect(_refresh)
-	roads.changed.connect(_refresh)
-	fields.changed.connect(_refresh)
-	_refresh()
+		_add(card)
+	_refresh_cards()
+
+
+func _add(card: BuildCard) -> void:
+	_menu.add_child(card)
+	_cards.append(card)
+
+
+func _refresh_cards() -> void:
+	for card: BuildCard in _cards:
+		card.refresh(_sim.stockpile)
+
+
+## The chest is as wide as its cards need, the screen allows, and the round buttons ask for.
+func _fit() -> void:
+	var most := get_viewport_rect().size.x - 2.0 * UiTheme.side_margin(get_viewport())
+	var cards := _cards.size() * (BuildCard.SIZE.x + 6.0) - 6.0
+	_scroll.custom_minimum_size = Vector2(minf(cards, most - 76.0), BuildCard.SIZE.y)
+	_chest.custom_minimum_size.x = clampf(cards + 76.0, GROUPS.size() * (RING + 14.0) + 60.0, most)
+	_placing.custom_minimum_size.x = minf(most, 1120.0)
+	_at_bottom(_column)
+	_settle.call_deferred()
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var stack := VBoxContainer.new()
-	add_child(UiStyle.margin(stack))
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_column = VBoxContainer.new()
+	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_column.add_theme_constant_override("separation", -SUNK)
+	add_child(_column)
+	_at_bottom(_column)
 	_menu = HBoxContainer.new()
-	_menu.add_theme_constant_override("separation", 8)
+	_menu.add_theme_constant_override("separation", 6)
 	_scroll = ScrollContainer.new()
+	_scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_scroll.add_child(_menu)
-	stack.add_child(_scroll)
-	_placing = HBoxContainer.new()
-	_placing.add_theme_constant_override("separation", 8)
-	stack.add_child(_placing)
-	_info = UiStyle.label("", 18)
+	_scroll.visible = false
+	_column.add_child(_scroll)
+	_chest = PanelContainer.new()
+	var front := UiTheme.box("chest", 0, Vector2(30, 0))
+	front.texture_margin_left = 32
+	front.texture_margin_right = 32
+	front.texture_margin_top = 22
+	front.texture_margin_bottom = 4
+	front.content_margin_top = 11
+	front.content_margin_bottom = 5
+	_chest.add_theme_stylebox_override("panel", front)
+	_column.add_child(_chest)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	_chest.add_child(row)
+	for i: int in GROUPS.size():
+		var b := UiTheme.badge(UiTheme.RING, RING, GROUPS[i][0])
+		b.toggle_mode = true
+		b.tooltip_text = GROUPS[i][1]
+		b.pressed.connect(func() -> void: open(i))
+		row.add_child(b)
+		_buttons.append(b)
+	_glow = _make_glow()
+	_buttons[0].add_child(_glow)
+
+	_placing = PanelContainer.new()
+	_placing.add_theme_stylebox_override("panel", UiTheme.plank())
+	add_child(_placing)
+	_settle()
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	_placing.add_child(line)
+	# dark on parchment: the reason why something cannot stand here must be easy to read
+	var note := PanelContainer.new()
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color("#f6e6c6")
+	paper.set_border_width_all(2)
+	paper.border_color = Color("#7a4a26")
+	paper.set_corner_radius_all(5)
+	paper.set_content_margin_all(5)
+	paper.content_margin_left = 12
+	paper.content_margin_right = 12
+	note.add_theme_stylebox_override("panel", paper)
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(note)
+	_info = UiTheme.ink("", 18)
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_placing.add_child(_info)
-	_turn = UiStyle.button("Obróć")
-	var turn := _turn
-	turn.tooltip_text = "Obróć budynek (R)"
-	turn.pressed.connect(func() -> void: _tool.rotate_building())
-	_placing.add_child(turn)
-	_stairs = UiStyle.button(STAIRS[0], Vector2(130, 48))
+	note.add_child(_info)
+	_turn = UiStyle.button("Obróć", Vector2(88, 52))
+	_turn.tooltip_text = "Obróć budynek (R)"
+	_turn.pressed.connect(func() -> void: _tool.rotate_building())
+	line.add_child(_turn)
+	_stairs = UiStyle.button(STAIRS[0], Vector2(136, 52))
 	_stairs.tooltip_text = "Między niskim a wysokim pokładem. Auto: na styk powstają schody, z odstępem 1 kratki ściana."
 	_stairs.pressed.connect(func() -> void: _roads.next_stairs())
-	_placing.add_child(_stairs)
-	_place = UiStyle.button("Postaw", Vector2(96, 48))
+	line.add_child(_stairs)
+	_place = UiStyle.button("Postaw", Vector2(104, 52))
+	_place.add_theme_stylebox_override("normal", UiTheme.box("button_gold", 14, Vector2(14, 6)))
+	_place.add_theme_stylebox_override("hover", UiTheme.box("button_gold", 14, Vector2(14, 6)))
 	_place.pressed.connect(func() -> void:
 		if _roads.active():
 			_roads.confirm()
@@ -118,22 +247,66 @@ func _ready() -> void:
 			_fields.confirm()
 		else:
 			_tool.confirm())
-	_placing.add_child(_place)
-	var cancel := UiStyle.button("Anuluj")
+	line.add_child(_place)
+	var cancel := UiStyle.button("Anuluj", Vector2(92, 52))
 	cancel.tooltip_text = "Anuluj (Esc, prawy przycisk myszy)"
 	cancel.pressed.connect(func() -> void:
 		_tool.cancel()
 		_roads.cancel()
 		_fields.cancel())
-	_placing.add_child(cancel)
+	line.add_child(cancel)
+
+
+## The plank as low as its text allows.
+func _settle() -> void:
+	_at_bottom(_placing)
+	_placing.offset_top = -6.0
+	_placing.offset_bottom = -6.0
+
+
+## As small as what is inside; grows up and to both sides.
+static func _at_bottom(c: Control) -> void:
+	c.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	for side: Side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		c.set_offset(side, 0.0)
+	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	c.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+## A golden shine behind the chosen button.
+static func _make_glow() -> TextureRect:
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.72, 0.8, 1.0])
+	fade.colors = PackedColorArray([Color(1, 0.85, 0.4), Color(1, 0.88, 0.45, 0.95), Color(1, 0.82, 0.35, 0.5), Color(1, 0.8, 0.3, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = fade
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 128
+	t.height = 128
+	var r := TextureRect.new()
+	r.texture = t
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.show_behind_parent = true
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.position = Vector2(-10, -10)
+	r.size = Vector2(RING + 20, RING + 20)
+	r.visible = false
+	return r
 
 
 func _refresh() -> void:
 	var placing := _tool.active() or _roads.active() or _fields.active()
-	_scroll.visible = not placing
+	_column.visible = not placing
 	_placing.visible = placing
 	if not placing:
 		return
+	_write()
+	_settle.call_deferred()
+
+
+func _write() -> void:
 	_turn.visible = _tool.active()
 	_stairs.visible = _roads.active() and RoadSystem.is_harbour(_roads.kind)
 	_stairs.text = STAIRS[_roads.stairs]
@@ -150,13 +323,13 @@ func _refresh() -> void:
 		_info.text = "%s — dotknij lub kliknij, by postawić" % title
 		if _tool.hint != "":
 			_info.text += " · " + _tool.hint
-		_info.add_theme_color_override("font_color", Color.WHITE)
+		_info.add_theme_color_override("font_color", UiTheme.INK)
 	else:
 		var text := _tool.problem_text()
 		if _tool.problem == BuildingSystem.Problem.COST and def:
 			text += ": brakuje " + UiStyle.cost_text(_sim.stockpile.missing(def.build_cost), _goods)
 		_info.text = "%s — %s" % [title, text]
-		_info.add_theme_color_override("font_color", UiStyle.BAD)
+		_info.add_theme_color_override("font_color", GoodsBar.RED)
 	_place.disabled = _tool.problem != BuildingSystem.Problem.NONE
 
 
@@ -165,14 +338,14 @@ func _refresh_field() -> void:
 	var p := _fields.plan
 	_place.text = "Zasiej"
 	_place.disabled = p == null or p.problem != BuildingSystem.Problem.NONE
-	_info.add_theme_color_override("font_color", Color.WHITE)
+	_info.add_theme_color_override("font_color", UiTheme.INK)
 	if p == null:
 		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
 		return
 	var parts: PackedStringArray = ["%s — %d m²" % [def.display_name, p.cells.size()]]
 	if p.problem == BuildingSystem.Problem.NONE or p.problem == BuildingSystem.Problem.COST:
 		parts.append("rolnicy: %d (wolne ręce: %d)" % [p.workers, _sim.workforce.unemployed()])
-		parts.append("plon co dzień: " + UiStyle.cost_text(p.harvest, _goods))
+		parts.append("plon raz w roku: " + UiStyle.cost_text(p.harvest, _goods))
 		if not _sim.setup.free_building:
 			parts.append("koszt: " + UiStyle.cost_text(p.cost, _goods))
 	if p.problem != BuildingSystem.Problem.NONE:
@@ -184,7 +357,7 @@ func _refresh_field() -> void:
 		elif p.problem == BuildingSystem.Problem.COST:
 			text += ": brakuje " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
 		parts.append(text)
-		_info.add_theme_color_override("font_color", UiStyle.BAD)
+		_info.add_theme_color_override("font_color", GoodsBar.RED)
 	else:
 		parts.append("dotknij pola, by zasiać, albo rysuj dalej od jego środka, by je powiększyć")
 	_info.text = " · ".join(parts)
@@ -197,7 +370,7 @@ func _refresh_road() -> void:
 		if road[0] == _roads.kind:
 			title = road[1]
 	_place.text = "Usuń" if removing else "Zbuduj"
-	_info.add_theme_color_override("font_color", Color.WHITE)
+	_info.add_theme_color_override("font_color", UiTheme.INK)
 	var p := _roads.plan
 	_place.disabled = p == null or p.problem != RoadSystem.Problem.NONE
 	if p == null:
@@ -227,5 +400,5 @@ func _refresh_road() -> void:
 		if p.problem == RoadSystem.Problem.COST:
 			text += ": " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
 		parts.append(text)
-		_info.add_theme_color_override("font_color", UiStyle.BAD)
+		_info.add_theme_color_override("font_color", GoodsBar.RED)
 	_info.text = " · ".join(parts)

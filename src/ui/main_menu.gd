@@ -20,7 +20,12 @@ var _sound: Button
 var _music := AudioStreamPlayer.new()
 
 
+func _init() -> void:
+	UiTheme.apply()
+
+
 func _ready() -> void:
+	($Center/Column/Title as Label).add_theme_font_override("font", UiTheme.title_font)
 	get_tree().quit_on_go_back = false
 	_continue.pressed.connect(_on_continue)
 	_new_game.pressed.connect(open_new_game)

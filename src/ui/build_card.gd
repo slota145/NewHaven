@@ -1,0 +1,47 @@
+class_name BuildCard
+extends Button
+## A parchment card in the building chest: a picture, a name and the cost in goods (red when there is too little).
+
+const SIZE := Vector2(126, 152)
+
+## What it costs; 0 = "some of it", shown without a number.
+var cost: Dictionary[StringName, int] = {}
+var _numbers: Dictionary[StringName, Label] = {}
+
+
+func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int], note := "") -> void:
+	cost = p_cost
+	theme_type_variation = UiTheme.CARD
+	custom_minimum_size = SIZE
+	focus_mode = Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_PASS  # dragging over the cards scrolls them
+	pressed.connect(UiSound.tap)
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_theme_constant_override("separation", 0)
+	add_child(stack)
+	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stack.offset_top = 9
+	stack.offset_bottom = -12
+	stack.add_child(UiTheme.picture(picture, 84))
+	var name_ := UiTheme.ink(title, 17 if title.length() < 12 else 15)
+	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(name_)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 3)
+	stack.add_child(row)
+	for good: StringName in cost:
+		row.add_child(UiTheme.picture(UiTheme.icon("good_" + good), 22))
+		if cost[good]:
+			var n := UiTheme.ink(str(cost[good]), 16)
+			row.add_child(n)
+			_numbers[good] = n
+	if note != "":
+		row.add_child(UiTheme.ink(note, 15))
+
+
+func refresh(stock: Stockpile) -> void:
+	for good: StringName in _numbers:
+		_numbers[good].add_theme_color_override("font_color", UiTheme.INK if stock.amount(good) >= cost[good] else GoodsBar.RED)

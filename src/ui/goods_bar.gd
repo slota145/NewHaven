@@ -1,23 +1,26 @@
 class_name GoodsBar
 extends PanelContainer
-## The settlement's people (a button that opens the population panel) and goods under the time bar
-## (placeholder colours until icons exist).
+## The most needed numbers on a parchment strip: people (a tap opens their panel), food, wood, planks and stone.
+## A tap on the goods opens the list of everything (StockPanel). `alerts` are the news below the date: too little food,
+## families without a house, the harbour, the harvest festival.
 
 signal population_pressed
 signal port_pressed
 signal feast_pressed
+signal stock_pressed
 
+const ALWAYS: Array[StringName] = [&"wood", &"planks", &"stone"]
 ## Warn when the food lasts for fewer days.
-## So many kinds of goods fit in one line.
-const ONE_LINE := 6
 const LOW_FOOD_DAYS := 3.0
+const RED := Color("#b3261a")
 
+var alerts := VBoxContainer.new()
 var _sim: Simulation
-var _goods: Dictionary[StringName, GoodDef]
-var _meals: HBoxContainer
-var _row: HBoxContainer
-var _people: Button
-var _food: Label
+var _people: Label
+var _hands: Label
+var _numbers: Dictionary[StringName, Label] = {}
+var _food: Button
+var _camp: Button
 ## News of the harbour, once there is one.
 var _port: Button
 var _port_timer := 0.0
@@ -25,50 +28,80 @@ var _port_timer := 0.0
 var _feast: Button
 
 
-func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
+func setup(sim: Simulation) -> void:
 	_sim = sim
-	_goods = goods
 	sim.stockpile.changed.connect(_refresh)
-	sim.stockpile.changed.connect(_refresh_people)
 	for s: Signal in [sim.events.citizen_born, sim.events.household_moved, sim.events.citizen_grew_up]:
-		s.connect(func(_id: int) -> void: _refresh_people())
-	sim.events.workforce_changed.connect(_refresh_people)
+		s.connect(func(_id: int) -> void: _refresh())
+	sim.events.workforce_changed.connect(_refresh)
 	_refresh()
-	_refresh_people()
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	position = Vector2(0, 66)
+	add_theme_stylebox_override("panel", UiTheme.parchment(Vector2(16, 7)))
+	custom_minimum_size.y = TimeBar.HEIGHT
 	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 18)
-	var stack := VBoxContainer.new()
-	add_child(UiStyle.margin(stack, 6))
-	stack.add_child(line)
-	_port = UiStyle.button("", Vector2(0, 40), 17)
-	_port.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	line.add_theme_constant_override("separation", 12)
+	add_child(line)
+	var people := _entry("people")
+	people.tooltip_text = "Ludność i kronika (P)"
+	people.pressed.connect(population_pressed.emit)
+	line.add_child(people)
+	_people = people.get_child(0).get_child(1)
+	_people.tooltip_text = people.tooltip_text
+	_hands = UiTheme.ink("", 15)
+	_hands.add_theme_color_override("font_color", Color("#8a5a30"))
+	_hands.size_flags_vertical = Control.SIZE_FILL
+	_hands.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	people.get_child(0).add_child(_hands)
+	for id: StringName in [&"food"] + ALWAYS:
+		var b := _entry("bread" if id == &"food" else "good_" + id)
+		b.tooltip_text = "Pokaż wszystkie towary"
+		b.pressed.connect(stock_pressed.emit)
+		line.add_child(b)
+		_numbers[id] = b.get_child(0).get_child(1)
+
+	alerts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alerts.add_theme_constant_override("separation", 4)
+	_food = _alert("bread", stock_pressed)
+	_camp = _alert("house", population_pressed)
+	_port = _alert("anchor", port_pressed)
 	_port.tooltip_text = "Port: statki, wymiana towarów, osadnicy"
-	_port.pressed.connect(port_pressed.emit)
-	_port.visible = false
-	stack.add_child(_port)
-	_feast = UiStyle.button("", Vector2(0, 40), 17)
-	_feast.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_feast.pressed.connect(feast_pressed.emit)
-	_feast.visible = false
-	stack.add_child(_feast)
-	_people = UiStyle.button("", Vector2(0, 36), 17)
-	_people.tooltip_text = "Ludność i kronika (P)"
-	_people.pressed.connect(population_pressed.emit)
-	line.add_child(_people)
-	_food = UiStyle.label("", 18)
-	_food.add_theme_color_override("font_color", UiStyle.BAD)
-	line.add_child(_food)
-	_row = HBoxContainer.new()
-	_row.add_theme_constant_override("separation", 18)
-	line.add_child(_row)
-	_meals = HBoxContainer.new()
-	_meals.add_theme_constant_override("separation", 18)
-	stack.add_child(_meals)
+	_feast = _alert("bell", feast_pressed)
+
+
+## A symbol with a number, all of it a button.
+func _entry(picture: String) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = UiTheme.FLAT
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(UiSound.tap)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 5)
+	row.add_child(UiTheme.picture(UiTheme.icon(picture) if picture.begins_with("good_") else UiTheme.symbol(picture), 34))
+	var number := UiTheme.ink("0", 22)
+	number.size_flags_vertical = Control.SIZE_FILL
+	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(number)
+	b.add_child(row)
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.minimum_size_changed.connect(func() -> void: b.custom_minimum_size = row.get_combined_minimum_size())
+	b.custom_minimum_size = Vector2(60, 46)
+	return b
+
+
+func _alert(symbol: String, what: Signal) -> Button:
+	var b := UiStyle.button("", Vector2(0, 44), 17)
+	b.icon = UiTheme.symbol(symbol)
+	b.add_theme_constant_override("icon_max_width", 26)
+	b.add_theme_constant_override("h_separation", 8)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(what.emit)
+	b.visible = false
+	alerts.add_child(b)
+	return b
 
 
 func _process(delta: float) -> void:
@@ -84,35 +117,24 @@ func _process(delta: float) -> void:
 		_port.text = PortPanel.short_text(_sim)
 
 
-func _refresh_people() -> void:
-	var pop := _sim.population
-	var camp := pop.homeless().size()
-	_people.text = "Ludność %d · wolne ręce %d" % [pop.count(), _sim.workforce.unemployed()] + (" · w obozie: %d rodz." % camp if camp else "")
-	# food that runs out soon shows up here before anyone is hungry
-	var days := _sim.food.days_left()
-	_food.visible = days < LOW_FOOD_DAYS
-	_food.text = ("Jedzenia na 1 dzień!" if days < 2.0 else "Jedzenia na %d dni!" % floori(days)) if days >= 1.0 else "Brakuje jedzenia!"
-
-
 func _refresh() -> void:
-	for child: Node in _row.get_children() + _meals.get_children():
-		child.queue_free()
-	var ids: Array[StringName] = []
-	ids.assign(_goods.keys())
-	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	# with many kinds the food gets a line of its own, or they would not fit on a phone
-	var many := ids.filter(func(id: StringName) -> bool: return _sim.stockpile.amount(id) > 0).size() > ONE_LINE
-	_meals.visible = many
-	for id: StringName in ids:
-		var amount := _sim.stockpile.amount(id)
-		if amount == 0:
-			continue
-		var def: GoodDef = _goods[id]
-		var box := HBoxContainer.new()
-		var swatch := ColorRect.new()
-		swatch.color = def.color
-		swatch.custom_minimum_size = Vector2(14, 14)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		box.add_child(swatch)
-		box.add_child(UiStyle.label("%s %d" % [def.display_name, amount], 18))
-		(_meals if many and id in _sim.balance.foods else _row).add_child(box)
+	_people.text = str(_sim.population.count())
+	_hands.text = "wolne ręce: %d" % _sim.workforce.unemployed()
+	var days := _sim.food.days_left()
+	var low := days < LOW_FOOD_DAYS
+	for id: StringName in _numbers:
+		var n := _sim.food.stock() if id == &"food" else _sim.stockpile.amount(id)
+		_numbers[id].text = str(n)
+		_numbers[id].add_theme_color_override("font_color", RED if id == &"food" and low else UiTheme.INK)
+	# food that runs out soon shows up here before anyone is hungry
+	_food.visible = low
+	_food.text = food_text(days)
+	var camp := _sim.population.homeless().size()
+	_camp.visible = camp > 0
+	_camp.text = "W obozie rodzin: %d" % camp
+
+
+static func food_text(days: float) -> String:
+	if days < 1.0:
+		return "Brakuje jedzenia!"
+	return "Jedzenia na 1 dzień!" if days < 2.0 else "Jedzenia na %d dni" % floori(days)

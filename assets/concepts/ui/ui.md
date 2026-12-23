@@ -11,6 +11,8 @@ Ikony towarów i budynków robimy z modeli z gry, nie z Gemini.
 | 1. Cały ekran | zrzut z gry, `style/village_summer_v01.jpg`, `style/flags_v01.jpg` | `ui/screen_v01` |
 | 2. Części do wycięcia | obrazek z promptu 1 | `ui/parts_v01` |
 | 3. Symbole | obrazek z promptu 1 | `ui/symbols_v01` |
+| 4. Menu główne: gotowy ekran | zrzut z gry, `ui/screen_v01.jpg`, `ship/` (bryg), `style/flags_v01.jpg` | `ui/menu_v01` |
+| 5. Menu główne: samo tło | obrazek z promptu 4 | `ui/menu_back_v01` |
 
 ## 1. Cały ekran
 
@@ -43,4 +45,22 @@ Row 1: road, house, bread loaf (food), hammer (workshops), anchor (harbour), flo
 Row 2: spring blossom, summer sun, autumn leaf, snowflake, moon, bell.
 Row 3: two people, heart, cradle, wedding rings, open book (chronicle), letter with a seal.
 Row 4: pause, play, fast forward, gear (settings), speaker (sound), musical note.
+```
+
+## 4. Menu główne: gotowy ekran
+
+```
+Main menu screen for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Landscape, aspect ratio 20:9. Use the attached images for the look of the blocky world, the ship, the flags and the wooden interface.
+Scene: early golden morning above a small harbour settlement on a new continent. Half-timbered houses with thatched and red tiled roofs climb a green hill, smoke rises from the chimneys, a windmill stands on the hilltop. In front a stone quay with crates, barrels, nets and a lantern; a proud two-masted brig with cream sails is coming in from the sea, a small fishing cutter and a rowing boat lie at a wooden pier. A few settlers wave from the quay, one child points at the ship, a gull sits on a mooring post and others circle above the open water. Warm light, long soft shadows, light mist over the water, calm sea with small reflections. Everything is built of small voxel blocks, like in the attached game screenshot.
+Composition: the left third is calmer and darker (a wooded slope and its shadow) and holds the menu; the ship and the harbour fill the middle and the right.
+Menu on the left: a large carved wooden sign hanging on two ropes, completely empty, with room for the title; below it a column of five wide wooden plank buttons, all empty, the first one glowing gold. Bottom left two small round buttons. Bottom right a small parchment strip, empty.
+Same materials as the attached interface: honey oak planks, parchment, thin brass corners, rope, one small wax seal. No text and no letters anywhere, no real-world flags, no logos, no watermarks, no photorealism.
+```
+
+## 5. Menu główne: samo tło
+
+Dołącz wynik promptu 4. Tło i przyciski muszą być osobno, bo gra sama układa przyciski na każdym ekranie.
+
+```
+Exactly the same picture as the attached one: the same scene, the same camera, light, colors and composition, aspect ratio 20:9, but completely without the interface: no sign, no buttons, no parchment, no ropes. Where they were, continue the wooded slope and its shadow naturally; keep the left third calm and rather dark, without important details. Keep the ship, the harbour and the settlers unchanged. Leave a little extra landscape at every edge, so the picture can be cropped for wider and narrower screens. No text, no logos, no watermarks.
 ```

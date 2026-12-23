@@ -792,3 +792,10 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   we dwoje. Teksty są w `SpeechLines` (formy `[m|ż]`, nazwy w `{}`), sytuację i kwestię wybiera `Chatter` (tylko czyta symulację, ma własne losowanie),
   a rysuje `SpeechBubbles`. Kwestia wraca po 45 innych albo po 5 minutach; słowa do gracza najwyżej raz na 40 dymków.
   Częstość w ustawieniach (`TalkSettings`). Dymki wycięte z `assets/concepts/ui/parts_v01.jpg` leżą w `assets/ui/`. Nowa kwestia: dopisz ją w `SpeechLines`.
+- **Nowy interfejs, krok 1 (2026-12-23):** wygląd całości jest w `UiTheme` (dołączany do domyślnego motywu silnika, bo motyw nie przechodzi przez
+  `CanvasLayer`). `TimeBar` = tabliczka z porą roku, przyciski czasu, kompas i menu; `GoodsBar` = ludzie, jedzenie razem, drewno, deski, kamień
+  oraz wiadomości pod datą (`alerts`); dotknięcie otwiera `StockPanel` ze wszystkimi towarami w grupach. `BuildBar` = skrzynia: `GROUPS` mówi, które
+  kategorie i budynki leżą w której grupie, karty to `BuildCard`. Otwarta skrzynia chowa panele i odwrotnie. Skrzynia zajmuje najwyżej ćwiartkę ekranu
+  (pilnuje `test_interface`, razem z obrazkami i tym, że każdy budynek jest w dokładnie jednej grupie).
+  **Nowy budynek albo towar potrzebuje obrazka:** `tools/make_icons.gd` robi zdjęcia modeli, a `tools/cut_interface.py` przycina je
+  i wycina ramki z konceptów do `assets/ui/`. Czcionki (licencja OFL, obok w `assets/fonts/`): Alegreya Sans i Grenze.

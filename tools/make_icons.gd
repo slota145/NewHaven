@@ -1,0 +1,258 @@
+extends SceneTree
+## Pictures for the interface, taken of the game's own models: goods, buildings, roads and piers, on a clear background.
+## Needs a window like tools/screenshot.gd. Usage: godot --path . -s res://tools/make_icons.gd -- <output folder>
+## Then tools/cut_interface.py trims them and puts them into assets/ui/.
+
+const SIZE := 384
+
+var _box := SubViewport.new()
+var _camera := Camera3D.new()
+var _model := MeshInstance3D.new()
+## Where the second part stands.
+var _offset := Vector3.ZERO
+var _material := StandardMaterial3D.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var out := OS.get_cmdline_user_args()[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	_box.size = Vector2i(SIZE, SIZE)
+	_box.transparent_bg = true
+	_box.own_world_3d = true
+	_box.msaa_3d = Viewport.MSAA_4X
+	_box.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(_box)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52, -12, 0)
+	sun.light_energy = 2.3
+	sun.shadow_enabled = true
+	_box.add_child(sun)
+	var world := WorldEnvironment.new()
+	world.environment = Environment.new()
+	world.environment.background_mode = Environment.BG_COLOR
+	world.environment.background_color = Color(0, 0, 0, 0)
+	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world.environment.ambient_light_color = Color("#cfd6e6")
+	world.environment.ambient_light_energy = 1.0
+	_box.add_child(world)
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_box.add_child(_camera)
+	_material.vertex_color_use_as_albedo = true
+	_material.vertex_color_is_srgb = true
+	_material.roughness = 1.0
+	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_model.material_override = _material
+	_box.add_child(_model)
+	var defs: Node = root.get_node("DefDatabase")
+	for id: StringName in defs.goods:
+		var good := {&"berries": &"heap_berries", &"mushrooms": &"heap_mushrooms", &"herbs": &"heap_herbs", &"nuts": &"heap_nuts", &"apples": &"heap_apples"}
+		var parts: Array[ArrayMesh] = [CitizenMeshes.load_of(good.get(id, id))]
+		if good.has(id):
+			parts.append(CitizenMeshes.load_of(&"basket"))
+		if id == &"grain":
+			parts = [_sheaf()]
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish"]:
+			parts = [_good(id)]
+		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
+	for id: StringName in defs.buildings:
+		var def: BuildingDef = defs.buildings[id]
+		if def.field:
+			await _take([_field()], out.path_join("build_%s.png" % id))
+			continue
+		var b := Building.new()
+		b.id = 3
+		b.def_id = id
+		b.size = def.footprint
+		b.done = true
+		b.paved = true
+		var looks: Array[ArrayMesh] = [BuildingModels.finished(def, b, true)]
+		if def.sails:
+			looks.append(WorkshopModels.sails())
+		_offset = WorkshopModels.sails_place() if def.sails else Vector3.ZERO
+		await _take(looks, out.path_join("build_%s.png" % id))
+	_offset = Vector3.ZERO
+	for road: Array in [["dirt", _road(false)], ["planks", _road(true)], ["remove", _road(false)], ["pier_low", _pier(1.0, 0.16)], ["pier_high", _pier(2.2, 0.26)],
+			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
+		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
+	quit()
+
+
+## Fits the model into the picture.
+func _take(parts: Array[ArrayMesh], path: String, yaw := 38.0, pitch := 30.0) -> void:
+	for old: Node in _model.get_children():
+		old.free()
+	_model.mesh = parts[0]
+	for i: int in range(1, parts.size()):
+		var more := MeshInstance3D.new()
+		more.mesh = parts[i]
+		more.material_override = _material
+		more.position = _offset
+		_model.add_child(more)
+	_camera.rotation_degrees = Vector3(-pitch, yaw, 0)
+	var turn := _camera.basis.inverse()
+	var low := Vector3.INF
+	var high := -Vector3.INF
+	for i: int in parts.size():
+		for v: Vector3 in parts[i].get_faces():
+			var at := turn * (v + (_offset if i else Vector3.ZERO))
+			low = low.min(at)
+			high = high.max(at)
+	var middle := (low + high) * 0.5
+	_camera.size = maxf(high.x - low.x, high.y - low.y) * 1.06
+	_camera.position = _camera.basis * Vector3(middle.x, middle.y, high.z + 5.0)
+	_camera.far = high.z - low.z + 10.0
+	for i: int in 4:
+		await process_frame
+	_box.get_texture().get_image().save_png(path)
+
+
+static func _dice(i: int) -> float:
+	return float(hash(i * 7919) & 255) / 255.0
+
+
+static func _road(planks: bool) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	for x: int in 6:
+		for z: int in 4:
+			var side := z == 0 or z == 3
+			var k := _dice(x * 4 + z)
+			if side or not planks:
+				var c := Color("#7fa848").lerp(Color("#6b963c"), k) if side else Color("#b8915f").lerp(Color("#a67f50"), k)
+				m.box(Vector3(x, -0.4, z), Vector3(x + 1, 0.0 if not side else 0.12, z + 1), c)
+				if not side and k > 0.6:
+					m.box(Vector3(x + 0.3, 0.0, z + 0.4), Vector3(x + 0.55, 0.08, z + 0.6), Color("#a39c90"))
+	if planks:
+		for i: int in 14:
+			var c := Color("#c79a62").lerp(Color("#a87a48"), _dice(i))
+			m.box(Vector3(i * 6.0 / 14.0 + 0.02, -0.4, 1.0), Vector3((i + 1) * 6.0 / 14.0 - 0.02, 0.1, 3.0), c)
+	return m.build()
+
+
+## A tilted lump with its corners cut off (three boxes one inside the other).
+static func _lump(m: MeshBuilder, at: Vector3, half: Vector3, turn: float, color: Color) -> void:
+	var one := MeshBuilder.new()
+	one.box(Vector3(-half.x, -half.y * 0.7, -half.z * 0.75), Vector3(half.x, half.y * 0.7, half.z * 0.75), color)
+	one.box(Vector3(-half.x * 0.75, -half.y, -half.z * 0.7), Vector3(half.x * 0.75, half.y, half.z * 0.7), color.lightened(0.07))
+	one.box(Vector3(-half.x * 0.8, -half.y * 0.75, -half.z), Vector3(half.x * 0.8, half.y * 0.75, half.z), color)
+	m.append(one, Transform3D(Basis(Vector3.UP, turn), at))
+
+
+## Goods that are only plain blocks in people's arms, drawn with more care.
+static func _good(id: StringName) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	match id:
+		&"stone":
+			_lump(m, Vector3(-0.5, 0.42, 0.2), Vector3(0.55, 0.42, 0.45), 0.3, Color("#9a958d"))
+			_lump(m, Vector3(0.55, 0.36, 0.15), Vector3(0.46, 0.36, 0.42), -0.5, Color("#86827f"))
+			_lump(m, Vector3(0.05, 1.05, -0.05), Vector3(0.48, 0.36, 0.42), 0.8, Color("#aaa59b"))
+		&"flour":
+			_lump(m, Vector3(0, 0.55, 0), Vector3(0.55, 0.55, 0.46), 0.0, Color("#e6d6b0"))
+			m.box(Vector3(-0.22, 1.05, -0.2), Vector3(0.22, 1.2, 0.2), Color("#a9743f"))
+			m.box(Vector3(-0.32, 1.2, -0.28), Vector3(0.32, 1.42, 0.28), Color("#f2e6c8"))
+			m.box(Vector3(-0.2, 0.4, 0.46), Vector3(0.2, 0.75, 0.48), Color("#c98d45"))
+		&"bread":
+			_lump(m, Vector3(0, 0.3, 0), Vector3(0.95, 0.32, 0.42), 0.0, Color("#c57b35"))
+			for i: int in 4:
+				m.box(Vector3(-0.58 + i * 0.34, 0.6, -0.24), Vector3(-0.44 + i * 0.34, 0.65, 0.24), Color("#f3d79c"))
+		&"hide":
+			m.box(Vector3(-0.62, 0.0, 0.0), Vector3(0.62, 1.5, 0.1), Color("#a8693c"))
+			m.box(Vector3(-0.42, 0.18, 0.1), Vector3(0.42, 1.32, 0.13), Color("#c98f5c"))
+			for x: float in [-1.0, 1.0]:
+				m.box(Vector3(x * 0.8 - 0.2, 1.15, 0.0), Vector3(x * 0.8 + 0.2, 1.42, 0.1), Color("#a8693c"))
+				m.box(Vector3(x * 0.8 - 0.2, 0.08, 0.0), Vector3(x * 0.8 + 0.2, 0.35, 0.1), Color("#a8693c"))
+			m.box(Vector3(-0.2, 1.5, 0.0), Vector3(0.2, 1.75, 0.1), Color("#8f5630"))
+		&"wood":
+			for at: Vector3 in [Vector3(-0.36, 0.3, 0), Vector3(0.36, 0.3, 0.06), Vector3(0, 0.88, -0.04)]:
+				for k: int in 2:
+					var w := 0.3 if k == 0 else 0.21
+					var h := 0.21 if k == 0 else 0.3
+					m.box(at + Vector3(-w, -h, -0.85), at + Vector3(w, h, 0.85), Color("#8a5a34"))
+					m.box(at + Vector3(-w + 0.06, -h + 0.06, 0.85), at + Vector3(w - 0.06, h - 0.06, 0.88), Color("#e8c48c"))
+				m.box(at + Vector3(-0.08, -0.08, 0.88), at + Vector3(0.08, 0.08, 0.9), Color("#b98650"))
+		&"fish":
+			_lump(m, Vector3(0, 0.4, 0), Vector3(0.7, 0.32, 0.17), 0.0, Color("#5f9fc4"))
+			m.box(Vector3(-0.5, 0.1, -0.1), Vector3(0.45, 0.24, 0.2), Color("#d9e8ea"))
+			m.box(Vector3(0.68, 0.3, -0.06), Vector3(0.86, 0.5, 0.06), Color("#4a86ab"))
+			m.box(Vector3(0.84, 0.1, -0.06), Vector3(1.08, 0.72, 0.06), Color("#4a86ab"))
+			m.box(Vector3(-0.2, 0.7, -0.05), Vector3(0.25, 0.86, 0.05), Color("#4a86ab"))
+			m.box(Vector3(-0.52, 0.42, 0.14), Vector3(-0.4, 0.54, 0.19), Color("#2a2230"))
+	return m.build()
+
+
+static func _sheaf() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	for i: int in 9:
+		var x := (i % 3 - 1) * 0.2
+		@warning_ignore("integer_division")
+		var z := (i / 3 - 1) * 0.2
+		var k := _dice(i + 5)
+		var foot := Vector3(x * 1.5, 0, z * 1.5)
+		var tie := Vector3(x * 0.8, 0.6, z * 0.8)
+		var tip := Vector3(x * 2.4, 1.25 + k * 0.15, z * 2.4)
+		m.beam(foot, tie, 0.14, Color("#d79c3a"))
+		m.beam(tie, tip, 0.14, Color("#e2ae4c"))
+		m.beam(tip, tip + (tip - tie).normalized() * 0.42, 0.22, Color("#f0c763"))
+	m.box(Vector3(-0.3, 0.5, -0.3), Vector3(0.3, 0.68, 0.3), Color("#8f5a2c"))
+	return m.build()
+
+
+static func _water(m: MeshBuilder, x: float, z: float) -> void:
+	for i: int in int(x):
+		for k: int in int(z):
+			m.box(Vector3(i, -0.5, k), Vector3(i + 1, 0, k + 1), Color("#3f93a6").lerp(Color("#57aebb"), _dice(i * 9 + k)))
+
+
+static func _pier(high: float, thick: float) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	_water(m, 7, 4)
+	for x: float in [0.6, 3.4, 6.2]:
+		for z: float in [0.8, 3.0]:
+			m.box(Vector3(x - thick, -0.4, z - thick), Vector3(x + thick, high + 0.35, z + thick), Color("#7a5232"))
+	for i: int in 16:
+		m.box(Vector3(i * 0.42 + 0.12, high - 0.16, 0.65), Vector3(i * 0.42 + 0.5, high, 3.2), Color("#c39a66").lerp(Color("#a67c4c"), _dice(i + 40)))
+	return m.build()
+
+
+static func _quay(high: float) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	_water(m, 7, 5)
+	for x: int in 6:
+		for z: int in 3:
+			m.box(Vector3(x + 0.51, high - 0.12, z + 0.01), Vector3(x + 1.49, high, z + 0.99), Color("#b3ada2").lerp(Color("#968f86"), _dice(x * 3 + z)))
+	var rows := ceili(high / 0.45)
+	var tall := (high - 0.12) / rows
+	for r: int in rows:
+		for i: int in 7:
+			var from := maxf(0.5, 0.5 + i - 0.5 * (r % 2))
+			var to := minf(6.5, 1.46 + i - 0.5 * (r % 2))
+			if to > from:
+				m.box(Vector3(from, r * tall, 2.6), Vector3(to, (r + 1) * tall - 0.03, 3.0), Color("#8f8a84").lerp(Color("#757078"), _dice(r * 11 + i)))
+		for i: int in 3:
+			m.box(Vector3(6.1, r * tall, i), Vector3(6.5, (r + 1) * tall - 0.03, i + 0.96), Color("#8f8a84").lerp(Color("#757078"), _dice(r * 5 + i + 70)))
+	for x: float in [1.4, 5.4]:
+		m.box(Vector3(x - 0.17, high, 2.3), Vector3(x + 0.17, high + 0.5, 2.64), Color("#4a4642"))
+	return m.build()
+
+
+static func _field() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.3, 0), Vector3(8, 0.0, 6), Color("#7fa848"))
+	m.box(Vector3(0.5, 0, 0.5), Vector3(7.5, 0.08, 5.5), Color("#6e4a2c"))
+	for x: int in 12:
+		for z: int in 8:
+			var k := _dice(x * 8 + z)
+			var at := Vector3(0.75 + x * 0.55, 0.08, 0.7 + z * 0.58)
+			m.box(at, at + Vector3(0.32, 1.0 + k * 0.35, 0.34), Color("#cf8f2c").lerp(Color("#e3ac45"), k))
+			m.box(at + Vector3(0.04, 1.0 + k * 0.35, 0.05), at + Vector3(0.28, 1.35 + k * 0.35, 0.29), Color("#efc566"))
+	for x: int in 5:
+		m.box(Vector3(x * 1.94, 0, 5.8), Vector3(x * 1.94 + 0.2, 0.95, 6.0), Color("#7a5232"))
+	for x: int in 4:
+		m.box(Vector3(7.8, 0, x * 1.93), Vector3(8.0, 0.95, x * 1.93 + 0.2), Color("#7a5232"))
+	for y: float in [0.35, 0.7]:
+		m.box(Vector3(0, y, 5.86), Vector3(8, y + 0.13, 5.95), Color("#9c6e45"))
+		m.box(Vector3(7.86, y, 0), Vector3(7.95, y + 0.13, 6), Color("#9c6e45"))
+	return m.build()

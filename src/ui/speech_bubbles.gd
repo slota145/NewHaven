@@ -18,7 +18,7 @@ const REST := 80.0
 const WIDTH := 330.0
 const FONT_SIZE := 19
 const SIDES := 10.0
-const TOP := 118.0
+const TOP := 84.0
 
 class Bubble:
 	var who := 0

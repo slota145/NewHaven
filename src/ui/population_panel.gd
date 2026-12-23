@@ -17,7 +17,7 @@ func setup(sim: Simulation) -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	offset_top = 110
+	offset_top = 82
 	offset_bottom = -96
 	custom_minimum_size = Vector2(460, 0)
 	var stack := VBoxContainer.new()

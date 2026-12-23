@@ -37,11 +37,17 @@ var _input: CameraInput
 var _was_paused := false
 var _leave_anyway := false
 var _debug: Label
+var build_bar: BuildBar
+var stock_panel: StockPanel
 var population_panel: PopulationPanel
 var _message: Label
 var _message_left := 0.0
 var _wear_shown := -1
 var _wear_timer := 0.0
+
+
+func _init() -> void:
+	UiTheme.apply()
 
 
 func _ready() -> void:
@@ -208,12 +214,15 @@ func _ready() -> void:
 	var bar := TimeBar.new()
 	ui.add_child(bar)
 	bar.setup(sim, runner.clock)
+	bar.rig = rig
 	bar.menu_pressed.connect(open_menu)
 	bar.north_pressed.connect(rig.face_north)
 	var goods := GoodsBar.new()
-	ui.add_child(goods)
-	goods.setup(sim, DefDatabase.goods)
-	var build_bar := BuildBar.new()
+	bar.add_goods(goods)
+	ui.add_child(goods.alerts)
+	goods.alerts.position = Vector2(UiTheme.side_margin(get_viewport()), TimeBar.HEIGHT + 14.0)
+	goods.setup(sim)
+	build_bar = BuildBar.new()
 	ui.add_child(build_bar)
 	build_bar.setup(sim, build_tool, road_tool, field_tool, DefDatabase.goods)
 	var panel := BuildingPanel.new()
@@ -224,6 +233,10 @@ func _ready() -> void:
 	population_panel = PopulationPanel.new()
 	ui.add_child(population_panel)
 	population_panel.setup(sim)
+	stock_panel = StockPanel.new()
+	ui.add_child(stock_panel)
+	stock_panel.setup(sim, DefDatabase.goods)
+	goods.stock_pressed.connect(stock_panel.toggle)
 	goods.population_pressed.connect(population_panel.toggle)
 	port_panel = PortPanel.new()
 	ui.add_child(port_panel)
@@ -252,6 +265,16 @@ func _ready() -> void:
 		if field_tool.active():
 			panel.show_building(0)
 			port_panel.hide())
+	# one thing at a time: an open chest puts the panels away and a panel closes the chest
+	build_bar.opened.connect(func() -> void:
+		panel.show_building(0)
+		for other: Control in [population_panel, stock_panel, port_panel]:
+			other.hide())
+	population_panel.visibility_changed.connect(func() -> void: goods.alerts.visible = not population_panel.visible)
+	for other: Control in [panel, population_panel, stock_panel, port_panel]:
+		other.visibility_changed.connect(func() -> void:
+			if other.visible:
+				build_bar.close())
 	_message = UiStyle.label("", 22)
 	_message.add_theme_color_override("font_color", UiStyle.BAD)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -261,7 +284,7 @@ func _ready() -> void:
 	ui.add_child(_message)
 	sim.events.command_failed.connect(_show_message)
 	_debug = Label.new()
-	_debug.position = Vector2(12, 84)
+	_debug.position = Vector2(12, 190)
 	_debug.add_theme_font_size_override("font_size", 16)
 	_debug.add_theme_color_override("font_outline_color", Color.BLACK)
 	_debug.add_theme_constant_override("outline_size", 4)
@@ -342,6 +365,7 @@ func _process(delta: float) -> void:
 	if _message_left > 0.0:
 		_message_left -= delta
 		_message.visible = _message_left > 0.0
+		_message.offset_bottom = -build_bar.height() - 12.0
 	if _debug.visible:
 		var sim := runner.simulation
 		_debug.text = ("tick %d\nprędkość %s\nticków/s %.1f (cel %.1f)\nzaplanowane zdarzenia %d\n"
@@ -403,6 +427,10 @@ func _back() -> void:
 		field_tool.cancel()
 	elif build_tool.active():
 		build_tool.cancel()
+	elif stock_panel.visible:
+		stock_panel.hide()
+	elif build_bar.is_open():
+		build_bar.close()
 	else:
 		open_menu()
 

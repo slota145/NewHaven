@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, crane, fishers, fields, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, crane, fishers, fields, interface, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -60,6 +60,10 @@ func _run() -> void:
 		await _workshops(game, out)
 	if part == "sound":
 		await _sound(game, out)
+	if part == "interface":
+		await _interface(game, out)
+		quit()
+		return
 	if part == "talk":
 		await _talk(game, out)
 		quit()
@@ -2096,3 +2100,52 @@ func _talk(game: Node, out: String) -> void:
 	game.open_volumes()
 	await _frames(6)
 	_save(out, "talk_settings")
+
+
+## The bars, the chest with every group, the list of goods, placing, the panels.
+func _interface(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var centre := Vector2i(floori(game.rig.target.x), floori(game.rig.target.z))
+	sim.stockpile.add(&"wood", 60)
+	for id: StringName in [&"sawmill", &"house_small", &"house_medium"]:
+		_place_near(sim, id, centre)
+	for i: int in 500:
+		sim.step()
+	for good: StringName in game.get_node("/root/DefDatabase").goods:
+		sim.stockpile.add(good, 7 + good.length() * 3)
+	_hour(sim, 10)
+	await _frames(30)
+	_save(out, "ui_closed")
+	for g: int in BuildBar.GROUPS.size():
+		game.build_bar.open(g)
+		await _frames(6)
+		_save(out, "ui_chest_%d" % g)
+	game.build_bar.close()
+	game.stock_panel.toggle()
+	await _frames(6)
+	_save(out, "ui_goods")
+	game.stock_panel.hide()
+	game.build_tool.start(&"sawmill")
+	await _frames(6)
+	_save(out, "ui_placing")
+	game.build_tool.cancel()
+	game.road_tool.start(RoadSystem.Kind.QUAY_HIGH)
+	await _frames(6)
+	_save(out, "ui_quay")
+	game.road_tool.cancel()
+	game.build_tool.selected.emit(sim.buildings.buildings.keys()[0])
+	await _frames(6)
+	_save(out, "ui_building")
+	game.build_tool.selected.emit(0)
+	game.population_panel.toggle()
+	await _frames(40)
+	_save(out, "ui_people")
+	game.population_panel.hide()
+	game.open_menu()
+	await _frames(6)
+	_save(out, "ui_menu")
+	game.close_menu()
+	root.size = Vector2i(1600, 720)
+	game.build_bar.open(2)
+	await _frames(20)
+	_save(out, "ui_wide")
