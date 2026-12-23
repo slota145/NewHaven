@@ -397,6 +397,12 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
 - Jak dokładnie wygląda wejście/wyjście z regionu dla wozów i statków.
 - **Nowe modele budynków** (przyjęte przez autora 2026-12-22, przed rybołówstwem): ✅ domy z wariantami → warsztaty →
   magazyn, wozownia, drobiazgi. Zaglądanie do środka zostaje. Prompty do Gemini: `assets/concepts/buildings/houses.md`.
+- **Następny krok: spichlerz i uprawy** (wybór autora 2026-12-23); prompty: `assets/concepts/buildings/granary_crops.md`.
+  Propozycje do potwierdzenia: jedzenie się nie psuje (bez nowej kary), w spichlerzu widać, ile jest zapasów; warzywa: zbiór latem i jesienią;
+  zmiana uprawy daje małą premię, a jej brak nie karze; len i konopie dopiero, gdy będzie z nich pożytek (tkacz, powroźnik).
+- **Mniej budynków na planie prostego prostokąta** (życzenie autora 2026-12-23): nowe budynki projektujemy na planie L, T, U, z przybudówką
+  albo wieżyczką; obecne domy i warsztaty dostaną takie kształty stopniowo. Propozycja: budynek zajmuje tylko kratki pod sobą (pole umie to już
+  dzięki `Building.cells`), a w zaułku można coś postawić. Przy zmianie obecnych budynków stare zapisy muszą dalej działać.
 - ✅ **Pola rysowane po terenie** (pomysł autora, zrobione 2026-12-22, opis w notatkach na końcu). Zostało na później: **wybór uprawy**
   (kapusta, rzepa, pszenica, jęczmień, len, konopie; koncept `fields_v01.jpg`), powiększanie istniejącego pola, żyzność gleby, prace ziemne (D19).
 - ✅ **Zboże według pór roku i święto plonów** (plan autora z 2026-12-22, zrobione 2026-12-23; opis też w `src/sim/farm/`):
