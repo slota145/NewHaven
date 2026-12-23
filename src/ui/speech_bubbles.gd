@@ -131,7 +131,7 @@ func _somebody() -> void:
 		if camera.is_position_behind(head):
 			continue
 		var at := camera.unproject_position(head)
-		if at.x < frame.x * 0.15 or at.x > frame.x * 0.85 or at.y < frame.y * 0.25 or at.y > frame.y * 0.8:
+		if at.x < frame.x * 0.15 or at.x > frame.x * 0.85 or at.y < frame.y * 0.33 or at.y > frame.y * 0.8:
 			continue
 		var crowded := false
 		for b: Bubble in bubbles:
@@ -246,7 +246,10 @@ func _update(b: Bubble, delta: float) -> void:
 	var up := 0.0 if b.cloud else 19.0
 	# the tail leans to the left, so the bubble stands a little to the right of the head
 	var x := clampf(at.x - body.x * (0.05 if b.cloud else 0.35), SIDES, maxf(frame.x - body.x - SIDES, SIDES))
-	var y := maxf(at.y - body.y - up, TOP)
+	var y := at.y - body.y - up
+	if y < TOP:
+		# no room above the head: under the feet
+		y = maxf(camera.unproject_position(head - Vector3(0, 2.0, 0)).y, TOP)
 	b.node.position = Vector2(x, y).round()
 	if b.tail:
 		b.tail.position = Vector2(clampf(at.x - x - 20.0, 14.0, maxf(body.x - 36.0, 14.0)), body.y - 4.0).round()

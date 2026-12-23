@@ -230,6 +230,15 @@ func _bubbles() -> void:
 	check(speech.bubbles.size() == 1 and speech.bubbles[0].who == id, "the tapped one speaks, also in a pause")
 	speech.poke(id)
 	check(speech.bubbles.size() == 1, "one bubble for each person")
+	for back: float in [0.0, 5.0, 7.0]:
+		# also high up in the picture
+		game.rig.target = Vector3(head.x, 0.0, head.z + back)
+		game.rig.move(0.0, 0.0)
+		await wait_frames(3)
+		speech._update(speech.bubbles[0], 0.0)
+		var b := speech.bubbles[0]
+		var face := camera.unproject_position(view.heads[id] - Vector3(0, 0.25, 0))
+		check(not b.node.visible or not Rect2(b.node.position, b.body.size).has_point(face), "the bubble does not cover the one who speaks (%d m)" % back)
 	speech._process(20.0)
 	check(speech.bubbles.is_empty(), "it goes away")
 	for i: int in 60:
