@@ -142,8 +142,11 @@ func _woodcutter() -> void:
 		sim.step()
 	@warning_ignore("integer_division")
 	var per_day := (sim.balance.work_end_minute - sim.balance.work_start_minute) / def.recipe_time
-	check(sim.stockpile.amount(&"wood") - wood == per_day, "a day of work: %d wood (%d)" % [per_day, sim.stockpile.amount(&"wood") - wood])
-	check(cut.size() == per_day and sim.production.trees_in_radius(c, def.work_radius) == trees - per_day, "one tree cut per wood")
+	# walking there and carrying the logs back takes the time of one tree
+	var made := sim.stockpile.amount(&"wood") - wood
+	check(made == per_day or made == per_day - 1, "a day of work: about %d wood (%d)" % [per_day, made])
+	check(cut.size() - made == (1 if b.felled_tick >= 0 else 0) and sim.production.trees_in_radius(c, def.work_radius) == trees - cut.size(), "one tree cut per wood")
+	per_day = cut.size()
 	var first := cut[0]
 	var map := sim.region
 	@warning_ignore("integer_division")

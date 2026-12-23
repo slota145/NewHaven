@@ -7,7 +7,8 @@ enum Stage { CHILD, ADULT, ELDER }
 ## FISH: with a rod at the water. BOAT: with a rowing boat, or on the way to it. CATCH: bringing fish to the hut.
 ## UNLOAD: taking the fish out of the boat at the landing.
 ## ABOARD: on a ship in the harbour, about to go ashore. WATCH: at the harbour, looking at the ship or the sea.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD }
+## BRING: a woodcutter with the logs of a tree on the way to the hut.
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING }
 
 var id: int
 var given_name: String
@@ -40,6 +41,8 @@ var bundle := false
 var fish := 0
 var fish_since := -1
 var fish_effort := 0
+## Woodcutters: wood in their arms, not in the hut yet.
+var wood := 0
 
 
 ## Can be seen outside.
@@ -56,10 +59,13 @@ func age_days(now: int) -> float:
 
 
 func to_dict() -> Dictionary:
-	return {"id": id, "n": given_name, "f": family_name, "m": maiden_name, "fem": female, "born": birth_tick,
+	var d := {"id": id, "n": given_name, "f": family_name, "m": maiden_name, "fem": female, "born": birth_tick,
 		"st": stage, "mo": mother_id, "fa": father_id, "pa": partner_id, "hh": household_id, "wp": workplace_id,
 		"look": appearance_seed, "act": act, "until": until_tick, "cell": cell, "at": building_id,
 		"walk": walk.to_dict() if walk else {}, "bundle": bundle, "fish": [fish, fish_since, fish_effort]}
+	if wood:
+		d["wood"] = wood
+	return d
 
 
 static func from_dict(d: Dictionary) -> Citizen:
@@ -89,4 +95,5 @@ static func from_dict(d: Dictionary) -> Citizen:
 	c.fish = int(caught[0])
 	c.fish_since = int(caught[1])
 	c.fish_effort = int(caught[2])
+	c.wood = int(d.get("wood", 0))
 	return c

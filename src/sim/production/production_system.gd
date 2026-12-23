@@ -3,8 +3,9 @@ extends RefCounted
 ## Recipes (docs/ARCHITECTURE.md, section 3): a building takes its recipe inputs from its input buffer, works
 ## for the recipe time and puts the outputs into its output buffer. Work goes only in working hours and is
 ## counted in worker-minutes, so fewer workers work slower (who works where: WorkforceSystem).
-## Harvesting buildings take from the land: a woodcutter cuts the nearest free tree within its radius; cut
-## trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
+## Harvesting buildings take from the land: a woodcutter cuts the nearest free tree within its radius. In the
+## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
+## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
 enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED }
 const STATUS_TEXT := {
@@ -23,6 +24,8 @@ const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT
 ## Ticks between searches for a tree when there was none.
 const SEARCH_EVERY := 30
 const MIN_BUFFER := 24
+## Part of the work on a tree after which it falls; the rest is cutting it up.
+const FELL_AT := 0.55
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
@@ -115,8 +118,11 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if not working_hours:
 		return Status.OFF_HOURS
 	# those out carrying goods do not work meanwhile
-	b.work = mini(b.work + maxi(b.workers - _away.get(b.id, 0), 0), cycle_work(b, def))
-	if b.work < cycle_work(b, def):
+	var all := cycle_work(b, def)
+	b.work = mini(b.work + maxi(b.workers - _away.get(b.id, 0), 0), all)
+	if def.harvest == &"tree":
+		return _cut(b, def, all)
+	if b.work < all:
 		return Status.WORKING
 	if not _output_room(b, def):
 		return Status.OUTPUT_FULL
@@ -143,21 +149,60 @@ func _finish(b: Building, def: BuildingDef) -> void:
 		b.output[good] = b.output.get(good, 0) + made[good]
 	b.cycle_active = false
 	b.work = 0
-	if def.harvest == &"tree" and b.target >= 0:
-		var cell := b.target
-		_reserved.erase(cell)
-		b.target = -1
-		_sim.region.removed_trees[cell] = true
-		_sim.paths.tree_changed(cell)
-		_sim.events.trees_removed.emit(PackedInt32Array([cell]))
+
+
+## The work on a tree: it falls and leaves the tree's place only when somebody stands there with the axe.
+func _cut(b: Building, def: BuildingDef, all: int) -> Status:
+	var fall := roundi(all * FELL_AT)
+	if b.felled_tick < 0 and b.work >= fall:
+		b.work = fall
+		if _at_tree(b) == null:
+			return Status.WORKING
+		b.felled_tick = _sim.tick
+		_sim.region.removed_trees[b.target] = true
+		_sim.paths.tree_changed(b.target)
+		_sim.events.trees_removed.emit(PackedInt32Array([b.target]))
 		_sim.scheduler.schedule(_sim.tick + _sim.balance.tree_regrow_days * GameCalendar.MINUTES_PER_DAY,
-			REGROW_EVENT, {"cell": cell})
+			REGROW_EVENT, {"cell": b.target})
+	if b.work < all:
+		return Status.WORKING
+	if not _output_room(b, def):
+		return Status.OUTPUT_FULL
+	var c := _at_tree(b)
+	if c:
+		c.wood = outputs(b, def)[&"wood"]
+		b.cycle_active = false
+		b.work = 0
+		release(b)
+		_sim.routine.bring_wood(c, b)
+	return Status.WORKING
+
+
+## Somebody of the building who stands at its tree now (null = nobody).
+func _at_tree(b: Building) -> Citizen:
+	for c: Citizen in _sim.workforce.workers_of(b.id):
+		if c.act == Citizen.Act.CHOP and c.walk == null and c.building_id == b.id and c.wood == 0:
+			var d := Walk.centre(c.cell, _sim.region.size) - Walk.centre(b.target, _sim.region.size)
+			if d.length() < 1.5:
+				return c
+	return null
+
+
+## 0..1 how far the tree is cut through, or once it lies, cut up.
+static func cut_share(b: Building, def: BuildingDef) -> float:
+	var all := cycle_work(b, def)
+	var fall := roundi(all * FELL_AT)
+	return clampf(float(b.work) / fall, 0.0, 1.0) if b.felled_tick < 0 else clampf(float(b.work - fall) / maxi(all - fall, 1), 0.0, 1.0)
 
 
 ## Keeps a tree to cut: the chosen one while it stands, else the nearest free one in range.
 func _has_target(b: Building, def: BuildingDef) -> bool:
-	if b.target >= 0 and _sim.region.has_tree(b.target):
+	if b.target >= 0 and b.felled_tick < 0 and _sim.region.has_tree(b.target):
 		return true
+	if b.felled_tick >= 0:
+		if b.target >= 0 and _sim.buildings.at(_pos(b.target)) == 0 and not _sim.roads.has(b.target):
+			return true
+		b.work = 0  # something was built where it lay
 	release(b)
 	# with no trees around, look again only now and then: the search is slow
 	if b.status == Status.NO_TREES and (_sim.tick + b.id) % SEARCH_EVERY != 0:
@@ -175,6 +220,22 @@ func release(b: Building) -> void:
 	if b.target >= 0 and _reserved.get(b.target, 0) == b.id:
 		_reserved.erase(b.target)
 	b.target = -1
+	b.felled_tick = -1
+
+
+@warning_ignore("integer_division")
+func _pos(cell: int) -> Vector2i:
+	return Vector2i(cell % _sim.region.size, cell / _sim.region.size)
+
+
+## Cells of cut trees that will grow again and with nothing built there or trodden over (for the view).
+func stumps() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for data: Dictionary in _sim.scheduler.planned(REGROW_EVENT):
+		var cell := int(data["cell"])
+		if _sim.buildings.at(_pos(cell)) == 0 and not _sim.roads.has(cell) and not _sim.paths.levels.has(cell):
+			out.append(cell)
+	return out
 
 
 static func centre(b: Building) -> Vector2:
@@ -232,7 +293,7 @@ func _on_regrow(event: Dictionary) -> void:
 	@warning_ignore("integer_division")
 	if _sim.buildings.at(Vector2i(cell % map.size, cell / map.size)) != 0 or _sim.roads.has(cell):
 		return  # something was built there meanwhile
-	if _sim.paths.levels.has(cell):  # a path leads there: look again tomorrow
+	if _sim.paths.levels.has(cell) or _reserved.has(cell):  # a path leads there or the old one still lies there: look again tomorrow
 		_sim.scheduler.schedule(_sim.tick + GameCalendar.MINUTES_PER_DAY,
 			REGROW_EVENT, {"cell": cell})
 		return

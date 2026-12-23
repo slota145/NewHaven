@@ -439,7 +439,15 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     cała postać to jedna prosta siatka (~250 trójkątów zamiast ~800). Strój wynika z budynku, w którym ktoś pracuje
     (`TRADES`, pilnuje tego `tests/test_people.gd`); w domu ubranie codzienne. Nowy zawód = wpis w `TRADES`, `OUTFITS` i `clothes()`.
     Zimą szaliki. Na później: kapelusze i płaszcze na pory roku, strój budowniczego, zabawy dzieci.
-  - Następne: animacje pracy (drwal ścina i tnie na polana, piekarz wyrabia i wkłada do pieca, siew i żniwa, kamieniarz).
+  - ✅ **Drwal, piekarz i ptaki (2026-12-23):** drzewo pada w `FELL_AT` cyklu (`Building.felled_tick`), tylko gdy drwal przy nim stoi;
+    potem leży i jest okrzesywane i cięte, a na końcu drwal niesie kłody do chaty (`Citizen.wood`, `Act.BRING`) i dopiero tam
+    przybywa drewna. Leżące drzewo i kłody w rękach są w zapisie; czas pracy skrócony ze 120 do 110 min, żeby wydajność została ta sama.
+    Wygląd liczy `FellingView` z postępu pracy chaty (nic nie pamięta, więc zapis wygląda tak samo); drzewo pod siekierą
+    rysuje on, a `RegionView` je pomija (`left_out`). Piekarz: `Bakery` (etapy z postępu cyklu, w otwartym budynku); symulacja
+    bez zmian. Ptaki: `BirdsView`, tylko ozdoba przy kamerze: siedzą na drzewach, dziobią na ziemi, uciekają przed ludźmi; z drzewa,
+    przy którym drwal zaczyna, wylatuje czasem ptak lub stado; jesienią i wiosną przelatuje klucz gęsi.
+    Testy: `tests/test_living_work.gd`, zrzuty: `felling`, `baker`, `birds`.
+  - Następne: rolnik (siew i żniwa) i kamieniarz, potem stocznia. Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę

@@ -15,7 +15,7 @@ func _initialize() -> void:
 	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(5, 5), {}, 180,
 		"Drwal ścina drzewa w okolicy i przynosi drewno. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach.",
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,
-		{"workers": 2, "outputs": {&"wood": 1}, "time": 120, "harvest": &"tree", "radius": 18,
+		{"workers": 2, "outputs": {&"wood": 1}, "time": 110, "harvest": &"tree", "radius": 18,
 		"jobs": ["drwal", "drwalka"]}, [],
 		{"yard": 1.6, "spots": [Vector3(-0.35, 1.3, 270), Vector3(1.3, 1.35, 180)], "poses": ["split", "bench"]})
 	_building(&"sawmill", "Tartak", &"production", Vector2i(8, 10), {&"wood": 16}, 420,

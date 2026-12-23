@@ -59,12 +59,16 @@ func _steps(sim: Simulation, n: int) -> void:
 		sim.step()
 
 
-## All of one kind of goods: in the stock, in buildings and in people's hands.
+## All of one kind of goods: in the stock, in buildings, in people's hands and (wood) in trees that lie cut.
 func _all(sim: Simulation, good: StringName) -> int:
 	var n: int = sim.stockpile.amount(good) + sim.logistics.carried().get(good, 0)
 	for id: int in sim.buildings.buildings:
 		var b: Building = sim.buildings.buildings[id]
 		n += b.input.get(good, 0) + b.output.get(good, 0)
+		n += 1 if good == &"wood" and b.felled_tick >= 0 else 0
+	if good == &"wood":
+		for c: Citizen in sim.population.citizens.values():
+			n += c.wood
 	return n
 
 

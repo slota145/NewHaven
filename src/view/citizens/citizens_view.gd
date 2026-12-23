@@ -42,6 +42,10 @@ var buildings: BuildingsView
 var roads: RoadsView
 ## Where people still on board of a ship are (optional).
 var ships: ShipView
+## Where strokes of the saw and of the axe stand still while the game is paused.
+var frozen := Vector2(0.2, 0.3)
+## Trees being cut: where the woodcutters stand (optional).
+var felling: FellingView
 ## How many figures were drawn in the last frame.
 var shown := 0
 var _sim: Simulation
@@ -74,6 +78,8 @@ var _yaw: Dictionary[int, float] = {}
 ## Each worker's number in the team (which station they take).
 var _station: Dictionary[int, int] = {}
 var _stations_old := true
+## The people of each bakery, in the order of their numbers.
+var _bakers: Dictionary[int, Array] = {}
 ## Where each person belongs now (without smoothing) and how far behind the figure still is: entering a
 ## building and changing places is walked, not jumped.
 var _places: Dictionary[int, Vector3] = {}
@@ -119,8 +125,8 @@ func _process(delta: float) -> void:
 		_winter = _sim.calendar.season(_sim.tick) == 3
 		var time := _sim.tick + _clock.alpha() if _clock else float(_sim.tick)
 		var turn := 1.0 - exp(-delta * 10.0)
-		var chop := fmod(Time.get_ticks_msec() / 1000.0 / CHOP_SECONDS, 1.0) if _clock and not _clock.paused else 0.3
-		var beat := fmod(Time.get_ticks_msec() / 1000.0 / SAW_SECONDS, 1.0) if _clock and not _clock.paused else 0.2
+		var chop := fmod(Time.get_ticks_msec() / 1000.0 / CHOP_SECONDS, 1.0) if _clock and not _clock.paused else frozen.y
+		var beat := fmod(Time.get_ticks_msec() / 1000.0 / SAW_SECONDS, 1.0) if _clock and not _clock.paused else frozen.x
 		var passed := clampf(time - _last_time, 0.0, 30.0)
 		_last_time = time
 		var citizens := _sim.population.citizens
@@ -182,6 +188,8 @@ func _process(delta: float) -> void:
 				pos.y += 0.43 - SITTING * tall
 			elif inside == Indoors.WORK:
 				pose = _work_pose(c, beat, chop)
+				if pose >= 3.0 and pose < 4.0:
+					_split(c, pose - 3.0, pos, yaw)
 			elif afloat:
 				pose = 19.0 + fmod(Time.get_ticks_msec() / 1000.0 / STROKE_SECONDS, 1.0) if rows else 11.0
 				pos.y -= (SITTING - 0.04) * tall
@@ -225,7 +233,7 @@ func _process(delta: float) -> void:
 				_show_fish(id, _caught(c, time), Transform3D(Basis(Vector3.UP, yaw), beside + Vector3(0, 0.02, 0)))
 				_show_rod(c, time, Transform3D(basis, pos), _water_y(), beside + Vector3(0, 0.08, 0))
 			elif c.act == Citizen.Act.CHOP:
-				pose = 3.0 + fmod(chop + (id % 7) / 7.0, 1.0)
+				pose = _chop(c, time, fmod(chop + (id % 7) / 7.0, 1.0), pos, yaw)
 			var haul: Haul = _sim.logistics.hauls.get(id)
 			if c.bundle:
 				var steps := 0.0
@@ -241,6 +249,9 @@ func _process(delta: float) -> void:
 				elif not _on_water(pos):
 					pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 				_show_load(haul.good, Transform3D(basis, pos + basis * LOAD))
+			elif c.wood and not (c.walk and _on_water(pos)):
+				pose = 15.0 + (fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) if c.walk else 0.0)
+				_show_load(&"wood", Transform3D(basis, pos + basis * LOAD))
 			elif c.act == Citizen.Act.CATCH and c.fish and not (c.walk and _on_water(pos)):
 				pose = 15.0 + (fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) if c.walk else 0.0)
 				var arms := Transform3D(basis, pos + basis * LOAD)
@@ -249,6 +260,7 @@ func _process(delta: float) -> void:
 			_show_person(c, Transform3D(basis, pos), pose, inside)
 		_park()
 		_moor()
+		_bakeries(time)
 	_carts.visible_instance_count = carts_shown
 	for key: int in _pieces:
 		_pieces[key].visible_instance_count = _piece_counts.get(key, 0)
@@ -527,6 +539,109 @@ func _unload(c: Citizen, time: float) -> Array:
 	return [Vector4(at.x, ground, at.y, look), 21.0 + phase]
 
 
+## Somebody at a tree: strokes with the axe, with chips flying at every hit. Returns the pose.
+func _chop(c: Citizen, time: float, phase: float, at: Vector3, yaw: float) -> float:
+	var work: Building = _sim.buildings.buildings.get(c.building_id)
+	if felling == null or work == null or work.target < 0:
+		return 0.0
+	var kind: float = felling.work_place(work, _sim.building_defs[work.def_id], _station.get(c.id, 0), time)[1]
+	if work.felled_tick >= 0 and _station.get(c.id, 0) == 0:
+		_leaves(work, time)
+	if kind == 0.0:
+		return 0.0
+	var high := 0.5 if kind > 20.0 else 0.35
+	_chips(c.id, phase, at + Vector3(sin(yaw) * 0.95, high, cos(yaw) * 0.95), yaw)
+	return kind + phase
+
+
+## Chips jump out where the axe hits (at 0.8 of a stroke) and fall down until the next one is half way.
+func _chips(who: int, phase: float, at: Vector3, yaw: float) -> void:
+	var t := fposmod(phase - 0.79, 1.0) * CHOP_SECONDS
+	if t > 0.75:
+		return
+	for i: int in 6:
+		var h := hash(Vector2i(who, i))
+		var way := yaw + PI + ((h & 63) / 63.0 - 0.5) * 2.6
+		var speed := 0.7 + ((h >> 6) & 31) / 31.0 * 1.1
+		var fly := Vector3(sin(way) * speed * t, (1.5 + ((h >> 11) & 31) / 25.0) * t - 4.9 * t * t, cos(way) * speed * t)
+		var p := at + fly
+		p.y = maxf(p.y, at.y - 0.45)
+		_show_load(&"chip", Transform3D(Basis(Vector3.UP, h % 7 + t * 9.0) * Basis(Vector3.RIGHT, t * 14.0 + i), p))
+
+
+## Leaves whirl up when the crown hits the ground.
+func _leaves(b: Building, time: float) -> void:
+	var t := (time - b.felled_tick - FellingView.FALL_TICKS + 0.7) / 3.4
+	if t < 0.0 or t > 2.6:
+		return
+	var tree := FellingView.tree_at(_sim.region, b.target)
+	var angle := felling.way(b.target)
+	var long := felling.length(b.target)
+	var leaf := &"leaf" if felling.kind(b.target) == RegionMap.TREE_LEAFY else &"needle"
+	for i: int in 26:
+		var h := hash(Vector2i(b.target, i))
+		var along := long * (0.45 + 0.65 * (h & 63) / 63.0)
+		var side := ((h >> 6) & 63) / 31.5 - 1.0
+		var from := tree.origin + Vector3(sin(angle), 0, cos(angle)) * along
+		var out := Vector3(cos(angle), 0, -sin(angle)) * side * (0.7 + 1.3 * (1.0 - exp(-t * 2.0)))
+		var up := (1.0 + ((h >> 12) & 31) / 25.0) * (1.0 - exp(-t * 3.5)) - 0.55 * t
+		var p := from + out + Vector3(sin(t * 3.0 + i) * 0.12, 0, cos(t * 2.6 + i) * 0.12)
+		p.y = maxf(_ground(Vector2(p.x, p.z)) + 0.02, from.y + 0.3 + up)
+		var small := 1.0 - smoothstep(2.0, 2.6, t)
+		_show_load(leaf, Transform3D((Basis(Vector3.UP, i + t * 2.0) * Basis(Vector3.RIGHT, sin(t * 5.0 + i))).scaled(Vector3.ONE * maxf(small, 0.01)), p))
+
+
+## Splitting a log on the block in front of the hut: whole until the axe comes down, then the halves fall aside.
+func _split(c: Citizen, phase: float, at: Vector3, yaw: float) -> void:
+	var b: Building = _sim.buildings.buildings.get(c.building_id)
+	if b == null or b.def_id != &"woodcutter":
+		return
+	var turn := Basis(Vector3.UP, yaw + PI * 0.5)
+	var block := at + Vector3(sin(yaw) * 1.05, 0.36, cos(yaw) * 1.05)
+	var t := maxf(phase - 0.79, 0.0) / 0.21
+	var fall := t * t
+	for side: int in [-1, 1]:
+		var half := turn * Basis(Vector3.UP, PI if side > 0 else 0.0)
+		# grows on the block at the start of the next stroke: somebody has put it there
+		var size := smoothstep(0.02, 0.14, phase)
+		var tilt := Basis(Vector3.BACK, 1.5 * minf(t * 1.4, 1.0))
+		var gone := half * Vector3(-0.42 * t, -0.33 * fall, 0)
+		_show_load(&"half_log", Transform3D((half * tilt).scaled(Vector3.ONE * maxf(size, 0.01)), block + gone))
+	_chips(c.id, phase, block + Vector3(0, 0.25, 0), yaw)
+
+
+func _part_of_tick() -> float:
+	return _clock.alpha() if _clock else 0.0
+
+
+## Who bakes: the first of those at work there; the others serve at the stall. 0 = this one, -1 = not this one.
+func _bakes(c: Citizen, b: Building) -> int:
+	for id: int in _bakers.get(b.id, []):
+		var other: Citizen = _sim.population.citizens.get(id)
+		if other and other.act == Citizen.Act.WORK and other.walk == null and other.building_id == b.id:
+			return 0 if other == c else -1
+	return -1
+
+
+## Dough, loaves, the shovel and the glow of the oven in bakeries one can look into.
+func _bakeries(time: float) -> void:
+	for id: int in _bakers:
+		if buildings == null or not buildings.is_open(id):
+			continue
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null:
+			continue
+		var def: BuildingDef = _sim.building_defs[b.def_id]
+		var centre := ProductionSystem.centre(b)
+		var room := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
+		var there := false
+		for who: int in _bakers[id]:
+			var c: Citizen = _sim.population.citizens.get(who)
+			there = there or (c != null and c.act == Citizen.Act.WORK and c.walk == null and c.building_id == id and not _behind.has(who))
+		for thing: Array in Bakery.things(b, def, _part_of_tick(), there, time):
+			_show_load(thing[0], room * (thing[1] as Transform3D))
+
+
 ## Between the hands of somebody bending down (pose 21..22 of citizen.gdshader), from their feet.
 static func _hands(phase: float) -> Vector3:
 	const HIP := 0.65
@@ -591,7 +706,11 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		@warning_ignore("integer_division")
 		var turn_no := (_sim.tick + c.id * 13) / FIELD_TURN
 		return buildings.field_place(b.id, hash(Vector2i(c.id, turn_no)) & 0xffffff)
-	if how == Indoors.WORK:
+	if how == Indoors.WORK and b.def_id == &"bakery":
+		var job := _bakes(c, b)
+		local = Bakery.place(b, def, job) if job >= 0 else def.work_spots[0]
+		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK:
 		local = def.work_spots[_spot_of(c, def)]
 		local.z = deg_to_rad(local.z)
 	else:
@@ -612,6 +731,9 @@ func _work_pose(c: Citizen, beat: float, chop: float) -> float:
 	var spot := _spot_of(c, def)
 	if b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
 		return 0.0
+	if b.def_id == &"bakery":
+		var job := _bakes(c, b)
+		return Bakery.pose(b, def, _part_of_tick(), beat) if job >= 0 else 9.0 + beat * 0.5
 	match def.work_poses[spot]:
 		"split":
 			return 3.0 + chop
@@ -629,6 +751,7 @@ func _work_pose(c: Citizen, beat: float, chop: float) -> float:
 func _number_workers() -> void:
 	_stations_old = false
 	_station.clear()
+	_bakers.clear()
 	var count: Dictionary[int, int] = {}
 	# in the order of RoutineSystem.rank_of
 	var ids := _sim.population.citizens.keys()
@@ -637,6 +760,11 @@ func _number_workers() -> void:
 		var place := _sim.population.citizens[id].workplace_id
 		if place:
 			_station[id] = count.get(place, 0)
+			var b: Building = _sim.buildings.buildings.get(place)
+			if b and b.def_id == &"bakery":
+				if not _bakers.has(place):
+					_bakers[place] = []
+				_bakers[place].append(id)
 			count[place] = _station[id] + 1
 
 
@@ -672,6 +800,8 @@ func position_of(c: Citizen, time: float) -> Vector4:
 		var at := Walk.centre(c.cell, size)
 		var look := (c.appearance_seed % 628) / 100.0
 		var work: Building = _sim.buildings.buildings.get(c.building_id)
+		if c.act == Citizen.Act.CHOP and work and work.target >= 0 and felling:
+			return felling.work_place(work, _sim.building_defs[work.def_id], _station.get(c.id, 0), time)[0]
 		if c.act == Citizen.Act.CHOP and work and work.target >= 0:
 			var to_tree := Walk.centre(work.target, size) - at
 			return Vector4(at.x, _ground(at), at.y, atan2(to_tree.x, to_tree.y))
@@ -840,7 +970,7 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
-	if pose >= 3.0 and pose < 5.0:
+	if (pose >= 3.0 and pose < 5.0) or (pose >= 24.0 and pose < 26.0):
 		return &"axe"
 	if pose >= 5.0 and pose < 7.0:
 		return &"saw"

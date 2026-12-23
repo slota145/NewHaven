@@ -8,26 +8,77 @@ const LEAFY := Color("#5c7f2c")
 const CONIFER := Color("#2f4a2c")
 
 
+## Boxes of the crowns [low corner, high corner], from the lowest up.
+const LEAFY_CROWN: Array[Array] = [
+	[Vector3(-0.9, 1.3, -0.9), Vector3(0.9, 2.7, 0.9)], [Vector3(-1.2, 1.6, -0.6), Vector3(1.2, 2.4, 0.6)],
+	[Vector3(-0.6, 1.6, -1.2), Vector3(0.6, 2.4, 1.2)], [Vector3(-0.6, 2.7, -0.6), Vector3(0.6, 3.2, 0.6)]]
+const CONIFER_WIDTHS: Array[float] = [1.1, 0.85, 0.6, 0.35, 0.15]
+const WOOD := Color("#ddb98a", 0.0)
+
+
 static func leafy() -> ArrayMesh:
 	var b := MeshBuilder.new()
-	var trunk := Color(TRUNK.r, TRUNK.g, TRUNK.b, 0.0)
-	var crown := Color(LEAFY.r, LEAFY.g, LEAFY.b, 1.0)
-	b.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, 1.5, 0.15), trunk)
-	b.box(Vector3(-0.9, 1.3, -0.9), Vector3(0.9, 2.7, 0.9), crown, true)
-	b.box(Vector3(-1.2, 1.6, -0.6), Vector3(1.2, 2.4, 0.6), crown, true)
-	b.box(Vector3(-0.6, 1.6, -1.2), Vector3(0.6, 2.4, 1.2), crown, true)
-	b.box(Vector3(-0.6, 2.7, -0.6), Vector3(0.6, 3.2, 0.6), crown)
+	b.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, 1.5, 0.15), Color(TRUNK, 0.0))
+	for box: Array in LEAFY_CROWN:
+		b.box(box[0], box[1], Color(LEAFY, 1.0), box[1].y < 3.0)
 	return b.build()
 
 
 static func conifer() -> ArrayMesh:
 	var b := MeshBuilder.new()
-	var trunk := Color(TRUNK.r, TRUNK.g, TRUNK.b, 0.0)
-	var crown := Color(CONIFER.r, CONIFER.g, CONIFER.b, 0.5)
-	b.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, 1.0, 0.15), trunk)
-	var widths: Array[float] = [1.1, 0.85, 0.6, 0.35, 0.15]
-	for i: int in widths.size():
-		var w := widths[i]
-		var y := 0.8 + i * 0.75
-		b.box(Vector3(-w, y, -w), Vector3(w, y + 0.8, w), crown, true)
+	b.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, 1.0, 0.15), Color(TRUNK, 0.0))
+	for i: int in CONIFER_WIDTHS.size():
+		var box := _crown_box(RegionMap.TREE_CONIFER, i)
+		b.box(box[0], box[1], Color(CONIFER, 0.5), true)
+	return b.build()
+
+
+# --- a tree in pieces (FellingView): everything is measured from the top of the stump ------------------------------
+
+static func crown_count(kind: int) -> int:
+	return LEAFY_CROWN.size() if kind == RegionMap.TREE_LEAFY else CONIFER_WIDTHS.size()
+
+
+static func _crown_box(kind: int, i: int) -> Array:
+	if kind == RegionMap.TREE_LEAFY:
+		return LEAFY_CROWN[i]
+	var w := CONIFER_WIDTHS[i]
+	var y := 0.8 + i * 0.75
+	return [Vector3(-w, y, -w), Vector3(w, y + 0.8, w)]
+
+
+static func crown_middle(kind: int, i: int) -> Vector3:
+	var box := _crown_box(kind, i)
+	return ((box[0] as Vector3) + (box[1] as Vector3)) * 0.5 - Vector3(0, FellingView.STUMP, 0)
+
+
+## One box of a crown around its middle.
+static func crown(kind: int, i: int) -> ArrayMesh:
+	var b := MeshBuilder.new()
+	var box := _crown_box(kind, i)
+	var half := ((box[1] as Vector3) - (box[0] as Vector3)) * 0.5
+	b.box(-half, half, Color(LEAFY, 1.0) if kind == RegionMap.TREE_LEAFY else Color(CONIFER, 0.5), true)
+	return b.build()
+
+
+## A piece of the trunk upwards from its lower end, pale where it is cut.
+static func log_piece(long: float) -> ArrayMesh:
+	var b := MeshBuilder.new()
+	b.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, long, 0.15), Color(TRUNK, 0.0), true)
+	b.box(Vector3(-0.12, -0.012, -0.12), Vector3(0.12, long + 0.012, 0.12), WOOD, true)
+	return b.build()
+
+
+static func stump() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	b.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, FellingView.STUMP - 0.05, 0.15), Color(TRUNK, 0.0))
+	b.box(Vector3(-0.19, 0.0, -0.12), Vector3(0.19, 0.12, 0.12), Color(TRUNK, 0.0))
+	b.box(Vector3(-0.12, 0.0, -0.12), Vector3(0.12, FellingView.STUMP - 0.03, 0.12), WOOD)
+	b.box(Vector3(-0.05, 0.0, -0.05), Vector3(0.05, FellingView.STUMP - 0.022, 0.05), Color("#b98f5e", 0.0))
+	return b.build()
+
+
+static func notch() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	b.box(Vector3.ONE * -0.5, Vector3.ONE * 0.5, Color("#efd3a4", 0.0), true)
 	return b.build()

@@ -805,6 +805,7 @@ static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 				_trestle(m, Vector3(x, y, 0.85), 0.27, 0.62, true)
 			_log(m, Vector3(0.5, 0.98, 0.85), Vector3(2.1, 0.98, 0.85), 0.2)
 			_stump(m, Vector3(-2.1, y, 2.05), 0.24, 0.35)
+			_stump(m, Vector3(-1.4, y, 1.3), 0.25, 0.36)  # the block for splitting (CitizensView)
 			_stump(m, Vector3(2.1, y, 1.75), 0.22, 0.4)
 			_log(m, Vector3(0.1, y + 0.2, 2.2), Vector3(1.6, y + 0.2, 2.2), 0.2)
 			_basket(m, Vector3(-1.95, y, 1.35), 0.24, PLANK)
@@ -1151,19 +1152,15 @@ static func _inside(m: MeshBuilder, def: BuildingDef) -> void:
 		&"bakery":
 			_oven(m, hearth(def), b.x)
 			# the kneading table with dough and flour
-			_bench(m, Vector3(-1.9, y, -1.9), Vector3(-0.1, 1.05, -1.15))
-			m.box(Vector3(-1.3, 1.05, -1.7), Vector3(-0.85, 1.2, -1.35), LINEN)
-			m.box(Vector3(-0.65, 1.05, -1.6), Vector3(-0.35, 1.13, -1.35), LINEN)
-			m.box(Vector3(-1.75, 1.05, -1.65), Vector3(-1.5, 1.2, -1.4), CRUST)
+			# (the dough, the loaves and the shovel move: CitizensView)
+			_bench(m, Vector3(-2.15, y, -1.9), Vector3(-0.68, 1.05, -1.15))
+			m.box(Vector3(-1.75, 1.05, -1.62), Vector3(-0.85, 1.056, -1.22), LINEN)
 			for i: int in 3:
 				_sack(m, Vector3(-2.05 + i * 0.55, y, -3.05), 0.24, 0.66, LINEN)
 			_barrel(m, Vector3(0.0, y, -3.0), 0.29, 0.8)
 			_sack(m, Vector3(b.x - 0.3, y, 0.35), 0.24, 0.68, LINEN)
 			_sack(m, Vector3(b.x - 0.85, y, 0.4), 0.24, 0.62, SACKING)
 			_basket(m, Vector3(-0.3, y, 0.35), 0.28, CRUST)
-			# the baker's shovel against the wall
-			m.beam(Vector3(0.35, y, -2.9), Vector3(0.35, 1.9, -3.25), 0.05, PALE)
-			m.box(Vector3(0.2, 1.8, -3.27), Vector3(0.5, 2.25, -3.22), PALE, true)
 		&"storehouse":
 			for side: float in [-1.0, 1.0]:
 				_shelf(m, side, b.x, -1.0, 3.6)

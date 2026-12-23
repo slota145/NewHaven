@@ -16,7 +16,7 @@ job_female = "drwalka"
 recipe_outputs = Dictionary[StringName, int]({
 &"wood": 1
 })
-recipe_time = 120
+recipe_time = 110
 harvest = &"tree"
 work_radius = 18
 wall_color = Color(0.61, 0.43, 0.27, 1)

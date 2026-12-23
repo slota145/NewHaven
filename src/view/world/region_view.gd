@@ -17,6 +17,8 @@ var water_material := ShaderMaterial.new()
 var land_material := ShaderMaterial.new()
 ## Like ground_material, with shining windows: for buildings where somebody is up in the dark.
 var lit_material := ShaderMaterial.new()
+## Trees somebody else draws now (FellingView).
+var left_out: Dictionary[int, bool] = {}
 var triangles := 0
 var chunks := 0
 var _map: RegionMap
@@ -149,7 +151,7 @@ func _trees_by_chunk(map: RegionMap) -> Dictionary:
 	var out := {}
 	for t: int in map.tree_cells.size():
 		var cell := map.tree_cells[t]
-		if map.removed_trees.has(cell):
+		if map.removed_trees.has(cell) or left_out.has(cell):
 			continue
 		var key := _chunk_of(cell)
 		if not out.has(key):
@@ -170,18 +172,8 @@ func _add_trees(parent: Node3D, map: RegionMap, cells: PackedInt32Array, mesh: A
 	mm.mesh = mesh
 	mm.instance_count = cells.size()
 	for i: int in cells.size():
-		var x := cells[i] % map.size
-		@warning_ignore("integer_division")
-		var z := cells[i] / map.size
-		var r1 := RegionGenerator.hash01(map.world_seed + 21, x, z)
-		var r2 := RegionGenerator.hash01(map.world_seed + 22, x, z)
-		var r3 := RegionGenerator.hash01(map.world_seed + 23, x, z)
-		var s := 0.75 + 0.6 * r1
-		var basis := Basis(Vector3.UP, r2 * TAU).scaled(Vector3(s, s * (0.9 + 0.25 * r3), s))
-		var pos := Vector3(x + 0.2 + 0.6 * r3, map.height_m(x, z), z + 0.2 + 0.6 * r2)
-		mm.set_instance_transform(i, Transform3D(basis, pos))
-		var tint := 0.82 + 0.36 * r3
-		mm.set_instance_custom_data(i, Color(tint * (0.95 + 0.1 * r1), tint, tint * (0.9 + 0.15 * r2), 1.0))
+		mm.set_instance_transform(i, FellingView.tree_at(map, cells[i]))
+		mm.set_instance_custom_data(i, FellingView.tint_at(map, cells[i]))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = tree_material

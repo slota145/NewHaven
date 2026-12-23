@@ -34,6 +34,15 @@ func size() -> int:
 	return n
 
 
+## The data of all planned events of a type, in no particular order.
+func planned(type: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry: Array in _heap:
+		if entry[3] == type and not _cancelled.has(entry[2]):
+			out.append(entry[4])
+	return out
+
+
 ## Tick of the next event, or -1 when there is none.
 func next_tick() -> int:
 	_drop_cancelled_top()

@@ -61,6 +61,31 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.3, -0.15, -0.2), Vector3(0.3, 0.08, 0.2), Color("#8a6238", 0.0), true)
 			for i: int in 3:
 				b.box(Vector3(-0.26 + i * 0.18, 0.05, -0.14), Vector3(-0.1 + i * 0.18, 0.17, 0.14), Color("#c78040", 0.0))
+		&"chip":
+			b.box(Vector3(-0.045, -0.012, -0.03), Vector3(0.045, 0.012, 0.03), Color("#efd3a4", 0.0), true)
+		&"leaf":
+			b.box(Vector3(-0.06, -0.012, -0.045), Vector3(0.06, 0.012, 0.045), Color("#5c7f2c", 1.0), true)
+		&"needle":
+			b.box(Vector3(-0.06, -0.012, -0.045), Vector3(0.06, 0.012, 0.045), Color("#2f4a2c", 0.5), true)
+		&"half_log":
+			# half of a short log standing upright, its flat side to +x
+			b.box(Vector3(-0.12, 0.0, -0.11), Vector3(0.0, 0.34, 0.11), Color("#6b4730", 0.0), true)
+			b.box(Vector3(-0.09, 0.0, -0.085), Vector3(0.004, 0.345, 0.085), Color("#efd3a4", 0.0), true)
+		&"dough":
+			b.box(Vector3(-0.2, 0.0, -0.14), Vector3(0.2, 0.13, 0.14), Color("#f0e2c2", 0.0), true)
+			b.box(Vector3(-0.15, 0.13, -0.1), Vector3(0.15, 0.17, 0.1), Color("#f7ecd2", 0.0))
+		&"loaf_raw", &"loaf":
+			var crust := Color("#f0e2c2", 0.0) if good == &"loaf_raw" else Color("#c78040", 0.0)
+			b.box(Vector3(-0.1, 0.0, -0.065), Vector3(0.1, 0.075, 0.065), crust, true)
+			b.box(Vector3(-0.075, 0.075, -0.045), Vector3(0.075, 0.1, 0.045), Color(crust.r * 1.08, crust.g * 1.08, crust.b * 1.08, 0.0))
+			for i: int in 2:
+				b.box(Vector3(-0.045 + i * 0.06, 0.1, -0.04), Vector3(-0.025 + i * 0.06, 0.106, 0.04), Color("#f3dcae", 0.0))
+		&"shovel":
+			# held at the origin, the plate far ahead
+			b.box(Vector3(-0.022, -0.022, -0.17), Vector3(0.022, 0.022, 0.78), Color("#b98f5e", 0.0), true)
+			b.box(Vector3(-0.21, -0.02, 0.75), Vector3(0.21, 0.01, 1.3), Color("#d8b98a", 0.0), true)
+		&"glow":
+			b.box(Vector3(-0.02, 0.0, -0.3), Vector3(0.02, 0.34, 0.3), Color("#ff9a3c", 0.0), true)
 		&"stone":
 			b.box(Vector3(-0.26, -0.16, -0.18), Vector3(0.26, 0.16, 0.18), Color("#b0aba2", 0.0), true)
 		_:

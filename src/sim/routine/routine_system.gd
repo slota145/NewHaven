@@ -16,8 +16,8 @@ const PLAY_RADIUS := 9
 const STROLL_RADIUS := 22
 ## How often someone working outside looks whether the place changed (the next tree).
 const OUTSIDE_WORK_TICKS := 10
-## Woodcutters change between the tree and the hut every so many ticks.
-const HUT_TURN := 120
+## A woodcutter who brought logs splits some at the hut for so many ticks (and up to as many more).
+const SPLIT_TICKS := 16
 const CAMP_GAP := 4
 ## Ticks a fisher stays at one place with a rod or a boat (and up to as many more), and then at the hut.
 const ROD_TICKS := 80
@@ -145,6 +145,12 @@ func _decide(c: Citizen) -> void:
 			_home(c, 20)
 			return
 		c.bundle = false
+	if c.wood:
+		var hut: Building = _sim.buildings.buildings.get(c.building_id)
+		if hut and c.cell != door_cell(hut):
+			_go(c, Citizen.Act.BRING, door_cell(hut), 1, hut.id)
+			return
+		_put_wood(c, hut)
 	if _sim.logistics.hauls.has(c.id) and _carry(c):
 		return
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
@@ -225,11 +231,6 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		_fisher(c, work, left)
 		return
 	if work.target >= 0 and minute >= b.work_start_minute:
-		# by turns: some time at the tree, some at the hut splitting the wood
-		@warning_ignore("integer_division")
-		if (c.id + _sim.tick / HUT_TURN) % 3 == 0:
-			_go(c, Citizen.Act.WORK, door, mini(HUT_TURN - _sim.tick % HUT_TURN, left), work.id)
-			return
 		var cell := _beside(work.target, c.id)
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
@@ -240,6 +241,18 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 			_go(c, Citizen.Act.BREAK, spot, mini(10 + _pick(c, 4, 15), left), work.id)
 			return
 	_go(c, Citizen.Act.WORK, door, mini(60 + _pick(c, 5, 90), left), work.id)
+
+
+## The tree is cut up: takes its logs to the hut (ProductionSystem).
+func bring_wood(c: Citizen, hut: Building) -> void:
+	_go(c, Citizen.Act.BRING, door_cell(hut), 1, hut.id)
+
+
+## The logs are at the hut: only now there is more wood.
+func _put_wood(c: Citizen, hut: Building) -> void:
+	if hut:
+		hut.output[&"wood"] = hut.output.get(&"wood", 0) + c.wood
+	c.wood = 0
 
 
 # --- fishers ------------------------------------------------------------------------------------------------
@@ -449,6 +462,14 @@ func _arrive(c: Citizen) -> void:
 			_land(c, hut)
 		c.act = Citizen.Act.WORK
 		c.until_tick = _sim.tick + HUT_TICKS + _pick(c, 61, HUT_TICKS)
+	elif c.act == Citizen.Act.BRING:
+		var hut: Building = _sim.buildings.buildings.get(c.building_id)
+		_put_wood(c, hut)
+		if hut and hut.id == c.workplace_id and _sim.calendar.minute_of_day(_sim.tick) < _sim.balance.work_end_minute:
+			c.act = Citizen.Act.WORK
+			c.until_tick = _sim.tick + SPLIT_TICKS + _pick(c, 64, SPLIT_TICKS)
+		else:
+			_decide(c)
 	elif c.act == Citizen.Act.WORK:
 		c.until_tick = _sim.tick + 30 + _pick(c, 5, 90)
 		var left := _sim.balance.work_end_minute - _sim.calendar.minute_of_day(_sim.tick)

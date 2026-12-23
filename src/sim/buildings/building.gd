@@ -41,6 +41,8 @@ var cycle_active := false
 var work := 0
 ## Cell index of the tree being cut (-1 = none).
 var target := -1
+## When that tree fell (-1 = it still stands). It lies there until it is cut up and carried to the hut.
+var felled_tick := -1
 ## ProductionSystem.Status, for the UI.
 var status := 0
 
@@ -78,6 +80,8 @@ func to_dict() -> Dictionary:
 		"event": finish_event, "workers": workers, "wanted": wanted_workers, "prio": priority,
 		"paused": paused, "input": input, "output": output,
 		"cycle": cycle_active, "work": work, "target": target, "status": status}
+	if felled_tick >= 0:
+		d["felled"] = felled_tick
 	if face:
 		d["face"] = true
 	if not cells.is_empty():
@@ -115,5 +119,6 @@ static func from_dict(d: Dictionary) -> Building:
 	b.cycle_active = bool(d.get("cycle", false))
 	b.work = int(d.get("work", 0))
 	b.target = int(d.get("target", -1))
+	b.felled_tick = int(d.get("felled", -1))
 	b.status = int(d.get("status", 0))
 	return b

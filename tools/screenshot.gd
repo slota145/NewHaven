@@ -72,6 +72,18 @@ func _run() -> void:
 		await _settlers(game, out)
 		quit()
 		return
+	if part == "felling":
+		await _felling(game, out)
+		quit()
+		return
+	if part == "baker":
+		await _baker(game, out)
+		quit()
+		return
+	if part == "birds":
+		await _birds(game, out)
+		quit()
+		return
 	if part == "houses":
 		await _houses(game, out)
 		quit()
@@ -1125,6 +1137,146 @@ func _place_apart(sim: Simulation, id: StringName) -> int:
 	sim.scheduler.cancel(last.finish_event)
 	sim.buildings._on_finished({"data": {"id": last.id}})
 	return last.id
+
+
+## Takes away the trees that would hide one of them from the camera.
+func _clear_around(game: Node, tree: int, radius: float) -> void:
+	var region: RegionMap = game.runner.simulation.region
+	var gone := PackedInt32Array()
+	for cell: int in region.tree_cells:
+		if cell != tree and region.has_tree(cell) and Walk.centre(cell, region.size).distance_to(Walk.centre(tree, region.size)) < radius:
+			region.removed_trees[cell] = true
+			gone.append(cell)
+	game.region_view.rebuild_trees(gone)
+
+
+## One tree from the first stroke to the logs in front of the hut.
+func _felling(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var clock: SimClock = game.runner.clock
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 400)
+	var hut: Building = sim.buildings.buildings[_place_apart(sim, &"woodcutter")]
+	var def: BuildingDef = sim.building_defs[hut.def_id]
+	_hour(sim, 6)
+	_hour(sim, 8)
+	for k: int in 2000:
+		if hut.felled_tick < 0 and hut.target >= 0 and ProductionSystem.cut_share(hut, def) < 0.1:
+			break
+		sim.step()
+	var tree := hut.target
+	_clear_around(game, tree, 6.0)
+	game.felling._ways.clear()
+	var yaw := rad_to_deg(game.felling.way(tree)) + 100.0
+	for part: String in ["notch", "falling", "down", "branches", "logs", "bring", "split"]:
+		var act := -1
+		for k: int in 3000:
+			var share := ProductionSystem.cut_share(hut, def)
+			var since := sim.tick - hut.felled_tick if hut.felled_tick >= 0 else -1
+			var here := false
+			for c: Citizen in sim.workforce.workers_of(hut.id):
+				if part == "bring" and c.wood and c.walk and c.walk.progress(sim.tick) > 2.0:
+					here = true
+					act = c.walk.cells[floori(c.walk.progress(sim.tick))]
+				if part == "split" and c.act == Citizen.Act.WORK and c.walk == null and game.citizens_view._station.get(c.id, 0) == 0:
+					here = true
+			match part:
+				"notch":
+					here = since < 0 and share > 0.6
+				"falling":
+					here = since == 4
+				"down":
+					here = since == 7
+				"branches":
+					here = since > 8 and share > 0.3
+				"logs":
+					here = since > 8 and share > 0.86
+			if here:
+				break
+			sim.step()
+		clock.set("_accumulator", 0.5)
+		var at := tree if act < 0 else act
+		if part == "split":
+			at = sim.region.index(int(hut.door().x), int(hut.door().y))
+			yaw = 30.0
+		_look(game, at, yaw, 11.0 if part != "split" else 16.0)
+		# strokes stand still while paused: show one just after the hit
+		game.citizens_view.set("frozen", Vector2(0.2, 0.86) if part != "split" else Vector2(0.2, 0.9))
+		await _frames(24)
+		_save(out, "felling_%s" % part)
+
+
+## A baker's round, looking into the bakery.
+func _baker(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var clock: SimClock = game.runner.clock
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 400)
+	sim.stockpile.add(&"flour", 200)
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"bakery")]
+	var def: BuildingDef = sim.building_defs[b.def_id]
+	b.input[&"flour"] = 24
+	_hour(sim, 6)
+	_hour(sim, 9)
+	var middle := ProductionSystem.centre(b)
+	game.build_tool.selected.emit(b.id)
+	for goal: Array in [["knead", 0.15], ["shape", 0.4], ["in", 0.54], ["wait", 0.7], ["out", 0.83], ["ready", 0.97]]:
+		for k: int in 400:
+			b.input[&"flour"] = 24
+			b.output.clear()
+			sim.step()
+			if b.cycle_active and absf(Bakery.part(b, def, 0.0) - goal[1]) < 0.02:
+				break
+		clock.set("_accumulator", 0.0)
+		for turn: int in 2:
+			_look(game, sim.region.index(int(middle.x) - 1, int(middle.y) - 2), [165.0, -35.0][turn], 9.0)
+			await _frames(24)
+			_save(out, "baker_%s_%d" % [goal[0], turn])
+
+
+## Birds: from close in a row of kinds, a flock out of a tree, some on the ground, and geese.
+func _birds(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	_hour(sim, 6)
+	_hour(sim, 10)
+	var birds: BirdsView = game.birds
+	var tree := sim.production.nearest_tree(Vector2(64, 75), 30)
+	_clear_around(game, tree, 9.0)
+	_look(game, tree, 40.0, 26.0)
+	await _frames(20)
+	birds.burst(tree, 10)
+	for i: int in 3:
+		await _frames(3 if i else 1)
+		_save(out, "birds_burst_%d" % i)
+	await _frames(40)
+	# on the ground, where nobody walks: on the open side of the tree
+	var meadow := Walk.centre(tree, sim.region.size)
+	for i: int in 8:
+		var p := meadow + Vector2.from_angle(i * PI / 4.0) * 5.0
+		if birds._to_ground(BirdsView.Bird.new(), p, 1.0):
+			meadow = p
+			break
+	for b: BirdsView.Bird in birds.birds:
+		if b.state != BirdsView.State.AWAY and birds._to_ground(b, meadow, 2.0):
+			b.at = b.goal
+			b.speed = Vector3.ZERO
+			b.state = BirdsView.State.PECK
+			b.wait = 50.0
+			b.folded = 1.0
+	var on := sim.region.index(floori(meadow.x), floori(meadow.y))
+	_look(game, on, 40.0, 6.0)
+	await _frames(6)
+	_save(out, "birds_ground")
+	birds.call_geese(Vector2(game.rig.target.x, game.rig.target.z))
+	_look(game, tree, 0.0, 45.0)
+	var middle := Vector2(game.rig.target.x, game.rig.target.z)
+	for i: int in 200:
+		birds._pass_over(0.1, middle, 1.0)
+		# high up, so near the camera they are in the middle of the picture
+		if birds._geese[0].at.z < middle.y + 17.0:
+			break
+	await _frames(1)
+	_save(out, "birds_geese")
 
 
 ## Settlers from close: a woodcutter at a tree, sawyers, a family at the table and in bed, winter scarves.

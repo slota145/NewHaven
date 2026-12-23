@@ -6,7 +6,8 @@
 // INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin, hair colour + 8 × size of the head (0..15) + 128 × bent with age, pose);
 //   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping, 5..6 = sawing (with the saw), 7..8 = sawing
 //   (the other end), 9..10 = busy at a bench, 11 = sitting, 13..14 = hoeing, 15..16 = walking with a load in the arms,
-//   17..18 = waving, 19..20 = rowing, 21..22 = bending down to something ahead, up, and down again, 23 = lying
+//   17..18 = waving, 19..20 = rowing, 21..22 = bending down to something ahead, up, and down again, 23 = lying,
+//   24..25 = felling a tree with sideways strokes, 26..27 = kneading, 28..29 = holding a long shovel (.0) and reaching out with it
 shader_type spatial;
 render_mode cull_back;
 
@@ -72,7 +73,7 @@ void vertex() {
 	int head = int(round(INSTANCE_CUSTOM.z));
 	float seed = fract(float(INSTANCE_ID) * 0.6180339 + INSTANCE_CUSTOM.x * 0.13);
 	float pose = INSTANCE_CUSTOM.w;
-	bool lying = pose > 22.5;
+	bool lying = pose > 22.5 && pose < 23.5;
 	vec3 skin = SKINS[clamp(lower / 16, 0, 3)];
 	tint = COLOR.rgb;
 	if (slot == 1) {
@@ -103,6 +104,7 @@ void vertex() {
 	float nod = 0.0;
 	float wrist = 0.0;
 	float slide = 0.0;
+	float roll = 0.0;     // of the tool around its handle
 	bool feet_down = true;
 	if (pose < 0.5) {
 		// standing: breathes, looks around a little
@@ -214,6 +216,41 @@ void vertex() {
 		grip = 0.4;
 		hip = vec2(-0.55 * bend);
 		knee = vec2(1.0 * bend);
+	} else if (pose < 23.5) {
+		elbow = vec2(0.0);
+	} else if (pose < 25.5) {
+		// winds up to the right, then the axe goes round into the trunk (the hit is at 0.8 as in chopping)
+		float t = pose - 24.0;
+		float wind = t < 0.62 ? smoothstep(0.0, 0.62, t) : 1.0 - smoothstep(0.65, 0.8, t);
+		arm = vec2(-1.05 - 0.25 * wind);
+		elbow = vec2(-0.3 - 0.35 * wind);
+		grip = 0.8;
+		wrist = 1.3 + 0.1 * wind;
+		roll = -1.57;
+		twist = 1.25 * wind - 0.12;
+		bend = 0.2 - 0.1 * wind;
+		nod = -0.05;
+		hip = vec2(-0.4, 0.3);
+		knee = vec2(0.4, 0.15);
+	} else if (pose < 27.5) {
+		// pushes the dough away with both hands and pulls it back
+		float s = sin((pose - 26.0) * TAU);
+		bend = 0.3 + 0.14 * s;
+		arm = vec2(-0.7 - 0.12 * s);
+		elbow = vec2(-0.6 + 0.35 * s);
+		grip = 0.55;
+		nod = 0.1;
+		hip = vec2(-0.2, 0.25);
+		knee = vec2(0.25, 0.1);
+	} else {
+		// the same numbers are in CitizensView._shovel_hands
+		float r = clamp((pose - 28.0) / 0.9, 0.0, 1.0);
+		arm = vec2(-0.45 - 0.75 * r);
+		elbow = vec2(-0.95 + 0.65 * r);
+		bend = 0.05 + 0.25 * r;
+		grip = 0.5;
+		hip = vec2(-0.45, 0.3) * r;
+		knee = vec2(0.4, 0.12) * r;
 	}
 	if (head >= 128 && !lying) {
 		bend += 0.2;
@@ -262,6 +299,7 @@ void vertex() {
 			float e = right == 1 ? elbow.y : elbow.x;
 			float x = side * ARM_X;
 			if (tool) {
+				turn_z(v, n, roll, x, HAND);
 				turn_x(v, n, wrist, HAND, 0.0);
 			}
 			if (bone >= 4) {
