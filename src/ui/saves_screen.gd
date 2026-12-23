@@ -21,18 +21,15 @@ var _asked_text := ""
 
 
 func _ready() -> void:
-	color = Color(0.1, 0.17, 0.22, 0.97)
+	color = Color(0.05, 0.09, 0.12, 0.6)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
-	var margin := UiStyle.margin(column, 20)
-	add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UiTheme.board(self, column)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
 	column.add_child(top)
-	var title := UiStyle.label("Zapisz grę" if saving else "Wczytaj grę", 32)
+	var title := UiTheme.ribbon("Zapisz grę" if saving else "Wczytaj grę")
 	top.add_child(title)
 	_note = UiStyle.label("", 18)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -98,6 +95,7 @@ func _title(fallback: String) -> String:
 func _card(save: SaveFiles.Info) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.add_theme_stylebox_override("panel", UiTheme.parchment(Vector2(14, 10)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	card.add_child(UiStyle.margin(row))
@@ -113,19 +111,17 @@ func _card(save: SaveFiles.Info) -> PanelContainer:
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(texts)
-	var head := UiStyle.label(save.title + (" · autozapis" if save.auto else ""), 22)
+	var head := UiTheme.ink(save.title + (" · autozapis" if save.auto else ""), 22)
 	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	if not save.auto:
-		head.add_theme_color_override("font_color", UiStyle.GOLD)
 	texts.add_child(head)
 	match save.problem:
 		SaveFiles.Problem.NONE:
-			texts.add_child(UiStyle.label("%s · Ludność %d" % [save.date, save.people], 18))
+			texts.add_child(UiTheme.ink("%s · Ludność %d" % [save.date, save.people], 18))
 		SaveFiles.Problem.DAMAGED:
-			texts.add_child(UiStyle.label("Uszkodzony zapis", 18))
+			texts.add_child(UiTheme.ink("Uszkodzony zapis", 18))
 		SaveFiles.Problem.TOO_NEW:
-			texts.add_child(UiStyle.label("Zapis z nowszej wersji gry: najpierw zaktualizuj grę", 18))
-	texts.add_child(UiStyle.label("Zapisano " + time_text(save.saved_at), 16))
+			texts.add_child(UiTheme.ink("Zapis z nowszej wersji gry: najpierw zaktualizuj grę", 18))
+	texts.add_child(UiTheme.ink("Zapisano " + time_text(save.saved_at), 16))
 	if saving:
 		_add_button(row, "Nadpisz", true, func() -> void: save_pressed.emit(save.title, save.path))
 	elif save.problem == SaveFiles.Problem.NONE:

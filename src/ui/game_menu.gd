@@ -21,11 +21,9 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
-	panel.add_child(UiStyle.margin(column, 24))
-	var title := UiStyle.label("Przerwa", 32)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(UiStyle.margin(column, 14))
+	column.add_child(UiTheme.ribbon("Przerwa"))
 	for item: Array in [["Wróć do gry", resume_pressed], ["Zapisz grę", save_pressed],
 			["Wczytaj grę", load_pressed], ["Ustawienia", sound_pressed], ["Wyjdź do menu", leave_pressed]]:
 		var b := UiStyle.button(item[0], Vector2(360, 60), 24)

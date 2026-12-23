@@ -3,11 +3,16 @@ extends PanelContainer
 ## The settlement's people (key P or the "Ludność" button): numbers, every family with its members and home,
 ## and the latest lines of the chronicle. Doubles as the M5 debug panel for the population.
 
+const WIDTH := 450.0
+
 var _sim: Simulation
 var _title: Label
-var _summary: Label
-var _families: VBoxContainer
-var _chronicle: Label
+var _summary: RichTextLabel
+var _text: RichTextLabel
+var _scroll: ScrollContainer
+var _tabs: Array[Button] = []
+## 0 = families, 1 = the chronicle.
+var _tab := 0
 var _timer := 0.0
 
 
@@ -17,41 +22,48 @@ func setup(sim: Simulation) -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	offset_top = 82
-	offset_bottom = -96
-	custom_minimum_size = Vector2(460, 0)
+	offset_left = UiTheme.side_margin(get_viewport())
+	offset_top = TimeBar.HEIGHT + 14
+	offset_bottom = -98
+	add_theme_stylebox_override("panel", UiTheme.parchment(Vector2(20, 18)))
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 6)
-	add_child(UiStyle.margin(stack, 12))
+	add_child(stack)
 	var head := HBoxContainer.new()
 	stack.add_child(head)
-	_title = UiStyle.label("Ludność", 24)
+	_title = UiTheme.title("", 30)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
-	var close := UiStyle.button("✕", Vector2(48, 44), 18)
-	close.pressed.connect(func() -> void: visible = false)
-	head.add_child(close)
-	_summary = UiStyle.label("", 17)
+	head.add_child(UiTheme.seal_close(hide))
+	_summary = UiTheme.lines(WIDTH, 17)
 	stack.add_child(_summary)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_stretch_ratio = 2.0
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	stack.add_child(scroll)
-	_families = VBoxContainer.new()
-	_families.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_families.add_theme_constant_override("separation", 6)
-	scroll.add_child(_families)
-	stack.add_child(UiStyle.label("Kronika", 20))
-	var chronicle_scroll := ScrollContainer.new()
-	chronicle_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	chronicle_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	stack.add_child(chronicle_scroll)
-	_chronicle = UiStyle.label("", 15)
-	_chronicle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_chronicle.custom_minimum_size = Vector2(420, 0)
-	chronicle_scroll.add_child(_chronicle)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	stack.add_child(row)
+	for name_: String in ["Rodziny", "Kronika"]:
+		var i := _tabs.size()
+		var b := UiTheme.badge(UiTheme.TAB, 46, "", name_)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.toggle_mode = true
+		b.button_pressed = i == 0
+		b.pressed.connect(func() -> void: show_tab(i))
+		row.add_child(b)
+		_tabs.append(b)
+	_scroll = UiTheme.list()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.add_child(_scroll)
+	_text = UiTheme.lines(WIDTH, 17)
+	_text.add_theme_constant_override("line_separation", 5)
+	_scroll.add_child(_text)
 	visible = false
+
+
+func show_tab(i: int) -> void:
+	_tab = i
+	for k: int in _tabs.size():
+		_tabs[k].set_pressed_no_signal(k == i)
+	_scroll.scroll_vertical = 0
+	_refresh()
 
 
 func toggle() -> void:
@@ -73,7 +85,7 @@ func _refresh() -> void:
 	var pop := _sim.population
 	var places := pop.places()
 	_title.text = _sim.setup.settlement_name
-	_summary.text = ("Mieszkańcy: %d  (dorośli %d, dzieci %d, starsi %d)\nPracują: %d · wolne ręce: %d · nieobsadzone miejsca pracy: %d\n"
+	var summary := ("Mieszkańcy: %d  (dorośli %d, dzieci %d, starsi %d)\nPracują: %d · wolne ręce: %d · nieobsadzone miejsca pracy: %d\n"
 		+ "Rodziny: %d, w obozie: %d\n"
 		+ "Jedzenie: %s\n"
 		+ "Mieszkania wolne: %d z %d · miejsca zajęte: %d z %d") % [
@@ -81,18 +93,22 @@ func _refresh() -> void:
 		_sim.workforce.hands() - _sim.workforce.unemployed(), _sim.workforce.unemployed(), _sim.workforce.vacancies(),
 		pop.households.size(), pop.homeless().size(), _food_text(), pop.free_dwellings().size(), pop.dwellings.size(),
 		places.x, places.y]
-	for child: Node in _families.get_children():
-		child.queue_free()
-	for id: int in pop.households:
-		var h: Household = pop.households[id]
-		var l := UiStyle.label(family_text(_sim, h), 15)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(420, 0)
-		_families.add_child(l)
+	_write(_summary, summary)
 	var lines: PackedStringArray = []
-	for entry: Dictionary in _sim.chronicle.latest(30):
-		lines.append(ChronicleText.dated(entry, _sim.calendar))
-	_chronicle.text = "\n".join(lines)
+	if _tab == 0:
+		for id: int in pop.households:
+			var h: Household = pop.households[id]
+			lines.append("%s %s" % [UiTheme.inline("symbols/" + ("house" if h.dwelling_id else "moon"), 22), family_text(_sim, h)])
+	else:
+		for entry: Dictionary in _sim.chronicle.latest(40):
+			lines.append("%s %s" % [UiTheme.inline("symbols/" + ChronicleText.symbol(str(entry.get("k", ""))), 22),
+				UiTheme.plain(ChronicleText.dated(entry, _sim.calendar))])
+	_write(_text, "\n".join(lines))
+
+
+static func _write(label: RichTextLabel, text: String) -> void:
+	if label.text != text:
+		label.text = text
 
 
 ## "zjadają 8 dziennie, zapas na 5 dni" and how many families are hungry.

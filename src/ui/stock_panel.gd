@@ -25,10 +25,7 @@ func _ready() -> void:
 	_stack = VBoxContainer.new()
 	_stack.add_theme_constant_override("separation", 4)
 	line.add_child(_stack)
-	var close := UiTheme.badge(UiTheme.ROUND, 48, "", "✕")
-	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	close.pressed.connect(hide)
-	line.add_child(close)
+	line.add_child(UiTheme.seal_close(hide))
 	visible = false
 
 
@@ -73,8 +70,7 @@ func _refresh() -> void:
 		if ids.is_empty() and g != 0:
 			continue
 		ids.sort_custom(func(a: StringName, b: StringName) -> bool: return _goods[a].display_name.naturalnocasecmp_to(_goods[b].display_name) < 0)
-		var title := UiTheme.ink(GROUPS[g], 24)
-		title.add_theme_font_override("font", UiTheme.title_font)
+		var title := UiTheme.title(GROUPS[g], 24)
 		_stack.add_child(title)
 		if g == 0:
 			var days := _sim.food.days_left()

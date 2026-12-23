@@ -799,3 +799,10 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   (pilnuje `test_interface`, razem z obrazkami i tym, że każdy budynek jest w dokładnie jednej grupie).
   **Nowy budynek albo towar potrzebuje obrazka:** `tools/make_icons.gd` robi zdjęcia modeli, a `tools/cut_interface.py` przycina je
   i wycina ramki z konceptów do `assets/ui/`. Czcionki (licencja OFL, obok w `assets/fonts/`): Alegreya Sans i Grenze.
+- **Nowy interfejs, krok 2 (2026-12-23):** panele budynku, ludności i portu, ustawienia, zapisy i „Nowa gra" są na pergaminie albo desce z `UiTheme`
+  (`ribbon`, `seal_close`, `lines`, `board`). Tekst paneli to BBCode z obrazkami (`UiStyle.goods_text`, `UiTheme.inline`); wszystko, co wpisał gracz,
+  idzie przez `UiTheme.plain`. Długi opis się przewija, a panel mieści się między górną belką a brzegiem (`test_interface`).
+  Kronika ma symbol dla każdego rodzaju wieści (`ChronicleText.symbol`).
+- **Menu główne (2026-12-23):** `main_menu.gd` układa wszystko według obrazka `menu_v01` (współrzędne 2576 × 1159 razy wysokość ekranu).
+  Tło `menu_back.jpg` ożywia `menu_picture.gdshader` (fale, błyski, kołysanie brygu, latarnia) według maski `menu_mask.png`, a mewy z modelu z gry
+  rysuje `MenuGulls` z arkusza `gulls.png`. Szyld, przyciski, maskę i arkusz robi `tools/cut_interface.py`. Test wydajności jest teraz w Ustawieniach menu.

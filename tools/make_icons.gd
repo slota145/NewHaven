@@ -4,12 +4,15 @@ extends SceneTree
 ## Then tools/cut_interface.py trims them and puts them into assets/ui/.
 
 const SIZE := 384
+## The gull of the main menu, seen from every side with its wings in every position.
+const GULL_TURNS := 16
+const GULL_FLAPS := 6
 
 var _box := SubViewport.new()
 var _camera := Camera3D.new()
 var _model := MeshInstance3D.new()
-## Where the second part stands.
-var _offset := Vector3.ZERO
+## Where the parts after the first stand (none: at the same place).
+var _offsets: Array[Vector3] = []
 var _material := StandardMaterial3D.new()
 
 
@@ -72,9 +75,20 @@ func _run() -> void:
 		var looks: Array[ArrayMesh] = [BuildingModels.finished(def, b, true)]
 		if def.sails:
 			looks.append(WorkshopModels.sails())
-		_offset = WorkshopModels.sails_place() if def.sails else Vector3.ZERO
+		_offsets = [WorkshopModels.sails_place()]
 		await _take(looks, out.path_join("build_%s.png" % id))
-	_offset = Vector3.ZERO
+	# the brig of the harbour panel
+	var brig: Array[ArrayMesh] = [ShipMesh.hull(), ShipMesh.rigging()]
+	_offsets = [Vector3.ZERO]
+	for sail: Array in ShipMesh.sails():
+		brig.append(sail[0])
+		_offsets.append(sail[1])
+	await _take(brig, out.path_join("build_ship.png"), 118.0, 16.0)
+	_offsets = []
+	for turn: int in GULL_TURNS:
+		for flap: int in GULL_FLAPS:
+			var body: Array[ArrayMesh] = [_gull(flap * 2.0 / (GULL_FLAPS - 1) - 1.0)]
+			await _take(body, out.path_join("gull_%02d_%d.png" % [turn, flap]), turn * 360.0 / GULL_TURNS, 14.0, 1.75)
 	for road: Array in [["dirt", _road(false)], ["planks", _road(true)], ["remove", _road(false)], ["pier_low", _pier(1.0, 0.16)], ["pier_high", _pier(2.2, 0.26)],
 			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
 		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
@@ -82,7 +96,7 @@ func _run() -> void:
 
 
 ## Fits the model into the picture.
-func _take(parts: Array[ArrayMesh], path: String, yaw := 38.0, pitch := 30.0) -> void:
+func _take(parts: Array[ArrayMesh], path: String, yaw := 38.0, pitch := 30.0, size := 0.0) -> void:
 	for old: Node in _model.get_children():
 		old.free()
 	_model.mesh = parts[0]
@@ -90,7 +104,7 @@ func _take(parts: Array[ArrayMesh], path: String, yaw := 38.0, pitch := 30.0) ->
 		var more := MeshInstance3D.new()
 		more.mesh = parts[i]
 		more.material_override = _material
-		more.position = _offset
+		more.position = _offsets[i - 1] if i <= _offsets.size() else Vector3.ZERO
 		_model.add_child(more)
 	_camera.rotation_degrees = Vector3(-pitch, yaw, 0)
 	var turn := _camera.basis.inverse()
@@ -98,16 +112,39 @@ func _take(parts: Array[ArrayMesh], path: String, yaw := 38.0, pitch := 30.0) ->
 	var high := -Vector3.INF
 	for i: int in parts.size():
 		for v: Vector3 in parts[i].get_faces():
-			var at := turn * (v + (_offset if i else Vector3.ZERO))
+			var at := turn * (v + (_offsets[i - 1] if i and i <= _offsets.size() else Vector3.ZERO))
 			low = low.min(at)
 			high = high.max(at)
 	var middle := (low + high) * 0.5
-	_camera.size = maxf(high.x - low.x, high.y - low.y) * 1.06
+	if size > 0.0:  # all pictures of one thing the same size
+		middle = Vector3.ZERO
+	_camera.size = size if size > 0.0 else maxf(high.x - low.x, high.y - low.y) * 1.06
 	_camera.position = _camera.basis * Vector3(middle.x, middle.y, high.z + 5.0)
 	_camera.far = high.z - low.z + 10.0
-	for i: int in 4:
+	for i: int in 2:
 		await process_frame
 	_box.get_texture().get_image().save_png(path)
+
+
+## PortMeshes.gull() without its legs and with the wings raised (up = -1..1).
+static func _gull(up: float) -> ArrayMesh:
+	var arrays := PortMeshes.gull().surface_get_arrays(0)
+	var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i: int in places.size():
+		var v := places[i]
+		var a := colors[i].a
+		if a > 0.2 and a < 0.3:
+			v = Vector3.ZERO
+		elif a > 0.4:
+			var out := absf(v.x) - 0.07
+			var inner := minf(out, 0.31)
+			v.y += inner * (0.22 + 0.62 * up) + (out - inner) * (0.1 + 0.95 * up)
+		places[i] = v
+	arrays[Mesh.ARRAY_VERTEX] = places
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 static func _dice(i: int) -> float:

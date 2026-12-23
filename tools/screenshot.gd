@@ -1,7 +1,7 @@
 extends SceneTree
 ## Screenshots of the menu and the game screen at chosen times (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud) or
-## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, crane, fishers, fields, interface, benchmark]
+## godot --path . --resolution 1280x720 -s res://tools/screenshot.gd -- <output folder> [seed] [part: village, farm, light, saves, carry, roads, sea, harbour, ship, port, boat, houses, workshops, workshops_near, rocks, crane, fishers, fields, interface, panels, menu, benchmark]
 
 ## [file name, day, hour, minute, show debug, camera yaw (degrees), camera distance]
 const SHOTS: Array[Array] = [
@@ -30,6 +30,10 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await _frames(10)
 	_save(out, "menu")
+	if args.size() > 2 and args[2] == "menu":
+		await _menu(out)
+		quit()
+		return
 	var screen: Node = current_scene.open_new_game()
 	screen.set_seed(1234)
 	await _frames(60)
@@ -60,6 +64,10 @@ func _run() -> void:
 		await _workshops(game, out)
 	if part == "sound":
 		await _sound(game, out)
+	if part == "panels":
+		await _panels(game, out)
+		quit()
+		return
 	if part == "interface":
 		await _interface(game, out)
 		quit()
@@ -2149,3 +2157,85 @@ func _interface(game: Node, out: String) -> void:
 	game.build_bar.open(2)
 	await _frames(20)
 	_save(out, "ui_wide")
+
+
+## The main menu on other shapes of the screen and everything that opens from it.
+func _menu(out: String) -> void:
+	var menu: Node = current_scene
+	menu._version.text = "Wersja 0.2.0 (kompilacja 70)"
+	menu._continue.text = "Kontynuuj: Bursztynowo"
+	menu._continue.visible = true
+	menu._load.visible = true
+	menu._update_note.visible = true
+	menu._update_note.text = "Dostępna nowa wersja (kompilacja 71)."
+	menu._update_button.visible = true
+	menu._update_button.text = "Aktualizuj"
+	menu._shine()
+	menu._settle()
+	for wide: int in [1600, 1280]:
+		root.size = Vector2i(wide, 720)
+		menu._gulls._time += 5.0
+		await _frames(25)
+		_save(out, "menu_%d" % wide)
+	menu.open_sound()
+	await _frames(5)
+	_save(out, "menu_settings")
+	menu._close_screen()
+	menu.open_benchmark()
+	await _frames(5)
+	_save(out, "menu_test")
+	menu._close_screen()
+	menu.open_new_game()
+	await _frames(30)
+	_save(out, "menu_new")
+
+
+## The panels in the game: a workshop, a house, the harbour with a ship, people, the chronicle, saves.
+func _panels(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var centre := Vector2i(floori(game.rig.target.x), floori(game.rig.target.z))
+	sim.stockpile.add(&"wood", 160)
+	sim.stockpile.add(&"planks", 90)
+	for id: StringName in [&"sawmill", &"house_small", &"house_medium", &"hunter_lodge"]:
+		_place_near(sim, id, centre)
+	for i: int in 600:
+		sim.step()
+	_hour(sim, 10)
+	for id: int in sim.buildings.buildings:
+		game.build_tool.selected.emit(id)
+		await _frames(6)
+		_save(out, "panel_%s" % sim.buildings.buildings[id].def_id)
+	game.build_tool.selected.emit(0)
+	for i: int in 2:
+		game.population_panel.visible = true
+		game.population_panel.show_tab(i)
+		await _frames(6)
+		_save(out, "panel_people_%d" % i)
+	game.population_panel.hide()
+	game.open_menu()
+	await _frames(4)
+	_save(out, "panel_break")
+	game.open_volumes()
+	await _frames(4)
+	_save(out, "panel_settings")
+	game._close_volumes()
+	game.saver.save("Bursztynowo", "")
+	game.open_saves(true)
+	await _frames(4)
+	_save(out, "panel_saves")
+	game._close_saves()
+	game.close_menu()
+	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	sim.setup.free_building = true
+	sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
+	for i: int in 20000:
+		if sim.harbour.moored():
+			break
+		sim.step()
+	game.port_panel.show()
+	game.show_ship()
+	await _frames(10)
+	_save(out, "panel_port")

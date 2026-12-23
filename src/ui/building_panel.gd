@@ -3,6 +3,7 @@ extends PanelContainer
 ## Info about the chosen building: name, construction progress or production (recipe, state, progress,
 ## workers, goods held), work places and priority, "Wstrzymaj / Wznów" and "Rozbierz".
 
+const WIDTH := 340.0
 const PRIORITIES: Array[String] = ["niskie", "zwykłe", "wysokie"]
 
 ## The panel now shows this building (0 = closed).
@@ -16,8 +17,12 @@ const GAME_NAMES: Array[String] = ["jeleń", "dzik", "zając", "bażant"]
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _id := 0
+## Whose picture is shown.
+var _drawn: StringName = &""
+var _picture: TextureRect
 var _title: Label
-var _state: Label
+var _scroll: ScrollContainer
+var _state: RichTextLabel
 var _bar: ProgressBar
 var _pause: Button
 var _places: Stepper
@@ -40,18 +45,30 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	grow_vertical = Control.GROW_DIRECTION_BOTH
-	custom_minimum_size = Vector2(320, 0)
+	var side := UiTheme.side_margin(get_viewport())
+	offset_left = -side
+	offset_right = -side
+	add_theme_stylebox_override("panel", UiTheme.parchment(Vector2(20, 18)))
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 8)
-	add_child(UiStyle.margin(stack, 12))
-	_title = UiStyle.label("", 22)
-	stack.add_child(_title)
-	_state = UiStyle.label("", 18)
-	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_state.custom_minimum_size = Vector2(296, 0)
-	stack.add_child(_state)
+	stack.add_theme_constant_override("separation", 6)
+	add_child(stack)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	stack.add_child(head)
+	_picture = UiTheme.picture(null, 92)
+	head.add_child(_picture)
+	_title = UiTheme.title("", 27)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.size_flags_vertical = Control.SIZE_FILL
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(_title)
+	head.add_child(UiTheme.seal_close(func() -> void: show_building(0)))
+	_scroll = UiTheme.list()
+	stack.add_child(_scroll)
+	_state = UiTheme.lines(WIDTH)
+	_scroll.add_child(_state)
 	_bar = ProgressBar.new()
-	_bar.custom_minimum_size = Vector2(0, 18)
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
 	stack.add_child(_bar)
@@ -61,6 +78,7 @@ func _ready() -> void:
 		s.set_value_width(76)
 		s.changed.connect(func(_v: int) -> void:
 			_sim.submit(SetWorkersCommand.new(_id, _places.value, _priority.value)))
+		UiTheme.to_ink(s)
 		stack.add_child(s)
 	_order_row = HBoxContainer.new()
 	_order_row.add_theme_constant_override("separation", 8)
@@ -83,20 +101,18 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 8)
 	stack.add_child(row)
 	_pause = UiStyle.button("Wstrzymaj", Vector2(120, 48), 18)
+	_pause.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pause.pressed.connect(func() -> void:
 		var b: Building = _sim.buildings.buildings.get(_id)
 		if b:
 			_sim.submit(SetPausedCommand.new(_id, not b.paused)))
 	row.add_child(_pause)
 	var demolish := UiStyle.button("Rozbierz", Vector2(100, 48), 18)
+	demolish.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	demolish.pressed.connect(func() -> void:
 		_sim.submit(DemolishCommand.new(_id))
 		show_building(0))
 	row.add_child(demolish)
-	var close := UiStyle.button("✕", Vector2(48, 48), 18)
-	close.tooltip_text = "Zamknij"
-	close.pressed.connect(func() -> void: show_building(0))
-	row.add_child(close)
 	visible = false
 
 
@@ -127,7 +143,26 @@ func _process(_delta: float) -> void:
 	var screen := float(maxi(DisplayServer.window_get_size().y, 1))
 	var tall := get_viewport_rect().size.y
 	var free := tall * (1.0 - keys / screen)
-	position.y = (tall - size.y) * 0.5 if keys <= 0 else maxf(minf((tall - size.y) * 0.5, free - size.y - 8.0), minf(free - size.y - 8.0, 0.0))
+	# between the top row and the edge of the screen; what does not fit scrolls
+	var top := TimeBar.HEIGHT + 14.0
+	UiTheme.fit(_scroll, tall - top - 8.0 - (get_combined_minimum_size().y - _scroll.custom_minimum_size.y))
+	size = get_combined_minimum_size()
+	position.x = get_viewport_rect().size.x - size.x - UiTheme.side_margin(get_viewport())
+	var middle := maxf((tall - size.y) * 0.5, top)
+	position.y = middle if keys <= 0 else minf(middle, free - size.y - 8.0)
+
+
+## Writes only what has changed: the text is asked for in every frame.
+func _write(lines: PackedStringArray) -> void:
+	var text := "\n".join(lines)
+	if text != _state.text:
+		_state.text = text
+
+
+## "Stan: …", red when something is wrong.
+static func _status_line(status: ProductionSystem.Status) -> String:
+	var text: String = ProductionSystem.STATUS_TEXT.get(status, "")
+	return "Stan: " + (UiTheme.colored(text, UiTheme.RED) if status in ProductionSystem.PROBLEMS else text)
 
 
 func _refresh() -> void:
@@ -137,6 +172,9 @@ func _refresh() -> void:
 		return
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	_title.text = def.display_name if def else String(b.def_id)
+	if b.def_id != _drawn:
+		_drawn = b.def_id
+		_picture.texture = UiTheme.icon("build_" + b.def_id)
 	var producer := def != null and def.works()
 	_order_row.visible = b.done and def != null and def.slip and b.order == null
 	_cancel_ship.visible = b.done and b.order != null and b.order.launch_tick < 0
@@ -149,8 +187,8 @@ func _refresh() -> void:
 	if not b.done:
 		var left := b.finish_tick - _sim.tick
 		@warning_ignore("integer_division")
-		_state.text = "Budowa: %d%%\nZostało ok. %d h %02d min gry.\nRozbiórka teraz zwróci cały koszt." % [
-			roundi(b.progress(_sim.tick) * 100.0), left / 60, left % 60]
+		_write(["Budowa: %d%%\nZostało ok. %d h %02d min gry.\nRozbiórka teraz zwróci cały koszt." % [
+			roundi(b.progress(_sim.tick) * 100.0), left / 60, left % 60]])
 		_bar.value = b.progress(_sim.tick)
 		_bar.visible = true
 		return
@@ -160,20 +198,19 @@ func _refresh() -> void:
 			_add_porters(lines, b, def)
 		for w: Dwelling in _sim.population.dwellings_of(b.id):
 			if w.household_id:
-				lines.append(PopulationPanel.family_text(_sim, _sim.population.households[w.household_id]))
+				lines.append(UiTheme.inline("symbols/people") + " " + PopulationPanel.family_text(_sim, _sim.population.households[w.household_id]))
 			else:
-				lines.append("Wolne mieszkanie (%d miejsc) — zamieszka tu nowa para albo rodzina z obozu." % w.capacity)
-		_state.text = "\n".join(lines)
-		_state.remove_theme_color_override("font_color")
+				lines.append(UiTheme.inline("symbols/house") + " Wolne mieszkanie (%d miejsc) — zamieszka tu nowa para albo rodzina z obozu." % w.capacity)
+		_write(lines)
 		_bar.visible = false
 		return
 	var lines: PackedStringArray = []
 	if def.slip:
 		_show_yard(lines, b, def)
 		return
-	var recipe := UiStyle.cost_text(ProductionSystem.outputs(b, def), _goods)
+	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods)
 	if not def.recipe_inputs.is_empty():
-		recipe = UiStyle.cost_text(def.recipe_inputs, _goods) + "  →  " + recipe
+		recipe = UiStyle.goods_text(def.recipe_inputs, _goods) + "  →  " + recipe
 	elif def.harvest == &"tree":
 		recipe = "1 drzewo  →  " + recipe
 	elif def.harvest == &"fish":
@@ -193,12 +230,12 @@ func _refresh() -> void:
 	if not b.cells.is_empty():
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
-	lines.append("Stan: %s" % ProductionSystem.STATUS_TEXT.get(status, ""))
+	lines.append(_status_line(status))
 	var team: PackedStringArray = []
 	for c: Citizen in _sim.workforce.workers_of(b.id):
 		team.append(c.given_name)
 	if not team.is_empty() or not def.field or _sim.farming.busy(b, def):
-		lines.append("Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
+		lines.append(UiTheme.inline("symbols/people") + " Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
 	var away := _sim.logistics.away_from(b.id)
 	if away:
 		lines.append("Noszą towary: %d" % away)
@@ -221,18 +258,15 @@ func _refresh() -> void:
 	elif Hunting.hunts_here(def):
 		_add_hunt(lines, b, def)
 	if not def.recipe_inputs.is_empty():
-		lines.append("W budynku: %s" % (UiStyle.cost_text(b.input, _goods) if _any(b.input) else "nic"))
+		lines.append("W budynku: %s" % (UiStyle.goods_text(b.input, _goods) if _any(b.input) else "nic"))
 	if _any(b.output):
-		lines.append("Czeka na odbiór: %s" % UiStyle.cost_text(b.output, _goods))
+		lines.append("Czeka na odbiór: %s" % UiStyle.goods_text(b.output, _goods))
 	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b))
 	if way >= 0.0:
 		lines.append("Do najbliższego składu: %d m" % roundi(way))
 	if not _sim.logistics.sheds().is_empty():
 		lines.append("Dojazd wozem: %s" % ("jest" if _sim.logistics.on_cart_road(b) else "brak — doprowadź drogę do drzwi i do magazynu"))
-	_state.text = "\n".join(lines)
-	_state.remove_theme_color_override("font_color")
-	if status in ProductionSystem.PROBLEMS:
-		_state.add_theme_color_override("font_color", UiStyle.GOLD)
+	_write(lines)
 	_bar.value = ProductionSystem.progress(b, def)
 	_bar.visible = def.harvest not in OWN_PACE
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
@@ -245,7 +279,7 @@ static func _days(n: int) -> String:
 
 ## The year of a field: what it gives and what comes next.
 func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
-	lines.append("Zbiór raz w roku: %s" % UiStyle.cost_text(ProductionSystem.outputs(b, def), _goods))
+	lines.append("Zbiór raz w roku: %s" % UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods))
 	match _sim.farming.stage(b, def):
 		Farming.Stage.FALLOW:
 			lines.append("Siew zacznie się latem (za %s), a żniwa będą w następne lato" % _days(_sim.farming.days_to_sowing()))
@@ -288,33 +322,30 @@ func _show_yard(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 	var status := b.status as ProductionSystem.Status
 	var built := ShipOrder.built(b, def)
 	if b.order == null:
-		lines.append("Kuter rybacki: %d etapów, na każdy %s." % [ShipOrder.STAGES, UiStyle.cost_text(def.recipe_inputs, _goods)])
+		lines.append("Kuter rybacki: %d etapów, na każdy %s." % [ShipOrder.STAGES, UiStyle.goods_text(def.recipe_inputs, _goods)])
 		lines.append("Nadaj mu imię i zamów — szkutnicy zbudują go na pochylni.")
 	else:
-		lines.append("Kuter „%s”" % b.order.name)
+		lines.append("Kuter „%s”" % UiTheme.plain(b.order.name))
 		if b.order.ready():
 			var left := maxi(b.order.launch_tick - _sim.tick, 0) if b.order.launch_tick >= 0 else 0
 			@warning_ignore("integer_division")
 			lines.append("Wodowanie za %d h %02d min!" % [left / 60, left % 60])
 		else:
 			lines.append("Etap %d z %d: %s" % [b.order.stage + 1, ShipOrder.STAGES, ShipOrder.STAGE_TEXT[b.order.stage]])
-			lines.append("Stan: %s" % ProductionSystem.STATUS_TEXT.get(status, ""))
-			lines.append("Na miejscu: %s" % (UiStyle.cost_text(b.input, _goods) if _any(b.input) else "nic"))
+			lines.append(_status_line(status))
+			lines.append("Na miejscu: %s" % (UiStyle.goods_text(b.input, _goods) if _any(b.input) else "nic"))
 	var team: PackedStringArray = []
 	for c: Citizen in _sim.workforce.workers_of(b.id):
 		team.append(c.given_name)
-	lines.append("Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
+	lines.append(UiTheme.inline("symbols/people") + " Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
 	var names: PackedStringArray = []
 	for boat: Boat in _sim.fleet.boats.values():
 		if boat.yard == b.id:
-			names.append("„%s”" % boat.name)
+			names.append("„%s”" % UiTheme.plain(boat.name))
 	if not names.is_empty():
 		lines.append("Zbudowane tutaj: %s" % ", ".join(names))
 	_set_places(b, def)
-	_state.text = "\n".join(lines)
-	_state.remove_theme_color_override("font_color")
-	if status in ProductionSystem.PROBLEMS:
-		_state.add_theme_color_override("font_color", UiStyle.GOLD)
+	_write(lines)
 	_bar.value = built / ShipOrder.STAGES
 	_bar.visible = b.order != null
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
@@ -339,7 +370,7 @@ func _add_cutter(lines: PackedStringArray, b: Building) -> void:
 		doing = "załoga wchodzi na pokład (%d)" % boat.crew.size()
 	elif boat.hold or _sim.workforce.workers_of(b.id).any(func(c: Citizen) -> bool: return c.fish > 0):
 		doing = "rozładunek"
-	lines.append("Kuter „%s”: %s" % [boat.name, doing])
+	lines.append("Kuter „%s”: %s" % [UiTheme.plain(boat.name), doing])
 	if boat.hold:
 		lines.append("Ryby w ładowni: %d" % boat.hold)
 

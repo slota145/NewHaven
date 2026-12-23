@@ -67,3 +67,23 @@ static func line(entry: Dictionary) -> String:
 static func dated(entry: Dictionary, calendar: GameCalendar) -> String:
 	var t := int(entry.get("t", 0))
 	return "%s, dz. %d — %s" % [GameCalendar.SEASON_NAMES[calendar.season(t)], calendar.day_of_season(t) + 1, line(entry)]
+
+
+## The symbol before a line.
+static func symbol(kind: String) -> String:
+	match kind:
+		"born_girl", "born_boy":
+			return "cradle"
+		"couple":
+			return "rings"
+		"moved_in", "to_camp", "founded":
+			return "house"
+		"grew_up_f", "grew_up_m":
+			return "people"
+		"hunger", "fed", "first_harvest", "grain_reserve", "first_forage", "first_game":
+			return "bread"
+		"feast_today", "feast":
+			return "bell"
+		"built":
+			return "hammer"
+	return "anchor" if kind.begins_with("ship") or kind in ["port_ready", "settlers_landed", "first_net"] else "book"

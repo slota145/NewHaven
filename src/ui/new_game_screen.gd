@@ -32,12 +32,9 @@ var _list: VBoxContainer
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 24)
-	var margin := UiStyle.margin(columns, 20)
-	add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UiTheme.board(self, columns)
 	_build_settings(columns)
 	_build_side(columns)
 	setup = DefDatabase.setup(&"normal")
@@ -98,7 +95,7 @@ func _build_settings(parent: Control) -> void:
 	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation", 10)
 	parent.add_child(stack)
-	stack.add_child(UiStyle.label("Nowa gra", 32))
+	stack.add_child(UiTheme.ribbon("Nowa gra"))
 	var presets := HBoxContainer.new()
 	presets.add_theme_constant_override("separation", 8)
 	stack.add_child(presets)
@@ -136,6 +133,7 @@ func _build_settings(parent: Control) -> void:
 	for good: StringName in _starting_goods():
 		_goods[good] = _stepper(DefDatabase.good(good).display_name, 0, GameSetup.MAX_GOODS, 10, Callable(),
 			func(v: int) -> void: setup.starting_goods[good] = v)
+		_goods[good].set_picture(UiTheme.icon("good_" + good))
 	_section("Świat i tempo")
 	_size = _stepper("Region", 0, GameSetup.REGION_SIZES.size() - 1, 1,
 		func(v: int) -> String: return "%s (%d m)" % [SIZE_NAMES[v], GameSetup.REGION_SIZES[v]],
@@ -182,7 +180,8 @@ func _build_side(parent: Control) -> void:
 	row.add_child(back)
 	_start = UiStyle.button("Rozpocznij", Vector2(0, 60), 24)
 	_start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_start.add_theme_color_override("font_color", UiStyle.GOLD)
+	for state: String in ["normal", "hover"]:
+		_start.add_theme_stylebox_override(state, UiTheme.box("button_gold", 14, Vector2(14, 6)))
 	_start.pressed.connect(start)
 	row.add_child(_start)
 
@@ -204,7 +203,8 @@ func _edit_row(parent: Control, max_length: int, on_random: Callable) -> LineEdi
 
 
 func _section(title: String) -> void:
-	var l := UiStyle.label(title, 20)
+	var l := UiStyle.label(title, 24)
+	l.add_theme_font_override("font", UiTheme.title_font)
 	l.add_theme_color_override("font_color", UiStyle.GOLD)
 	_list.add_child(l)
 

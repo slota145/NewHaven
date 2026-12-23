@@ -11,13 +11,10 @@ var report := ""
 
 
 func _ready() -> void:
-	color = Color(0.1, 0.17, 0.22, 1.0)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	color = Color(0.05, 0.09, 0.12, 0.6)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
-	var margin := UiStyle.margin(column, 20)
-	add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UiTheme.board(self, column)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	column.add_child(top)

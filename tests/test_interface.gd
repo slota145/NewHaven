@@ -6,6 +6,8 @@ func run() -> void:
 	_groups()
 	_pictures()
 	_letters()
+	_symbols()
+	await _menu()
 	await _on_screen()
 
 
@@ -37,6 +39,64 @@ func _pictures() -> void:
 		check(UiTheme.icon("build_" + id) != null, "%s has a picture" % id)
 	for road: Array in BuildBar.ROADS:
 		check(UiTheme.icon(road[2]) != null, "%s has a picture" % road[1])
+
+
+## Every kind of news has a symbol that exists; what a player wrote stays plain text.
+func _symbols() -> void:
+	var text := FileAccess.get_file_as_string("res://src/ui/chronicle_text.gd")
+	var kinds := RegEx.create_from_string("\\t\\t\"([a-z_]+)\"").search_all(text)
+	check(kinds.size() > 20, "kinds of news: %d" % kinds.size())
+	for k: RegExMatch in kinds:
+		var symbol := ChronicleText.symbol(k.get_string(1))
+		check(ResourceLoader.exists(UiTheme.PATH + "symbols/" + symbol + ".png"), "%s: %s" % [k.get_string(1), symbol])
+	var r := UiTheme.lines(300)
+	r.text = UiTheme.plain("Kuter [b]Foka[/b]")
+	check(r.get_parsed_text() == "Kuter [b]Foka[/b]", "a name with brackets is shown as written")
+	r.free()
+
+
+func _menu() -> void:
+	SoundSettings.file = "user://test_interface.cfg"
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	var menu: Node = (load("res://scenes/main_menu.tscn") as PackedScene).instantiate()
+	root.add_child(menu)
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		menu._continue.visible = true
+		menu._load.visible = true
+		await _frames(3)
+		var screen := root.get_visible_rect()
+		_inside(menu, screen, "menu %d" % wide)
+		check((menu._picture as Control).get_global_rect().grow(1.0).encloses(screen), "the picture fills the screen (%d)" % wide)
+		check(screen.encloses(menu._paper.get_global_rect()) and not menu._paper.get_global_rect().intersects(menu._column.get_global_rect()), "the version is in its corner")
+		check(menu._rounds.get_global_rect().position.y >= menu._column.get_global_rect().end.y, "round buttons below the planks")
+	# music off and on again
+	SoundSettings.set_volume(SoundSettings.MUSIC, 55)
+	var music := menu._rounds.get_child(0) as Button
+	music.pressed.emit()
+	check(SoundSettings.volume(SoundSettings.MUSIC) == 0, "music off")
+	music.pressed.emit()
+	check(SoundSettings.volume(SoundSettings.MUSIC) == 55, "music as loud as before")
+	menu.open_sound()
+	await _frames(2)
+	_inside(menu._screen, root.get_visible_rect(), "settings")
+	menu._screen.test_pressed.emit()
+	check(menu._screen is BenchmarkScreen, "the test is in the settings")
+	menu._close_screen()
+	menu.open_new_game()
+	await _frames(3)
+	check(root.get_visible_rect().encloses(menu._screen._start.get_global_rect()), "the start button is on the screen")
+	menu.free()
+	DirAccess.remove_absolute(SoundSettings.file)
+	SoundSettings.file = "user://settings.cfg"
+	# gulls: towards us, to the left, away, to the right; never on the sails
+	check(MenuGulls.heading_of(Vector2(0, 1)) == 0 and MenuGulls.heading_of(Vector2(-1, 0)) == 4
+		and MenuGulls.heading_of(Vector2(0, -1)) == 8 and MenuGulls.heading_of(Vector2(1, 0)) == 12, "gulls look where they fly")
+	var hits := 0
+	for i: int in MenuGulls.FLOCK.size():
+		for t: int in 600:
+			hits += 1 if MenuGulls.MAST.has_point(MenuGulls.place(i, t * 0.5)) else 0
+	check(hits == 0, "no gull flies through the ship (%d)" % hits)
 
 
 func _letters() -> void:
@@ -85,6 +145,29 @@ func _on_screen() -> void:
 	game.population_panel.toggle()
 	check(not bar.is_open(), "a panel closes the chest")
 	game.population_panel.toggle()
+
+	# the panels of all buildings stay between the top row and the edge, whatever they have to say
+	var spot := 0
+	for id: StringName in _defs().buildings:
+		var def: BuildingDef = _defs().buildings[id]
+		if def.field or def.slip or def.pit:
+			continue
+		spot = 0
+		while spot < 128 * 128 and sim.buildings.check(id, Vector2i(spot % 128, floori(spot / 128.0)), 0) != BuildingSystem.Problem.NONE:
+			spot += 3
+		if spot >= 128 * 128:
+			continue
+		var made := sim.buildings.place(id, Vector2i(spot % 128, floori(spot / 128.0)), 0)
+		for done: bool in [false, true]:
+			if done:
+				var b: Building = sim.buildings.buildings[made]
+				sim.scheduler.cancel(b.finish_event)
+				sim.buildings._on_finished({"data": {"id": made}})
+			game.build_tool.selected.emit(made)
+			await _frames(4)
+			var panel: Control = game.find_children("*", "BuildingPanel", true, false)[0]
+			check(root.get_visible_rect().encloses(panel.get_global_rect()) and panel.position.y >= TimeBar.HEIGHT, "panel of %s fits %s" % [id, panel.get_global_rect()])
+	game.build_tool.selected.emit(0)
 
 	# a card starts placing, cancelling brings the chest back as it was
 	bar.open(1)

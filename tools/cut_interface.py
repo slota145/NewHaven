@@ -1,13 +1,14 @@
 """Cuts the parts of the interface out of the concept pictures (assets/concepts/ui) and prepares the pictures made by
-tools/make_icons.gd. Usage: python3 tools/cut_interface.py <folder with the pictures of make_icons.gd>   (Pillow, NumPy)
+tools/make_icons.gd. Usage: python3 tools/cut_interface.py <folder with the pictures of make_icons.gd>   (Pillow, NumPy, SciPy)
 Everything goes to assets/ui/: frames as big as on a 1280 x 720 screen, symbols and pictures twice as big."""
 import glob, os, sys
 import numpy as np
+from scipy import ndimage
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 C, D = os.path.join(ROOT, 'assets/concepts/ui/'), os.path.join(ROOT, 'assets/ui/')
-PARTS, SYMBOLS, SCREEN = (Image.open(C + n + '_v01.jpg').convert('RGB') for n in ('parts', 'symbols', 'screen'))
+PARTS, SYMBOLS, SCREEN, MENU, BACK = (Image.open(C + n + '_v01.jpg').convert('RGB') for n in ('parts', 'symbols', 'screen', 'menu', 'menu_back'))
 
 
 def cut(img, box):
@@ -88,6 +89,106 @@ def shapes():
     chest.resize((chest.width // 2, chest.height // 2), Image.BOX).save(D + 'chest.png')
 
 
+def controls():
+    """Ribbon, seal, tabs, bars, sliders and check boxes."""
+    scaled(trim(thinner(cut(PARTS, (1660, 1120, 2315, 1280)))), .5).save(D + 'ribbon.png')
+    scaled(trim(thinner(cut(PARTS, (2345, 1105, 2540, 1295)))), .5).save(D + 'seal.png')
+    scaled(trim(thinner(cut(PARTS, (1690, 966, 2095, 1056)))), .5).save(D + 'tab.png')
+    scaled(trim(thinner(cut(PARTS, (2098, 954, 2508, 1056)), 15)), .5).save(D + 'tab_gold.png')
+    scaled(trim(thinner(cut(PARTS, (964, 1316, 1519, 1412)))), .36).save(D + 'bar.png')
+    # what fills the bar: gold with a clear edge as wide as the frame
+    gold = PARTS.crop((1650, 1345, 1690, 1383)).resize((40, 13), Image.BOX).convert('RGBA')
+    fill = Image.new('RGBA', (56, 27))
+    fill.paste(gold, (8, 7))
+    fill.save(D + 'bar_fill.png')
+    knob = PARTS.crop((737, 1329, 805, 1403)).convert('RGBA')
+    mask = Image.new('L', (68 * 4, 74 * 4), 0)
+    w, h, c = 68 * 4 - 5, 74 * 4 - 5, 76
+    ImageDraw.Draw(mask).polygon([(c, 4), (w - c, 4), (w, c), (w, h - c), (w - c, h), (c, h), (4, h - c), (4, c)], fill=255)
+    knob.putalpha(mask.resize(knob.size, Image.LANCZOS))
+    knob.resize((41, 44), Image.LANCZOS).save(D + 'knob.png')
+    for n, x in (('check_off', 2148), ('check_on', 2279)):
+        scaled(thinner(cut(PARTS, (x, 1312, x + 102, 1412)), 3), .42).save(D + n + '.png')
+
+
+def menu():
+    """The hanging sign (beam and board apart), the buttons and the living picture behind them."""
+    a, b = (np.asarray(i).astype(float) for i in (MENU, BACK))
+    box = (0, 48, 700, 462)
+    part = a[box[1]:box[3], box[0]:box[2]]
+    r, g, bl = part[..., 0], part[..., 1], part[..., 2]
+    differs = np.abs(part - b[box[1]:box[3], box[0]:box[2]]).max(2)
+    wood = (differs > 26) & (r > bl * 1.12) & (r > g * 1.05)
+    wood = ndimage.binary_closing(wood, iterations=4)
+    wood = ndimage.binary_opening(ndimage.binary_fill_holes(wood), iterations=3)
+    lab, n = ndimage.label(wood)
+    sizes = ndimage.sum(wood, lab, range(1, n + 1))
+    wood = np.isin(lab, [i + 1 for i in range(n) if sizes[i] > 3000])
+    # the board is a plain shape: no holes, no loose edges
+    al = ndimage.gaussian_filter(wood.astype(float), 1.1)
+    al = ((al - .45) / .5).clip(0, 1)
+    out = Image.fromarray(np.dstack([part, al * 255]).round().astype('uint8'))
+    # the forest between the ropes is not wood; the ropes hang from the beam at 90
+    line = 90
+    beam, board = np.asarray(out).copy(), np.asarray(out).copy()
+    rope = np.abs(xs := np.arange(part.shape[1]) - 220) < 24, np.abs(xs - 361) < 24
+    beam[81:, 160:][:, ~(rope[0] | rope[1])[160:]] = 0
+    beam[line:, 160:] = 0
+    beam[125:, 105:] = 0
+    board[:line] = 0
+    thin = np.abs(xs - 1) < 17, np.abs(xs - 358) < 17
+    board[:139][:, ~(thin[0] | thin[1])] = 0
+    green = (g > r * .92) | (r + g + bl < 90)
+    board[:139][green[:139]] = 0
+    board[:, :112] = 0
+    Image.fromarray(beam).save(D + 'menu_beam.png')
+    Image.fromarray(board).save(D + 'menu_sign.png')
+    w, h, c = 437, 80, 15
+    mask = Image.new('L', (w * 4, h * 4), 0)
+    ImageDraw.Draw(mask).polygon([(x * 4, y * 4) for x, y in ((c, 1), (w - c, 1), (w - 2, c), (w - 2, h - c), (w - c, h - 2), (c, h - 2), (1, h - c), (1, c))], fill=255)
+    for name, place in (('menu_button', (180, 592, 617, 672)), ('menu_button_gold', (179, 491, 619, 577))):
+        s = MENU.crop(place).resize((w, h), Image.LANCZOS).convert('RGBA')
+        s.putalpha(mask.resize((w, h), Image.LANCZOS))
+        s.resize((270, 50), Image.LANCZOS).save(D + name + '.png')
+    # painted gulls out of the sky: real ones fly there
+    k = 2576 / 2000
+    back = b.copy()
+    for x, y, rx, ry in ((1362, 112, 24, 16), (1558, 160, 28, 18), (1487, 201, 36, 26), (1874, 181, 42, 24), (1508, 310, 28, 15)):
+        x0, x1, y0, y1 = int((x - rx) * k), int((x + rx) * k), int((y - ry) * k), int((y + ry) * k)
+        t = np.linspace(0, 1, x1 - x0)[None, :, None]
+        left, right = back[y0:y1, x0 - 6:x0].mean(1, keepdims=True), back[y0:y1, x1:x1 + 6].mean(1, keepdims=True)
+        soft = ndimage.gaussian_filter1d(left * (1 - t) + right * t, 3, axis=0)
+        back[y0:y1, x0:x1] = soft + np.random.default_rng(1).normal(0, 1.2, soft.shape)
+    H = 1152
+    Image.fromarray(back[:H].clip(0, 255).astype('uint8')).save(D + 'menu_back.jpg', quality=93)
+    # what moves: red = water, green = the brig
+    f = back[:H]
+    r, g, bl = f[..., 0], f[..., 1], f[..., 2]
+    yy, xx = np.mgrid[0:H, 0:2576] / k
+    water = (bl > r + 12) & (yy > 268) & (xx > 820)
+    water = ndimage.binary_opening(water, iterations=2)
+    water = ndimage.gaussian_filter(ndimage.binary_erosion(ndimage.binary_closing(water, iterations=3), iterations=5).astype(float), 5)
+    def spot(cx, cy, rx, ry, soft):
+        d = np.maximum(np.abs(xx - cx) / rx, np.abs(yy - cy) / ry)
+        return (1 - (d - 1) / soft).clip(0, 1) ** 1.0
+    ship = spot(1672, 440, 236, 300, .22)
+    water *= 1 - ship * (yy < 690)
+    m = np.dstack([water, ship, water * 0]).clip(0, 1) * 255
+    Image.fromarray(m.astype('uint8')).resize((644, 288), Image.BOX).save(D + 'menu_mask.png')
+
+
+def gulls(folder):
+    """All the pictures of the gull on one sheet: a row for every position of the wings."""
+    fs = sorted(glob.glob(folder + '/gull_*.png'))
+    if fs:
+        turns, flaps = 16, len(fs) // 16
+        sheet = Image.new('RGBA', (turns * 80, flaps * 80))
+        for i, f in enumerate(fs):
+            im = ImageEnhance.Brightness(Image.open(f).convert('RGBA')).enhance(1.3).resize((80, 80), Image.LANCZOS)
+            sheet.paste(im, (i // flaps * 80, i % flaps * 80))
+        sheet.save(D + 'gulls.png')
+
+
 def symbols():
     names = 'road house bread hammer anchor flowers spring summer autumn winter moon bell people heart cradle rings book letter pause play fast gear speaker note'.split()
     for i, n in enumerate(names):
@@ -104,6 +205,8 @@ def symbols():
 def pictures(folder):
     for f in sorted(glob.glob(folder + '/*.png')):
         n = os.path.basename(f)
+        if n.startswith('gull_'):
+            continue
         good = n.startswith('good_')
         size, line = (80, 3) if good else (208, 0)
         im = Image.open(f).convert('RGBA')
@@ -131,6 +234,9 @@ def pictures(folder):
 for sub in ('symbols', 'icons'):
     os.makedirs(D + sub, exist_ok=True)
 shapes()
+controls()
+menu()
 symbols()
 if len(sys.argv) > 1:
     pictures(sys.argv[1])
+    gulls(sys.argv[1])

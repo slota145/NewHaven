@@ -42,3 +42,15 @@ static func cost_text(cost: Dictionary[StringName, int], goods: Dictionary[Strin
 		var def: GoodDef = goods.get(good)
 		parts.append("%s %d" % [def.display_name if def else String(good), cost[good]])
 	return " · ".join(parts)
+
+
+## The same with pictures, for UiTheme.lines.
+static func goods_text(cost: Dictionary[StringName, int], goods: Dictionary[StringName, GoodDef], names := false) -> String:
+	var parts: PackedStringArray = []
+	for good: StringName in cost:
+		if cost[good] == 0:
+			continue
+		var def: GoodDef = goods.get(good)
+		var name_ := (def.display_name if def else String(good)) + " " if names else ""
+		parts.append("%s %s%d" % [UiTheme.inline("icons/good_" + good, 26), name_, cost[good]])
+	return "  ".join(parts)

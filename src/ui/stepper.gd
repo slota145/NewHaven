@@ -52,6 +52,13 @@ func set_value(v: int) -> void:
 	_show()
 
 
+## A picture before the name.
+func set_picture(texture: Texture2D) -> void:
+	var r := UiTheme.picture(texture, 36)
+	add_child(r)
+	move_child(r, 0)
+
+
 func set_max(v: int) -> void:
 	max_value = v
 	set_value(value)

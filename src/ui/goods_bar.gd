@@ -12,7 +12,7 @@ signal stock_pressed
 const ALWAYS: Array[StringName] = [&"wood", &"planks", &"stone"]
 ## Warn when the food lasts for fewer days.
 const LOW_FOOD_DAYS := 3.0
-const RED := Color("#b3261a")
+const RED := UiTheme.RED
 
 var alerts := VBoxContainer.new()
 var _sim: Simulation
