@@ -454,7 +454,10 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Kamieniołom: `StoneWork` (kilof, łomy, sygnał dla dźwigu, dłuto przy stole) w rytmie `QuarryCrane`; tylko wygląd, symulacja bez zmian.
     Wrony siadają na zasianym i skoszonym polu, omijają stracha (`SCARECROW`) i uciekają przed ludźmi; nic nie zjadają.
     Zrzuty: `harvest`, `masons`.
-  - Następne: stocznia (najpierw kuter), potem rybacy morscy z sieciami. Do piekarza kiedyś: chleb zanoszony na stragan.
+  - Następne: **stocznia** (najpierw kuter; prompty: `assets/concepts/ships/shipyard.md`): statek rośnie na oczach gracza (stępka, wręgi,
+    poszycie, pokład, maszt), na koniec wodowanie z pluskiem i mewami. Wodowanie ogląda **tylko część osady, z limitem osób**
+    (decyzja autora 2026-12-23: gospodarka nie może stanąć, a w dużym mieście nie schodzi się całe miasto). Propozycja: najwyżej
+    ok. 15 osób, najpierw dzieci, starsi i ci, którzy mają wolne; nikt nie jest odrywany od pracy. Potem rybacy morscy z sieciami. Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę
