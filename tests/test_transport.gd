@@ -186,19 +186,24 @@ func _save_load() -> void:
 ## Everything together, as a player would build it: the food chain must feed everyone.
 func _whole_settlement() -> void:
 	var sim := _sim(9)
-	sim.stockpile.amounts[&"bread"] = 120
+	sim.stockpile.amounts[&"bread"] = 160
 	for want: Array in [[&"storehouse", 10.0], [&"field", 22.0], [&"mill", 20.0], [&"bakery", 16.0], [&"woodcutter", 25.0], [&"sawmill", 24.0]]:
 		_build(sim, want[0], want[1])
+	# ripe on the first day of summer
+	for b: Building in sim.farming.fields():
+		Farming.put(b, sim.building_defs[b.def_id], Farming.SOWN, sim.tick)
 	_steps(sim, 6 * DAY)
 	var t := Time.get_ticks_usec()
 	_steps(sim, 6 * DAY)
 	print("%.3f ms per tick" % ((Time.get_ticks_usec() - t) / 1000.0 / (6 * DAY)))
 	print("stock after 12 days: ", sim.stockpile.amounts)
-	check(sim.food.hungry_families() == 0 and sim.stockpile.amount(&"bread") > 120, "18 people live on one field (%d loaves)" % sim.stockpile.amount(&"bread"))
+	var food := sim.stockpile.amount(&"bread") + sim.food.grain_reserve()
+	check(sim.food.hungry_families() == 0 and sim.stockpile.amount(&"bread") > 60 and food > sim.food.daily_need() * 18,
+		"18 people live on one field until the next harvest (%d loaves, %d with the grain)" % [sim.stockpile.amount(&"bread"), food])
 	check(sim.stockpile.amount(&"planks") > 100, "and have planks to build with (%d)" % sim.stockpile.amount(&"planks"))
 
 
-## One mill and one bakery are enough for six fields.
+## One mill and one bakery are enough for the harvest of six fields.
 func _one_mill() -> void:
 	var sim := _sim(16)  # 32 grown-ups
 	sim.stockpile.amounts.clear()
@@ -207,6 +212,7 @@ func _one_mill() -> void:
 	_build(sim, &"bakery", 16.0)
 	for i: int in 6:
 		_build(sim, &"field", 24.0)
+	sim.stockpile.add(&"grain", 576 * 6)
 	_steps(sim, 3 * DAY)
 	var bread := sim.stockpile.amount(&"bread")
 	_steps(sim, 3 * DAY)

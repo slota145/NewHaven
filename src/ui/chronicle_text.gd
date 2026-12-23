@@ -45,6 +45,14 @@ static func line(entry: Dictionary) -> String:
 			return "Kuter „%s” jest gotowy! Zaraz będzie wodowanie." % a
 		"ship_launched":
 			return "Kuter „%s” zjechał na wodę!" % a
+		"first_harvest":
+			return "Pierwsze żniwa za nami! Tego zboża nikt nam nie przywiózł, sami je wyhodowaliśmy."
+		"grain_reserve":
+			return "Od teraz żniwa są raz w roku. Do najbliższych mamy w składzie zapas zboża: %s." % a
+		"feast_today":
+			return "Całe zboże zebrane! Dziś wieczorem święto plonów."
+		"feast":
+			return "Święto plonów trwa! Grają, tańczą i nikt nie myśli o spaniu."
 		"first_forage":
 			return "Zbieracze przynieśli pierwszy kosz z lasu. Pachnie cała chata!"
 		"first_game":

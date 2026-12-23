@@ -77,16 +77,20 @@ func _chain() -> void:
 	for id: StringName in [&"field", &"mill", &"bakery"]:
 		var b := _build(sim, id)
 		check(b != null, "%s can be built" % id)
+		if id == &"field":
+			# sown last year: ripe on the first day of summer
+			Farming.put(b, sim.building_defs[id], Farming.SOWN, sim.tick)
+	sim.stockpile.add(&"bread", 100)
 	var made: Dictionary[StringName, bool] = {}
-	for i: int in 12 * DAY:
+	for i: int in 24 * DAY:
 		sim.step()
 		for good: StringName in [&"grain", &"flour"]:
 			if sim.stockpile.amount(good) + sim.logistics.carried().get(good, 0) > 0:
 				made[good] = true
 	check(made.has(&"grain"), "the field gives grain")
-	var ate := roundi(sim.food.daily_need()) * 12
-	check(sim.stockpile.amount(&"bread") > 60 and sim.food.hungry_families() == 0,
-		"one field, mill and bakery feed 16 people with some to spare (%d loaves, %d eaten)" % [sim.stockpile.amount(&"bread"), ate])
+	var stock := sim.stockpile.amount(&"bread") + roundi(sim.food.grain_reserve())
+	check(stock > sim.food.daily_need() * 6 and sim.food.hungry_families() == 0,
+		"one field, mill and bakery feed 16 people until the next harvest (%d loaves and grain for them at the end of spring)" % stock)
 
 
 func _save_load() -> void:
@@ -112,8 +116,7 @@ func _field_view() -> void:
 	view.setup(sim, StandardMaterial3D.new())
 	await wait_frames(2)
 	var node: MeshInstance3D = view._nodes[field.id]
-	field.cycle_active = true
-	field.work = floori(ProductionSystem.cycle_work(field, sim.building_defs[&"field"]) * 0.5)
+	Farming.put(field, sim.building_defs[&"field"], 0.5, sim.tick)
 	await wait_frames(2)
 	check(absf((node as FieldNode).growth - 0.5) < 0.01, "grain grows on the field (%.2f)" % (node as FieldNode).growth)
 	view.open(field.id)

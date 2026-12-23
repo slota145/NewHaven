@@ -45,6 +45,7 @@ var ships: ShipView
 ## The cutters, for those on board (may be missing in tests).
 var fleet: FleetView
 ## Draws the game hunters carry (optional).
+var feast: FeastView
 var wildlife: WildlifeView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
 var frozen := Vector2(0.2, 0.3)
@@ -179,6 +180,11 @@ func _process(delta: float) -> void:
 				var how := _fill_basket(c, time)
 				place = how[0]
 				unload_pose = how[1]
+			var parties := feast != null and _sim.feast.is_here(c) and _sim.feast.guests.has(id)
+			if parties:
+				var how := feast.look(c, time)
+				place = how[0]
+				unload_pose = how[1]
 			var hunt := _sim.hunting.hunt_of(c)
 			if hunt and not (c.walk and _on_water(Vector3(place.x, 0, place.z))):
 				var how := HunterWork.look(self, _sim, c, hunt, time)
@@ -223,6 +229,8 @@ func _process(delta: float) -> void:
 					_show_rod(c, time, Transform3D(basis, pos), _water_y(), _hull * PortMeshes.BOAT_FISH)
 			elif unload_pose >= 0.0:
 				pose = unload_pose
+				if parties and pose >= 76.0 and pose < 78.0:
+					pos.y -= SITTING * tall
 			elif c.walk:
 				if _on_water(pos):
 					_grow(_boats, boats + 1)
@@ -1222,7 +1230,10 @@ class Look:
 
 
 func _look(c: Citizen, inside: Indoors) -> Look:
-	var at_home := inside == Indoors.BED or inside == Indoors.TABLE
+	# the feast is no place for working clothes
+	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or c.act == Citizen.Act.FEAST
+	if at_home and inside == Indoors.NO:
+		inside = Indoors.TABLE
 	var l: Look = _looks.get(c.id)
 	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home:
 		return l
@@ -1316,6 +1327,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if c.act == Citizen.Act.FEAST and pose < 30.0:
+		return &""  # all tools stay at home
 	if (pose >= 3.0 and pose < 5.0) or (pose >= 24.0 and pose < 26.0):
 		return &"axe"
 	if pose >= 5.0 and pose < 7.0:
@@ -1325,7 +1338,7 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if pose >= 30.0:
 		return [&"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel",
 			&"mallet", &"caulking", &"brush", &"adze", &"", &"sledge", &"pole", &"", &"bow", &"bow_arrow" if fposmod(pose, 2.0) < 0.995 else &"bow", &"",
-			&"bow_arrow" if fposmod(pose, 2.0) < 0.995 else &"bow", &"", &""][clampi(floori((pose - 30.0) / 2.0), 0, 18)]
+			&"bow_arrow" if fposmod(pose, 2.0) < 0.995 else &"bow", &"", &"", &"", &"", &"fiddle", &"flute", &"mug", &"drum"][clampi(floori((pose - 30.0) / 2.0), 0, 24)]
 	match outfit:
 		&"woodcutter":
 			return &"axe_back"

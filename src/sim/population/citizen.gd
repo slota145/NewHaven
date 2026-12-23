@@ -11,8 +11,9 @@ enum Stage { CHILD, ADULT, ELDER }
 ## CREW: on board of a cutter, or on the way to it. LOAD: filling a basket from its hold.
 ## Hunters (Hunting): TRACK: on the way to or from the game. STALK: sneaking. AIM: kneeling with the bow. DRESS: getting the
 ## game ready to carry. GAME: carrying it to the lodge.
+## FEAST: at the harvest festival (HarvestFeast) or on the way to it.
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut.
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST }
 
 var id: int
 var given_name: String

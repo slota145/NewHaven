@@ -10,7 +10,8 @@
 //   24..25 = felling a tree with sideways strokes, 26..27 = kneading, 28..29 = holding a long shovel (.0) and reaching out with it,
 //   30..31 = mowing with a scythe, 32..33 = walking and sowing, 34..35 = a pickaxe against a wall, 36..37 = levering with a
 //   crowbar, 38..39 = hammer and chisel ... 56..57 = sneaking, 58..59 = with the bow on one knee, 60..61 = busy on both knees,
-//   62..63 = with the bow, standing, 64..65 = picking from a bush, 66..67 = reaching up
+//   62..63 = with the bow, standing, 64..65 = picking from a bush, 66..67 = reaching up,
+//   68..69 = dancing in a ring, 70..71 = clapping, 72..73 = the fiddle, 74..75 = the flute, 76..77 = at a table with a mug, 78..79 = a drum
 shader_type spatial;
 render_mode cull_back;
 
@@ -443,6 +444,64 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 75.5 && pose < 77.5) {
+		// sits at a table; from .1 the mug goes up to the mouth and down again
+		float t = pose - 76.0;
+		float lift = smoothstep(0.1, 0.35, t) * (1.0 - smoothstep(0.6, 0.85, t));
+		feet_down = false;
+		hip = vec2(-1.47);
+		knee = vec2(1.3);
+		arm = vec2(-0.7, -0.7 - 0.35 * lift);
+		elbow = vec2(-0.8, -0.85 - 1.05 * lift);
+		swing = 0.55 * lift;
+		wrist = 1.5 + 0.5 * lift;
+		grip = 0.3;
+		bend = 0.06 + 0.015 * sin(TIME * 0.9 + seed * 40.0);
+		nod = 0.07 * sin(TIME * 0.6 + seed * 40.0) - 0.22 * lift;
+	} else if (pose > 67.5) {
+		float a = (pose - floor(pose * 0.5) * 2.0) * TAU;
+		float s = sin(a);
+		if (pose < 69.5) {
+			// hand in hand with the neighbours, kicking to the left and to the right
+			hip = vec2(-max(s, 0.0), -max(-s, 0.0)) * 0.75;
+			knee = vec2(max(s, 0.0), max(-s, 0.0)) * 0.55;
+			arm = vec2(0.0);
+			elbow = vec2(-0.1);
+			spread = vec2(1.25 + 0.12 * cos(a));
+			lean = 0.07 * s;
+			nod = -0.08;
+		} else if (pose < 71.5) {
+			float open = 0.5 + 0.5 * cos(a * 2.0);
+			arm = vec2(-1.0);
+			elbow = vec2(-0.75);
+			grip = 0.95 - 0.7 * open;
+			lean = 0.05 * s;
+			bend = 0.03;
+			nod = 0.05 * s;
+		} else if (pose < 73.5) {
+			arm = vec2(-1.5, -1.0);
+			elbow = vec2(-0.15, -1.15 + 0.35 * s);
+			swing = 0.75 + 0.3 * s;
+			wrist = 1.2;
+			spread = vec2(0.12, 0.35);
+			lean = 0.06 * sin(a * 0.5);
+			nod = 0.1;
+			hip = vec2(-0.12, 0.12);
+		} else if (pose < 75.5) {
+			arm = vec2(-0.95) + vec2(0.03, -0.03) * s;
+			elbow = vec2(-1.45) + vec2(0.05, -0.05) * s;
+			grip = 0.75;
+			lean = 0.06 * s;
+			bend = 0.04 + 0.03 * cos(a);
+		} else {
+			// one hand after the other on the drum at the belly
+			arm = vec2(-0.45) + vec2(0.18, -0.18) * s;
+			elbow = vec2(-1.15) + vec2(0.4, -0.4) * s;
+			wrist = 1.1;
+			grip = 0.3;
+			lean = 0.04 * s;
+			nod = 0.1 + 0.05 * cos(a * 2.0);
+		}
 	} else if (pose > 63.5) {
 		// picks from a bush (64) or high up in a tree (66), one hand after the other; the left one brings it to the basket
 		bool high = pose > 65.5;

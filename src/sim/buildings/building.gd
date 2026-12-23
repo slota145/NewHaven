@@ -53,6 +53,11 @@ var target := -1
 var felled_tick := -1
 ## Fields: sheaves of this harvest that are at the gate already.
 var gathered := 0
+## Fields (Farming): when the sowing was finished (-1 = not sown), how far the crop has grown (0..1, worked out from the
+## date), and whether there was a harvest before (stubble lies on the field).
+var sown_tick := -1
+var grown := 0.0
+var harvested := false
 ## ProductionSystem.Status, for the UI.
 var status := 0
 
@@ -94,6 +99,10 @@ func to_dict() -> Dictionary:
 		d["felled"] = felled_tick
 	if gathered:
 		d["gathered"] = gathered
+	if sown_tick >= 0:
+		d["sown"] = sown_tick
+	if harvested:
+		d["stubble"] = true
 	if face:
 		d["face"] = true
 	if not wet.is_empty():
@@ -148,5 +157,7 @@ static func from_dict(d: Dictionary) -> Building:
 	b.target = int(d.get("target", -1))
 	b.felled_tick = int(d.get("felled", -1))
 	b.gathered = int(d.get("gathered", 0))
+	b.sown_tick = int(d.get("sown", -1))
+	b.harvested = bool(d.get("stubble", false))
 	b.status = int(d.get("status", 0))
 	return b

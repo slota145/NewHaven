@@ -100,6 +100,13 @@ func _food_text() -> String:
 	var text := "zjadają %s dziennie, zapas na %d dni" % [String.num(_sim.food.daily_need(), 1).trim_suffix(".0").replace(".", ","),
 		floori(minf(_sim.food.days_left(), 9999.0))]
 	var hungry := _sim.food.hungry_families()
+	var need := _sim.food.daily_need()
+	var grain := _sim.food.grain_reserve()
+	if grain and need > 0.0:
+		text += " · zboże i mąka na kolejne %d dni" % floori(grain / need)
+	var harvest := _sim.farming.days_to_harvest()
+	if harvest >= 0:
+		text += " · żniwa %s" % ("trwają" if harvest == 0 else "jutro" if harvest == 1 else "za %d dni" % harvest)
 	return text + (" · głodne rodziny: %d" % hungry if hungry else "")
 
 

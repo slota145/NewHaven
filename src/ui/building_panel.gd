@@ -186,7 +186,10 @@ func _refresh() -> void:
 		recipe = "Załoga kutra przynosi to, co złowi w sieć"
 	var time := roundi(float(ProductionSystem.cycle_work(b, def)) / ProductionSystem.staff(b, def))
 	@warning_ignore("integer_division")
-	lines.append(recipe if def.harvest in OWN_PACE else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+	if def.field:
+		_add_field(lines, b, def)
+	else:
+		lines.append(recipe if def.harvest in OWN_PACE else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if not b.cells.is_empty():
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
@@ -194,7 +197,8 @@ func _refresh() -> void:
 	var team: PackedStringArray = []
 	for c: Citizen in _sim.workforce.workers_of(b.id):
 		team.append(c.given_name)
-	lines.append("Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
+	if not team.is_empty() or not def.field or _sim.farming.busy(b, def):
+		lines.append("Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
 	var away := _sim.logistics.away_from(b.id)
 	if away:
 		lines.append("Noszą towary: %d" % away)
@@ -232,6 +236,29 @@ func _refresh() -> void:
 	_bar.value = ProductionSystem.progress(b, def)
 	_bar.visible = def.harvest not in OWN_PACE
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
+
+
+## "1 dzień", "5 dni".
+static func _days(n: int) -> String:
+	return "1 dzień" if n == 1 else "%d dni" % maxi(n, 0)
+
+
+## The year of a field: what it gives and what comes next.
+func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
+	lines.append("Zbiór raz w roku: %s" % UiStyle.cost_text(ProductionSystem.outputs(b, def), _goods))
+	match _sim.farming.stage(b, def):
+		Farming.Stage.FALLOW:
+			lines.append("Siew zacznie się latem (za %s), a żniwa będą w następne lato" % _days(_sim.farming.days_to_sowing()))
+		Farming.Stage.SOW:
+			lines.append("Rolnicy sieją. Żniwa w następne lato")
+		Farming.Stage.GROW:
+			@warning_ignore("integer_division")
+			var days := _sim.farming.ripe_tick(b) / GameCalendar.MINUTES_PER_DAY - _sim.calendar.day(_sim.tick)
+			lines.append("Żniwa za %s. Do tego czasu rolnicy pracują gdzie indziej" % _days(days))
+		Farming.Stage.MOW:
+			lines.append("Żniwa! Kto ma wolne ręce, pomaga kosić")
+		Farming.Stage.GATHER:
+			lines.append("Żniwa! Snopki idą do bramy: %d z %d" % [b.gathered, Farming.sheaves(b, def)])
 
 
 ## What the hunters are doing now and the game around.

@@ -48,6 +48,17 @@ func days_left() -> float:
 	return stock() / need if need > 0.0 else INF
 
 
+## Loaves that the grain and the flour of the whole settlement would give, wherever they are.
+func grain_reserve() -> int:
+	var n := 0
+	var carried := _sim.logistics.carried()
+	for good: StringName in [&"grain", &"flour"]:
+		n += _sim.stockpile.amount(good) + (carried.get(good, 0) as int)
+		for b: Building in _sim.buildings.buildings.values():
+			n += b.input.get(good, 0) + b.output.get(good, 0)
+	return n
+
+
 func hungry_families() -> int:
 	var n := 0
 	for id: int in _sim.population.households:

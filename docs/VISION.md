@@ -235,7 +235,7 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
 **Osada, która żyje i rośnie sama**
 - **Wydeptane ścieżki** — ludzie wycierają trawę tam, gdzie chodzą; z ścieżek jednym ruchem robi się drogę.
 - **Domy rosną z rodziną** — zadowolona rodzina dodaje kwiaty w oknach, płotek, ogródek, ławkę, przybudówkę.
-- **Święto plonów** (przyjęte 2026-12-22): po żniwach ognisko, stoły i tańce na placu; razem z sezonowym zbożem.
+- ✅ **Święto plonów** (przyjęte 2026-12-22, zrobione 2026-12-23): po żniwach ognisko, stoły i tańce na placu; razem z sezonowym zbożem.
 - **Zima z mechaniką** — drewno na opał, zamarznięta rzeka (statki stoją), roztopy, dożynki i święta sezonowe;
   ozdoby sezonowe (zimowe światełka, wieńce dożynkowe).
 
@@ -324,7 +324,7 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
   czwartą ścianę i mówią wprost do gracza. **Humor jest bardzo ważny, ale gra nie ma być parodią.**
 - **Bardzo dużo różnorodnych towarów**, które mają sens i pasują do sielskiego klimatu.
 
-**Propozycje do dyskusji (jeszcze nieprzyjęte)**
+**Zasady przyjęte przez autora (2026-12-23)**; kolejność: zboże i święto plonów → dźwięki → bezczynność i dymki → interfejs i ikony → garbarz, buty, zimowe ubrania
 - Dźwięki: otoczenie zależne od miejsca kamery (morze, las, wieś), odgłosy pracy równo z animacją, cicha muzyka co jakiś czas;
   osobne suwaki; przy szybkim czasie odgłosy pracy cichną.
 - Ikony towarów i budynków renderowane z modeli z gry; z Gemini tylko symbole i ramki.

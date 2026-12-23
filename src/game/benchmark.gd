@@ -163,6 +163,9 @@ func _free(sim: Simulation, rect: Rect2i) -> bool:
 func _pass_day() -> float:
 	var sim := runner.simulation
 	var day := sim.calendar.day(sim.tick) + 1
+	# always at harvest time: the most people and the most to draw on the fields
+	for b: Building in sim.farming.fields():
+		Farming.put(b, sim.building_defs[b.def_id], Farming.MOW_FROM + 0.01, sim.tick)
 	var start := Time.get_ticks_msec()
 	var used := 0
 	var ticks := 0

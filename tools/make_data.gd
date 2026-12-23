@@ -63,8 +63,8 @@ func _initialize() -> void:
 		"jobs": ["zbieracz", "zbieraczka"]}, [],
 		{"yard": 4.0, "spots": [Vector3(-2.35, 2.5, 180), Vector3(1.9, 1.75, 180), Vector3(-0.95, 1.3, 180)], "poses": ["bench", "bench", "bench"]})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
-		"Obrysuj kawałek ziemi: im większe pole, tym więcej rolników i zboża. Pełna obsada zbiera plony mniej więcej raz dziennie.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
-		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],
+		"Obrysuj kawałek ziemi: im większe pole, tym więcej zboża. Sieje się latem i jesienią, a żniwa są raz w roku, na początku lata: wtedy pomaga każdy, kto ma wolne ręce. Jeden zbiór starcza na długo, więc do pierwszych żniw osadę muszą wyżywić rybacy, myśliwi i zbieracze.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
+		{"workers": 2, "outputs": {&"grain": 576}, "time": 1680, "jobs": ["rolnik", "rolniczka"]}, [],
 		{"field": true, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
 	_building(&"mill", "Młyn", &"food", Vector2i(6, 6), {&"wood": 14, &"planks": 14}, 480,
 		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na sześć pól.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,

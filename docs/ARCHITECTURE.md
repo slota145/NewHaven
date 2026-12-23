@@ -399,16 +399,21 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   magazyn, wozownia, drobiazgi. Zaglądanie do środka zostaje. Prompty do Gemini: `assets/concepts/buildings/houses.md`.
 - ✅ **Pola rysowane po terenie** (pomysł autora, zrobione 2026-12-22, opis w notatkach na końcu). Zostało na później: **wybór uprawy**
   (kapusta, rzepa, pszenica, jęczmień, len, konopie; koncept `fields_v01.jpg`), powiększanie istniejącego pola, żyzność gleby, prace ziemne (D19).
-- **Zboże według pór roku** (plan przyjęty przez autora 2026-12-22, **dopiero gdy będą inne źródła jedzenia**: myśliwi, rybacy, zbieracze):
-  - siew zaraz po zbiorach, zbiór raz w roku na początku lata; plon odpowiednio większy, by gracz nie był stratny (dziś pole 80 m² daje
-    24 na dzień, a rok ma 24 dni, czyli ok. 576 na rok przed balansem);
-  - **bez ulgowego pierwszego roku** (decyzja autora): na start osada żyje z polowania, ryb i zbieractwa, a pierwsze żniwa mają być nagrodą.
-    Te źródła muszą więc same wyżywić małą osadę przez pierwszy rok, razem z zimą;
-  - warzywa dwa razy w roku (późna wiosna i jesień), zimą liczą się zapasy;
-  - rolnicy pracują sezonowo: między siewem a żniwami pomagają gdzie indziej, na żniwa schodzi się wielu ludzi;
-  - spichlerz na duże zbiory i licznik „zapasów starczy na X dni, żniwa za Y".
-  - **święto plonów** po żniwach: ognisko, stoły i tańce na placu (przyjęte 2026-12-22);
-  - Do rozwiązania: zapisy ze starym cyklem dziennym.
+- ✅ **Zboże według pór roku i święto plonów** (plan autora z 2026-12-22, zrobione 2026-12-23; opis też w `src/sim/farm/`):
+  - `Farming`: siew latem lub jesienią, zaraz po zbiorach; zimą zielone pędy, od pierwszego dnia lata żniwa, raz w roku. Pole 80 m² daje 576 zboża
+    (tyle co dawne 24 dni). Pole założone wiosną czeka do lata z siewem, więc pierwsze żniwa są po roku (**bez ulgowego roku**, decyzja autora).
+    `Building.sown_tick`, `grown`, `harvested`; dojrzałe zboże czeka, nic nie przepada. `Farming.put` ustawia pole w dowolnym momencie roku (testy, zrzuty).
+  - Rolnicy mają miejsca na polu tylko przy siewie i żniwach (`WorkforceSystem.places`), poza tym pracują gdzie indziej. Na żniwa przychodzą
+    pomocnicy bez zajęcia (`extra_places`, do 2 na rolnika), wiosną jedna osoba z motyką.
+  - Jedna chata rybaka karmiła startowe 8 osób cały pierwszy rok na 4 sprawdzonych mapach, bez głodu.
+  - **Stare zapisy** (bez klucza `farming`): pola są od razu zasiane, a do składu trafia tyle zboża, ile dałyby do żniw (`from_daily_harvests`).
+  - Panel mieszkańców: na ile dni starczy zboża i mąki oraz za ile dni żniwa. Panel pola: co się na nim dzieje.
+  - `HarvestFeast`: wieczorem po ostatnim snopku, od końca pracy do 0:40, najwyżej **32 gości** (całe rodziny, najbliższe najpierw), więc praca nie staje.
+    Plac szukany po jednym pierścieniu na tick; gdy ktoś na nim zbuduje, spotkają się innego dnia. Pierwsi goście wszystko rozstawiają.
+    Widok: `FeastView` (ognisko, stoły z tym, co jest w składzie, girlandy, wieniec, taniec w kole z przerwami), pozy 68-79 w `citizen.gdshader`.
+    Święto to na razie tylko nastrój, bez premii, i nie zużywa zapasów.
+  - Testy: `test_farming.gd`, `test_feast.gd`; zrzuty: `seasons`, `harvest`, `feast`, `feast_near`.
+  - Na później: spichlerz (skład nie ma limitu, brak konceptu), warzywa dwa razy w roku, wybór uprawy.
 - **Duże skały i kamieniołomy przy nich** (pomysł autora, zrobione 2026-12-22, ląd w wersji 3): skała to po prostu wysoki teren
   o stromych ścianach (`RegionShape.rocks`, komórki w `RegionMap.crags`), 2–7 na region, pierwsza zawsze blisko obozu (zwykle 20–50 m), z miejscem
   na co najmniej 3 kamieniołomy (zwykle 5–8). Skała, obóz i zatoka są w miarę możności po tej samej stronie rzeki. Nikt się na nią nie wspina, drogi ją omijają. Kamieniołom (`RockFace`) stoi tyłem w skale
@@ -447,7 +452,7 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     bez zmian. Ptaki: `BirdsView`, tylko ozdoba przy kamerze: siedzą na drzewach, dziobią na ziemi, uciekają przed ludźmi; z drzewa,
     przy którym drwal zaczyna, wylatuje czasem ptak lub stado; jesienią i wiosną przelatuje klucz gęsi.
     Testy: `tests/test_living_work.gd`, zrzuty: `felling`, `baker`, `birds`.
-  - ✅ **Rolnik, kamieniarz i wrony (2026-12-23):** rok pola to etapy z postępu pracy (`ProductionSystem.SOWN`, `MOW_FROM`, `GATHER_FROM`;
+  - ✅ **Rolnik, kamieniarz i wrony (2026-12-23):** rok pola to etapy (`Farming.SOWN`, `MOW_FROM`, `GATHER_FROM`;
     te same liczby w `crop.gdshader`): siew z torby, pielenie, kosa, znoszenie snopków. Zboże przybywa snopek po snopku
     (`_gather`, `Building.gathered` w zapisie), razem tyle co dawniej; w czasie znoszenia rolnicy nie idą na przerwę. `FieldNode.job(rank, p, pick)`
     mówi, gdzie rolnik stoi i co robi; każdy ma swój pas pola (`share_out`). Snopki przy bramie = zboże czekające na wóz.
@@ -487,7 +492,7 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     a **jedzenie liczy się dopiero, gdy kosz jest w chacie**. `balance.foods` zaczyna się od darów lasu. Wygląd: `ForageMeshes`, `ForageView`
     (siatki po 64 m), pozy 64 i 66 w `citizen.gdshader`, na stołach leży tylko to, co jest w chacie (`WorkshopModels.TRAYS`).
     Testy: `tests/test_gatherers.gd`, zrzuty: `forage_hut`, `forage_pick`, `forage_year`.
-  - Potem: zboże sezonowe i święto plonów. Do piekarza kiedyś: chleb zanoszony na stragan.
+  - Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę
@@ -683,7 +688,6 @@ Notatki z realizacji:
   liczone w połówkach (`leftover`). Gdy brakuje, pierwsze jedzą rodziny głodne najdłużej. `Household.hungry_days` > 0
   wstrzymuje tylko narodziny; nikt nie umiera. Pasek ostrzega, gdy zapasu jest na mniej niż 3 dni. Pole (`field`) nie ma
   ścian ani wnętrza, zboże rośnie z postępem pracy (20 stadiów); śmigła młyna (`sails`) kręcą się tylko podczas pracy.
-  Na razie zboże rośnie tak samo o każdej porze roku (zima z mechaniką przyjdzie później).
 - **M9:** dowolna liczba zapisów gracza (życzenie autora: nie jeden slot) w `user://saves`, do tego 3 autozapisy na zmianę
   **osobno dla każdej gry** (`game` = losowe ID gry). Autozapis (`GameSaver`): co 5 minut grania, przy wyjściu do menu, przed
   wczytaniem innej gry, przy zamykaniu okna i gdy telefon odkłada aplikację. Plik powstaje obok (`.tmp`) i dopiero gotowy

@@ -22,7 +22,7 @@ const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
 	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
-	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket"]
+	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug"]
 ## Hairstyles; the last of each fit under a hat.
 const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
 const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
@@ -825,6 +825,29 @@ func _tool(what: StringName) -> void:
 			for i: int in 4:
 				_b(t, f, IRON if i < 3 else IRON_LIGHT, X - 0.6, Y + 0.2 + i * 1.6, 12.6 - i * 0.5, X + 0.6, Y + 1.9 + i * 1.6, 13.8 - i * 0.5)
 				_b(t, f, IRON if i < 3 else IRON_LIGHT, X - 0.6, Y - 1.9 - i * 1.6, 12.6 - i * 0.5, X + 0.6, Y - 0.2 - i * 1.6, 13.8 - i * 0.5)
+		&"fiddle":
+			var body := Color("#a4562a")
+			_b(Bone.TORSO, f, body, -5.6, 22.6, 3.0, -2.4, 24.0, 6.0)
+			_b(Bone.TORSO, f, _light(body), -5.1, 22.7, 6.0, -2.9, 23.9, 7.2)
+			_b(Bone.TORSO, f, body, -5.5, 22.6, 7.2, -2.5, 24.0, 9.2)
+			_b(Bone.TORSO, f, LEATHER_DARK, -4.4, 23.4, 6.6, -3.6, 24.3, 14.4)
+			_b(Bone.TORSO, f, WHITE, -4.2, 24.2, 4.0, -3.8, 24.4, 13.6)
+			# the bow in the right hand
+			_b(t, f, HANDLE, X - 0.25, Y - 0.3, -1.0, X + 0.25, Y + 0.2, 12.0)
+			_b(t, f, WHITE, X - 0.15, Y - 0.8, 0.0, X + 0.15, Y - 0.5, 11.6)
+		&"flute":
+			for i: int in 5:
+				_b(Bone.HEAD, f, HANDLE if i % 2 else _light(HANDLE), -0.45, 26.4 - i * 1.0, 4.0 + i * 1.6, 0.45, 27.3 - i * 1.0, 5.8 + i * 1.6)
+		&"drum":
+			_b(Bone.TORSO, f, RED, -4.0, 13.4, 3.4, 4.0, 18.0, 10.6)
+			for y: float in [13.2, 17.4]:
+				_b(Bone.TORSO, f, GOLD, -4.2, y, 3.2, 4.2, y + 0.8, 10.8)
+			_b(Bone.TORSO, f, WHITE, -3.8, 18.0, 3.6, 3.8, 18.4, 10.4)
+			_b(Bone.TORSO, f, LEATHER, -4.6, 17.6, -3.2, -3.4, 23.8, 3.4)
+			_b(t, f, HANDLE, X - 0.3, Y - 0.4, 0.0, X + 0.3, Y + 0.2, 5.0)
+		&"mug":
+			_b(t, f, HANDLE, X - 1.1, Y - 1.2, -0.6, X + 1.1, Y + 1.0, 2.2)
+			_b(t, f, WHITE, X - 0.9, Y - 1.0, 2.2, X + 0.9, Y + 0.8, 2.5)
 		&"arm_basket":
 			# hangs from the left forearm
 			var l := Bone.FOREARM_L

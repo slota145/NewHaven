@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 		if b.done and def.field:
 			var field := _nodes[id] as FieldNode
 			field.share_out(b.workers)
-			field.grow(ProductionSystem.smooth_progress(b, def, clock.alpha() if clock else 0.0), ceili(float(b.output.get(&"grain", 0)) / ProductionSystem.SHEAF))
+			field.grow(ProductionSystem.smooth_progress(b, def, clock.alpha() if clock else 0.0), ceili(float(b.output.get(&"grain", 0)) / Farming.SHEAF))
 		elif not b.done and floori(b.progress(_sim.tick) * 10.0) != _shown_step.get(id, -1):
 			_refresh(id)
 

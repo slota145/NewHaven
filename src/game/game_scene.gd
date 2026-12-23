@@ -21,6 +21,7 @@ var felling: FellingView
 var birds: BirdsView
 var wildlife: WildlifeView
 var forage: ForageView
+var feast: FeastView
 var rig: CameraRig
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
@@ -120,6 +121,11 @@ func _ready() -> void:
 	forage.name = "Forage"
 	world.add_child(forage)
 	forage.setup(sim, region_view.tree_material)
+	feast = FeastView.new()
+	feast.name = "Feast"
+	world.add_child(feast)
+	feast.setup(sim, runner.clock, region_view.ground_material)
+	citizens_view.feast = feast
 	sim.events.roads_changed.connect(_on_roads_changed)
 	region_view.show_sea(sim.roads.kinds)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
@@ -196,6 +202,7 @@ func _ready() -> void:
 	ui.add_child(port_panel)
 	port_panel.setup(sim, DefDatabase.goods)
 	port_panel.ship_wanted.connect(show_ship)
+	goods.feast_pressed.connect(show_feast)
 	goods.port_pressed.connect(func() -> void:
 		panel.show_building(0)
 		port_panel.toggle())
@@ -257,6 +264,17 @@ func show_ship() -> void:
 	rig.move(0.0, 0.0)
 
 
+## The camera goes to the harvest festival.
+func show_feast() -> void:
+	var place := runner.simulation.feast.place
+	if place < 0:
+		return
+	var at := Walk.centre(place, runner.simulation.region.size)
+	rig.target = Vector3(at.x, 0.0, at.y)
+	rig.distance = clampf(rig.distance, 14.0, 24.0)
+	rig.move(0.0, 0.0)
+
+
 ## The performance test runs the game by itself; the player can only stop it.
 func _start_benchmark() -> void:
 	saver.enabled = false
@@ -276,7 +294,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "ship_ready", "ship_launched"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "ship_ready", "ship_launched", "first_harvest", "grain_reserve", "feast_today", "feast"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 
 

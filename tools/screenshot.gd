@@ -80,6 +80,14 @@ func _run() -> void:
 		await _harvest(game, out)
 		quit()
 		return
+	if part.begins_with("feast"):
+		await _feast(game, out, part)
+		quit()
+		return
+	if part == "seasons":
+		await _seasons(game, out)
+		quit()
+		return
 	if part.begins_with("trip"):
 		await _trip(game, out, part)
 		quit()
@@ -1250,10 +1258,8 @@ func _harvest(game: Node, out: String) -> void:
 	var c := ProductionSystem.centre(b)
 	_clear_around(game, sim.region.index(int(c.x), int(c.y)), 14.0)
 	for goal: Array in [["sow", 0.1], ["hoe", 0.4], ["mow", 0.72], ["sheaves", 0.87], ["gate", 0.97]]:
-		b.cycle_active = true
-		b.gathered = maxi(floori((goal[1] - 0.8) / 0.2 * 8), 0)
-		b.output[&"grain"] = b.gathered * 3
-		b.work = roundi(ProductionSystem.cycle_work(b, def) * goal[1])
+		Farming.put(b, def, goal[1], sim.tick)
+		b.output[&"grain"] = b.gathered * Farming.SHEAF
 		for k: int in 600:
 			var ready := 0
 			for w: Citizen in sim.workforce.workers_of(b.id):
@@ -1933,3 +1939,74 @@ func _forage(game: Node, out: String, part: String) -> void:
 			_save(out, "pick_carry")
 			break
 		sim.step()
+
+
+## The harvest festival: feast = setting up and the evening, feast_near = dancers, musicians and tables from near.
+func _feast(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(16, 8)
+	for good: StringName in [&"bread", &"fish", &"meat", &"apples", &"berries"]:
+		sim.stockpile.add(good, 900)
+	_place_apart(sim, &"storehouse")
+	for i: int in 3:
+		_place_apart(sim, &"house_medium")
+	_hour(sim, 12)
+	sim.farming.harvest_year = 0
+	_hour(sim, 18)
+	var feast := sim.feast
+	print("feast at ", feast.place, " guests ", feast.guests.size())
+	if feast.place < 0:
+		return
+	_clear_around(game, feast.place, 22.0)
+	if part == "feast":
+		while feast.ready < 90:
+			sim.step()
+		_look(game, feast.place, 30.0, 17.0)
+		await _arrive(game)
+		await _settle(game)
+		_save(out, "feast_setup")
+	while not feast.begun or sim.calendar.minute_of_day(sim.tick) < 21 * 60 + 30:
+		sim.step()
+	while FeastView.music(sim.tick).x == 0.0 or FeastView.music(sim.tick + 20).x == 0.0:
+		sim.step()
+	if part == "feast":
+		for yaw: float in [30.0, 200.0]:
+			_look(game, feast.place, yaw, 19.0)
+			await _arrive(game)
+			await _settle(game)
+			_save(out, "feast_%d" % yaw)
+		return
+	var size := sim.region.size
+	for spot: Array in [["dance", 0, 0, 20.0], ["music", 0, -4, 55.0], ["table", 5, 0, 290.0], ["table2", -5, 0, 160.0]]:
+		_look(game, feast.place + int(spot[1]) + int(spot[2]) * size, spot[3], 7.5)
+		await _arrive(game)
+		await _settle(game)
+		_save(out, "feast_%s" % spot[0])
+
+
+## One field through its year.
+func _seasons(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(10, 0)
+	sim.stockpile.add(&"bread", 9000)
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"field")]
+	var c := ProductionSystem.centre(b)
+	var cell := sim.region.index(int(c.x), int(c.y))
+	_clear_around(game, cell, 14.0)
+	var length := sim.calendar.days_per_season
+	Farming.put(b, sim.building_defs[b.def_id], Farming.SOWN, sim.tick)
+	for moment: Array in [["spring", length * 0.45], ["ripe", length - 0.55], ["harvest", length + 0.34], ["sheaves", length + 0.5], ["sowing", length + 0.68], ["autumn", length * 2.0 + 1.5], ["winter", length * 3.0 + 2.5]]:
+		while sim.tick < moment[1] * GameCalendar.MINUTES_PER_DAY:
+			sim.step()
+		print(moment[0], " ", ProductionSystem.progress(b, sim.building_defs[b.def_id]), " ", b.workers, " ", b.output)
+		_look(game, cell, 35.0, 18.0)
+		await _arrive(game)
+		await _settle(game)
+		_save(out, "season_%s" % moment[0])
+		if moment[0] == "autumn":
+			game.build_tool.selected.emit(b.id)
+			await _frames(5)
+			_save(out, "season_panel")
+			game.build_tool.selected.emit(0)

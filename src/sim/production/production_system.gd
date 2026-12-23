@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -25,6 +25,8 @@ const STATUS_TEXT := {
 	Status.SMALL_CREW: "Za mała załoga — trzeba co najmniej 2 osób",
 	Status.NO_GAME: "W okolicy nie ma teraz zwierzyny do upolowania",
 	Status.OFF_SEASON: "Nic teraz nie dojrzewa w zasięgu",
+	Status.GROWING: "Zboże rośnie",
+	Status.FALLOW: "Czeka na siew",
 }
 ## Statuses that need the player's attention (the view marks the building).
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS, Status.NO_CUTTER, Status.NO_PIER, Status.SMALL_CREW, Status.NO_GAME]
@@ -33,13 +35,6 @@ const SEARCH_EVERY := 30
 const MIN_BUFFER := 24
 ## Part of the work on a tree after which it falls; the rest is cutting it up.
 const FELL_AT := 0.55
-## A field's year, by the progress of its work: sowing up to SOWN, then it grows and ripens while the farmers hoe it,
-## from MOW_FROM the scythes go through it and from GATHER_FROM the sheaves are carried to the gate, one after another.
-const SOWN := 0.18
-const MOW_FROM := 0.62
-const GATHER_FROM := 0.8
-## Grain in one sheaf.
-const SHEAF := 3
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
@@ -99,6 +94,8 @@ static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int
 static func progress(b: Building, def: BuildingDef) -> float:
 	if not b.cycle_active or def == null or cycle_work(b, def) == 0:
 		return 0.0
+	if def.field:
+		return Farming.progress(b, def)
 	return clampf(float(b.work) / cycle_work(b, def), 0.0, 1.0)
 
 
@@ -107,6 +104,8 @@ static func smooth_progress(b: Building, def: BuildingDef, alpha: float) -> floa
 	if not b.cycle_active or def == null or cycle_work(b, def) == 0:
 		return 0.0
 	var steady := alpha * b.workers if b.status == Status.WORKING else 0.0
+	if def.field:
+		return minf(Farming.progress(b, def, steady), 0.9999)
 	return clampf((b.work + steady) / cycle_work(b, def), 0.0, 0.9999)
 
 
@@ -165,6 +164,8 @@ func _build_ship(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 
 
 func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
+	if def.field:
+		return _sim.farming.work(b, def, working_hours, maxi(b.workers - _away.get(b.id, 0), 0))
 	if b.paused:
 		return Status.PAUSED
 	if b.wanted_workers <= 0:
@@ -215,11 +216,9 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	b.work = mini(b.work + maxi(b.workers - _away.get(b.id, 0), 0), all)
 	if def.harvest == &"tree":
 		return _cut(b, def, all)
-	if def.field:
-		_gather(b, def)
 	if b.work < all:
 		return Status.WORKING
-	if not def.field and not _output_room(b, def):  # (a field had the room when it was sown)
+	if not _output_room(b, def):
 		return Status.OUTPUT_FULL
 	_finish(b, def)
 	return Status.WORKING
@@ -240,39 +239,10 @@ func _output_room(b: Building, def: BuildingDef) -> bool:
 
 func _finish(b: Building, def: BuildingDef) -> void:
 	var made := outputs(b, def)
-	if def.field:
-		b.gathered = 0  # it is all at the gate
-	else:
-		for good: StringName in made:
-			b.output[good] = b.output.get(good, 0) + made[good]
+	for good: StringName in made:
+		b.output[good] = b.output.get(good, 0) + made[good]
 	b.cycle_active = false
 	b.work = 0
-
-
-## Sheaves a field gives in one harvest.
-static func sheaves(b: Building, def: BuildingDef) -> int:
-	var all := 0
-	for n: int in outputs(b, def).values():
-		all += n
-	return maxi(ceili(float(all) / SHEAF), 1)
-
-
-## Whether the sheaves are being carried now: all the farmers are needed.
-static func gathering(b: Building, def: BuildingDef) -> bool:
-	return def.field and progress(b, def) >= GATHER_FROM
-
-
-## Grain counts when its sheaf is at the gate, not all at once.
-func _gather(b: Building, def: BuildingDef) -> void:
-	var n := sheaves(b, def)
-	var here := clampi(floori((progress(b, def) - GATHER_FROM) / (1.0 - GATHER_FROM) * n + 0.001), 0, n)
-	if here <= b.gathered:
-		return
-	var made := outputs(b, def)
-	for good: StringName in made:
-		@warning_ignore("integer_division")
-		b.output[good] = b.output.get(good, 0) + made[good] * here / n - made[good] * b.gathered / n
-	b.gathered = here
 
 
 ## The work on a tree: it falls and leaves the tree's place only when somebody stands there with the axe.

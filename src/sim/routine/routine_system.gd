@@ -177,7 +177,9 @@ func _decide(c: Citizen) -> void:
 			c.fish_effort = 0
 	if (c.basket or c.plant >= 0) and (work == null or not ForageSystem.gathers(_sim.building_defs[work.def_id])):
 		_sim.forage.drop(c)
-	if work:
+	if _sim.feast.calls(c):
+		_go(c, Citizen.Act.FEAST, _sim.feast.cell_of(c), _sim.feast.left(), 0)
+	elif work:
 		_worker(c, work, minute)
 	elif c.stage != Citizen.Stage.CHILD and _new_haul(c):
 		return
@@ -247,14 +249,14 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		return
 	if at_sea and minute >= b.work_start_minute and _sailor(c, work):
 		return
-	if _sim.logistics.needs_help(work) and _new_haul(c, work.id):
+	var harvest := _sim.farming.busy(work, def)
+	if not harvest and _sim.logistics.needs_help(work) and _new_haul(c, work.id):
 		return
 	if def.slip and work.order == null:
 		# nothing on the stocks: they carry goods for the others
 		if not _new_haul(c):
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
-	var harvest := ProductionSystem.gathering(work, def)
 	if fishes and minute >= b.work_start_minute:
 		_fisher(c, work, left)
 		return
@@ -609,12 +611,12 @@ func _spot(c: Citizen, around: int, radius: int) -> int:
 		var cell := _sim.region.index(x, z)
 		if cell == c.cell or _sim.region.has_tree(cell):
 			continue
-		if _dry_way(c.cell, cell):
+		if dry_way(c.cell, cell):
 			return cell
 	return -1
 
 
-func _dry_way(from: int, to: int) -> bool:
+func dry_way(from: int, to: int) -> bool:
 	var way := _sim.paths.route(from, to)
 	for cell: int in way:
 		if _sim.paths.is_water(cell):
@@ -631,7 +633,7 @@ func _launch_spot(c: Citizen, left: int) -> bool:
 	if cell < 0:
 		return false
 	# through water only when there is no other way to the yard at all (it is across a river without a bridge)
-	if cell != c.cell and not _dry_way(c.cell, cell) and _dry_way(c.cell, door_cell(yard)):
+	if cell != c.cell and not dry_way(c.cell, cell) and dry_way(c.cell, door_cell(yard)):
 		return false
 	_go(c, Citizen.Act.WATCH, cell, mini(10 + _pick(c, 70, 8), left), yard.id)
 	return true
@@ -662,13 +664,13 @@ func _harbour_spot(c: Citizen, child: bool) -> int:
 			var p := b.foot + along * (k if _pick(c, 46 + i, 2) else -k) - b.out * (1 + _pick(c, 50 + i, 4))
 			if (p - home).length() < HARBOUR_WALK and _sim.paths.can_stand(p.x, p.y) and _sim.roads.has_deck(_sim.region.index(p.x, p.y)):
 				var cell := _sim.region.index(p.x, p.y)
-				if cell == c.cell or _dry_way(c.cell, cell):
+				if cell == c.cell or dry_way(c.cell, cell):
 					return cell
 		return -1
 	var cells := h.layout.views.keys()
 	for i: int in 3:
 		var cell: int = cells[_pick(c, 54 + i, cells.size())]
-		if (_pos(cell) - home).length() < HARBOUR_WALK and (cell == c.cell or _dry_way(c.cell, cell)):
+		if (_pos(cell) - home).length() < HARBOUR_WALK and (cell == c.cell or dry_way(c.cell, cell)):
 			return cell
 	return -1
 

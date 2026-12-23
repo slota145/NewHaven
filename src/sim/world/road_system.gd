@@ -237,6 +237,7 @@ func build(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> bo
 	version += 1
 	_sim.paths.on_roads_changed(changed, trees)
 	_sim.routine.on_roads_changed(p.cells)
+	_sim.feast.on_ground_taken()
 	_sim.harbour.on_roads_changed()
 	_sim.fleet.on_roads_changed()
 	_sim.events.roads_changed.emit(changed)

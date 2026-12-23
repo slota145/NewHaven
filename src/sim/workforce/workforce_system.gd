@@ -56,6 +56,8 @@ func places(b: Building) -> int:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	if not b.done or b.paused or def == null or not def.employs():
 		return 0
+	if def.field and not _sim.farming.needs_farmers(b, def):
+		return 0  # between the sowing and the harvest there is other work for them
 	return clampi(b.wanted_workers, 0, ProductionSystem.staff(b, def))
 
 
@@ -138,6 +140,16 @@ func _targets(available: int) -> Dictionary[int, int]:
 		for offer: Array in offers.slice(0, maxi(available, 0)):
 			target[offer[2]] += 1
 		available -= mini(offers.size(), maxi(available, 0))
+	# whoever is left over helps on the fields
+	var help: Array = []
+	for id: int in _sim.buildings.buildings:
+		var b: Building = _sim.buildings.buildings[id]
+		var count := _sim.farming.extra_places(b, _sim.building_defs.get(b.def_id)) if available > 0 and not b.cells.is_empty() else 0
+		for k: int in count:
+			help.append([float(k) / count, id])
+	help.sort()
+	for offer: Array in help.slice(0, maxi(available, 0)):
+		target[offer[1]] = target.get(offer[1], 0) + 1
 	return target
 
 

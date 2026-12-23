@@ -5,6 +5,7 @@ extends PanelContainer
 
 signal population_pressed
 signal port_pressed
+signal feast_pressed
 
 ## Warn when the food lasts for fewer days.
 ## So many kinds of goods fit in one line.
@@ -20,6 +21,8 @@ var _food: Label
 ## News of the harbour, once there is one.
 var _port: Button
 var _port_timer := 0.0
+## The evening of the harvest festival: a tap shows the place.
+var _feast: Button
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -48,6 +51,11 @@ func _ready() -> void:
 	_port.pressed.connect(port_pressed.emit)
 	_port.visible = false
 	stack.add_child(_port)
+	_feast = UiStyle.button("", Vector2(0, 40), 17)
+	_feast.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_feast.pressed.connect(feast_pressed.emit)
+	_feast.visible = false
+	stack.add_child(_feast)
 	_people = UiStyle.button("", Vector2(0, 36), 17)
 	_people.tooltip_text = "Ludność i kronika (P)"
 	_people.pressed.connect(population_pressed.emit)
@@ -68,6 +76,9 @@ func _process(delta: float) -> void:
 	if _sim == null or _port_timer > 0.0:
 		return
 	_port_timer = 0.5
+	_feast.visible = _sim.feast.soon()
+	if _feast.visible:
+		_feast.text = "Święto plonów trwa! Pokaż" if _sim.feast.begun else "Dziś wieczorem święto plonów. Pokaż plac"
 	_port.visible = _sim.harbour.ship != null or _sim.roads.has_harbour()
 	if _port.visible:
 		_port.text = PortPanel.short_text(_sim)

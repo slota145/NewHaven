@@ -97,17 +97,14 @@ func _by_size() -> void:
 	check(id > 0 and sim.stockpile.amount(&"wood") == wood - 12, "240 m² cost three times as much as 80 m²")
 	var b := _finish(sim, id)
 	var def: BuildingDef = sim.building_defs[&"field"]
-	check(b.wanted_workers == 6 and ProductionSystem.outputs(b, def) == {&"grain": 72}, "and take 6 farmers for 72 grain")
+	check(b.wanted_workers == 6 and ProductionSystem.outputs(b, def) == {&"grain": 1728}, "and take 6 farmers for 1728 grain a year")
 	sim.submit(SetWorkersCommand.new(id, 99, 1))
 	sim.step()
 	check(b.wanted_workers == 6, "no more places than the field has")
-	for i: int in 3 * DAY:
-		sim.step()
-	check(sim.stockpile.amount(&"grain") + b.output.get(&"grain", 0) >= 72 * 2, "the harvest comes about once a day (%d grain)" % sim.stockpile.amount(&"grain"))
 	var little := Building.new()
 	little.cells = FieldPlan.rect_cells(Rect2i(0, 0, 5, 4), size)
-	check(ProductionSystem.staff(little, def) == 1 and ProductionSystem.outputs(little, def) == {&"grain": 6}, "the smallest field: one farmer, 6 grain")
-	check(float(ProductionSystem.cycle_work(little, def)) / 6.0 == float(ProductionSystem.cycle_work(b, def)) / 72.0, "the same work for each grain")
+	check(ProductionSystem.staff(little, def) == 1 and ProductionSystem.outputs(little, def) == {&"grain": 144}, "the smallest field: one farmer, 144 grain")
+	check(float(ProductionSystem.cycle_work(little, def)) / 144.0 == float(ProductionSystem.cycle_work(b, def)) / 1728.0, "the same work for each grain")
 
 
 func _ways() -> void:
@@ -175,11 +172,11 @@ func _view() -> void:
 	var node := view._nodes[id] as FieldNode
 	check(node != null and node._crops.is_empty(), "nothing grows while the field is being laid out")
 	var b := _finish(sim, id)
-	b.cycle_active = true
-	b.work = roundi(ProductionSystem.cycle_work(b, sim.building_defs[&"field"]) * 0.925)
+	Farming.put(b, sim.building_defs[&"field"], 0.925, sim.tick)
 	await wait_frames(2)
 	check(node._crops.size() >= 3 and absf(node.growth - 0.925) < 0.01, "the crop shows how far the work is (%.2f)" % node.growth)
 	var ok := true
+	node.growth = 0.0
 	node.share_out(3)
 	for i: int in 200:
 		var p := 0.625 + 0.17 * i / 200.0
@@ -189,7 +186,7 @@ func _view() -> void:
 			ok = ok and sim.buildings.at(cell) == id and absf(at.y - sim.region.height_m(cell.x, cell.y)) < 0.35
 			# what is under the feet is cut (or the first cell of the strip)
 			var k := node.crop.find(sim.region.index(cell.x, cell.y))
-			ok = ok and k >= 0 and (node._turn_of(k) == 0.0 or node._turn_of(k) <= (p - ProductionSystem.MOW_FROM) / (ProductionSystem.GATHER_FROM - ProductionSystem.MOW_FROM) + 0.02)
+			ok = ok and k >= 0 and (node._turn_of(k) == 0.0 or node._turn_of(k) <= (p - Farming.MOW_FROM) / (Farming.GATHER_FROM - Farming.MOW_FROM) + 0.02)
 	check(ok, "the mowers stand in the field, at the edge of the standing grain")
 	check(node.mesh.get_aabb().size.y > 0.5, "with soil and a fence around")
 	sim.buildings.demolish(id)

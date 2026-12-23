@@ -36,6 +36,7 @@ var _sim: Simulation
 var _b: Building
 ## Furrows go along z (in fields longer that way).
 var _along_z := false
+var _stubble := false
 var _crops: Array[GeometryInstance3D] = []
 var _strips: Array[MultiMesh] = []
 var _bundles: MultiMesh
@@ -99,7 +100,12 @@ func show_work(progress: float) -> void:
 ## How far the crop is, 0..1, and how many sheaves wait at the gate.
 func grow(value: float, waiting := 0) -> void:
 	if _pile:
-		_pile.visible_instance_count = mini(waiting, _pile.instance_count)
+		# a big harvest is a big heap, but it does not cover the way in
+		_pile.visible_instance_count = mini(ceili(float(waiting) / _loads() * _pile.instance_count), _pile.instance_count)
+	if _b.harvested != _stubble:
+		_stubble = _b.harvested
+		for g: GeometryInstance3D in _crops:
+			g.set_instance_shader_parameter("stubble", 1.0 if _stubble else 0.0)
 	if absf(value - growth) < 0.001 and (value > 0.0) == (growth > 0.0):
 		return
 	growth = value
@@ -122,6 +128,9 @@ class Job:
 func share_out(farmers: int) -> void:
 	if farmers <= 0 or farmers == lanes or crop.is_empty():
 		return
+	# not in the middle of the work: what is mown stays mown
+	if lanes and not is_equal_approx(growth, 0.0) and (growth < Farming.SOWN or growth > Farming.MOW_FROM + 0.004) and growth < Farming.GATHER_FROM:
+		return
 	lanes = farmers
 	for mm: MultiMesh in _strips:
 		for i: int in crop.size():
@@ -136,24 +145,27 @@ func share_out(farmers: int) -> void:
 ## Farmer number `rank` at this moment of the field's year; pick = a random number for places to hoe.
 func job(rank: int, p: float, pick: int) -> Job:
 	var j := Job.new()
-	if p < ProductionSystem.SOWN:
-		_along(j, rank, p / ProductionSystem.SOWN, 0.0)
+	if p < Farming.SOWN:
+		_along(j, rank, p / Farming.SOWN, 0.0)
 		j.does = &"sow"
-	elif p < ProductionSystem.MOW_FROM:
+	elif p < Farming.MOW_FROM:
 		var q := _pos(crop[(pick & 0xffff) % crop.size()])
 		j.at = Vector4(q.x + 0.3 + ((pick >> 8) & 15) / 40.0, _y(q.x, q.y), q.y + 0.3 + ((pick >> 12) & 15) / 40.0, ((pick >> 16) & 255) / 255.0 * TAU)
-	elif p < ProductionSystem.GATHER_FROM:
+	elif p < Farming.GATHER_FROM:
 		# a step behind what is cut, the standing grain ahead
-		_along(j, rank, (p - ProductionSystem.MOW_FROM) / (ProductionSystem.GATHER_FROM - ProductionSystem.MOW_FROM), 1.0)
+		_along(j, rank, (p - Farming.MOW_FROM) / (Farming.GATHER_FROM - Farming.MOW_FROM), 1.0)
 		j.does = &"mow"
 	else:
-		_fetch(j, rank, (p - ProductionSystem.GATHER_FROM) / (1.0 - ProductionSystem.GATHER_FROM))
+		_fetch(j, rank, (p - Farming.GATHER_FROM) / (1.0 - Farming.GATHER_FROM))
 	return j
 
 
 ## On the way along the farmer's strip, row by row.
 func _along(j: Job, rank: int, part: float, behind: float) -> void:
 	var lane := rank % lanes
+	# those who came later walk behind the others
+	@warning_ignore("integer_division")
+	behind += rank / lanes * 2.5
 	var from := _strip(lane)
 	var last := maxi(_strip(lane + 1) - 1, from)
 	var s := clampf(from + part * (last + 1 - from) - behind, from, last)
@@ -208,7 +220,7 @@ func _fetch(j: Job, rank: int, g: float) -> void:
 
 
 func _loads() -> int:
-	return ProductionSystem.sheaves(_b, _sim.building_defs[_b.def_id])
+	return Farming.sheaves(_b, _sim.building_defs[_b.def_id])
 
 
 func _sheaf_cell(k: int) -> int:
