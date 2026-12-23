@@ -17,6 +17,10 @@ var _bar: ProgressBar
 var _pause: Button
 var _places: Stepper
 var _priority: Stepper
+## Ordering a ship in a yard.
+var _order_row: HBoxContainer
+var _ship_name: LineEdit
+var _cancel_ship: Button
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -53,6 +57,23 @@ func _ready() -> void:
 		s.changed.connect(func(_v: int) -> void:
 			_sim.submit(SetWorkersCommand.new(_id, _places.value, _priority.value)))
 		stack.add_child(s)
+	_order_row = HBoxContainer.new()
+	_order_row.add_theme_constant_override("separation", 8)
+	stack.add_child(_order_row)
+	_ship_name = LineEdit.new()
+	_ship_name.custom_minimum_size = Vector2(156, 48)
+	_ship_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ship_name.max_length = ShipOrder.LONGEST_NAME
+	_ship_name.placeholder_text = "Nazwa kutra"
+	_ship_name.add_theme_font_size_override("font_size", 18)
+	_ship_name.text_submitted.connect(func(_t: String) -> void: _order_ship())
+	_order_row.add_child(_ship_name)
+	var build := UiStyle.button("Zamów kuter", Vector2(132, 48), 18)
+	build.pressed.connect(_order_ship)
+	_order_row.add_child(build)
+	_cancel_ship = UiStyle.button("Anuluj zamówienie", Vector2(0, 44), 17)
+	_cancel_ship.pressed.connect(func() -> void: _sim.submit(OrderShipCommand.new(_id, "", true)))
+	stack.add_child(_cancel_ship)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	stack.add_child(row)
@@ -80,12 +101,28 @@ func show_building(id: int) -> void:
 	visible = id != 0
 	_refresh()
 	if changed:
+		if _ship_name.has_focus():
+			_ship_name.release_focus()
+		_ship_name.text = _sim.fleet.free_name() if id and _sim else ""
 		shown.emit(id)
 
 
+func _order_ship() -> void:
+	_ship_name.release_focus()
+	_sim.submit(OrderShipCommand.new(_id, _ship_name.text))
+	_ship_name.text = ""
+
+
 func _process(_delta: float) -> void:
-	if visible:
-		_refresh()
+	if not visible:
+		return
+	_refresh()
+	# above the keyboard of a phone while the ship gets its name
+	var keys := DisplayServer.virtual_keyboard_get_height() if _ship_name.has_focus() else 0
+	var screen := float(maxi(DisplayServer.window_get_size().y, 1))
+	var tall := get_viewport_rect().size.y
+	var free := tall * (1.0 - keys / screen)
+	position.y = (tall - size.y) * 0.5 if keys <= 0 else maxf(minf((tall - size.y) * 0.5, free - size.y - 8.0), minf(free - size.y - 8.0, 0.0))
 
 
 func _refresh() -> void:
@@ -95,7 +132,11 @@ func _refresh() -> void:
 		return
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	_title.text = def.display_name if def else String(b.def_id)
-	var producer := def != null and def.produces()
+	var producer := def != null and def.works()
+	_order_row.visible = b.done and def != null and def.slip and b.order == null
+	_cancel_ship.visible = b.done and b.order != null and b.order.launch_tick < 0
+	if _order_row.visible and _ship_name.text == "" and not _ship_name.has_focus():
+		_ship_name.text = _sim.fleet.free_name()
 	_pause.visible = b.done and producer
 	_places.visible = b.done and def != null and def.employs()
 	_priority.visible = _places.visible
@@ -122,6 +163,9 @@ func _refresh() -> void:
 		_bar.visible = false
 		return
 	var lines: PackedStringArray = []
+	if def.slip:
+		_show_yard(lines, b, def)
+		return
 	var recipe := UiStyle.cost_text(ProductionSystem.outputs(b, def), _goods)
 	if not def.recipe_inputs.is_empty():
 		recipe = UiStyle.cost_text(def.recipe_inputs, _goods) + "  →  " + recipe
@@ -169,6 +213,43 @@ func _refresh() -> void:
 		_state.add_theme_color_override("font_color", UiStyle.GOLD)
 	_bar.value = ProductionSystem.progress(b, def)
 	_bar.visible = def.harvest != &"fish"
+	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
+
+
+## A shipyard: the ordered ship, what it still needs, and the ships built so far.
+func _show_yard(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
+	var status := b.status as ProductionSystem.Status
+	var built := ShipOrder.built(b, def)
+	if b.order == null:
+		lines.append("Kuter rybacki: %d etapów, na każdy %s." % [ShipOrder.STAGES, UiStyle.cost_text(def.recipe_inputs, _goods)])
+		lines.append("Nadaj mu imię i zamów — szkutnicy zbudują go na pochylni.")
+	else:
+		lines.append("Kuter „%s”" % b.order.name)
+		if b.order.ready():
+			var left := maxi(b.order.launch_tick - _sim.tick, 0) if b.order.launch_tick >= 0 else 0
+			@warning_ignore("integer_division")
+			lines.append("Wodowanie za %d h %02d min!" % [left / 60, left % 60])
+		else:
+			lines.append("Etap %d z %d: %s" % [b.order.stage + 1, ShipOrder.STAGES, ShipOrder.STAGE_TEXT[b.order.stage]])
+			lines.append("Stan: %s" % ProductionSystem.STATUS_TEXT.get(status, ""))
+			lines.append("Na miejscu: %s" % (UiStyle.cost_text(b.input, _goods) if _any(b.input) else "nic"))
+	var team: PackedStringArray = []
+	for c: Citizen in _sim.workforce.workers_of(b.id):
+		team.append(c.given_name)
+	lines.append("Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
+	var names: PackedStringArray = []
+	for boat: Boat in _sim.fleet.boats.values():
+		if boat.yard == b.id:
+			names.append("„%s”" % boat.name)
+	if not names.is_empty():
+		lines.append("Zbudowane tutaj: %s" % ", ".join(names))
+	_set_places(b, def)
+	_state.text = "\n".join(lines)
+	_state.remove_theme_color_override("font_color")
+	if status in ProductionSystem.PROBLEMS:
+		_state.add_theme_color_override("font_color", UiStyle.GOLD)
+	_bar.value = built / ShipOrder.STAGES
+	_bar.visible = b.order != null
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
 
 

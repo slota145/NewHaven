@@ -1,0 +1,498 @@
+class_name FleetSystem
+extends RefCounted
+## Shipyards and the settlement's own ships. The player orders a cutter and names it; the shipwrights build it in stages
+## (ProductionSystem), and once it is ready it is launched in daylight, with some people looking on. Then it sails to a
+## free place at a pier or a quay, or drops its anchor not far away.
+
+const NAMES: Array[String] = ["Foka", "Morświn", "Srebrny Śledź", "Bryza", "Iskierka", "Stara Zośka", "Kormoran", "Wydra",
+	"Bursztyn", "Pędziwiatr", "Rybitwa", "Złota Łuska", "Mewa", "Ciotka Hela", "Bałwanek", "Szczęściara"]
+## Launches happen between these minutes of the day.
+const LAUNCH_FROM := 9 * 60
+const LAUNCH_TO := 17 * 60
+## People gather so long before a launch and stay so long after it; never more than CROWD of them, whatever the town.
+const GATHER := 140
+const LINGER := 45
+const CROWD := 15
+## From coming to rest to sailing away (ticks).
+const REST_TICKS := 25
+## Metres per tick, and per tick² down the slipway.
+const SPEED := 1.0
+const SLIDE := 0.055
+## Half of the hull's width with the fenders (m).
+const HALF_WIDTH := 2.1
+## Straight wall on both sides of the middle of a mooring (cells), and how far from the yard anchors are dropped.
+const WALL := 3
+const ANCHOR_FROM := 12
+const ANCHOR_TO := 60
+
+var boats: Dictionary[int, Boat] = {}
+## Water kept free: in front of the slipways and where ships lie.
+var occupied: Dictionary[int, bool] = {}
+
+var _sim: Simulation
+var _next_id := 1
+var _chart: SeaChart
+var _chart_of := -1
+## Where people stand at a launch, by yard.
+var _stands: Dictionary[int, PackedInt32Array] = {}
+
+
+func _init(sim: Simulation) -> void:
+	_sim = sim
+
+
+# --- orders -------------------------------------------------------------------------------------------------
+
+## The player orders a cutter; an empty name is chosen for them.
+func order(building_id: int, name: String) -> bool:
+	var b: Building = _sim.buildings.buildings.get(building_id)
+	if b == null or not b.done or not _def(b).slip:
+		_sim.events.command_failed.emit("Kuter można zamówić tylko w gotowej stoczni")
+		return false
+	if b.order:
+		_sim.events.command_failed.emit("Na pochylni stoi już kuter „%s”" % b.order.name)
+		return false
+	b.order = ShipOrder.new()
+	b.order.name = name.strip_edges().left(ShipOrder.LONGEST_NAME)
+	if b.order.name == "":
+		b.order.name = free_name()
+	b.cycle_active = false
+	b.work = 0
+	_sim.chronicle.add(&"ship_ordered", [b.order.name])
+	_wake(b)
+	_sim.events.fleet_changed.emit()
+	return true
+
+
+## The ship is taken apart: half of what went into it comes back.
+func cancel(building_id: int) -> void:
+	var b: Building = _sim.buildings.buildings.get(building_id)
+	if b == null or b.order == null:
+		return
+	_give_back(b)
+	b.order = null
+	b.cycle_active = false
+	b.work = 0
+	_wake(b)
+	_sim.events.fleet_changed.emit()
+
+
+func _give_back(b: Building) -> void:
+	var stages := b.order.stage + (1 if b.cycle_active else 0)
+	if _sim.setup.free_building:
+		return
+	for good: StringName in _def(b).recipe_inputs:
+		@warning_ignore("integer_division")
+		_sim.stockpile.add(good, _def(b).recipe_inputs[good] * stages / 2)
+
+
+## A name no ship of the settlement has, another one every day.
+func free_name() -> String:
+	var used: Dictionary[String, bool] = {}
+	for boat: Boat in boats.values():
+		used[boat.name] = true
+	for b: Building in yards():
+		if b.order:
+			used[b.order.name] = true
+	@warning_ignore("integer_division")
+	var from := absi(hash(_sim.world_seed)) + _sim.tick / GameCalendar.MINUTES_PER_DAY + used.size()
+	for i: int in NAMES.size():
+		var name := NAMES[(from + i) % NAMES.size()]
+		if not used.has(name):
+			return name
+	return "%s %d" % [NAMES[from % NAMES.size()], used.size() + 1]
+
+
+func yards() -> Array[Building]:
+	var out: Array[Building] = []
+	for b: Building in _sim.buildings.buildings.values():
+		if _def(b).slip:
+			out.append(b)
+	return out
+
+
+func _def(b: Building) -> BuildingDef:
+	return _sim.building_defs[b.def_id]
+
+
+## Its people look at once what there is to do now.
+func _wake(b: Building) -> void:
+	for c: Citizen in _sim.workforce.workers_of(b.id):
+		if c.act == Citizen.Act.WORK:
+			_sim.routine.replan(c)
+
+
+# --- water --------------------------------------------------------------------------------------------------
+
+func chart() -> SeaChart:
+	var version := _sim.buildings.version * 100003 + _sim.roads.version
+	if _chart == null or _chart_of != version:
+		_chart = SeaChart.new(_sim)
+		_chart_of = version
+	return _chart
+
+
+## Something was built or a ship found its place: works out again which water is taken.
+func refresh() -> void:
+	_stands.clear()
+	var before := occupied
+	_note_occupied()
+	if occupied != before:
+		_sim.harbour.on_fleet_changed()
+		_sim.routine.on_fleet_changed()
+	_sim.events.fleet_changed.emit()
+
+
+func on_roads_changed() -> void:
+	_stands.clear()
+
+
+func _note_occupied() -> void:
+	occupied = {}
+	for b: Building in yards():
+		for cell: int in ShoreFace.lane(b, afloat(b), _sim.region):
+			occupied[cell] = true
+	for boat: Boat in boats.values():
+		if boat.has_place:
+			for cell: int in _cells_at(Vector2(boat.place.x, boat.place.y) / 100.0, boat.place.z):
+				occupied[cell] = true
+
+
+## Where ships of the yard come to rest (z).
+func afloat(b: Building) -> int:
+	return maxi(ShoreFace.float_place(_sim, b.rect(), b.rotation), ShoreFace.FLOAT_FROM)
+
+
+func _cells_at(at: Vector2, degrees: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var ahead := Berth.direction(degrees)
+	var side := Vector2(ahead.y, -ahead.x)
+	for k: int in range(-ShoreFace.HALF_LONG - 1, ShoreFace.HALF_LONG + 2):
+		for j: int in range(-2, 3):
+			var p := Vector2i((at + ahead * k + side * j).floor())
+			if _sim.region.in_bounds(p.x, p.y):
+				var cell := _sim.region.index(p.x, p.y)
+				if cell not in out:
+					out.append(cell)
+	return out
+
+
+## Nothing lies before the slipway and no ship is coming that way.
+func _lane_clear(b: Building) -> bool:
+	var rest := ShoreFace.at(b, 0.0, afloat(b))
+	for boat: Boat in boats.values():
+		var at := boat.pose(_sim.tick)
+		if Vector2(at.x, at.y).distance_to(rest) < 22.0:
+			return false
+	if not _sim.harbour.reserved.is_empty():
+		for cell: int in ShoreFace.lane(b, afloat(b), _sim.region):
+			if _sim.harbour.reserved.has(cell):
+				return false
+	return true
+
+
+# --- every tick ---------------------------------------------------------------------------------------------
+
+func step() -> void:
+	var tick := _sim.tick
+	if tick % 10 == 0:
+		for b: Building in yards():
+			if b.order and b.order.ready() and b.order.launch_tick < 0:
+				_plan_launch(b)
+	for id: int in _sim.buildings.buildings:
+		var b: Building = _sim.buildings.buildings[id]
+		if b.order and b.order.launch_tick >= 0 and tick >= b.order.launch_tick:
+			if _lane_clear(b):
+				_launch(b)
+			else:
+				b.order.launch_tick = tick + 30
+	for boat: Boat in boats.values():
+		match boat.phase:
+			Boat.Phase.SLIDE:
+				if tick >= boat.end_tick():
+					boat.phase = Boat.Phase.REST
+			Boat.Phase.REST:
+				if tick >= boat.end_tick() + REST_TICKS and tick % 5 == 0:
+					_sail_to_place(boat)
+			Boat.Phase.SAIL:
+				if tick >= boat.end_tick():
+					boat.phase = Boat.Phase.MOORED
+					_sim.events.fleet_changed.emit()
+			Boat.Phase.MOORED:
+				if tick % 60 == boat.id % 60 and _in_the_way(boat):
+					_sail_to_place(boat)
+
+
+## People want to see it, so not at night and not without a word.
+func _plan_launch(b: Building) -> void:
+	var at := _sim.tick + GATHER
+	var minute := _sim.calendar.minute_of_day(at)
+	if minute < LAUNCH_FROM:
+		at += LAUNCH_FROM - minute
+	elif minute > LAUNCH_TO:
+		at += GameCalendar.MINUTES_PER_DAY - minute + LAUNCH_FROM
+	b.order.launch_tick = at
+	_sim.chronicle.add(&"ship_ready", [b.order.name])
+	_wake(b)
+	_sim.events.fleet_changed.emit()
+
+
+func _launch(b: Building) -> void:
+	var boat := Boat.new()
+	boat.id = _next_id
+	_next_id += 1
+	boat.name = b.order.name
+	boat.yard = b.id
+	b.order = null
+	# faster and faster down the slipway, then the water stops it. The stern goes first.
+	var angle := b.rotation * 90.0 + 180.0
+	var end := float(afloat(b))
+	var z := ShoreFace.STOCKS
+	var speed := 0.0
+	var time := float(_sim.tick)
+	boat.add_key(time, ShoreFace.at(b, 0.0, z), angle)
+	while end - z > 0.05:
+		time += 1.0
+		speed = minf(speed + SLIDE, maxf((end - z) * 0.16, 0.05))
+		z = minf(z + speed, end)
+		boat.add_key(time, ShoreFace.at(b, 0.0, z), angle)
+	boats[boat.id] = boat
+	_sim.chronicle.add(&"ship_launched", [boat.name])
+	_wake(b)
+	_sim.events.fleet_changed.emit()
+
+
+# --- people looking on ---------------------------------------------------------------------------------------
+
+## The yard with a launch to look at now (null = none).
+func festive() -> Building:
+	for id: int in _sim.buildings.buildings:
+		var b: Building = _sim.buildings.buildings[id]
+		if b.order and b.order.launch_tick >= 0 and _sim.tick >= b.order.launch_tick - GATHER:
+			return b
+	for boat: Boat in boats.values():
+		if boat.phase <= Boat.Phase.REST and _sim.tick < boat.track[0] / 100.0 + LINGER:
+			return _sim.buildings.buildings.get(boat.yard)
+	return null
+
+
+## A free place to look at the launch from (-1 = none, or enough people are there already).
+func stand_for(c: Citizen, b: Building) -> int:
+	if not _stands.has(b.id):
+		_stands[b.id] = _find_stands(b)
+	var taken: Dictionary[int, bool] = {}
+	for other: Citizen in _sim.population.citizens.values():
+		if other != c and other.act == Citizen.Act.WATCH and other.building_id == b.id:
+			taken[other.walk.cells[-1] if other.walk else other.cell] = true
+	if taken.size() >= CROWD:
+		return -1
+	if c.act == Citizen.Act.WATCH and c.building_id == b.id and c.cell in _stands[b.id] and not taken.has(c.cell):
+		return c.cell
+	for cell: int in _stands[b.id]:
+		if not taken.has(cell):
+			return cell
+	return -1
+
+
+## Dry places beside the yard, those with the best view first.
+func _find_stands(b: Building) -> PackedInt32Array:
+	var map := _sim.region
+	var found: Array[Array] = []
+	var around := b.rect().grow(7)
+	var view := ShoreFace.at(b, 0.0, 4.0)
+	for z: int in range(around.position.y, around.end.y):
+		for x: int in range(around.position.x, around.end.x):
+			if b.rect().grow(1).has_point(Vector2i(x, z)) or not _sim.paths.can_stand(x, z) and not (map.in_bounds(x, z) and _sim.roads.has_deck(map.index(x, z))):
+				continue
+			var cell := map.index(x, z)
+			if map.has_tree(cell) or _sim.paths.is_blocked(cell):
+				continue
+			# not in rows like soldiers
+			found.append([Vector2(x + 0.5, z + 0.5).distance_to(view) + (absi(hash(cell)) % 100) * 0.03, cell])
+	found.sort()
+	var out := PackedInt32Array()
+	for f: Array in found:
+		out.append(f[1])
+		if out.size() >= CROWD * 2:
+			break
+	return out
+
+
+# --- places to lie ------------------------------------------------------------------------------------------
+
+func _in_the_way(boat: Boat) -> bool:
+	var keep := _sim.harbour.lane()
+	if keep.is_empty():
+		return false
+	for cell: int in _cells_at(Vector2(boat.place.x, boat.place.y) / 100.0, boat.place.z):
+		if keep.has(cell):
+			return true
+	return false
+
+
+## Plans the way to a free place. When there is none now it stays and looks again later.
+func _sail_to_place(boat: Boat) -> void:
+	var visitor := _sim.harbour.ship
+	if visitor and visitor.phase != Ship.Phase.MOORED:
+		return
+	var here := boat.pose(_sim.tick)
+	var from := Vector2(here.x, here.y)
+	var start := from + Vector2(boat.out) * 4.0
+	boat.has_place = false
+	_note_occupied()
+	var avoid: Array[Vector2] = []
+	for other: Boat in boats.values():
+		if other != boat:
+			var at := other.pose(_sim.tick)
+			avoid.append(Vector2(at.x, at.y))
+			if other.has_place:
+				avoid.append(Vector2(other.place.x, other.place.y) / 100.0)
+	for spot: Array in _places(start, avoid):
+		var at: Vector2 = spot[1]
+		var out: Vector2i = spot[2]
+		var way := chart().way(start, at + Vector2(out) * 4.0, avoid)
+		if way.size() < 2:
+			continue
+		_plan(boat, from, way, at, out)
+		break
+	refresh()
+
+
+## [how good (less is better), middle, direction to the water]: decks first, then anchorages.
+func _places(from: Vector2, avoid: Array[Vector2]) -> Array[Array]:
+	var out: Array[Array] = []
+	var keep := _sim.harbour.lane()
+	for cell: int in _sim.roads.decks:
+		var kind: int = _sim.roads.kinds[cell]
+		if not RoadSystem.is_harbour(kind) or _sim.roads.decks[cell] != _sim.roads.level_of(kind):
+			continue
+		var at := Vector2i(cell % _sim.region.size, floori(cell / float(_sim.region.size)))
+		for d: Vector2i in PathGrid.NEIGHBOURS:
+			if _alongside(at, d, kind, keep):
+				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + HALF_WIDTH)
+				out.append([middle.distance_to(from) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0, middle, d])
+	out.sort()
+	if out.size() > 8:
+		out.resize(8)  # the others are much like these
+	var anchor: Array[Array] = []
+	for z: int in range(-ANCHOR_TO, ANCHOR_TO + 1, 4):
+		for x: int in range(-ANCHOR_TO, ANCHOR_TO + 1, 4):
+			var far := Vector2(x, z).length()
+			var at := from + Vector2(x, z)
+			if far < ANCHOR_FROM or far > ANCHOR_TO or at.y > _sim.region.size - 4 or not chart().is_free(Vector2i((at / SeaChart.STEP).round())):
+				continue
+			var good := true
+			for angle: int in 8:
+				var p := Vector2i((at + Berth.direction(angle * 45.0) * 7.0).floor())
+				good = good and SeaChart.free_water(_sim, p)
+				if good and _sim.region.in_bounds(p.x, p.y):
+					good = not occupied.has(_sim.region.index(p.x, p.y)) and not keep.has(_sim.region.index(p.x, p.y))
+			for other: Vector2 in avoid:
+				good = good and other.distance_to(at) > 15.0
+			if good:
+				anchor.append([far, at, Vector2i.ZERO])
+	anchor.sort()
+	if anchor.size() > 4:
+		anchor.resize(4)
+	out.append_array(anchor)
+	return out
+
+
+## A straight wall with free deep water, long enough for the ship.
+func _alongside(at: Vector2i, out: Vector2i, kind: int, keep: Dictionary[int, bool]) -> bool:
+	if not SeaChart.free_water(_sim, at + out):
+		return false
+	var map := _sim.region
+	var along := Vector2i(absi(out.y), absi(out.x))
+	for k: int in range(-WALL, WALL + 1):
+		var p := at + along * k
+		if not map.in_bounds(p.x, p.y) or not _sim.roads.has_deck(map.index(p.x, p.y)) or _sim.roads.decks[map.index(p.x, p.y)] != _sim.roads.level_of(kind):
+			return false
+	for k: int in range(-ShoreFace.HALF_LONG - 1, ShoreFace.HALF_LONG + 2):
+		for far: int in range(1, 7):
+			var p := at + along * k + out * far
+			if not SeaChart.free_water(_sim, p):
+				return false
+			if map.in_bounds(p.x, p.y) and (occupied.has(map.index(p.x, p.y)) or keep.has(map.index(p.x, p.y))):
+				return false
+	return true
+
+
+func _plan(boat: Boat, from: Vector2, way: PackedVector2Array, place: Vector2, out: Vector2i) -> void:
+	var angle := boat.track[-1] / 100.0
+	boat.track.clear()
+	boat.phase = Boat.Phase.SAIL
+	var time := float(_sim.tick)
+	boat.add_key(time, from, angle)
+	if from.distance_to(way[0]) > 0.5:
+		time = _pull(boat, time, from, way[0], angle)
+	var path := SeaChart.rounded(way)
+	var first := path[1] - path[0]
+	time = _turn(boat, time, path[0], angle, rad_to_deg(atan2(first.x, first.y)))
+	angle = boat.track[-1] / 100.0
+	boat.set_tick = roundi(time) - 6
+	var all := 0.0
+	for i: int in path.size() - 1:
+		all += path[i].distance_to(path[i + 1])
+	var gone := 0.0
+	for i: int in path.size() - 1:
+		var length := path[i].distance_to(path[i + 1])
+		var parts := ceili(length / 2.0)
+		var way_angle := rad_to_deg(atan2(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y))
+		for k: int in range(1, parts + 1):
+			gone += length / parts
+			time += length / parts / clampf(0.3 + minf(gone, all - gone) * 0.05, 0.3, SPEED)
+			angle += clampf(wrapf(way_angle - angle, -180.0, 180.0), -14.0, 14.0)
+			boat.add_key(time, path[i].lerp(path[i + 1], k / float(parts)), angle)
+	boat.furl_tick = maxi(roundi(time) - 26, boat.set_tick + 12)
+	if out != Vector2i.ZERO:
+		# lies along the wall, whichever way round is nearer
+		var along := 90.0 if out.y else 0.0
+		if absf(wrapf(along - angle, -180.0, 180.0)) > 90.0:
+			along += 180.0
+		time = _turn(boat, time, path[path.size() - 1], angle, along)
+		angle = boat.track[-1] / 100.0
+		_pull(boat, time, path[path.size() - 1], place, angle)
+	boat.place = Vector3i(roundi(place.x * 100.0), roundi(place.y * 100.0), roundi(fposmod(angle, 360.0)))
+	boat.out = out
+	boat.has_place = true
+
+
+static func _turn(boat: Boat, time: float, at: Vector2, from: float, to: float) -> float:
+	var by := wrapf(to - from, -180.0, 180.0)
+	var ticks := absf(by) / 4.0
+	for i: int in range(1, 9):
+		boat.add_key(time + ticks * i / 8.0 + i * 0.05, at, from + by * smoothstep(0.0, 1.0, i / 8.0))
+	return time + ticks + 0.4
+
+
+static func _pull(boat: Boat, time: float, from: Vector2, to: Vector2, angle: float) -> float:
+	var ticks := 4.0 + from.distance_to(to) / 0.35
+	for i: int in range(1, 9):
+		boat.add_key(time + ticks * i / 8.0, from.lerp(to, smoothstep(0.0, 1.0, i / 8.0)), angle)
+	return time + ticks
+
+
+# --- save ---------------------------------------------------------------------------------------------------
+
+func on_building_removed(b: Building) -> void:
+	if b.order:
+		_give_back(b)
+
+
+func to_dict() -> Dictionary:
+	var list: Array = []
+	for boat: Boat in boats.values():
+		list.append(boat.to_dict())
+	return {"next": _next_id, "boats": list}
+
+
+func from_dict(d: Dictionary) -> void:
+	boats.clear()
+	_stands.clear()
+	_chart = null
+	_next_id = int(d.get("next", 1))
+	for e: Dictionary in d.get("boats", []):
+		var boat := Boat.from_dict(e)
+		boats[boat.id] = boat
+	_note_occupied()

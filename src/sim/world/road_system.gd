@@ -45,6 +45,9 @@ var decks: Dictionary[int, int] = {}
 ## Low decks right by a high one that get no stairs up to it: bits of the directions (PathGrid.NEIGHBOURS).
 var flush: Dictionary[int, int] = {}
 
+## Goes up when roads or decks change.
+var version := 0
+
 var _sim: Simulation
 
 
@@ -142,9 +145,9 @@ static func cost_of(planks: int, bridge: int) -> Dictionary[StringName, int]:
 ## What a road of this kind from one cell to another would be. NONE removes the road along the line.
 func plan(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> RoadPlan:
 	var p := _plan(from, to, kind, stairs)
-	if not _sim.harbour.reserved.is_empty() and p.problem in [Problem.NONE, Problem.COST]:
+	if not (_sim.harbour.reserved.is_empty() and _sim.fleet.occupied.is_empty()) and p.problem in [Problem.NONE, Problem.COST]:
 		for cell: int in p.cells:
-			if _sim.harbour.reserved.has(cell):
+			if _sim.harbour.reserved.has(cell) or _sim.fleet.occupied.has(cell):
 				p.problem = Problem.SHIP
 				break
 	return p
@@ -231,9 +234,11 @@ func build(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> bo
 	changed.append_array(_settle_stairs())
 	if not trees.is_empty():
 		_sim.events.trees_removed.emit(trees)
+	version += 1
 	_sim.paths.on_roads_changed(changed, trees)
 	_sim.routine.on_roads_changed(p.cells)
 	_sim.harbour.on_roads_changed()
+	_sim.fleet.on_roads_changed()
 	_sim.events.roads_changed.emit(changed)
 	return true
 
@@ -631,6 +636,7 @@ func to_dict() -> Array:
 
 
 func from_dict(list: Array) -> void:
+	version += 1
 	kinds.clear()
 	along_x.clear()
 	decks.clear()

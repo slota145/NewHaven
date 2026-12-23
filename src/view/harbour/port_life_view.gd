@@ -40,9 +40,37 @@ var _centre := Vector3.ZERO
 var _home := Vector3.ZERO
 var _spread := 10.0
 var _light_timer := 0.0
-## The ship, when it is near the harbour: x, z and its angle.
-var _ship_near := false
-var _ship_pose := Vector3.ZERO
+## The ships gulls fly around.
+var _hulls: Array[Hull] = []
+## Shipyards or their ships have changed.
+var _fleet_changed := false
+
+
+## Where a ship is (x, z and its angle), and the oval around it that its hull, yards and bowsprit fit in.
+class Hull:
+	var pose := Vector3.ZERO
+	var wide := 6.6
+	var long := 14.5
+	var ahead := 1.5
+	var top := SHIP_TOP
+
+	func _init(p_pose: Vector3) -> void:
+		pose = p_pose
+
+	## Below 1 = inside.
+	func by(at: Vector3) -> float:
+		var flat := Vector2(at.x - pose.x, at.z - pose.y)
+		var front := Vector2(sin(pose.z), cos(pose.z))
+		return Vector2(flat.dot(Vector2(front.y, -front.x)) / wide, (flat.dot(front) - ahead) / long).length()
+
+
+static func _cutter(pose: Vector3, top: float) -> Hull:
+	var h := Hull.new(pose)
+	h.wide = 2.9
+	h.long = 8.0
+	h.ahead = 0.8
+	h.top = top
+	return h
 
 
 class Gull:
@@ -69,6 +97,7 @@ class Gull:
 func setup(sim: Simulation, ground: Material) -> void:
 	_sim = sim
 	_ground = ground
+	sim.events.fleet_changed.connect(func() -> void: _fleet_changed = true)
 	_shine.shader = ShipView.SHADER
 	_shine.set_shader_parameter("water_y", -100.0)
 	_cloth.shader = ShipView.SHADER
@@ -113,6 +142,9 @@ func _process(delta: float) -> void:
 	if _layout != _sim.harbour.layout:
 		_layout = _sim.harbour.layout
 		_build()
+	elif _fleet_changed:
+		_gather()
+	_fleet_changed = false
 	if _lamps.is_empty() and gulls.is_empty():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
@@ -277,22 +309,25 @@ func _light_nearest(delta: float, night: float) -> void:
 
 func _gather() -> void:
 	var cells := _layout.views.keys()
-	if cells.is_empty():
-		gulls.clear()
-		_flock.instance_count = 0
-		return
 	var sum := Vector2.ZERO
 	for cell: int in cells:
-		sum += Walk.centre(cell, _sim.region.size)
-	sum /= cells.size()
+		sum += Walk.centre(cell, _sim.region.size) / cells.size()
+	if cells.is_empty():
+		# without a port some live at a shipyard
+		var yards := _sim.fleet.yards().filter(func(b: Building) -> bool: return b.done)
+		if yards.is_empty():
+			gulls.clear()
+			_flock.instance_count = 0
+			return
+		sum = ShoreFace.at(yards[0], 0.0, 9.0)
 	_home = Vector3(sum.x, 0, sum.y)
-	_spread = 0.0
+	_spread = 10.0 if cells.is_empty() else 0.0
 	for cell: int in cells:
 		_spread += Walk.centre(cell, _sim.region.size).distance_to(sum) / cells.size()
 	if gulls.is_empty():
 		_centre = _home
 	@warning_ignore("integer_division")
-	var count := clampi(3 + cells.size() / 12, 3, MAX_GULLS)
+	var count := clampi((5 if cells.is_empty() else 3) + cells.size() / 12, 3, MAX_GULLS)
 	gulls.resize(mini(gulls.size(), count))
 	while gulls.size() < count:
 		var g := Gull.new()
@@ -305,7 +340,9 @@ func _gather() -> void:
 		g.at = _home + Vector3(cos(g.angle) * g.radius, SKY, sin(g.angle) * g.radius)
 		g.safe = SKY
 		gulls.append(g)
-	for g: Gull in gulls:  # the posts have changed
+	for g: Gull in gulls:  # the posts may have changed
+		if g.perch >= 0 and g.perch < _perches.size() and _perches[g.perch].distance_to(g.at) < 0.2 and g.state == Gull.State.SIT:
+			continue
 		g.perch = -1
 		if g.state != Gull.State.FLY:
 			g.state = Gull.State.RISE
@@ -331,11 +368,24 @@ func _fly(delta: float, now: float, night: float) -> void:
 	# they fly out to a ship under way and come in with it, and circle over a moored one
 	var goal := _home
 	var ship := _sim.harbour.ship
-	_ship_near = ship != null and ship.pose(_sim.tick).y < _sim.region.size + 60
-	if _ship_near:
-		_ship_pose = ship.pose(_sim.tick)
-		if ship.phase != Ship.Phase.MOORED and _ship_pose.y < _sim.region.size + 40:
-			goal = Vector3(_ship_pose.x, 0.0, _ship_pose.y)
+	_hulls.clear()
+	if ship != null and ship.pose(_sim.tick).y < _sim.region.size + 60:
+		var pose := ship.pose(_sim.tick)
+		_hulls.append(Hull.new(pose))
+		if ship.phase != Ship.Phase.MOORED and pose.y < _sim.region.size + 40:
+			goal = Vector3(pose.x, 0.0, pose.y)
+	var feast := _sim.fleet.festive()
+	for boat: Boat in _sim.fleet.boats.values():
+		var pose := boat.pose(_sim.tick)
+		_hulls.append(_cutter(pose, 14.5 if boat.phase == Boat.Phase.SLIDE else 11.5))
+		if feast and boat.yard == feast.id and boat.phase <= Boat.Phase.REST:
+			goal = Vector3(pose.x, 0.0, pose.y)
+	for b: Building in _sim.fleet.yards():
+		if b.order and b.order.stage > 0:
+			var at := ShoreFace.at(b, 0.0, ShoreFace.STOCKS)
+			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 14.5))
+			if b == feast:
+				goal = Vector3(at.x, 0.0, at.y)
 	_centre = _centre.move_toward(goal, delta * 7.0)
 	var wide := clampf(_spread / 14.0, 0.8, 2.2)
 	if goal != _home:
@@ -414,9 +464,10 @@ func _move(g: Gull, i: int, delta: float, now: float, night: float, wide: float)
 	if g.state == Gull.State.FLY and g.at.y < g.safe:
 		wanted = Vector3(wanted.x * 0.5, 5.0, wanted.z * 0.5)  # first up
 	g.speed = g.speed.lerp(wanted, 1.0 - exp(-delta * (6.0 if g.state == Gull.State.LAND else 2.5)))
-	var above := g.at.y >= SHIP_TOP
+	var before := g.at.y
 	g.at += g.speed * delta
-	_avoid_ship(g, delta, above)
+	for h: Hull in _hulls:
+		_avoid_ship(g, h, delta, before >= h.top)
 	# never into a deck, a wall or a tree
 	if g.perch < 0 or Vector2(g.at.x - _perches[g.perch].x, g.at.z - _perches[g.perch].z).length() > 0.6:
 		var solid := _solid(g.at) + 0.45
@@ -457,23 +508,14 @@ func _clearance(at: Vector3) -> float:
 	return h
 
 
-## Where the point is in the oval around the ship: below 1 = inside. Its hull, yards and bowsprit fit in it.
-func _by_ship(at: Vector3) -> float:
-	var flat := Vector2(at.x - _ship_pose.x, at.z - _ship_pose.y)
-	var ahead := Vector2(sin(_ship_pose.z), cos(_ship_pose.z))
-	return Vector2(flat.dot(Vector2(ahead.y, -ahead.x)) / 6.6, (flat.dot(ahead) - 1.5) / 14.5).length()
-
-
-func _avoid_ship(g: Gull, delta: float, above: bool) -> void:
-	if not _ship_near:
-		return
-	var inside := _by_ship(g.at)
+func _avoid_ship(g: Gull, ship: Hull, delta: float, above: bool) -> void:
+	var inside := ship.by(g.at)
 	if inside >= 1.15:
 		return
 	if above:
-		g.at.y = maxf(g.at.y, SHIP_TOP)  # comes down only beside it
+		g.at.y = maxf(g.at.y, ship.top)  # comes down only beside it
 		return
-	var out := Vector3(g.at.x - _ship_pose.x, 0, g.at.z - _ship_pose.y)
+	var out := Vector3(g.at.x - ship.pose.x, 0, g.at.z - ship.pose.y)
 	out = out.normalized() if out.length() > 0.1 else Vector3.RIGHT
 	# away from it, and along it, so nobody is stuck behind it
 	var push := clampf((1.15 - inside) / 0.15, 0.0, 1.0)
@@ -481,17 +523,12 @@ func _avoid_ship(g: Gull, delta: float, above: bool) -> void:
 	g.speed -= out * inwards * push
 	g.at += (out * 6.0 + Vector3(out.z, 0, -out.x) * 3.0 * g.way) * push * delta
 	# and never into it, whatever pushes it there (a ship under way comes towards it as well)
-	inside = _by_ship(g.at)
-	if inside < 1.0:
-		var flat := Vector3(g.at.x - _ship_pose.x, 0, g.at.z - _ship_pose.y)
-		for step: int in 200:
-			flat += out * 0.1
-			g.at.x = _ship_pose.x + flat.x
-			g.at.z = _ship_pose.y + flat.z
-			if _by_ship(g.at) >= 1.0:
-				break
+	for step: int in 200:
+		if ship.by(g.at) >= 1.0:
+			break
+		g.at += out * 0.1
 
 
 ## Nobody sits under the yards of a ship.
 func _perch_clear(p: int) -> bool:
-	return not _ship_near or _by_ship(_perches[p]) > 1.2
+	return _hulls.all(func(h: Hull) -> bool: return h.by(_perches[p]) > 1.2)

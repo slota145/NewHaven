@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_lqoil"]
+
+[resource]
+script = ExtResource("1_lqoil")
+id = &"shipyard"
+display_name = "Stocznia"
+description = "Tu powstają nasze statki, na razie kutry rybackie. Postaw ją nad morzem, a sama ustawi się pochylnią do wody: na plaży albo tuż przy kamiennym nabrzeżu. Potem dotknij jej, zamów kuter i nadaj mu imię."
+category = &"production"
+footprint = Vector2i(16, 14)
+build_cost = Dictionary[StringName, int]({
+&"planks": 24,
+&"wood": 30
+})
+build_time = 480
+workers = 4
+job_male = "szkutnik"
+job_female = "szkutniczka"
+recipe_inputs = Dictionary[StringName, int]({
+&"planks": 6,
+&"wood": 4
+})
+recipe_time = 240
+wall_color = Color(0.72, 0.55, 0.38, 1)
+roof_color = Color(0.6, 0.45, 0.25, 1)
+wall_height = 3.4
+chimney = true
+slip = true
+work_spots = Array[Vector3]([Vector3(-2.6, 0, 90), Vector3(2.6, -2, 270), Vector3(-2.6, -3, 90), Vector3(2.6, 2, 270)])
+work_poses = Array[String](["ship", "ship", "ship", "ship"])

@@ -1,0 +1,118 @@
+class_name ShipOnStocks
+extends Node3D
+## The moving part of a shipyard: the ship as far as it is built with its props and boards, the crane that swings
+## timber over to it, and pennants when a launch is near.
+
+const FAR := 260.0
+## The ship is drawn anew so many times in a stage.
+const LOOKS := 6
+
+var _sim: Simulation
+var _b: Building
+var _def: BuildingDef
+var _high := 1.5
+var _ship := Node3D.new()
+var _hull := MeshInstance3D.new()
+var _rigging := MeshInstance3D.new()
+## Boom, gaff and the furled sails, once the mast stands.
+var _sails := CutterRig.new()
+var _staging := MeshInstance3D.new()
+var _arm := MeshInstance3D.new()
+var _drum := MeshInstance3D.new()
+var _rope := MeshInstance3D.new()
+var _hook := MeshInstance3D.new()
+var _load := MeshInstance3D.new()
+var _poles := MeshInstance3D.new()
+var _cloth := MeshInstance3D.new()
+var _wood := ShaderMaterial.new()
+var _look := -1
+
+
+func setup(sim: Simulation, b: Building, def: BuildingDef, material: Material) -> void:
+	_sim = sim
+	_b = b
+	_def = def
+	_high = ShipyardModels.high_of(b)
+	_wood.shader = ShipView.SHADER
+	_wood.set_shader_parameter("water_y", sim.region.water_level_m() - 0.1)
+	var flags := ShaderMaterial.new()
+	flags.shader = ShipView.SHADER
+	flags.set_shader_parameter("water_y", -100.0)
+	flags.set_shader_parameter("wave", 0.05)
+	add_child(_ship)
+	_ship.transform = ShipyardModels.stocks(_high)
+	for part: MeshInstance3D in [_hull, _rigging]:
+		part.material_override = _wood
+		_ship.add_child(part)
+	_ship.add_child(_sails)
+	_sails.setup(_wood, sim.region.water_level_m() - 0.1)
+	_arm.mesh = ShipyardModels.arm_mesh()
+	_drum.mesh = ShipyardModels.drum_mesh()
+	_rope.mesh = ShipyardModels.rope_mesh()
+	_hook.mesh = ShipyardModels.hook_mesh()
+	_load.mesh = ShipyardModels.sling_mesh()
+	for part: MeshInstance3D in [_staging, _arm, _drum, _rope, _hook, _load, _poles]:
+		part.material_override = material
+		add_child(part)
+	for part: MeshInstance3D in [_arm, _drum, _rope, _hook, _load]:
+		part.visibility_range_end = BuildingsView.FAR
+		part.visibility_range_end_margin = 3.0
+	var festive := ShipyardModels.bunting(_high, b.paved)
+	_poles.mesh = festive[0]
+	_cloth.mesh = festive[1]
+	_cloth.material_override = flags
+	add_child(_cloth)
+	advance(0.0)
+
+
+func advance(alpha: float) -> void:
+	var built := ShipOrder.built(_b, _def, alpha)
+	var look := ceili(built * LOOKS - 0.001) if _b.order else 0
+	if look != _look:
+		_look = look
+		_show(look / float(LOOKS))
+	var festive := _sim.fleet.festive() == _b
+	_poles.visible = festive
+	_cloth.visible = festive
+	_swing(built)
+
+
+func _show(built: float) -> void:
+	_ship.visible = built > 0.0
+	_staging.visible = built > 0.0
+	_sails.visible = built > 6.8
+	if built <= 0.0:
+		return
+	_hull.mesh = CutterMesh.hull(built)
+	_staging.mesh = ShipyardModels.staging(built, _high, _b.paved)
+	_rigging.mesh = CutterMesh.rigging(built - 6.0) if built > 6.0 else null
+	_sails.pose(0.0, 0.0)
+
+
+## The arm with what hangs from it.
+func _swing(built: float) -> void:
+	var stage := floori(built)
+	var part := built - stage
+	var busy := _b.cycle_active and ShipWork.lifts(stage)
+	var t := ShipWork.lift_of(part) if busy else 0.0
+	var turn := ShipWork.arm(part) if busy else ShipWork.arm(0.0)
+	var foot := Vector3(ShipyardModels.CRANE.x, ShipyardModels.floor_y(_high, _b.paved, ShipyardModels.CRANE.x, ShipyardModels.CRANE.z), ShipyardModels.CRANE.z)
+	var tip := foot + Vector3(sin(turn) * ShipyardModels.ARM_REACH, ShipyardModels.ARM_Y, cos(turn) * ShipyardModels.ARM_REACH)
+	# down for the load, up, over, down into the ship, up and back
+	var ground := ShipyardModels.floor_y(_high, _b.paved, ShipyardModels.PICK.x, ShipyardModels.PICK.z) + 1.1
+	var up := tip.y - 0.45
+	var into := minf(ShipyardModels.rail_y(_high, 0.0) + 3.1, up)
+	var y := ground if t < 0.08 else lerpf(ground, up, smoothstep(0.08, 0.24, t))
+	if t > 0.42:
+		y = lerpf(up, into, smoothstep(0.42, 0.52, t) - smoothstep(0.58, 0.68, t))
+	if t > 0.88:
+		y = lerpf(up, ground, smoothstep(0.88, 0.99, t))
+	if not busy:
+		y = up - 0.6
+	_arm.transform = Transform3D(Basis(Vector3.UP, turn), foot)
+	_drum.transform = _arm.transform * Transform3D(Basis(Vector3.RIGHT, y * 5.0), Vector3(0, 1.05, -0.6))
+	_rope.transform = Transform3D(Basis.from_scale(Vector3(1, maxf(tip.y - y, 0.05), 1)), tip)
+	_hook.position = Vector3(tip.x, y, tip.z)
+	_load.visible = busy and t > 0.02 and t < 0.56
+	# it hangs along the ship
+	_load.transform = Transform3D(Basis(Vector3.UP, 0.12 * sin(Time.get_ticks_msec() / 900.0)), Vector3(tip.x, y - 0.1, tip.z))

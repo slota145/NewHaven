@@ -20,6 +20,8 @@ const GRID_RADIUS := 5
 const NONE := Vector2i(-1, -1)
 ## A quarry looks for its place at a big rock this far around (m).
 const ROCK_REACH := 12
+## A shipyard looks for the shore this far around (m).
+const SHORE_REACH := 10
 
 var runner: SimRunner
 ## While roads are drawn, touches are not for this tool.
@@ -88,10 +90,10 @@ func rotate_building() -> void:
 	if not active():
 		return
 	var centre := _centre_cell()
-	if _seeks_rock() and origin != NONE:
-		# another side of the rock that is near enough
+	if (_seeks_rock() or _seeks_shore()) and origin != NONE:
+		# another side of the rock or bank that is near enough
 		for k: int in range(1, 4):
-			if _to_rock(centre, (rotation_q + k) % 4):
+			if _snap(centre, (rotation_q + k) % 4):
 				return
 	rotation_q = (rotation_q + 1) % 4
 	if origin != NONE:
@@ -231,9 +233,9 @@ func _tap(screen_pos: Vector2) -> void:
 
 
 ## Puts the preview so that the given cell is in its middle.
-## A quarry goes to the nearest free place at a big rock by itself and turns its back to it.
+## A quarry goes to the nearest free place at a big rock by itself and turns its back to it, a shipyard to the shore.
 func _move_to(cell: Vector2i) -> void:
-	if not _seeks_rock() or not _to_rock(cell):
+	if not (_seeks_rock() or _seeks_shore()) or not _snap(cell):
 		_set_origin(cell - _half())
 
 
@@ -248,8 +250,15 @@ func _seeks_rock() -> bool:
 	return def != null and def.rock_cells > 0 and RockFace.applies(runner.simulation.region)
 
 
-func _to_rock(cell: Vector2i, only := -1) -> bool:
-	var spot := RockFace.nearest(runner.simulation, runner.simulation.building_defs[def_id], cell, ROCK_REACH, only)
+func _seeks_shore() -> bool:
+	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
+	return def != null and def.slip
+
+
+func _snap(cell: Vector2i, only := -1) -> bool:
+	var sim := runner.simulation
+	var def: BuildingDef = sim.building_defs[def_id]
+	var spot := ShoreFace.nearest(sim, def, cell, SHORE_REACH, only) if def.slip else RockFace.nearest(sim, def, cell, ROCK_REACH, only)
 	if spot.z < 0:
 		return false
 	if spot.z != rotation_q:
@@ -300,7 +309,14 @@ func _refresh() -> void:
 		b.face = true
 		b.base_height = RockFace.floor_of(sim.region, Rect2i(origin, s), rotation_q) - 1
 		b.ground_low = b.base_height
-	_preview_material.no_depth_test = b.face  # seen through the rock that will be cut away
+	if def.slip:
+		var site := ShoreFace.survey(sim, Rect2i(origin, s), rotation_q)
+		if site.ground > 0:
+			b.paved = site.paved
+			b.base_height = site.ground - 1
+			b.wet = site.wet
+			b.over_water = site.ground - sim.region.water_level
+	_preview_material.no_depth_test = b.face or (def.slip and not b.paved)  # seen through the rock that will be cut away
 	_preview.mesh = BuildingModels.build(def, b, 1.0, 1.0)
 	var centre := Vector2(origin) + Vector2(s) * 0.5
 	_preview.transform = Transform3D(Basis(Vector3.UP, rotation_q * PI * 0.5),
@@ -318,7 +334,7 @@ func _refresh() -> void:
 	if def.employs():
 		hint += "%smiejsca pracy: %d (wolne ręce: %d)" % [" · " if hint != "" else "", def.workers,
 			sim.workforce.unemployed()]
-	if def.produces():
+	if def.works():
 		var way := sim.logistics.store_distance(sim.region.index(clampi(floori(centre.x), 0, sim.region.size - 1),
 			clampi(floori(centre.y), 0, sim.region.size - 1)))
 		if way >= 0.0:
@@ -384,10 +400,10 @@ func _line(m: MeshBuilder, lo: Vector3, hi: Vector3, color: Color) -> void:
 func _cell_blocks(def: BuildingDef, x: int, z: int) -> bool:
 	var sim := runner.simulation
 	var map := sim.region
-	if map.is_water(x, z) or sim.buildings.at(Vector2i(x, z)) != 0 or sim.roads.has(map.index(x, z)):
+	if (map.is_water(x, z) and not (def and def.slip)) or sim.buildings.at(Vector2i(x, z)) != 0 or sim.roads.has(map.index(x, z)):
 		return true
 	var tid := map.terrain_id(x, z)
-	if def and def.rock_cells > 0 and tid == &"rock":
+	if def and (tid == &"rock" and (def.slip or def.rock_cells > 0) or tid == &"water" and def.slip):
 		return false
 	var tdef: TerrainDef = sim.terrain_defs.get(tid)
 	return (tdef != null and not tdef.buildable) or (def != null and not def.allowed_terrain.is_empty()

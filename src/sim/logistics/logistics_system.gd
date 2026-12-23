@@ -303,21 +303,21 @@ func _best(from: int, only: int, cart := false) -> Haul:
 	for id: int in ids:
 		var b: Building = _sim.buildings.buildings[id]
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
-		if not b.done or def == null or not def.produces():
+		if not b.done or def == null or not def.works():
 			continue
 		var way := Vector2i(-1, -1)
 		var served := not cart and not only and _is_served(b)
 		for deliver: bool in [false, true]:
 			if deliver and (b.paused or b.wanted_workers <= 0):
 				continue
-			var recipe := def.recipe_inputs if deliver else ProductionSystem.outputs(b, def)
+			var recipe := ProductionSystem.needs(b, def) if deliver else ProductionSystem.outputs(b, def)
 			for good: StringName in recipe:
 				var count := 0
 				var urgent := false
 				if deliver:
 					var coming: int = b.input.get(good, 0) + _promised(id, good, true)
 					urgent = coming < recipe[good]
-					count = mini(ProductionSystem.buffer_limit(def, recipe, good) - coming,
+					count = mini(ProductionSystem.wanted(b, def, good) - coming,
 						_sim.stockpile.amount(good) - _booked.get(good, 0))
 				else:
 					count = b.output.get(good, 0) - _promised(id, good, false)
@@ -377,15 +377,15 @@ func _move_all() -> void:
 	for id: int in _sim.buildings.buildings:
 		var b: Building = _sim.buildings.buildings[id]
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
-		if not b.done or def == null or not def.produces():
+		if not b.done or def == null or not def.works():
 			continue
 		for good: StringName in b.output:
 			stock.add(good, b.output[good])
 			b.output[good] = 0
 		if b.paused:
 			continue
-		for good: StringName in def.recipe_inputs:
-			var want: int = ProductionSystem.buffer_limit(def, def.recipe_inputs, good) - b.input.get(good, 0)
+		for good: StringName in ProductionSystem.needs(b, def):
+			var want: int = ProductionSystem.wanted(b, def, good) - b.input.get(good, 0)
 			var part := clampi(want, 0, stock.amount(good))
 			stock.add(good, -part)
 			b.input[good] = b.input.get(good, 0) + part

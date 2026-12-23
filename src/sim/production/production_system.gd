@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -18,6 +18,8 @@ const STATUS_TEXT := {
 	Status.OFF_HOURS: "Po godzinach pracy",
 	Status.NO_WORKERS: "Brak rąk do pracy",
 	Status.CLOSED: "Zamknięty (0 miejsc pracy)",
+	Status.NO_ORDER: "Czeka na zamówienie",
+	Status.LAUNCH: "Gotowy do wodowania!",
 }
 ## Statuses that need the player's attention (the view marks the building).
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS]
@@ -58,9 +60,9 @@ func step() -> void:
 		if not b.done:
 			continue
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
-		if def == null or not def.produces():
+		if def == null or not def.works():
 			continue
-		b.status = _work(b, def, working_hours)
+		b.status = _build_ship(b, def, working_hours) if def.slip else _work(b, def, working_hours)
 
 
 ## Total work (worker-minutes) one cycle needs.
@@ -106,6 +108,55 @@ static func smooth_progress(b: Building, def: BuildingDef, alpha: float) -> floa
 ## How many goods a full buffer holds: some cycles, but always enough for people to carry a good load.
 static func buffer_limit(def: BuildingDef, recipe: Dictionary[StringName, int], good: StringName) -> int:
 	return maxi(recipe.get(good, 0) * maxi(def.buffer_cycles, 1), MIN_BUFFER)
+
+
+## What a building wants brought to it now, for one cycle.
+static func needs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
+	if def.slip and _stages_to_begin(b) == 0:
+		return {}
+	return def.recipe_inputs
+
+
+## How much of a good it keeps ready: a shipyard only what the ordered ship still needs.
+static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
+	if def.slip:
+		return def.recipe_inputs.get(good, 0) * mini(_stages_to_begin(b), maxi(def.buffer_cycles, 1))
+	return buffer_limit(def, def.recipe_inputs, good)
+
+
+## Stages of the ordered ship whose timber has not been used yet.
+static func _stages_to_begin(b: Building) -> int:
+	return ShipOrder.STAGES - b.order.stage - (1 if b.cycle_active else 0) if b.order else 0
+
+
+## One stage after another, each from its own timber.
+func _build_ship(b: Building, def: BuildingDef, working_hours: bool) -> Status:
+	if b.order == null:
+		return Status.NO_ORDER
+	if b.order.ready():
+		return Status.LAUNCH
+	if b.paused:
+		return Status.PAUSED
+	if b.wanted_workers <= 0:
+		return Status.CLOSED
+	if b.workers <= 0:
+		return Status.NO_WORKERS
+	if not b.cycle_active:
+		for good: StringName in def.recipe_inputs:
+			if b.input.get(good, 0) < def.recipe_inputs[good]:
+				return Status.NO_INPUT
+		for good: StringName in def.recipe_inputs:
+			b.input[good] -= def.recipe_inputs[good]
+		b.cycle_active = true
+		b.work = 0
+	if not working_hours:
+		return Status.OFF_HOURS
+	b.work += maxi(b.workers - _away.get(b.id, 0), 0)
+	if b.work >= cycle_work(b, def):
+		b.order.stage += 1
+		b.cycle_active = false
+		b.work = 0
+	return Status.WORKING
 
 
 func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:

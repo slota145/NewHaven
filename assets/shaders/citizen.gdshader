@@ -307,7 +307,7 @@ void vertex() {
 		nod = -0.15;
 		hip = vec2(-0.5, 0.35);
 		knee = vec2(0.5, 0.1);
-	} else {
+	} else if (pose < 39.5) {
 		float t = pose - 38.0;
 		float lift = t < 0.6 ? smoothstep(0.0, 0.6, t) : 1.0 - smoothstep(0.62, 0.79, t);
 		arm = vec2(-0.72, -0.72 - 0.35 * lift);
@@ -318,6 +318,98 @@ void vertex() {
 		nod = 0.12;
 		hip = vec2(-0.2, 0.2);
 		knee = vec2(0.2, 0.08);
+	} else if (pose < 41.5) {
+		// a big mallet against the hull ahead: back over the shoulder, then forwards at the height of the chest
+		float t = pose - 40.0;
+		float lift = t < 0.6 ? smoothstep(0.0, 0.6, t) : 1.0 - smoothstep(0.62, 0.79, t);
+		arm = vec2(-1.25, -1.3 - 0.55 * lift);
+		elbow = vec2(-0.35, -0.3 - 1.25 * lift);
+		wrist = 0.75 - 0.35 * lift;
+		grip = 0.2;
+		twist = -0.35 * lift + 0.1;
+		bend = 0.1 - 0.12 * lift;
+		hip = vec2(-0.35, 0.25);
+		knee = vec2(0.32, 0.1);
+	} else if (pose < 43.5) {
+		// the iron held in a seam ahead, quick taps on it
+		float t = pose - 42.0;
+		float lift = t < 0.6 ? smoothstep(0.0, 0.6, t) : 1.0 - smoothstep(0.62, 0.79, t);
+		arm = vec2(-1.0, -0.95 - 0.3 * lift);
+		elbow = vec2(-0.5, -0.75 - 0.75 * lift);
+		wrist = 1.2 - 0.3 * lift;
+		grip = 0.55;
+		bend = 0.12;
+		nod = 0.05;
+		hip = vec2(-0.3, 0.2);
+		knee = vec2(0.28, 0.08);
+	} else if (pose < 45.5) {
+		// the long brush goes up and down over the planks
+		float s = sin((pose - 44.0) * TAU);
+		arm = vec2(-1.0 - 0.3 * s, -0.75 - 0.35 * s);
+		elbow = vec2(-0.45, -0.85 + 0.2 * s);
+		wrist = 0.7 - 0.25 * s;
+		grip = 0.5;
+		bend = 0.14 - 0.08 * s;
+		nod = -0.12 * s;
+		hip = vec2(-0.35, 0.25);
+		knee = vec2(0.35, 0.1);
+	} else if (pose < 47.5) {
+		// the adze between the feet, along the beam
+		float t = pose - 46.0;
+		float lift = t < 0.6 ? smoothstep(0.0, 0.6, t) : 1.0 - smoothstep(0.62, 0.79, t);
+		arm = vec2(-0.55 - 0.75 * lift);
+		elbow = vec2(-0.2 - 0.35 * lift);
+		wrist = 0.85 - 0.45 * lift;
+		grip = 0.8;
+		bend = 0.62 - 0.22 * lift;
+		nod = -0.2;
+		hip = vec2(-0.25);
+		knee = vec2(0.3);
+	} else if (pose < 49.5) {
+		// both hands go round with the cranks of the winch
+		float a = (pose - 48.0) * TAU;
+		arm = vec2(-0.75 - 0.3 * sin(a), -0.75 + 0.3 * sin(a));
+		elbow = vec2(-0.5 - 0.35 * cos(a), -0.5 + 0.35 * cos(a));
+		grip = 0.15;
+		bend = 0.28 + 0.06 * sin(a * 2.0);
+		twist = 0.12 * sin(a);
+		nod = -0.1;
+		hip = vec2(-0.45, 0.3);
+		knee = vec2(0.45, 0.12);
+	} else if (pose < 51.5) {
+		// the sledgehammer swings low from the right against a prop
+		float t = pose - 50.0;
+		float wind = t < 0.62 ? smoothstep(0.0, 0.62, t) : 1.0 - smoothstep(0.65, 0.8, t);
+		arm = vec2(-0.75 - 0.35 * wind);
+		elbow = vec2(-0.25 - 0.3 * wind);
+		grip = 0.8;
+		wrist = 1.0 - 0.1 * wind;
+		roll = -1.57;
+		twist = 1.3 * wind - 0.15;
+		bend = 0.34 - 0.2 * wind;
+		hip = vec2(-0.45, 0.35);
+		knee = vec2(0.5, 0.15);
+	} else if (pose < 53.5) {
+		// stirs the cauldron with a long pole
+		float a = (pose - 52.0) * TAU;
+		arm = vec2(-1.15 + 0.14 * sin(a));
+		elbow = vec2(-0.65 - 0.2 * cos(a));
+		wrist = 2.2 + 0.12 * cos(a);
+		grip = 0.75;
+		twist = 0.16 * cos(a);
+		bend = 0.12 + 0.05 * sin(a);
+		nod = 0.1;
+	} else {
+		// walks with a plank on the right shoulder, one hand on it
+		float a = (pose - 54.0) * TAU;
+		float s = sin(a);
+		float c = cos(a);
+		hip = vec2(s, -s) * 0.45 - 0.05;
+		knee = 0.13 + 0.8 * vec2(max(-c, 0.0), max(c, 0.0));
+		arm = vec2(-s * 0.4, -1.15);
+		elbow = vec2(-0.35, -1.7);
+		spread.y = 0.22;
+		bend = 0.05;
 	}
 	if (head >= 128 && !lying) {
 		bend += 0.2;

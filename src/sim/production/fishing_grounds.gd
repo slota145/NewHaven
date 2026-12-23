@@ -126,11 +126,11 @@ func way(sim: Simulation, from: int, to: int) -> PackedInt32Array:
 	# from the water towards the landing, then turned round if needed
 	var ahead := landing.w * size + landing.z
 	var first := shore + ahead * STRAIGHT
-	var before := _spread(sim, first, sim.harbour.reserved, start)
+	var before := _spread(sim, first, _taken(sim), start)
 	if not before.has(start):
 		return out
 	for i: int in range(1, STRAIGHT):
-		if sim.harbour.reserved.has(shore + ahead * i):
+		if sim.harbour.reserved.has(shore + ahead * i) or sim.fleet.occupied.has(shore + ahead * i):
 			return out
 	var cell := start
 	while cell != first:
@@ -143,10 +143,17 @@ func way(sim: Simulation, from: int, to: int) -> PackedInt32Array:
 	return out
 
 
+## Water that ships need now.
+static func _taken(sim: Simulation) -> Dictionary[int, bool]:
+	if sim.harbour.reserved.is_empty():
+		return sim.fleet.occupied
+	return sim.harbour.reserved.merged(sim.fleet.occupied)
+
+
 func _find_waters(sim: Simulation) -> void:
 	var map := sim.region
 	var first := map.index(landing.x + landing.z * STRAIGHT, landing.y + landing.w * STRAIGHT)
-	var before := _spread(sim, first, {})
+	var before := _spread(sim, first, sim.fleet.occupied)
 	var good: Array[int] = []
 	for cell: int in before:
 		@warning_ignore("integer_division")
@@ -172,7 +179,7 @@ func _spread(sim: Simulation, first: int, keep: Dictionary[int, bool], until := 
 	for z: int in range(maxi(1, -from.y), mini(side - 1, map.size - from.y)):
 		for x: int in range(maxi(1, -from.x), mini(side - 1, map.size - from.x)):
 			var there := (z + from.y) * map.size + x + from.x
-			if map.terrain[there] == RegionMap.WATER and not sim.roads.has(there):
+			if map.terrain[there] == RegionMap.WATER and not sim.roads.has(there) and sim.buildings.occupancy[there] == 0:
 				water[z * side + x] = 1
 	# not through the boats lying at the landing
 	for k: int in range(-1, BOAT_WIDE * 2 - 1):
@@ -240,12 +247,16 @@ static func _room_for_boats(sim: Simulation, bank: Vector4i, count: int, taken: 
 
 ## Water with nothing built over it.
 static func _open(sim: Simulation, at: Vector2i) -> bool:
-	return sim.region.in_bounds(at.x, at.y) and sim.region.is_water(at.x, at.y) and not sim.roads.has(sim.region.index(at.x, at.y))
+	return sim.region.in_bounds(at.x, at.y) and sim.region.is_water(at.x, at.y) and not sim.roads.has(sim.region.index(at.x, at.y)) \
+		and sim.buildings.occupancy[sim.region.index(at.x, at.y)] == 0
 
 
-## Water where the harbour's own rowing boats lie.
+## Water where the harbour's own rowing boats lie, and what our ships need.
 static func _boats_of_the_port(sim: Simulation) -> Dictionary[Vector2i, bool]:
 	var out: Dictionary[Vector2i, bool] = {}
+	for cell: int in sim.fleet.occupied:
+		@warning_ignore("integer_division")
+		out[Vector2i(cell % sim.region.size, cell / sim.region.size)] = true
 	for boat: Vector4i in sim.harbour.layout.boats:
 		var d := Vector2i(boat.z, boat.w)
 		var side := Vector2i(absi(d.y), absi(d.x))

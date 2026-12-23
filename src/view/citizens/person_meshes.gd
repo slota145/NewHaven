@@ -17,11 +17,12 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed"]
-const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard"]
+const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
+	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole"]
 ## Hairstyles; the last of each fit under a hat.
 const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
 const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
@@ -209,6 +210,14 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.coat = Color("#3f6141")
 			c.gloves = Color("#5b4030")
 			c.hat = &"felt"
+		&"shipyard":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#e3d6b8")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#3f5878")
+			c.apron = Color("#4b3a30")
+			c.bib = true
+			c.hat = &"linen_scarf"
 	return c
 
 
@@ -608,8 +617,8 @@ func _hat(hat: StringName) -> void:
 			_b(h, f, LINEN, -1.0, 30.6, -5.6, 1.0, 32.4, -4.8)
 			_b(h, f, _dark(LINEN, 0.92), 0.4, 28.2, -5.5, 1.5, 30.8, -5.0)
 			_b(h, f, _dark(LINEN, 0.92), -1.5, 28.8, -5.5, -0.4, 30.8, -5.0)
-		&"kerchief", &"white_scarf":
-			var c := Color("#8d8a86") if hat == &"kerchief" else WHITE
+		&"kerchief", &"white_scarf", &"linen_scarf":
+			var c := Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#b3a488")
 			_round(f, c, 4.9, 31.0, 34.0, 0.7, -0.2, false)
 			_round(f, _light(c, 1.06), 4.2, 34.0, 35.2, 0.9, -0.2)
 			_b(h, f, _dark(c, 0.9), -4.9, 31.0, 4.4, 4.9, 31.8, 4.95)
@@ -714,6 +723,28 @@ func _tool(what: StringName) -> void:
 			_b(t, f, IRON, X - 1.0, Y - 1.8, 5.2, X + 1.0, Y + 1.8, 7.4)
 			_b(Bone.FOREARM_L, f, IRON_LIGHT, -X - 0.35, Y - 5.0, 0.6, -X + 0.35, Y + 1.8, 1.3)
 			_b(Bone.FOREARM_L, f, IRON, -X - 0.55, Y + 1.8, 0.4, -X + 0.55, Y + 2.5, 1.5)
+		&"mallet":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -2.0, X + 0.4, Y + 0.4, 7.0)
+			_b(t, f, LEATHER_LIGHT, X - 1.3, Y - 2.6, 5.8, X + 1.3, Y + 2.6, 8.4)
+		&"caulking":
+			# a mallet in the right hand, the iron with a strand of oakum in the left
+			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -1.5, X + 0.35, Y + 0.35, 5.6)
+			_b(t, f, LEATHER_LIGHT, X - 1.1, Y - 2.2, 4.8, X + 1.1, Y + 2.2, 7.0)
+			_b(Bone.FOREARM_L, f, IRON, -X - 0.35, Y - 4.4, -0.35, -X + 0.35, Y + 1.0, 0.35)
+			_b(Bone.FOREARM_L, f, STRAW, -X - 0.6, Y - 3.6, -0.6, -X + 0.6, Y - 2.4, 0.6)
+		&"brush":
+			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -8.0, X + 0.35, Y + 0.35, 15.0)
+			_b(t, f, LEATHER_DARK, X - 1.2, Y - 0.7, 15.0, X + 1.2, Y + 0.7, 16.2)
+			_b(t, f, Color("#1d1a19"), X - 1.2, Y - 0.9, 16.2, X + 1.2, Y + 0.9, 18.4)
+		&"adze":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -4.0, X + 0.4, Y + 0.4, 13.0)
+			_b(t, f, IRON, X - 0.7, Y - 1.0, 12.0, X + 0.7, Y + 1.0, 13.6)
+			_b(t, f, IRON_LIGHT, X - 1.5, Y - 4.6, 11.4, X + 1.5, Y - 1.0, 12.2)
+		&"sledge":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -5.0, X + 0.4, Y + 0.4, 13.5)
+			_b(t, f, IRON, X - 1.4, Y - 3.2, 12.0, X + 1.4, Y + 3.2, 15.0)
+		&"pole":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 16.0)
 		&"pickaxe":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -4.0, X + 0.4, Y + 0.4, 14.0)
 			for i: int in 4:

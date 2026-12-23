@@ -12,6 +12,9 @@ Najważniejsze są 1, 2 i 3; bez nich nie zaczynamy modeli. 4 to ruch, 5 nastró
 | 5. Wodowanie | kuter, stocznia, `style/village_summer_v01.jpg` | `ships/launch_v01` |
 | 6. Rybacy morscy | kuter, `people/clothes_future_v01.jpg` | `ships/cutter_fishing_v01` |
 
+Obrazki są gotowe (2026-12-23). Stocznia wyszła w dwóch plikach: `port/shipyard_beach_v01` (plaża)
+i `port/shipyard_quay_v01` (kamienne nabrzeże); w grze są oba warianty.
+
 ## 1. Kuter rybacki: główny arkusz
 
 ```

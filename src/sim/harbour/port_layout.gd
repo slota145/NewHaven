@@ -168,7 +168,8 @@ func _place_boats(cells: Array[int]) -> void:
 ## Water with nothing over it lies on that side.
 func _open(at: Vector2i, d: Vector2i) -> bool:
 	var p := at + d
-	return _sim.region.in_bounds(p.x, p.y) and _sim.region.is_water(p.x, p.y) and not _sim.roads.has(_sim.region.index(p.x, p.y))
+	return _sim.region.in_bounds(p.x, p.y) and _sim.region.is_water(p.x, p.y) and not _sim.roads.has(_sim.region.index(p.x, p.y)) \
+		and _sim.buildings.occupancy[_sim.region.index(p.x, p.y)] == 0
 
 
 func _afloat(at: Vector2i) -> bool:

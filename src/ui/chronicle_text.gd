@@ -39,6 +39,12 @@ static func line(entry: Dictionary) -> String:
 			return "Nowi osadnicy schodzą na ląd (rodzin: %s, osób: %s)." % [a, b]
 		"ship_left":
 			return "Statek „%s” odpłynął." % a
+		"ship_ordered":
+			return "W stoczni zamówiono kuter „%s”." % a
+		"ship_ready":
+			return "Kuter „%s” jest gotowy! Zaraz będzie wodowanie." % a
+		"ship_launched":
+			return "Kuter „%s” zjechał na wodę!" % a
 		"built":
 			return "Ukończono budowę: %s." % a
 	return String(entry.get("k", ""))

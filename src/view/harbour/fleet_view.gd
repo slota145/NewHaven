@@ -1,0 +1,238 @@
+class_name FleetView
+extends Node3D
+## The settlement's own cutters: down the slipway with a splash, rocking, under sail with a wake, and moored at a
+## deck or at anchor. Their names are on both bows.
+
+const DROPS := 90
+## A drop is so long in the air (s).
+const FALL := 1.15
+
+var _sim: Simulation
+var _clock: SimClock
+var _white := StandardMaterial3D.new()
+var _nodes: Dictionary[int, Ship3D] = {}
+var _drops := MultiMesh.new()
+var _drops_node := MultiMeshInstance3D.new()
+var _splash := 0.0
+
+
+class Ship3D:
+	extends Node3D
+	var hull := Node3D.new()
+	var rig := CutterRig.new()
+	var foam := MeshInstance3D.new()
+	var wake := MeshInstance3D.new()
+	var ties := MeshInstance3D.new()
+	var tied_to := Vector3i.ZERO
+	var light := OmniLight3D.new()
+	var crew := MultiMesh.new()
+	var crew_node := MultiMeshInstance3D.new()
+	var wood := ShaderMaterial.new()
+
+
+func setup(sim: Simulation, clock: SimClock) -> void:
+	_sim = sim
+	_clock = clock
+	_white.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_white.vertex_color_use_as_albedo = true
+	_white.vertex_color_is_srgb = true
+	_white.roughness = 1.0
+	var drop := BoxMesh.new()
+	drop.size = Vector3.ONE * 0.16
+	_drops.transform_format = MultiMesh.TRANSFORM_3D
+	_drops.mesh = drop
+	_drops.instance_count = DROPS
+	_drops_node.multimesh = _drops
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color("#e6f6f4")
+	water.roughness = 0.4
+	_drops_node.material_override = water
+	_drops_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_drops_node.custom_aabb = AABB(Vector3(-100, -5, -100), Vector3(sim.region.size + 200, 60, sim.region.size + 300))
+	_drops_node.visible = false
+	add_child(_drops_node)
+
+
+func _make(boat: Boat) -> Ship3D:
+	var s := Ship3D.new()
+	add_child(s)
+	s.wood.shader = ShipView.SHADER
+	s.wood.set_shader_parameter("water_y", _water())
+	s.add_child(s.hull)
+	for mesh: ArrayMesh in [CutterMesh.hull(), CutterMesh.rigging(), CutterMesh.boards()] if _nodes.is_empty() else _shared():
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		part.material_override = s.wood
+		s.hull.add_child(part)
+	s.hull.add_child(s.rig)
+	s.rig.setup(s.wood, _water())
+	for side: int in [-1, 1]:
+		var text := Label3D.new()
+		text.text = boat.name
+		text.font_size = 64
+		text.pixel_size = 0.0042
+		text.width = 420
+		text.outline_size = 0
+		text.modulate = Color("#f3e3b4")
+		text.double_sided = false
+		text.shaded = true
+		text.transform = CutterMesh.name_board(side) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012))
+		# long names are written smaller
+		var long := ThemeDB.fallback_font.get_string_size(boat.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * text.pixel_size
+		text.pixel_size *= minf(1.0, 1.75 / maxf(long, 0.1))
+		text.visibility_range_end = 60.0
+		s.hull.add_child(text)
+	s.light.light_color = Color("#ffb84a")
+	s.light.omni_range = 6.0
+	s.light.position = Vector3(0.55, 2.7, -2.4)
+	s.hull.add_child(s.light)
+	for flat: Array in [[s.foam, CutterMesh.foam()], [s.wake, ShipMesh.wake()]]:
+		var node: MeshInstance3D = flat[0]
+		node.mesh = flat[1]
+		node.material_override = _white
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.add_child(node)
+	s.ties.material_override = s.wood
+	s.add_child(s.ties)
+	s.crew.transform_format = MultiMesh.TRANSFORM_3D
+	s.crew.use_custom_data = true
+	s.crew.mesh = PersonMeshes.whole(&"shipyard", false, true)
+	s.crew.instance_count = 2
+	s.crew_node.multimesh = s.crew
+	var look := ShaderMaterial.new()
+	look.shader = CitizensView.SHADER
+	s.crew_node.material_override = look
+	s.crew_node.custom_aabb = AABB(Vector3(-7, -3, -7), Vector3(14, 14, 14))
+	s.hull.add_child(s.crew_node)
+	return s
+
+
+## Meshes of a ship that is here already.
+func _shared() -> Array[ArrayMesh]:
+	var out: Array[ArrayMesh] = []
+	var other: Ship3D = _nodes.values()[0]
+	for i: int in 3:
+		out.append((other.hull.get_child(i) as MeshInstance3D).mesh)
+	return out
+
+
+func _water() -> float:
+	return _sim.region.water_level_m() - 0.1
+
+
+func _process(_delta: float) -> void:
+	if _sim == null:
+		return
+	var boats := _sim.fleet.boats
+	for id: int in _nodes.keys():
+		if not boats.has(id):
+			_nodes[id].queue_free()
+			_nodes.erase(id)
+	var time := _sim.tick + (_clock.alpha() if _clock else 0.0)
+	var now := Time.get_ticks_msec() / 1000.0
+	var night := PortLifeView.night_of(_sim)
+	_splash = 0.0
+	for id: int in boats:
+		if not _nodes.has(id):
+			_nodes[id] = _make(boats[id])
+		_show(boats[id], _nodes[id], time, now, night)
+	if _splash <= 0.0 and _drops_node.visible:
+		_drops_node.visible = false
+
+
+static func _room(yard: Building) -> Transform3D:
+	var centre := ProductionSystem.centre(yard)
+	return Transform3D(Basis(Vector3.UP, yard.rotation * PI * 0.5), Vector3(centre.x, yard.base_height * RegionMap.HEIGHT_STEP, centre.y))
+
+
+func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void:
+	var pose := boat.pose(time)
+	var before := boat.pose(time - 0.5)
+	var speed := Vector2(pose.x - before.x, pose.y - before.y).length() * 2.0
+	var sails := boat.sails(time)
+	var fast := clampf(speed / FleetSystem.SPEED, 0.0, 1.0)
+	var rocking := ShipView.rocking(now * 1.25 + boat.id * 1.7, fast * 0.6 + 0.25, sails)
+	var level := Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, _water(), pose.y))
+	var afloat := 1.0
+	var yard: Building = _sim.buildings.buildings.get(boat.yard)
+	if boat.phase == Boat.Phase.SLIDE and yard:
+		# how far down the slipway it is; its bow looks at the land
+		var room := _room(yard)
+		var z := (room.affine_inverse() * Vector3(pose.x, 0, pose.y)).z
+		var at := room * ShipyardModels.on_slip(ShipyardModels.high_of(yard), z)
+		afloat = smoothstep(9.0, 13.0, z)
+		s.hull.transform = at * Transform3D(Basis.IDENTITY.slerp(rocking.basis.orthonormalized(), afloat), rocking.origin * afloat)
+		_throw(at, pose, smoothstep(2.5, 6.0, z) * clampf(speed * 1.6, 0.0, 1.0), now)
+	else:
+		# it swings for a while after the launch
+		var since := time - boat.end_tick() if boat.phase == Boat.Phase.REST else 99.0
+		rocking.basis = rocking.basis * Basis(Vector3.BACK, 0.16 * exp(-since / 9.0) * sin(now * 2.1))
+		s.hull.transform = level * rocking
+	var flat := level.translated(Vector3(0, 0.09, 0))
+	s.foam.visible = afloat > 0.5
+	s.foam.transform = flat.scaled_local(Vector3(1.0 + 0.05 * sin(now * 1.7 + boat.id), 1.0, 1.0))
+	s.wake.visible = speed > 0.3 and afloat > 0.5 and boat.phase == Boat.Phase.SAIL
+	s.wake.transform = flat.scaled_local(Vector3(0.55, 1.0, 0.5 * clampf(fast, 0.2, 1.0)))
+	s.wake.transparency = 1.0 - fast
+	s.rig.pose(sails, 0.38 * sails + 0.03 * sin(now * 0.8 + boat.id))
+	s.wood.set_shader_parameter("night", night)
+	s.light.visible = night > 0.05
+	s.light.light_energy = 1.2 * night
+	var tied := boat.phase == Boat.Phase.MOORED and boat.has_place
+	s.ties.visible = tied
+	if tied and s.tied_to != boat.place:
+		s.tied_to = boat.place
+		_tie(boat, s, level)
+	s.crew_node.visible = boat.phase != Boat.Phase.MOORED
+	if s.crew_node.visible:
+		_crew(boat, s, sails, now)
+
+
+## One at the tiller, one on the foredeck: at the launch they wave, then they work the ropes.
+func _crew(boat: Boat, s: Ship3D, sails: float, now: float) -> void:
+	var launched := boat.phase <= Boat.Phase.REST
+	var hauling := sails > 0.0 and sails < 1.0
+	for i: int in 2:
+		var look := Color(3, 1, i, 0) if i else Color(1, 2 + 16, 2, 0)
+		look.a = 17.0 + fmod(now / 0.7 + i * 0.4, 1.0) if launched and (i == 1 or fmod(now, 6.0) > 3.0) else 9.0 + fmod(now * (0.8 if i else 0.2), 1.0) if hauling or i == 0 else 0.0
+		var angle := 0.0 if i == 0 else PI * 0.5 if launched else 0.4
+		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), CutterMesh.HELM if i == 0 else CutterMesh.FOREDECK))
+		s.crew.set_instance_custom_data(i, look)
+
+
+## Water flies up on both sides of the stern and falls back.
+func _throw(at: Transform3D, pose: Vector3, strength: float, now: float) -> void:
+	if strength <= 0.02:
+		return
+	_splash = strength
+	_drops_node.visible = true
+	for i: int in DROPS:
+		var own := absi(hash(i))
+		var t := fposmod(now + (own % 997) / 997.0 * FALL, FALL)
+		var side := 1.0 if i % 2 else -1.0
+		var back := (own >> 10 & 63) / 63.0
+		var local := Vector3(side * (1.7 - 0.9 * back * back), 0, -5.5 + 5.0 * (1.0 - back))
+		var from := at * local
+		from.y = _water()
+		var out := Basis(Vector3.UP, pose.z) * Vector3(side * (0.6 + (own >> 16 & 31) / 16.0), 0, -1.6 * back)
+		var up := (2.2 + (own >> 21 & 31) / 9.0) * (0.45 + 0.55 * strength)
+		var p := from + out * t + Vector3(0, up * t - 4.9 * t * t, 0)
+		var big := (0.6 + (own >> 5 & 15) / 12.0) * smoothstep(0.0, 0.25, strength) if p.y > _water() - 0.1 else 0.001
+		_drops.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i + t * 5.0).scaled(Vector3.ONE * big), p))
+
+
+## Ropes to the deck it lies at, or to the anchor.
+func _tie(boat: Boat, s: Ship3D, level: Transform3D) -> void:
+	var m := MeshBuilder.new()
+	if boat.out == Vector2i.ZERO:
+		ShipView._rope(m, level * Vector3(0.35, 1.7, 5.1), level * Vector3(0.6, -2.6, 9.5), 0.1)
+	else:
+		var out := Vector3(boat.out.x, 0, boat.out.y)
+		var side := 1.0 if (level.basis * Vector3.RIGHT).dot(out) < 0.0 else -1.0
+		for z: float in [4.2, -4.6]:
+			var from := level * Vector3(side * CutterMesh.side(1.3, z), 1.7, z)
+			var foot := level * Vector3(side * (FleetSystem.HALF_WIDTH + 0.3), 0, z * 0.68)
+			foot.y = _sim.roads.height_m(floori(foot.x), floori(foot.z)) + 0.12
+			ShipView._rope(m, from, foot, 0.22)
+			m.box(foot - Vector3(0.14, 0.12, 0.14), foot + Vector3(0.14, 0.1, 0.14), ShipyardModels.IRON)
+	s.ties.mesh = m.build()

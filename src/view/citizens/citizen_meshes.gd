@@ -27,6 +27,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 		&"planks":
 			for i: int in 4:
 				b.box(Vector3(-0.75, -0.12 + i * 0.07, -0.16), Vector3(0.75, -0.07 + i * 0.07, 0.16), Color("#d8ab66", 0.0), true)
+		&"long_plank":
+			return ShipyardModels.plank_mesh()
 		&"bundle":
 			# belongings tied up in cloth, with a blanket on top
 			b.box(Vector3(-0.26, -0.22, -0.18), Vector3(0.26, 0.14, 0.18), Color("#b8906a", 0.0), true)

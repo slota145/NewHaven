@@ -31,6 +31,12 @@
 | `../people/work_poses_v01.jpg` | klatki ruchu: chód, noszenie, siekiera, kosa, ciasto, dłuto, wiosła — wzór dla animacji pracy |
 | `../people/settlers_scene_v01.jpg` | cała osada przy pracy: nastrój, do którego dążymy |
 | `../people/clothes_future_v01.jpg` | na później: szkutnik, marynarz, rybak morski, myśliwy, zbieraczka, kowal, karczmarz, kapitan portu |
+| `../ships/cutter_sheet_v01.jpg` | **kuter rybacki — główny arkusz** (w grze: `CutterMesh`, `CutterRig`) |
+| `../ships/cutter_stages_v01.jpg` | **siedem etapów budowy kutra** na pochylni |
+| `../ships/launch_v01.jpg` | wodowanie: plusk, chorągiewki, mewy i mały tłumek |
+| `../ships/cutter_fishing_v01.jpg` | na następny krok: rybacy morscy z siecią na kutrze |
+| `../port/shipyard_beach_v01.jpg`, `shipyard_quay_v01.jpg` | **mała stocznia** na plaży i na kamiennym nabrzeżu (`ShipyardModels`) |
+| `../people/shipwright_poses_v01.jpg` | praca szkutników: młotek, uszczelnianie, smoła, cieślica, kołowrót, noszenie desek (`ShipWork`) |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |
 | `palette_v01.png` | paleta poniżej |
 

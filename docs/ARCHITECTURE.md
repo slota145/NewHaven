@@ -334,7 +334,7 @@ Kolejność (każdy krok osobno do pogrania):
 3. ✅ **Pierwszy statek (2026-12-22, zob. notatki z realizacji):** przypłynięcie, cumowanie, osadnicy, wymiana.
 4. ✅ **Życie portu (2026-12-22, zob. notatki z realizacji):** latarnie, mewy, rekwizyty, mieszkańcy na nabrzeżu.
 
-Potem: dźwig, latarnia morska, stocznia, wielkie okręty.
+Stocznia z kutrem jest od 2026-12-23. Potem: dźwig, latarnia morska, wielkie okręty.
 
 ### 8b. Dekoracje, prestiż, zamki (DECYZJA D21)
 
@@ -454,10 +454,16 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Kamieniołom: `StoneWork` (kilof, łomy, sygnał dla dźwigu, dłuto przy stole) w rytmie `QuarryCrane`; tylko wygląd, symulacja bez zmian.
     Wrony siadają na zasianym i skoszonym polu, omijają stracha (`SCARECROW`) i uciekają przed ludźmi; nic nie zjadają.
     Zrzuty: `harvest`, `masons`.
-  - Następne: **stocznia** (najpierw kuter; prompty: `assets/concepts/ships/shipyard.md`): statek rośnie na oczach gracza (stępka, wręgi,
-    poszycie, pokład, maszt), na koniec wodowanie z pluskiem i mewami. Wodowanie ogląda **tylko część osady, z limitem osób**
-    (decyzja autora 2026-12-23: gospodarka nie może stanąć, a w dużym mieście nie schodzi się całe miasto). Propozycja: najwyżej
-    ok. 15 osób, najpierw dzieci, starsi i ci, którzy mają wolne; nikt nie jest odrywany od pracy. Potem rybacy morscy z sieciami. Do piekarza kiedyś: chleb zanoszony na stragan.
+  - ✅ **Stocznia i kuter (2026-12-23):** gracz **sam zamawia kuter i nadaje mu imię** (decyzja autora; `OrderShipCommand`, `ShipOrder`).
+    Stocznia przykleja się do brzegu: na plaży wcina się w piasek (`ShoreFace`), na kamiennym nabrzeżu stoi równo (`Building.paved`).
+    Siedem etapów, na każdy drewno i deski muszą zostać przyniesione. `FleetSystem` prowadzi budowę, wodowanie (w dzień)
+    i kutry (`Boat`: zjazd, żegluga po głębokiej wodzie według `SeaChart`, cumowanie); wszystko jest w zapisie.
+    Wodowanie ogląda **najwyżej 15 osób** (`CROWD`), tylko tych, którzy mają wolne; ludzie mają `GATHER` minut na dojście
+    (decyzja autora: gospodarka nie może stanąć, a w dużym mieście nie schodzi się całe miasto).
+    Wygląd: `ShipyardModels`, `ShipOnStocks` (statek z postępu pracy, nic nie pamięta), `ShipWork` (kto gdzie stoi i co robi),
+    `CutterMesh`, `CutterRig`, `FleetView`. Kuter na razie nie łowi.
+    Testy: `tests/test_shipyard.gd`, zrzuty: `shipyard`, `shipyard_late`, `shipyard_quay`, `shipyard_ui`, `launch`.
+  - Następne: rybacy morscy z sieciami na kutrze (`assets/concepts/ships/cutter_fishing_v01.jpg`). Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę

@@ -19,6 +19,14 @@ var cells := PackedInt32Array()
 var gate := Vector2i(-1, -1)
 ## A quarry cut into a big rock (RockFace), not lying on flat rock.
 var face := false
+## A shipyard standing at a stone quay, paved on its level (ShoreFace).
+var paved := false
+## How many height steps the yard of a shipyard is above the water.
+var over_water := 6
+## Cells of its beach that are water (ShoreFace.Site).
+var wet: Array[int] = []
+## The ship being built in a shipyard (null = none ordered).
+var order: ShipOrder
 var done := false
 var started_tick: int
 var finish_tick: int
@@ -88,8 +96,17 @@ func to_dict() -> Dictionary:
 		d["gathered"] = gathered
 	if face:
 		d["face"] = true
+	if not wet.is_empty():
+		d["wet"] = wet.duplicate()
+	if over_water != 6:
+		d["over"] = over_water
+	if paved:
+		d["paved"] = true
+	if order:
+		d["order"] = order.to_dict()
 	if not cells.is_empty():
 		d["cells"] = Array(cells)
+	if gate.x >= 0:
 		d["gate"] = [gate.x, gate.y]
 	return d
 
@@ -108,6 +125,12 @@ static func from_dict(d: Dictionary) -> Building:
 	var way_in: Array = d.get("gate", [-1, -1])
 	b.gate = Vector2i(int(way_in[0]), int(way_in[1]))
 	b.face = bool(d.get("face", false))
+	b.paved = bool(d.get("paved", false))
+	for bits: Variant in d.get("wet", []):
+		b.wet.append(int(bits))
+	b.over_water = int(d.get("over", 6))
+	if d.has("order"):
+		b.order = ShipOrder.from_dict(d["order"])
 	b.done = bool(d["done"])
 	b.started_tick = int(d["start"])
 	b.finish_tick = int(d["finish"])

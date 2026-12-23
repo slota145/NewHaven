@@ -37,6 +37,12 @@ func _initialize() -> void:
 		"jobs": ["rybak", "rybaczka"]}, [],
 		{"yard": 3.4, "spots": [Vector3(1.9, 1.85, 180), Vector3(-1.95, 1.1, 0), Vector3(-0.75, 1.1, 0), Vector3(2.35, 3.0, 90)],
 		"poses": ["bench", "bench", "bench", "stand"]})
+	_building(&"shipyard", "Stocznia", &"production", Vector2i(16, 14), {&"wood": 30, &"planks": 24}, 480,
+		"Tu powstają nasze statki, na razie kutry rybackie. Postaw ją nad morzem, a sama ustawi się pochylnią do wody: na plaży albo tuż przy kamiennym nabrzeżu. Potem dotknij jej, zamów kuter i nadaj mu imię.",
+		Color(0.72, 0.55, 0.38), Color(0.6, 0.45, 0.25), 3.4, true,
+		{"workers": 4, "inputs": {&"wood": 4, &"planks": 6}, "time": 240, "jobs": ["szkutnik", "szkutniczka"]}, [],
+		{"slip": true, "spots": [Vector3(-2.6, 0, 90), Vector3(2.6, -2, 270), Vector3(-2.6, -3, 90), Vector3(2.6, 2, 270)],
+		"poses": ["ship", "ship", "ship", "ship"]})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej rolników i zboża. Pełna obsada zbiera plony mniej więcej raz dziennie.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 24}, "time": 840, "jobs": ["rolnik", "rolniczka"]}, [],
@@ -91,6 +97,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.open_walls = look.get("open", false)
 	def.field = look.get("field", false)
 	def.pit = look.get("pit", false)
+	def.slip = look.get("slip", false)
 	def.rock_cells = look.get("rock", 0)
 	def.sails = look.get("sails", false)
 	def.max_cut = look.get("cut", def.max_cut)

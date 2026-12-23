@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -16,6 +16,7 @@ const PROBLEM_TEXT := {
 	Problem.NO_ROCK: "Kamieniołom musi stać na skałach (szare miejsca)",
 	Problem.NO_FACE: "Kamieniołom musi stać tyłem do dużej skały",
 	Problem.NO_WATER: "Rybacy muszą mieć blisko do wody",
+	Problem.NO_SHORE: "Stocznia musi stać na płaskim brzegu, przodem do głębokiej wody",
 	Problem.TOO_SMALL: "Za małe pole",
 	Problem.TOO_BIG: "Za duże pole",
 }
@@ -70,6 +71,8 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 	var rect := Rect2i(origin, rotated_size(def, rotation))
 	if rect.position.x < 0 or rect.position.y < 0 or rect.end.x > map.size or rect.end.y > map.size:
 		return Problem.OUTSIDE
+	if def.slip:
+		return _check_shore(def, rect, rotation)
 	var bad_terrain := false
 	var rock := 0
 	for z: int in range(rect.position.y, rect.end.y):
@@ -108,6 +111,30 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 	if def.harvest == &"fish" and not grounds_at(def, origin, rotation, true).enough():
 		return Problem.NO_WATER
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
+		return Problem.COST
+	return Problem.NONE
+
+
+func _check_shore(def: BuildingDef, rect: Rect2i, rotation: int) -> Problem:
+	var site := ShoreFace.survey(_sim, rect, rotation)
+	if site.problem != Problem.NONE:
+		return site.problem
+	for cell: int in FieldPlan.rect_cells(rect, _sim.region.size):
+		if occupancy[cell] != 0 or _sim.region.is_crag(cell):
+			return Problem.OCCUPIED
+		if _sim.roads.has(cell):
+			return Problem.ROAD
+	var keep := _sim.harbour.lane()
+	var b := Building.new()
+	b.origin = rect.position
+	b.size = rect.size
+	b.rotation = posmod(rotation, 4)
+	var water := ShoreFace.lane(b, site.afloat, _sim.region)
+	water.append_array(FieldPlan.rect_cells(rect, _sim.region.size))
+	for cell: int in water:
+		if keep.has(cell) or _sim.fleet.occupied.has(cell) or occupancy[cell] != 0:
+			return Problem.OCCUPIED
+	if not _sim.setup.free_building and not _sim.stockpile.has_all(def.build_cost):
 		return Problem.COST
 	return Problem.NONE
 
@@ -291,6 +318,17 @@ func _start(b: Building, def: BuildingDef) -> int:
 		b.ground_low = b.base_height
 		RockFace.carve(_sim.region, b.rect(), b.rotation)
 		_sim.events.terrain_changed.emit(b.rect())
+	elif def.slip:
+		# as in a quarry the ground, or the paving, is its floor
+		var site := ShoreFace.survey(_sim, b.rect(), b.rotation)
+		b.paved = site.paved
+		b.wet = site.wet
+		b.over_water = site.ground - _sim.region.water_level
+		b.base_height = site.ground - 1
+		@warning_ignore("integer_division")
+		b.gate = ShoreFace.cell_at(b.rect(), b.rotation, def.footprint.x / 2, -1)
+		ShoreFace.carve(_sim.region, b.rect(), b.rotation, site)
+		_sim.events.terrain_changed.emit(b.rect())
 	else:
 		b.base_height = level(def, heights)
 		_dig(b)
@@ -306,6 +344,8 @@ func _start(b: Building, def: BuildingDef) -> int:
 	_sim.paths.clear_wear(cells_of(b))
 	_sim.paths.update_rect(b.rect())
 	_sim.routine.on_building_placed(b)
+	if def.slip:
+		_sim.fleet.refresh()
 	_sim.events.building_placed.emit(b.id)
 	return b.id
 
@@ -327,6 +367,7 @@ func demolish(id: int) -> void:
 	if not b.done:
 		_sim.scheduler.cancel(b.finish_event)
 	_sim.production.release(b)
+	_sim.fleet.on_building_removed(b)
 	_sim.workforce.on_building_removed(b)
 	_sim.population.on_building_removed(b)
 	# goods waiting in the building go back to the stock
@@ -337,6 +378,8 @@ func demolish(id: int) -> void:
 	version += 1
 	_sim.paths.update_rect(b.rect())
 	_sim.routine.on_building_removed(b)
+	if def and def.slip:
+		_sim.fleet.refresh()
 	_sim.events.building_removed.emit(id)
 
 

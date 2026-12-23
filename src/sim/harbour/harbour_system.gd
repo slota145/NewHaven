@@ -46,6 +46,8 @@ var layout: PortLayout
 var _sim: Simulation
 var _berth: Berth
 var _known := false
+var _lane: Dictionary[int, bool] = {}
+var _lane_version := -1
 
 
 func _init(sim: Simulation) -> void:
@@ -68,12 +70,28 @@ func on_roads_changed() -> void:
 	_arrange()
 
 
+## Our own ships lie somewhere else now.
+func on_fleet_changed() -> void:
+	_arrange()
+
+
+## Cells ships from the sea need: of the berth there is, whether one is here or not.
+func lane() -> Dictionary[int, bool]:
+	if not reserved.is_empty() or not _sim.roads.has_harbour():
+		return reserved
+	if _lane_version != _sim.roads.version:
+		_lane_version = _sim.roads.version
+		_lane = _cells_for(berth())
+	return _lane
+
+
 ## Things are put on the decks again; ways lead around them.
 func _arrange() -> void:
 	var before := layout.blocked
 	var keep: Dictionary[int, bool] = {}
 	if _sim.roads.has_harbour():
 		keep = _cells_for(berth())
+	keep.merge(_sim.fleet.occupied)
 	layout = PortLayout.new(_sim, keep)
 	var changed := PackedInt32Array()
 	for cell: int in before:
@@ -360,7 +378,7 @@ func _free(at: Vector2i) -> bool:
 	if not map.in_bounds(at.x, at.y):
 		return false
 	return map.is_water(at.x, at.y) and map.water_level_m() - map.height_m(at.x, at.y) >= DEPTH \
-		and not _sim.roads.has(map.index(at.x, at.y))
+		and not _sim.roads.has(map.index(at.x, at.y)) and _sim.buildings.occupancy[map.index(at.x, at.y)] == 0
 
 
 func _row_free(middle: Vector2i, along: Vector2i) -> bool:
@@ -512,6 +530,7 @@ func from_dict(d: Dictionary) -> void:
 	var s: Dictionary = d.get("ship", {})
 	ship = Ship.from_dict(s) if not s.is_empty() else null
 	_known = false
+	_lane_version = -1
 	reserved.clear()
 	if ship:
 		_reserve()

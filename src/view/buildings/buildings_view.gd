@@ -30,6 +30,8 @@ var _stuck_since: Dictionary[int, int] = {}
 var _sails: Dictionary[int, MeshInstance3D] = {}
 ## Moving cranes of the quarries.
 var _cranes: Dictionary[int, QuarryCrane] = {}
+## Ships growing on the slipways.
+var _stocks: Dictionary[int, ShipOnStocks] = {}
 ## The camera (to know which walls are in the way).
 var rig: CameraRig
 ## Optional: nothing turns while the game is paused.
@@ -68,6 +70,9 @@ func _process(delta: float) -> void:
 	for id: int in _cranes:
 		if rig == null or rig.camera.global_position.distance_to(_cranes[id].global_position) < FAR + 10.0:
 			_cranes[id].advance(delta)
+	for id: int in _stocks:
+		if rig == null or rig.camera.global_position.distance_to(_stocks[id].global_position) < ShipOnStocks.FAR + 10.0:
+			_stocks[id].advance(clock.alpha() if clock else 0.0)
 	for id: int in _opened:
 		if _opened[id].light:
 			var hours := _sim.calendar.minute_of_day(_sim.tick) / 60.0
@@ -92,7 +97,7 @@ func open(id: int) -> void:
 		_opened[other].closing = other != id
 	var b: Building = _sim.buildings.buildings.get(id)
 	var def: BuildingDef = _sim.building_defs.get(b.def_id) if b else null
-	if def == null or not b.done or def.field or def.pit or _opened.has(id):
+	if def == null or not b.done or def.field or def.pit or def.slip or _opened.has(id):
 		return
 	var o := OpenedBuilding.new()
 	add_child(o)
@@ -151,6 +156,12 @@ func _refresh(id: int) -> void:
 		_add_sails(id)
 	if def.pit and b.done and not _cranes.has(id):
 		_add_crane(b, def)
+	if def.slip and b.done and not _stocks.has(id):
+		var stocks := ShipOnStocks.new()
+		add_child(stocks)
+		stocks.transform = node.transform
+		stocks.setup(_sim, b, def, material)
+		_stocks[id] = stocks
 
 
 ## The field as it is drawn (null = not a finished field).
@@ -299,6 +310,9 @@ func _remove(id: int) -> void:
 	if _cranes.has(id):
 		_cranes[id].queue_free()
 		_cranes.erase(id)
+	if _stocks.has(id):
+		_stocks[id].queue_free()
+		_stocks.erase(id)
 	var mark: Label3D = _marks.get(id)
 	if mark:
 		mark.queue_free()

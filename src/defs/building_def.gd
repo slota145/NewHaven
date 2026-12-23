@@ -59,6 +59,11 @@ func employs() -> bool:
 	return workers > 0
 
 
+## Has work that goes on in cycles and needs goods: also a shipyard, whose ships are no goods.
+func works() -> bool:
+	return produces() or slip
+
+
 func produces() -> bool:
 	return workers > 0 and recipe_time > 0 and not recipe_outputs.is_empty()
 
@@ -78,6 +83,8 @@ func produces() -> bool:
 @export var pit := false
 ## A windmill's sails above the door, turning while it works.
 @export var sails := false
+## A shipyard at the shore with a slipway into the water; each of its work cycles is one stage of a ship.
+@export var slip := false
 ## Where the workers stand (x, z from the middle; the door side is +z) and the direction they look in, in
 ## degrees (0 = towards the door side); and what each does there: saw, saw_other, split, bench, stand,
 ## mine or hoe (walks around the field).
@@ -87,4 +94,4 @@ func produces() -> bool:
 
 ## The worker's station is in the open (yard or shed), so it can be seen without looking inside.
 func spot_in_open(index: int) -> bool:
-	return open_walls or field or pit or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)
+	return open_walls or field or pit or slip or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)

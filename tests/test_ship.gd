@@ -373,6 +373,6 @@ func _gulls(sim: Simulation, life: PortLifeView, when: String) -> void:
 			sat += 1 if g.state == PortLifeView.Gull.State.SIT else 0
 			if g.state != PortLifeView.Gull.State.SIT:
 				inside += 1 if g.at.y < life._solid(g.at) else 0
-				in_ship += 1 if life._ship_near and g.at.y < 18.0 and life._by_ship(g.at) < 0.8 else 0
+				in_ship += 1 if g.at.y < 18.0 and life._hulls.any(func(h: PortLifeView.Hull) -> bool: return h.top > 20.0 and h.by(g.at) < 0.8) else 0
 	check(inside == 0 and in_ship == 0, "%s: gulls fly through nothing (%d solid, %d ship)" % [when, inside, in_ship])
 	check(sat > 0 and fastest < 16.0, "%s: they rest %.0f%% of the time, at most %.1f m/s" % [when, sat * 100.0 / (180 * 30 * life.gulls.size()), fastest])

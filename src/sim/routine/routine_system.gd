@@ -32,6 +32,7 @@ const ROW_PACE := 1.7
 ## How far from home people go to the harbour (m), and how far from the ship they stand.
 const HARBOUR_WALK := 90
 const CROWD := 9
+const LAUNCH_WALK := 120
 ## How often someone with nothing to carry looks again.
 const IDLE_TICKS := 15
 
@@ -113,6 +114,11 @@ func on_roads_changed(cells: Dictionary[int, int]) -> void:
 			if _sim.region.in_bounds(p.x, p.y) and cells.get(_sim.region.index(p.x, p.y), RoadSystem.Kind.NONE) != RoadSystem.Kind.NONE:
 				tents.erase(family)
 				break
+
+
+## Our own ships lie somewhere else now.
+func on_fleet_changed() -> void:
+	_grounds.clear()
 
 
 func on_building_removed(b: Building) -> void:
@@ -226,6 +232,11 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
 	if _sim.logistics.needs_help(work) and _new_haul(c, work.id):
+		return
+	if def.slip and work.order == null:
+		# nothing on the stocks: they carry goods for the others
+		if not _new_haul(c):
+			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
 	var harvest := ProductionSystem.gathering(work, def)
 	if fishes and minute >= b.work_start_minute:
@@ -405,6 +416,8 @@ func _leisure(c: Citizen, minute: int) -> void:
 	var left := LEISURE_END - minute
 	if not child:
 		left = mini(left, IDLE_TICKS)  # soon ready to carry something
+	if not (child and c.age_days(_sim.tick) < 1.0) and _launch_spot(c, left):
+		return
 	# babies stay at home
 	if (child and c.age_days(_sim.tick) < 1.0) or _pick(c, 6, 4) == 0:
 		_home(c, mini(30 + _pick(c, 7, 60), left))
@@ -509,6 +522,21 @@ func _dry_way(from: int, to: int) -> bool:
 		if _sim.paths.is_water(cell):
 			return false
 	return not way.is_empty()
+
+
+## Goes to look at a launch if there is one now and not too many people are there already.
+func _launch_spot(c: Citizen, left: int) -> bool:
+	var yard := _sim.fleet.festive()
+	if yard == null or (Vector2(_pos(home_cell(c))) - ProductionSystem.centre(yard)).length() > LAUNCH_WALK:
+		return false
+	var cell := _sim.fleet.stand_for(c, yard)
+	if cell < 0:
+		return false
+	# through water only when there is no other way to the yard at all (it is across a river without a bridge)
+	if cell != c.cell and not _dry_way(c.cell, cell) and _dry_way(c.cell, door_cell(yard)):
+		return false
+	_go(c, Citizen.Act.WATCH, cell, mini(10 + _pick(c, 70, 8), left), yard.id)
+	return true
 
 
 ## A place at the harbour if the person feels like going there (-1 = not now): a crowd gathers when a ship

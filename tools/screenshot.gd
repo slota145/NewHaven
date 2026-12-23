@@ -80,6 +80,10 @@ func _run() -> void:
 		await _harvest(game, out)
 		quit()
 		return
+	if part in ["shipyard", "shipyard_late", "launch", "shipyard_quay", "shipyard_ui"]:
+		await _shipyard(game, out, part)
+		quit()
+		return
 	if part == "masons":
 		await _masons(game, out)
 		quit()
@@ -1495,3 +1499,111 @@ func _hour(sim: Simulation, hour: int) -> void:
 	sim.step()
 	while sim.calendar.minute_of_day(sim.tick) != hour * 60:
 		sim.step()
+
+
+## The shipyard with the cutter growing on it (at a stone quay too), or its launch and the way to the mooring.
+func _shipyard(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(14, 24)
+	sim.stockpile.add(&"bread", 900)
+	var def: BuildingDef = sim.building_defs[&"shipyard"]
+	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(sim.region.size * 0.5), sim.region.size - 40), 70)
+	if part == "shipyard_quay":
+		# a stone quay on the shore, and the yard right beside it
+		sim.stockpile.add_all({&"stone": 9000} as Dictionary[StringName, int])
+		var rect := Rect2i(Vector2i(spot.x, spot.y), BuildingSystem.rotated_size(def, spot.z))
+		var p := ShoreFace.cell_at(rect, spot.z, 18, 8)
+		var q := ShoreFace.cell_at(rect, spot.z, 24, 15)
+		var from := Vector2i(mini(p.x, q.x), mini(p.y, q.y))
+		sim.roads.build(from, Vector2i(maxi(p.x, q.x), maxi(p.y, q.y)), RoadSystem.Kind.QUAY_LOW)
+		for i: int in 29 * 53:
+			@warning_ignore("integer_division")
+			var o := Vector2i(rect.position.x + i % 53 - 26, rect.position.y + i / 53 - 14)
+			if sim.buildings.check(def.id, o, spot.z) == BuildingSystem.Problem.NONE and ShoreFace.survey(sim, Rect2i(o, rect.size), spot.z).paved:
+				spot = Vector3i(o.x, o.y, spot.z)
+				break
+	if part == "shipyard_ui":
+		_hour(sim, 10)
+		game.build_tool.start(&"shipyard")
+		game.build_tool._move_to(Vector2i(spot.x + 9, spot.y + 5))
+		_look(game, sim.region.index(spot.x + 8, spot.y + 7), spot.z * 90.0 + 35.0, 32.0)
+		await _frames(40)
+		_save(out, "yard_place")
+		game.build_tool.cancel()
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"shipyard", Vector2i(spot.x, spot.y), spot.z)]
+	sim.region.remove_trees_in(b.rect().grow(12))
+	game.region_view.rebuild_trees(PackedInt32Array(range(sim.region.size * sim.region.size)))
+	var middle := ShoreFace.at(b, 0.0, 1.0)
+	var c := sim.region.index(int(middle.x), int(middle.y))
+	var yaw := b.rotation * 90.0
+	if part == "shipyard":
+		b.finish_tick = sim.tick + 40
+		b.started_tick = sim.tick - 60
+		_look(game, c, yaw + 40.0, 24.0)
+		await _frames(30)
+		_save(out, "yard_site")
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	if part == "shipyard_ui":
+		game.build_tool.selected.emit(b.id)
+		_look(game, c, yaw + 38.0, 24.0)
+		await _frames(30)
+		_save(out, "yard_order")
+	sim.fleet.order(b.id, "Foka")
+	b.input[&"wood"] = 40
+	b.input[&"planks"] = 60
+	_hour(sim, 6)
+	_hour(sim, 10)
+	for k: int in 300:
+		var ready := 0
+		for w: Citizen in sim.workforce.workers_of(b.id):
+			ready += 1 if w.walk == null and w.act == Citizen.Act.WORK else 0
+		if ready == 4:
+			break
+		sim.step()
+	if part != "launch":
+		for goal: Array in [[4, 0.6]] if part == "shipyard_quay" else [[3, 0.55]] if part == "shipyard_ui" else [[5, 0.4], [6, 0.5]] if part == "shipyard_late" else [[1, 0.3], [2, 0.8]]:
+			b.order.stage = goal[0]
+			b.cycle_active = true
+			b.work = roundi(ProductionSystem.cycle_work(b, def) * goal[1])
+			b.status = ProductionSystem.Status.WORKING
+			game.citizens_view.frozen = Vector2(0.2, 0.78)
+			_arrive(game)
+			for near: int in 2:
+				_look(game, c, yaw + (38.0 if near else -32.0), 11.0 if near else 21.0)
+				await _frames(40)
+				_save(out, "yard_%d_%d" % [goal[0], near])
+		return
+	b.order.stage = 7
+	b.cycle_active = false
+	b.work = 0
+	while b.order and (b.order.launch_tick < 0 or sim.tick < b.order.launch_tick - 8):
+		sim.step()
+	_arrive(game)
+	_look(game, c, yaw + 38.0, 24.0)
+	await _frames(50)
+	_save(out, "launch_before")
+	print("watching: ", sim.population.citizens.values().filter(func(w: Citizen) -> bool: return w.act == Citizen.Act.WATCH and w.building_id == b.id).size())
+	_look(game, c, yaw + 150.0, 26.0)
+	await _frames(40)
+	_save(out, "launch_crowd")
+	while b.order:
+		sim.step()
+	var boat: Boat = sim.fleet.boats.values()[0]
+	for goal: Array in [["slide", 5.0], ["splash", 8.5], ["float", 12.5], ["rest", 99.0]]:
+		while boat.phase == Boat.Phase.SLIDE and ShoreFace.at(b, 0.0, goal[1]).distance_to(Vector2(boat.pose(sim.tick).x, boat.pose(sim.tick).y)) > 1.2:
+			sim.step()
+		_arrive(game)
+		_look(game, sim.region.index(int(ShoreFace.at(b, 0.0, 6.0).x), int(ShoreFace.at(b, 0.0, 6.0).y)), yaw + 48.0, 22.0)
+		await _frames(50)
+		_save(out, "launch_" + str(goal[0]))
+	for goal: Array in [["sail", 0.55], ["moored", 2.0]]:
+		while boat.phase == Boat.Phase.REST or boat.phase == Boat.Phase.SAIL and sim.tick < lerpf(boat.track[0] / 100.0, boat.end_tick(), goal[1]) + 1:
+			sim.step()
+		var at := boat.pose(sim.tick)
+		game.rig.target = Vector3(at.x, 0, at.y)
+		_look(game, sim.region.index(clampi(int(at.x), 0, sim.region.size - 1), clampi(int(at.y), 0, sim.region.size - 1)), rad_to_deg(at.z) + 60.0, 15.0)
+		game.rig.target = Vector3(at.x, 0, at.y)
+		await _frames(40)
+		_save(out, "launch_" + str(goal[0]))

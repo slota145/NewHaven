@@ -31,5 +31,7 @@ signal chronicle_added(entry: Dictionary)
 signal trees_grown(cells: PackedInt32Array)
 ## A ship came, moored or left, settlers landed, goods were bartered, or a berth is ready.
 signal harbour_changed
+## A ship of ours was ordered, launched, or found its place.
+signal fleet_changed
 ## A player command could not be done; the text is shown to the player.
 signal command_failed(reason: String)

@@ -1,7 +1,7 @@
 class_name BuildingModels
 extends RefCounted
 ## Voxel models of buildings: measures they share, and where to find each. Dwelling houses are in HouseModels,
-## workshops and stores in WorkshopModels, the quarry in QuarryModels, fields in FieldNode.
+## workshops and stores in WorkshopModels, the quarry in QuarryModels, the shipyard in ShipyardModels, fields in FieldNode.
 ## Work can be watched (decision D22): a building may have a yard in front with work stations, be a shed
 ## without walls, or be opened: then it is drawn in parts, so the view can take away the roof and the walls
 ## between the camera and the furnished inside.
@@ -33,6 +33,8 @@ static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0)
 		return finished(def, b, true, alpha)
 	if def.pit:
 		return QuarryModels.site(def, b, progress)
+	if def.slip:
+		return ShipyardModels.site(b, progress)
 	return HouseModels.site(def, b, progress) if HouseModels.is_house(def) else WorkshopModels.site(def, b, progress)
 
 
@@ -40,6 +42,8 @@ static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0)
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
 	if def.pit:
 		return QuarryModels.finished(def, b, detail, alpha)
+	if def.slip:
+		return ShipyardModels.finished(b, detail, alpha)
 	return HouseModels.finished(def, b, detail, alpha) if HouseModels.is_house(def) else WorkshopModels.finished(def, b, detail, alpha)
 
 
@@ -82,6 +86,8 @@ static func hearth(def: BuildingDef) -> Vector3:
 
 ## Where smoke comes out.
 static func chimney_top(def: BuildingDef) -> Vector3:
+	if def.slip:
+		return ShipyardModels.chimney_top()
 	return HouseModels.chimney_top(def) if HouseModels.is_house(def) else WorkshopModels.chimney_top(def)
 
 

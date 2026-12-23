@@ -16,6 +16,7 @@ var roads_view: RoadsView
 var ship_view: ShipView
 var port_panel: PortPanel
 var port_life: PortLifeView
+var fleet_view: FleetView
 var felling: FellingView
 var birds: BirdsView
 var rig: CameraRig
@@ -84,6 +85,10 @@ func _ready() -> void:
 	world.add_child(ship_view)
 	ship_view.setup(sim, runner.clock, region_view.ground_material)
 	citizens_view.ships = ship_view
+	fleet_view = FleetView.new()
+	fleet_view.name = "Fleet"
+	world.add_child(fleet_view)
+	fleet_view.setup(sim, runner.clock)
 	port_life = PortLifeView.new()
 	port_life.name = "PortLife"
 	world.add_child(port_life)
@@ -255,7 +260,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "ship_ready", "ship_launched"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 
 

@@ -205,7 +205,12 @@ func _process(delta: float) -> void:
 				else:
 					pose = 1.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 			elif c.act == Citizen.Act.WATCH:
-				if _at_low_edge(c):
+				if c.building_id:
+					# at a launch: they wave when the ship goes, and now and then before
+					var slides := _sim.fleet.boats.values().any(func(boat: Boat) -> bool: return boat.yard == c.building_id and boat.phase <= Boat.Phase.REST)
+					if (id + floori(time / 9.0)) % (3 if slides else 9) != (0 if not slides else 1):
+						pose = 17.0 + fmod(Time.get_ticks_msec() / 700.0 + id * 0.37, 1.0) if slides else 0.0
+				elif _at_low_edge(c):
 					# sits with the legs over the water; some fish
 					pose = 11.0
 					var out := _sim.harbour.layout.views[c.cell]
@@ -701,9 +706,15 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	var def: BuildingDef = _sim.building_defs[b.def_id]
 	var local := Vector3.ZERO
-	if def.field and buildings and buildings.field(b.id):
+	var up := HouseModels.bed_level(def) if how == Indoors.BED else 0.0
+	if def.slip:
+		var job := _ship_job(c, b, def)
+		var high := ShipyardModels.high_of(b)
+		local = Vector3(job.at.x, job.at.y, deg_to_rad(job.look))
+		up = lerpf(ShipyardModels.floor_y(high, b.paved, job.at.x, job.at.y), ShipyardModels.board_y(high, job.at.y), job.boards) - BuildingModels.FLOOR_Y
+	elif def.field and buildings and buildings.field(b.id):
 		return _farms(c, b, def).at
-	if def.pit and how == Indoors.WORK and b.status == ProductionSystem.Status.WORKING:
+	elif def.pit and how == Indoors.WORK and b.status == ProductionSystem.Status.WORKING:
 		local = StoneWork.job(_spot_of(c, def), ProductionSystem.smooth_progress(b, def, _part_of_tick()))[0]
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and b.def_id == &"bakery":
@@ -720,9 +731,61 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	var turn := b.rotation * PI * 0.5
 	var p := Vector3(local.x, 0.0, local.y).rotated(Vector3.UP, turn)
 	var centre := ProductionSystem.centre(b)
-	var up := HouseModels.bed_level(def) if how == Indoors.BED else 0.0
 	return Vector4(centre.x + p.x, b.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y + 0.02 + up, centre.y + p.z,
 		wrapf(local.z + turn, -PI, PI))
+
+
+## What a shipwright does and where. Without anything to do they stand by the shed.
+func _ship_job(c: Citizen, b: Building, def: BuildingDef) -> ShipWork.Job:
+	var spot := _spot_of(c, def)
+	if b.status == ProductionSystem.Status.WORKING:
+		return ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
+	if b.order and b.order.launch_tick >= 0:
+		return ShipWork.launch(spot, b.order.launch_tick - _sim.tick - _part_of_tick())
+	for boat: Boat in _sim.fleet.boats.values():
+		if boat.yard == b.id and boat.phase <= Boat.Phase.REST:
+			return ShipWork.launch(spot, -1.0)
+	var job := ShipWork.Job.new()
+	job.at = Vector2(def.work_spots[spot].x, def.work_spots[spot].y)
+	job.look = def.work_spots[spot].z
+	return job
+
+
+## Pose of a shipwright, with the planks they carry and what flies about.
+func _ship_pose(c: Citizen, b: Building, def: BuildingDef, chop: float, at: Transform3D, yaw: float) -> float:
+	var job := _ship_job(c, b, def)
+	var ahead := Vector3(sin(yaw), 0, cos(yaw))
+	var phase := fmod(chop + (c.id % 7) / 7.0, 1.0)
+	var walked := fposmod(job.step / STEP_LENGTH, 1.0)
+	match job.does:
+		&"hammer":
+			return 40.0 + phase
+		&"caulk":
+			return 42.0 + fmod(phase * 2.0, 1.0)
+		&"tar":
+			return 44.0 + phase
+		&"adze":
+			_chips(c.id, phase, at.origin + ahead * 0.72 + Vector3(0, 0.45, 0), yaw)
+			return 46.0 + phase
+		&"winch":
+			return 48.0 + phase
+		&"sledge":
+			return 50.0 + phase
+		&"stir":
+			return 52.0 + phase * 0.99
+		&"plank":
+			# one plank for both, along the slipway, on their right shoulders
+			var turn := Basis(Vector3.UP, b.rotation * PI * 0.5)
+			if _spot_of(c, def) == 0:
+				var shared := b.workers > 1
+				var middle := at.origin + turn * Vector3(0, 0, -0.95 if shared else 0.0) + at.basis * Vector3(-0.2, 1.47, 0)
+				_show_load(&"long_plank", Transform3D(turn, middle))
+			return 54.0 + walked * 0.99
+		&"walk":
+			return 1.0 + walked
+		&"wave":
+			return 17.0 + fmod(Time.get_ticks_msec() / 700.0 + c.id * 0.3, 1.0)
+	return 0.0
 
 
 ## What the farmer does and where; hoeing, in another place every now and then.
@@ -812,6 +875,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	var def: BuildingDef = _sim.building_defs[b.def_id]
 	var spot := _spot_of(c, def)
+	if def.slip:
+		return _ship_pose(c, b, def, chop, at, yaw)
 	if b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
 		return 0.0
 	if def.field and buildings and buildings.field(b.id):
@@ -921,6 +986,14 @@ func position_of(c: Citizen, time: float) -> Vector4:
 
 ## At the harbour people look at the ship, or out to the sea.
 func _look_from(c: Citizen, at: Vector2) -> float:
+	var yard: Building = _sim.buildings.buildings.get(c.building_id)
+	if yard and (_sim.building_defs[yard.def_id] as BuildingDef).slip:
+		var there := ShoreFace.at(yard, 0.0, ShoreFace.STOCKS)
+		for boat: Boat in _sim.fleet.boats.values():
+			if boat.yard == yard.id and boat.phase <= Boat.Phase.REST:
+				var pose := boat.pose(_sim.tick)
+				there = Vector2(pose.x, pose.y)
+		return atan2(there.x - at.x, there.y - at.y) + (c.id % 7 - 3) * 0.06
 	var h := _sim.harbour
 	if h.sight() and not _at_low_edge(c):
 		var ship := h.ship.pose(_sim.tick)
@@ -1069,7 +1142,8 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if pose >= 13.0 and pose < 15.0:
 		return &"hoe"
 	if pose >= 30.0:
-		return [&"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel"][clampi(floori((pose - 30.0) / 2.0), 0, 4)]
+		return [&"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel",
+			&"mallet", &"caulking", &"brush", &"adze", &"", &"sledge", &"pole", &""][clampi(floori((pose - 30.0) / 2.0), 0, 12)]
 	match outfit:
 		&"woodcutter":
 			return &"axe_back"

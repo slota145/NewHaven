@@ -33,6 +33,10 @@ func end_tick() -> int:
 
 ## Place (x, z in metres) and angle (radians) at the time.
 func pose(time: float) -> Vector3:
+	return pose_on(track, time)
+
+
+static func pose_on(track: PackedInt32Array, time: float) -> Vector3:
 	var t := time * 100.0
 	@warning_ignore("integer_division")
 	var last := track.size() / 4 - 1
