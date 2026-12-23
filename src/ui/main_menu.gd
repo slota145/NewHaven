@@ -16,6 +16,8 @@ extends Control
 ## The screen covering the menu (new game, saves), or null.
 var _screen: Control
 var _test: Button
+var _sound: Button
+var _music := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -35,6 +37,20 @@ func _ready() -> void:
 	add_child(_test)
 	_test.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 	_test.pressed.connect(open_benchmark)
+	_sound = UiStyle.button("Dźwięk", Vector2(120, 44), 16)
+	add_child(_sound)
+	_sound.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+	_sound.position.x += 182.0
+	_sound.pressed.connect(open_sound)
+	for b: Button in [_continue, _new_game, _load, _quit, _update_button]:
+		b.pressed.connect(UiSound.tap)
+	SoundSettings.prepare()
+	_music.stream = SoundBook.stream(SoundBook.MENU)
+	_music.bus = SoundSettings.MUSIC
+	_music.volume_db = -5.0
+	add_child(_music)
+	_music.play()
+	_music.finished.connect(_music.play)
 	if GameLaunch.benchmark_report != "":
 		GameLaunch.benchmark_report = ""
 		open_benchmark()
@@ -48,6 +64,14 @@ func open_benchmark() -> BenchmarkScreen:
 	screen.start_pressed.connect(func() -> void:
 		GameLaunch.benchmark = true
 		get_tree().change_scene_to_file.call_deferred(GameLaunch.GAME_SCENE))
+	_cover(screen)
+	return screen
+
+
+## Volumes.
+func open_sound() -> SoundScreen:
+	var screen := SoundScreen.new()
+	screen.back_pressed.connect(_close_screen)
 	_cover(screen)
 	return screen
 
@@ -84,6 +108,7 @@ func _cover(screen: Control) -> void:
 	_version.visible = false
 	if _test:
 		_test.visible = false
+		_sound.visible = false
 	add_child(screen)
 
 
@@ -93,6 +118,7 @@ func _close_screen() -> void:
 	$Center.visible = true
 	_version.visible = true
 	_test.visible = true
+	_sound.visible = true
 	_refresh_saves()
 
 

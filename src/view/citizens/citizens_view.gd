@@ -55,6 +55,10 @@ var felling: FellingView
 var shown := 0
 var _sim: Simulation
 var _clock: SimClock
+## Hears the work of everybody who is drawn (optional).
+var ears: SoundView
+## Carts on their way now, by driver.
+var rolling: Dictionary[int, Vector3] = {}
 var _people_material := ShaderMaterial.new()
 ## Piece + number of the piece → who has it now.
 var _pieces: Dictionary[int, MultiMesh] = {}
@@ -115,10 +119,20 @@ func setup(sim: Simulation, clock: SimClock, wood_material: Material) -> void:
 	sim.events.workforce_changed.connect(func() -> void: _stations_old = true)
 
 
+## Whether the fire of the camp burns, and where.
+func has_campfire() -> bool:
+	return _flame != null
+
+
+func campfire_at() -> Vector3:
+	return _flame.position
+
+
 func _process(delta: float) -> void:
 	if _sim == null:
 		return
 	_update_camp()
+	rolling.clear()
 	var visible_now := rig == null or rig.distance < MAX_DISTANCE
 	shown = 0
 	_piece_counts.clear()
@@ -359,6 +373,8 @@ func _drive(c: Citizen, time: float, passed: float, turn: float) -> void:
 	var gone: float = _driven.get(c.id, 0.0) + (passed * 0.9 if c.walk else 0.0)
 	_driven[c.id] = fmod(gone, 1000.0)
 	_show_cart(Transform3D(basis, pos), _driven[c.id], c.appearance_seed)
+	if c.walk:
+		rolling[c.id] = pos
 	_show_person(c, Transform3D(basis, pos + basis * CartMesh.SEAT), 11.0, Indoors.NO)
 	var haul: Haul = _sim.logistics.hauls.get(c.id)
 	if haul and haul.loaded:
@@ -506,6 +522,8 @@ func _show_rod(c: Citizen, time: float, at: Transform3D, water: float, into: Vec
 	var since := part * each if c.fish_since >= 0 else 99.0
 	var bite := smoothstep(26.0, 14.0, rest) * smoothstep(9.0, 11.0, rest)
 	var lift := smoothstep(11.0, 8.0, rest)
+	if ears:
+		ears.fish(c.id, rest, at.origin)
 	if _sim.routine.fished(c, def, time) >= 1.0 if def else false:
 		lift = maxf(lift, 1.0 - smoothstep(0.0, 4.0, since))
 	var seconds := Time.get_ticks_msec() / 1000.0
@@ -621,6 +639,8 @@ func _chop(c: Citizen, time: float, phase: float, at: Vector3, yaw: float) -> fl
 	var kind: float = felling.work_place(work, _sim.building_defs[work.def_id], _station.get(c.id, 0), time)[1]
 	if work.felled_tick >= 0 and _station.get(c.id, 0) == 0:
 		_leaves(work, time)
+		if ears:
+			ears.tree(work.target, time - work.felled_tick, at)
 	if kind == 0.0:
 		return 0.0
 	var high := 0.5 if kind > 20.0 else 0.35
@@ -1257,6 +1277,8 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 
 func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> void:
 	shown += 1
+	if ears:
+		ears.hear(c.id, pose, at.origin)
 	var l := _look(c, inside)
 	var data := l.colours
 	data.a = pose

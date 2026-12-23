@@ -1,0 +1,123 @@
+class_name SoundBook
+extends RefCounted
+## Every sound of the game: its recordings (assets/audio, all brought to the same loudness), how loud it is among the others,
+## and to which slider it belongs. To drop a recording take its name out of the list.
+
+const FOLDER := "res://assets/audio/"
+
+## name: [recordings, volume (dB), bus]
+const SOUNDS: Dictionary[StringName, Array] = {
+	&"axe": [["axe_a", "axe_b", "axe_c"], -1.0, SoundSettings.WORK],
+	&"split": [["split_a", "split_b"], -4.0, SoundSettings.WORK],
+	&"saw": [["saw_a", "saw_b"], -13.0, SoundSettings.WORK],
+	&"scythe": [["scythe_a", "scythe_b", "scythe_c"], -13.0, SoundSettings.WORK],
+	&"pick": [["pick_a", "pick_b"], -4.0, SoundSettings.WORK],
+	&"chisel": [["chisel_a", "chisel_b"], -12.0, SoundSettings.WORK],
+	&"mallet": [["mallet_b", "mallet_c", "mallet_d"], -5.0, SoundSettings.WORK],
+	&"caulking": [["mallet_b"], -14.0, SoundSettings.WORK],
+	&"hammer": [["hammer_a", "hammer_b"], -9.0, SoundSettings.WORK],
+	&"hoe": [["hoe_a", "hoe_b"], -12.0, SoundSettings.WORK],
+	&"oar": [["oar_a", "oar_b", "oar_c"], -13.0, SoundSettings.WORK],
+	&"fish": [["fish_a"], -10.0, SoundSettings.WORK],
+	&"bow": [["bow_a"], -8.0, SoundSettings.WORK],
+	&"rustle": [["rustle_a", "rustle_b"], -16.0, SoundSettings.WORK],
+	&"tree_falls": [["tree_a"], -3.0, SoundSettings.WORK],
+	&"tree_lands": [["tree_b"], 0.0, SoundSettings.WORK],
+	&"cheer": [["cheer_a"], -8.0, SoundSettings.WORK],
+	&"flock": [["wings_a"], -9.0, SoundSettings.NATURE],
+	&"wings": [["wings_b"], -15.0, SoundSettings.NATURE],
+	&"gull": [["gull_a", "gull_b", "gull_c", "gull_d"], -11.0, SoundSettings.NATURE],
+	&"crow": [["crow_a"], -13.0, SoundSettings.NATURE],
+	&"song": [["song_a", "song_b"], -16.0, SoundSettings.NATURE],
+	&"bell": [["bell_a"], -10.0, SoundSettings.INTERFACE],
+	&"tap": [["tap_a", "tap_b"], -16.0, SoundSettings.INTERFACE],
+	&"place": [["place_a"], -9.0, SoundSettings.INTERFACE],
+	&"done": [["done_a"], -11.0, SoundSettings.INTERFACE],
+}
+## Sounds without an end: [recordings, volume (dB), bus]. Several recordings of different length play together, so that
+## the ear does not find where they begin again.
+const LOOPS: Dictionary[StringName, Array] = {
+	&"sea": [["amb_sea_a", "amb_sea_b"], -5.0, SoundSettings.NATURE],
+	&"harbour": [["amb_harbour_a"], -4.0, SoundSettings.NATURE],
+	&"river": [["amb_river_a"], -7.0, SoundSettings.NATURE],
+	&"forest": [["amb_forest_a", "amb_forest_b"], -5.0, SoundSettings.NATURE],
+	&"meadow": [["amb_meadow_a"], -10.0, SoundSettings.NATURE],
+	&"night": [["amb_night_a", "amb_night_b"], -9.0, SoundSettings.NATURE],
+	&"winter": [["amb_winter_a"], -7.0, SoundSettings.NATURE],
+	&"village": [["amb_village_a"], -9.0, SoundSettings.WORK],
+	&"mill": [["loop_mill_a"], -3.0, SoundSettings.WORK],
+	&"fire": [["loop_fire_a"], -3.0, SoundSettings.WORK],
+	&"ship": [["loop_ship_a"], -7.0, SoundSettings.WORK],
+	&"cart": [["loop_cart_a"], -7.0, SoundSettings.WORK],
+}
+const CALM: Array[String] = ["music_calm", "music_harbour", "music_calm_2", "music_harbour_2"]
+const MENU := "music_harbour"
+
+## Songs of the harvest festival: [recording, where it starts (s), its first beat (s), seconds of one beat]. Each is as long
+## as FeastView.SONG; the later ones run to the last chord.
+const DANCES: Array[Array] = [
+	["music_feast", 0.0, 0.45, 60.0 / 116.25],
+	["music_feast_2", 40.87, 0.17, 60.0 / 117.95],
+	["music_feast_2", 0.0, 0.17, 60.0 / 117.95],
+	["music_feast", 41.74, 0.45, 60.0 / 116.25],
+]
+
+## What is heard at which moment of a pose: [phases, sound]. The poses are those of citizen.gdshader.
+const STRIKES: Dictionary[int, Array] = {
+	3: [[0.79], &"split"],
+	5: [[0.25, 0.75], &"saw"],  # there and back; the other sawyer is silent
+	13: [[0.77], &"hoe"],
+	19: [[0.3], &"oar"],
+	24: [[0.79], &"axe"],
+	30: [[0.42], &"scythe"],
+	34: [[0.79], &"pick"],
+	38: [[0.78], &"chisel"],
+	40: [[0.78], &"mallet"],
+	42: [[0.78], &"caulking"],
+	46: [[0.78], &"split"],
+	50: [[0.79], &"mallet"],
+	58: [[0.99], &"bow"],
+	62: [[0.99], &"bow"],
+	64: [[0.4], &"rustle"],
+	66: [[0.4], &"rustle"],
+}
+
+static var _streams: Dictionary[String, AudioStream] = {}
+
+
+static func stream(recording: String, endless := false) -> AudioStream:
+	if not _streams.has(recording):
+		var s: AudioStreamOggVorbis = load(FOLDER + recording + ".ogg")
+		if s:
+			s.loop = endless
+		_streams[recording] = s
+	return _streams[recording]
+
+
+## The sound of a pose going from one moment to the next (&"" = none).
+static func strike(before: float, now: float) -> StringName:
+	var kind := floori(now)
+	var phase := now - kind
+	if kind == 59 or kind == 63:  # the arrow has just gone
+		kind -= 1
+		phase = 1.0
+	if not STRIKES.has(kind) or floori(before) != kind:
+		return &""
+	var last := before - kind
+	for hit: float in STRIKES[kind][0]:
+		if last < hit and hit <= phase or phase < last and (hit > last or hit <= phase):
+			return STRIKES[kind][1]
+	return &""
+
+
+## Every recording that is used, for the tests.
+static func recordings() -> Array[String]:
+	var out: Array[String] = []
+	for table: Dictionary in [SOUNDS, LOOPS]:
+		for key: StringName in table:
+			for r: String in table[key][0]:
+				out.append(r)
+	out.append_array(CALM)
+	for d: Array in DANCES:
+		out.append(d[0])
+	return out

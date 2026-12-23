@@ -22,11 +22,13 @@ var birds: BirdsView
 var wildlife: WildlifeView
 var forage: ForageView
 var feast: FeastView
+var sounds: SoundView
 var rig: CameraRig
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
 var menu: GameMenu
 var saves: SavesScreen
+var volumes: SoundScreen
 ## The performance test, when this is one.
 var benchmark: Benchmark
 var _ui: CanvasLayer
@@ -145,6 +147,20 @@ func _ready() -> void:
 	wildlife.rig = rig
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
+	sounds = SoundView.new()
+	sounds.name = "Sounds"
+	world.add_child(sounds)
+	sounds.setup(sim, runner.clock)
+	sounds.rig = rig
+	sounds.birds = birds
+	sounds.port_life = port_life
+	sounds.buildings = buildings_view
+	sounds.citizens = citizens_view
+	sounds.ships = ship_view
+	sounds.fleet = fleet_view
+	sounds.feast = feast
+	citizens_view.ears = sounds
+	birds.ears = sounds
 	buildings_view.clock = runner.clock
 	saver = GameSaver.new()
 	saver.runner = runner
@@ -365,6 +381,8 @@ func _back() -> void:
 		benchmark.stop_test("przerwany")
 	elif saves:
 		_close_saves()
+	elif volumes:
+		_close_volumes()
 	elif menu:
 		close_menu()
 	elif road_tool.active():
@@ -396,6 +414,7 @@ func open_menu() -> void:
 	menu.resume_pressed.connect(close_menu)
 	menu.save_pressed.connect(open_saves.bind(true))
 	menu.load_pressed.connect(open_saves.bind(false))
+	menu.sound_pressed.connect(open_volumes)
 	menu.leave_pressed.connect(_leave)
 
 
@@ -407,6 +426,19 @@ func close_menu() -> void:
 	road_tool.process_mode = Node.PROCESS_MODE_INHERIT
 	field_tool.process_mode = Node.PROCESS_MODE_INHERIT
 	runner.clock.set_paused(_was_paused)
+
+
+func open_volumes() -> void:
+	menu.hide()
+	volumes = SoundScreen.new()
+	_ui.add_child(volumes)
+	volumes.back_pressed.connect(_close_volumes)
+
+
+func _close_volumes() -> void:
+	volumes.queue_free()
+	volumes = null
+	menu.show()
 
 
 func open_saves(saving: bool) -> void:

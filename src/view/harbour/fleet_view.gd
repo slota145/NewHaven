@@ -128,6 +128,17 @@ func _shared() -> Array[ArrayMesh]:
 	return out
 
 
+## Ships afloat, by number.
+func hulls() -> Dictionary[int, Vector3]:
+	var out: Dictionary[int, Vector3] = {}
+	for id: int in _nodes:
+		var boat: Boat = _sim.fleet.boats.get(id)
+		if boat and boat.phase in [Boat.Phase.REST, Boat.Phase.SAIL, Boat.Phase.MOORED]:
+			var pose := boat.pose(_sim.tick)
+			out[id] = Vector3(pose.x, _water() + 1.5, pose.y)
+	return out
+
+
 func _water() -> float:
 	return _sim.region.water_level_m() - 0.1
 

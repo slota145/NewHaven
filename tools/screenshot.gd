@@ -58,6 +58,8 @@ func _run() -> void:
 		return
 	if part == "workshops":
 		await _workshops(game, out)
+	if part == "sound":
+		await _sound(game, out)
 	if part == "rocks":
 		await _rocks(game, out)
 	if part == "fishers":
@@ -1986,6 +1988,15 @@ func _feast(game: Node, out: String, part: String) -> void:
 
 
 ## One field through its year.
+func _sound(game: Node, out: String) -> void:
+	game.open_menu()
+	await _frames(6)
+	_save(out, "sound_menu")
+	game.open_volumes()
+	await _frames(6)
+	_save(out, "sound_sliders")
+
+
 func _seasons(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true

@@ -12,12 +12,16 @@ const FLAGS: Array[Color] = [Color("#b5412f", 0.0), Color("#efe6d0", 0.0), Color
 const TOP := 0.78
 const BENCH := 0.44
 ## Ticks of one song (once around the fire), and of the pause after it.
-const SONG := 96.0
+const SONG := 98.0
 const PAUSE := 20.0
+## Seconds of two beats of the music.
+const STEP := 1.03
 ## Corners where the poles of the garlands stand.
 const POLES: Array[Vector2] = [Vector2(-3.6, -4.9), Vector2(3.6, -4.9), Vector2(3.6, 4.9), Vector2(-3.6, 4.9)]
 const FAR := 160.0
 
+## Beats since the song began, as it is heard (SoundView; -1 = silent: they keep time themselves).
+var song := -1.0
 var _sim: Simulation
 var _clock: SimClock
 var _wood: Material
@@ -96,6 +100,12 @@ func _table_floor(side: float) -> float:
 	return best
 
 
+## Where the bonfire is.
+func fire_at() -> Vector3:
+	var at := Walk.centre(_sim.feast.place, _sim.region.size)
+	return Vector3(at.x, _ground(at), at.y)
+
+
 ## Whether they play now, and how far (radians) the ring has gone round.
 static func music(time: float) -> Vector2:
 	var t := fposmod(time, SONG + PAUSE)
@@ -113,8 +123,9 @@ func look(c: Citizen, time: float) -> Array:
 	var role := HarvestFeast.role(slot)
 	var off := HarvestFeast.spot(slot)
 	var ms := Time.get_ticks_msec() / 1000.0 if _clock == null or not _clock.paused else 0.3
-	var beat := fposmod(ms / 0.62, 1.0)
-	var own := fposmod(ms / 0.62 + c.id * 0.31, 1.0)
+	# one turn of a pose is two beats
+	var beat := fposmod(song * 0.5 if song >= 0.0 else ms / STEP, 1.0)
+	var own := fposmod(ms / STEP + c.id * 0.31, 1.0)
 	var playing := feast.begun and music(time).x > 0.0
 	var pose := 0.0
 	var up := 0.0

@@ -12,6 +12,7 @@ static func button(text: String, min_size := Vector2(64, 48), font_size := 20) -
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", font_size)
+	b.pressed.connect(UiSound.tap)
 	return b
 
 

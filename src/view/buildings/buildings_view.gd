@@ -173,6 +173,16 @@ func shows(id: int) -> bool:
 	return _nodes.has(id)
 
 
+## Windmills at work, by building.
+func turning_mills() -> Dictionary[int, Vector3]:
+	var out: Dictionary[int, Vector3] = {}
+	for id: int in _sails:
+		var mill: Building = _sim.buildings.buildings.get(id)
+		if mill and mill.status == ProductionSystem.Status.WORKING:
+			out[id] = _sails[id].position
+	return out
+
+
 func _add_sails(id: int) -> void:
 	var pivot := MeshInstance3D.new()
 	pivot.mesh = WorkshopModels.sails()

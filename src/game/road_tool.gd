@@ -60,6 +60,7 @@ func cancel() -> void:
 func confirm() -> void:
 	if active() and plan and plan.problem == RoadSystem.Problem.NONE:
 		runner.simulation.submit(BuildRoadCommand.new(plan.from, plan.to, kind, stairs))
+		UiSound.play(&"place", 250)
 		_clear()
 
 

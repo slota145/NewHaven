@@ -29,6 +29,8 @@ var birds: Array[Bird] = []
 var citizens: CitizensView
 ## Knows where the scarecrows stand (optional).
 var buildings: BuildingsView
+## Hears them fly out (optional).
+var ears: SoundView
 var _sim: Simulation
 var _flocks: Array[MultiMesh] = []
 var _rng := RandomNumberGenerator.new()
@@ -144,6 +146,8 @@ func birds_in(tree: int) -> int:
 func burst(tree: int, count: int) -> void:
 	var from := _top(tree)
 	startle(Vector2(from.x, from.z), 3.0)
+	if ears:
+		ears.fly_out(from, count)
 	var flock := count > 2
 	var kind := (BirdMeshes.Kind.CROW if _rng.randf() < 0.3 else BirdMeshes.Kind.SPARROW) if flock else _song_bird()
 	var way := _rng.randf() * TAU

@@ -159,6 +159,13 @@ func _process(delta: float) -> void:
 	_fly(minf(delta, 0.1), now, night)
 
 
+## 1 in the port, 0 far from it.
+func how_near(at: Vector3) -> float:
+	if _perches.is_empty() and _lamps.is_empty():
+		return 0.0
+	return 1.0 - smoothstep(_spread * 0.8, _spread + 26.0, Vector2(at.x - _centre.x, at.z - _centre.z).length())
+
+
 static func boat_rocking(now: float, phase: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.BACK, sin(now * 1.3 + phase) * 0.055) * Basis(Vector3.RIGHT, sin(now * 0.9 + phase) * 0.015),
 		Vector3(sin(now * 0.5 + phase) * 0.06, sin(now * 1.1 + phase) * 0.04, 0))

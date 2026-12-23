@@ -65,6 +65,7 @@ func _button(text: String) -> Button:
 	b.text = text
 	b.custom_minimum_size = BUTTON_SIZE
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(UiSound.tap)
 	b.add_theme_font_size_override("font_size", 20)
 	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(state, Color("#ffd98a"))  # the active speed in gold

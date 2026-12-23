@@ -169,6 +169,10 @@ static func wall_side(ship: Ship) -> int:
 
 
 ## The place on the quay where the gangplank ends.
+func hull_at() -> Vector3:
+	return _ship.position + Vector3(0, 2, 0)
+
+
 func _foot(b: Berth) -> Vector3:
 	return Vector3(b.foot.x + 0.5 + b.out.x * 0.1, _sim.roads.height_m(b.foot.x, b.foot.y), b.foot.y + 0.5 + b.out.y * 0.1)
 

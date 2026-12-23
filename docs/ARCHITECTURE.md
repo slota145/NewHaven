@@ -412,6 +412,15 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Plac szukany po jednym pierścieniu na tick; gdy ktoś na nim zbuduje, spotkają się innego dnia. Pierwsi goście wszystko rozstawiają.
     Widok: `FeastView` (ognisko, stoły z tym, co jest w składzie, girlandy, wieniec, taniec w kole z przerwami), pozy 68-79 w `citizen.gdshader`.
     Święto to na razie tylko nastrój, bez premii, i nie zużywa zapasów.
+    Od kroku „dźwięki" (2026-12-23) `FeastView.SONG` = 98 ticków (14 taktów melodii przy 1×), a taniec idzie za prawdziwą muzyką (`FeastView.song`).
+- **Dźwięki (2026-12-23)**: tylko ozdoba, symulacja nic o nich nie wie.
+  - `SoundBook` (`src/view/sound/`): lista nagrań, głośności, szyn i **chwil uderzenia w pozach** (`STRIKES`, te same numery co w `citizen.gdshader`).
+    Nowa poza z narzędziem = dopisz tu jej uderzenie. Odrzucone nagranie = usuń nazwę z listy i plik.
+  - `SoundView`: `CitizensView` mówi mu pozę każdego rysowanego człowieka (`hear`), a on gra, gdy poza mija chwilę uderzenia; 14 głosów, zasięg 62 m;
+    ucho (`AudioListener3D`) jest w 72% drogi od kamery do celu. Praca cichnie: 1× 100%, 2× 60%, 4× 28%, 8× i pauza 0. Pętle (młyn, ogień, statek, wóz): po dwie najbliższe.
+  - `Ambience`: tło z tego, co leży 26 m wokół celu kamery (morze, rzeka, drzewa, domy, port, noc, pora roku).
+  - `UiSound`: przyciski, dzwon, dobre wieści. `SoundSettings` (`src/core/`): szyny tworzone w kodzie i pięć suwaków w `user://settings.cfg` (nie w zapisie gry).
+  - Nagrania z PixelLab (opis i identyfikatory: `assets/audio/README.md`), wyrównane do jednej głośności; razem poniżej 8 MB (pilnuje `tests/test_sound.gd`).
   - Testy: `test_farming.gd`, `test_feast.gd`; zrzuty: `seasons`, `harvest`, `feast`, `feast_near`.
   - Na później: spichlerz (skład nie ma limitu, brak konceptu), warzywa dwa razy w roku, wybór uprawy.
 - **Duże skały i kamieniołomy przy nich** (pomysł autora, zrobione 2026-12-22, ląd w wersji 3): skała to po prostu wysoki teren
