@@ -1,0 +1,355 @@
+class_name SpeechLines
+extends RefCounted
+## What the people of the settlement say, by situation (Chatter picks the situation and the line).
+## [man|woman] picks the form for the one who speaks. {osada}, {statek}, {kuter}, {maz_zona}, {dziecko}, {rodzina} are names.
+## Friendly and a little funny, never a parody: every line fits what is really going on in the settlement.
+
+const LINES: Dictionary[StringName, Array] = {
+	# --- who they are ---
+	&"woodcutter": [
+		"To drzewo patrzyło na mnie krzywo. Już nie patrzy.",
+		"Najpierw krzyczę „uwaga”, potem liczę ptaki.",
+		"Siekiera lekka, tylko rano jakoś waży więcej.",
+		"Zawsze przepraszam drzewo. Tak na wszelki wypadek.",
+		"Słojów naliczył[em|am] osiemdziesiąt. Starsze niż mój teść!",
+		"Pień pniowi nierówny. Wiem, bo na każdym siedział[em|am].",
+		"Ładny las. Taki… drewniany.",
+	],
+	&"sawmill": [
+		"Prosta deska to szczęśliwa deska.",
+		"Mam trociny w butach, we włosach i w zupie.",
+		"Ja ciągnę, ty pchasz. Cała filozofia tartaku.",
+		"Dwa razy mierz, raz tnij, a potem udawaj, że tak miało być.",
+		"Z tej kłody będzie podłoga. A z tamtej… też podłoga.",
+	],
+	&"quarry": [
+		"Kamień jest cierpliwy. Ja trochę mniej.",
+		"Ten głaz znam już po imieniu. To Zenon.",
+		"Kto wymyślił, że kamienie leżą akurat pod ziemią?",
+		"Dźwig podnosi, a ja go duchowo wspieram.",
+		"Robota twarda. Dosłownie.",
+		"Stuk, stuk… a on dalej się nie otwiera.",
+	],
+	&"fisher_hut": [
+		"Taka była ryba! No dobrze, taka. No… była.",
+		"Cicho! Ryby słuchają.",
+		"Łódka nie przecieka. Ona się tylko poci.",
+		"Ryba wzięła, ryba oddała. Haczyka nie oddała.",
+		"Najlepiej biorą, kiedy akurat ziewam.",
+		"Mewa znowu patrzy na moje wiadro. Ja patrzę na mewę.",
+		"Cierpliwość to też przynęta.",
+	],
+	&"net_house": [
+		"W sieci są same dziury, a jednak działa.",
+		"Na lądzie kołysze bardziej niż na morzu, mówię wam!",
+		"Morze dziś w dobrym humorze. My też.",
+		"Jeszcze jeden węzeł i… nie, to był mój rękaw.",
+		"Prawdziwy wilk morski! Choroba morska? Jaka choroba…",
+	],
+	&"boat_name": [
+		"Jak ktoś pyta, gdzie pracuję, mówię po prostu: „{kuter}”.",
+		"„{kuter}” to najładniejszy kuter na tym wybrzeżu. Inne się nie liczą.",
+		"Wiecie, kto wymyślił nazwę „{kuter}”? Ktoś z fantazją!",
+		"Kto umie wiązać węzły, tego „{kuter}” zawsze przygarnie.",
+	],
+	&"hunter_lodge": [
+		"Szedł[em|am] cicho jak cień. Cień, który nadepnął na gałąź.",
+		"Sarna mnie zauważyła i jeszcze się ukłoniła.",
+		"Tropy świeże. Albo to moje.",
+		"Las ma sto oczu. Dobrze, że nie wszystkie głodne.",
+		"Zając wygrał. Szanuję.",
+		"Biorę tylko tyle, ile trzeba. Las pamięta.",
+	],
+	&"gatherer_hut": [
+		"Jedna do kosza, jedna do buzi. Taki podatek.",
+		"Ten grzyb jest dobry. Tamten też, ale tylko raz.",
+		"Jagody nic nie widziały i nic nie powiedzą.",
+		"Kosz pełny, a kolana zielone. Udany dzień!",
+		"Zioła na sen, zioła na katar. Na teściową jeszcze szukam.",
+	],
+	&"field": [
+		"Zboże rośnie samo. Ale przy mnie rośnie grzeczniej.",
+		"Wrony znają mnie już z daleka. I wcale się nie boją.",
+		"Ziemia pod paznokciami to znak dobrego gospodarza.",
+		"Posieję, poczekam, pogadam z chmurami.",
+		"Kiedyś to wszystko będzie bułką. Wzruszające.",
+	],
+	&"mill": [
+		"Wszystko się kręci. I dobrze!",
+		"Nie posiwiał[em|am]. To mąka.",
+		"Mielę ziarno, a czasem też językiem.",
+		"Śmigła się kręcą, a mnie kręci się od nich w głowie.",
+	],
+	&"bakery": [
+		"Pierwszy bochenek zawsze znika. Nie wiem jak. Chrup.",
+		"Kto wstaje najwcześniej? Piekarz. Kto pierwszy śpi? Też piekarz.",
+		"Dobry chleb puka, kiedy się w niego puka.",
+		"Ciasto dziś rośnie jak nasza {osada}!",
+		"Zapach robi za mnie całą reklamę.",
+	],
+	&"storehouse": [
+		"Wszystko policzone! Oprócz tego, czego nie policzył[em|am].",
+		"Nie zgubione, tylko bardzo dobrze schowane.",
+		"Mam tu porządek, tylko innym trudno go zauważyć.",
+		"Noszę i noszę, a ręce coraz dłuższe.",
+	],
+	&"cart_shed": [
+		"Koło skrzypi, bo lubi śpiewać.",
+		"Kto pcha, ten jedzie. No, prawie.",
+		"Po drodze to jest bajka. Po dziurach to jest ballada.",
+		"Z drogi! Wiozę coś ważnego. Chyba.",
+	],
+	&"shipyard": [
+		"Statek to taki dom, tylko bardziej niecierpliwy.",
+		"Jeśli będzie pływał, to znaczy, że dobrze przybił[em|am].",
+		"Żadnej dziury! No, poza tymi zaplanowanymi.",
+		"Smoła pachnie przygodą. I trochę moim płaszczem.",
+		"Deska po desce i nagle: okręt! Za każdym razem mnie to dziwi.",
+	],
+	&"no_trade": [
+		"Mam dziś wolne ręce. I wolną głowę.",
+		"Chętnie coś zrobię. Tylko niech ktoś powie co!",
+		"Umiem prawie wszystko. Reszty nauczę się po drodze.",
+		"Dziś odpoczywam na zapas.",
+		"Szukam zajęcia. Najlepiej takiego blisko domu.",
+		"Pomagam, gdzie trzeba. A teraz pomagam trawie się nie nudzić.",
+	],
+	&"elder": [
+		"Za moich czasów pod górkę było w obie strony.",
+		"Kolano mówi, że będzie deszcz. Kolano kłamie od lat.",
+		"Tę historię już opowiadał[em|am]? To opowiem jeszcze raz!",
+		"Tempo mam spokojne. Widoki też lepsze.",
+		"Młodzi pędzą. A ja i tak będę na kolacji pierwsz[y|a].",
+		"Pamiętam, jak tu była sama trawa.",
+	],
+	&"child": [
+		"A dlaczego morze jest mokre?",
+		"Jak urosnę, będę kapitanem! Albo mewą.",
+		"Goń mnie! No goń!",
+		"Znalazł[em|am] żuka! Ma na imię Kapitan.",
+		"Ja się wcale nie pobrudził[em|am]. To cień.",
+		"Umiem liczyć do stu! Raz, dwa, siedem, sto!",
+		"Mama mówi, że jeszcze pięć minut. To ile to bajek?",
+		"To nie kałuża, to ocean!",
+	],
+	&"baby": ["Gu-gu!", "Ba! Baba! Ryba!", "Aga-bu!", "Mewa! Mewa! Mewa!", "Nie."],
+	# --- what is going on ---
+	&"asleep": ["Zzz…", "Chrrr…", "Mmm… chlebek…", "Zzz… taaaka ryba…", "Jeszcze chwilkę…", "Zzz… nie moja kolej…"],
+	&"hungry": [
+		"Burczy mi w brzuchu. Myślał[em|am], że to grzmot.",
+		"Zjadł[|a]bym konia. Ale szkoda konia.",
+		"Trochę tu głodno. Przydałoby się więcej jedzenia.",
+		"Śnił mi się bochenek. Zjadł[em|am] go przed przebudzeniem.",
+	],
+	&"food_low": [
+		"W spiżarni słychać echo. Trochę mnie to martwi.",
+		"Może by tak więcej rybaków? Tylko głośno myślę.",
+		"Zapasy topnieją szybciej niż śnieg.",
+		"Ktoś powinien pomyśleć o jedzeniu. Patrzę w górę i nic nie mówię.",
+	],
+	&"no_home": [
+		"Namiot przewiewny. Zwłaszcza kiedy nie powinien.",
+		"Spanie pod gwiazdami jest piękne. Ale dach też bywa piękny.",
+		"Rodzina {rodzina} przyjmie dom. Może być mały!",
+		"Najbardziej lubię deszcz, kiedy słucham go spod dachu.",
+	],
+	&"no_input": [
+		"Ręce gotowe, tylko nie mam z czego robić.",
+		"Czekam na surowce. Już je prawie słyszę.",
+		"Gdyby stanie było towarem, mielibyśmy pełny magazyn.",
+	],
+	&"no_trees": [
+		"Drzewa się skończyły. Przysięgam, wczoraj tu były!",
+		"Drwal bez lasu to po prostu ktoś z siekierą.",
+		"Trzeba poczekać, aż odrosną. Śpiewam im na zachętę.",
+	],
+	&"output_full": [
+		"Pełno po sufit! Niech ktoś to wreszcie zabierze.",
+		"Robię szybciej, niż oni noszą. Chwalę się i narzekam.",
+		"Nie ma już gdzie kłaść. Próbował[em|am] nawet na głowie.",
+	],
+	&"no_game": [
+		"Zwierzyna gdzieś poszła. Chyba na urlop.",
+		"Cicho w lesie. Aż za cicho.",
+		"Dajmy lasowi odpocząć. I moim nogom.",
+	],
+	&"closed": [
+		"Zamknięte. Pilnuję, żeby nikt przypadkiem nie pracował.",
+		"Kazali czekać, to czekam. Idzie mi znakomicie.",
+		"Przerwa bez końca? Podejrzanie przyjemna.",
+	],
+	&"carry": [
+		"Ciężkie! Ale nie narzekam. No, troszeczkę.",
+		"Nie pytaj. Niosę.",
+		"Jeszcze kawałek, jeszcze kawałek…",
+		"Uwaga, idę i nic nie widzę!",
+		"Kto to pakował? A, ja.",
+	],
+	&"bring_fish": [
+		"Świeżutkie! Jeszcze trochę obrażone.",
+		"Kolacja idzie! A właściwie ja z nią idę.",
+		"Śliskie to i jeszcze mruga.",
+	],
+	&"bring_wood": ["Z lasu prosto na podwórko!", "Kiedyś to miało liście i spokój.", "Drzewo waży tyle samo na leżąco. Sprawdził[em|am]."],
+	&"stroll": [
+		"Idę bez celu i jestem prawie na miejscu.",
+		"Ładnie tu. Dobrze, że przypłynęliśmy.",
+		"Nogi same niosą. Ja tylko patrzę, gdzie.",
+		"{osada} ma najlepsze powietrze. Pachnie rybą, ale najlepsze.",
+		"Policzył[em|am] dziś mewy. Dwa razy wyszło inaczej.",
+		"Ten kamyk leżał tu wczoraj. Znamy się.",
+		"Zgubił[em|am] się. Na własnym podwórku.",
+		"Lubię tak stać i wyglądać na zajęt[ego|ą].",
+	],
+	&"break": [
+		"To nie lenistwo, to przerwa. Jest różnica!",
+		"Nabieram sił. Bardzo dokładnie.",
+		"Pięć minut. Albo piętnaście. Kto by liczył.",
+		"Plecy powiedziały „stop”, a ja ich słucham.",
+	],
+	&"harbour": [
+		"Mógł[|a]bym tak patrzeć na morze do kolacji.",
+		"Te mewy mają lepsze życie niż niejeden król.",
+		"Kiedyś wsiądę na statek. Ale najpierw obiad.",
+		"Tamta mewa ukradła mi kanapkę. Pamiętam ją.",
+		"Morze szumi, a człowiek od razu mądrzejszy.",
+	],
+	&"ship_here": [
+		"„{statek}” w porcie! Ciekawe, co przywieźli.",
+		"Ale maszty! Jeden, dwa… wszystkie!",
+		"Marynarze mówią, że u nas ładnie. Wiadomo.",
+		"Podobno „{statek}” widział wieloryba. Statki tak mówią.",
+	],
+	&"ship_sighted": [
+		"Żagle na horyzoncie! Statek!",
+		"Płynie! Płynie! Idę zająć dobre miejsce.",
+		"Widzisz? Tam! Nie, bardziej tam!",
+	],
+	&"launch": [
+		"Tylko żeby mnie nie ochlapało. Nowe ubranie!",
+		"Oby pływał! Bo jak nie, to mamy bardzo drogą ławkę.",
+		"Trzymam kciuki, aż mi zbielały.",
+	],
+	&"feast": [
+		"Nogi same tańczą! Proszę ich nie słuchać.",
+		"Jeszcze jeden kawałek! Muzyki albo chleba.",
+		"Takie święta mogłyby być codziennie!",
+		"Kto nie tańczy, ten zmywa!",
+		"To najlepszy wieczór w całym roku!",
+	],
+	&"feast_soon": ["Dziś święto plonów! Ćwiczył[em|am] taniec za stodołą.", "Byle do wieczora! Skrzypce już się stroją.", "Mam nadzieję, że starczy chleba. I nóg."],
+	&"harvest": [
+		"Żniwa! Kto ma ręce, ten na pole!",
+		"Kosa śpiewa, plecy płaczą.",
+		"Tyle złota i wszystko do zjedzenia!",
+		"Zdążymy przed zimą. Zawsze zdążamy. Prawie zawsze.",
+	],
+	# --- the year and the day ---
+	&"spring": ["Wiosna! Nawet stare buty mają ochotę na spacer.", "Wszystko kwitnie, a ja kicham. Pięknie!", "Pachnie ziemią. To dobry znak."],
+	&"summer": ["Ciepło! Dziś myślę tylko o cieniu.", "Lato mogłoby trwać dwa razy dłużej.", "W cieniu każda praca jest lżejsza. Zwłaszcza cudza."],
+	&"autumn": ["Liście lecą, a nikt ich nie układa. Skandal.", "Jesień pachnie dymem i grzybami. Lubię.", "Trzeba zbierać, zanim zima zapuka."],
+	&"winter": [
+		"Zzzimno! Para z ust robi mi za towarzystwo.",
+		"Szalik to najlepszy wynalazek. Zaraz po zupie.",
+		"Śnieg ładny. Zwłaszcza zza okna.",
+		"Nos mi zamarzł. Proszę go nie dotykać.",
+	],
+	&"morning": ["Dzień dobry! Na pewno już dzień?", "Słońce wstało pierwsze. Jak zwykle się popisuje.", "Rano jestem jak chleb: muszę urosnąć."],
+	&"evening": ["Na dziś wystarczy. Jutro też jest dzień.", "Ładny zachód. Dali dziś dużo różowego.", "Kolacja, ława i święty spokój. Plan idealny."],
+	# --- the family and the settlement ---
+	&"partner": [
+		"{maz_zona} mówi, że się nie wyspał[em|am]. Po czym to widać?",
+		"{maz_zona} śpiewa przy pracy. Udaję, że nie słucham, ale słucham.",
+		"Muszę przynieść coś ładnego do domu. {maz_zona} się ucieszy.",
+	],
+	&"parent": [
+		"{dziecko} rośnie szybciej niż zboże!",
+		"{dziecko} pyta „dlaczego” od samego świtu.",
+		"W domu znalazł[em|am] żuka w bucie. {dziecko} nic nie wie.",
+		"Kiedy {dziecko} śpi, cała {osada} słyszy ciszę.",
+	],
+	&"small": ["Mało nas, ale głośno.", "Znamy się tu wszyscy. Plotki rozchodzą się same.", "Z tego będzie kiedyś miasto. Zobaczycie!"],
+	&"big": ["Kiedyś znał[em|am] tu wszystkich. Teraz znam tylko prawie wszystkich.", "{osada} rośnie! Trzeba się wcześniej umawiać na ławkę.", "Tyle ludzi, a sól i tak zawsze u sąsiada."],
+	&"built": ["Nowy budynek! Pachnie jeszcze deskami.", "Stoi! I nawet prosto.", "Kto to tak szybko postawił? Brawa!"],
+	&"born": ["Słyszeliście? Mamy nowego mieszkańca! Bardzo małego.", "Nowe dziecko w osadzie! Będzie głośniej i weselej."],
+	&"couple": ["Będzie wesele? No powiedzcie, że będzie wesele!", "Zawsze mówił[em|am], że do siebie pasują."],
+	# --- to the player ---
+	&"fourth": [
+		"Czasem mam wrażenie, że ktoś przesuwa domy palcem.",
+		"Ty tam, na górze. Ładnie nam tu wszystko stoi. Znaczy… dzień dobry!",
+		"Czy tylko mnie czas biegnie raz szybciej, a raz wolniej?",
+		"Świat na chwilę stanął. Też to czujecie? Nie? No dobrze.",
+		"Ktoś nad nami dobrze to wszystko planuje. Tak przynajmniej wygląda.",
+		"Wczoraj obrócił mi się cały świat. O dziewięćdziesiąt stopni.",
+	],
+	&"poked": [
+		"No co tam? Pracuję przecież! Prawie.",
+		"Hi, hi! To łaskocze!",
+		"Ten wielki palec znowu tu jest…",
+		"Tak, to nadal ja.",
+		"Jeszcze raz i zacznę pobierać opłaty.",
+		"Wszystko w porządku tam, na górze?",
+	],
+}
+
+## Two people talking: [the first says, the second answers].
+const TALKS: Dictionary[StringName, Array] = {
+	&"any": [
+		["Słyszał kto nowinę?", "Nie. Ale chętnie ją powtórzę!"],
+		["Jak zdrowie?", "Dziękuję, chodzi samo. Ja za nim."],
+		["Ładna dziś pogoda.", "Ładna. Wczoraj też o tym mówiliśmy."],
+		["Pożyczył[em|am] ci kiedyś młotek.", "I kiedyś ci go oddam!"],
+		["Co dziś na obiad?", "To, co wczoraj. Tylko z optymizmem."],
+		["Wracam do pracy.", "Ja też. Zaraz. Za chwilę."],
+		["Powiem ci coś w sekrecie.", "Świetnie! Komu mogę powtórzyć?"],
+		["Widać po mnie zmęczenie?", "Skąd! Tylko z przodu."],
+	],
+	&"harbour": [
+		["Ta mewa znowu tu jest.", "To inna. Tamta miała bardziej podejrzany wzrok."],
+		["Popłyniesz kiedyś w świat?", "A po co? Świat sam do nas przypływa."],
+		["Jaka dziś woda?", "Mokra. Ale spokojna."],
+	],
+	&"winter": [
+		["Zimno dziś.", "Zimno. Wczoraj było zimno na próbę."],
+		["Ładny szalik!", "Ciepły! A ładny przy okazji."],
+	],
+	&"summer": [["Gorąco!", "Stań w moim cieniu. Policzę tylko połowę."], ["Do żniw daleko?", "Zboże jeszcze się nie zdecydowało."]],
+	&"hungry": [["Jadł kto coś dzisiaj?", "Nadzieję. Bez soli."]],
+	&"children": [
+		["Bawimy się w statek?", "Ja jestem kapitanem! I kotwicą!"],
+		["Mój tata jest silniejszy!", "A mój umie gwizdać!"],
+		["Kto ostatni, ten śledź!", "Śledzie są szybkie!"],
+		["Mam sekret.", "Ja też! Mój to żuk."],
+	],
+	&"elder": [["Pamiętasz tamtą zimę?", "Pamiętam. Od tamtej pory noszę dwie pary skarpet."], ["Młodzi dziś jacyś szybcy.", "Bo jeszcze nie wiedzą, że zdążą."]],
+}
+
+## Trades by the building: [man, woman].
+const TRADES: Dictionary[StringName, Array] = {
+	&"woodcutter": ["drwal", "drwalka"], &"sawmill": ["tracz", "traczka"], &"quarry": ["kamieniarz", "kamieniarka"],
+	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
+	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"mill": ["młynarz", "młynarka"],
+	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"shipyard": ["szkutnik", "szkutniczka"],
+}
+
+
+## The line as this person says it: the forms for a man or a woman, and the names filled in.
+static func spoken(line: String, female: bool, names: Dictionary[String, String] = {}) -> String:
+	var out := line
+	while true:
+		var from := out.find("[")
+		var to := out.find("]", from)
+		if from < 0 or to < 0:
+			break
+		var forms := out.substr(from + 1, to - from - 1).split("|")
+		var form := forms[1 if female else 0] if forms.size() > 1 else forms[0]
+		out = out.substr(0, from) + form + out.substr(to + 1)
+	for key: String in names:
+		out = out.replace("{%s}" % key, names[key])
+	return out
+
+
+static func trade_of(def_id: StringName, female: bool) -> String:
+	var forms: Array = TRADES.get(def_id, ["", ""])
+	return forms[1 if female else 0]

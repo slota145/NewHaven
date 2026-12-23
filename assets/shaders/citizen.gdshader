@@ -112,6 +112,8 @@ void vertex() {
 	float roll = 0.0;     // of the tool around its handle
 	float arrow = 0.0;    // how far the string is drawn (m)
 	float turned = 0.0;   // of the left arm and the head, against the twist of the body
+	float jump = 0.0;     // off the ground (m)
+	float whirl = 0.0;    // of the whole person
 	bool feet_down = true;
 	if (pose < 0.5) {
 		// standing: breathes, looks around a little
@@ -444,6 +446,123 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 79.5) {
+		// what people do while they stand about (Idling): each gesture begins and ends in the plain standing pose
+		int kind = int(floor(pose * 0.5)) * 2;
+		float t = pose - float(kind);
+		float e = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.84, 1.0, t));
+		float w = TIME * 0.9 + seed * 40.0;
+		bend = 0.015 * sin(w * 1.3);
+		lean = 0.018 * sin(w * 0.37);
+		if (kind == 80) {
+			// a good stretch
+			arm = vec2(-2.75) * e;
+			elbow = vec2(-0.15 - 0.5 * (1.0 - e) * e * 4.0);
+			spread = vec2(0.06 - 0.45 * e);
+			bend -= 0.2 * e;
+			nod = -0.3 * e;
+			lean += 0.12 * sin((t - 0.2) * 10.0) * e;
+		} else if (kind == 82) {
+			// scratches the head
+			arm.y = -2.6 * e;
+			elbow.y = -0.15 - 1.75 * e + 0.16 * sin(t * 45.0) * e;
+			swing = 0.35 * e;
+			nod = 0.16 * e;
+			lean += 0.05 * e;
+			turned = 0.25 * e;
+		} else if (kind == 84) {
+			// hands on the hips, looks to one side and to the other
+			arm = vec2(0.42 * e);
+			elbow = vec2(-0.15 - 1.35 * e);
+			grip = 0.75 * e;
+			spread = vec2(0.06 + 1.9 * e);
+			turned = 0.75 * sin((t - 0.12) * TAU) * e;
+			hip = vec2(0.1, -0.1) * e;
+			lean += 0.05 * e;
+		} else if (kind == 86) {
+			// wipes the forehead
+			arm.y = -2.15 * e;
+			elbow.y = -0.15 - 1.5 * e;
+			swing = (0.35 + 0.35 * sin(t * 13.0)) * e;
+			bend += 0.1 * e;
+			nod = -0.05 * e;
+		} else if (kind == 88) {
+			// a hand over the eyes: what is that over there?
+			arm.y = -2.15 * e;
+			elbow.y = -0.15 - 1.5 * e;
+			swing = 0.45 * e;
+			bend += 0.12 * e;
+			nod = -0.12 * e;
+			twist = 0.5 * sin((t - 0.15) * 5.2) * e;
+			hip = vec2(-0.25, 0.2) * e;
+			knee = vec2(0.2, 0.1) * e;
+		} else if (kind == 90) {
+			// arms crossed, one foot taps
+			arm = vec2(-0.42, -0.5) * e;
+			elbow = vec2(-0.15) - vec2(1.35, 1.45) * e;
+			grip = 1.05 * e;
+			hip.x = (-0.16 - 0.09 * max(sin(t * 38.0), 0.0)) * e;
+			knee.x = 0.1 * e;
+			nod = 0.05 * sin(t * 19.0) * e;
+			lean += 0.03 * e;
+		} else if (kind == 92) {
+			// yawns behind the hand
+			arm.x = -1.35 * e;
+			elbow.x = -0.15 - 1.85 * e;
+			grip = 0.55 * e;
+			nod = -0.35 * e;
+			bend -= 0.08 * e;
+		} else if (kind == 94) {
+			// it is cold: rubs the hands and stamps
+			float s = sin(t * 40.0);
+			arm = vec2(-0.65) * e + vec2(0.12, -0.12) * s * e;
+			elbow = vec2(-0.15 - 1.3 * e);
+			grip = 0.62 * e;
+			bend += 0.1 * e;
+			hip = vec2(max(sin(t * 20.0), 0.0), max(-sin(t * 20.0), 0.0)) * -0.35 * e;
+			knee = -1.7 * hip;
+		} else if (kind == 96) {
+			// tells something: the hands help
+			float a = t * 15.0 + seed * 20.0;
+			arm = -vec2(0.55 + 0.3 * sin(a), 0.65 + 0.35 * sin(a * 0.73 + 1.0)) * e;
+			elbow = -0.15 - vec2(0.95 + 0.4 * sin(a * 1.3), 1.0 + 0.4 * sin(a + 2.0)) * e;
+			spread = vec2(0.06 + 0.25 * e);
+			nod = 0.09 * sin(a * 1.1) * e;
+			lean += 0.05 * sin(a * 0.5) * e;
+			twist = 0.1 * sin(a * 0.6) * e;
+		} else if (kind == 98) {
+			// listens, nods, and laughs at the end
+			float laugh = smoothstep(0.6, 0.68, t) * (1.0 - smoothstep(0.88, 0.98, t)) * step(0.45, fract(seed * 7.3 + floor(TIME * 0.1) * 0.37));
+			arm = vec2(-0.3 * e - 0.25 * laugh);
+			elbow = vec2(-0.15 - 1.1 * e);
+			grip = 0.8 * e;
+			nod = (0.11 * max(sin(t * 24.0), 0.0) * step(t, 0.55) - 0.25 * laugh) * e;
+			bend += (0.05 + 0.05 * sin(t * 60.0)) * laugh - 0.1 * laugh;
+		} else if (kind == 100) {
+			// hops for joy
+			float h = abs(sin(t * TAU * 2.0)) * e;
+			jump = 0.24 * h;
+			knee = vec2(0.5 * h);
+			hip = vec2(-0.3 * h);
+			arm = vec2(-0.5 - 1.9 * h) * e;
+			spread = vec2(0.06 + 0.3 * e * (1.0 - h));
+		} else if (kind == 102) {
+			// turns round and round with the arms out
+			whirl = TAU * 3.0 * smoothstep(0.05, 0.95, t);
+			spread = vec2(0.06 + 1.35 * e);
+			elbow = vec2(-0.1);
+			hip = vec2(0.22, -0.22) * sin(t * TAU * 6.0) * e;
+			knee = vec2(0.25) * abs(sin(t * TAU * 6.0)) * e;
+			nod = -0.15 * e;
+		} else {
+			// leans on the stick with both hands
+			arm = vec2(-0.55) * e;
+			elbow = vec2(-0.15 - 0.45 * e);
+			grip = 0.7 * e;
+			wrist = 1.0 * e;
+			bend += 0.14 * e;
+			nod = 0.08 * sin(t * 9.0) * e;
+		}
 	} else if (pose > 75.5 && pose < 77.5) {
 		// sits at a table; from .1 the mug goes up to the mouth and down again
 		float t = pose - 76.0;
@@ -592,7 +711,8 @@ void vertex() {
 		}
 	}
 	if (bone != 12) {
-		v.y -= down;
+		v.y += jump - down;
+		turn_y(v, n, whirl, 0.0);
 	}
 	VERTEX = v;
 	NORMAL = n;

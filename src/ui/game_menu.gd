@@ -1,6 +1,6 @@
 class_name GameMenu
 extends ColorRect
-## The menu inside the game (the game waits meanwhile): back to the game, save, load, volumes, leave.
+## The menu inside the game (the game waits meanwhile): back to the game, save, load, settings, leave.
 
 signal resume_pressed
 signal save_pressed
@@ -27,7 +27,7 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	for item: Array in [["Wróć do gry", resume_pressed], ["Zapisz grę", save_pressed],
-			["Wczytaj grę", load_pressed], ["Dźwięk", sound_pressed], ["Wyjdź do menu", leave_pressed]]:
+			["Wczytaj grę", load_pressed], ["Ustawienia", sound_pressed], ["Wyjdź do menu", leave_pressed]]:
 		var b := UiStyle.button(item[0], Vector2(360, 60), 24)
 		var chosen: Signal = item[1]
 		b.pressed.connect(func() -> void: chosen.emit())

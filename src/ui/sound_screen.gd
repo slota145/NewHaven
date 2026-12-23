@@ -1,6 +1,7 @@
 class_name SoundScreen
 extends ColorRect
-## Volumes: a slider for everything and one for each kind of sound. Heard at once, kept on this device.
+## Settings. Volumes: a slider for everything and one for each kind of sound. Heard at once, kept on this device.
+## And how often the people of the settlement talk by themselves.
 
 signal back_pressed
 
@@ -13,6 +14,7 @@ const NAMES: Dictionary[StringName, String] = {
 }
 
 var sliders: Dictionary[StringName, HSlider] = {}
+var talk: Button
 
 
 func _ready() -> void:
@@ -27,16 +29,32 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(UiStyle.margin(column, 24))
-	var title := UiStyle.label("Dźwięk", 32)
+	var title := UiStyle.label("Ustawienia", 32)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	var knob := _knob(38)
 	for bus: StringName in SoundSettings.BUSES:
 		column.add_child(_row(bus, knob))
+	column.add_child(_talk_row())
 	var back := UiStyle.button("Gotowe", Vector2(360, 60), 24)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(back_pressed.emit)
 	column.add_child(back)
+
+
+## A button that goes through the choices.
+func _talk_row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var title := UiStyle.label("Dymki mieszkańców", 20)
+	title.custom_minimum_size = Vector2(210, 0)
+	row.add_child(title)
+	talk = UiStyle.button(TalkSettings.NAMES[TalkSettings.mode()], Vector2(300, 52))
+	talk.pressed.connect(func() -> void:
+		TalkSettings.set_mode((TalkSettings.mode() + 1) % TalkSettings.NAMES.size() as TalkSettings.Mode)
+		talk.text = TalkSettings.NAMES[TalkSettings.mode()])
+	row.add_child(talk)
+	return row
 
 
 func _exit_tree() -> void:

@@ -36,6 +36,9 @@ const CROWD := 9
 const LAUNCH_WALK := 120
 ## How often someone with nothing to carry looks again.
 const IDLE_TICKS := 15
+## Of a hundred people with a free moment, how many go to talk to somebody who stands near, and how near that is.
+const COMPANY := 45
+const COMPANY_REACH := 14
 
 ## Campfire cell (-1 = no camp) and the tent spot of each family living there.
 var campfire := -1
@@ -275,7 +278,9 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
 			return
 	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest:
-		var spot := _spot(c, door, 3)
+		var spot := _company(c)
+		if spot < 0:
+			spot = _spot(c, door, 3)
 		if spot >= 0:
 			_go(c, Citizen.Act.BREAK, spot, mini(10 + _pick(c, 4, 15), left), work.id)
 			return
@@ -524,7 +529,9 @@ func _leisure(c: Citizen, minute: int) -> void:
 	if view >= 0:
 		_go(c, Citizen.Act.WATCH, view, mini(12 + _pick(c, 8, 30), left), 0)
 		return
-	var spot := _spot(c, home_cell(c), PLAY_RADIUS if child else STROLL_RADIUS)
+	var spot := _company(c)
+	if spot < 0:
+		spot = _spot(c, home_cell(c), PLAY_RADIUS if child else STROLL_RADIUS)
 	if spot < 0:
 		_home(c, mini(60, left))
 	else:
@@ -614,6 +621,50 @@ func _spot(c: Citizen, around: int, radius: int) -> int:
 		if dry_way(c.cell, cell):
 			return cell
 	return -1
+
+
+## A cell beside somebody who stands about near here alone (-1 = nobody, or no wish to talk): the two will chat.
+## Children go to children, grown-ups to grown-ups. Only ever two, so that no crowd gathers.
+func _company(c: Citizen) -> int:
+	if _pick(c, 80, 100) >= COMPANY:
+		return -1
+	var here := _pos(c.cell)
+	var child := c.stage == Citizen.Stage.CHILD
+	var host: Citizen = null
+	var near := COMPANY_REACH + 1
+	for id: int in _sim.population.citizens:
+		var o: Citizen = _sim.population.citizens[id]
+		if o == c or o.walk or (o.act != Citizen.Act.STROLL and o.act != Citizen.Act.BREAK) or (o.stage == Citizen.Stage.CHILD) != child:
+			continue
+		var d := _pos(o.cell) - here
+		var far := maxi(absi(d.x), absi(d.y))
+		if far < near and o.until_tick > _sim.tick + far + 4 and _alone(o, c):
+			near = far
+			host = o
+	if host == null:
+		return -1
+	var at := _pos(host.cell)
+	for i: int in 4:
+		var p := at + ([Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP][(i + c.id) % 4] as Vector2i)
+		if not _sim.paths.can_stand(p.x, p.y):
+			continue
+		var cell := _sim.region.index(p.x, p.y)
+		if not _sim.region.has_tree(cell) and (cell == c.cell or dry_way(c.cell, cell)):
+			return cell
+	return -1
+
+
+## Nobody else stands beside this person or is on the way there.
+func _alone(o: Citizen, but: Citizen) -> bool:
+	var at := _pos(o.cell)
+	for id: int in _sim.population.citizens:
+		var other: Citizen = _sim.population.citizens[id]
+		if other == o or other == but or not other.outside() or (other.act != Citizen.Act.STROLL and other.act != Citizen.Act.BREAK):
+			continue
+		var d := _pos(other.walk.cells[-1] if other.walk else other.cell) - at
+		if maxi(absi(d.x), absi(d.y)) <= 1:
+			return false
+	return true
 
 
 func dry_way(from: int, to: int) -> bool:

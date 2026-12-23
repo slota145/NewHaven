@@ -13,6 +13,8 @@ signal changed
 signal selected(building_id: int)
 ## Somebody tapped the ship.
 signal ship_tapped
+## The tap was on one of the people.
+signal person_tapped(id: int)
 
 const TAP_MAX_MOVE := 14.0
 ## Grid cells drawn around the footprint.
@@ -23,6 +25,8 @@ const ROCK_REACH := 12
 ## A shipyard looks for the shore this far around (m).
 const SHORE_REACH := 10
 
+## Says who of the people is at a place on the screen (0 = nobody).
+var person_at: Callable
 var runner: SimRunner
 ## While roads are drawn, touches are not for this tool.
 var roads: RoadTool
@@ -217,6 +221,11 @@ func _on_ship(screen_pos: Vector2) -> bool:
 
 
 func _tap(screen_pos: Vector2) -> void:
+	if not active() and person_at.is_valid():
+		var who: int = person_at.call(screen_pos)
+		if who:
+			person_tapped.emit(who)
+			return
 	var cell := _cell_at(screen_pos)
 	if cell == NONE:
 		return

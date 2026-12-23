@@ -29,6 +29,7 @@ var saver: GameSaver
 var menu: GameMenu
 var saves: SavesScreen
 var volumes: SoundScreen
+var speech: SpeechBubbles
 ## The performance test, when this is one.
 var benchmark: Benchmark
 var _ui: CanvasLayer
@@ -194,6 +195,16 @@ func _ready() -> void:
 	_ui = CanvasLayer.new()
 	var ui := _ui
 	add_child(ui)
+	speech = SpeechBubbles.new()
+	speech.name = "Speech"
+	speech.citizens = citizens_view
+	speech.camera = rig.camera
+	speech.rig = rig
+	speech.setup(sim, runner.clock)
+	speech.process_priority = 2  # after the people and the camera
+	ui.add_child(speech)
+	build_tool.person_at = func(at: Vector2) -> int: return citizens_view.person_at(at, rig.camera)
+	build_tool.person_tapped.connect(speech.poke)
 	var bar := TimeBar.new()
 	ui.add_child(bar)
 	bar.setup(sim, runner.clock)
@@ -294,6 +305,7 @@ func show_feast() -> void:
 ## The performance test runs the game by itself; the player can only stop it.
 func _start_benchmark() -> void:
 	saver.enabled = false
+	speech.silent = true
 	_input.process_mode = Node.PROCESS_MODE_DISABLED
 	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	road_tool.process_mode = Node.PROCESS_MODE_DISABLED
@@ -409,6 +421,7 @@ func open_menu() -> void:
 	road_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	field_tool.process_mode = Node.PROCESS_MODE_DISABLED
 	_leave_anyway = false
+	speech.silent = true
 	menu = GameMenu.new()
 	_ui.add_child(menu)
 	menu.resume_pressed.connect(close_menu)
@@ -421,6 +434,7 @@ func open_menu() -> void:
 func close_menu() -> void:
 	menu.queue_free()
 	menu = null
+	speech.silent = false
 	_input.process_mode = Node.PROCESS_MODE_INHERIT
 	build_tool.process_mode = Node.PROCESS_MODE_INHERIT
 	road_tool.process_mode = Node.PROCESS_MODE_INHERIT

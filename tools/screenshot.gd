@@ -60,6 +60,10 @@ func _run() -> void:
 		await _workshops(game, out)
 	if part == "sound":
 		await _sound(game, out)
+	if part == "talk":
+		await _talk(game, out)
+		quit()
+		return
 	if part == "rocks":
 		await _rocks(game, out)
 	if part == "fishers":
@@ -2021,3 +2025,74 @@ func _seasons(game: Node, out: String) -> void:
 			await _frames(5)
 			_save(out, "season_panel")
 			game.build_tool.selected.emit(0)
+
+
+## Idle people, two who chat, speech bubbles, a tap, the settings.
+func _talk(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 400)
+	var built: Array[int] = []
+	for id: StringName in [&"house_small", &"house_small", &"bakery", &"house_small"]:
+		built.append(_place_apart(sim, id))
+	_hour(sim, 6)
+	_hour(sim, 13)
+	var speech: SpeechBubbles = game.speech
+	var view: CitizensView = game.citizens_view
+	var pair: Array[int] = []
+	for k: int in 900:
+		pair.clear()
+		for c: Citizen in sim.population.citizens.values():
+			for o: Citizen in sim.population.citizens.values():
+				if c.id < o.id and c.walk == null and o.walk == null and c.act == Citizen.Act.STROLL and o.act == Citizen.Act.STROLL and pair.is_empty():
+					var d := Walk.centre(c.cell, sim.region.size).distance_to(Walk.centre(o.cell, sim.region.size))
+					if d < 1.6 and mini(c.until_tick, o.until_tick) > sim.tick + 8:
+						pair = [c.id, o.id]
+		if not pair.is_empty():
+			break
+		sim.step()
+	print("status pair ", pair)
+	if pair.is_empty():
+		return
+	var a: Citizen = sim.population.citizens[pair[0]]
+	var b: Citizen = sim.population.citizens[pair[1]]
+	_clear_around(game, a.cell, 12.0)
+	_look(game, a.cell, -25.0, 15.0)
+	_arrive(game)
+	await _frames(60)
+	var words := speech.chatter.talk(a, b)
+	speech.say(a.id, words[0])
+	await _frames(25)
+	_save(out, "talk_first")
+	speech.say(b.id, words[1])
+	await _frames(25)
+	_save(out, "talk_both")
+	speech.poke(a.id)
+	await _frames(25)
+	_save(out, "talk_tap")
+	_look(game, a.cell, -25.0, 34.0)
+	var n := 0
+	for id: int in view.heads:
+		if n < 3 and id != a.id:
+			speech.say(id, speech.chatter.line(sim.population.citizens[id]))
+			n += 1
+	await _frames(25)
+	_save(out, "talk_far")
+	_hour(sim, 23)
+	game.buildings_view.open(built[0])
+	_look(game, sim.routine.door_cell(sim.buildings.buildings[built[0]]), -25.0, 15.0)
+	_arrive(game)
+	await _frames(40)
+	for id: int in view.heads:
+		if speech.chatter.situations(sim.population.citizens[id]).has(&"asleep"):
+			game.rig.target = Vector3(view.heads[id].x, 0.0, view.heads[id].z)
+			game.rig.move(0.0, 0.0)
+			await _frames(30)
+			speech.poke(id)
+			break
+	await _frames(25)
+	_save(out, "talk_asleep")
+	game.open_menu()
+	game.open_volumes()
+	await _frames(6)
+	_save(out, "talk_settings")

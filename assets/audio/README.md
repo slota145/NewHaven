@@ -68,5 +68,7 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | tree_b | 75836517-25b3-4949-941c-36806c964644 |
 | wings_a | 9634282d-2a1d-44af-9d0a-b1f7c56b97b9 |
 | wings_b | 9530c742-ce52-498b-9d31-295dd8a3e600 |
-
-Drugie wykonania czekające na wybór autora: med_meadow_2 `74b80489-dfe3-409e-8f4d-38c4a4c99e93`, med_tavern_2 `5bf32abc-3b59-4816-9e29-5ddbfd19b89c`, med_fantasy_2 `563dd52d-e68f-4eb9-b432-f42770247d3e`, med_harbour_2 `94e6956c-eb4d-4b37-a00c-2c049afe12c4`.
+| med_meadow_2 | 74b80489-dfe3-409e-8f4d-38c4a4c99e93 |
+| med_tavern_2 | 5bf32abc-3b59-4816-9e29-5ddbfd19b89c |
+| med_fantasy_2 | 563dd52d-e68f-4eb9-b432-f42770247d3e |
+| med_harbour_2 | 94e6956c-eb4d-4b37-a00c-2c049afe12c4 |

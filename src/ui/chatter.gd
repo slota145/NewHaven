@@ -1,0 +1,276 @@
+class_name Chatter
+extends RefCounted
+## Finds what somebody would say now: looks at what they do and at the settlement, then takes a line that has not been
+## heard for the longest time. Only reads the simulation and has its own random numbers.
+
+## A line comes back after so many others or so many seconds, words to the player after so many bubbles.
+const MEMORY := 45
+const FORGET := 300.0
+const FOURTH_GAP := 40
+## How long (s) people still talk about news.
+const NEWS_SECONDS := 45.0
+const NEWS: Dictionary[String, StringName] = {"built": &"built", "born_girl": &"born", "born_boy": &"born", "couple": &"couple"}
+
+var random := RandomNumberGenerator.new()
+## Lines said (for the gap before the next word to the player).
+var said := 0
+var _sim: Simulation
+var _recent: Array[String] = []
+var _when: Dictionary[String, float] = {}
+var _time := 0.0
+var _since_fourth := 20
+var _news := &""
+var _news_left := 0.0
+
+
+func _init(sim: Simulation) -> void:
+	_sim = sim
+	random.randomize()
+
+
+func pass_time(seconds: float) -> void:
+	_news_left = maxf(_news_left - seconds, 0.0)
+	_time += seconds
+	while not _recent.is_empty() and _time - _when[_recent[0]] > FORGET:
+		_when.erase(_recent.pop_front())
+
+
+## Something happened that people will talk about; true if so.
+func hear_news(entry: Dictionary) -> bool:
+	var what := String(entry.get("k", ""))
+	if not NEWS.has(what):
+		return false
+	_news = NEWS[what]
+	_news_left = NEWS_SECONDS
+	return true
+
+
+## The situations somebody is in, each with its weight.
+func situations(c: Citizen) -> Dictionary[StringName, float]:
+	var out: Dictionary[StringName, float] = {}
+	var now := _sim.tick
+	var child := c.stage == Citizen.Stage.CHILD
+	var minute := _sim.calendar.minute_of_day(now)
+	if c.act == Citizen.Act.HOME and c.walk == null and (minute >= 21 * 60 + 30 or minute < 5 * 60):
+		out[&"asleep"] = 1.0
+		return out
+	if child and c.age_days(now) < 1.0:
+		out[&"baby"] = 1.0
+		return out
+	var home: Household = _sim.population.households.get(c.household_id)
+	if _sim.feast.is_here(c) or c.act == Citizen.Act.FEAST:
+		out[&"feast"] = 6.0
+		if child:
+			out[&"child"] = 1.0
+		return out
+	if home and home.hungry_days > 0:
+		out[&"hungry"] = 5.0
+	if c.act == Citizen.Act.WATCH:
+		if c.building_id:
+			out[&"launch"] = 8.0
+			return out
+		out[&"harbour"] = 3.0
+	if _sim.harbour.moored():
+		out[&"ship_here"] = 5.0 if c.act == Citizen.Act.WATCH else 0.7
+	elif _sim.harbour.sight() and _sim.harbour.ship.phase == Ship.Phase.ARRIVING:
+		out[&"ship_sighted"] = 8.0 if c.act == Citizen.Act.WATCH else 1.0
+	if _sim.feast.soon() and minute >= 6 * 60 and minute < 20 * 60:
+		out[&"feast_soon"] = 2.0
+	if _news_left > 0.0:
+		out[_news] = 4.0
+	var season := _sim.calendar.season(now)
+	out[[&"spring", &"summer", &"autumn", &"winter"][season]] = 0.8
+	if minute >= 5 * 60 and minute < 8 * 60:
+		out[&"morning"] = 1.0
+	elif minute >= 18 * 60:
+		out[&"evening"] = 1.2
+	if child:
+		out[&"child"] = 6.0
+		return out
+	if _sim.logistics.hauls.has(c.id) and _sim.logistics.hauls[c.id].loaded and not _sim.logistics.carts.has(c.id):
+		out[&"carry"] = 4.0
+	if c.act == Citizen.Act.CATCH and c.fish:
+		out[&"bring_fish"] = 6.0
+	if c.wood:
+		out[&"bring_wood"] = 5.0
+	if c.act == Citizen.Act.STROLL:
+		out[&"stroll"] = 2.5
+	elif c.act == Citizen.Act.BREAK:
+		out[&"break"] = 3.0
+	if c.stage == Citizen.Stage.ELDER:
+		out[&"elder"] = 5.0
+	_about_work(c, out)
+	if home:
+		if home.dwelling_id == 0:
+			out[&"no_home"] = 2.0
+		if c.partner_id:
+			out[&"partner"] = 0.8
+		if not _child_of(home).is_empty() and c.id in [home.man_id, home.woman_id]:
+			out[&"parent"] = 1.2
+	if _sim.food.days_left() < 2.0:
+		out[&"food_low"] = 1.5
+	var people := _sim.population.citizens.size()
+	if people < 25:
+		out[&"small"] = 0.6
+	elif people > 90:
+		out[&"big"] = 0.8
+	return out
+
+
+func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
+	var work: Building = _sim.buildings.buildings.get(c.workplace_id) if c.workplace_id else null
+	if work == null:
+		if c.stage == Citizen.Stage.ADULT:
+			out[&"no_trade"] = 1.5
+		return
+	var def: BuildingDef = _sim.building_defs[work.def_id]
+	if def.field and _sim.farming.busy(work, def) and _sim.farming.stage(work, def) >= Farming.Stage.MOW:
+		out[&"harvest"] = 5.0
+	if SpeechLines.LINES.has(work.def_id):
+		out[work.def_id] = 5.0 if c.act != Citizen.Act.STROLL else 2.0
+	if work.def_id == &"net_house":
+		var boat := _sim.fleet.fishing.boat_of(work.id)
+		if boat and boat.name != "":
+			out[&"boat_name"] = 2.5
+	match work.status as ProductionSystem.Status:
+		ProductionSystem.Status.NO_INPUT:
+			out[&"no_input"] = 4.0
+		ProductionSystem.Status.NO_TREES:
+			out[&"no_trees"] = 5.0
+		ProductionSystem.Status.OUTPUT_FULL:
+			out[&"output_full"] = 4.0
+		ProductionSystem.Status.NO_GAME:
+			out[&"no_game"] = 4.0
+		ProductionSystem.Status.PAUSED:
+			out[&"closed"] = 4.0
+
+
+## What somebody says now ("" = nothing new to say). Tapped again and again they notice it.
+func line(c: Citizen, pokes := 0) -> String:
+	var all := situations(c)
+	var awake := not all.has(&"asleep") and not all.has(&"baby")
+	if awake and pokes >= 3 and pokes % 2 == 1:
+		return _say(c, _fresh(&"poked", true))
+	if awake and c.stage != Citizen.Stage.CHILD and pokes == 0 and _since_fourth >= FOURTH_GAP and random.randf() < 0.25:
+		var special := _fresh(&"fourth")
+		if special != "":
+			_since_fourth = 0
+			return _say(c, special)
+	while not all.is_empty():
+		var tag := _draw(all)
+		var found := _fresh(tag, pokes > 0 or not awake)
+		if found != "":
+			return _say(c, found)
+		all.erase(tag)
+	return ""
+
+
+## What two people say to each other ([] = nothing new): the first line, the answer.
+func talk(a: Citizen, b: Citizen) -> Array[String]:
+	var tags: Dictionary[StringName, float] = {&"any": 2.0}
+	if a.stage == Citizen.Stage.CHILD or b.stage == Citizen.Stage.CHILD:
+		tags = {&"children": 1.0}
+	else:
+		if a.act == Citizen.Act.WATCH:
+			tags[&"harbour"] = 3.0
+		if a.stage == Citizen.Stage.ELDER and b.stage == Citizen.Stage.ELDER:
+			tags[&"elder"] = 5.0
+		var season := _sim.calendar.season(_sim.tick)
+		if season == 3:
+			tags[&"winter"] = 1.5
+		elif season == 1:
+			tags[&"summer"] = 1.0
+		if _sim.food.hungry_families() > 0:
+			tags[&"hungry"] = 1.5
+	while not tags.is_empty():
+		var tag := _draw(tags)
+		var free: Array[Array] = []
+		for pair: Array in SpeechLines.TALKS[tag]:
+			if not _recent.has(String(pair[0])):
+				free.append(pair)
+		if not free.is_empty():
+			var pair := free[random.randi() % free.size()]
+			var out: Array[String] = [_say(a, String(pair[0])), _say(b, String(pair[1]))]
+			return out
+		tags.erase(tag)
+	return []
+
+
+func _draw(weights: Dictionary[StringName, float]) -> StringName:
+	var sum := 0.0
+	for tag: StringName in weights:
+		sum += weights[tag]
+	var at := random.randf() * sum
+	for tag: StringName in weights:
+		at -= weights[tag]
+		if at <= 0.0:
+			return tag
+	return weights.keys()[-1]
+
+
+## A line of this situation nobody has said lately; "" when there is none (or the oldest one, when they must answer).
+func _fresh(tag: StringName, must := false) -> String:
+	var free: Array[String] = []
+	var oldest := ""
+	var age := 1 << 30
+	for one: String in SpeechLines.LINES[tag]:
+		var at := _recent.find(one)
+		if at < 0:
+			free.append(one)
+		elif at < age:
+			age = at
+			oldest = one
+	if not free.is_empty():
+		return free[random.randi() % free.size()]
+	return oldest if must else ""
+
+
+func _say(c: Citizen, text: String) -> String:
+	_recent.erase(text)
+	_recent.append(text)
+	_when[text] = _time
+	if _recent.size() > MEMORY:
+		_when.erase(_recent.pop_front())
+	said += 1
+	_since_fourth += 1
+	return SpeechLines.spoken(text, c.female, _names(c))
+
+
+func _names(c: Citizen) -> Dictionary[String, String]:
+	var out: Dictionary[String, String] = {"osada": _sim.setup.settlement_name, "rodzina": c.family_name}
+	if _sim.harbour.ship:
+		out["statek"] = _sim.harbour.ship.name
+	var boat := _sim.fleet.fishing.boat_of(c.workplace_id) if c.workplace_id else null
+	if boat:
+		out["kuter"] = boat.name
+	var other: Citizen = _sim.population.citizens.get(c.partner_id)
+	if other:
+		out["maz_zona"] = other.given_name
+	var home: Household = _sim.population.households.get(c.household_id)
+	if home:
+		out["dziecko"] = _child_of(home)
+	return out
+
+
+## A small child of the family.
+func _child_of(home: Household) -> String:
+	for id: int in home.children:
+		var child: Citizen = _sim.population.citizens.get(id)
+		if child and child.stage == Citizen.Stage.CHILD:
+			return child.given_name
+	return ""
+
+
+## "Zuzanna Kos, piekarka": shown when somebody is tapped.
+func title(c: Citizen) -> String:
+	var what := ""
+	var work: Building = _sim.buildings.buildings.get(c.workplace_id) if c.workplace_id else null
+	if c.stage == Citizen.Stage.CHILD:
+		what = "maluch" if c.age_days(_sim.tick) < 1.0 else ("dziewczynka" if c.female else "chłopiec")
+	elif work:
+		what = SpeechLines.trade_of(work.def_id, c.female)
+	elif c.stage == Citizen.Stage.ELDER:
+		what = "seniorka" if c.female else "senior"
+	else:
+		what = "wolne ręce"
+	return "%s, %s" % [c.full_name(), what] if what != "" else c.full_name()

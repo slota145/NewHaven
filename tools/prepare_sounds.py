@@ -39,7 +39,7 @@ def loop(n):
     w=wave.open(p,'w'); w.setparams((1,2,R,0,'NONE','')); w.writeframes((np.clip(a*g,-1,1)*32767).astype('<i2').tobytes()); w.close()
     a=a*g*10**((-24-lufs(p))/20); wr(n,limit(a),1 if n.startswith('amb') else 2,32000 if n.startswith('amb') else R)
     return n,len(a)/R,abs(a[0]-a[-1])/np.abs(np.diff(a)).max()
-MUS=['music_feast','music_feast_2','med_meadow','med_tavern','med_fantasy','med_harbour']
+MUS=['music_feast','music_feast_2','med_meadow','med_tavern','med_fantasy','med_harbour','med_meadow_2','med_tavern_2','med_fantasy_2','med_harbour_2']
 def mus(n):
     subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'raw/{n}.mp3','-af',f'volume={-18-lufs(f"raw/{n}.mp3"):.2f}dB','-ar','44100','-map_metadata','-1','-map','0:a','-c:a','libvorbis','-q:a','0',f'{OUT}/{n}.ogg'],check=True); return n
 if __name__=='__main__':

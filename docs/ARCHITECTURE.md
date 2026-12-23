@@ -787,3 +787,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   (`PathGrid.FIELD_COST`), więc pole nikogo nie zamknie. Pola ze starych zapisów stają się swoim prostokątem.
   Widok (`FieldNode`): gleba i płot to jeden mesh, zboże to MultiMesh na kratkę; rośnie, dojrzewa i jest koszone w `crop.gdshader`
   (parametr `growth` na pole), bez przebudowy meshy. Od 55 m zboże to jeden klocek na kratkę.
+- **Bezczynność i dymki (2026-12-23):** gesty stojących to tylko widok: `Idling` wybiera pozę 80–104 w `citizen.gdshader` (każda zaczyna się i kończy
+  zwykłym staniem). Symulacja dokłada jedno: w wolnej chwili część osób podchodzi do kogoś, kto stoi sam (`RoutineSystem._company`), zawsze najwyżej
+  we dwoje. Teksty są w `SpeechLines` (formy `[m|ż]`, nazwy w `{}`), sytuację i kwestię wybiera `Chatter` (tylko czyta symulację, ma własne losowanie),
+  a rysuje `SpeechBubbles`. Kwestia wraca po 45 innych albo po 5 minutach; słowa do gracza najwyżej raz na 40 dymków.
+  Częstość w ustawieniach (`TalkSettings`). Dymki wycięte z `assets/concepts/ui/parts_v01.jpg` leżą w `assets/ui/`. Nowa kwestia: dopisz ją w `SpeechLines`.

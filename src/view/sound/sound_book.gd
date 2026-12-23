@@ -50,7 +50,7 @@ const LOOPS: Dictionary[StringName, Array] = {
 	&"ship": [["loop_ship_a"], -7.0, SoundSettings.WORK],
 	&"cart": [["loop_cart_a"], -7.0, SoundSettings.WORK],
 }
-const CALM: Array[String] = ["med_meadow", "med_tavern", "med_fantasy", "med_harbour"]
+const CALM: Array[String] = ["med_meadow", "med_tavern", "med_fantasy", "med_harbour", "med_meadow_2", "med_tavern_2", "med_fantasy_2", "med_harbour_2"]
 const MENU := "med_fantasy"
 
 ## Songs of the harvest festival: [recording, where it starts (s), its first beat (s), seconds of one beat]. Each is as long

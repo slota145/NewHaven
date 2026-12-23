@@ -37,7 +37,7 @@ func _ready() -> void:
 	add_child(_test)
 	_test.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 	_test.pressed.connect(open_benchmark)
-	_sound = UiStyle.button("Dźwięk", Vector2(120, 44), 16)
+	_sound = UiStyle.button("Ustawienia", Vector2(120, 44), 16)
 	add_child(_sound)
 	_sound.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 	_sound.position.x += 182.0

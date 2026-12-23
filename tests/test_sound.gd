@@ -13,7 +13,7 @@ func run() -> void:
 		if f.ends_with(".ogg"):
 			bytes += FileAccess.get_file_as_bytes(SoundBook.FOLDER + f).size()
 	check(bad.is_empty(), "every recording can be played %s" % str(bad))
-	check(bytes < 8 * 1024 * 1024, "all sounds together stay small for the phone: %.1f MB" % (bytes / 1048576.0))
+	check(bytes < 10 * 1024 * 1024, "all sounds together stay small for the phone: %.1f MB" % (bytes / 1048576.0))
 	_strikes()
 	_places()
 	_settings()

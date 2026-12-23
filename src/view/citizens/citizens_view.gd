@@ -99,6 +99,19 @@ var _bakers: Dictionary[int, Array] = {}
 var _places: Dictionary[int, Vector3] = {}
 var _behind: Dictionary[int, Vector3] = {}
 var _last_time := 0.0
+## Where the heads of the people drawn in this frame are (for the speech bubbles and for taps).
+var heads: Dictionary[int, Vector3] = {}
+## Who chats with whom, and how long (s) each has been standing still.
+var chats: Dictionary[int, int] = {}
+var _still: Dictionary[int, float] = {}
+var _standing: Dictionary[int, Vector3] = {}
+var _standing_before: Dictionary[int, Vector3] = {}
+## Seconds of the gestures (they wait while the game is paused), and until when somebody talks or greets the player.
+var _seconds := 0.0
+var _talks: Dictionary[int, float] = {}
+var _greets: Dictionary[int, float] = {}
+var _pair_timer := 0.0
+var _hour := 0
 var _camp := Node3D.new()
 var _camp_state := 0
 var _wood: Material
@@ -141,6 +154,14 @@ func _process(delta: float) -> void:
 	_out.clear()
 	_leaders.clear()
 	carts_shown = 0
+	heads.clear()
+	var step := delta if _clock == null or not _clock.paused else 0.0
+	_seconds += step
+	_pair_timer -= delta
+	if _pair_timer <= 0.0:
+		_pair_timer = 0.5
+		_pair_up()
+	_standing.clear()
 	if _stations_old:
 		_number_workers()
 	if visible_now:
@@ -148,6 +169,7 @@ func _process(delta: float) -> void:
 		_near_all = camera == null
 		_eye = camera.global_position if camera else Vector3.ZERO
 		_winter = _sim.calendar.season(_sim.tick) == 3
+		_hour = _sim.calendar.hour(_sim.tick)
 		var time := _sim.tick + _clock.alpha() if _clock else float(_sim.tick)
 		var turn := 1.0 - exp(-delta * 10.0)
 		var chop := fmod(Time.get_ticks_msec() / 1000.0 / CHOP_SECONDS, 1.0) if _clock and not _clock.paused else frozen.y
@@ -323,6 +345,15 @@ func _process(delta: float) -> void:
 				_show_load(StringName("heap_" + c.basket_good), arms)
 			if hunt:
 				_show_hunt(c, hunt, Transform3D(basis.orthonormalized(), pos), time)
+			if pose == 0.0 and not afloat and (inside == Indoors.NO or inside == Indoors.WORK) and _shows_gestures(id, pos):
+				var how := _idle(c, pos, yaw, inside, step)
+				pose = how.x
+				if how.y != yaw:
+					yaw = lerp_angle(yaw, how.y, turn)
+					_yaw[id] = yaw
+					basis = Basis(Vector3.UP, yaw).scaled(Vector3.ONE * tall)
+			else:
+				_still.erase(id)
 			_show_person(c, Transform3D(basis, pos), pose, inside)
 		_park()
 		_moor()
@@ -336,6 +367,98 @@ func _process(delta: float) -> void:
 	_boats.visible_instance_count = boats
 	for good: StringName in _loads:
 		_loads[good].visible_instance_count = _load_counts.get(good, 0)
+
+
+# --- standing about -----------------------------------------------------------------------------------------
+
+## Far away nobody would see the gestures.
+func _shows_gestures(id: int, at: Vector3) -> bool:
+	return _near_all or _greets.has(id) or at.distance_squared_to(_eye) < 80.0 * 80.0
+
+
+## [pose, direction] of somebody who only stands there.
+func _idle(c: Citizen, at: Vector3, yaw: float, inside: Indoors, step: float) -> Vector2:
+	var still: float = _still.get(c.id, 0.0) + step
+	_still[c.id] = still
+	if _greets.has(c.id):
+		if _greets[c.id] > _seconds:
+			return Vector2(17.0 + fmod(_seconds * 1.6, 1.0), atan2(_eye.x - at.x, _eye.z - at.z))
+		_greets.erase(c.id)
+	var other: int = chats.get(c.id, 0)
+	if inside == Indoors.NO and c.walk == null and (c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK
+			or c.act == Citizen.Act.WATCH and c.building_id == 0 and _sim.harbour.sight() == 0):
+		_standing[c.id] = at
+	if other and _standing_before.has(other):
+		var there := _standing_before[other]
+		var towards := atan2(there.x - at.x, there.z - at.z)
+		if _talks.get(c.id, 0.0) > _seconds:
+			return Vector2(Idling.TALK + 0.17 + fmod(_seconds * 0.27, 0.66), towards)
+		if _talks.get(other, 0.0) > _seconds:
+			return Vector2(Idling.LISTEN + 0.17 + fmod(_seconds * 0.27, 0.66), towards)
+		return Vector2(Idling.chat_pose(c.id, other, _seconds), towards)
+	if _talks.get(c.id, 0.0) > _seconds:
+		return Vector2(Idling.TALK + 0.17 + fmod(_seconds * 0.27, 0.66), yaw)
+	return Vector2(Idling.pose(c, still, 3 if _winter else _sim.calendar.season(_sim.tick), _hour), yaw)
+
+
+## Two people who stand next to each other begin to chat.
+func _pair_up() -> void:
+	_standing_before = _standing.duplicate()
+	for id: int in chats.keys():
+		if not _standing.has(id) or not _standing.has(chats[id]):
+			chats.erase(id)
+	var ids := _standing.keys()
+	for i: int in ids.size():
+		var id: int = ids[i]
+		if chats.has(id):
+			continue
+		var best := 0
+		var near := 2.1 * 2.1
+		for k: int in range(i + 1, ids.size()):
+			var other: int = ids[k]
+			var d := _standing[id].distance_squared_to(_standing[other])
+			if d < near and not chats.has(other):
+				near = d
+				best = other
+		if best:
+			chats[id] = best
+			chats[best] = id
+
+
+## Somebody says something for so long: the hands help, when they are free.
+func talk(id: int, seconds: float) -> void:
+	_talks[id] = _seconds + seconds
+	for old: int in _talks.keys():
+		if _talks[old] < _seconds:
+			_talks.erase(old)
+
+
+## Turns to the player and waves, when they only stand there.
+func greet(id: int) -> void:
+	_greets[id] = _seconds + 1.7
+
+
+## Who is at this place on the screen (0 = nobody): the finger may miss a little, but only from near by.
+func person_at(screen_pos: Vector2, camera: Camera3D) -> int:
+	var best := 0
+	var best_distance := 1.0
+	for id: int in heads:
+		var head := heads[id]
+		if camera.is_position_behind(head):
+			continue
+		var top := camera.unproject_position(head)
+		var c := _sim.population.citizens[id] as Citizen
+		var tall := size_of(c, _sim.tick) * 1.75
+		var foot := camera.unproject_position(head - Vector3(0, tall, 0))
+		var high := top.distance_to(foot)
+		if high < 16.0:
+			continue  # too far away to be meant
+		var near := Geometry2D.get_closest_point_to_segment(screen_pos, top, foot)
+		var d := near.distance_to(screen_pos) / clampf(high * 0.3, 12.0, 34.0)
+		if d < best_distance:
+			best_distance = d
+			best = id
+	return best
 
 
 ## A driver on the cart with what it carries.
@@ -1277,6 +1400,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 
 func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> void:
 	shown += 1
+	heads[c.id] = at.origin + at.basis.y * (1.75 if pose != 23.0 else 1.5)
 	if ears:
 		ears.hear(c.id, pose, at.origin)
 	var l := _look(c, inside)
@@ -1351,6 +1475,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= 80.0:
+		pose = 0.0  # a gesture while standing
 	if (pose >= 3.0 and pose < 5.0) or (pose >= 24.0 and pose < 26.0):
 		return &"axe"
 	if pose >= 5.0 and pose < 7.0:
