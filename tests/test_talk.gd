@@ -196,7 +196,9 @@ func _settings() -> void:
 
 
 func _bubbles() -> void:
-	(load("res://src/game/game_launch.gd") as GDScript).set("setup", defs.setup(&"normal"))
+	var setup: GameSetup = defs.setup(&"normal")
+	setup.world_seed = 1234  # the same place every time
+	(load("res://src/game/game_launch.gd") as GDScript).set("setup", setup)
 	var game: Node = (load("res://scenes/game.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 	await wait_frames(3)
@@ -244,6 +246,12 @@ func _bubbles() -> void:
 	for i: int in 60:
 		speech._process(1.0)
 	check(speech.bubbles.is_empty(), "nobody starts to talk in a pause")
+	# the camera back on the people: only those in the picture talk
+	game.rig.target = Vector3(head.x, 0.0, head.z)
+	game.rig.distance = 24.0
+	game.rig.move(0.0, 0.0)
+	game.rig.snap()
+	await wait_frames(2)
 	game.runner.clock.set_paused(false)
 	var most := 0
 	var said := speech.chatter.said
