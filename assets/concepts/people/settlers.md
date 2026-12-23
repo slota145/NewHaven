@@ -87,3 +87,18 @@ shipwright (tarred apron, adze, caulking mallet), sailor (striped shirt, short j
 Every profession must be recognizable from far away by its silhouette and one main color. No real-world uniforms or emblems.
 Plain light grey background, even soft lighting, no shadows on the background, no text.
 ```
+
+## Garbarz i szewc: stroje i ruchy (`leather_workers_v01`)
+
+Dołącz `settlers_v01.jpg` i `work_poses_v01.jpg`.
+
+```
+Voxel art character sheet, in exactly the same style, voxel size and proportions as the attached settlers sheet. Cozy fictional medieval-colonial settlement, flat-colored voxels (1 voxel = 5 cm), no textures.
+Row 1: tanner, a man and a woman, each in front view, back view and 3/4 view: rust-orange shirt with sleeves rolled above the elbows, very long dark brown leather apron, tall boots, a tied head scarf; tools next to them: two-handled scraping knife, long stirring paddle.
+Row 2: shoemaker, a man and a woman, each in front view, back view and 3/4 view: muted teal shirt, short tan apron with a front pocket full of tools, small round cap, the man with round glasses; tools next to them: small hammer, awl, wooden shoe form.
+Row 3: tanner scraping a hide on a slanted beam, side view, five steps from left to right: lean forward, push down, end of the push, pull back, wipe the forehead.
+Row 4: tanner stirring a round vat with a long paddle, side view, five steps.
+Row 5: shoemaker sitting on a low stool with a boot between the knees, side view, five steps: raise the hammer, hit, turn the boot, pull the thread wide with both hands, look at the finished boot with pride.
+Both professions must be recognizable from far away by their silhouette and one main color. Characters have bending elbows, knees and waist.
+Plain light grey background, even soft lighting, no shadows on the background, no text.
+```

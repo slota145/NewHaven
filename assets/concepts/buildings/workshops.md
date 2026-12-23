@@ -75,3 +75,33 @@ Row 2: the storehouse with the roof and two walls removed, full of crates, barre
 Row 3, separate items: crate, barrel, sack, basket, hand cart, horse cart, hay bale, spare wheel, water trough.
 Simple, chunky shapes that read well from far away. Plain light grey background, even soft lighting, no shadows on the background, no text.
 ```
+
+## 7. Garbarnia (`tannery_v01`)
+
+Dołącz `house_small_v01.jpg` i `hunter_gatherer_v01.jpg`.
+
+```
+Voxel art reference sheet of a village tannery for a cozy voxel city-building game. Same art style, palette and level of detail as the attached sheets, so that they clearly belong to the same village.
+Fictional mix of medieval and colonial times. Footprint 8 m wide and 8 m deep including the yard, about 5 m tall to the roof ridge (1 voxel = 10 cm, a person is 18 voxels tall). Every voxel is a single flat color, no textures, no gradients.
+A low, broad house with a fieldstone base, dark brown timber frame, warm ochre plaster and a steep moss-green shingle roof with an open drying loft: a row of tanned hides hangs under the eaves. It takes up the back half of the plot. The open yard in front has two round wooden vats sunk halfway into the ground, filled with reddish-brown tanning water, two standing wooden frames with stretched hides, a slanted scraping beam, a stack of oak bark, a water barrel and a bucket. Clean, tidy and cozy, no blood, no animal heads. Everything in the yard must be visible from a high angle.
+Row 1: the same building in exactly the same proportions, orthographic: front, side, back, top view, plus one 3/4 view.
+Row 2: two variants with the same footprint and height, 3/4 view: A. ochre plaster and moss-green shingle roof; B. dark weathered planks and a rust-red shingle roof.
+Row 3: on the left the house with the roof and two walls removed, showing a workbench with rolls of finished leather, shelves with folded hides, hanging hides and a small stove; on the right two tanners at work in the yard, one scraping a hide on the slanted beam, one stirring a vat with a long wooden paddle.
+Row 4, separate items: raw hide, hide stretched on a frame, wooden vat, scraping beam with a two-handled knife, stirring paddle, stack of bark, roll of finished tan leather, folded pile of leather.
+Simple, chunky shapes that read well from far away. Plain light grey background, even soft lighting, no shadows on the background, no text.
+```
+
+## 8. Warsztat szewca (`shoemaker_v01`)
+
+Dołącz `house_small_v01.jpg` i `bakery_v01.jpg`.
+
+```
+Voxel art reference sheet of a shoemaker's workshop for a cozy voxel city-building game. Same art style, palette and level of detail as the attached sheets, so that they clearly belong to the same village.
+Fictional mix of medieval and colonial times. Footprint 6 m wide and 7 m deep including the yard, about 6 m tall to the roof ridge (1 voxel = 10 cm, a person is 18 voxels tall). Every voxel is a single flat color, no textures, no gradients.
+A small, narrow and charming timber-framed house with a fieldstone base, muted teal plaster, dark beams, a steep warm brown shingle roof and one stone chimney. Next to the door a wide shop window with an open wooden shutter that serves as a counter, with several pairs of boots on it. Above the door hangs a big carved wooden boot as a sign (no letters). In front a small paved yard with a bench for trying on shoes, a small workbench under a short canopy, a basket with leather scraps, flower pots and a lantern.
+Row 1: the same building in exactly the same proportions, orthographic: front, side, back, top view, plus one 3/4 view.
+Row 2: two variants with the same footprint and height, 3/4 view: A. teal plaster and brown shingle roof; B. cream plaster and golden thatched roof with a plum-colored door and shutters.
+Row 3: on the left the workshop with the roof and two walls removed, showing a low work table with a candle, a three-legged stool, wooden shoe forms on wall shelves, rolls of leather, rows of finished boots and a small fireplace; on the right the shoemaker sitting on the stool and hammering a boot held between the knees, and a second worker cutting leather at the table.
+Row 4, separate items: pair of brown work boots, pair of tall winter boots with a fur edge, pair of small children's shoes, wooden shoe form, shoemaker's hammer, awl and thread, roll of leather, three-legged stool, hanging boot sign.
+Simple, chunky shapes that read well from far away. Plain light grey background, even soft lighting, no shadows on the background, no text.
+```
