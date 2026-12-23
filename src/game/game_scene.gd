@@ -98,6 +98,8 @@ func _ready() -> void:
 	birds.name = "Birds"
 	world.add_child(birds)
 	birds.setup(sim)
+	birds.citizens = citizens_view
+	birds.buildings = buildings_view
 	sim.events.roads_changed.connect(_on_roads_changed)
 	region_view.show_sea(sim.roads.kinds)
 	sim.events.terrain_changed.connect(region_view.rebuild_area)

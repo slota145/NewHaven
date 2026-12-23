@@ -43,6 +43,8 @@ var work := 0
 var target := -1
 ## When that tree fell (-1 = it still stands). It lies there until it is cut up and carried to the hut.
 var felled_tick := -1
+## Fields: sheaves of this harvest that are at the gate already.
+var gathered := 0
 ## ProductionSystem.Status, for the UI.
 var status := 0
 
@@ -82,6 +84,8 @@ func to_dict() -> Dictionary:
 		"cycle": cycle_active, "work": work, "target": target, "status": status}
 	if felled_tick >= 0:
 		d["felled"] = felled_tick
+	if gathered:
+		d["gathered"] = gathered
 	if face:
 		d["face"] = true
 	if not cells.is_empty():
@@ -120,5 +124,6 @@ static func from_dict(d: Dictionary) -> Building:
 	b.work = int(d.get("work", 0))
 	b.target = int(d.get("target", -1))
 	b.felled_tick = int(d.get("felled", -1))
+	b.gathered = int(d.get("gathered", 0))
 	b.status = int(d.get("status", 0))
 	return b

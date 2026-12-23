@@ -26,6 +26,13 @@ const SEARCH_EVERY := 30
 const MIN_BUFFER := 24
 ## Part of the work on a tree after which it falls; the rest is cutting it up.
 const FELL_AT := 0.55
+## A field's year, by the progress of its work: sowing up to SOWN, then it grows and ripens while the farmers hoe it,
+## from MOW_FROM the scythes go through it and from GATHER_FROM the sheaves are carried to the gate, one after another.
+const SOWN := 0.18
+const MOW_FROM := 0.62
+const GATHER_FROM := 0.8
+## Grain in one sheaf.
+const SHEAF := 3
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
@@ -88,6 +95,14 @@ static func progress(b: Building, def: BuildingDef) -> float:
 	return clampf(float(b.work) / cycle_work(b, def), 0.0, 1.0)
 
 
+## The same, running smoothly between the ticks (alpha: 0..1 of a tick), for the view.
+static func smooth_progress(b: Building, def: BuildingDef, alpha: float) -> float:
+	if not b.cycle_active or def == null or cycle_work(b, def) == 0:
+		return 0.0
+	var steady := alpha * b.workers if b.status == Status.WORKING else 0.0
+	return clampf((b.work + steady) / cycle_work(b, def), 0.0, 0.9999)
+
+
 ## How many goods a full buffer holds: some cycles, but always enough for people to carry a good load.
 static func buffer_limit(def: BuildingDef, recipe: Dictionary[StringName, int], good: StringName) -> int:
 	return maxi(recipe.get(good, 0) * maxi(def.buffer_cycles, 1), MIN_BUFFER)
@@ -122,9 +137,11 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	b.work = mini(b.work + maxi(b.workers - _away.get(b.id, 0), 0), all)
 	if def.harvest == &"tree":
 		return _cut(b, def, all)
+	if def.field:
+		_gather(b, def)
 	if b.work < all:
 		return Status.WORKING
-	if not _output_room(b, def):
+	if not def.field and not _output_room(b, def):  # (a field had the room when it was sown)
 		return Status.OUTPUT_FULL
 	_finish(b, def)
 	return Status.WORKING
@@ -145,10 +162,39 @@ func _output_room(b: Building, def: BuildingDef) -> bool:
 
 func _finish(b: Building, def: BuildingDef) -> void:
 	var made := outputs(b, def)
-	for good: StringName in made:
-		b.output[good] = b.output.get(good, 0) + made[good]
+	if def.field:
+		b.gathered = 0  # it is all at the gate
+	else:
+		for good: StringName in made:
+			b.output[good] = b.output.get(good, 0) + made[good]
 	b.cycle_active = false
 	b.work = 0
+
+
+## Sheaves a field gives in one harvest.
+static func sheaves(b: Building, def: BuildingDef) -> int:
+	var all := 0
+	for n: int in outputs(b, def).values():
+		all += n
+	return maxi(ceili(float(all) / SHEAF), 1)
+
+
+## Whether the sheaves are being carried now: all the farmers are needed.
+static func gathering(b: Building, def: BuildingDef) -> bool:
+	return def.field and progress(b, def) >= GATHER_FROM
+
+
+## Grain counts when its sheaf is at the gate, not all at once.
+func _gather(b: Building, def: BuildingDef) -> void:
+	var n := sheaves(b, def)
+	var here := clampi(floori((progress(b, def) - GATHER_FROM) / (1.0 - GATHER_FROM) * n + 0.001), 0, n)
+	if here <= b.gathered:
+		return
+	var made := outputs(b, def)
+	for good: StringName in made:
+		@warning_ignore("integer_division")
+		b.output[good] = b.output.get(good, 0) + made[good] * here / n - made[good] * b.gathered / n
+	b.gathered = here
 
 
 ## The work on a tree: it falls and leaves the tree's place only when somebody stands there with the axe.

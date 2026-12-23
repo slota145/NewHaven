@@ -7,7 +7,9 @@
 //   pose: 0 standing, 1..2 = walking at that phase, 3..4 = chopping, 5..6 = sawing (with the saw), 7..8 = sawing
 //   (the other end), 9..10 = busy at a bench, 11 = sitting, 13..14 = hoeing, 15..16 = walking with a load in the arms,
 //   17..18 = waving, 19..20 = rowing, 21..22 = bending down to something ahead, up, and down again, 23 = lying,
-//   24..25 = felling a tree with sideways strokes, 26..27 = kneading, 28..29 = holding a long shovel (.0) and reaching out with it
+//   24..25 = felling a tree with sideways strokes, 26..27 = kneading, 28..29 = holding a long shovel (.0) and reaching out with it,
+//   30..31 = mowing with a scythe, 32..33 = walking and sowing, 34..35 = a pickaxe against a wall, 36..37 = levering with a
+//   crowbar, 38..39 = hammer and chisel
 shader_type spatial;
 render_mode cull_back;
 
@@ -98,6 +100,7 @@ void vertex() {
 	vec2 knee = vec2(0.0);
 	float grip = 0.0;     // both hands towards the middle
 	vec2 spread = vec2(0.06);  // arms away from the body
+	float swing = 0.0;    // the right arm across the body (or, below 0, away from it)
 	float bend = 0.0;
 	float twist = 0.0;
 	float lean = 0.0;
@@ -242,8 +245,8 @@ void vertex() {
 		nod = 0.1;
 		hip = vec2(-0.2, 0.25);
 		knee = vec2(0.25, 0.1);
-	} else {
-		// the same numbers are in CitizensView._shovel_hands
+	} else if (pose < 29.5) {
+		// the same numbers are in Bakery.hands
 		float r = clamp((pose - 28.0) / 0.9, 0.0, 1.0);
 		arm = vec2(-0.45 - 0.75 * r);
 		elbow = vec2(-0.95 + 0.65 * r);
@@ -251,6 +254,70 @@ void vertex() {
 		grip = 0.5;
 		hip = vec2(-0.45, 0.3) * r;
 		knee = vec2(0.4, 0.12) * r;
+	} else if (pose < 31.5) {
+		// winds up to the right, then the blade goes low through the grain to the left (from 0.5 to 0.8)
+		float t = pose - 30.0;
+		float wind = t < 0.42 ? smoothstep(0.0, 0.42, t) : 1.0 - smoothstep(0.48, 0.8, t);
+		arm = vec2(-0.62);
+		elbow = vec2(-0.32);
+		grip = 0.7;
+		wrist = 1.14 - 0.1 * wind;
+		bend = 0.24;
+		twist = 1.35 * wind - 0.55;
+		nod = -0.05;
+		hip = vec2(-0.3, 0.25);
+		knee = vec2(0.32, 0.12);
+	} else if (pose < 33.5) {
+		// walks, takes seed from the bag and throws it in a wide bow (from 0.5 to 0.75)
+		float a = (pose - 32.0) * TAU;
+		float s = sin(a);
+		float c = cos(a);
+		hip = vec2(s, -s) * 0.42 - 0.04;
+		knee = 0.12 + 0.75 * vec2(max(-c, 0.0), max(c, 0.0));
+		float t = pose - 32.0;
+		float out_ = t < 0.75 ? smoothstep(0.48, 0.75, t) : 1.0 - smoothstep(0.8, 1.0, t);
+		arm = vec2(-0.3, -0.5 - 0.65 * out_);
+		elbow = vec2(-1.05, -0.95 + 0.75 * out_);
+		swing = 0.95 - 1.75 * out_;
+		grip = 0.0;
+		spread = vec2(0.1, 0.0);
+		twist = -0.3 * out_ + 0.12;
+		bend = 0.05;
+	} else if (pose < 35.5) {
+		// over the shoulder and straight into the rock ahead
+		float t = pose - 34.0;
+		float lift = t < 0.65 ? smoothstep(0.0, 0.65, t) : 1.0 - smoothstep(0.65, 0.8, t);
+		arm = vec2(-1.0 - 1.45 * lift);
+		elbow = vec2(-0.25 - 0.85 * lift);
+		wrist = 1.05 - 0.7 * lift;
+		grip = 0.8;
+		bend = 0.22 - 0.3 * lift;
+		twist = 0.3 * lift - 0.08;
+		nod = -0.1;
+		hip = vec2(-0.45, 0.3);
+		knee = vec2(0.42, 0.12);
+	} else if (pose < 37.5) {
+		// leans on the bar with all the weight, once in every heave
+		float push = smoothstep(0.25, 0.8, pose - 36.0);
+		arm = vec2(-1.25 + 0.4 * push);
+		elbow = vec2(-0.35 - 0.1 * push);
+		wrist = 0.75;
+		grip = 0.8;
+		bend = 0.12 + 0.3 * push;
+		nod = -0.15;
+		hip = vec2(-0.5, 0.35);
+		knee = vec2(0.5, 0.1);
+	} else {
+		float t = pose - 38.0;
+		float lift = t < 0.6 ? smoothstep(0.0, 0.6, t) : 1.0 - smoothstep(0.62, 0.79, t);
+		arm = vec2(-0.72, -0.72 - 0.35 * lift);
+		elbow = vec2(-0.55, -0.75 - 0.7 * lift);
+		wrist = 1.45 - 0.35 * lift;
+		grip = 0.5;
+		bend = 0.26;
+		nod = 0.12;
+		hip = vec2(-0.2, 0.2);
+		knee = vec2(0.2, 0.08);
 	}
 	if (head >= 128 && !lying) {
 		bend += 0.2;
@@ -306,7 +373,7 @@ void vertex() {
 				turn_x(v, n, e, ELBOW, 0.0);
 			}
 			turn_x(v, n, u, SHOULDER, 0.0);
-			turn_y(v, n, -side * grip, x);
+			turn_y(v, n, -side * grip - (right == 1 ? swing : 0.0), x);
 			turn_z(v, n, side * (right == 1 ? spread.y : spread.x) * (1.0 - grip), x, SHOULDER);
 		}
 		if (bone != 12) {

@@ -180,13 +180,17 @@ func _view() -> void:
 	await wait_frames(2)
 	check(node._crops.size() >= 3 and absf(node.growth - 0.925) < 0.01, "the crop shows how far the work is (%.2f)" % node.growth)
 	var ok := true
-	var rows: Dictionary[int, bool] = {}
+	node.share_out(3)
 	for i: int in 200:
-		var at := node.work_place(hash(i) & 0xffffff)
-		var cell := Vector2i(floori(at.x), floori(at.z))
-		ok = ok and sim.buildings.at(cell) == id and absf(at.y - sim.region.height_m(cell.x, cell.y)) < 0.2
-		rows[cell.x] = true
-	check(ok and rows.size() <= 2, "the mowers stand in the field, at the edge of the standing grain")
+		var p := 0.625 + 0.17 * i / 200.0
+		for rank: int in 3:
+			var at := node.job(rank, p, 0).at
+			var cell := Vector2i(floori(at.x), floori(at.z))
+			ok = ok and sim.buildings.at(cell) == id and absf(at.y - sim.region.height_m(cell.x, cell.y)) < 0.35
+			# what is under the feet is cut (or the first cell of the strip)
+			var k := node.crop.find(sim.region.index(cell.x, cell.y))
+			ok = ok and k >= 0 and (node._turn_of(k) == 0.0 or node._turn_of(k) <= (p - ProductionSystem.MOW_FROM) / (ProductionSystem.GATHER_FROM - ProductionSystem.MOW_FROM) + 0.02)
+	check(ok, "the mowers stand in the field, at the edge of the standing grain")
 	check(node.mesh.get_aabb().size.y > 0.5, "with soil and a fence around")
 	sim.buildings.demolish(id)
 	await wait_frames(2)

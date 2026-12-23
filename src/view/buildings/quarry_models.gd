@@ -29,6 +29,7 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 	_lean_to(m, detail)
 	if still:
 		_blocks(m)
+		m.box(Vector3(-2.52, 0.95, 1.15), Vector3(-2.08, 1.21, 1.51), CUT[1])
 	if detail:
 		_things(m)
 	if alpha >= 0.0:
@@ -193,6 +194,23 @@ static func block_mesh(look: int) -> ArrayMesh:
 	return m.build()
 
 
+## The mason's stone, finished; and the rough lumps around it, which shrink into it.
+static func piece_mesh() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.2, 0, -0.15), Vector3(0.2, 0.25, 0.15), CUT[1])
+	return m.build()
+
+
+static func rough_mesh() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	for i: int in 9:
+		var r := RegionGenerator.hash01(71, i, 0)
+		var r2 := RegionGenerator.hash01(71, i, 1)
+		var at := Vector3((i % 3 - 1) * 0.16, 0.0, (floorf(i / 3.0) - 1.0) * 0.12)
+		m.box(at - Vector3(0.09 + 0.03 * r, 0, 0.07 + 0.03 * r2), at + Vector3(0.09 + 0.03 * r2, 0.25 + 0.08 * r, 0.07 + 0.03 * r), _tint(STONE, 0.95 + 0.2 * r2), true)
+	return m.build()
+
+
 ## A roof of planks over the stonecutter's bench.
 static func _lean_to(m: MeshBuilder, detail: bool) -> void:
 	var y := BuildingModels.FLOOR_Y
@@ -212,7 +230,6 @@ static func _lean_to(m: MeshBuilder, detail: bool) -> void:
 			m.quad(Vector3(x0, 3.07 + up, -0.35), Vector3(x1, 3.07 + up, -0.35), Vector3(x1, 2.4 + up, 2.0), Vector3(x0, 2.4 + up, 2.0), side[1], side[2])
 		m.quad(Vector3(x0, 2.43 + a, 2.0), Vector3(x1, 2.43 + a, 2.0), Vector3(x1, 2.5 + a, 2.0), Vector3(x0, 2.5 + a, 2.0), Vector3.BACK, _tint(c, 0.85))
 	WorkshopModels._bench(m, Vector3(-2.95, y, 1.05), Vector3(-1.65, 0.95, 1.6))
-	m.box(Vector3(-2.65, 0.95, 1.12), Vector3(-1.95, 1.25, 1.54), CUT[1])
 	if detail:
 		m.box(Vector3(-1.88, 0.95, 1.2), Vector3(-1.74, 1.03, 1.5), IRON)
 		for i: int in 5:

@@ -76,6 +76,14 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part == "harvest":
+		await _harvest(game, out)
+		quit()
+		return
+	if part == "masons":
+		await _masons(game, out)
+		quit()
+		return
 	if part == "baker":
 		await _baker(game, out)
 		quit()
@@ -1206,6 +1214,95 @@ func _felling(game: Node, out: String) -> void:
 		_save(out, "felling_%s" % part)
 
 
+## Time stands still for pictures: people are at their places at once instead of walking there.
+func _arrive(game: Node) -> void:
+	game.citizens_view._places.clear()
+	game.citizens_view._behind.clear()
+
+
+## A field from sowing to the sheaves at the gate, with crows.
+func _harvest(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	sim.stockpile.add(&"bread", 400)
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"field")]
+	var def: BuildingDef = sim.building_defs[b.def_id]
+	b.wanted_workers = 2
+	_hour(sim, 6)
+	_hour(sim, 9)
+	var c := ProductionSystem.centre(b)
+	_clear_around(game, sim.region.index(int(c.x), int(c.y)), 14.0)
+	for goal: Array in [["sow", 0.1], ["hoe", 0.4], ["mow", 0.72], ["sheaves", 0.87], ["gate", 0.97]]:
+		b.cycle_active = true
+		b.gathered = maxi(floori((goal[1] - 0.8) / 0.2 * 8), 0)
+		b.output[&"grain"] = b.gathered * 3
+		b.work = roundi(ProductionSystem.cycle_work(b, def) * goal[1])
+		for k: int in 600:
+			var ready := 0
+			for w: Citizen in sim.workforce.workers_of(b.id):
+				ready += 1 if w.walk == null and w.act == Citizen.Act.WORK else 0
+			var minute := sim.calendar.minute_of_day(sim.tick)
+			if ready >= 2 and minute > 500 and minute < 1000:
+				break
+			b.work -= b.workers if minute >= 360 and minute < 1200 else 0
+			sim.step()
+		if goal[0] == "sow":
+			for i: int in 3:
+				var crow := BirdsView.Bird.new()
+				crow.kind = BirdMeshes.Kind.CROW
+				crow.at = Vector3(c.x, 8, c.y)
+				if game.birds._to_field(crow, 30.0):
+					crow.at = crow.goal
+					crow.state = BirdsView.State.PECK
+					crow.wait = 60.0
+					game.birds.birds.append(crow)
+		for near: int in 2:
+			var at := sim.region.index(int(c.x), int(c.y))
+			if near:
+				var j: FieldNode.Job = game.buildings_view.field(b.id).job(0, ProductionSystem.progress(b, def), 0)
+				if goal[0] != "hoe":
+					at = sim.region.index(floori(j.at.x), floori(j.at.z))
+			_look(game, at, 35.0, 8.0 if near else 17.0)
+			game.citizens_view.frozen = Vector2(0.2, 0.62)
+			_arrive(game)
+			await _frames(30)
+			_save(out, "harvest_%s_%d" % [goal[0], near])
+
+
+## The stonecutters through one cycle.
+func _masons(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	var rock: RegionShape.Rock = RegionShape.new(sim.world_seed, sim.region.size, sim.region.version).rocks[0]
+	var spot := RockFace.nearest(sim, sim.building_defs[&"quarry"], Vector2i(rock.at) + Vector2i(-14, 0), 34)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"quarry", Vector2i(spot.x, spot.y), spot.z)]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	_hour(sim, 6)
+	_hour(sim, 10)
+	for k: int in 300:
+		var ready := 0
+		for w: Citizen in sim.workforce.workers_of(b.id):
+			ready += 1 if w.walk == null and w.act == Citizen.Act.WORK else 0
+		if ready == 3:
+			break
+		sim.step()
+	var c := ProductionSystem.centre(b)
+	sim.region.remove_trees_in(b.rect().grow(9))
+	game.region_view.rebuild_trees(PackedInt32Array(range(sim.region.size * sim.region.size)))
+	b.output[&"stone"] = 4
+	for goal: Array in [["pick", 0.15], ["pry", 0.355], ["wave", 0.52], ["swing", 0.72], ["carry", 0.92]]:
+		b.work = roundi(ProductionSystem.cycle_work(b, sim.building_defs[&"quarry"]) * goal[1])
+		game.citizens_view.frozen = Vector2(0.2, 0.82)
+		_arrive(game)
+		for near: int in 2:
+			_look(game, sim.region.index(int(c.x), int(c.y)), b.rotation * 90.0 + (-12.0 if near else 38.0), 10.0 if near else 13.0)
+			await _frames(40)
+			_save(out, "masons_%s_%d" % [goal[0], near])
+
+
 ## A baker's round, looking into the bakery.
 func _baker(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
@@ -1225,7 +1322,7 @@ func _baker(game: Node, out: String) -> void:
 			b.input[&"flour"] = 24
 			b.output.clear()
 			sim.step()
-			if b.cycle_active and absf(Bakery.part(b, def, 0.0) - goal[1]) < 0.02:
+			if b.cycle_active and absf(ProductionSystem.smooth_progress(b, def, 0.0) - goal[1]) < 0.02:
 				break
 		clock.set("_accumulator", 0.0)
 		for turn: int in 2:

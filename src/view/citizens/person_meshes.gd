@@ -21,7 +21,7 @@ const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
 	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed"]
-const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"pickaxe", &"stick", &"net", &"frame", &"scarf", &"scarf_green"]
+const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green"]
 ## Hairstyles; the last of each fit under a hat.
 const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
 const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
@@ -690,6 +690,30 @@ func _tool(what: StringName) -> void:
 		&"hoe":
 			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -8.0, X + 0.35, Y + 0.35, 20.0)
 			_b(t, f, IRON, X - 1.8, Y - 4.2, 18.8, X + 1.8, Y + 0.5, 19.6)
+		&"scythe":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 21.0)
+			_b(t, f, HANDLE, X - 0.4, Y + 0.4, 5.0, X + 0.4, Y + 3.0, 5.8)
+			# the blade to the left, thinner and thinner, bent forwards
+			for i: int in 6:
+				var w := 2.4 - i * 0.32
+				var z := 19.6 + i * (0.75 - i * 0.12)
+				_b(t, f, IRON if i < 2 else IRON_LIGHT, X - 2.6 - i * 2.4, Y - 0.35, z, X - 0.2 - i * 2.4, Y + 0.05, z + w)
+		&"seed_bag":
+			# a sack slung over the right shoulder, open at the left hip
+			for i: int in 7:
+				_b(Bone.TORSO, f, LINEN, -4.3 + i * 1.2, 14.0 + i * 1.45, 2.5, -2.9 + i * 1.2, 15.9 + i * 1.45, 3.3)
+			_b(Bone.TORSO, f, LINEN, -6.4, 10.2, 1.6, -1.4, 14.6, 5.0)
+			_b(Bone.TORSO, f, WHITE, -6.7, 14.4, 1.3, -1.1, 15.2, 5.3)
+			_b(Bone.TORSO, f, Color("#e8c76a"), -6.0, 15.0, 2.0, -1.8, 15.5, 4.6)
+		&"crowbar":
+			_b(t, f, IRON, X - 0.35, Y - 0.35, -5.0, X + 0.35, Y + 0.35, 19.0)
+			_b(t, f, IRON_LIGHT, X - 0.55, Y - 0.1, 19.0, X + 0.55, Y + 0.7, 21.0)
+		&"chisel":
+			# a hammer in the right hand, the chisel in the left
+			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -1.5, X + 0.35, Y + 0.35, 6.0)
+			_b(t, f, IRON, X - 1.0, Y - 1.8, 5.2, X + 1.0, Y + 1.8, 7.4)
+			_b(Bone.FOREARM_L, f, IRON_LIGHT, -X - 0.35, Y - 5.0, 0.6, -X + 0.35, Y + 1.8, 1.3)
+			_b(Bone.FOREARM_L, f, IRON, -X - 0.55, Y + 1.8, 0.4, -X + 0.55, Y + 2.5, 1.5)
 		&"pickaxe":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -4.0, X + 0.4, Y + 0.4, 14.0)
 			for i: int in 4:

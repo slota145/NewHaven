@@ -227,6 +227,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		return
 	if _sim.logistics.needs_help(work) and _new_haul(c, work.id):
 		return
+	var harvest := ProductionSystem.gathering(work, def)
 	if fishes and minute >= b.work_start_minute:
 		_fisher(c, work, left)
 		return
@@ -235,7 +236,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
 			return
-	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute:
+	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest:
 		var spot := _spot(c, door, 3)
 		if spot >= 0:
 			_go(c, Citizen.Act.BREAK, spot, mini(10 + _pick(c, 4, 15), left), work.id)

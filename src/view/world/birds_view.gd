@@ -14,6 +14,8 @@ const MAX_ALL := 60
 const FLOCK_CHANCE := 22
 const BIRD_CHANCE := 38
 const SCARE := 3.2
+## Crows keep so far from a scarecrow (m).
+const SCARECROW := 3.6
 const GEESE_HIGH := 24.0
 const SIZES: Array[float] = [0.42, 0.42, 0.4, 0.62, 1.15]
 ## Top of a tree over its place, before scaling (leafy, conifer).
@@ -23,6 +25,10 @@ enum State { SIT, FLY, PECK, AWAY }
 
 var rig: CameraRig
 var birds: Array[Bird] = []
+## Where people are seen, also those at work on a field (optional).
+var citizens: CitizensView
+## Knows where the scarecrows stand (optional).
+var buildings: BuildingsView
 var _sim: Simulation
 var _flocks: Array[MultiMesh] = []
 var _rng := RandomNumberGenerator.new()
@@ -261,7 +267,9 @@ func _live(b: Bird, delta: float, night: float) -> void:
 			elif b.wait <= 0.0:
 				b.wait = _rng.randf_range(3.0, 12.0)
 				if night < 0.4:
-					if _rng.randf() > 0.45 or not _flock_down(b):
+					if b.kind == BirdMeshes.Kind.CROW and _rng.randf() < 0.75 and _to_field(b, 30.0):
+						pass  # after the seed, or what is left on the stubble
+					elif _rng.randf() > 0.45 or not _flock_down(b):
 						_to_tree(b, Vector2(b.at.x, b.at.z), 16.0)
 				else:
 					b.yaw += _rng.randf_range(-1.0, 1.0)
@@ -282,6 +290,32 @@ func _live(b: Bird, delta: float, night: float) -> void:
 			if b.wait > 0.0 and b.folded > 0.2 and b.speed.y > 4.0:
 				return  # still inside the crown
 			_fly(b, delta)
+
+
+## A field with seed on it or already mown, away from its scarecrow and the farmers.
+func _to_field(b: Bird, radius: float) -> bool:
+	var size := _sim.region.size
+	for id: int in _sim.buildings.buildings:
+		var f: Building = _sim.buildings.buildings[id]
+		if not f.done or f.cells.is_empty():
+			continue
+		var p := ProductionSystem.progress(f, _sim.building_defs[f.def_id])
+		if p > ProductionSystem.SOWN + 0.05 and p < ProductionSystem.GATHER_FROM - 0.06:
+			continue  # the grain stands too high
+		if ProductionSystem.centre(f).distance_to(Vector2(b.at.x, b.at.z)) > radius:
+			continue
+		var field := buildings.field(id) if buildings else null
+		var guard := field.scarecrow_cell() if field else -1
+		for i: int in 8:
+			var cell := f.cells[_rng.randi() % f.cells.size()]
+			var at := Walk.centre(cell, size)
+			if _scared(at) or (guard >= 0 and at.distance_to(Walk.centre(guard, size)) < SCARECROW):
+				continue
+			b.tree = -1
+			b.goal = Vector3(at.x, _sim.region.surface_m(floori(at.x), floori(at.y)) + 0.14 + 0.2 * SIZES[b.kind], at.y)
+			b.state = State.FLY
+			return true
+	return false
 
 
 ## The bird and one or two others who sit near come down together.
@@ -334,7 +368,14 @@ func _see_people() -> void:
 	for c: Citizen in _sim.population.citizens.values():
 		if c.outside() and (c.cell >= 0 or c.walk):
 			var p := c.walk.point(c.walk.progress(now), _sim.region.size) if c.walk else Walk.centre(c.cell, _sim.region.size)
-			_people[Vector2i(floori(p.x / SCARE), floori(p.y / SCARE))] = true
+			_add_person(p)
+	if citizens:
+		for at: Vector3 in citizens.places():
+			_add_person(Vector2(at.x, at.z))
+
+
+func _add_person(p: Vector2) -> void:
+	_people[Vector2i(floori(p.x / SCARE), floori(p.y / SCARE))] = true
 
 
 func _scared(at: Vector2) -> bool:

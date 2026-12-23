@@ -67,6 +67,19 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.06, -0.012, -0.045), Vector3(0.06, 0.012, 0.045), Color("#5c7f2c", 1.0), true)
 		&"needle":
 			b.box(Vector3(-0.06, -0.012, -0.045), Vector3(0.06, 0.012, 0.045), Color("#2f4a2c", 0.5), true)
+		&"seed":
+			b.box(Vector3.ONE * -0.018, Vector3.ONE * 0.018, Color("#e8c76a", 0.0), true)
+		&"straw":
+			b.box(Vector3(-0.012, -0.012, -0.12), Vector3(0.012, 0.012, 0.12), Color("#e3b24c", 0.0), true)
+		&"stone_chip":
+			b.box(Vector3(-0.03, -0.025, -0.025), Vector3(0.03, 0.025, 0.025), Color("#c2bdb3", 0.0), true)
+		&"cut_stone":
+			b.box(Vector3(-0.2, -0.05, -0.15), Vector3(0.2, 0.2, 0.15), Color("#c2bdb3", 0.0), true)
+		&"sheaf":
+			# lies across the arms
+			b.box(Vector3(-0.5, -0.05, -0.15), Vector3(-0.08, 0.25, 0.15), Color("#cf8f2c", 0.0), true)
+			b.box(Vector3(-0.08, -0.02, -0.12), Vector3(0.06, 0.22, 0.12), Color("#7a5232", 0.0), true)
+			b.box(Vector3(0.06, -0.09, -0.2), Vector3(0.5, 0.31, 0.2), Color("#e3ac45", 0.0), true)
 		&"half_log":
 			# half of a short log standing upright, its flat side to +x
 			b.box(Vector3(-0.12, 0.0, -0.11), Vector3(0.0, 0.34, 0.11), Color("#6b4730", 0.0), true)

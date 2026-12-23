@@ -447,7 +447,14 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     bez zmian. Ptaki: `BirdsView`, tylko ozdoba przy kamerze: siedzą na drzewach, dziobią na ziemi, uciekają przed ludźmi; z drzewa,
     przy którym drwal zaczyna, wylatuje czasem ptak lub stado; jesienią i wiosną przelatuje klucz gęsi.
     Testy: `tests/test_living_work.gd`, zrzuty: `felling`, `baker`, `birds`.
-  - Następne: rolnik (siew i żniwa) i kamieniarz, potem stocznia. Do piekarza kiedyś: chleb zanoszony na stragan.
+  - ✅ **Rolnik, kamieniarz i wrony (2026-12-23):** rok pola to etapy z postępu pracy (`ProductionSystem.SOWN`, `MOW_FROM`, `GATHER_FROM`;
+    te same liczby w `crop.gdshader`): siew z torby, pielenie, kosa, znoszenie snopków. Zboże przybywa snopek po snopku
+    (`_gather`, `Building.gathered` w zapisie), razem tyle co dawniej; w czasie znoszenia rolnicy nie idą na przerwę. `FieldNode.job(rank, p, pick)`
+    mówi, gdzie rolnik stoi i co robi; każdy ma swój pas pola (`share_out`). Snopki przy bramie = zboże czekające na wóz.
+    Kamieniołom: `StoneWork` (kilof, łomy, sygnał dla dźwigu, dłuto przy stole) w rytmie `QuarryCrane`; tylko wygląd, symulacja bez zmian.
+    Wrony siadają na zasianym i skoszonym polu, omijają stracha (`SCARECROW`) i uciekają przed ludźmi; nic nie zjadają.
+    Zrzuty: `harvest`, `masons`.
+  - Następne: stocznia (najpierw kuter), potem rybacy morscy z sieciami. Do piekarza kiedyś: chleb zanoszony na stragan.
 - Obrona osady jako „zły sen” (`VISION.md`, sekcja 17): bitwa na kopii stanu osady (`to_dict`/`from_dict`), prawdziwa osada nietknięta.
 - Wcielenie się w postać, sterowanie okrętami i wyprawy wojenne dla króla (`VISION.md`, sekcja 17): zakres i kolejność.
   Wstępnie: spacer to tylko kamera i postać w widoku, a wyprawa to osobna scena z własną symulacją, która dostaje listę

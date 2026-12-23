@@ -27,6 +27,9 @@ var _rope := MeshInstance3D.new()
 var _hook := MeshInstance3D.new()
 var _load := MeshInstance3D.new()
 var _stack: Array[MeshInstance3D] = []
+## The stone on the mason's bench and what is still to come off it.
+var _piece := MeshInstance3D.new()
+var _rough := MeshInstance3D.new()
 var _ledge := 0.0
 ## Progress of the work as shown (it runs smoothly between the game's minutes).
 var _shown := 0.0
@@ -45,7 +48,11 @@ func setup(b: Building, def: BuildingDef, material: Material, ledge: float, seen
 	_rope.mesh = QuarryModels.rope_mesh()
 	_hook.mesh = QuarryModels.hook_mesh()
 	_load.mesh = QuarryModels.load_mesh()
-	var parts: Array[MeshInstance3D] = [_arm, _trolley, _rope, _hook, _load]
+	_piece.mesh = QuarryModels.piece_mesh()
+	_rough.mesh = QuarryModels.rough_mesh()
+	_piece.position = StoneWork.PIECE
+	_rough.position = StoneWork.PIECE
+	var parts: Array[MeshInstance3D] = [_arm, _trolley, _rope, _hook, _load, _piece, _rough]
 	for i: int in MAX_BLOCKS:
 		var block := MeshInstance3D.new()
 		block.mesh = QuarryModels.block_mesh(i % 3)
@@ -126,10 +133,13 @@ func _pose() -> void:
 	_hook.position = at + Vector3(0, SLING, 0)
 	_rope.transform = Transform3D(Basis.from_scale(Vector3(1, ARM_Y - y - SLING, 1)), Vector3(at.x, ARM_Y, at.z))
 	if p < 0.5:
-		# cut free: it comes out of the rock behind the ledge
-		_load.position = pick + Vector3(0, 0, -0.95 * (1.0 - smoothstep(0.02, 0.38, p)))
+		# cut around, then levered out of the rock onto the ledge
+		_load.position = pick + Vector3(0, 0, -0.95 * (1.0 - StoneWork.pried(p)))
 	else:
 		_load.position = at
+	_piece.visible = p < StoneWork.DRESSED
+	_rough.visible = _piece.visible
+	_rough.scale = Vector3.ONE * lerpf(1.0, 0.72, smoothstep(0.03, 0.85, p))
 
 
 ## Angle and distance of a point from the mast.

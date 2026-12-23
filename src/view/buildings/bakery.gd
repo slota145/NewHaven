@@ -16,21 +16,13 @@ const OVEN_AT := Vector3(-0.32, 0, -1.55)
 const LEAN_AT := Vector3(0.35, 0.25, -2.75)
 
 
-## 0..1 in the cycle, smooth between the ticks.
-static func part(b: Building, def: BuildingDef, alpha: float) -> float:
-	if not b.cycle_active:
-		return 0.0
-	var steady := alpha * b.workers if b.status == ProductionSystem.Status.WORKING else 0.0
-	return clampf((b.work + steady) / ProductionSystem.cycle_work(b, def), 0.0, 0.9999)
-
-
 static func at_oven(p: float) -> bool:
 	return p >= LOAD and p < DOWN
 
 
 ## Where the baker stands: x, z and the direction (degrees), as in BuildingDef.work_spots.
 static func place(b: Building, def: BuildingDef, _job: int) -> Vector3:
-	if at_oven(part(b, def, 0.0)) and b.status == ProductionSystem.Status.WORKING:
+	if at_oven(ProductionSystem.smooth_progress(b, def, 0.0)) and b.status == ProductionSystem.Status.WORKING:
 		return Vector3(OVEN_AT.x, OVEN_AT.z, 90)
 	return Vector3(TABLE_AT.x, TABLE_AT.z, 180)
 
@@ -43,7 +35,7 @@ static func reach(p: float) -> float:
 
 
 static func pose(b: Building, def: BuildingDef, alpha: float, beat: float) -> float:
-	var p := part(b, def, alpha)
+	var p := ProductionSystem.smooth_progress(b, def, alpha)
 	if p < KNEAD:
 		return 26.0 + beat
 	if p < LOAD or p >= DOWN:
@@ -65,7 +57,7 @@ static func hands(r: float) -> Vector3:
 ## What to draw now: [name of CitizenMeshes.load_of, place in the building].
 static func things(b: Building, def: BuildingDef, alpha: float, baker: bool, time: float) -> Array[Array]:
 	var out: Array[Array] = []
-	var p := part(b, def, alpha)
+	var p := ProductionSystem.smooth_progress(b, def, alpha)
 	var busy := baker and b.status == ProductionSystem.Status.WORKING
 	# finished bread that waits to be fetched, at the back of the table
 	var ready := mini(b.output.get(&"bread", 0), 12)

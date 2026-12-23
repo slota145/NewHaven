@@ -8,8 +8,6 @@ extends MeshInstance3D
 const CROP_SHADER := preload("res://assets/shaders/crop.gdshader")
 ## Beyond this distance the crop is a plain block in each cell (m).
 const FAR := 55.0
-## Growth at which mowing starts (also in crop.gdshader).
-const MOWN_FROM := 0.85
 const SOIL := Color("#6e4a2c")
 const RIDGE := Color("#83592f")
 const RIPE := Color("#cf8f2c")
@@ -24,9 +22,14 @@ static var _crop_material: ShaderMaterial
 static var _near: ArrayMesh
 static var _block: ArrayMesh
 static var _sheaf: ArrayMesh
+static var _waiting: ArrayMesh
 
-## The field's cells in the order they are mown.
+## The field's cells in the order one walks over them: row by row, there and back.
 var order := PackedInt32Array()
+## Those with grain on them, and the free ones at the gate where the sheaves wait (nearest first).
+var crop := PackedInt32Array()
+var yard := PackedInt32Array()
+var lanes := 1
 var growth := -1.0
 
 var _sim: Simulation
@@ -34,6 +37,9 @@ var _b: Building
 ## Furrows go along z (in fields longer that way).
 var _along_z := false
 var _crops: Array[GeometryInstance3D] = []
+var _strips: Array[MultiMesh] = []
+var _bundles: MultiMesh
+var _pile: MultiMesh
 
 
 static func crop_material() -> ShaderMaterial:
@@ -47,16 +53,30 @@ func setup(sim: Simulation, b: Building) -> void:
 	_sim = sim
 	_b = b
 	_along_z = b.size.y > b.size.x
-	order = b.cells.duplicate()
-	if _along_z:
-		var size := sim.region.size
-		var keys: Array[Vector2i] = []
-		for cell: int in order:
-			@warning_ignore("integer_division")
-			keys.append(Vector2i(cell % size, cell / size))
-		keys.sort()
-		for i: int in keys.size():
-			order[i] = keys[i].y * size + keys[i].x
+	var keys: Array[Vector2i] = []
+	for cell: int in b.cells:
+		var p := _pos(cell)
+		keys.append(Vector2i(p.x, p.y) if _along_z else Vector2i(p.y, p.x))
+	keys.sort_custom(func(a: Vector2i, c: Vector2i) -> bool: return a.x < c.x or a.x == c.x and (a.y < c.y) == (a.x % 2 == 0) and a.y != c.y)
+	for k: Vector2i in keys:
+		order.append(sim.region.index(k.x, k.y) if _along_z else sim.region.index(k.y, k.x))
+	var gate := Vector2(b.door())
+	var near := Array(b.cells)
+	near.sort_custom(func(a: int, c: int) -> bool:
+		var da := gate.distance_squared_to(_pos(a))
+		var dc := gate.distance_squared_to(_pos(c))
+		return da < dc or da == dc and a < c)
+	for i: int in clampi(ceili(near.size() / 30.0), 1, 5):
+		yard.append(near[i])
+	var scarecrow := scarecrow_cell()
+	for cell: int in order:
+		if not yard.has(cell) and cell != scarecrow:
+			crop.append(cell)
+
+
+## Larger fields have a scarecrow in the middle (-1 = none).
+func scarecrow_cell() -> int:
+	return order[order.size() >> 1] if order.size() >= 50 else -1
 
 
 ## Construction: the ploughed part grows cell by cell, inside a line of stakes. At 1 the field has its fence.
@@ -76,8 +96,10 @@ func show_work(progress: float) -> void:
 	mesh = m.build() if not m.is_empty() else null
 
 
-## How far the crop is, 0..1.
-func grow(value: float) -> void:
+## How far the crop is, 0..1, and how many sheaves wait at the gate.
+func grow(value: float, waiting := 0) -> void:
+	if _pile:
+		_pile.visible_instance_count = mini(waiting, _pile.instance_count)
 	if absf(value - growth) < 0.001 and (value > 0.0) == (growth > 0.0):
 		return
 	growth = value
@@ -85,17 +107,148 @@ func grow(value: float) -> void:
 		g.set_instance_shader_parameter("growth", value)
 
 
-## Where somebody working here stands: while mowing at the edge of the standing crop, else anywhere.
-func work_place(pick: int) -> Vector4:
-	var i := (pick & 0xffff) % order.size()
-	var turn := ((pick >> 16) & 255) / 255.0 * TAU
-	if growth > MOWN_FROM:
-		var front := (growth - MOWN_FROM) / (1.0 - MOWN_FROM) * order.size()
-		i = clampi(floori(front) - (pick & 0xff) % 9, 0, order.size() - 1)
-		turn = PI * 0.5 if _along_z else 0.0
-	var p := _pos(order[i])
-	return Vector4(p.x + 0.3 + ((pick >> 8) & 15) / 40.0, _sim.region.height_m(p.x, p.y) + SOIL_Y + 0.05,
-		p.y + 0.3 + ((pick >> 12) & 15) / 40.0, turn)
+## What a farmer does now.
+class Job:
+	extends RefCounted
+	## Place, and direction in w.
+	var at := Vector4.ZERO
+	## sow, hoe, mow, walk, carry, bend (with empty hands), lift and lower (bending with a sheaf)
+	var does := &"hoe"
+	## Metres walked, or 0..1 of bending down and up.
+	var step := 0.0
+
+
+## How many farmers share the work: each has a strip of the field, sown and mown at the same time.
+func share_out(farmers: int) -> void:
+	if farmers <= 0 or farmers == lanes or crop.is_empty():
+		return
+	lanes = farmers
+	for mm: MultiMesh in _strips:
+		for i: int in crop.size():
+			var own := mm.get_instance_custom_data(i)
+			own.r = _turn_of(i)
+			mm.set_instance_custom_data(i, own)
+	if _bundles:
+		for k: int in _bundles.instance_count:
+			_bundles.set_instance_custom_data(k, Color(_turn_of(_sheaf_cell(k)), 0.5, _taken(k), 0))
+
+
+## Farmer number `rank` at this moment of the field's year; pick = a random number for places to hoe.
+func job(rank: int, p: float, pick: int) -> Job:
+	var j := Job.new()
+	if p < ProductionSystem.SOWN:
+		_along(j, rank, p / ProductionSystem.SOWN, 0.0)
+		j.does = &"sow"
+	elif p < ProductionSystem.MOW_FROM:
+		var q := _pos(crop[(pick & 0xffff) % crop.size()])
+		j.at = Vector4(q.x + 0.3 + ((pick >> 8) & 15) / 40.0, _y(q.x, q.y), q.y + 0.3 + ((pick >> 12) & 15) / 40.0, ((pick >> 16) & 255) / 255.0 * TAU)
+	elif p < ProductionSystem.GATHER_FROM:
+		# a step behind what is cut, the standing grain ahead
+		_along(j, rank, (p - ProductionSystem.MOW_FROM) / (ProductionSystem.GATHER_FROM - ProductionSystem.MOW_FROM), 1.0)
+		j.does = &"mow"
+	else:
+		_fetch(j, rank, (p - ProductionSystem.GATHER_FROM) / (1.0 - ProductionSystem.GATHER_FROM))
+	return j
+
+
+## On the way along the farmer's strip, row by row.
+func _along(j: Job, rank: int, part: float, behind: float) -> void:
+	var lane := rank % lanes
+	var from := _strip(lane)
+	var last := maxi(_strip(lane + 1) - 1, from)
+	var s := clampf(from + part * (last + 1 - from) - behind, from, last)
+	var i := mini(floori(s), last)
+	var a := _pos(crop[i])
+	var b := _pos(crop[mini(i + 1, last)])
+	if i == last and i > from:
+		a = _pos(crop[i - 1])
+	var t := s - i if i < last else 1.0
+	var at := Vector2(a).lerp(Vector2(b), t) + Vector2(0.5, 0.5)
+	j.at = Vector4(at.x, lerpf(_y(a.x, a.y), _y(b.x, b.y), smoothstep(0.35, 0.65, t)), at.y, atan2(b.x - a.x, b.y - a.y))
+	j.step = s - from
+
+
+## From the gate to a sheaf and back with it; it is there exactly when the grain counts (ProductionSystem._gather).
+func _fetch(j: Job, rank: int, g: float) -> void:
+	var n := _loads()
+	var k := rank % lanes
+	while k < n and (k + 1.0) / n <= g:
+		k += lanes
+	var gate := _gate_spot(rank)
+	j.does = &"stand"
+	if k >= n:
+		j.at = Vector4(gate.x, _y(floori(gate.x), floori(gate.y)), gate.y, rank * 1.7)
+		return
+	var from := maxf((k + 1.0 - lanes) / n, 0.0)
+	var u := clampf((g - from) / ((k + 1.0) / n - from), 0.0, 1.0)
+	var sheaf := Vector2(_pos(crop[_sheaf_cell(k)])) + Vector2(0.5, 0.5)
+	var way := (sheaf - gate).normalized() if sheaf.distance_to(gate) > 0.1 else Vector2.DOWN
+	var stop := sheaf - way * 0.55
+	var long := gate.distance_to(stop)
+	var at := stop
+	var look := way
+	if u < 0.42:
+		at = gate.lerp(stop, u / 0.42)
+		j.does = &"walk"
+		j.step = long * u / 0.42
+	elif u < 0.5:
+		j.step = (u - 0.42) / 0.08
+		j.does = &"bend" if j.step < 0.5 else &"lift"
+	elif u < 0.94:
+		at = stop.lerp(gate, (u - 0.5) / 0.44)
+		look = -way
+		j.does = &"carry"
+		j.step = long * (u - 0.5) / 0.44
+	else:
+		at = gate
+		look = (_heap() - gate).normalized()
+		j.does = &"lower"
+		j.step = (u - 0.94) / 0.06 * 0.5
+	j.at = Vector4(at.x, _y(floori(at.x), floori(at.y)), at.y, atan2(look.x, look.y))
+
+
+func _loads() -> int:
+	return ProductionSystem.sheaves(_b, _sim.building_defs[_b.def_id])
+
+
+func _sheaf_cell(k: int) -> int:
+	return mini(floori((k + 0.5) / _loads() * crop.size()), crop.size() - 1)
+
+
+## When (0..1 of gathering) the k-th sheaf is picked up.
+func _taken(k: int) -> float:
+	var n := float(_loads())
+	var from := maxf((k + 1.0 - lanes) / n, 0.0)
+	return lerpf(from, (k + 1.0) / n, 0.46)
+
+
+## First cell of a strip.
+func _strip(lane: int) -> int:
+	@warning_ignore("integer_division")
+	return mini(crop.size() * lane / lanes, crop.size() - 1) if lane < lanes else crop.size()
+
+
+## When in the sowing and in the mowing the turn of this cell comes.
+func _turn_of(i: int) -> float:
+	var lane := 0
+	while lane < lanes - 1 and _strip(lane + 1) <= i:
+		lane += 1
+	return clampf(float(i - _strip(lane)) / maxi(_strip(lane + 1) - _strip(lane), 1), 0.0, 0.999)
+
+
+## Middle of the place for sheaves at the gate.
+func _heap() -> Vector2:
+	return Vector2(_pos(yard[0])) + Vector2(0.5, 0.5)
+
+
+## Where the farmers put them down: beside it, on the field's side.
+func _gate_spot(rank: int) -> Vector2:
+	var into := Vector2(_pos(crop[crop.size() >> 1])) - Vector2(_pos(yard[0]))
+	return _heap() + into.normalized().rotated((rank % 3 - 1) * 0.7) * 0.95
+
+
+func _y(x: int, z: int) -> float:
+	return _sim.region.height_m(x, z) + SOIL_Y + 0.05
 
 
 @warning_ignore("integer_division")
@@ -202,9 +355,9 @@ func _fence(m: MeshBuilder) -> void:
 
 ## A scarecrow in the middle of larger fields.
 func _details(m: MeshBuilder) -> void:
-	if order.size() < 50:
+	if scarecrow_cell() < 0:
 		return
-	var p := _pos(order[order.size() >> 1])
+	var p := _pos(scarecrow_cell())
 	var o := Vector3(p.x + 0.5, _sim.region.height_m(p.x, p.y), p.y + 0.5)
 	var coat := Color("#3f6fb0") if _b.id % 2 else Color("#b33a30")
 	for part: Array in [[Vector3(-0.05, 0, -0.05), Vector3(0.05, 1.5, 0.05), WOOD], [Vector3(-0.7, 1.3, -0.04), Vector3(0.7, 1.38, 0.04), WOOD],
@@ -220,27 +373,34 @@ func _plant() -> void:
 	if _near == null:
 		_near = _patch()
 		_block = _far_patch()
-		_sheaf = _sheaf_mesh()
+		_sheaf = _sheaf_mesh(1.0)
+		_waiting = _sheaf_mesh(2.0)
 	var turn := Basis(Vector3.UP, PI * 0.5) if _along_z else Basis.IDENTITY
-	var stalks := _multimesh(_near, order.size())
-	var blocks := _multimesh(_block, order.size())
-	var sheaves: Array[int] = []
-	for i: int in order.size():
-		var p := _pos(order[i])
+	var stalks := _multimesh(_near, crop.size())
+	var blocks := _multimesh(_block, crop.size())
+	for i: int in crop.size():
+		var p := _pos(crop[i])
 		var r := RegionGenerator.hash01(_b.id, p.x, p.y)
 		var r2 := RegionGenerator.hash01(_b.id + 9, p.x, p.y)
 		var at := Vector3(p.x + 0.5, _sim.region.height_m(p.x, p.y) + SOIL_Y, p.y + 0.5)
 		var basis := (turn * Basis(Vector3.UP, PI if r > 0.5 else 0.0)).scaled(Vector3(1.0, 0.88 + 0.24 * r2, 1.0))
-		var own := Color(float(i) / order.size(), r2, 0, 0)
 		for mm: MultiMesh in [stalks, blocks]:
 			mm.set_instance_transform(i, Transform3D(basis, at))
-			mm.set_instance_custom_data(i, own)
-		if r < 0.16:
-			sheaves.append(i)
-	var bundles := _multimesh(_sheaf, sheaves.size())
-	for k: int in sheaves.size():
-		bundles.set_instance_transform(k, stalks.get_instance_transform(sheaves[k]))
-		bundles.set_instance_custom_data(k, stalks.get_instance_custom_data(sheaves[k]))
+			mm.set_instance_custom_data(i, Color(0, r2, 0, 0))
+	_strips = [stalks, blocks]
+	_bundles = _multimesh(_sheaf, _loads())
+	for k: int in _bundles.instance_count:
+		_bundles.set_instance_transform(k, stalks.get_instance_transform(_sheaf_cell(k)))
+	_pile = _multimesh(_waiting, yard.size() * 4)
+	for k: int in _pile.instance_count:
+		@warning_ignore("integer_division")
+		var q := _pos(yard[k / 4])
+		_pile.set_instance_transform(k, Transform3D(Basis(Vector3.UP, k * 1.3),
+			Vector3(q.x + 0.26 + 0.48 * (k % 2), _sim.region.height_m(q.x, q.y) + SOIL_Y, q.y + (0.26 if k % 4 < 2 else 0.74))))
+		_pile.set_instance_custom_data(k, Color(0, 0.3 + 0.4 * (k % 3) / 2.0, 0, 0))
+	_pile.visible_instance_count = 0
+	lanes = 0
+	share_out(maxi(_b.workers, 1))
 	var near := _show(stalks, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	near.visibility_range_end = FAR
 	near.visibility_range_end_margin = 3.0
@@ -250,8 +410,8 @@ func _plant() -> void:
 	# the simple blocks throw the shadow, a little lower than the stalks so that their ears stay in the sun
 	var shadow := _show(blocks, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	shadow.position.y = -0.2
-	if not sheaves.is_empty():
-		_show(bundles, GeometryInstance3D.SHADOW_CASTING_SETTING_ON).visibility_range_end = FAR * 2.0
+	for sheaves: MultiMesh in [_bundles, _pile]:
+		_show(sheaves, GeometryInstance3D.SHADOW_CASTING_SETTING_ON).visibility_range_end = FAR * 2.0
 	growth = -1.0
 	grow(0.0)
 
@@ -295,12 +455,12 @@ static func _far_patch() -> ArrayMesh:
 	return _with_kind(m, 0.0)
 
 
-static func _sheaf_mesh() -> ArrayMesh:
+static func _sheaf_mesh(kind: float) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	_grown(m, Vector3(-0.2, 0.0, -0.2), Vector3(0.2, 0.42, 0.2), RIPE)
 	_grown(m, Vector3(-0.14, 0.42, -0.14), Vector3(0.14, 0.56, 0.14), WOOD)
 	_grown(m, Vector3(-0.27, 0.56, -0.27), Vector3(0.27, 0.95, 0.27), EAR)
-	return _with_kind(m, 1.0)
+	return _with_kind(m, kind)
 
 
 ## A box whose vertices know how high above the soil they are.

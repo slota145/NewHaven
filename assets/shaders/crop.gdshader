@@ -1,7 +1,8 @@
 // Crops on a field. The meshes are full-grown; this shows them as far as they have grown (`growth`, 0..1 through
 // the year of the field), turns them from green to ripe and mows them cell by cell.
-// COLOR.rgb = ripe colour, COLOR.a = height above the soil / 2 m; UV.y: 0 = a stalk, 1 = a sheaf left after mowing.
-// INSTANCE_CUSTOM: r = when this cell is mown (0..1), g = its own shade.
+// COLOR.rgb = ripe colour, COLOR.a = height above the soil / 2 m; UV.y: 0 = a stalk, 1 = a sheaf left after mowing,
+// 2 = a sheaf waiting at the gate.
+// INSTANCE_CUSTOM: r = when this cell is sown and mown (0..1 of that work), g = its own shade, b = when the sheaf is fetched.
 shader_type spatial;
 render_mode cull_back;
 
@@ -9,7 +10,10 @@ instance uniform float growth = 0.0;
 uniform float season = 1.0;
 uniform vec3 sprout = vec3(0.49, 0.66, 0.23);
 uniform vec3 snow_color = vec3(0.94, 0.95, 0.97);
-const float MOWN_FROM = 0.85;  // as in FieldNode
+// as in ProductionSystem
+const float SOWN = 0.18;
+const float MOW_FROM = 0.62;
+const float GATHER_FROM = 0.8;
 
 varying float part;
 varying float ripe;
@@ -27,12 +31,13 @@ float hash(vec3 p) {
 
 void vertex() {
 	float up = COLOR.a * 2.0;
-	float cut = step(INSTANCE_CUSTOM.r + 0.001, (growth - MOWN_FROM) / (1.0 - MOWN_FROM));
-	float tall = clamp((growth - 0.08) / 0.62, 0.0, 1.0);
-	float size = UV.y > 0.5 ? cut : mix(tall, 0.14, cut);
+	float cut = step(INSTANCE_CUSTOM.r + 0.001, (growth - MOW_FROM) / (GATHER_FROM - MOW_FROM));
+	float tall = clamp((growth - INSTANCE_CUSTOM.r * SOWN - 0.03) / 0.36, 0.0, 1.0);
+	float there = 1.0 - step(INSTANCE_CUSTOM.b, (growth - GATHER_FROM) / (1.0 - GATHER_FROM));
+	float size = UV.y > 1.5 ? 1.0 : UV.y > 0.5 ? cut * there : mix(tall, 0.14, cut);
 	VERTEX.y -= up * (1.0 - size) + (size < 0.01 ? 0.4 : 0.0);
 	part = clamp(up, 0.0, 1.0);
-	ripe = UV.y > 0.5 ? 1.0 : smoothstep(0.55, 0.8, growth);
+	ripe = UV.y > 0.5 ? 1.0 : smoothstep(0.42, 0.58, growth);
 	shade = 0.9 + 0.2 * INSTANCE_CUSTOM.g;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);

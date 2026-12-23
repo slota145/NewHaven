@@ -187,7 +187,7 @@ func _process(delta: float) -> void:
 				pose = 11.0
 				pos.y += 0.43 - SITTING * tall
 			elif inside == Indoors.WORK:
-				pose = _work_pose(c, beat, chop)
+				pose = _work_pose(c, beat, chop, Transform3D(basis, pos), yaw)
 				if pose >= 3.0 and pose < 4.0:
 					_split(c, pose - 3.0, pos, yaw)
 			elif afloat:
@@ -555,7 +555,7 @@ func _chop(c: Citizen, time: float, phase: float, at: Vector3, yaw: float) -> fl
 
 
 ## Chips jump out where the axe hits (at 0.8 of a stroke) and fall down until the next one is half way.
-func _chips(who: int, phase: float, at: Vector3, yaw: float) -> void:
+func _chips(who: int, phase: float, at: Vector3, yaw: float, what := &"chip") -> void:
 	var t := fposmod(phase - 0.79, 1.0) * CHOP_SECONDS
 	if t > 0.75:
 		return
@@ -566,7 +566,7 @@ func _chips(who: int, phase: float, at: Vector3, yaw: float) -> void:
 		var fly := Vector3(sin(way) * speed * t, (1.5 + ((h >> 11) & 31) / 25.0) * t - 4.9 * t * t, cos(way) * speed * t)
 		var p := at + fly
 		p.y = maxf(p.y, at.y - 0.45)
-		_show_load(&"chip", Transform3D(Basis(Vector3.UP, h % 7 + t * 9.0) * Basis(Vector3.RIGHT, t * 14.0 + i), p))
+		_show_load(what, Transform3D(Basis(Vector3.UP, h % 7 + t * 9.0) * Basis(Vector3.RIGHT, t * 14.0 + i), p))
 
 
 ## Leaves whirl up when the crown hits the ground.
@@ -701,12 +701,12 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	var def: BuildingDef = _sim.building_defs[b.def_id]
 	var local := Vector3.ZERO
-	if def.field and buildings and buildings.shows(b.id):
-		# another place in the field every now and then
-		@warning_ignore("integer_division")
-		var turn_no := (_sim.tick + c.id * 13) / FIELD_TURN
-		return buildings.field_place(b.id, hash(Vector2i(c.id, turn_no)) & 0xffffff)
-	if how == Indoors.WORK and b.def_id == &"bakery":
+	if def.field and buildings and buildings.field(b.id):
+		return _farms(c, b, def).at
+	if def.pit and how == Indoors.WORK and b.status == ProductionSystem.Status.WORKING:
+		local = StoneWork.job(_spot_of(c, def), ProductionSystem.smooth_progress(b, def, _part_of_tick()))[0]
+		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and b.def_id == &"bakery":
 		var job := _bakes(c, b)
 		local = Bakery.place(b, def, job) if job >= 0 else def.work_spots[0]
 		local.z = deg_to_rad(local.z)
@@ -725,12 +725,99 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		wrapf(local.z + turn, -PI, PI))
 
 
-func _work_pose(c: Citizen, beat: float, chop: float) -> float:
+## What the farmer does and where; hoeing, in another place every now and then.
+func _farms(c: Citizen, b: Building, def: BuildingDef) -> FieldNode.Job:
+	@warning_ignore("integer_division")
+	var turn_no := (_sim.tick + c.id * 13) / FIELD_TURN
+	return buildings.field(b.id).job(_station.get(c.id, 0), ProductionSystem.smooth_progress(b, def, _part_of_tick()), hash(Vector2i(c.id, turn_no)) & 0xffffff)
+
+
+## Pose of a farmer, with the seed, straw or sheaf that goes with it.
+func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: float, at: Transform3D, yaw: float) -> float:
+	var job := _farms(c, b, def)
+	var walked := fposmod(job.step / STEP_LENGTH, 1.0)
+	match job.does:
+		&"sow":
+			_scatter(c.id, walked, at.origin, yaw)
+			return 32.0 + walked
+		&"mow":
+			var phase := fmod(chop + (c.id % 7) / 7.0, 1.0)
+			var out := phase - 0.45
+			_chips(c.id, phase, at.origin + Vector3(sin(yaw) * 1.1 - cos(yaw) * out, 0.55, cos(yaw) * 1.1 + sin(yaw) * out), yaw + PI * 0.5, &"straw")
+			return 30.0 + phase
+		&"walk":
+			return 1.0 + walked
+		&"carry":
+			_show_load(&"sheaf", Transform3D(at.basis, at * LOAD))
+			return 15.002 + walked * 0.99
+		&"bend", &"lift", &"lower":
+			var phase := fposmod(0.5 + job.step, 1.0)
+			if job.does != &"bend":
+				_show_load(&"sheaf", Transform3D(at.basis, at * _hands(phase)))
+			return 21.0 + phase
+		&"stand":
+			return 0.0
+	return 13.0 + beat
+
+
+## Seed flies from the hand in a wide bow and falls on the soil.
+func _scatter(who: int, phase: float, at: Vector3, yaw: float) -> void:
+	var t := fposmod(phase - 0.56, 1.0) * 1.1
+	if t > 0.62:
+		return
+	for i: int in 12:
+		var h := hash(Vector2i(who, i))
+		# the first grains leave ahead of the left foot, the last ones to the right
+		var late := i * 0.016
+		if t < late:
+			continue
+		var s := t - late
+		var way := yaw + 0.5 - i * 0.13
+		var speed := 1.6 + (h & 63) / 63.0 * 1.5
+		var p := at + Vector3(sin(way) * (0.45 + speed * s), 1.0 + 0.7 * s - 4.9 * s * s, cos(way) * (0.45 + speed * s))
+		p.y = maxf(p.y, at.y + 0.02)
+		_show_load(&"seed", Transform3D(Basis.IDENTITY, p))
+
+
+## Pose of a stonecutter, with what is in the hands and the chips.
+func _quarry_pose(c: Citizen, b: Building, def: BuildingDef, chop: float, at: Transform3D, yaw: float) -> float:
+	var job := StoneWork.job(_spot_of(c, def), ProductionSystem.smooth_progress(b, def, _part_of_tick()))
+	var ahead := Vector3(sin(yaw), 0, cos(yaw))
+	var phase := fmod(chop + (c.id % 7) / 7.0, 1.0)
+	match job[1]:
+		&"pick":
+			_chips(c.id, phase, at.origin + ahead * 0.98 + Vector3(0, 0.85, 0), yaw, &"stone_chip")
+			return 34.0 + phase
+		&"pry":
+			return 36.0 + float(job[2])
+		&"wave":
+			return 17.0 + fmod(Time.get_ticks_msec() / 700.0, 1.0)
+		&"dress":
+			_chips(c.id, phase, at.origin + ahead * 0.62 + Vector3(0, 0.98, 0), yaw, &"stone_chip")
+			return 38.0 + phase
+		&"take", &"put":
+			if job[1] == &"take" or job[2] > 0.0:
+				return 15.0
+			_show_load(&"cut_stone", Transform3D(at.basis, at * LOAD))
+			return 15.0
+		&"carry":
+			_show_load(&"cut_stone", Transform3D(at.basis, at * LOAD))
+			return 15.002 + fposmod(float(job[2]) / STEP_LENGTH, 1.0) * 0.99
+		&"walk":
+			return 1.0 + fposmod(float(job[2]) / STEP_LENGTH, 1.0)
+	return 0.0
+
+
+func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY, yaw := 0.0) -> float:
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	var def: BuildingDef = _sim.building_defs[b.def_id]
 	var spot := _spot_of(c, def)
 	if b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
 		return 0.0
+	if def.field and buildings and buildings.field(b.id):
+		return _farm_pose(c, b, def, beat, chop, at, yaw)
+	if def.pit:
+		return _quarry_pose(c, b, def, chop, at, yaw)
 	if b.def_id == &"bakery":
 		var job := _bakes(c, b)
 		return Bakery.pose(b, def, _part_of_tick(), beat) if job >= 0 else 9.0 + beat * 0.5
@@ -785,6 +872,11 @@ func _follow(id: int, place: Vector3, ticks: float) -> Vector3:
 	else:
 		_behind[id] = behind
 	return behind
+
+
+## Where everybody stands who is seen at work.
+func places() -> Array[Vector3]:
+	return _places.values()
 
 
 static func _aside(c: Citizen) -> Vector2:
@@ -975,7 +1067,9 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if pose >= 5.0 and pose < 7.0:
 		return &"saw"
 	if pose >= 13.0 and pose < 15.0:
-		return &"pickaxe" if outfit == &"quarry" else &"hoe"
+		return &"hoe"
+	if pose >= 30.0:
+		return [&"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel"][clampi(floori((pose - 30.0) / 2.0), 0, 4)]
 	match outfit:
 		&"woodcutter":
 			return &"axe_back"

@@ -7,6 +7,8 @@ func run() -> void:
 	_night_and_saves()
 	_built_over()
 	_baker()
+	_harvest()
+	_quarry()
 	_birds()
 
 
@@ -135,7 +137,7 @@ func _baker() -> void:
 	var loaves := true
 	for w: int in all:
 		b.work = w
-		var p := Bakery.part(b, def, 0.0)
+		var p := ProductionSystem.smooth_progress(b, def, 0.0)
 		seen[floori(Bakery.pose(b, def, 0.0, 0.0) / 2.0)] = true
 		var names := {}
 		for thing: Array in Bakery.things(b, def, 0.0, true, 0.0):
@@ -147,6 +149,133 @@ func _baker() -> void:
 		loaves = loaves and names.get(&"shovel", 0) == 1
 	check(seen.has(13) and seen.has(14) and seen.size() == 3, "the baker kneads, shapes and works with the shovel")
 	check(loaves, "six loaves: raw into the oven, nothing on the table while they bake, golden out")
+
+
+## Grain comes sheaf by sheaf, each when a farmer has brought it.
+func _harvest() -> void:
+	var sim := _sim()
+	var b := _build(sim, &"field")
+	var def: BuildingDef = sim.building_defs[&"field"]
+	var all := 0
+	var most := 0
+	var early := 0
+	var before := 0
+	var days := 0
+	for i: int in 4 * GameCalendar.MINUTES_PER_DAY:
+		var p := ProductionSystem.progress(b, def)
+		sim.step()
+		var now: int = b.output.get(&"grain", 0)
+		if now > before:
+			all += now - before
+			most = maxi(most, now - before)
+			early += 1 if p < ProductionSystem.GATHER_FROM else 0
+		if p > 0.9 and ProductionSystem.progress(b, def) < 0.1:
+			days += 1
+			check(all == 24 * days, "a harvest gives as much as before (%d)" % all)
+		b.output.clear()
+		before = 0
+	check(days >= 3 and most <= ProductionSystem.SHEAF and early == 0, "grain comes sheaf by sheaf (%d at most)" % most)
+	# an older save in the middle of the last work gets all its grain as well
+	b.gathered = 0
+	b.cycle_active = true
+	b.output.clear()
+	b.work = roundi(ProductionSystem.cycle_work(b, def) * 0.97)
+	while b.cycle_active and b.work > 100:
+		sim.step()
+	check(b.output.get(&"grain", 0) + sim.logistics.carried().get(&"grain", 0) >= 24, "older saves lose no grain (%d)" % b.output.get(&"grain", 0))
+	# what is seen: every sheaf is at the gate when it counts
+	var node := FieldNode.new()
+	root.add_child(node)
+	node.setup(sim, b)
+	node.show_work(1.0)
+	node.share_out(2)
+	var n := ProductionSystem.sheaves(b, def)
+	var there := true
+	var picked := true
+	for k: int in n:
+		var p := lerpf(ProductionSystem.GATHER_FROM, 1.0, (k + 0.999) / n)
+		var j := node.job(k % 2, p, 0)
+		there = there and j.does == &"lower" and Vector2(j.at.x, j.at.z).distance_to(node._heap()) < 1.0
+		var q := node.job(k % 2, lerpf(ProductionSystem.GATHER_FROM, 1.0, node._taken(k)), 0)
+		picked = picked and (q.does == &"bend" or q.does == &"lift") and Vector2(q.at.x, q.at.z).distance_to(Vector2(node._pos(node.crop[node._sheaf_cell(k)])) + Vector2(0.5, 0.5)) < 0.7
+	check(there and picked, "each of the %d sheaves is picked up where it stands and is at the gate when it counts" % n)
+	var whole := true
+	for rank: int in 2:
+		for i: int in 300:
+			var j := node.job(rank, i / 300.0, i * 7919)
+			whole = whole and Vector3(j.at.x, j.at.y, j.at.z).is_finite() and b.cells.has(sim.region.index(floori(j.at.x), floori(j.at.z)))
+	check(whole, "farmers stay in their field all year")
+	node.free()
+
+
+## The stonecutters and the crane keep the same time.
+func _quarry() -> void:
+	var seen := {}
+	var fits := true
+	for i: int in 1000:
+		var p := i / 1000.0
+		for spot: int in 3:
+			var j := StoneWork.job(spot, p)
+			seen[j[1]] = true
+			if j[1] == &"pick" and spot < 2:
+				fits = fits and (StoneWork.pried(p) == 0.0 or StoneWork.pried(p) == 1.0)
+	check(fits and StoneWork.pried(StoneWork.LOOSE) > 0.99 and StoneWork.LOOSE < 0.5, "blocks are cut around, then levered out, then the crane takes them")
+	check(seen.size() == 9, "stonecutters do everything (%s)" % str(seen.keys()))
+
+
+## Crows come down on a sown field by themselves, keep away from the scarecrow and flee from people.
+func _crows(sim: Simulation, view: BirdsView) -> void:
+	var f := _build(sim, &"field")
+	var def: BuildingDef = sim.building_defs[f.def_id]
+	f.cycle_active = true
+	f.work = roundi(ProductionSystem.cycle_work(f, def) * 0.1)
+	var shown := BuildingsView.new()
+	root.add_child(shown)
+	shown.setup(sim, StandardMaterial3D.new())
+	shown._process(0.0)
+	view.buildings = shown
+	var node := shown.field(f.id)
+	var middle := ProductionSystem.centre(f)
+	var guard := Vector2(node._pos(node.scarecrow_cell())) + Vector2(0.5, 0.5)
+	view.birds.clear()
+	view._see_people()
+	var came := 0
+	var kept := true
+	var sent: Array[BirdsView.Bird] = []
+	for i: int in 6:
+		var b := BirdsView.Bird.new()
+		b.kind = BirdMeshes.Kind.CROW
+		b.at = Vector3(middle.x - 9.0, sim.region.surface_m(floori(middle.x), floori(middle.y)) + 7.0, middle.y + i)
+		if view._to_field(b, 30.0):
+			view.birds.append(b)
+			sent.append(b)
+	var landed := {}
+	for i: int in 200:
+		view.step(0.1, middle, 30.0)
+		for b: BirdsView.Bird in sent:
+			if b.state == BirdsView.State.PECK and not landed.has(b):
+				landed[b] = true
+				came += 1
+				kept = kept and Vector2(b.at.x, b.at.z).distance_to(guard) >= BirdsView.SCARECROW - 0.3
+	check(sent.size() >= 4 and came >= sent.size() - 1, "crows come down on a sown field (%d of %d)" % [came, sent.size()])
+	check(kept, "but not near the scarecrow")
+	var crow := BirdsView.Bird.new()
+	crow.kind = BirdMeshes.Kind.CROW
+	crow.at = Vector3(middle.x - 9.0, sim.region.surface_m(floori(middle.x), floori(middle.y)) + 7.0, middle.y)
+	view._people.clear()
+	if view._to_field(crow, 30.0):
+		crow.at = crow.goal
+		crow.state = BirdsView.State.PECK
+		crow.wait = 50.0
+		view.birds.append(crow)
+		view._add_person(Vector2(crow.at.x, crow.at.z))
+		view._live(crow, 0.1, 0.0)
+	check(crow.state == BirdsView.State.FLY or crow.state == BirdsView.State.AWAY, "and fly off when a farmer comes")
+	f.work = roundi(ProductionSystem.cycle_work(f, def) * 0.5)
+	view._people.clear()
+	check(not view._to_field(crow, 30.0), "they leave the standing grain alone")
+	view.buildings = null
+	shown.free()
 
 
 func _birds() -> void:
@@ -185,5 +314,6 @@ func _birds() -> void:
 				flying += 1
 				through += 1 if b.at.y < view._solid(Vector2(b.at.x, b.at.z)) - 0.8 else 0
 	check(sane, "birds stay in the world")
+	_crows(sim, view)
 	check(flying > 500 and through < flying * 0.03, "and fly over the trees, not through them (%d of %d)" % [through, flying])
 	view.free()

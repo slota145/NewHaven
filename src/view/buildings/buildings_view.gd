@@ -79,7 +79,9 @@ func _process(delta: float) -> void:
 			continue
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
 		if b.done and def.field:
-			(_nodes[id] as FieldNode).grow(ProductionSystem.progress(b, def))
+			var field := _nodes[id] as FieldNode
+			field.share_out(b.workers)
+			field.grow(ProductionSystem.smooth_progress(b, def, clock.alpha() if clock else 0.0), ceili(float(b.output.get(&"grain", 0)) / ProductionSystem.SHEAF))
 		elif not b.done and floori(b.progress(_sim.tick) * 10.0) != _shown_step.get(id, -1):
 			_refresh(id)
 
@@ -151,9 +153,9 @@ func _refresh(id: int) -> void:
 		_add_crane(b, def)
 
 
-## Where a farmer stands in a field, facing w.
-func field_place(id: int, pick: int) -> Vector4:
-	return (_nodes[id] as FieldNode).work_place(pick)
+## The field as it is drawn (null = not a finished field).
+func field(id: int) -> FieldNode:
+	return _nodes.get(id) as FieldNode
 
 
 func shows(id: int) -> bool:
