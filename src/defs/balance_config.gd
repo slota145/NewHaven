@@ -39,7 +39,7 @@ extends Resource
 ## Days between two visits of ships.
 @export var ship_gap_days: int = 6
 ## Worth of goods when bartering, and what part of it the merchant gives back in goods.
-@export var trade_values: Dictionary[StringName, int] = {&"wood": 2, &"grain": 3, &"planks": 4, &"stone": 4, &"flour": 5, &"bread": 6, &"fish": 4, &"meat": 5, &"hide": 8, &"leather": 6, &"shoes": 14, &"berries": 3, &"mushrooms": 3, &"herbs": 3, &"nuts": 4, &"apples": 3}
+@export var trade_values: Dictionary[StringName, int] = {&"wood": 2, &"grain": 3, &"planks": 4, &"stone": 4, &"flour": 5, &"bread": 6, &"fish": 4, &"meat": 5, &"hide": 8, &"leather": 6, &"shoes": 14, &"coat": 26, &"berries": 3, &"mushrooms": 3, &"herbs": 3, &"nuts": 4, &"apples": 3}
 @export var trade_rate: float = 0.85
 
 @export_group("Food")
@@ -51,6 +51,13 @@ extends Resource
 ## Days a pair of shoes lasts (some a little more, some less), and how much faster people walk in it.
 @export var shoe_days: int = 24
 @export var shoe_pace: float = 1.15
+
+@export_group("Winter")
+## Days a winter coat lasts (two winters). Without one people walk slower in winter, and rest one tick of so many at work
+## outdoors.
+@export var coat_days: int = 48
+@export var cold_pace: float = 0.9
+@export var cold_rest_every: int = 10
 
 @export_group("Population")
 ## Days from birth to adulthood (decision D5: about an hour of play at 1×, a day = 7 minutes).

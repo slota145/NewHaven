@@ -499,11 +499,15 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Wygląd: `LeatherModels` (kalenica wzdłuż frontu), `LeatherWork` (kto, gdzie i z czym według postępu pracy), `PersonPose` (te same kąty
     co w pozach 112 i 114 w `citizen.gdshader`), pozy 108–119, sloty koloru 7 i 8 = but i cholewka (+64 w danych osoby = buty zdarte).
     Testy: `tests/test_shoes.gd`, zrzuty: `leather_houses_tan`, `leather_houses_shoes`, `leather_tan`, `leather_shoes`, `leather_people`.
-  - **Skóra dalej** (pomysł autora 2026-12-23): krawiec i **ubrania zimowe** (zima dostaje znaczenie), dużo później skórzane pancerze;
-    skór dołożą też zwierzęta hodowlane.
-    Zimowe ubrania mają mieć **leciutką karę** (pomysł autora 2026-12-23): kto zimą nie ma kożucha, chodzi i pracuje trochę wolniej, chucha w dłonie
-    i grzeje się przy ogniu. Propozycje do potwierdzenia: ok. 10%, tylko na dworze, po ogrzaniu się kara na jakiś czas znika, pierwsza zima
-    bez kary (stare płaszcze z podróży), dzieci bez kary, nikt nie choruje, przy ogniu najwyżej kilka osób naraz.
+  - ✅ **Krawiec, kożuchy i lekka kara za zimno (2026-12-23):** `tailor` (1 surowa skóra + 1 wyprawiona → 1 kożuch). Wspólna część butów
+    i kożuchów to `WearSystem` (kto potrzebuje, skąd bierze, najwyżej 3 osoby naraz), na nim `ShoeSystem` i `CoatSystem`.
+    Kożuch starcza na ok. 48 dni, czyli dwie zimy (`Citizen.coat_until`). Kto zimą go nie ma, chodzi o 10% wolniej (`cold_pace`), a w pracy
+    **na dworze** (drwal, tartak, kamieniołom, stocznia, pole) odpoczywa co dziesiąty tick (`cold_rest_every`, `ProductionSystem._hands`).
+    Rybacy, zbieracze i myśliwi tylko wolniej chodzą. Pierwsza zima bez kary (stare płaszcze), dzieci bez kary, nikt nie choruje.
+    Ogrzanie przy ognisku (`Act.WARM`, najwyżej 4 osoby, do 45 m) pomaga na 4 godziny (`warm_until`); ognisko pali się całą zimę.
+    Wygląd: `TailorModels`, `TailorWork`; kożuch, czapka i znak zawodu to części na ubraniu (`PersonMeshes.winter_piece`, slot koloru 9);
+    pozy 120–137. Dzieci mają kożuszki zawsze (ozdoba). Testy: `tests/test_winter.gd`, zrzuty: `leather_houses_tailor`, `leather_tailor`, `winter_*`.
+  - **Skóra dalej** (pomysł autora 2026-12-23): dużo później skórzane pancerze; skór dołożą też zwierzęta hodowlane.
   - ✅ **Zbieracze i dary lasu (2026-12-23):** `ForageSystem` rozstawia z ziarna regionu borówki, maliny, grzyby, zioła, leszczyny i dzikie
     jabłonie; stan rośliny (młoda, kwitnie, dojrzała, zebrana, zimowa) wynika z kalendarza (`TIMES`), w zapisie jest tylko to, co zebrano.
     Zioła rosną wiosną, jagody latem, grzyby, orzechy i jabłka jesienią, zimą nic: zbieracze noszą wtedy towary. **Chata zbieraczy**

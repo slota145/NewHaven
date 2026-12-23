@@ -114,6 +114,10 @@ func _run() -> void:
 		await _forage(game, out, part)
 		quit()
 		return
+	if part.begins_with("winter_"):
+		await _winter_people(game, out, part)
+		quit()
+		return
 	if part.begins_with("leather_"):
 		await _leather(game, out, part)
 		quit()
@@ -1868,14 +1872,16 @@ func _leather(game: Node, out: String, part: String) -> void:
 	var tan := part in ["leather_tan", "leather_carry"]
 	if part.begins_with("leather_houses"):
 		_hour(sim, 9)
-		for id: StringName in [&"tannery" if part.ends_with("tan") else &"shoemaker"]:
+		for id: StringName in [&"tannery" if part.ends_with("tan") else &"tailor" if part.ends_with("tailor") else &"shoemaker"]:
 			for look: int in 2:
 				# the look goes by the number of the building
 				while posmod(sim.buildings.next_id(), 2) != look:
 					sim.buildings.set("_next_id", sim.buildings.next_id() + 1)
 				var b: Building = sim.buildings.buildings[_place_apart(sim, id)]
 				b.input = {(&"hide" if id == &"tannery" else &"leather"): 5}
-				b.output = {(&"leather" if id == &"tannery" else &"shoes"): 6}
+				b.output = {(&"leather" if id == &"tannery" else &"coat" if id == &"tailor" else &"shoes"): 6}
+				if id == &"tailor":
+					b.input[&"hide"] = 4
 				game.citizens_view._stations_old = true
 				var house := sim.region.index(b.rect().get_center().x, b.rect().get_center().y + 1)
 				for i: int in 2 if look == 0 else 1:
@@ -1891,11 +1897,11 @@ func _leather(game: Node, out: String, part: String) -> void:
 						_look(game, sim.region.index(b.rect().get_center().x, b.rect().get_center().y - 1), [20.0, 200.0][i], 11.0)
 						await _frames(40)
 						_save(out, "%s_open_%d" % [id, i])
-		game.build_bar.open(3)
+		game.build_bar.open(4)
 		await _frames(20)
 		_save(out, "cards")
 		return
-	var b: Building = sim.buildings.buildings[_place_apart(sim, &"tannery" if tan else &"shoemaker")]
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"tannery" if tan else &"tailor" if part == "leather_tailor" else &"shoemaker")]
 	var def: BuildingDef = sim.building_defs[b.def_id]
 	_hour(sim, 6)
 	_hour(sim, 9)
@@ -1925,7 +1931,7 @@ func _leather(game: Node, out: String, part: String) -> void:
 		for c: Citizen in sim.population.citizens.values():
 			c.shoes_until = 1 << 30
 	var tan_steps: Array = [0.1, 0.16, 0.22, 0.5, 0.56, 0.68, 0.8, 0.95]
-	var steps := tan_steps if tan else [0.05, 0.2, 0.24, 0.34, 0.45, 0.47]
+	var steps := tan_steps if tan else [0.1, 0.2, 0.3, 0.4, 0.765, 0.8, 0.9] if part == "leather_tailor" else [0.05, 0.2, 0.24, 0.34, 0.45, 0.47]
 	if part == "leather_carry":
 		for k: int in 900:
 			b.input[&"hide"] = 4
@@ -1944,7 +1950,10 @@ func _leather(game: Node, out: String, part: String) -> void:
 	for goal: float in steps:
 		for k: int in 900:
 			b.input[&"hide" if tan else &"leather"] = 4
-			b.output = {(&"leather" if tan else &"shoes"): 5}
+			b.output = {(&"leather" if tan else &"coat" if part == "leather_tailor" else &"shoes"): 5}
+			if part == "leather_tailor":
+				b.input[&"leather"] = 4
+				b.input[&"hide"] = 4
 			if b.cycle_active and b.workers == 2 and absf(ProductionSystem.smooth_progress(b, def, 0.0) - goal) < 0.012:
 				break
 			sim.step()
@@ -1954,6 +1963,117 @@ func _leather(game: Node, out: String, part: String) -> void:
 		await _settle(game)
 		_save(out, "%s_%d" % [part, n])
 		n += 1
+
+
+## The winter. winter_coats: every trade in a coat, from the front, the back, near and far; winter_cold: the gestures of those
+## without one; winter_fire: around the campfire; winter_put_on: a new coat; winter_town: a day with and without coats.
+func _winter_people(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 2)
+	sim.stockpile.add_all({&"bread": 1900} as Dictionary[StringName, int])
+	game.runner.clock.set_paused(true)
+	sim.tick = (sim.calendar.days_per_year() * (0 if part == "winter_first" else 1) + sim.calendar.days_per_season * 3 + 1) * 1440
+	_hour(sim, 11)
+	var fire := sim.routine.camp()
+	if part == "winter_town":
+		var shop: Building = sim.buildings.buildings[_place_apart(sim, &"tailor")]
+		_place_apart(sim, &"sawmill")
+		sim.stockpile.add_all({&"wood": 60, &"hide": 20, &"leather": 20} as Dictionary[StringName, int])
+		for k: int in 300:
+			sim.step()
+		var n := 0
+		for c: Citizen in sim.population.citizens.values():
+			if c.stage != Citizen.Stage.CHILD and n < 9:
+				c.coat_until = 1 << 30
+				n += 1
+		for k: int in 900:
+			shop.input = {&"hide": 4, &"leather": 4}
+			shop.output = {&"coat": 4}
+			sim.step()
+			if shop.status == ProductionSystem.Status.WORKING and shop.workers == 2 and sim.population.citizens.values().any(func(c: Citizen) -> bool: return c.act == Citizen.Act.COAT and c.walk == null):
+				break
+		game.citizens_view._stations_old = true
+		var house := sim.region.index(shop.rect().get_center().x, shop.rect().get_center().y + 1)
+		for i: int in 3:
+			_look(game, house, [28.0, -20.0, 60.0][i], [13.0, 11.0, 40.0][i])
+			await _settle(game)
+			_save(out, "town_%d" % i)
+		game.population_panel.toggle()
+		await _frames(10)
+		_save(out, "town_panel")
+		game.population_panel.hide()
+		game.build_bar.open(4)
+		await _frames(20)
+		_save(out, "town_cards")
+		return
+	if part == "winter_fire":
+		var k := 0
+		for c: Citizen in sim.population.citizens.values():
+			if c.stage == Citizen.Stage.CHILD:
+				continue
+			c.stage = Citizen.Stage.ADULT
+			c.walk = null
+			c.building_id = 0
+			c.act = Citizen.Act.WARM if k < 4 else Citizen.Act.STROLL
+			c.cell = fire + [1, -1, sim.region.size, -sim.region.size][k] if k < 4 else fire + 4 + k * 2 * sim.region.size
+			c.until_tick = sim.tick + 5000
+			k += 1
+		for i: int in 3:
+			_look(game, fire, [20.0, 110.0, 60.0][i], [8.0, 8.0, 14.0][i])
+			await _settle(game)
+			_save(out, "fire_%d" % i)
+		return
+	var meadow := fire + 14
+	_clear_around(game, meadow, 14.0)
+	var people: Array[Citizen] = []
+	for c: Citizen in sim.population.citizens.values():
+		c.walk = null
+		c.act = Citizen.Act.STROLL
+		c.building_id = 0
+		c.until_tick = 1 << 30
+		c.coat_until = 1 << 30 if part == "winter_coats" else 0
+		# the years have passed for them too
+		c.stage = Citizen.Stage.CHILD if people.size() in [8, 19] else Citizen.Stage.ELDER if people.size() == 18 else Citizen.Stage.ADULT
+		people.append(c)
+	var trades := PersonMeshes.TRADES.duplicate()
+	for i: int in people.size():
+		var c := people[i]
+		@warning_ignore("integer_division")
+		c.cell = meadow + (i % 10 - 5) * 2 + (i / 10) * 3 * sim.region.size if part != "winter_put_on" else meadow + (i - 4) * 2 + (0 if i < 9 else 900)
+		if part == "winter_coats" and c.stage == Citizen.Stage.ADULT:
+			c.workplace_id = 0
+			var l: CitizensView.Look = game.citizens_view._look(c, CitizensView.Indoors.NO)
+			l.outfit = trades[i % trades.size()]
+			l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
+			l.hair = CitizensView.hair_of(c, l.outfit)
+		if part == "winter_put_on":
+			c.act = Citizen.Act.COAT
+			c.stage = Citizen.Stage.ADULT
+			c.coat_until = 1 << 30
+			c.until_tick = sim.tick + 14 - roundi([0.5, 2, 4, 6, 8, 10, 11, 12, 13][mini(i, 8)] as float)
+		if part == "winter_cold":
+			# far enough from each other not to talk; one gesture each
+			@warning_ignore("integer_division")
+			c.appearance_seed = c.appearance_seed / 628 * 628
+			c.warm_until = 0
+			c.cell = meadow + (i - 1) * 4 if i < 4 else meadow + 40 * sim.region.size + i * 3
+	for i: int in 3 if part == "winter_put_on" else 4:
+		if part == "winter_cold":
+			game.citizens_view.chats.clear()
+			_look(game, meadow + [2, 2, 0, 6][i] - sim.region.size, 6.0, [9.0, 9.0, 6.0, 6.0][i])
+		elif part == "winter_put_on":
+			_look(game, meadow + [-6, 0, 6][i], 5.0, 7.0)
+		else:
+			_look(game, meadow + 3 * sim.region.size, [0.0, 0.0, 180.0, 30.0][i], [15.0, 9.0, 12.0, 45.0][i])
+		await _settle(game)
+		for k: int in 4 if part == "winter_cold" else 0:
+			var t := 0.0
+			while absf(Idling.pose(people[k], t, 3, 11, true) - [Idling.SHIVER, Idling.BLOW, Idling.STAMP, Idling.COLD][k] - 0.4 - 0.1 * (i % 3)) > 0.02 and t < 900.0:
+				t += 0.02
+			game.citizens_view._still[people[k].id] = t
+		await _frames(2)
+		_save(out, "%s_%d" % [part, i])
 
 
 ## Paused, with everybody where they belong; the animals still finish lying down or lifting the head.

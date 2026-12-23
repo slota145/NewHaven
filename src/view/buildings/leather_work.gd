@@ -37,11 +37,13 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id == LeatherModels.TANNERY or id == LeatherModels.SHOEMAKER
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
 static func place(id: StringName, turn: int, p: float) -> Vector3:
+	if id == TailorModels.TAILOR:
+		return TailorWork.place(turn)
 	if id == LeatherModels.SHOEMAKER:
 		return Vector3(STOOL_AT.x, STOOL_AT.z, 0) if turn == 0 else CUTTING
 	if turn == 0:
@@ -51,6 +53,8 @@ static func place(id: StringName, turn: int, p: float) -> Vector3:
 
 ## The pose; `time` in seconds (stands still while the game is paused).
 static func pose(id: StringName, turn: int, p: float, time: float) -> float:
+	if id == TailorModels.TAILOR:
+		return TailorWork.pose(turn, p, time)
 	if id == LeatherModels.SHOEMAKER:
 		if turn:
 			return 9.0 + fmod(time / 1.3, 1.0)
@@ -69,7 +73,12 @@ static func pose(id: StringName, turn: int, p: float, time: float) -> float:
 
 
 static func sits(pose_now: float) -> bool:
-	return pose_now >= HAMMER and pose_now < TRY_ON
+	return pose_now >= HAMMER and pose_now < TRY_ON or TailorWork.crossed(pose_now)
+
+
+## How much higher than the floor somebody's hips are when they sit so, with their legs as they are.
+static func seat(pose_now: float) -> float:
+	return TailorWork.SEAT + TailorWork.LEGS if TailorWork.crossed(pose_now) else LeatherModels.STOOL
 
 
 ## What a tanner has in the arms on the way from one place to the next.
@@ -80,6 +89,8 @@ static func carries(id: StringName, turn: int, p: float) -> StringName:
 ## Hides, leather and shoes in the yard: [name of CitizenMeshes.load_of, place]. walking: the first worker is on the way
 ## with what is being worked on.
 static func things(b: Building, p: float, walking: bool, time: float) -> Array[Array]:
+	if b.def_id == TailorModels.TAILOR:
+		return TailorWork.things(b, p)
 	var out: Array[Array] = []
 	if b.def_id == LeatherModels.SHOEMAKER:
 		for i: int in mini(b.output.get(ShoeSystem.SHOES, 0), 8):
@@ -112,6 +123,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 
 ## The boot in the shoemaker's hands and the thread, from where they sit.
 static func in_hands(p: float, pose_now: float) -> Array[Array]:
+	if TailorWork.crossed(pose_now):
+		return TailorWork.in_hands(pose_now)
 	var out: Array[Array] = []
 	var kind := floori(pose_now)
 	if kind == PROUD:

@@ -31,7 +31,15 @@ const LOAD := Vector3(0.0, 1.08, 0.42)
 ## Height of the underside of somebody sitting (without the clothes) over the place of the feet, and of the hips.
 const SITTING := 0.545
 ## The first key of every kind of piece in _pieces.
-enum Piece { BODY = 0, FAR = 100, HAIR = 200, BEARD = 300, TOOL = 400 }
+enum Piece { BODY = 0, FAR = 100, HAIR = 200, BEARD = 300, TOOL = 400, WINTER = 500, WINTER_FAR = 600 }
+
+## Numbers in PersonMeshes.WINTER, and the part of putting a coat on after which it is on.
+const OLD_CLOAK := 4
+const HATS := 5
+const SHAWL := 8
+const COAT_ON := 0.26
+const NOTHING: Array[int] = []
+const ONLY_CLOAK: Array[int] = [OLD_CLOAK]
 
 enum Indoors { NO, UNSEEN, WORK, TABLE, BED }
 
@@ -259,7 +267,7 @@ func _process(delta: float) -> void:
 			elif inside == Indoors.WORK:
 				pose = _work_pose(c, beat, chop, Transform3D(basis, pos), yaw)
 				if LeatherWork.sits(pose):
-					pos.y += LeatherModels.STOOL - SITTING * tall
+					pos.y += LeatherWork.seat(pose) - SITTING * tall
 					_show_craft(c, pose, Transform3D(basis, pos))
 				if pose >= 3.0 and pose < 4.0:
 					_split(c, pose - 3.0, pos, yaw)
@@ -320,6 +328,12 @@ func _process(delta: float) -> void:
 				_yaw[id] = how[1]
 			elif c.act == Citizen.Act.SHOES:
 				pose = LeatherWork.TRY_ON + clampf(1.0 - (c.until_tick - time) / ShoeSystem.TRY_ON, 0.0, 0.998)
+			elif c.act == Citizen.Act.COAT:
+				pose = TailorWork.PUT_ON + clampf(1.0 - (c.until_tick - time) / CoatSystem.TRY_ON, 0.0, 0.998)
+				if pose - TailorWork.PUT_ON < COAT_ON:
+					_show_load(&"coat_open", Transform3D(basis, pos) * TailorWork.held(PersonPose.shake(0.9)))
+			elif c.act == Citizen.Act.WARM:
+				pose = Idling.AT_FIRE
 			elif c.act == Citizen.Act.CHOP:
 				pose = _chop(c, time, fmod(chop + (id % 7) / 7.0, 1.0), pos, yaw)
 			var haul: Haul = _sim.logistics.hauls.get(id)
@@ -360,6 +374,9 @@ func _process(delta: float) -> void:
 			if pose == 0.0 and not afloat and (inside == Indoors.NO or inside == Indoors.WORK) and _shows_gestures(id, pos):
 				var how := _idle(c, pos, yaw, inside, step)
 				pose = how.x
+				if pose >= Idling.BLOW and pose < Idling.SHIVER and fmod(pose * 3.0, 1.0) > 0.35:
+					var far := fmod(pose * 3.0, 1.0)
+					_show_load(&"puff", Transform3D(basis.scaled_local(Vector3.ONE * (0.6 + far)), pos + basis * Vector3(0, 1.33 + far * 0.1, 0.2 + far * 0.3)))
 				if how.y != yaw:
 					yaw = lerp_angle(yaw, how.y, turn)
 					_yaw[id] = yaw
@@ -411,7 +428,7 @@ func _idle(c: Citizen, at: Vector3, yaw: float, inside: Indoors, step: float) ->
 		return Vector2(Idling.chat_pose(c.id, other, _seconds), towards)
 	if _talks.get(c.id, 0.0) > _seconds:
 		return Vector2(Idling.TALK + 0.17 + fmod(_seconds * 0.27, 0.66), yaw)
-	return Vector2(Idling.pose(c, still, 3 if _winter else _sim.calendar.season(_sim.tick), _hour), yaw)
+	return Vector2(Idling.pose(c, still, 3 if _winter else _sim.calendar.season(_sim.tick), _hour, _winter and inside == Indoors.NO and _sim.coats.cold(c)), yaw)
 
 
 ## Two people who stand next to each other begin to chat.
@@ -1366,6 +1383,11 @@ func position_of(c: Citizen, time: float) -> Vector4:
 		if c.act == Citizen.Act.CHOP and work and work.target >= 0:
 			var to_tree := Walk.centre(work.target, size) - at
 			return Vector4(at.x, _ground(at), at.y, atan2(to_tree.x, to_tree.y))
+		if c.act == Citizen.Act.WARM:
+			# close to the fire, looking into it
+			var fire := Walk.centre(_sim.routine.campfire, size)
+			var away := (at - fire).normalized() * 1.12
+			return Vector4(fire.x + away.x, _ground(at), fire.y + away.y, atan2(-away.x, -away.y))
 		if c.act == Citizen.Act.WATCH:
 			look = _look_from(c, at)
 		elif c.act == Citizen.Act.FISH:
@@ -1485,18 +1507,59 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 		data.b += 8 * roundi(remap(at.basis.y.length(), BABY_SIZE, GROWN_CHILD_SIZE, 13.0, 3.0))
 	else:
 		at.basis = at.basis.scaled_local(l.width)
+	var wear := _winter_wear(c, l, inside, pose) if _winter else NOTHING
 	if not _near_all and at.origin.distance_squared_to(_eye) > DETAIL_DISTANCE * DETAIL_DISTANCE:
 		_put(Piece.FAR + l.number, at, data)
+		if not wear.is_empty():
+			_put(Piece.WINTER_FAR + wear[0], at, data)
 		return
 	_put(Piece.BODY + l.number, at, data)
-	_put(Piece.HAIR + l.hair, at, data)
+	var under := false
+	for piece: int in wear:
+		_put(Piece.WINTER + piece, at, data)
+		under = under or (piece >= HATS and piece < HATS + 3)
+	_put(Piece.HAIR + (hair_under(c) if under else l.hair), at, data)
 	if l.beard:
 		_put(Piece.BEARD + l.beard, at, data)
 	var tool := _tool_of(c, l.outfit, pose)
 	if tool != &"":
 		_put(Piece.TOOL + PersonMeshes.TOOLS.find(tool), at, data)
-	if _winter and inside == Indoors.NO:
+	if _winter and inside == Indoors.NO and (wear.is_empty() or wear[0] == OLD_CLOAK):
 		_put(Piece.TOOL + PersonMeshes.TOOLS.find(&"scarf" if c.id % 2 else &"scarf_green"), at, data)
+
+
+## What somebody has on over the clothes in winter, as numbers of PersonMeshes.winter_piece: first the coat.
+func _winter_wear(c: Citizen, l: Look, inside: Indoors, pose: float) -> Array[int]:
+	if inside != Indoors.NO:
+		# in a yard or a shed they work in their coats
+		if inside != Indoors.WORK:
+			return NOTHING
+		var b: Building = _sim.buildings.buildings.get(c.building_id)
+		var def: BuildingDef = _sim.building_defs.get(b.def_id) if b else null
+		if def == null or def.work_spots.is_empty() or not (_crafts.has(b.id) or def.spot_in_open(mini(_station.get(c.id, 0), def.work_spots.size() - 1))):
+			return NOTHING
+	var kid := c.stage == Citizen.Stage.CHILD
+	if not kid and not _sim.coats.wears(c):
+		return ONLY_CLOAK if _sim.coats.old_cloaks() else NOTHING
+	if pose >= TailorWork.PUT_ON and pose < TailorWork.PUT_ON + COAT_ON:
+		return NOTHING
+	var out: Array[int] = [(2 if kid else 0) + (1 if c.female and l.outfit != &"hunter_lodge" else 0)]
+	if kid:
+		out.append(HATS + (1 if c.female else 0))
+		return out
+	if c.stage == Citizen.Stage.ELDER:
+		out.append(SHAWL)
+	elif PersonMeshes.goes_over(l.outfit):
+		out.append(PersonMeshes.OVER + PersonMeshes.OUTFITS.find(l.outfit))
+	if not PersonMeshes.has_hat(l.outfit):
+		out.append(HATS + absi(hash(c.appearance_seed) >> 9) % 3)
+	return out
+
+
+## The hair of somebody with a hat on.
+static func hair_under(c: Citizen) -> int:
+	var men := PersonMeshes.HAIR_M.size()
+	return men + PersonMeshes.HAIR_F.size() - 1 if c.female else men - 1
 
 
 func _put(key: int, at: Transform3D, look: Color) -> void:
@@ -1522,6 +1585,8 @@ static func _piece(key: int) -> ArrayMesh:
 			return PersonMeshes.beard(PersonMeshes.BEARDS[i])
 		Piece.TOOL:
 			return PersonMeshes.tool(PersonMeshes.TOOLS[i])
+		Piece.WINTER, Piece.WINTER_FAR:
+			return PersonMeshes.winter_piece(i, false, kind == Piece.WINTER)
 	@warning_ignore("integer_division")
 	var outfit := PersonMeshes.OUTFITS[i / 2]
 	return PersonMeshes.body(outfit, i % 2 == 1) if kind == Piece.BODY else PersonMeshes.whole(outfit, i % 2 == 1)
@@ -1549,6 +1614,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= TailorWork.SEW:
+		return &"shears" if pose >= TailorWork.CUT and pose < Idling.BLOW else &""
 	if pose >= LeatherWork.SCRAPE:
 		return &"scraper" if pose < LeatherWork.HAMMER else &"cobbler_hammer" if pose < LeatherWork.THREAD else &"paddle" if pose >= LeatherWork.STIR else &""
 	if pose >= 80.0:
@@ -1630,14 +1697,14 @@ func _grow(mm: MultiMesh, n: int) -> void:
 
 func _update_camp() -> void:
 	var tents := _sim.routine.tents
-	var state := hash([_sim.routine.campfire, tents, _sim.logistics.camp_is_store()])
+	var state := hash([_sim.routine.campfire, tents, _sim.logistics.camp_is_store(), _sim.routine.fire_burns()])
 	if state != _camp_state:
 		_camp_state = state
 		for child: Node in _camp.get_children():
 			child.queue_free()
 		_flame = null
 		_fire_light = null
-		if (not tents.is_empty() or _sim.logistics.camp_is_store()) and _sim.routine.campfire >= 0:
+		if _sim.routine.fire_burns():
 			_build_camp(tents)
 	if _flame and _clock and not _clock.paused:
 		var t := Time.get_ticks_msec() / 1000.0

@@ -95,6 +95,14 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		out[&"no_shoes"] = 0.9
 	elif c.shoes_until - now > (_sim.balance.shoe_days - 5) * GameCalendar.MINUTES_PER_DAY:
 		out[&"new_shoes"] = 0.8
+	if c.act == Citizen.Act.COAT:
+		out[&"to_coat" if c.walk else &"new_coat"] = 9.0
+	elif c.act == Citizen.Act.WARM and c.walk == null:
+		out[&"at_fire"] = 9.0
+	elif _sim.coats.cold(c):
+		out[&"cold"] = 3.0
+	elif _sim.coats.winter() and _sim.coats.wears(c):
+		out[&"new_coat"] = 0.7
 	if c.act == Citizen.Act.CATCH and c.fish:
 		out[&"bring_fish"] = 6.0
 	if c.wood:

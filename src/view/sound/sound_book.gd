@@ -86,6 +86,8 @@ const STRIKES: Dictionary[int, Array] = {
 	108: [[0.3], &"scrape"],
 	110: [[0.78], &"cobbler"],
 	118: [[0.25], &"stir"],
+	126: [[0.15, 0.45], &"rustle"],
+	132: [[0.1, 0.3, 0.5, 0.7], &"rustle"],
 }
 
 static var _streams: Dictionary[String, AudioStream] = {}

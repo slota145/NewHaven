@@ -23,11 +23,13 @@ const STOOL := 0.42
 
 
 static func has(def: BuildingDef) -> bool:
-	return def.id == TANNERY or def.id == SHOEMAKER
+	return def.id in [TANNERY, SHOEMAKER, TailorModels.TAILOR]
 
 
 static func look(s: WorkshopModels.Look, id: StringName, which: int) -> void:
-	if id == TANNERY:
+	if id == TailorModels.TAILOR:
+		TailorModels.look(s, which)
+	elif id == TANNERY:
 		s.plaster = Color("#dba64c", 0.0) if which == 0 else Color("#7d6a58", 0.0)
 		s.boards = which == 1
 		s.paint = Color("#8f7c69", 0.0)
@@ -111,15 +113,13 @@ static func rafters(m: MeshBuilder, def: BuildingDef, top: float) -> void:
 static func wall(m: MeshBuilder, def: BuildingDef, s: WorkshopModels.Look, f: HouseModels.Face, side: int, detail: bool) -> void:
 	if def.id == TANNERY:
 		return
+	if def.id == TailorModels.TAILOR:
+		TailorModels.wall(m, def, s, f, side, detail)
+		return
 	if side == 2:
 		_shop_window(m, f, s, detail)
 		if s.shutter == PLUM:
-			var u := door_u(def)
-			HouseModels._plate(m, f, u - 0.43, u + 0.43, BuildingModels.FLOOR_Y, 2.18, 0.0, 0.112, PLUM)
-			if detail:
-				for y: float in [0.6, 1.75]:
-					HouseModels._plate(m, f, u - 0.43, u + 0.25, y, y + 0.07, 0.11, 0.135, HouseModels.IRON)
-				HouseModels._plate(m, f, u + 0.27, u + 0.34, 1.1, 1.27, 0.11, 0.17, HouseModels.IRON)
+			painted_door(m, f, door_u(def), PLUM, detail)
 		_boot_sign(m, f, door_u(def))
 		if detail:
 			_lantern(m, f, door_u(def) + 0.85)
@@ -141,6 +141,14 @@ static func _rack(m: MeshBuilder, f: HouseModels.Face, detail: bool) -> void:
 	m.beam(f.at(-3.4, 2.02, 0.5), f.at(0.65, 2.02, 0.5), 0.07, wood)
 	if detail:
 		WorkshopModels._bench(m, f.at(-3.05, low, 0.12), f.at(-0.55, 0.72, 0.68))
+
+
+static func painted_door(m: MeshBuilder, f: HouseModels.Face, u: float, color: Color, detail: bool) -> void:
+	HouseModels._plate(m, f, u - 0.43, u + 0.43, BuildingModels.FLOOR_Y, 2.18, 0.0, 0.112, color)
+	if detail:
+		for y: float in [0.6, 1.75]:
+			HouseModels._plate(m, f, u - 0.43, u + 0.25, y, y + 0.07, 0.11, 0.135, HouseModels.IRON)
+		HouseModels._plate(m, f, u + 0.27, u + 0.34, 1.1, 1.27, 0.11, 0.17, HouseModels.IRON)
 
 
 static func _shop_window(m: MeshBuilder, f: HouseModels.Face, s: WorkshopModels.Look, detail: bool) -> void:
@@ -209,7 +217,9 @@ static func _lean_to(m: MeshBuilder, f: HouseModels.Face, s: WorkshopModels.Look
 ## Also the porch and the counter, so that goods have something to lie on when the front wall is taken away.
 static func yard(m: MeshBuilder, def: BuildingDef) -> void:
 	var f := HouseModels.Face.new(BuildingModels.covered(def), 2)
-	if def.id == TANNERY:
+	if def.id == TailorModels.TAILOR:
+		TailorModels.yard(m)
+	elif def.id == TANNERY:
 		_rack(m, f, true)
 		_tannery_yard(m)
 	else:
@@ -299,14 +309,19 @@ static func _flower_pot(m: MeshBuilder, at: Vector3, petal: int) -> void:
 		m.box(p - Vector3(0.05, 0.02, 0.05), p + Vector3(0.05, 0.07, 0.05), HouseModels.PETALS[petal if i % 3 else 4])
 
 
-static func _shoemaker_yard(m: MeshBuilder) -> void:
+## Paving stones to the door and to the lean-to.
+static func paving(m: MeshBuilder, dice: int) -> void:
 	var y := BuildingModels.FLOOR_Y
-	# paving stones to the door and to the lean-to
-	var rng := HouseModels._dice(7, 33)
+	var rng := HouseModels._dice(7, dice)
 	for row: int in 6:
 		for i: int in 3 if row > 1 else 7:
 			var at := Vector3(-0.5 + i * 0.5 + rng.randf_range(0.0, 0.07), y, 1.02 + row * 0.4)
 			m.box(at, at + Vector3(rng.randf_range(0.38, 0.45), 0.02, rng.randf_range(0.31, 0.36)), WorkshopModels._tint(HouseModels.STONES[rng.randi() % 4], 1.06))
+
+
+static func _shoemaker_yard(m: MeshBuilder) -> void:
+	var y := BuildingModels.FLOOR_Y
+	paving(m, 33)
 	# the bench for those who wait
 	var b := Vector3(-2.75, y, 2.55)
 	m.box(b + Vector3(0, 0.36, 0), b + Vector3(1.5, 0.43, 0.42), WorkshopModels.LIGHT, true)
@@ -332,6 +347,9 @@ static func _shoemaker_yard(m: MeshBuilder) -> void:
 # --- inside ------------------------------------------------------------------------------------------------
 
 static func inside(m: MeshBuilder, def: BuildingDef, a: Vector2, b: Vector2) -> void:
+	if def.id == TailorModels.TAILOR:
+		TailorModels.inside(m, def, a, b)
+		return
 	var y := BuildingModels.FLOOR_Y
 	_stove(m, hearth(def), a.y)
 	if def.id == TANNERY:

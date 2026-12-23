@@ -59,6 +59,14 @@ static func line(entry: Dictionary) -> String:
 			return "Myśliwi wrócili z pierwszą zdobyczą. Dziś w chacie pachnie pieczenią!"
 		"first_shoes_f", "first_shoes_m":
 			return "%s %s do domu w pierwszych butach naszej roboty. Skrzypią jak trzeba!" % [a, "wróciła" if entry["k"] == "first_shoes_f" else "wrócił"]
+		"first_coat_f", "first_coat_m":
+			return "%s ma pierwszy kożuch z naszej pracowni. Teraz to zima niech się boi!" % a
+		"all_warm":
+			return "Wszyscy dorośli mają kożuchy. Mróz odszedł obrażony."
+		"first_winter":
+			return "Pierwsza zima na nowej ziemi! Grzeją nas stare płaszcze z podróży, ale do następnej się rozlecą. Przydałby się krawiec."
+		"cold_winter":
+			return "Zima! Bez kożuchów: %s. Będą chodzić i pracować na dworze trochę wolniej i grzać się przy ognisku." % a
 		"all_shod":
 			return "Wszyscy dorośli chodzą w porządnych butach. Kamyki straciły zajęcie."
 		"first_net":
@@ -82,7 +90,7 @@ static func symbol(kind: String) -> String:
 			return "rings"
 		"moved_in", "to_camp", "founded":
 			return "house"
-		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod":
+		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm":
 			return "people"
 		"hunger", "fed", "first_harvest", "grain_reserve", "first_forage", "first_game":
 			return "bread"

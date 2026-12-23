@@ -107,6 +107,8 @@ Plain light grey background, even soft lighting, no shadows on the background, n
 
 ## Zimowe stroje (`clothes_winter_v01`)
 
+✅ Obrazek od autora 2026-12-23, w grze od tego samego dnia.
+
 Dołącz `settlers_v01.jpg`, `ages_v01.jpg` i `clothes_town_v01.jpg`.
 
 ```
@@ -121,6 +123,8 @@ Plain light grey background, even soft lighting, no shadows on the background, n
 ```
 
 ## Krawiec i zimowe gesty (`tailor_winter_poses_v01`)
+
+✅ Obrazek od autora 2026-12-23, w grze od tego samego dnia.
 
 Dołącz `settlers_v01.jpg`, `leather_workers_v01.jpg` i gotowy `clothes_winter_v01`.
 

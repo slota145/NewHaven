@@ -83,6 +83,39 @@ const LINES: Dictionary[StringName, Array] = {
 		"Poznaję ludzi po butach. Twarze mi się mylą.",
 		"Ten but jeszcze zatańczy na święcie plonów.",
 	],
+	&"tailor": [
+		"Szyję po turecku. Nogi śpią, ręce nie.",
+		"Igła w stogu siana? U mnie igła w kanapce.",
+		"Dwa razy mierz, raz tnij, trzy razy przeszywaj.",
+		"Ten kożuch jest ciepły jak pozdrowienia od babci.",
+		"Proszę wciągnąć brzuch. Nie, to nie dla mnie, to dla guzików.",
+		"Przed zimą wszyscy mnie nagle lubią.",
+	],
+	&"cold": [
+		"Brrr! Nawet mój cień szczęka zębami.",
+		"Chucham, chucham i nic. Chyba mam zimny oddech.",
+		"Kożuch by się przydał. Albo dwa. Jeden na drugi.",
+		"Tupię, bo zimno. Tańczę, bo jeszcze zimniej.",
+		"Pracowa[łbym|łabym] szybciej, ale palce poszły do domu.",
+		"Wąsy mi zamarzły! A, nie, to szalik.",
+	],
+	&"at_fire": [
+		"Ogniu, przyjacielu, nigdzie się nie wybieraj.",
+		"Przód już ciepły. Teraz obrót.",
+		"Jeszcze minutkę. Mówił[em|am] tak godzinę temu, ale teraz naprawdę.",
+		"Palce wróciły! Wszystkie dziesięć, liczone.",
+	],
+	&"to_coat": [
+		"Idę po kożuch! Zimo, bój się.",
+		"Do krawca, zanim zamarznę na pomnik.",
+		"Podobno mierzą za darmo. Byle nie zimnymi rękami.",
+	],
+	&"new_coat": [
+		"Ciepło jak w piecu, a wygląda lepiej.",
+		"Teraz to mróz niech się ubiera.",
+		"Mam kieszenie! Będę w nich trzymać ręce. I kanapki.",
+		"Wyglądam jak niedźwiedź. Zadowolony niedźwiedź.",
+	],
 	&"no_shoes": [
 		"Kamyk. W bucie. Znowu ten sam.",
 		"Mój paluch wygląda na świat. Podoba mu się.",
@@ -365,7 +398,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"woodcutter": ["drwal", "drwalka"], &"sawmill": ["tracz", "traczka"], &"quarry": ["kamieniarz", "kamieniarka"],
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"mill": ["młynarz", "młynarka"],
-	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"],
+	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
 	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"shipyard": ["szkutnik", "szkutniczka"],
 }

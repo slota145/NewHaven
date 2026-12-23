@@ -5,7 +5,7 @@ extends RefCounted
 ## a simple form for the distance and stages of construction. The ground of the plot is level with the floor here,
 ## because people work in front of the building. Things around them match the work stations in the definitions.
 
-const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER]
+const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR]
 const TIMBER := HouseModels.TIMBER
 const WOOD := HouseModels.WOOD
 const LIGHT := HouseModels.WOOD_LIGHT

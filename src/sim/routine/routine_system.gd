@@ -182,7 +182,7 @@ func _decide(c: Citizen) -> void:
 		_sim.forage.drop(c)
 	if _sim.feast.calls(c):
 		_go(c, Citizen.Act.FEAST, _sim.feast.cell_of(c), _sim.feast.left(), 0)
-	elif _sim.shoes.fetch(c, minute):
+	elif _sim.shoes.fetch(c, minute) or _sim.coats.fetch(c, minute) or _sim.coats.warm_up(c, minute):
 		return
 	elif work:
 		_worker(c, work, minute)
@@ -241,7 +241,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	var way := _sim.paths.route(home_cell(c), door)
 	var lead := _pick(c, 2, 8, true)
 	if not way.is_empty():
-		lead += _sim.paths.walk(way, 0, _sim.shoes.pace(c)).arrive_tick
+		lead += _sim.paths.walk(way, 0, pace(c)).arrive_tick
 	var leave := maxi(b.work_start_minute - lead, 0)
 	var end := b.work_end_minute + _pick(c, 3, 12, true)
 	if minute < leave or minute >= end:
@@ -540,6 +540,16 @@ func _leisure(c: Citizen, minute: int) -> void:
 		_go(c, Citizen.Act.STROLL, spot, mini(10 + _pick(c, 8, 30), left), 0)
 
 
+## How fast somebody walks: good shoes help, the cold without a coat does not.
+func pace(c: Citizen) -> float:
+	return _sim.shoes.pace(c) * _sim.coats.pace(c)
+
+
+## The campfire burns for those in tents, while the camp is the store, and all winter long.
+func fire_burns() -> bool:
+	return campfire >= 0 and (not tents.is_empty() or _sim.logistics.camp_is_store() or _sim.coats.winter())
+
+
 func _home(c: Citizen, ticks: int) -> void:
 	var home := _sim.population.home_of(c)
 	_go(c, Citizen.Act.HOME, home_cell(c), ticks, home.id if home else 0)
@@ -555,7 +565,7 @@ func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) 
 		if way.is_empty():
 			way = _sim.paths.route(c.cell, cell)
 		if not way.is_empty():
-			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace if cart else _sim.shoes.pace(c))
+			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace if cart else pace(c))
 			c.until_tick = c.walk.arrive_tick
 			return
 		c.cell = cell  # no way there (walled in): just be there
@@ -586,6 +596,11 @@ func _arrive(c: Citizen) -> void:
 	elif c.act == Citizen.Act.SHOES:
 		if not _sim.shoes.put_on(c):
 			_decide(c)
+	elif c.act == Citizen.Act.COAT:
+		if not _sim.coats.put_on(c):
+			_decide(c)
+	elif c.act == Citizen.Act.WARM:
+		_sim.coats.at_fire(c)
 	elif c.act == Citizen.Act.PICK:
 		_sim.forage.arrive(c)
 	elif c.act == Citizen.Act.BRING:

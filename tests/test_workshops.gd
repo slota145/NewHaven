@@ -56,6 +56,9 @@ func _model(def: BuildingDef) -> void:
 	for i: int in def.work_spots.size():
 		var spot := def.work_spots[i]
 		var body := AABB(Vector3(spot.x - 0.16, 0.45, spot.y - 0.16), Vector3(0.32, 1.2, 0.32))
+		if def.id == &"tailor" and i == 0:
+			# sits on the table
+			body.position.y = BuildingModels.FLOOR_Y + TailorWork.SEAT + 0.02
 		var free := true
 		for k: int in range(0, faces.size(), 3):
 			free = free and not _touches(body, faces[k], faces[k + 1], faces[k + 2])

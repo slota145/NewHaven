@@ -19,9 +19,14 @@ const WHIRL := 102
 const STICK := 104
 ## On the knees, looking at something small in the grass (beetles, mostly).
 const BEETLE := 60
+## Without a coat in the cold.
+const BLOW := 128
+const SHIVER := 130
+const STAMP := 132
+const AT_FIRE := 134
 
 const SECONDS: Dictionary[int, float] = {STRETCH: 3.4, SCRATCH: 2.6, HIPS: 5.0, BROW: 2.4, FAR: 4.2, CROSSED: 5.0, YAWN: 2.8,
-	COLD: 3.2, HOP: 2.0, WHIRL: 2.8, STICK: 6.0, BEETLE: 5.5}
+	COLD: 3.2, HOP: 2.0, WHIRL: 2.8, STICK: 6.0, BEETLE: 5.5, BLOW: 3.0, SHIVER: 3.4, STAMP: 2.8}
 ## A new choice this often (s); a part of the choices is just standing.
 const EVERY := 7.0
 const STILL := 0.3
@@ -30,7 +35,9 @@ const TURN := 3.6
 
 
 ## The gestures somebody may make now.
-static func choices(c: Citizen, season: int, hour: int) -> Array[int]:
+static func choices(c: Citizen, season: int, hour: int, cold := false) -> Array[int]:
+	if cold:
+		return [BLOW, SHIVER, STAMP, COLD, BLOW]
 	if c.stage == Citizen.Stage.CHILD:
 		return [HOP, WHIRL, BEETLE, HOP, SCRATCH, FAR] if season != 3 else [HOP, WHIRL, COLD, COLD, FAR]
 	var out: Array[int] = [SCRATCH, HIPS, FAR, CROSSED, STRETCH]
@@ -39,21 +46,21 @@ static func choices(c: Citizen, season: int, hour: int) -> Array[int]:
 	if hour < 8 or hour >= 20:
 		out.append_array([YAWN, YAWN, STRETCH])
 	if season == 3:
-		out.append_array([COLD, COLD, COLD])
+		out.append(COLD)
 	elif season == 1 and hour >= 10 and hour < 18:
 		out.append_array([BROW, BROW])
 	return out
 
 
 ## The pose of somebody who has been standing for so many seconds.
-static func pose(c: Citizen, since: float, season: int, hour: int) -> float:
+static func pose(c: Citizen, since: float, season: int, hour: int, cold := false) -> float:
 	var t := since - 0.8 - (c.id * 37 % 30) / 10.0
 	if t < 0.0:
 		return 0.0
 	var pick := hash(Vector3i(c.id, floori(t / EVERY), c.appearance_seed)) & 0x7fffffff
-	if pick % 100 < STILL * 100:
+	if pick % 100 < STILL * (35 if cold else 100):
 		return 0.0
-	var all := choices(c, season, hour)
+	var all := choices(c, season, hour, cold)
 	@warning_ignore("integer_division")
 	var kind := all[pick / 100 % all.size()]
 	var part := fmod(t, EVERY) / SECONDS[kind]

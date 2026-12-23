@@ -6,7 +6,7 @@ extends RefCounted
 ## UV.x = where the colour comes from (Tint), UV.y = the bone that moves them (Bone), COLOR = the colour or its shade.
 ## The simple form (detail = false) is one mesh with its hair, for people far from the camera.
 
-enum Tint { FIXED, SHIRT, LOWER, SKIN, HAIR, EYE_WHITE, EYE, SHOE, SHAFT }
+enum Tint { FIXED, SHIRT, LOWER, SKIN, HAIR, EYE_WHITE, EYE, SHOE, SHAFT, COAT }
 enum Bone { TORSO, HEAD, UPPER_ARM_L, UPPER_ARM_R, FOREARM_L, FOREARM_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SKIRT, TOOL, SAW, _FREE, ARROW }
 
 const CUBE := 0.05
@@ -17,13 +17,18 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
-	&"scraper", &"cobbler_hammer", &"paddle"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears"]
+## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
+## apron, the scarf or the cape that shows the trade.
+const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl"]
+const OVER := 20
+const FUR := Color("#e9dcc0")
 ## Hairstyles; the last of each fit under a hat.
 const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
 const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
@@ -93,6 +98,20 @@ static func beard(style: StringName) -> ArrayMesh:
 
 static func tool(what: StringName) -> ArrayMesh:
 	return _keep(StringName("tool " + what), func(p: PersonMeshes) -> void: p._tool(what))
+
+
+## One of WINTER, or from OVER on what goes over the coat in that trade (null = nothing).
+static func winter_piece(number: int, female := false, detail := true) -> ArrayMesh:
+	return _keep(StringName("winter %d %s %s" % [number, female, detail]), func(p: PersonMeshes) -> void:
+		p._detail = detail
+		if number < OVER:
+			p._winter(WINTER[number])
+		else:
+			p._over(OUTFITS[number - OVER]))
+
+
+static func goes_over(outfit: StringName) -> bool:
+	return outfit in [&"woodcutter", &"field", &"fisher_hut", &"net_house", &"storehouse", &"mill", &"quarry"] or clothes(outfit, false).bib
 
 
 ## Body and hair in one: simple, for the distance, or with everything (the crew of a ship).
@@ -260,6 +279,13 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.apron = Color("#b39a70")
 			c.bib = true
 			c.hat = &"khaki_cap"
+		&"tailor":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#efe6d0")
+			c.vest = Color("#7a3550")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#3b3a40")
+			c.apron = LINEN if female else Color.TRANSPARENT
 	return c
 
 
@@ -524,6 +550,15 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 			# tools in the pocket
 			for i: int in 3:
 				_b(t, Tint.FIXED, IRON if i != 1 else HANDLE, -1.2 + i * 0.9, 16.8, 3.2, -0.8 + i * 0.9, 18.4 - 0.5 * (i % 2), 3.4)
+		&"tailor":
+			# the measuring tape around the neck, a pincushion at the wrist
+			var tape := Color("#e8bf3e")
+			_b(t, Tint.FIXED, tape, -2.9, 22.9, -2.9, 2.9, 23.7, -2.3)
+			for s: int in [-1, 1]:
+				_b(t, Tint.FIXED, tape, s * 2.5 - 0.4, 16.2 if s > 0 else 17.6, 2.9, s * 2.5 + 0.4, 23.7, 3.2 if not female else 3.75)
+				_b(t, Tint.FIXED, tape, s * 2.5 - 0.4, 23.2, -2.6, s * 2.5 + 0.4, 23.75, 3.1)
+			_b(Bone.FOREARM_L, Tint.FIXED, RED, -8.6, 13.0, -1.0, -7.4, 14.6, 1.0)
+			_b(Bone.FOREARM_L, Tint.FIXED, IRON_LIGHT, -8.9, 13.6, -0.2, -8.6, 13.9, 0.1)
 		&"mill":
 			# flour everywhere
 			for i: int in 9:
@@ -778,6 +813,123 @@ func _hat(hat: StringName) -> void:
 			_b(h, f, _dark(NAVY, 0.7), -3.6, 31.3, 4.2, 3.6, 31.9, 6.2)
 
 
+# --- for the winter ----------------------------------------------------------------------------------------
+
+func _winter(what: StringName) -> void:
+	var t := Bone.TORSO
+	var h := Bone.HEAD
+	var f := Tint.FIXED
+	match what:
+		&"coat_m", &"coat_f", &"kid_m", &"kid_f":
+			var kid := what == &"kid_m" or what == &"kid_f"
+			var skirt := what == &"coat_f" or what == &"kid_f"
+			var front := 3.95 if skirt else 3.45
+			_b(t, Tint.COAT, ONE, -5.75, 12.6, -3.45, 5.75, 23.5, front, false)
+			_b(t, f, FUR, -4.3, 22.7, -4.0, 4.3, 24.7, 4.2, false)
+			_b(t, f, FUR, -0.9, 14.8, front, 0.9, 22.8, front + 0.25)
+			_b(t, f, LEATHER_DARK, -5.9, 14.0, -3.6, 5.9, 15.0, front + 0.15)
+			_b(t, f, GOLD, -0.9, 13.8, front + 0.1, 0.9, 15.2, front + 0.35)
+			# below the belt
+			if skirt:
+				_b(Bone.SKIRT, Tint.COAT, ONE, -6.0, 9.6, -4.5, 6.0, 13.8, 4.7, false)
+				_b(Bone.SKIRT, Tint.COAT, _dark(ONE, 0.94), -6.8, 6.8, -5.2, 6.8, 9.8, 5.6, false)
+				_b(Bone.SKIRT, f, FUR, -7.0, 6.2, -5.4, 7.0, 7.3, 5.8, false)
+				_b(Bone.SKIRT, f, FUR, -0.9, 7.0, 5.5, 0.9, 9.8, 5.85)
+				_b(Bone.SKIRT, f, FUR, -0.9, 9.6, 4.6, 0.9, 13.8, 4.95)
+			else:
+				_b(Bone.SKIRT, Tint.COAT, _dark(ONE, 0.96), -5.8, 7.4, -3.5, 5.8, 13.8, 3.6, false)
+				_b(Bone.SKIRT, f, FUR, -6.0, 6.7, -3.7, 6.0, 7.9, 3.8, false)
+				_b(Bone.SKIRT, f, FUR, -0.9, 7.6, 3.5, 0.9, 13.8, 3.85)
+				for side: int in 2:
+					var x := -4.6 if side == 0 else 0.6
+					_b([Bone.SHIN_L, Bone.SHIN_R][side] as Bone, f, FUR, x - 0.4, 4.5, -2.5, x + 4.4, 5.8, 2.5)
+			for side: int in 2:
+				var x := -8.1 if side == 0 else 5.1
+				var upper: Bone = [Bone.UPPER_ARM_L, Bone.UPPER_ARM_R][side]
+				var fore: Bone = [Bone.FOREARM_L, Bone.FOREARM_R][side]
+				_b(upper, Tint.COAT, ONE, x - 0.35, 16.2, -2.1, x + 3.35, 23.5, 2.1, false)
+				_b(fore, Tint.COAT, _dark(ONE, 0.95), x - 0.3, 13.2, -2.05, x + 3.3, 17.6, 2.05, false)
+				_b(fore, f, FUR, x - 0.5, 12.5, -2.3, x + 3.5, 13.9, 2.3)
+				# mittens
+				_b(fore, f, LEATHER_LIGHT, x - 0.1, 10.3, -1.75, x + 3.1, 12.7, 1.75)
+				_b(fore, f, LEATHER_LIGHT, x + (2.6 if side == 0 else -0.6), 11.0, 0.3, x + (3.6 if side == 0 else 0.4), 12.6, 1.8)
+			if kid:
+				# a scarf that is a little too big
+				var wool := Color("#b8432f") if skirt else Color("#c2a070")
+				_b(t, f, wool, -4.6, 22.4, -4.3, 4.6, 25.2, 4.6)
+				_b(t, f, _dark(wool, 0.86), 0.8, 14.6, front + 0.1, 3.4, 22.8, front + 0.9)
+		&"old_cloak":
+			# from the voyage: faded, with patches
+			var c := Color("#7d7466")
+			_b(t, f, c, -6.7, 20.4, -3.6, 6.7, 23.6, 3.7, false)
+			_b(t, f, _light(c, 1.1), -4.2, 23.0, -3.6, 4.2, 24.6, 3.9)
+			_b(t, f, c, -6.0, 12.8, -4.1, 6.0, 21.0, -3.2, false)
+			_b(Bone.SKIRT, f, _dark(c, 0.92), -6.4, 6.0, -5.3, 6.4, 13.4, -4.2, false)
+			_b(t, f, Color("#94614a"), 1.4, 15.0, -4.25, 4.4, 18.4, -4.05)
+			_b(Bone.SKIRT, f, Color("#5f6f7a"), -4.6, 7.6, -5.45, -1.8, 10.4, -5.25)
+			_b(t, f, GOLD, -0.7, 21.4, 3.6, 0.7, 22.8, 3.95)
+		&"hat_flaps":
+			var c := Color("#7a4e2c")
+			_round(f, c, 5.1, 31.0, 34.8, 0.8, -0.1, false)
+			_round(f, _light(c, 1.12), 4.2, 34.8, 35.9, 1.0, -0.2)
+			_b(h, f, FUR, -4.5, 31.2, 4.5, 4.5, 34.2, 5.6, false)
+			_b(h, f, FUR, -4.4, 30.4, -5.6, 4.4, 33.4, -4.8)
+			for s: int in [-1, 1]:
+				_b(h, f, c, minf(s * 4.5, s * 5.6), 26.2, -2.6, maxf(s * 4.5, s * 5.6), 31.8, 2.2)
+				_b(h, f, FUR, minf(s * 4.3, s * 5.3), 25.8, -2.9, maxf(s * 4.3, s * 5.3), 31.0, 2.6)
+		&"hat_cap":
+			_round(Tint.COAT, _light(ONE, 1.0), 5.2, 30.8, 32.8, 0.8, -0.1, false)
+			_round(Tint.COAT, _dark(ONE, 0.86), 4.9, 32.8, 35.2, 0.9, -0.1, false)
+			_round(Tint.COAT, _dark(ONE, 0.86), 3.8, 35.2, 36.4, 1.0, -0.2)
+			_b(h, f, FUR, -1.5, 36.2, -1.7, 1.5, 38.8, 1.3)
+			for i: int in 5:
+				_b(h, Tint.COAT, _dark(ONE, 0.75), -4.1 + i * 1.9, 30.9, 5.05, -3.6 + i * 1.9, 32.7, 5.2)
+		&"hat_hood":
+			_b(h, Tint.COAT, ONE, -5.3, 32.0, -5.4, 5.3, 35.0, 4.4, false)
+			_b(h, Tint.COAT, ONE, -4.4, 35.0, -4.8, 4.4, 36.0, 3.4)
+			_b(h, Tint.COAT, ONE, -5.4, 24.6, -5.9, 5.4, 34.0, -3.4, false)
+			for s: int in [-1, 1]:
+				_b(h, Tint.COAT, ONE, minf(s * 4.5, s * 5.5), 24.8, -3.6, maxf(s * 4.5, s * 5.5), 32.4, 3.6)
+				_b(h, f, FUR, minf(s * 4.3, s * 5.8), 25.2, 3.4, maxf(s * 4.3, s * 5.8), 33.0, 4.9)
+			_b(h, f, FUR, -5.8, 32.2, 3.8, 5.8, 34.4, 5.2)
+		&"shawl":
+			var c := Color("#8a7a5c")
+			_b(t, f, c, -6.4, 19.4, -3.9, 6.4, 23.8, 4.3, false)
+			_b(t, f, _light(c, 1.1), -4.6, 22.8, -4.3, 4.6, 25.0, 4.7)
+			_b(t, f, _dark(c, 0.86), -3.2, 15.6, 3.8, 0.4, 19.8, 4.6)
+			_b(t, f, _dark(c, 0.86), -4.0, 16.0, -4.2, 4.0, 19.8, -3.5)
+			for i: int in 4:
+				_b(t, f, _light(c, 1.25), -3.1 + i * 0.95, 14.8, 4.0, -2.7 + i * 0.95, 15.7, 4.4)
+
+
+## What goes over the coat, so that the trade can still be told from far away.
+func _over(outfit: StringName) -> void:
+	var t := Bone.TORSO
+	var f := Tint.FIXED
+	var c := clothes(outfit, false)
+	match outfit:
+		&"woodcutter", &"storehouse", &"quarry":
+			var wool := RED if outfit == &"woodcutter" else Color("#3f6f9a") if outfit == &"storehouse" else Color("#8d8a86")
+			_b(t, f, wool, -4.7, 22.4, -4.4, 4.7, 25.1, 4.6, false)
+			_b(t, f, _dark(wool, 0.86), 0.9, 15.2, 3.9, 3.5, 22.8, 4.7)
+			_b(t, f, LINEN, 0.9, 16.0, 4.7, 3.5, 16.8, 4.78)
+		&"field":
+			_b(t, f, STRAW, -6.4, 19.8, -3.9, 6.4, 23.8, 4.3, false)
+			_b(t, f, _light(STRAW, 1.08), -4.6, 22.8, -4.3, 4.6, 25.0, 4.7)
+			_b(t, f, STRAW_DARK, -2.6, 16.4, 3.8, 1.2, 20.0, 4.6)
+		&"fisher_hut", &"net_house":
+			var c2 := Color("#eab93a")
+			_b(t, f, c2, -6.6, 19.0, -3.9, 6.6, 23.8, 4.3, false)
+			_b(t, f, _light(c2, 1.08), -4.5, 23.0, -4.2, 4.5, 25.0, 4.5)
+			_b(t, f, _dark(c2, 0.85), -6.7, 18.6, -4.0, 6.7, 19.4, 4.4)
+	if c.bib or outfit == &"mill":
+		_b(t, f, c.apron, -3.8, 13.4, 3.4, 3.8, 21.0, 4.25, false)
+		_b(Bone.SKIRT, f, c.apron, -4.9, 7.8, 3.5, 4.9, 13.8, 4.2 if outfit != &"bakery" else 5.9, false)
+		_b(t, f, _dark(c.apron, 0.86), -6.0, 13.8, -3.7, 6.0, 14.8, 4.35)
+		for s: int in [-1, 1]:
+			_b(t, f, _dark(c.apron), s * 3.2 - 0.5, 20.8, 3.4, s * 3.2 + 0.5, 23.7, 3.9)
+
+
 # --- things in the hand ------------------------------------------------------------------------------------
 
 ## Tools point forwards from the hand of an arm hanging down (y 11.6); the shader turns them.
@@ -863,6 +1015,12 @@ func _tool(what: StringName) -> void:
 				_b(t, f, IRON_LIGHT if i % 2 else _light(IRON), a, Y - 0.9, z, a + 1.65, Y + 0.2, z + 1.0)
 			for s: int in [-1, 1]:
 				_b(t, f, HANDLE, minf(s * 4.8, s * 8.0), Y - 0.5, -0.1, maxf(s * 4.8, s * 8.0), Y + 0.5, 0.9)
+		&"shears":
+			for s: int in [-1, 1]:
+				_b(t, f, IRON_LIGHT, X - 0.35 + s * 0.35, Y - 0.2, 2.0, X + 0.35 + s * 0.35, Y + 0.3, 9.4)
+				_b(t, f, IRON, X - 0.4 + s * 1.5, Y - 0.3, -2.6, X + 0.4 + s * 1.5, Y + 0.4, 1.6)
+			_b(t, f, IRON, X - 1.9, Y - 0.3, -3.2, X + 1.9, Y + 0.4, -2.4)
+			_b(t, f, GOLD, X - 0.5, Y - 0.35, 1.6, X + 0.5, Y + 0.45, 2.6)
 		&"cobbler_hammer":
 			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -1.5, X + 0.35, Y + 0.35, 6.4)
 			_b(t, f, IRON, X - 0.8, Y - 2.4, 5.4, X + 0.8, Y + 1.4, 7.0)

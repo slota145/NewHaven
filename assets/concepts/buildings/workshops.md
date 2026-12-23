@@ -112,6 +112,8 @@ Simple, chunky shapes that read well from far away. Plain light grey background,
 
 ## 9. Pracownia krawca (`tailor_v01`)
 
+✅ Obrazek od autora 2026-12-23, w grze od tego samego dnia.
+
 Dołącz `house_small_v01.jpg` i `shoemaker_v01.jpg`.
 
 ```

@@ -155,7 +155,7 @@ func _build_ship(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		b.work = 0
 	if not working_hours:
 		return Status.OFF_HOURS
-	b.work += maxi(b.workers - _away.get(b.id, 0), 0)
+	b.work += _hands(b, def)
 	if b.work >= cycle_work(b, def):
 		b.order.stage += 1
 		b.cycle_active = false
@@ -163,9 +163,14 @@ func _build_ship(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	return Status.WORKING
 
 
+## Those out carrying goods do not work meanwhile, and in winter some have to blow into their hands.
+func _hands(b: Building, def: BuildingDef) -> int:
+	return maxi(b.workers - _away.get(b.id, 0) - _sim.coats.numb(b, def), 0)
+
+
 func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if def.field:
-		return _sim.farming.work(b, def, working_hours, maxi(b.workers - _away.get(b.id, 0), 0))
+		return _sim.farming.work(b, def, working_hours, _hands(b, def))
 	if b.paused:
 		return Status.PAUSED
 	if b.wanted_workers <= 0:
@@ -211,9 +216,8 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.NO_TREES
 	if not working_hours:
 		return Status.OFF_HOURS
-	# those out carrying goods do not work meanwhile
 	var all := cycle_work(b, def)
-	b.work = mini(b.work + maxi(b.workers - _away.get(b.id, 0), 0), all)
+	b.work = mini(b.work + _hands(b, def), all)
 	if def.harvest == &"tree":
 		return _cut(b, def, all)
 	if b.work < all:

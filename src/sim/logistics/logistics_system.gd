@@ -321,8 +321,11 @@ func _best(from: int, only: int, cart := false) -> Haul:
 						_sim.stockpile.amount(good) - _booked.get(good, 0))
 				else:
 					count = b.output.get(good, 0) - _promised(id, good, false)
-					if good == ShoeSystem.SHOES and b.status != ProductionSystem.Status.OUTPUT_FULL:
-						count -= _sim.shoes.kept_back(b)
+					if b.status != ProductionSystem.Status.OUTPUT_FULL:
+						if good == ShoeSystem.SHOES:
+							count -= _sim.shoes.kept_back(b)
+						elif good == CoatSystem.COATS:
+							count -= _sim.coats.kept_back(b)
 					urgent = b.status == ProductionSystem.Status.OUTPUT_FULL \
 						or (served and b.output.get(good, 0) >= ProductionSystem.buffer_limit(def, recipe, good) * CROWDED)
 				count = mini(count, capacity)

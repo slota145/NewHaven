@@ -52,3 +52,25 @@ static func thread(t: float) -> Angles:
 	a.spread = Vector2.ONE * (0.06 + 0.75 * w)
 	a.bend = 0.12 - 0.08 * w
 	return a
+
+
+## The needle goes in, then the hand draws the thread high up.
+static func sew(t: float) -> Angles:
+	var u := smoothstep(0.3, 0.62, t) * (1.0 - smoothstep(0.78, 1.0, t))
+	var a := Angles.new()
+	a.arm = Vector2(-0.62, -0.68 - 1.3 * u)
+	a.elbow = Vector2(-1.15, -1.2 + 0.55 * u)
+	a.spread = Vector2(0.06, 0.06 + 0.4 * u)
+	a.grip = 0.4 * (1.0 - u)
+	a.bend = 0.2 - 0.12 * u
+	return a
+
+
+## Both hands hold a coat up in front, shake it and then keep it there.
+static func shake(t: float) -> Angles:
+	var s := sin(t * 40.0) * (1.0 - smoothstep(0.38, 0.45, t))
+	var a := Angles.new()
+	a.arm = Vector2.ONE * (-1.2 + 0.24 * s)
+	a.elbow = Vector2.ONE * (-0.55 - 0.2 * s)
+	a.spread = Vector2.ONE * 0.02
+	return a

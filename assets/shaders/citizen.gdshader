@@ -1,6 +1,6 @@
 // People (PersonMeshes): meshes for everyone in MultiMeshes. Clothes, hair and the movement come from the instance's data,
 // so there are no skeletons (docs/ARCHITECTURE.md, section 5). Joints: hips, waist, neck, shoulders, elbows and knees.
-// UV.x = where the colour comes from (0 COLOR itself, 1 shirt, 2 trousers or skirt, 3 skin, 4 hair, 5 white of an eye, 6 eye, 7 shoe, 8 shaft of a boot;
+// UV.x = where the colour comes from (0 COLOR itself, 1 shirt, 2 trousers or skirt, 3 skin, 4 hair, 5 white of an eye, 6 eye, 7 shoe, 8 shaft of a boot, 9 winter coat;
 //   those are multiplied by COLOR)
 // UV.y = the bone (0 torso, 1 head, 2/3 upper arms, 4/5 forearms, 6/7 thighs, 8/9 shins, 10 skirt, 11 tool, 12 saw, 14 arrow); odd = the right one
 // INSTANCE_CUSTOM = (shirt colour, trousers colour + 16 × skin + 64 when the shoes are worn out, hair colour + 8 × size of the head (0..15) + 128 × bent with age, pose);
@@ -13,7 +13,9 @@
 //   62..63 = with the bow, standing, 64..65 = picking from a bush, 66..67 = reaching up,
 //   68..69 = dancing in a ring, 70..71 = clapping, 72..73 = the fiddle, 74..75 = the flute, 76..77 = at a table with a mug, 78..79 = a drum,
 //   80..105 = gestures (Idling), 108..109 = scraping a hide, 110..111 = sitting, with a small hammer, 112..113 = sitting, pulling a thread,
-//   114..115 = sitting, holding something up to look at it, 116..117 = trying on new shoes, 118..119 = as 52, with a paddle
+//   114..115 = sitting, holding something up to look at it, 116..117 = trying on new shoes, 118..119 = as 52, with a paddle,
+//   120..125 = on a table with the legs crossed: sewing, biting off the thread, holding up a coat, 126..127 = cutting with shears,
+//   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat
 shader_type spatial;
 render_mode cull_back;
 
@@ -24,6 +26,9 @@ const vec3 TROUSERS[6] = {
 	vec3(0.36, 0.26, 0.17), vec3(0.38, 0.37, 0.36), vec3(0.23, 0.34, 0.50), vec3(0.50, 0.36, 0.24),
 	vec3(0.50, 0.23, 0.18), vec3(0.34, 0.44, 0.24) };
 const vec3 SKINS[4] = { vec3(0.97, 0.76, 0.60), vec3(0.90, 0.67, 0.50), vec3(0.71, 0.48, 0.34), vec3(0.42, 0.28, 0.21) };
+const vec3 COATS[8] = {
+	vec3(0.60, 0.40, 0.23), vec3(0.46, 0.24, 0.15), vec3(0.42, 0.49, 0.26), vec3(0.38, 0.47, 0.56),
+	vec3(0.63, 0.42, 0.25), vec3(0.60, 0.26, 0.17), vec3(0.55, 0.36, 0.20), vec3(0.44, 0.33, 0.25) };
 const vec3 HAIRS[6] = {
 	vec3(0.27, 0.17, 0.11), vec3(0.44, 0.29, 0.19), vec3(0.83, 0.66, 0.36), vec3(0.62, 0.28, 0.14),
 	vec3(0.15, 0.13, 0.13), vec3(0.74, 0.74, 0.73) };  // the last one: grey, for elders
@@ -79,7 +84,7 @@ void vertex() {
 	int head = int(round(INSTANCE_CUSTOM.z));
 	float seed = fract(float(INSTANCE_ID) * 0.6180339 + INSTANCE_CUSTOM.x * 0.13);
 	float pose = INSTANCE_CUSTOM.w;
-	if (pose > 117.5) {
+	if (pose > 117.5 && pose < 119.5) {
 		pose -= 66.0;
 	}
 	bool lying = pose > 22.5 && pose < 23.5;
@@ -93,6 +98,8 @@ void vertex() {
 		tint *= skin;
 	} else if (slot == 4) {
 		tint *= HAIRS[clamp(head % 8, 0, 5)];
+	} else if (slot == 9) {
+		tint *= COATS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)];
 	} else if (slot >= 7) {
 		// worn out: faded boots, one with a patch, and a toe looks out of the other one
 		if (lower >= 64) {
@@ -128,6 +135,7 @@ void vertex() {
 	float turned = 0.0;   // of the left arm and the head, against the twist of the body
 	float jump = 0.0;     // off the ground (m)
 	float whirl = 0.0;    // of the whole person
+	float splay = 0.0;    // of the knees, with the shins folded under them
 	bool feet_down = true;
 	if (pose < 0.5) {
 		// standing: breathes, looks around a little
@@ -460,6 +468,112 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 135.5) {
+		// a new coat: holds it up, one arm in, the other one, closes the belt, turns around
+		float t = pose - 136.0;
+		float a = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.2, 0.28, t));
+		float r = smoothstep(0.22, 0.32, t) * (1.0 - smoothstep(0.42, 0.5, t));
+		float l = smoothstep(0.38, 0.48, t) * (1.0 - smoothstep(0.56, 0.62, t));
+		float b = smoothstep(0.58, 0.66, t) * (1.0 - smoothstep(0.76, 0.82, t));
+		float w = smoothstep(0.78, 0.98, t);
+		float o = smoothstep(0.78, 0.84, t) * (1.0 - smoothstep(0.96, 1.0, t));
+		arm = vec2(-1.2 * a - 0.35 * b, -1.2 * a - 0.35 * b);
+		elbow = vec2(-0.15 - 0.4 * a - 1.35 * b);
+		grip = 0.6 * b;
+		spread = vec2(0.06 + 1.2 * l + 0.7 * o, 0.06 + 1.2 * r + 0.7 * o);
+		twist = 0.3 * (l - r);
+		nod = 0.25 * b;
+		whirl = w * TAU;
+		jump = 0.05 * abs(sin(w * 12.6)) * o;
+	} else if (pose > 127.5) {
+		// it is cold. e: into the gesture and out of it again
+		float t = fract(pose);
+		float e = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.86, 1.0, t));
+		if (pose < 129.5) {
+			float s = sin(t * 60.0);
+			arm = vec2(-1.02 * e) + vec2(0.05, -0.05) * s * e;
+			elbow = vec2(-0.15 - 1.85 * e);
+			grip = 0.68 * e;
+			bend = 0.16 * e;
+			nod = (0.12 + 0.12 * sin(t * 18.0)) * e;
+			hip = vec2(-0.14, -0.08) * e;
+			knee = vec2(0.28, 0.18) * e;
+		} else if (pose < 131.5) {
+			// hugs the shoulders
+			arm = vec2(-0.95 * e);
+			elbow = vec2(-0.15 - 1.35 * e);
+			grip = 1.05 * e;
+			lean = 0.035 * sin(t * 170.0) * e;
+			bend = 0.14 * e;
+			nod = 0.12 * e;
+			knee = vec2(0.22) * e;
+			hip = vec2(-0.12) * e;
+		} else if (pose < 133.5) {
+			// stamps with both feet by turns
+			float s = sin(t * 38.0);
+			hip = vec2(max(s, 0.0), max(-s, 0.0)) * -0.85 * e;
+			knee = -1.35 * hip;
+			arm = vec2(-0.35 * e) + vec2(-0.3, 0.3) * s * e;
+			elbow = vec2(-0.15 - 1.35 * e);
+			spread = vec2(0.06 + 0.2 * e);
+			lean = 0.04 * s * e;
+		} else {
+			// both palms to the fire, now and then rubbed
+			float s = sin(TIME * 1.1 + seed * 40.0);
+			float rub = smoothstep(0.3, 0.7, s);
+			arm = vec2(-0.95) + vec2(0.1, -0.1) * sin(TIME * 9.0) * rub;
+			elbow = vec2(-0.45 - 0.5 * rub);
+			grip = 0.12 + 0.5 * rub;
+			bend = 0.16;
+			nod = 0.06;
+			hip = vec2(-0.12, 0.04);
+			knee = vec2(0.2, 0.08);
+		}
+	} else if (pose > 125.5) {
+		// cuts along the hide, then moves it on
+		float t = pose - 126.0;
+		float go = smoothstep(0.0, 0.7, t) * (1.0 - smoothstep(0.78, 1.0, t));
+		arm = vec2(-0.95, -0.55 - 0.45 * go);
+		elbow = vec2(-0.35, -0.85 + 0.5 * go);
+		swing = 0.25;
+		wrist = 1.05;
+		roll = 0.35 * sin(t * 44.0) * step(t, 0.72);
+		bend = 0.3 + 0.08 * go;
+		nod = 0.1;
+		hip = vec2(-0.2, 0.15);
+		knee = vec2(0.25, 0.05);
+	} else if (pose > 119.5) {
+		// on the table; the angles of the arms are also in PersonPose
+		feet_down = false;
+		hip = vec2(-1.42);
+		knee = vec2(2.78);
+		splay = 0.85;
+		if (pose < 121.5) {
+			float t = pose - 120.0;
+			float u = smoothstep(0.3, 0.62, t) * (1.0 - smoothstep(0.78, 1.0, t));
+			arm = vec2(-0.62, -0.68 - 1.3 * u);
+			elbow = vec2(-1.15, -1.2 + 0.55 * u);
+			spread = vec2(0.06, 0.06 + 0.4 * u);
+			grip = 0.4 * (1.0 - u);
+			bend = 0.2 - 0.12 * u;
+			nod = 0.24 - 0.2 * u;
+		} else if (pose < 123.5) {
+			float t = pose - 122.0;
+			arm = vec2(-1.0);
+			elbow = vec2(-1.95);
+			grip = 0.62;
+			bend = 0.14;
+			nod = 0.2 - 0.3 * smoothstep(0.5, 0.56, t) * (1.0 - smoothstep(0.7, 0.9, t));
+			turned = 0.3 * smoothstep(0.5, 0.56, t) * (1.0 - smoothstep(0.7, 0.9, t));
+		} else {
+			float t = pose - 124.0;
+			float s = sin(t * 40.0) * (1.0 - smoothstep(0.38, 0.45, t));
+			arm = vec2(-1.2 + 0.24 * s);
+			elbow = vec2(-0.55 - 0.2 * s);
+			spread = vec2(0.02);
+			nod = -0.05 + 0.08 * sin(t * 14.0) * step(0.45, t);
+			lean = 0.0;
+		}
 	} else if (pose > 115.5) {
 		// new shoes: looks at the one, at the other, stamps, and a hop for joy
 		float t = pose - 116.0;
@@ -738,6 +852,16 @@ void vertex() {
 			turn_x(v, n, right == 1 ? knee.y : knee.x, KNEE, 0.0);
 		}
 		turn_x(v, n, h, HIP, 0.0);
+		if (splay > 0.0) {
+			if (bone >= 8) {
+				// the shin turns inwards around the knee
+				float far = -0.3 * sin(h);
+				v.z -= far;
+				turn_y(v, n, side * splay, side * 0.13);
+				v.z += far;
+			}
+			turn_y(v, n, side * splay * 0.75, side * 0.13);
+		}
 	} else if (bone == 10) {
 		// a skirt follows both legs: the front the one ahead, the back the other
 		float h = v.z > 0.0 ? min(hip.x, hip.y) : max(hip.x, hip.y);

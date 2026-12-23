@@ -129,6 +129,43 @@ static func load_of(good: StringName) -> ArrayMesh:
 				var at := Vector3(-0.2 + (i % 3) * 0.2, 0.0, -0.08 + (i / 3) * 0.17)
 				b.box(at + Vector3(-0.055, 0, -0.055), at + Vector3(0.055, 0.12 + 0.03 * (i % 2), 0.055), Color("#7d4a2a" if i % 2 else "#8f5630", 0.0))
 				b.box(at + Vector3(-0.065, 0.09 + 0.03 * (i % 2), -0.065), at + Vector3(0.065, 0.13 + 0.03 * (i % 2), 0.065), Color("#b0744a", 0.0))
+		&"coat":
+			# folded, the collar on top
+			b.box(Vector3(-0.28, -0.1, -0.2), Vector3(0.28, 0.03, 0.2), TailorModels.COAT, true)
+			b.box(Vector3(-0.27, -0.03, -0.21), Vector3(0.27, 0.0, 0.21), TailorModels.FUR, true)
+			b.box(Vector3(-0.17, 0.03, -0.17), Vector3(0.17, 0.09, 0.02), TailorModels.FUR, true)
+			b.box(Vector3(-0.08, 0.05, -0.1), Vector3(0.08, 0.095, 0.03), Color("#6d4527", 0.0))
+			b.box(Vector3(-0.04, 0.03, 0.02), Vector3(0.04, 0.05, 0.2), TailorModels.FUR)
+		&"coat_hanging", &"coat_open":
+			# from the bar or the hands down
+			var low := 0.86 if good == &"coat_hanging" else 0.7
+			b.box(Vector3(-0.21, -low, -0.07), Vector3(0.21, -0.07, 0.07), TailorModels.COAT, true)
+			b.box(Vector3(-0.225, -low - 0.02, -0.085), Vector3(0.225, -low + 0.06, 0.085), TailorModels.FUR, true)
+			b.box(Vector3(-0.03, -low, 0.07), Vector3(0.03, -0.08, 0.082), TailorModels.FUR)
+			b.box(Vector3(-0.15, -0.13, -0.09), Vector3(0.15, -0.02, 0.1), TailorModels.FUR, true)
+			b.box(Vector3(-0.215, -low * 0.56, -0.076), Vector3(0.215, -low * 0.56 + 0.05, 0.08), Color("#5a3a22", 0.0), true)
+			for s: float in [-1.0, 1.0]:
+				b.box(Vector3(s * 0.26 - 0.055, -0.56, -0.06), Vector3(s * 0.26 + 0.055, -0.09, 0.06), Color("#845632", 0.0), true)
+				b.box(Vector3(s * 0.26 - 0.065, -0.6, -0.07), Vector3(s * 0.26 + 0.065, -0.52, 0.07), TailorModels.FUR, true)
+			if good == &"coat_hanging":
+				b.box(Vector3(-0.015, -0.05, -0.015), Vector3(0.015, 0.05, 0.015), Color("#3a3d44", 0.0))
+		&"coat_lap":
+			b.box(Vector3(-0.36, -0.03, -0.14), Vector3(0.36, 0.05, 0.2), TailorModels.COAT, true)
+			b.box(Vector3(-0.42, -0.2, 0.17), Vector3(0.38, 0.02, 0.24), TailorModels.COAT, true)
+			b.box(Vector3(-0.44, -0.24, 0.16), Vector3(0.4, -0.18, 0.26), TailorModels.FUR, true)
+			b.box(Vector3(0.3, -0.02, -0.16), Vector3(0.44, 0.08, 0.16), TailorModels.FUR, true)
+			b.box(Vector3(-0.3, 0.05, 0.0), Vector3(0.3, 0.062, 0.05), TailorModels.FUR)
+		&"hide_cut":
+			for part: Array in [[-0.34, 0.34, -0.22, 0.24], [-0.44, 0.44, -0.18, -0.04], [-0.4, 0.42, 0.08, 0.2]]:
+				b.box(Vector3(part[0], 0.0, part[2]), Vector3(part[1], 0.022, part[3]), Color("#b06f44", 0.0), true)
+			b.box(Vector3(-0.22, 0.022, -0.12), Vector3(0.24, 0.027, 0.14), Color("#d9b48c", 0.0))
+		&"hide_roll":
+			b.box(Vector3(-0.3, -0.08, -0.08), Vector3(0.3, 0.08, 0.08), Color("#a8794f", 0.0), true)
+			b.box(Vector3(-0.31, -0.05, -0.05), Vector3(0.31, 0.05, 0.05), TailorModels.FUR, true)
+			b.box(Vector3(-0.03, -0.09, -0.09), Vector3(0.03, 0.09, 0.09), Color("#5a3a22", 0.0), true)
+		&"puff":
+			for p: Array in [[0.0, 0.0, 0.05], [0.05, 0.04, 0.035], [-0.05, 0.03, 0.03], [0.01, 0.075, 0.025]]:
+				b.box(Vector3(p[0] - p[2], p[1] - p[2], -p[2]), Vector3(p[0] + p[2], p[1] + p[2], p[2]), Color("#f4f8fb", 0.0), true)
 		&"thread":
 			b.box(Vector3(-0.007, -0.007, 0.0), Vector3(0.007, 0.007, 1.0), Color("#f0e6cc", 0.0), true)
 		&"stretched_hide":

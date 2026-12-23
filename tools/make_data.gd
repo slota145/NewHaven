@@ -84,6 +84,11 @@ func _initialize() -> void:
 		Color(0.42, 0.62, 0.63), Color(0.58, 0.32, 0.2), 2.6, true,
 		{"workers": 2, "inputs": {&"leather": 1}, "outputs": {&"shoes": 1}, "time": 90, "buffer": 8, "jobs": ["szewc", "szewcowa"]}, [],
 		{"yard": 2.1, "side": 1.75, "spots": [Vector3(2.72, -0.95, 0), Vector3(-1.75, -1.0, 180)], "poses": ["bench", "bench"]})
+	_building(&"tailor", "Zakład krawca", &"production", Vector2i(8, 7), {&"wood": 12, &"planks": 14}, 360,
+		"Krawcy szyją kożuchy: jeden z surowej skóry i kawałka wyprawionej. Dorośli sami przychodzą po swój i nosi się go dwie zimy. Bez kożucha zimą chodzi się i pracuje na dworze trochę wolniej, a najlepiej wtedy przy ognisku.",
+		Color(0.79, 0.5, 0.5), Color(0.29, 0.38, 0.5), 2.6, true,
+		{"workers": 2, "inputs": {&"hide": 1, &"leather": 1}, "outputs": {&"coat": 1}, "time": 120, "buffer": 6, "jobs": ["krawiec", "krawcowa"]}, [],
+		{"yard": 2.1, "side": 1.75, "spots": [Vector3(2.75, -0.8, 0), Vector3(-2.4, 1.72, 0)], "poses": ["bench", "bench"]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(7, 9), {&"wood": 10, &"planks": 8}, 360,
 		"Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej.",
 		Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false,
