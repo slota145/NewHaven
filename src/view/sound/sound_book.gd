@@ -27,6 +27,7 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"tree_falls": [["tree_a"], -3.0, SoundSettings.WORK],
 	&"tree_lands": [["tree_b"], 0.0, SoundSettings.WORK],
 	&"cheer": [["cheer_a"], -8.0, SoundSettings.WORK],
+	&"purr": [["purr_a", "purr_b"], -7.0, SoundSettings.NATURE],
 	&"flock": [["wings_a"], -9.0, SoundSettings.NATURE],
 	&"wings": [["wings_b"], -15.0, SoundSettings.NATURE],
 	&"gull": [["gull_a", "gull_b", "gull_c", "gull_d"], -11.0, SoundSettings.NATURE],

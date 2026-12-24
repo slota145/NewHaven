@@ -312,7 +312,9 @@ func _refresh() -> void:
 	b.def_id = def_id
 	b.size = s
 	b.rotation = rotation_q
+	b.origin = origin
 	b.done = true
+	BuildingSystem.outline(b, def, sim.region.size)
 	b.ground_low = heights.x
 	b.base_height = floor_level if floor_level >= 0 else heights.y
 	if _seeks_rock():
@@ -330,7 +332,7 @@ func _refresh() -> void:
 	_preview.mesh = BuildingModels.build(def, b, 1.0, 1.0)
 	var centre := Vector2(origin) + Vector2(s) * 0.5
 	_preview.transform = Transform3D(Basis(Vector3.UP, rotation_q * PI * 0.5),
-		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP + 0.02, centre.y))
+		Vector3(b.middle().x, b.base_height * RegionMap.HEIGHT_STEP + 0.02, b.middle().y))
 	_preview_material.albedo_color = Color(1, 1, 1, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55)
 	_preview.visible = true
 	_grid.mesh = _grid_mesh(Rect2i(origin, s), cells, ok)

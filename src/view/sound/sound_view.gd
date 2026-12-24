@@ -338,7 +338,7 @@ func _hammer() -> void:
 	for b: Building in _sim.buildings.buildings.values():
 		if b.done or not b.cells.is_empty():
 			continue
-		var centre := Vector2(b.origin) + Vector2(b.size) * 0.5
+		var centre := b.middle()
 		var at := Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP + 1.5, centre.y)
 		if at.distance_squared_to(_ear.global_position) < best.distance_squared_to(_ear.global_position):
 			best = at

@@ -339,7 +339,7 @@ func stumps() -> PackedInt32Array:
 
 
 static func centre(b: Building) -> Vector2:
-	return Vector2(b.origin) + Vector2(b.size) * 0.5
+	return b.middle()
 
 
 ## Nearest standing tree not chosen by another woodcutter (cell index, -1 = none).

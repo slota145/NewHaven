@@ -358,6 +358,13 @@ func _gather() -> void:
 	_flock.instance_count = gulls.size()
 
 
+func gull_places() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for g: Gull in gulls:
+		out.append(g.at)
+	return out
+
+
 func _free_perch(g: Gull, seed_no: int) -> int:
 	if _perches.is_empty():
 		return -1

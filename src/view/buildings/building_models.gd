@@ -23,7 +23,7 @@ const BED_LENGTH := 1.8
 ## The walled (or roofed) part of the footprint: x and z from position to end; the yard is in front of it,
 ## and some have a strip of ground at the right side too.
 static func covered(def: BuildingDef) -> Rect2:
-	var half := Vector2(def.footprint) * 0.5
+	var half := Vector2(def.plot()) * 0.5
 	return Rect2(-half.x + INSET, -half.y + INSET, half.x * 2.0 - INSET * 2.0 - def.side, half.y * 2.0 - INSET * 2.0 - def.yard)
 
 
@@ -95,7 +95,7 @@ static func chimney_top(def: BuildingDef) -> Vector3:
 # --- pieces ------------------------------------------------------------------------------------------------
 
 static func _foundation(m: MeshBuilder, def: BuildingDef, b: Building) -> void:
-	var half := Vector2(def.footprint) * 0.5
+	var half := Vector2(def.plot()) * 0.5
 	var drop := (b.ground_low - b.base_height) * RegionMap.HEIGHT_STEP - 0.3
 	m.box(Vector3(-half.x + 0.05, drop, -half.y + 0.05), Vector3(half.x - 0.05, FLOOR_Y, half.y - 0.05), STONE)
 

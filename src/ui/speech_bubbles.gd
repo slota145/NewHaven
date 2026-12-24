@@ -4,6 +4,8 @@ extends Control
 ## answer each other, and whoever is tapped turns round, waves and always has something to say.
 ## Few at a time, only from near by, not while the game is paused or runs fast (a tap works always).
 
+signal purred(at: Vector3)
+
 const BODY := preload("res://assets/ui/bubble.png")
 const TAIL := preload("res://assets/ui/bubble_tail.png")
 const CLOUD := preload("res://assets/ui/bubble_thought.png")
@@ -81,8 +83,27 @@ func _process(delta: float) -> void:
 		_somebody()
 
 
+## A cat was tapped: it says what cats say, and purrs.
+func _poke_cat(id: int) -> void:
+	for b: Bubble in bubbles.duplicate():
+		if b.who == id or not b.own:
+			_remove(b)
+	var text := SpeechLines.cat(id, chatter.random.randi())
+	var b := Bubble.new()
+	b.who = id
+	b.own = false
+	b.left = 2.6 + text.length() * 0.062
+	_build(b, text, SpeechLines.cat_name(id))
+	bubbles.append(b)
+	purred.emit(citizens.cats[id])
+	_update(b, 0.0)
+
+
 ## Somebody was tapped.
 func poke(id: int) -> void:
+	if citizens.cats.has(id):
+		_poke_cat(id)
+		return
 	var c: Citizen = _sim.population.citizens.get(id)
 	if c == null:
 		return
@@ -230,13 +251,14 @@ static func _label(text: String, font_size: int, color: Color) -> Label:
 func _update(b: Bubble, delta: float) -> void:
 	b.age += delta
 	b.left -= delta
-	var gone := not citizens.heads.has(b.who) or not _sim.population.citizens.has(b.who)
+	var cat := citizens.cats.has(b.who)
+	var gone := not cat and (not citizens.heads.has(b.who) or not _sim.population.citizens.has(b.who))
 	if b.left <= 0.0 or gone or (silent and b.own):
 		_remove(b)
 		if b.next_who and not gone and not silent and citizens.heads.has(b.next_who) and _sim.population.citizens.has(b.next_who):
 			say(b.next_who, b.next_text)
 		return
-	var head := citizens.heads[b.who]
+	var head := citizens.cats[b.who] if cat else citizens.heads[b.who]
 	b.node.visible = not camera.is_position_behind(head)
 	var at := camera.unproject_position(head + Vector3(0, 0.12, 0))
 	var frame := get_viewport_rect().size

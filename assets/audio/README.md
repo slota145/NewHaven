@@ -51,6 +51,8 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | oar_c | 29b3003a-338e-423d-b662-9807d66b0a0b |
 | pick_a | 45aa1f76-f700-45dc-9399-300ed3722f57 |
 | place_a | c403a3c1-2ea2-4f01-8053-0ab50001cb6e |
+| purr_a | 01fd430f-b533-42b0-8f72-68b78ac7bee3 |
+| purr_b | 006ec67a-345c-4b77-b1d2-fcc1dac2fc59 |
 | rustle_a | 77d04dd5-978f-435b-9986-bc9f9386220d |
 | rustle_b | e42780ae-12ac-47c4-b2df-1a30c26bf64f |
 | saw_a | e79cc0f4-817b-4365-a99d-4003c9864300 |

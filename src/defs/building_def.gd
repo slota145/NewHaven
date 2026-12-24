@@ -15,6 +15,9 @@ extends Resource
 @export var gaps: Array[Rect2i] = []
 ## The cell before the door, counted in the footprint like gaps ((-1, -1) = before the middle of the front).
 @export var door := Vector2i(-1, -1)
+## The part of the footprint where the building itself stands, when something was added to it; its middle is
+## the 0 of the model. Empty = the whole footprint.
+@export var body := Rect2i()
 ## Goods taken from the settlement stock when the building is placed.
 @export var build_cost: Dictionary[StringName, int] = {}
 ## Game minutes (ticks) the construction takes.
@@ -103,8 +106,13 @@ func produces() -> bool:
 @export var work_poses: Array[String] = []
 
 
+## Size of the building itself, without what was added.
+func plot() -> Vector2i:
+	return body.size if body.size.x > 0 else footprint
+
+
 ## The worker's station is in the open (yard or shed), so it can be seen without looking inside.
 func spot_in_open(index: int) -> bool:
-	if side > 0.0 and work_spots[index].x > footprint.x * 0.5 - side - 0.45:
+	if side > 0.0 and work_spots[index].x > plot().x * 0.5 - side - 0.45:
 		return true
-	return open_walls or field or pit or slip or (yard > 0.0 and work_spots[index].y > footprint.y * 0.5 - yard - 0.45)
+	return open_walls or field or pit or slip or (yard > 0.0 and work_spots[index].y > plot().y * 0.5 - yard - 0.45)

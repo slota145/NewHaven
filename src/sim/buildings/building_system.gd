@@ -207,11 +207,21 @@ func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
 	b.size = rotated_size(def, b.rotation)
 	if def.field:
 		b.cells = FieldPlan.rect_cells(b.rect(), _sim.region.size)
-	elif not def.gaps.is_empty():
-		b.shape = cells_at(def, origin, b.rotation, _sim.region.size)
-	if def.door.x >= 0:
-		b.gate = origin + turned(def, def.door, b.rotation)
+	else:
+		outline(b, def, _sim.region.size)
 	return _start(b, def)
+
+
+## The real shape of a building that is not a plain rectangle, and its door.
+static func outline(b: Building, def: BuildingDef, map_size: int) -> void:
+	if not def.gaps.is_empty():
+		b.shape = cells_at(def, b.origin, b.rotation, map_size)
+	if def.body.size.x > 0:
+		var one := turned(def, def.body.position, b.rotation)
+		var other := turned(def, def.body.end - Vector2i.ONE, b.rotation)
+		b.body = Rect2i(b.origin + Vector2i(mini(one.x, other.x), mini(one.y, other.y)), (one - other).abs() + Vector2i.ONE)
+	if def.door.x >= 0:
+		b.gate = b.origin + turned(def, def.door, b.rotation)
 
 
 ## What a building costs; a field costs by its area (the definition is for one of its footprint).

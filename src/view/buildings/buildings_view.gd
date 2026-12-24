@@ -147,7 +147,7 @@ func _refresh(id: int) -> void:
 		(node as FieldNode).show_work(floorf(progress * 10.0) / 10.0)
 		return
 	node.mesh = BuildingModels.build(def, b, floorf(progress * 10.0) / 10.0)
-	var centre := Vector2(b.origin) + Vector2(b.size) * 0.5
+	var centre := b.middle()
 	node.transform = Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5),
 		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
 	if b.done and not _far.has(id):
@@ -306,7 +306,7 @@ func _update_marks() -> void:
 			mark.no_depth_test = true
 			mark.fixed_size = false
 			mark.pixel_size = 0.01
-			var centre := Vector2(b.origin) + Vector2(b.size) * 0.5
+			var centre := b.middle()
 			var top := b.base_height * RegionMap.HEIGHT_STEP + (def.wall_height if def else 3.0) + 4.5
 			mark.position = Vector3(centre.x, top, centre.y)
 			add_child(mark)

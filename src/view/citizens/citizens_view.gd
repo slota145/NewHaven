@@ -113,6 +113,11 @@ var _behind: Dictionary[int, Vector3] = {}
 var _last_time := 0.0
 ## Where the heads of the people drawn in this frame are (for the speech bubbles and for taps).
 var heads: Dictionary[int, Vector3] = {}
+## The same for the cats, whose numbers are below 0.
+var cats: Dictionary[int, Vector3] = {}
+var _port_cats: PortCats
+## Where the gulls are that the cats look at (null = none).
+var port_life: PortLifeView
 ## Who chats with whom, and how long (s) each has been standing still.
 var chats: Dictionary[int, int] = {}
 var _still: Dictionary[int, float] = {}
@@ -135,6 +140,7 @@ func setup(sim: Simulation, clock: SimClock, wood_material: Material) -> void:
 	_sim = sim
 	_clock = clock
 	_wood = wood_material
+	_port_cats = PortCats.new(sim)
 	_people_material.shader = SHADER
 	_boats = _multimesh(CitizenMeshes.boat(), wood_material, false)
 	var cart_material := ShaderMaterial.new()
@@ -167,6 +173,7 @@ func _process(delta: float) -> void:
 	_leaders.clear()
 	carts_shown = 0
 	heads.clear()
+	cats.clear()
 	var step := delta if _clock == null or not _clock.paused else 0.0
 	_seconds += step
 	_pair_timer -= delta
@@ -398,6 +405,11 @@ func _process(delta: float) -> void:
 		_bakeries(time)
 		_leather()
 		_granaries(time)
+		var gulls: Array[Vector3] = []
+		if port_life:
+			gulls = port_life.gull_places()
+		for cat: Array in _port_cats.now(time, _seconds, gulls):
+			_show_cat(cat[0], cat[1], cat[2])
 		_show_lodges()
 		_show_trays()
 	_carts.visible_instance_count = carts_shown
@@ -495,6 +507,18 @@ func person_at(screen_pos: Vector2, camera: Camera3D) -> int:
 			continue  # too far away to be meant
 		var near := Geometry2D.get_closest_point_to_segment(screen_pos, top, foot)
 		var d := near.distance_to(screen_pos) / clampf(high * 0.3, 12.0, 34.0)
+		if d < best_distance:
+			best_distance = d
+			best = id
+	for id: int in cats:
+		# they are small, so a finger need not be exact
+		var top := cats[id]
+		if camera.is_position_behind(top):
+			continue
+		var high := camera.unproject_position(top).distance_to(camera.unproject_position(top - Vector3(0, 0.45, 0)))
+		if high < 5.0:
+			continue
+		var d := camera.unproject_position(top - Vector3(0, 0.25, 0)).distance_to(screen_pos) / clampf(high * 0.9, 16.0, 40.0)
 		if d < best_distance:
 			best_distance = d
 			best = id
@@ -957,6 +981,13 @@ func _leather() -> void:
 			_show_load(thing[0], yard * (thing[1] as Transform3D))
 
 
+func _show_cat(id: int, what: StringName, at: Transform3D) -> void:
+	if not _near_all and at.origin.distance_squared_to(_eye) > DETAIL_DISTANCE * DETAIL_DISTANCE:
+		return
+	_show_load(what, at)
+	cats[id] = at.origin + Vector3(0, 0.45, 0)
+
+
 ## What a keeper of a granary does now.
 func _keeps(c: Citizen, b: Building) -> GranaryWork.Job:
 	return GranaryWork.job(b, maxi(_turn_of(c, b.id), 0), _sim.tick, _sim.stockpile.amount(&"grain"))
@@ -987,7 +1018,9 @@ func _granaries(time: float) -> void:
 			things.append_array(GranaryWork.with_keeper(what, _seconds, grain))
 		if GranaryWork.Job.HOIST not in jobs:
 			things.append_array(GranaryWork.resting_rope())
-		things.append_array(GranaryWork.cats(b, time, _seconds, GranaryWork.Job.PET in jobs, open, _sim.coats.winter()))
+		var two := GranaryWork.cats(b, time, _seconds, GranaryWork.Job.PET in jobs, open, _sim.coats.winter())
+		for i: int in two.size():
+			_show_cat(PortCats.number(b.id, i), two[i][0], place * (two[i][1] as Transform3D))
 		things.append_array(GranaryWork.mouse(b, time))
 		for thing: Array in things:
 			_show_load(thing[0], place * (thing[1] as Transform3D))

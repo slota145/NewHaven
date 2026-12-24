@@ -94,6 +94,10 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part.begins_with("annex_"):
+		await _annexes(game, out, part)
+		quit()
+		return
 	if part.begins_with("granary_"):
 		await _granary(game, out, part)
 		quit()
@@ -156,6 +160,10 @@ func _run() -> void:
 		return
 	if part == "fields":
 		await _fields(game, out)
+		quit()
+		return
+	if part == "port_cats":
+		await _port(game, out, false, true)
 		quit()
 		return
 	if part == "port" or part == "boat":
@@ -727,7 +735,7 @@ func _crossing(sim: Simulation, near: Vector2i) -> Array[Vector2i]:
 
 
 ## The life of a harbour: things on the decks, gulls, people at the water, lanterns at night.
-func _port(game: Node, out: String, boat_only := false) -> void:
+func _port(game: Node, out: String, boat_only := false, cats_only := false) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
 	sim.stockpile.add(&"bread", 2000)
@@ -757,11 +765,27 @@ func _port(game: Node, out: String, boat_only := false) -> void:
 	var l := sim.harbour.layout
 	print("lanterns %d, props %s, small %d, boats %d, views %d, berth %s" % [l.lanterns.size(), l.props, l.small.size(), l.boats.size(), l.views.size(), sim.harbour.berth() != null])
 	await _frames(60)
-	if not l.boats.is_empty():
+	if not l.boats.is_empty() and not cats_only:
 		var b := l.boats[0]
 		await shoot.call("port_boat", Vector2(b.x + b.z * 1.5, b.y + b.w * 1.5 + 2), 12.0, 10.0)
 		if boat_only:
 			return
+	if cats_only:
+		var cats: Dictionary[int, Vector3] = {}
+		for cat: Array in PortCats.new(sim).now(float(sim.tick), 0.0):
+			cats[cat[0]] = (cat[2] as Transform3D).origin
+		print("cats: ", cats)
+		for id: int in cats.keys():
+			var c: Vector3 = cats[id]
+			await shoot.call("port_cat_%d" % (-id % 1000), Vector2(c.x, c.z), 150.0, 9.0)
+		var one: int = cats.keys()[0]
+		var where: Vector3 = cats[one]
+		await shoot.call("port_cat_wide", Vector2(where.x, where.z), 25.0, 16.0)
+		game.build_tool._tap(game.rig.camera.unproject_position(game.citizens_view.cats[one] - Vector3(0, 0.2, 0)))
+		await _frames(20)
+		_save(out, "port_cat_tapped")
+		print("heard: ", game.sounds.heard.has(&"purr"))
+		return
 	await shoot.call("port_day", centre, 28.0, 45.0)
 	await shoot.call("port_props", centre + Vector2(-3, -2), -30.0, 20.0)
 	await shoot.call("port_boats", Vector2(at) + Vector2(13, 6), 50.0, 18.0)
@@ -1327,6 +1351,56 @@ func _harvest(game: Node, out: String) -> void:
 
 
 ## The vegetable garden: how it grows, each vegetable, the work, and choosing what grows there.
+## The houses with a wing and a tower and the bakery with its oven house, from all sides, inside, on the site and from far away.
+func _annexes(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(6, 0)
+	sim.stockpile.add(&"bread", 40)
+	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery"}[part.get_slice("_", 1)])
+	var b: Building = sim.buildings.buildings[_place_apart(sim, what)]
+	var middle := sim.region.index(floori(b.middle().x), floori(b.middle().y))
+	_clear_around(game, middle, 18.0)
+	_hour(sim, 10)
+	var site := part.ends_with("_site")
+	var inner := part.ends_with("_in")
+	for which: int in ([] if site or inner else [0, 1, 2]):
+		while HouseModels.look_of(b) != which:
+			sim.buildings.buildings.erase(b.id)
+			game.buildings_view._remove(b.id)
+			b.id += 1
+			sim.buildings.buildings[b.id] = b
+		sim.buildings.version += 1
+		game.buildings_view._refresh(b.id)
+		_look(game, middle, -28.0 if what != &"bakery" else 28.0, 22.0)
+		await _frames(12)
+		_save(out, "look_%d" % which)
+	for yaw: float in ([] if site or inner else [35.0, 140.0, 220.0]):
+		_look(game, middle, yaw, 22.0)
+		await _frames(12)
+		_save(out, "around_%d" % roundi(yaw))
+	if inner:
+		game.buildings_view.open(b.id)
+		for yaw: float in [-28.0, 150.0]:
+			_look(game, middle, yaw, 17.0)
+			await _frames(30)
+			_save(out, "inside_%d" % roundi(yaw + 28.0))
+	if not site:
+		_look(game, middle, -28.0, 60.0)
+		await _frames(12)
+		_save(out, "far")
+		return
+	b.done = false
+	game.buildings_view._remove(b.id)
+	for p: float in [0.4, 0.65, 0.9]:
+		b.started_tick = sim.tick - roundi(p * 1000.0)
+		b.finish_tick = b.started_tick + 1000
+		game.buildings_view._refresh(b.id)
+		_look(game, middle, -28.0 if what != &"bakery" else 28.0, 22.0)
+		await _frames(12)
+		_save(out, "site_%d" % roundi(p * 100.0))
+
+
 func _granary(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true

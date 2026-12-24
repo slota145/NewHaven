@@ -416,10 +416,19 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   - Zapas widać w skrzyniach na podwórku, a po otwarciu także w skrzyniach, wieży, na półkach i pod belkami (`GranaryWork.inside`).
   - Dwa **koty** (`CatMeshes`, `GranaryWork.cats`): chodzą, siedzą, śpią, zimą jeden siedzi w środku. Czasem przebiega mysz. Na wieży kurek w kształcie kota.
   - Testy: `test_granary.gd`; zrzuty: `granary_look`, `granary_inside`, `granary_work`, `granary_carry`, `granary_ui`.
-  - Pomysły do uzgodnienia: mruczenie po stuknięciu kota, koty także w porcie, na targu i przy domach.
+- ✅ **Dobudówki domów i piekarni oraz koty w porcie** (życzenie autora, zrobione 2026-12-24):
+  - Średni dom ma skrzydło ze spiżarnią (plan L, zaułek 3×3 dla gracza), duży wieżyczkę ze schodami i lunetą, piekarnia okrągły domek pieca.
+    Mały dom zostaje prosty. Koszty, liczba miejsc i praca bez zmian; dobudówki są ozdobą. Rysuje je `AnnexModels`.
+  - `BuildingDef.body` = gdzie w planie stoi właściwa bryła; jej środek (`Building.middle()`) jest zerem modelu, więc łóżka, stół, piec i miejsca pracy
+    się nie ruszyły. **Budynki ze starych zapisów** (dawny rozmiar, puste `shape`) nie mają dobudówki i zostają co do kratki takie jak były.
+  - Koty portu (`PortCats`, do 3 zależnie od długości brzegu): chodzą po krawędzi nabrzeży, śpią w nocy, obracają się za najbliższą mewą; jeden czeka przy każdej
+    chacie rybackiej i sieciarni. Tylko widok, nic się nie zapisuje.
+  - Stuknięcie kota (portowego albo ze spichlerza): mruczenie (`purr`), dymek z imieniem; panel budynku się nie otwiera.
+  - Testy: `test_annexes.gd`; zrzuty: `annex_medium|large|bakery` (z końcówką `_in`, `_site`), `port_cats`.
+  - Do uzgodnienia: „Dobuduj” dla starych domów, odbicie lustrzane dobudówek, koty na targu i przy domach.
 - Len i konopie dopiero, gdy będzie z nich pożytek (tkacz, powroźnik).
 - **Mniej budynków na planie prostego prostokąta** (życzenie autora 2026-12-23): nowe budynki projektujemy na planie L, T, U, z przybudówką
-  albo wieżyczką; obecne domy i warsztaty dostaną takie kształty stopniowo (następny krok, `building_shapes_v01.jpg`). Budynek zajmuje tylko
+  albo wieżyczką; obecne domy i warsztaty dostają takie kształty stopniowo (domy i piekarnia gotowe; następne: magazyn na planie U i warsztaty, `building_shapes_v01.jpg`). Budynek zajmuje tylko
   kratki pod sobą, a w zaułku można coś postawić (silnik gotowy od spichlerza). Przy zmianie obecnych budynków stare zapisy muszą dalej działać.
 - ✅ **Pola rysowane po terenie** (pomysł autora, zrobione 2026-12-22, opis w notatkach na końcu). Zostało na później:
   inne zboża, len i konopie (koncept `fields_v01.jpg`), powiększanie istniejącego pola, prace ziemne (D19).

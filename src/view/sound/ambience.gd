@@ -113,7 +113,7 @@ static func look(sim: Simulation, at: Vector2) -> Around:
 	a.trees = trees / all / 9.0
 	var houses := 0
 	for b: Building in sim.buildings.buildings.values():
-		if b.done and b.cells.is_empty() and (Vector2(b.origin) + Vector2(b.size) * 0.5).distance_to(at) < REACH + 4.0:
+		if b.done and b.cells.is_empty() and b.middle().distance_to(at) < REACH + 4.0:
 			houses += 1
 	a.houses = smoothstep(0.0, 7.0, houses)
 	a.season = sim.calendar.season(sim.tick)

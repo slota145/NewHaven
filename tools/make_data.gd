@@ -8,10 +8,12 @@ extends SceneTree
 func _initialize() -> void:
 	_building(&"house_small", "Mały dom", &"housing", Vector2i(5, 6), {&"wood": 8, &"planks": 4}, 240,
 		"Dom dla jednej rodziny (4 miejsca).", Color(0.94, 0.89, 0.78), Color(0.71, 0.26, 0.18), 2.6, true, {}, [4])
-	_building(&"house_medium", "Średni dom", &"housing", Vector2i(6, 7), {&"wood": 12, &"planks": 10}, 360,
-		"Dom dla rodziny (5 miejsc).", Color(0.92, 0.86, 0.72), Color(0.55, 0.3, 0.2), 2.9, true, {}, [5])
-	_building(&"house_large", "Duży dom", &"housing", Vector2i(7, 8), {&"wood": 16, &"planks": 18}, 480,
-		"Duży dom dla licznej rodziny (6 miejsc).", Color(0.9, 0.9, 0.86), Color(0.3, 0.36, 0.45), 4.7, true, {}, [6])
+	_building(&"house_medium", "Średni dom", &"housing", Vector2i(9, 7), {&"wood": 12, &"planks": 10}, 360,
+		"Dom dla rodziny (5 miejsc) z niskim skrzydłem na spiżarnię. Wolny kąt obok skrzydła jest Twój: zmieści się tam droga albo coś małego.", Color(0.92, 0.86, 0.72), Color(0.55, 0.3, 0.2), 2.9, true, {}, [5],
+		{"body": Rect2i(3, 0, 6, 7), "gaps": [Rect2i(0, 4, 3, 3)], "door": Vector2i(6, 7)})
+	_building(&"house_large", "Duży dom", &"housing", Vector2i(9, 8), {&"wood": 16, &"planks": 18}, 480,
+		"Duży dom dla licznej rodziny (6 miejsc) z wieżyczką, z której widać, czyj statek płynie.", Color(0.9, 0.9, 0.86), Color(0.3, 0.36, 0.45), 4.7, true, {}, [6],
+		{"body": Rect2i(2, 0, 7, 8), "gaps": [Rect2i(0, 0, 2, 4), Rect2i(0, 7, 2, 1)], "door": Vector2i(5, 8)})
 	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(5, 5), {}, 180,
 		"Drwal ścina drzewa w okolicy i przynosi drewno. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach.",
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,
@@ -74,10 +76,11 @@ func _initialize() -> void:
 		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na sześć pól.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,
 		{"workers": 1, "inputs": {&"grain": 6}, "outputs": {&"flour": 6}, "time": 35, "buffer": 6, "jobs": ["młynarz", "młynarka"]}, [],
 		{"sails": true, "spots": [Vector3(0, 1.1, 180)], "poses": ["bench"]})
-	_building(&"bakery", "Piekarnia", &"food", Vector2i(6, 8), {&"wood": 10, &"planks": 12}, 420,
+	_building(&"bakery", "Piekarnia", &"food", Vector2i(8, 8), {&"wood": 10, &"planks": 12}, 420,
 		"Piecze chleb z mąki. Jedna piekarnia przerabia wszystko, co zmiele młyn. Dorosły zjada bochenek dziennie, dziecko pół.", Color(0.94, 0.86, 0.68), Color(0.69, 0.33, 0.2), 3.2, true,
 		{"workers": 2, "inputs": {&"flour": 6}, "outputs": {&"bread": 6}, "time": 35, "buffer": 6, "jobs": ["piekarz", "piekarka"]}, [],
-		{"yard": 2.6, "spots": [Vector3(1.5, 2.1, 0), Vector3(-1.0, -0.7, 180)], "poses": ["bench", "bench"]})
+		{"yard": 2.6, "spots": [Vector3(1.5, 2.1, 0), Vector3(-1.0, -0.7, 180)], "poses": ["bench", "bench"],
+		"body": Rect2i(0, 0, 6, 8), "gaps": [Rect2i(6, 0, 2, 1), Rect2i(6, 4, 2, 4)], "door": Vector2i(3, 8)})
 	_building(&"tannery", "Garbarnia", &"production", Vector2i(8, 8), {&"wood": 14, &"planks": 8}, 360,
 		"Garbarze skrobią skóry od myśliwych, moczą je w kadziach i suszą na ramie. Z jednej skóry wychodzą dwa kawałki wyprawionej. Pachnie… wyraziście, więc sąsiedzi będą to komentować.",
 		Color(0.85, 0.66, 0.36), Color(0.42, 0.5, 0.25), 2.55, true,
@@ -141,6 +144,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.side = look.get("side", 0.0)
 	def.open_walls = look.get("open", false)
 	def.gaps.assign(look.get("gaps", []))
+	def.body = look.get("body", Rect2i())
 	def.door = look.get("door", Vector2i(-1, -1))
 	def.field = look.get("field", false)
 	def.garden = look.get("garden", false)

@@ -6,9 +6,12 @@
 script = ExtResource("1_y7sbn")
 id = &"house_medium"
 display_name = "Średni dom"
-description = "Dom dla rodziny (5 miejsc)."
+description = "Dom dla rodziny (5 miejsc) z niskim skrzydłem na spiżarnię. Wolny kąt obok skrzydła jest Twój: zmieści się tam droga albo coś małego."
 category = &"housing"
-footprint = Vector2i(6, 7)
+footprint = Vector2i(9, 7)
+gaps = Array[Rect2i]([Rect2i(0, 4, 3, 3)])
+door = Vector2i(6, 7)
+body = Rect2i(3, 0, 6, 7)
 build_cost = Dictionary[StringName, int]({
 &"planks": 10,
 &"wood": 12

@@ -410,6 +410,12 @@ const TALKS: Dictionary[StringName, Array] = {
 	&"elder": [["Pamiętasz tamtą zimę?", "Pamiętam. Od tamtej pory noszę dwie pary skarpet."], ["Młodzi dziś jacyś szybcy.", "Bo jeszcze nie wiedzą, że zdążą."]],
 }
 
+## What cats say to who taps them, and their names.
+const CAT_LINES: Array[String] = ["Mrrrrrr…", "Mrrau?", "Mrrr. Mrrr. Mrr.", "Miau. (To znaczy: daj rybę.)", "Mrrr… tylko nie po brzuchu.", "Miau! Drugi raz za darmo nie ma.",
+	"…udaję, że cię nie widzę.", "Prrr? Prrr.", "Miau. Pilnuję tu wszystkiego. Śpiąc."]
+const PORT_CAT_LINES: Array[String] = ["Mrrr… czy to kuter? Mrrr!", "Tamta mewa jest gruba. Miau.", "Miau. Jedna ryba za wstęp do portu.", "Mrrr. Mewy krzyczą, a ja mam klasę.", "Mrrau? Rybak wraca? Rybak wraca!"]
+const CAT_NAMES: Array[String] = ["Kapitan", "Śledzik", "Mąka", "Bosman", "Pani Prezes", "Kluska", "Rufus", "Kotwica", "Pączek", "Admirał", "Szprotka", "Okruszek", "Burczek"]
+
 ## Trades by the building: [man, woman].
 const TRADES: Dictionary[StringName, Array] = {
 	&"woodcutter": ["drwal", "drwalka"], &"sawmill": ["tracz", "traczka"], &"quarry": ["kamieniarz", "kamieniarka"],
@@ -419,6 +425,16 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"shipyard": ["szkutnik", "szkutniczka"],
 }
+
+
+static func cat_name(id: int) -> String:
+	return CAT_NAMES[posmod(id * 5, CAT_NAMES.size())]
+
+
+## at_port: numbers of PortCats' walkers lie far below those of cats that live in buildings.
+static func cat(id: int, dice: int) -> String:
+	var lines := CAT_LINES + PORT_CAT_LINES if id <= -1000000 else CAT_LINES
+	return lines[posmod(dice, lines.size())]
 
 
 ## The line as this person says it: the forms for a man or a woman, and the names filled in.

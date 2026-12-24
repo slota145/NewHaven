@@ -176,7 +176,7 @@ static func look(def: BuildingDef, which: int) -> Look:
 
 ## The finished building as one mesh, shared by all that look the same (the mill without its sails).
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
-	var key := "%s %d %d %s %.1f" % [def.id, look_of(def, b), b.base_height - b.ground_low, detail, alpha]
+	var key := "%s %s %d %d %s %.1f" % [def.id, AnnexModels.has(def, b), look_of(def, b), b.base_height - b.ground_low, detail, alpha]
 	if not _kept.has(key):
 		if _kept.size() >= HouseModels.KEPT:
 			_kept.clear()
@@ -206,6 +206,12 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 			for wall: int in 4:
 				_wall(m, def, s, wall, detail, false)
 			_roof(m, def, s, detail, 1.0)
+		if AnnexModels.has(def, b):
+			AnnexModels.ground(m, def, b, detail)
+			AnnexModels.base(m, def, detail)
+			for wall: int in 4:
+				AnnexModels.wall(m, def, s, wall, detail, false)
+			AnnexModels.roof(m, def, s, detail, 1.0)
 		if alpha >= 0.0:
 			for i: int in m.colors.size():
 				m.colors[i].a = alpha
@@ -223,6 +229,7 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 	var s := look(def, look_of(def, b))
 	if GranaryModels.has(def):
 		return GranaryModels.parts(s, look_of(def, b), b)
+	var annex := AnnexModels.has(def, b)
 	var base := MeshBuilder.new()
 	_ground(base, def, b, true)
 	_yard(base, def)
@@ -248,10 +255,18 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 		HouseModels._base(base, s, BuildingModels.covered(def), BASE, true)
 		var from := base.colors.size()
 		_inside(base, def)
+		if annex:
+			AnnexModels.inside(base, def, look_of(def, b))
 		_mark(base, from)
+		if annex:
+			AnnexModels.ground(base, def, b, true)
+			AnnexModels.base(base, def, true)
+			AnnexModels.roof(roof, def, s, true, 1.0)
 		for wall: int in 4:
 			var m := MeshBuilder.new()
 			_wall(m, def, s, wall, true, true)
+			if annex:
+				AnnexModels.wall(m, def, s, wall, true, true)
 			walls.append(m.build())
 		_roof(roof, def, s, true, 1.0)
 		if def.id == &"bakery":
@@ -269,6 +284,8 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 		return m.build()
 	var r := BuildingModels.covered(def)
 	_ground(m, def, b, true)
+	if AnnexModels.has(def, b):
+		AnnexModels.site(m, def, b, s, progress)
 	if progress < 0.15:
 		var plot := MeshBuilder.new()
 		HouseModels._plot(plot, r)
@@ -361,7 +378,7 @@ static func _tint(c: Color, k: float) -> Color:
 
 ## The trodden plot, level with the floor, held by stones on the lower side, with grass at its edges.
 static func _ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool) -> void:
-	var half := Vector2(def.footprint) * 0.5 - Vector2(0.05, 0.05)
+	var half := Vector2(def.plot()) * 0.5 - Vector2(0.05, 0.05)
 	var drop := (b.ground_low - b.base_height) * RegionMap.HEIGHT_STEP - 0.3
 	var y := BuildingModels.FLOOR_Y
 	if not detail:
@@ -370,7 +387,7 @@ static func _ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool)
 		Vector3.UP, HouseModels.EARTH)
 	if not detail:
 		return
-	var rng := HouseModels._dice(def.footprint.x * 10 + def.footprint.y, 1)
+	var rng := HouseModels._dice(def.plot().x * 10 + def.plot().y, 1)
 	for wall: int in 4:
 		var f := HouseModels.Face.new(Rect2(-half, half * 2.0), wall)
 		HouseModels._stones(m, f, f.half, drop, y, 0.0, 0.3, rng)
@@ -380,7 +397,7 @@ static func _ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool)
 				var deep := rng.randf_range(0.12, 0.35)
 				HouseModels._plate(m, f, u, u + rng.randf_range(0.15, 0.4), y, y + rng.randf_range(0.03, 0.13), -deep, 0.0, _tint(GRASS, rng.randf_range(0.85, 1.05)))
 	# lighter and darker patches of earth
-	for i: int in def.footprint.x * 3:
+	for i: int in def.plot().x * 3:
 		var at := Vector2(rng.randf_range(-half.x + 0.1, half.x - 0.8), rng.randf_range(half.y - maxf(def.yard, 0.6), half.y - 0.5))
 		var to := at + Vector2(rng.randf_range(0.2, 0.7), rng.randf_range(0.15, 0.45))
 		var c := _tint(HouseModels.EARTH, rng.randf_range(0.86, 1.12))
@@ -407,7 +424,7 @@ static func _roof(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool, share
 		LeatherModels.roof(m, def, s, detail, share, _low(def, s.pitch), _top(def))
 		return
 	var r := BuildingModels.covered(def)
-	var rng := HouseModels._dice(def.footprint.x, 5)
+	var rng := HouseModels._dice(def.plot().x, 5)
 	HouseModels._slopes(m, s, r.size.x * 0.5 + EAVES, _low(def, s.pitch), r.size.y * 0.5 + 0.35, r.get_center().y, s.pitch, detail, share, rng)
 	if def.open_walls:
 		if share >= 1.0:

@@ -57,6 +57,8 @@ class Look:
 	var ivy := false
 	var roses := false
 	var bay := false
+	## Something was added to it (AnnexModels).
+	var annex := &""
 
 
 ## A wall seen from outside: u along it, y up, d away from it.
@@ -146,14 +148,21 @@ static func look(def: BuildingDef, which: int) -> Look:
 	return s
 
 
+static func _look_with(def: BuildingDef, b: Building) -> Look:
+	var s := look(def, look_of(b))
+	if AnnexModels.has(def, b):
+		s.annex = def.id
+	return s
+
+
 ## The finished house as one mesh, shared by all that look the same.
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
-	var key := "%s %d %d %s %.1f" % [def.id, look_of(b), b.base_height - b.ground_low, detail, alpha]
+	var key := "%s %s %d %d %s %.1f" % [def.id, AnnexModels.has(def, b), look_of(b), b.base_height - b.ground_low, detail, alpha]
 	if not _kept.has(key):
 		if _kept.size() >= KEPT:
 			_kept.clear()
 		var m := MeshBuilder.new()
-		var s := look(def, look_of(b))
+		var s := _look_with(def, b)
 		var r := BuildingModels.covered(def)
 		_ground(m, def, b, detail)
 		_base(m, s, r, BASE, detail)
@@ -161,6 +170,12 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 		for wall: int in 4:
 			_wall(m, def, s, wall, detail, false)
 		_roof(m, def, s, detail, 1.0)
+		if s.annex:
+			AnnexModels.ground(m, def, b, detail)
+			AnnexModels.base(m, def, detail)
+			for wall: int in 4:
+				AnnexModels.wall(m, def, s, wall, detail, false)
+			AnnexModels.roof(m, def, s, detail, 1.0)
 		if alpha >= 0.0:
 			for i: int in m.colors.size():
 				m.colors[i].a = alpha
@@ -175,32 +190,43 @@ static func clear() -> void:
 
 ## Pieces for looking inside, like BuildingModels.parts().
 static func parts(def: BuildingDef, b: Building) -> Dictionary:
-	var s := look(def, look_of(b))
+	var s := _look_with(def, b)
 	var r := BuildingModels.covered(def)
 	var base := MeshBuilder.new()
 	_ground(base, def, b, true)
 	_base(base, s, r, BASE, true)
 	_outside(base, s, r, true)
+	if s.annex:
+		AnnexModels.ground(base, def, b, true)
+		AnnexModels.base(base, def, true)
 	var from := base.colors.size()
 	_inside(base, def, s, r)
+	if s.annex:
+		AnnexModels.inside(base, def, look_of(b))
 	for i: int in range(from, base.colors.size()):
 		base.colors[i].a = BuildingModels.INSIDE
 	var walls: Array[ArrayMesh] = []
 	for wall: int in 4:
 		var m := MeshBuilder.new()
 		_wall(m, def, s, wall, true, true)
+		if s.annex:
+			AnnexModels.wall(m, def, s, wall, true, true)
 		walls.append(m.build())
 	var roof := MeshBuilder.new()
 	_roof(roof, def, s, true, 1.0)
+	if s.annex:
+		AnnexModels.roof(roof, def, s, true, 1.0)
 	return {"base": base.build(), "walls": walls, "roof": roof.build()}
 
 
 ## A house being built.
 static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	var m := MeshBuilder.new()
-	var s := look(def, look_of(b))
+	var s := _look_with(def, b)
 	var r := BuildingModels.covered(def)
 	_ground(m, def, b, true)
+	if s.annex:
+		AnnexModels.site(m, def, b, s, progress)
 	if progress < 0.15:
 		_plot(m, r)
 	else:
@@ -289,14 +315,14 @@ static func _eave_y(def: BuildingDef) -> float:
 
 ## The levelled plot: beaten earth held by stones on the lower side.
 static func _ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool) -> void:
-	var half := Vector2(def.footprint) * 0.5 - Vector2(0.05, 0.05)
+	var half := Vector2(def.plot()) * 0.5 - Vector2(0.05, 0.05)
 	var drop := (b.ground_low - b.base_height) * RegionMap.HEIGHT_STEP - 0.3
 	if not detail:
 		m.box(Vector3(-half.x, drop, -half.y), Vector3(half.x, SLAB - 0.02, half.y), STONES[0])
 	m.quad(Vector3(-half.x, SLAB, -half.y), Vector3(half.x, SLAB, -half.y), Vector3(half.x, SLAB, half.y),
 		Vector3(-half.x, SLAB, half.y), Vector3.UP, EARTH)
 	if detail:
-		var rng := _dice(def.footprint.x, 1)
+		var rng := _dice(def.plot().x, 1)
 		for wall: int in 4:
 			var f := Face.new(Rect2(-half, half * 2.0), wall)
 			_stones(m, f, f.half, drop, SLAB, 0.0, 0.3, rng)
@@ -374,7 +400,7 @@ static func _wall(m: MeshBuilder, def: BuildingDef, s: Look, wall: int, detail: 
 			_window(m, f, -f.half * 0.48, 1.15, w, 0.85, s, not s.logs, detail)
 		elif wall < 2:
 			for u: float in [-f.half * 0.46, f.half * 0.46]:
-				if not (wall == 0 and s.lean_to and u > 0.0):
+				if not (wall == 0 and s.lean_to and u > 0.0) and not AnnexModels.hides(s.annex, wall, u):
 					_window(m, f, u, 1.15, w, 0.85, s, not s.logs, detail)
 	if wall == 2:
 		_door(m, f, door, s, detail)
@@ -443,6 +469,8 @@ static func _large_windows(m: MeshBuilder, s: Look, f: Face, up: Face, wall: int
 			_plate(m, f, -0.16, 0.04, 2.08, 2.14, 0.1, 0.3, IRON)
 	elif wall < 2:
 		for u: float in [-1.65, 1.65]:
+			if AnnexModels.hides(s.annex, wall, u):
+				continue
 			if s.bay and wall == 0 and u < 0.0:
 				_bay(m, f, u, s, detail)
 			else:
@@ -723,7 +751,7 @@ static func _inner_wall(m: MeshBuilder, def: BuildingDef, s: Look, f: Face, wall
 		panes = [Vector2(-f.half * 0.5, 1.15)]
 		_plate(m, f, _door_u(s) - 0.45, _door_u(s) + 0.45, BuildingModels.FLOOR_Y, 2.2, 0.0, 0.06, WOOD)
 	for p: Vector2 in panes:
-		if wall == 0 and s.lean_to and p.x > 0.0:
+		if wall == 0 and s.lean_to and p.x > 0.0 or AnnexModels.hides(s.annex, wall, p.x):
 			continue
 		_plate(m, f, p.x - 0.42, p.x + 0.42, p.y - 0.07, p.y + 0.92, 0.0, 0.05, c)
 		for a: float in [-0.34, 0.03]:

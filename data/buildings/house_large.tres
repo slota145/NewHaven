@@ -6,9 +6,12 @@
 script = ExtResource("1_lxsgs")
 id = &"house_large"
 display_name = "Duży dom"
-description = "Duży dom dla licznej rodziny (6 miejsc)."
+description = "Duży dom dla licznej rodziny (6 miejsc) z wieżyczką, z której widać, czyj statek płynie."
 category = &"housing"
-footprint = Vector2i(7, 8)
+footprint = Vector2i(9, 8)
+gaps = Array[Rect2i]([Rect2i(0, 0, 2, 4), Rect2i(0, 7, 2, 1)])
+door = Vector2i(5, 8)
+body = Rect2i(2, 0, 7, 8)
 build_cost = Dictionary[StringName, int]({
 &"planks": 18,
 &"wood": 16

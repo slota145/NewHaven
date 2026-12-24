@@ -71,6 +71,7 @@ func _run() -> void:
 		b.id = 3
 		b.def_id = id
 		b.size = def.footprint
+		BuildingSystem.outline(b, def, 128)
 		b.done = true
 		b.paved = true
 		var looks: Array[ArrayMesh] = [BuildingModels.finished(def, b, true)]

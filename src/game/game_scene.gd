@@ -161,6 +161,7 @@ func _ready() -> void:
 	sounds.rig = rig
 	sounds.birds = birds
 	sounds.port_life = port_life
+	citizens_view.port_life = port_life
 	sounds.buildings = buildings_view
 	sounds.citizens = citizens_view
 	sounds.ships = ship_view
@@ -211,6 +212,7 @@ func _ready() -> void:
 	ui.add_child(speech)
 	build_tool.person_at = func(at: Vector2) -> int: return citizens_view.person_at(at, rig.camera)
 	build_tool.person_tapped.connect(speech.poke)
+	speech.purred.connect(func(at: Vector3) -> void: sounds.play(&"purr", at))
 	var bar := TimeBar.new()
 	ui.add_child(bar)
 	bar.setup(sim, runner.clock)
