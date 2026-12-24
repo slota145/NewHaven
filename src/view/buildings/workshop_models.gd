@@ -177,6 +177,8 @@ static func look(def: BuildingDef, which: int) -> Look:
 ## The finished building as one mesh, shared by all that look the same (the mill without its sails).
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
 	var key := "%s %s %d %d %s %.1f" % [def.id, AnnexModels.has(def, b), look_of(def, b), b.base_height - b.ground_low, detail, alpha]
+	if b.pier:
+		key += " pier %d %s" % [b.over_water, b.stage.is_empty()]
 	if not _kept.has(key):
 		if _kept.size() >= HouseModels.KEPT:
 			_kept.clear()

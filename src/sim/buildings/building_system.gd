@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -17,6 +17,7 @@ const PROBLEM_TEXT := {
 	Problem.NO_FACE: "Kamieniołom musi stać tyłem do dużej skały",
 	Problem.NO_WATER: "Rybacy muszą mieć blisko do wody",
 	Problem.NO_SHORE: "Stocznia musi stać na płaskim brzegu, przodem do głębokiej wody",
+	Problem.HIGH_SHORE: "Brzeg jest tu za wysoki na pomost nad wodą",
 	Problem.TOO_SMALL: "Za małe pole",
 	Problem.TOO_BIG: "Za duże pole",
 }
@@ -30,6 +31,8 @@ var occupancy := PackedInt32Array()
 var fields := PackedByteArray()
 ## Goes up when a building appears, is finished or disappears (for things worked out from their places).
 var version := 0
+## Cells of decks and landing stages at the water -> the building they belong to. Its people walk there.
+var decks: Dictionary[int, int] = {}
 
 var _sim: Simulation
 var _next_id := 1
@@ -104,6 +107,17 @@ static func heights_of(map: RegionMap, cells: PackedInt32Array) -> Vector2i:
 	return out
 
 
+## The same, but a building that may have a pier stands on what is dry; under its deck may be water.
+func footing(def: BuildingDef, cells: PackedInt32Array) -> Vector2i:
+	if not LandingStage.fits(def):
+		return heights_of(_sim.region, cells)
+	var dry := PackedInt32Array()
+	for cell: int in cells:
+		if _sim.region.terrain[cell] != RegionMap.WATER:
+			dry.append(cell)
+	return heights_of(_sim.region, dry)
+
+
 ## Why a building cannot stand there (Problem.NONE = it can).
 func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -> Problem:
 	var def: BuildingDef = _sim.building_defs.get(def_id)
@@ -118,12 +132,19 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 	var bad_terrain := false
 	var rock := 0
 	var cells := cells_at(def, origin, rotation, map.size, flip)
+	var wet := false
+	var house := _shape_of(def, origin, rotation, flip).body if LandingStage.fits(def) else rect
 	for cell: int in cells:
 		var x := cell % map.size
 		@warning_ignore("integer_division")
 		var z := cell / map.size
 		if map.is_water(x, z):
-			return Problem.WATER
+			if house.has_point(Vector2i(x, z)):
+				return Problem.WATER
+			if not LandingStage.unused(_sim, cell):
+				return Problem.OCCUPIED
+			wet = true
+			continue
 		var tid := map.terrain_id(x, z)
 		var tdef: TerrainDef = _sim.terrain_defs.get(tid)
 		if tid == &"rock":
@@ -145,14 +166,18 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 		for cell: int in cells:
 			if _too_steep(cell):
 				return Problem.STEEP
-	elif level(def, heights_of(map, cells)) < 0:
-		return Problem.STEEP
+	else:
+		var ground := level(def, footing(def, cells))
+		if ground < 0:
+			return Problem.STEEP
+		if wet and ground - map.water_level > LandingStage.HIGHEST:
+			return Problem.HIGH_SHORE
 	for cell: int in cells:
 		if occupancy[cell] != 0:
 			return Problem.OCCUPIED
 		if _sim.roads.has(cell):
 			return Problem.ROAD
-	if def.harvest == &"fish" and not grounds_at(def, origin, rotation, true).enough():
+	if def.harvest == &"fish" and not grounds_at(def, origin, rotation, true, flip).enough():
 		return Problem.NO_WATER
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
 		return Problem.COST
@@ -184,12 +209,45 @@ func _check_shore(def: BuildingDef, rect: Rect2i, rotation: int) -> Problem:
 
 
 ## Where the people of a fisher's hut at that place would fish.
-func grounds_at(def: BuildingDef, origin: Vector2i, rotation: int, quick := false) -> FishingGrounds:
+func grounds_at(def: BuildingDef, origin: Vector2i, rotation: int, quick := false, flip := false) -> FishingGrounds:
+	var b := _shape_of(def, origin, rotation, flip) if quick else planned(def, origin, rotation, flip)
+	return FishingGrounds.find(_sim, b, def.work_radius, quick)
+
+
+## A building as it would stand there, with its floor and, if it fits, its landing stage.
+func planned(def: BuildingDef, origin: Vector2i, rotation: int, flip := false) -> Building:
+	var b := _shape_of(def, origin, rotation, flip)
+	var heights := footing(def, cells_of(b))
+	var ground := level(def, heights)
+	b.base_height = ground if ground >= 0 else heights.y
+	b.ground_low = heights.x
+	add_stage(b, def)
+	return b
+
+
+func _shape_of(def: BuildingDef, origin: Vector2i, rotation: int, flip: bool) -> Building:
 	var b := Building.new()
+	b.def_id = def.id
 	b.origin = origin
 	b.rotation = posmod(rotation, 4)
 	b.size = rotated_size(def, rotation)
-	return FishingGrounds.find(_sim, b.rect(), b.door(), def.work_radius, quick)
+	b.flip = flip and def.flips()
+	outline(b, def, _sim.region.size)
+	return b
+
+
+## With the floor known: whether it has a pier, and the stage beside it.
+func add_stage(b: Building, def: BuildingDef) -> void:
+	if not LandingStage.fits(def) or b.shape.is_empty():
+		return
+	b.stage = LandingStage.of(_sim, def, b)
+	b.pier = not b.stage.is_empty()
+	for cell: int in b.shape:
+		b.pier = b.pier or _sim.region.terrain[cell] == RegionMap.WATER
+	if b.pier:
+		b.over_water = b.base_height - _sim.region.water_level
+	b.shape.append_array(b.stage)
+	b.shape.sort()
 
 
 ## A quarry here is cut into a big rock; in older regions it lies on flat rock.
@@ -237,8 +295,8 @@ func can_extend(b: Building) -> bool:
 	return def != null and def.body.size.x > 0 and b.done and b.shape.is_empty() and b.size == (Vector2i(def.body.size.y, def.body.size.x) if b.rotation % 2 else def.body.size)
 
 
-## The outline this building would have.
-func extended(b: Building, def: BuildingDef, flip: bool) -> Building:
+## The outline this building would have; with_stage: also whether there would be a landing stage (takes longer).
+func extended(b: Building, def: BuildingDef, flip: bool, with_stage := true) -> Building:
 	var out := Building.new()
 	out.id = b.id
 	out.def_id = b.def_id
@@ -253,7 +311,9 @@ func extended(b: Building, def: BuildingDef, flip: bool) -> Building:
 	out.base_height = b.base_height
 	out.ground_low = b.ground_low
 	if Rect2i(0, 0, _sim.region.size, _sim.region.size).encloses(out.rect()):
-		out.ground_low = mini(b.ground_low, heights_of(_sim.region, out.shape).x)
+		out.ground_low = mini(b.ground_low, footing(def, out.shape).x)
+		if with_stage:
+			add_stage(out, def)
 	return out
 
 
@@ -263,7 +323,7 @@ func extend_problem(id: int, flip: bool) -> Problem:
 	if b == null or not can_extend(b):
 		return Problem.UNKNOWN
 	var def: BuildingDef = _sim.building_defs[b.def_id]
-	var after := extended(b, def, flip)
+	var after := extended(b, def, flip, false)
 	var map := _sim.region
 	if not Rect2i(0, 0, map.size, map.size).encloses(after.rect()):
 		return Problem.OUTSIDE
@@ -272,17 +332,22 @@ func extend_problem(id: int, flip: bool) -> Problem:
 			continue
 		@warning_ignore("integer_division")
 		var p := Vector2i(cell % map.size, cell / map.size)
-		if map.is_water(p.x, p.y):
+		var wet := map.is_water(p.x, p.y)
+		if wet and not LandingStage.fits(def):
 			return Problem.WATER
+		if wet and not LandingStage.unused(_sim, cell):
+			return Problem.OCCUPIED
+		if wet and b.base_height - map.water_level > LandingStage.HIGHEST:
+			return Problem.HIGH_SHORE
 		var tid := map.terrain_id(p.x, p.y)
 		var tdef: TerrainDef = _sim.terrain_defs.get(tid)
-		if (tdef != null and not tdef.buildable) or (not def.allowed_terrain.is_empty() and tid not in def.allowed_terrain):
+		if not wet and ((tdef != null and not tdef.buildable) or (not def.allowed_terrain.is_empty() and tid not in def.allowed_terrain)):
 			return Problem.TERRAIN
 		if occupancy[cell] != 0:
 			return Problem.OCCUPIED
 		if _sim.roads.has(cell):
 			return Problem.ROAD
-		if map.heights[cell] > b.base_height + def.max_cut or map.heights[cell] < b.base_height - def.max_fill:
+		if not wet and (map.heights[cell] > b.base_height + def.max_cut or map.heights[cell] < b.base_height - def.max_fill):
 			return Problem.STEEP
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(def.annex_cost):
 		return Problem.COST
@@ -306,6 +371,9 @@ func extend(id: int, flip: bool) -> void:
 	b.body = after.body
 	b.gate = after.gate
 	b.flip = after.flip
+	b.stage = after.stage
+	b.pier = after.pier
+	b.over_water = after.over_water
 	b.ground_low = after.ground_low
 	b.adding = true
 	b.started_tick = _sim.tick
@@ -322,6 +390,7 @@ func _on_extended(event: Dictionary) -> void:
 		return
 	b.adding = false
 	version += 1
+	_sim.routine.on_landing_changed()
 	_sim.chronicle.add(&"extended", [(_sim.building_defs[b.def_id] as BuildingDef).display_name])
 	_sim.events.building_changed.emit(b.id)
 
@@ -466,7 +535,7 @@ func _start(b: Building, def: BuildingDef) -> int:
 		_sim.stockpile.take_all(cost_of(def, b.cells.size()))
 	b.id = _next_id
 	_next_id += 1
-	var heights := heights_of(_sim.region, cells_of(b))
+	var heights := footing(def, cells_of(b))
 	b.ground_low = heights.x
 	if def.field:
 		b.base_height = heights.y
@@ -490,6 +559,7 @@ func _start(b: Building, def: BuildingDef) -> int:
 		_sim.events.terrain_changed.emit(b.rect())
 	else:
 		b.base_height = level(def, heights)
+		add_stage(b, def)
 		_dig(b)
 	b.started_tick = _sim.tick
 	b.finish_tick = _sim.tick + maxi(1, roundi(def.build_time * clampf(share, 0.5, 3.0) * _sim.setup.build_time_multiplier))
@@ -514,6 +584,8 @@ func _take_ground(b: Building) -> void:
 	_sim.routine.on_building_placed(b)
 	_sim.feast.on_ground_taken()
 	_sim.wildlife.on_building_placed(b.rect())
+	if b.pier:
+		_sim.fleet.refresh()
 
 
 ## Removes a building: a construction site gives back its whole cost, a finished building half of it.
@@ -546,7 +618,7 @@ func demolish(id: int) -> void:
 	version += 1
 	_sim.paths.update_rect(b.rect())
 	_sim.routine.on_building_removed(b)
-	if def and def.slip:
+	if def and (def.slip or b.pier):
 		_sim.fleet.refresh()
 	_sim.events.building_removed.emit(id)
 
@@ -597,6 +669,10 @@ func _fill(b: Building, value: int) -> void:
 	for cell: int in cells_of(b):
 		occupancy[cell] = value
 		fields[cell] = 1 if value and not b.cells.is_empty() else 0
+		if value and b.pier and not b.body.has_point(Vector2i(cell % _sim.region.size, floori(float(cell) / _sim.region.size))):
+			decks[cell] = value
+		else:
+			decks.erase(cell)
 
 
 func to_dict() -> Dictionary:
@@ -610,6 +686,7 @@ func from_dict(d: Dictionary) -> void:
 	buildings.clear()
 	occupancy.fill(0)
 	fields.fill(0)
+	decks.clear()
 	version += 1
 	_next_id = int(d.get("next_id", 1))
 	for entry: Dictionary in d.get("buildings", []):

@@ -23,13 +23,16 @@ var cells := PackedInt32Array()
 var shape := PackedInt32Array()
 ## Where the building itself stands when something was added to it (BuildingDef.body); empty = all of it.
 var body := Rect2i()
+## What was added to it stands in the water, or has a landing stage there; and the cells of the stage (LandingStage).
+var pier := false
+var stage := PackedInt32Array()
 ## The cell before the door where the building has its own place for it. A drawn field's gate: the cell outside it ((-1, -1) = in the middle of the front, as in a building).
 var gate := Vector2i(-1, -1)
 ## A quarry cut into a big rock (RockFace), not lying on flat rock.
 var face := false
 ## A shipyard standing at a stone quay, paved on its level (ShoreFace).
 var paved := false
-## How many height steps the yard of a shipyard is above the water.
+## How many height steps the yard of a shipyard, or the ground under a hut with a pier, is above the water.
 var over_water := 6
 ## Cells of its beach that are water (ShoreFace.Site).
 var wet: Array[int] = []
@@ -138,6 +141,10 @@ func to_dict() -> Dictionary:
 		d["over"] = over_water
 	if paved:
 		d["paved"] = true
+	if pier:
+		d["pier"] = true
+	if not stage.is_empty():
+		d["stage"] = Array(stage)
 	if order:
 		d["order"] = order.to_dict()
 	if not cells.is_empty():
@@ -172,6 +179,9 @@ static func from_dict(d: Dictionary) -> Building:
 	b.adding = bool(d.get("adding", false))
 	b.face = bool(d.get("face", false))
 	b.paved = bool(d.get("paved", false))
+	b.pier = bool(d.get("pier", false))
+	for cell: Variant in d.get("stage", []):
+		b.stage.append(int(cell))
 	for bits: Variant in d.get("wet", []):
 		b.wet.append(int(bits))
 	b.over_water = int(d.get("over", 6))

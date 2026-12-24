@@ -440,11 +440,17 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   Czas pracy i bilans drewna bez zmian. Dach wiaty wspólny z tartakiem: `AnnexModels.lean_roof`. Chaty bez wiaty wyglądają i działają jak przedtem.
   Testy: `test_hut.gd`; zrzuty: `splitting`, `annex_hut`, `annex_hut_in`, `annex_hut_site`.
 - ✅ **Chata rybacka na planie L** (zgoda autora, zrobione 2026-12-24; `FisherModels`, `FishWork`): stara chata 6 × 8 plus z boku, od frontu, drewniany pomost
-  na palach 3 × 4 (`annex`, można dobudować i odbić). Pomost stoi na lądzie, nie nad wodą. Ryby liczą się przy drzwiach jak dotąd, a `Citizen.splits` mówi,
+  na palach 3 × 4 (`annex`, można dobudować i odbić). Od następnego kroku może stać nad wodą (niżej). Ryby liczą się przy drzwiach jak dotąd, a `Citizen.splits` mówi,
   ile z nich rybak jeszcze oprawia przy stole, niesie w koszu i wiesza; na suszarni wisi `output` minus to, co jeszcze w robocie (24 miejsca = bufor).
   Kto nie ma ryb, naprawia sieć. Czas pracy i bilans bez zmian. Mewy: słupki pomostu to żerdzie (`PortLifeView`, `DECK_REACH`), a gdy nie ma jeszcze portu
   ani stoczni, 3 mewy mieszkają przy pierwszej takiej chacie. Chaty bez pomostu wyglądają i działają jak przedtem.
   Testy: `test_drying.gd`; zrzuty: `drying`, `annex_fisher`, `annex_fisher_in`, `annex_fisher_site`.
+- ✅ **Pomost chaty nad wodą** (życzenie autora, zrobione 2026-12-24; `LandingStage`): chata stoi na suchym, ale kratki pomostu mogą być wodą, gdy jej podłoga
+  jest najwyżej `HIGHEST` = 6 kroków nad wodą. Gdzie jest miejsce na dwie łódki i dokąd pływać, dochodzi niska kładka 1 × 4 (`BuildingDef.landing`, `Building.stage`,
+  `pier`; zapisywane) i `FishingGrounds.stage`: tam cumują łódki i tam się je rozładowuje. Ludzie idą stałą drogą przez podwórko i pomost (`landing_way`, `walkway`);
+  dla innych te kratki są zajęte, a `BuildingSystem.decks` mówi, że to nie woda. Gdy ktoś zabuduje wodę przed kładką, łódki wracają na brzeg.
+  Narzędzie budowania samo szuka takiego miejsca do 4 m od wskazanego (`nearest`); „Obróć” i „Odbij” wybierają inne ustawienie, a gdy go nie ma, obracają zwyczajnie.
+  „Dobuduj” też działa nad wodą. Chaty, które już mają pomost na lądzie, zostają bez zmian. Testy: `test_landing.gd`; zrzuty: `stage`, `stage_4`, `stage_4_unload`.
 - ✅ **Drobiazgi przy domach i ostrzenie pił** (zgoda autora, zrobione 2026-12-24; `HomeLife`, `HomeYard`, `HomesView`):
   - Rzeczy przybywają z czasem mieszkania (`Household.settled_tick`): doniczka od razu, ławka po dniu, druga doniczka po dwóch, beczka na deszczówkę
     po trzech; konik, gdy jest małe dziecko; doniczki i dynia według pory roku. Tylko ławka coś znaczy w symulacji: wolni dorośli na niej

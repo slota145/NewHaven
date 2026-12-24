@@ -22,6 +22,10 @@ extends Resource
 @export var annex: String
 @export var annex_cost: Dictionary[StringName, int] = {}
 @export var annex_time: int = 0
+## Cells beside the footprint for a low landing stage at the water (empty = never), and the way of people to
+## it from the door, cell by cell. What was added may then stand in the water as well.
+@export var landing := Rect2i()
+@export var landing_way: Array[Vector2i] = []
 ## Goods taken from the settlement stock when the building is placed.
 @export var build_cost: Dictionary[StringName, int] = {}
 ## Game minutes (ticks) the construction takes.

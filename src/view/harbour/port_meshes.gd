@@ -338,6 +338,20 @@ const OAR_AT := Vector3(0.6, 0.58, -0.6)
 
 
 ## A rowing boat, 3.4 m along z (bow to +z); y = 0 is the waterline. oars: laid inside (not while somebody rows).
+## The rope from the bow of a rowing boat to a post of the stage beside it, in the space of the boat.
+static func mooring(side: int) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var from := Vector3(0, 0.62, 1.84)
+	var to := Vector3(side * 0.92, 0.62, 2.2)
+	var last := from
+	for i: int in range(1, 5):
+		var t := i / 4.0
+		var p := from.lerp(to, t) - Vector3(0, sin(t * PI) * 0.16, 0)
+		m.beam(last, p, 0.045, HouseModels.ROPE)
+		last = p
+	return m.build()
+
+
 static func rowboat(oars := true) -> MeshBuilder:
 	var m := MeshBuilder.new()
 	const STEP := 0.2

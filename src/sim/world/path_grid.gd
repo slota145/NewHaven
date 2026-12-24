@@ -133,7 +133,7 @@ func is_blocked(cell: int) -> bool:
 
 
 func is_water(cell: int) -> bool:
-	return _map.terrain[cell] == RegionMap.WATER and not _sim.roads.has_deck(cell)
+	return _map.terrain[cell] == RegionMap.WATER and not _sim.roads.has_deck(cell) and not _sim.buildings.decks.has(cell)
 
 
 ## Free dry ground a person can stand on.
@@ -280,6 +280,8 @@ func _times_of(way: PackedInt32Array) -> PackedInt32Array:
 func cell_time(cell: int) -> float:
 	if _sim.roads.kinds.has(cell):
 		return RoadSystem.TIME[_sim.roads.kinds[cell]]
+	if _sim.buildings.decks.has(cell):
+		return 1.0
 	return _ground_time[_map.terrain[cell]] * LEVEL_TIME[levels.get(cell, 0)]
 
 

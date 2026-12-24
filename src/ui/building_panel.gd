@@ -178,10 +178,15 @@ func _ask_annex(ask: bool) -> void:
 	_asking = ask
 	if ask:
 		_flip = false
+		var found := false
+		var b: Building = _sim.buildings.buildings[_id]
 		for flip: bool in [false, true]:
-			if _sim.buildings.extend_problem(_id, flip) in [BuildingSystem.Problem.NONE, BuildingSystem.Problem.COST]:
+			if _sim.buildings.extend_problem(_id, flip) not in [BuildingSystem.Problem.NONE, BuildingSystem.Problem.COST]:
+				continue
+			# rather where boats can be moored at it
+			if not found or not _sim.buildings.extended(b, _sim.building_defs[b.def_id], flip).stage.is_empty():
 				_flip = flip
-				break
+			found = true
 	annex_wanted.emit(_id if ask else 0, _flip)
 
 

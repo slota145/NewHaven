@@ -725,8 +725,18 @@ func _moor() -> void:
 		for i: int in g.boats:
 			if not _out.has(Vector2i(id, i)):
 				var at := g.berth(i)
-				_show_load(&"rowboat", Transform3D(Basis(Vector3.UP, at.z), Vector3(at.x, _water_y() + PortLifeView.BOAT_ABOVE, at.y))
-					* PortLifeView.boat_rocking(now, id + i * 2.3))
+				var hull := Transform3D(Basis(Vector3.UP, at.z), Vector3(at.x, _water_y() + PortLifeView.BOAT_ABOVE, at.y)) \
+					* PortLifeView.boat_rocking(now, id + i * 2.3)
+				_show_load(&"rowboat", hull)
+				_show_mooring(g, i, hull)
+
+
+## The rope of a boat at the landing stage, to the post between both boats.
+func _show_mooring(g: FishingGrounds, number: int, hull: Transform3D) -> void:
+	if g.stage:
+		var other := g.berth(1 - number)
+		var to := Vector3(other.x, hull.origin.y, other.y) - hull.origin
+		_show_load(&"mooring_right" if to.dot(hull.basis.x) > 0.0 else &"mooring_left", hull)
 
 
 ## The place at the water where a fisher stands (zero: it is gone).
@@ -833,6 +843,7 @@ func _unload(c: Citizen, time: float) -> Array:
 	var hull := Transform3D(Basis(Vector3.UP, home.z), Vector3(home.x, _water_y() + PortLifeView.BOAT_ABOVE, home.y)) \
 		* PortLifeView.boat_rocking(Time.get_ticks_msec() / 1000.0, c.building_id + number * 2.3)
 	_show_load(&"rowboat", hull)
+	_show_mooring(g, number, hull)
 	var out := Vector2(g.landing.z, g.landing.w)
 	var along := Vector2(absf(out.y), absf(out.x))
 	var inner := Vector2(g.landing.x + 0.5, g.landing.y + 0.5)
@@ -840,6 +851,8 @@ func _unload(c: Citizen, time: float) -> Array:
 	var ground := _ground(at - out * 0.3)
 	# the basket stands beside, away from the other boat
 	var side := along * (-0.8 if number == 0 and g.boats == 2 else 0.8)
+	if g.stage:
+		side *= -0.72  # between them: at the ends are the steps
 	var basket := Vector3(at.x + side.x - out.x * 0.15, _ground(at + side - out * 0.3) + 0.16, at.y + side.y - out.y * 0.15)
 	var gone := (time - (c.until_tick - RoutineSystem.UNLOAD_TICKS * c.fish)) / RoutineSystem.UNLOAD_TICKS
 	var done := clampi(floori(gone), 0, c.fish)
@@ -2148,6 +2161,14 @@ static func look_of(c: Citizen, pose: float) -> Color:
 
 
 func _ground(at: Vector2) -> float:
+	if not _sim.buildings.decks.is_empty():
+		var cell := Vector2i(at.floor())
+		var b: Building = _sim.buildings.buildings.get(_sim.buildings.at(cell))
+		if b and not b.stage.is_empty():
+			# people cross its yard and its deck to the boats
+			if b.stage.has(_sim.region.index(cell.x, cell.y)):
+				return _sim.region.water_level_m() + FisherModels.STAGE
+			return b.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y + 0.02
 	return maxf(_sim.roads.height_m(floori(at.x), floori(at.y)), _sim.region.water_level_m() - 0.1)
 
 

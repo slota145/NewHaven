@@ -24,6 +24,8 @@ const NONE := Vector2i(-1, -1)
 const ROCK_REACH := 12
 ## A shipyard looks for the shore this far around (m).
 const SHORE_REACH := 10
+## The hut of fishers takes a place where its deck is over the water when there is one so near (m).
+const DECK_REACH := 4
 
 ## Says who of the people is at a place on the screen (0 = nobody).
 var person_at: Callable
@@ -37,6 +39,8 @@ var rotation_q := 0
 ## The mirror image, for buildings that are not the same on both sides.
 var flip := false
 var origin := NONE
+## Turned by the player to where no such place is: it stays as it is.
+var _loose := false
 var problem: BuildingSystem.Problem = BuildingSystem.Problem.NONE
 ## Extra line for the build bar (e.g. trees within a woodcutter's reach).
 var hint := ""
@@ -81,6 +85,7 @@ func start(p_def_id: StringName) -> void:
 	def_id = p_def_id
 	flip = flip and can_flip()
 	origin = NONE
+	_loose = false
 	var centre := _cell_at(get_viewport().get_visible_rect().size * 0.5)
 	if centre != NONE:
 		_move_to(centre)
@@ -102,6 +107,12 @@ func rotate_building() -> void:
 		for k: int in range(1, 4):
 			if _snap(centre, (rotation_q + k) % 4):
 				return
+	if _seeks_deck() and origin != NONE:
+		for k: int in range(1, 4):
+			var turn := (rotation_q + k) % 4
+			if _snap_deck(centre, [turn + (4 if flip else 0), turn + (0 if flip else 4)]):
+				return
+		_loose = true
 	rotation_q = (rotation_q + 1) % 4
 	if origin != NONE:
 		origin = NONE
@@ -117,6 +128,11 @@ func can_flip() -> bool:
 ## Swaps left and right.
 func flip_building() -> void:
 	if active() and can_flip():
+		if _seeks_deck() and origin != NONE:
+			var other := 0 if flip else 4
+			if _snap_deck(_centre_cell(), [rotation_q + other, (rotation_q + 1) % 4 + other, (rotation_q + 2) % 4 + other, (rotation_q + 3) % 4 + other]):
+				return
+			_loose = true
 		flip = not flip
 		_refresh()
 
@@ -260,7 +276,10 @@ func _tap(screen_pos: Vector2) -> void:
 
 ## Puts the preview so that the given cell is in its middle.
 ## A quarry goes to the nearest free place at a big rock by itself and turns its back to it, a shipyard to the shore.
+## A fishers' hut with the shore at hand turns so that its deck is over the water.
 func _move_to(cell: Vector2i) -> void:
+	if _seeks_deck() and not _loose and _snap_deck(cell):
+		return
 	if not (_seeks_rock() or _seeks_shore()) or not _snap(cell):
 		_set_origin(cell - _half())
 
@@ -279,6 +298,26 @@ func _seeks_rock() -> bool:
 func _seeks_shore() -> bool:
 	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
 	return def != null and def.slip
+
+
+func _seeks_deck() -> bool:
+	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
+	return def != null and LandingStage.fits(def)
+
+
+## ways: quarter turns, + 4 when mirrored; empty = all, the present one first.
+func _snap_deck(cell: Vector2i, ways: Array[int] = []) -> bool:
+	var sim := runner.simulation
+	var spot := LandingStage.nearest(sim, sim.building_defs[def_id], cell, DECK_REACH, rotation_q, flip, ways)
+	if spot.z < 0:
+		return false
+	_loose = false
+	if spot.z % 4 != rotation_q or (spot.z >= 4) != flip:
+		rotation_q = spot.z % 4
+		flip = spot.z >= 4
+		origin = NONE
+	_set_origin(Vector2i(spot.x, spot.y))
+	return true
 
 
 func _snap(cell: Vector2i, only := -1) -> bool:
@@ -321,7 +360,7 @@ func _refresh() -> void:
 	var ok := problem == BuildingSystem.Problem.NONE
 	var s := size()
 	var cells := BuildingSystem.cells_at(def, origin, rotation_q, sim.region.size, flip)
-	var heights := BuildingSystem.heights_of(sim.region, cells) if not cells.is_empty() else sim.region.height_range(Rect2i(origin, s))
+	var heights := sim.buildings.footing(def, cells) if not cells.is_empty() else sim.region.height_range(Rect2i(origin, s))
 	var floor_level := BuildingSystem.level(def, heights)
 	# the building itself, see-through (on steep ground: at the highest point)
 	var b := Building.new()
@@ -346,6 +385,9 @@ func _refresh() -> void:
 			b.base_height = site.ground - 1
 			b.wet = site.wet
 			b.over_water = site.ground - sim.region.water_level
+	sim.buildings.add_stage(b, def)
+	if not b.shape.is_empty():
+		cells = b.shape
 	_preview_material.no_depth_test = b.face or (def.slip and not b.paved)  # seen through the rock that will be cut away
 	_preview.mesh = BuildingModels.build(def, b, 1.0, 1.0)
 	var centre := Vector2(origin) + Vector2(s) * 0.5
@@ -353,14 +395,14 @@ func _refresh() -> void:
 		Vector3(b.middle().x, b.base_height * RegionMap.HEIGHT_STEP + 0.02, b.middle().y))
 	_preview_material.albedo_color = Color(1, 1, 1, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55)
 	_preview.visible = true
-	_grid.mesh = _grid_mesh(Rect2i(origin, s), cells, ok)
+	_grid.mesh = _grid_mesh(Rect2i(origin, s), cells, ok, b.body if LandingStage.fits(def) else Rect2i(origin, s))
 	hint = ""
 	if def.harvest == &"tree":
 		var trees := sim.production.trees_in_radius(centre, def.work_radius)
 		hint = "drzewa w zasięgu: %d" % trees
 	elif def.harvest == &"fish":
-		var g := sim.buildings.grounds_at(def, origin, rotation_q)
-		hint = "łódki: %d, miejsca z wędką: %d" % [g.boats, g.places.size()]
+		var g := FishingGrounds.find(sim, b, def.work_radius)
+		hint = "%s: %d, miejsca z wędką: %d" % ["łódki przy pomoście" if g.stage else "łódki na brzegu" if g.boats else "łódki", g.boats, g.places.size()]
 	elif ForageSystem.gathers(def):
 		var plants := sim.forage.around(centre, def.work_radius)
 		hint = "rośliny w zasięgu: %d, dojrzałych teraz: %d" % [plants.x, plants.y]
@@ -383,8 +425,8 @@ func _refresh() -> void:
 
 
 ## Cell outlines around the footprint (fading with distance) and the footprint filled: green where the
-## building may stand, red on cells that stop it (water, bad ground, other buildings).
-func _grid_mesh(foot: Rect2i, cells: PackedInt32Array, ok: bool) -> ArrayMesh:
+## building may stand, red on cells that stop it (water, bad ground, other buildings). Outside of dry it may stand in water.
+func _grid_mesh(foot: Rect2i, cells: PackedInt32Array, ok: bool, dry: Rect2i) -> ArrayMesh:
 	var sim := runner.simulation
 	var map := sim.region
 	var def: BuildingDef = sim.building_defs.get(def_id)
@@ -395,7 +437,7 @@ func _grid_mesh(foot: Rect2i, cells: PackedInt32Array, ok: bool) -> ArrayMesh:
 		for x: int in range(area.position.x, area.end.x):
 			var y := map.surface_m(x, z) + 0.03
 			var inside := cells.has(map.index(x, z))
-			var bad := _cell_blocks(def, x, z)
+			var bad := _cell_blocks(def, x, z) and not (inside and map.is_water(x, z) and not dry.has_point(Vector2i(x, z)) and sim.buildings.at(Vector2i(x, z)) == 0)
 			var dist := maxi(maxi(foot.position.x - x, x - foot.end.x + 1), maxi(foot.position.y - z, z - foot.end.y + 1))
 			dist = maxi(dist, 0)
 			var fade := 1.0 if inside else clampf(1.0 - dist / float(GRID_RADIUS + 1), 0.0, 1.0)

@@ -10,12 +10,26 @@ const PILES_X: Array[float] = [3.08, 4.45, 5.82]
 const PILES_Z: Array[float] = [0.18, 2.0, 3.82]
 ## Tops of the outer posts of the railing.
 const RAIL := 0.95
+## The landing stage: how high above the water, its boards, its mooring posts and where the steps end.
+const STAGE := 0.3
+const STAGE_PLOT := Rect2(5.98, 0.05, 0.94, 3.9)
+const POSTS: Array[Vector2] = [Vector2(6.86, 0.14), Vector2(6.86, 2.0), Vector2(6.86, 3.86)]
+const POST := 0.5
+const STAIRS_END := 6.4
 const BUOY := Vector3(5.88, 0.72, 2.9)
 
 
-static func ground(m: MeshBuilder, b: Building, detail: bool, boards := true) -> void:
+static func ground(m: MeshBuilder, b: Building, detail: bool, boards := true, rails := true) -> void:
 	var y := BuildingModels.FLOOR_Y
 	var drop := (b.ground_low - b.base_height) * RegionMap.HEIGHT_STEP - 0.3
+	var stage := not b.stage.is_empty()
+	if b.pier:
+		# down to the bottom of the water
+		drop = minf(drop, -b.over_water * RegionMap.HEIGHT_STEP - 3.0)
+	if stage:
+		_stage(m, b, detail, boards)
+	if detail and boards and rails:
+		_rails(m, stage, stage_y(b))
 	for x: float in PILES_X:
 		for z: float in PILES_Z:
 			m.box(Vector3(x - 0.1, drop, z - 0.1), Vector3(x + 0.1, y - 0.06, z + 0.1), WorkshopModels.TIMBER)
@@ -49,20 +63,7 @@ static func base(m: MeshBuilder, detail: bool) -> void:
 	m.beam(Vector3(FishWork.POLES[0] - 0.12, FishWork.HIGH + 0.1, 0.36), Vector3(FishWork.POLES[1] + 0.12, FishWork.HIGH + 0.1, 0.36), 0.09, WorkshopModels.WOOD)
 	if not detail:
 		return
-	# the railing: posts and a rope that sags
-	var posts: Array[Vector3] = [Vector3(3.08, y, 0.18), Vector3(4.45, y, 0.18), Vector3(5.82, y, 0.18), Vector3(5.82, y, 2.0), Vector3(5.82, y, 3.82), Vector3(4.6, y, 3.82)]
-	for i: int in posts.size():
-		var p := posts[i]
-		m.box(p + Vector3(-0.09, -0.06, -0.09), p + Vector3(0.09, RAIL - y, 0.09), WorkshopModels.TIMBER)
-		m.box(p + Vector3(-0.11, RAIL - y - 0.06, -0.11), p + Vector3(0.11, RAIL - y, 0.11), WorkshopModels.PALE)
-		if i:
-			for h: float in [0.36, 0.6]:
-				var a := posts[i - 1] + Vector3(0, h, 0)
-				var c := p + Vector3(0, h, 0)
-				var mid := (a + c) * 0.5 - Vector3(0, 0.09, 0)
-				m.beam(a, mid, 0.04, HouseModels.ROPE)
-				m.beam(mid, c, 0.04, HouseModels.ROPE)
-	# oars against the crossbeam, a lifebuoy, lobster pots
+	# oars against the crossbeam, a lifebuoy
 	for i: int in 3:
 		var foot := Vector3(3.95 + i * 0.32, y, 0.62)
 		var top := foot + Vector3(0.06, 1.95 + 0.06 * (i % 2), -0.24)
@@ -73,11 +74,70 @@ static func base(m: MeshBuilder, detail: bool) -> void:
 		var a := i * PI / 4.0
 		var c := a + PI / 4.0
 		m.beam(BUOY + Vector3(0, sin(a), cos(a)) * 0.24, BUOY + Vector3(0, sin(c), cos(c)) * 0.24, 0.12, PortMeshes.RED if i % 2 else PortMeshes.WHITE)
-	PortMeshes._pot(m, Vector3(5.4, y, 3.5))
+
+
+## The railing: posts and a rope that sags, open where steps lead down to the stage. A lobster pot.
+static func _rails(m: MeshBuilder, stage: bool, low: float) -> void:
+	var y := BuildingModels.FLOOR_Y
+	var posts: Array[Vector3] = [Vector3(3.08, y, 0.18), Vector3(4.45, y, 0.18), Vector3(5.82, y, 0.18), Vector3(5.82, y, 2.0)]
+	if stage:
+		posts.append(Vector3(5.82, y, 3.08))  # beside the steps
+	posts.append_array([Vector3(5.82, y, 3.86), Vector3(4.6, y, 3.82)] as Array[Vector3])
+	for i: int in posts.size():
+		var p := posts[i]
+		m.box(p + Vector3(-0.09, -0.06, -0.09), p + Vector3(0.09, RAIL - y, 0.09), WorkshopModels.TIMBER)
+		m.box(p + Vector3(-0.11, RAIL - y - 0.06, -0.11), p + Vector3(0.11, RAIL - y, 0.11), WorkshopModels.PALE)
+		if i and not (stage and i == 5):
+			for h: float in [0.36, 0.6]:
+				var a := posts[i - 1] + Vector3(0, h, 0)
+				var c := p + Vector3(0, h, 0)
+				var mid := (a + c) * 0.5 - Vector3(0, 0.09, 0)
+				m.beam(a, mid, 0.04, HouseModels.ROPE)
+				m.beam(mid, c, 0.04, HouseModels.ROPE)
+	PortMeshes._pot(m, Vector3(6.36, low, 0.36) if stage else Vector3(5.4, y, 3.5))
+
+
+## The top of the landing stage, counted from the ground of the hut.
+static func stage_y(b: Building) -> float:
+	return STAGE - b.over_water * RegionMap.HEIGHT_STEP
+
+
+## The low stage at the water where the boats are moored, and the steps down to it.
+static func _stage(m: MeshBuilder, b: Building, detail: bool, boards: bool) -> void:
+	var y := stage_y(b)
+	for post: Vector2 in POSTS:
+		m.box(Vector3(post.x - 0.09, y - 3.0, post.y - 0.09), Vector3(post.x + 0.09, y + POST, post.y + 0.09), WorkshopModels.TIMBER)
+		m.box(Vector3(post.x - 0.11, y + POST, post.y - 0.11), Vector3(post.x + 0.11, y + POST + 0.06, post.y + 0.11), WorkshopModels.PALE)
+		if detail:
+			for k: int in 3:
+				m.box(Vector3(post.x - 0.12, y + 0.24 + k * 0.06, post.y - 0.12), Vector3(post.x + 0.12, y + 0.285 + k * 0.06, post.y + 0.12), HouseModels.ROPE, true)
+	if not boards:
+		return
+	if not detail:
+		m.box(Vector3(STAGE_PLOT.position.x, y - 0.16, STAGE_PLOT.position.y), Vector3(STAGE_PLOT.end.x, y, STAGE_PLOT.end.y), WorkshopModels.LIGHT)
+	else:
+		for x: float in [6.12, 6.78]:
+			m.box(Vector3(x - 0.07, y - 0.22, 0.05), Vector3(x + 0.07, y - 0.07, 3.95), WorkshopModels.WOOD)
+		var rng := HouseModels._dice(7, 23)
+		var n := 15
+		for i: int in n:
+			var z0 := lerpf(STAGE_PLOT.position.y, STAGE_PLOT.end.y, float(i) / n)
+			var z1 := lerpf(STAGE_PLOT.position.y, STAGE_PLOT.end.y, (i + 1.0) / n)
+			m.box(Vector3(STAGE_PLOT.position.x, y - 0.07, z0 + 0.012), Vector3(STAGE_PLOT.end.x + rng.randf_range(-0.05, 0.03), y, z1 - 0.012), WorkshopModels._tint(WorkshopModels.LIGHT, rng.randf_range(0.82, 1.08)), true)
+	# steep steps between two strings
+	var drop := BuildingModels.FLOOR_Y - y
+	var steps := maxi(ceili(drop / 0.24), 2)
+	for i: int in range(1, steps):
+		var top := BuildingModels.FLOOR_Y - drop * i / steps
+		var x := lerpf(5.95, STAIRS_END, (i - 1.0) / maxf(steps - 1, 1))
+		m.box(Vector3(x, top - 0.06, 3.22), Vector3(x + 0.2, top, 3.8), WorkshopModels.PALE, true)
+	if steps > 2:
+		for z: float in [3.2, 3.82]:
+			m.beam(Vector3(5.95, BuildingModels.FLOOR_Y - 0.1, z), Vector3(STAIRS_END + 0.12, y, z), 0.09, WorkshopModels.WOOD)
 
 
 static func site(m: MeshBuilder, b: Building, progress: float) -> void:
-	ground(m, b, true, progress >= 0.35)
+	ground(m, b, true, progress >= 0.35, progress >= 0.7)
 	if progress >= 0.7:
 		base(m, true)
 

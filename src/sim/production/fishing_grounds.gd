@@ -24,14 +24,22 @@ var places: Array[Vector4i] = []
 ## The same for the landing (only when boats > 0).
 var landing := Vector4i.ZERO
 var boats := 0
+## The boats lie at the landing stage of the hut (LandingStage); the way there from its door, both ends included.
+var stage := false
+var walkway := PackedInt32Array()
 ## Cells of water where boats stop to fish.
 var waters: Array[int] = []
 
 
 ## quick: only whether there are enough places for rods.
-static func find(sim: Simulation, rect: Rect2i, door: Vector2i, radius: int, quick := false) -> FishingGrounds:
+static func find(sim: Simulation, b: Building, radius: int, quick := false) -> FishingGrounds:
 	var g := FishingGrounds.new()
 	var map := sim.region
+	var rect := b.rect()
+	var door := b.door()
+	var own: Dictionary[int, bool] = {}
+	for cell: int in b.shape:
+		own[cell] = true
 	var start := sim.paths.nearest_free(door.x, door.y, 3)
 	if start < 0 or not _water_near(sim, rect.get_center(), radius):
 		return g
@@ -51,7 +59,7 @@ static func find(sim: Simulation, rect: Rect2i, door: Vector2i, radius: int, qui
 			var q := p + d
 			if not map.in_bounds(q.x, q.y):
 				continue
-			if _open(sim, q):
+			if _open(sim, q) and not own.has(map.index(q.x, q.y)):
 				if dry <= HIGHEST and dry > 0.0 and _open(sim, q + d) and not taken.has(q):
 					var bank := Vector4i(p.x, p.y, d.x, d.y)
 					banks.append(bank)
@@ -65,9 +73,17 @@ static func find(sim: Simulation, rect: Rect2i, door: Vector2i, radius: int, qui
 				seen[next] = true
 				queue.append(next)
 	if not quick:
-		g._find_landing(sim, banks, taken)
+		var def: BuildingDef = sim.building_defs[b.def_id]
+		if not b.stage.is_empty() and not b.adding and _room_for_boats(sim, LandingStage.bank(def, b, map.size), 2, taken):
+			g.landing = LandingStage.bank(def, b, map.size)
+			g._find_waters(sim)
+			g.stage = not g.waters.is_empty()
+			g.boats = 2 if g.stage else 0
+			g.walkway = LandingStage.walkway(sim, def, b)
+		if g.boats == 0:
+			g._find_landing(sim, banks, taken)
 	g._find_places(banks)
-	if g.boats and not g.enough():
+	if g.boats and not g.stage and not g.enough():
 		# the boats would leave no room for rods
 		g.boats = 0
 		g.waters.clear()
@@ -102,6 +118,14 @@ func _find_landing(sim: Simulation, banks: Array[Vector4i], taken: Dictionary[Ve
 		_find_waters(sim)
 		if waters.is_empty():
 			boats = 0
+
+
+## Whether boats from a landing there get to waters worth it.
+static func reaches_waters(sim: Simulation, bank: Vector4i) -> bool:
+	var g := FishingGrounds.new()
+	g.landing = bank
+	g._find_waters(sim)
+	return not g.waters.is_empty()
 
 
 func enough() -> bool:

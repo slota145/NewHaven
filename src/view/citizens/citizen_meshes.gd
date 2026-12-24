@@ -57,6 +57,10 @@ static func load_of(good: StringName) -> ArrayMesh:
 			return PortMeshes.rowboat().build()
 		&"rowboat_out":
 			return PortMeshes.rowboat(false).build()
+		&"mooring_left":
+			return PortMeshes.mooring(-1)
+		&"mooring_right":
+			return PortMeshes.mooring(1)
 		&"basket":
 			return PortMeshes.fish_basket(false)
 		&"dry_fish":

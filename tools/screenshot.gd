@@ -106,6 +106,8 @@ func _run() -> void:
 		await _splitting(game, out, part)
 		quit()
 		return
+	if part.begins_with("stage"):
+		await _stage(game, out, part)
 	if part.begins_with("drying"):
 		await _drying(game, out)
 		quit()
@@ -1490,6 +1492,83 @@ func _splitting(game: Node, out: String, part: String) -> void:
 
 
 ## Fishers at their hut: gutting, on the way to the racks, hanging up; then the hut from the front with gulls.
+## A fishers' hut with its deck over the water: placed as the player does it, its boats, the way to them.
+func _stage(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.population.add_settlers(2, 0)
+	sim.stockpile.add(&"bread", 60)
+	sim.setup.free_building = true
+	var def: BuildingDef = sim.building_defs[&"fisher_hut"]
+	var spots: Array[Vector3i] = []
+	for z: int in range(20, sim.region.size - 20, 6):
+		for x: int in range(20, sim.region.size - 20, 6):
+			var spot := LandingStage.nearest(sim, def, Vector2i(x, z), 4, 0, false)
+			if spot.z >= 0 and (spots.is_empty() or Vector2(spots[-1].x - spot.x, spots[-1].y - spot.y).length() > 14.0):
+				spots.append(spot)
+	print("spots %d: %s" % [spots.size(), spots])
+	var pick := spots[(int(part.get_slice("_", 1)) if part.contains("_") else 0) % spots.size()]
+	var tool: BuildTool = game.build_tool
+	_hour(sim, 9)
+	_clear_around(game, sim.region.index(pick.x + 4, pick.y + 4), 14.0)
+	_look(game, sim.region.index(pick.x + 4, pick.y + 4), pick.z % 4 * 90.0 + (-40.0 if pick.z >= 4 else 40.0), 22.0)
+	tool.start(&"fisher_hut")
+	tool._move_to(Vector2i(pick.x + 5, pick.y + 5))
+	var late := part.ends_with("unload")
+	await _frames(2 if late else 24)
+	_save(out, "placing")
+	print("tool %s %d %s hint %s" % [tool.origin, tool.rotation_q, tool.flip, tool.hint])
+	sim.buildings.place(&"fisher_hut", tool.origin, tool.rotation_q, tool.flip)
+	tool.cancel()
+	var b: Building = sim.buildings.buildings[sim.buildings.next_id() - 1]
+	b.started_tick = sim.tick - 70
+	b.finish_tick = sim.tick + 30
+	game.buildings_view._refresh(b.id)
+	await _frames(2 if late else 24)
+	_save(out, "site")
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	b.output[&"fish"] = 14
+	print("hut %s turn %d flip %s over %d stage %s boats %d" % [b.origin, b.rotation, b.flip, b.over_water, b.stage, sim.routine.grounds(b).boats])
+	var g := sim.routine.grounds(b)
+	var middle := sim.region.index(floori(b.middle().x) + 1, floori(b.middle().y) + 1)
+	var side := -1.0 if b.flip else 1.0
+	await _frames(20)
+	for view: float in [40.0, 90.0, 140.0]:
+		if late:
+			break
+		_look(game, middle, b.rotation * 90.0 + view * side, 17.0)
+		await _frames(24)
+		_save(out, "hut_%03d" % roundi(view))
+	var shore := sim.region.index(g.landing.x, g.landing.y)
+	var done: Dictionary[String, int] = {}
+	for i: int in 1600:
+		sim.step()
+		b.output[&"fish"] = maxi(b.output.get(&"fish", 0) as int, 14)
+		for c: Citizen in sim.workforce.workers_of(b.id):
+			var what := ""
+			if c.act == Citizen.Act.UNLOAD and c.walk == null:
+				what = "unload"
+			elif c.act == Citizen.Act.BOAT and c.walk and c.walk.cells[-1] == shore and not sim.paths.is_water(c.walk.cells[0]) and c.walk.arrive_tick - sim.tick in [2, 4, 7]:
+				what = "going"
+			elif c.act == Citizen.Act.BOAT and c.walk and c.walk.cells[0] == shore and sim.tick - c.walk.depart_tick in [3, 7]:
+				what = "leaving"
+			var n: int = done.get(what, 0)
+			if what == "" or n >= 4 or (late and what != "unload"):
+				continue
+			done[what] = n + 1
+			_look(game, shore, b.rotation * 90.0 + 55.0 * side, 9.0)
+			await _frames(16 if n == 0 else 5)
+			_save(out, "%s_%d" % [what, n])
+			if late:
+				_look(game, shore, b.rotation * 90.0 - 20.0 * side, 9.0)
+				await _frames(5)
+				_save(out, "%s_%d_side" % [what, n])
+		if late and done.get("unload", 0) >= 4:
+			break
+		if done.get("unload", 0) >= 4 and done.get("going", 0) >= 3:
+			break
+
+
 func _drying(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.population.add_settlers(2, 0)

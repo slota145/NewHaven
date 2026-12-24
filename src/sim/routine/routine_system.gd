@@ -129,6 +129,11 @@ func on_fleet_changed() -> void:
 	_grounds.clear()
 
 
+## The deck of a hut is finished: from now on its boats lie there.
+func on_landing_changed() -> void:
+	_grounds.clear()
+
+
 func on_building_removed(b: Building) -> void:
 	_grounds.clear()
 	for id: int in _sim.population.citizens:
@@ -364,7 +369,7 @@ func rest_at_work(c: Citizen, building_id: int, ticks: int) -> void:
 
 func grounds(b: Building) -> FishingGrounds:
 	if not _grounds.has(b.id):
-		_grounds[b.id] = FishingGrounds.find(_sim, b.rect(), b.door(), (_sim.building_defs[b.def_id] as BuildingDef).work_radius)
+		_grounds[b.id] = FishingGrounds.find(_sim, b, (_sim.building_defs[b.def_id] as BuildingDef).work_radius)
 	return _grounds[b.id]
 
 
@@ -588,13 +593,40 @@ func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) 
 		var cart := _sim.logistics.carts.has(c.id)
 		var way := _sim.paths.cart_way(c.cell, cell) if cart else PackedInt32Array()
 		if way.is_empty():
-			way = _sim.paths.route(c.cell, cell)
+			way = _on_foot(c.cell, cell)
 		if not way.is_empty():
 			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace if cart else pace(c))
 			c.until_tick = c.walk.arrive_tick
 			return
 		c.cell = cell  # no way there (walled in): just be there
 	c.until_tick = _sim.tick + maxi(ticks, 1)
+
+
+## The way on foot; over the yard and the deck of a hut when it begins or ends at its boats.
+func _on_foot(from: int, to: int) -> PackedInt32Array:
+	var off := _over_deck(from)
+	var on := _over_deck(to)
+	if off.is_empty() and on.is_empty():
+		return _sim.paths.route(from, to)
+	off.reverse()
+	var out := off if not off.is_empty() else PackedInt32Array([from])
+	var goal := on[0] if not on.is_empty() else to
+	if out[-1] != goal:
+		var between := _sim.paths.route(out[-1], goal)
+		if between.is_empty():
+			return between
+		out.append_array(between.slice(1))
+	out.append_array(on.slice(1))
+	return out
+
+
+## From the door to the boats when the cell is where one gets into them; otherwise empty.
+func _over_deck(cell: int) -> PackedInt32Array:
+	var b: Building = _sim.buildings.buildings.get(_sim.buildings.decks.get(cell, 0))
+	if b == null or not b.done:
+		return PackedInt32Array()
+	var g := grounds(b)
+	return g.walkway.duplicate() if g.stage and g.walkway[-1] == cell else PackedInt32Array()
 
 
 func _arrive(c: Citizen) -> void:
