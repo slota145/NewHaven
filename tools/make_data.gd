@@ -22,12 +22,14 @@ func _initialize() -> void:
 		{"workers": 2, "outputs": {&"wood": 1}, "time": 110, "harvest": &"tree", "radius": 18,
 		"jobs": ["drwal", "drwalka"]}, [],
 		{"yard": 1.6, "spots": [Vector3(-0.35, 1.3, 270), Vector3(1.3, 1.35, 180)], "poses": ["split", "bench"]})
-	_building(&"sawmill", "Tartak", &"production", Vector2i(8, 10), {&"wood": 16}, 420,
-		"Przerabia drewno na deski: z jednej kłody dwie deski.", Color(0.75, 0.56, 0.38), Color(0.66, 0.46, 0.12), 3.6, false,
+	_building(&"sawmill", "Tartak", &"production", Vector2i(11, 10), {&"wood": 16}, 420,
+		"Przerabia drewno na deski: z jednej kłody dwie deski. Dwoje traczy tnie kłody na podwórzu, trzeci kręci korbą piły ramowej i odnosi deski pod boczną wiatę.", Color(0.75, 0.56, 0.38), Color(0.66, 0.46, 0.12), 3.6, false,
 		{"workers": 3, "inputs": {&"wood": 1}, "outputs": {&"planks": 2}, "time": 90,
 		"jobs": ["tracz", "traczka"]}, [],
 		{"yard": 4.0, "open": true, "poses": ["saw", "saw_other", "bench"],
-		"spots": [Vector3(-1.85, 3.5, 180), Vector3(-1.85, 1.7, 0), Vector3(-2.1, -1.4, 180)]})
+		"spots": [Vector3(-1.85, 3.5, 180), Vector3(-1.85, 1.7, 0), Vector3(-2.1, -1.4, 180)],
+		"gaps": [Rect2i(8, 6, 3, 4)], "door": Vector2i(4, 10), "body": Rect2i(0, 0, 8, 10),
+		"annex": ["wiatę na deski", {&"wood": 6, &"planks": 4}, 180]})
 	_building(&"quarry", "Kamieniołom", &"production", Vector2i(8, 8), {&"wood": 12, &"planks": 6}, 420,
 		"Kamieniarze wycinają bloki z dużej skały. Postaw go obok niej, a sam się do niej przyklei; przy jednej skale zmieści się kilka. Kamień się nie kończy. Przyda się do nabrzeży.",
 		Color(0.6, 0.58, 0.55), Color(0.5, 0.4, 0.3), 2.0, false,

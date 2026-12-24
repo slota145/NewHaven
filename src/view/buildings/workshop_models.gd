@@ -189,8 +189,6 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 				_yard(m, def)
 		if def.id == &"bakery":
 			_awning(m, s)
-		if not detail and def.id == &"sawmill":
-			m.box(Vector3(1.0, BuildingModels.FLOOR_Y, 1.8), Vector3(3.45, 1.2, 3.2), BARK)
 		if def.sails:
 			for side: int in 8:
 				_mill_wall(m, s, side, detail, 1.0)
@@ -251,6 +249,11 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 		_stores(base, def, s, true)
 		_mark(base, from)
 		_roof(roof, def, s, true, 1.0)
+		if annex:
+			AnnexModels.ground(base, def, b, true)
+			AnnexModels.base(base, def, true)
+			AnnexModels.wall(base, def, s, 3, true, true)
+			AnnexModels.roof(roof, def, s, true, 1.0)
 	else:
 		HouseModels._base(base, s, BuildingModels.covered(def), BASE, true)
 		var from := base.colors.size()
@@ -793,30 +796,9 @@ static func _trusses(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool) ->
 static func _stores(m: MeshBuilder, def: BuildingDef, s: Look, detail: bool) -> void:
 	var y := BuildingModels.FLOOR_Y
 	if def.id == &"sawmill":
-		# finished planks in stacks
-		for stack: int in 2:
-			for i: int in 6 - stack * 2:
-				var z := -4.2 + stack * 1.65
-				var edge := 0.06 * (i % 2)
-				m.box(Vector3(2.0 + edge, y + i * 0.16, z), Vector3(3.2 - edge, y + 0.13 + i * 0.16, z + 1.45), _tint(PLANK, 1.0 - 0.07 * (i % 2)), true)
-				if detail:
-					for k: int in range(1, 4):
-						m.box(Vector3(2.0 + k * 0.3, y + i * 0.16 + 0.12, z), Vector3(2.02 + k * 0.3, y + 0.135 + i * 0.16, z + 1.455), _tint(PLANK, 0.72))
 		if not detail:
 			return
-		# the frame saw: a log on its bed, two posts and the blade between them
-		_log(m, Vector3(0.55, 1.05, -3.7), Vector3(0.55, 1.05, -0.5), 0.33)
-		for x: float in [0.2, 0.8]:
-			m.box(Vector3(x, 0.6, -4.0), Vector3(x + 0.12, 0.74, -0.2), LIGHT, true)
-		for z: float in [-3.7, -0.7]:
-			_trestle(m, Vector3(0.55, y, z), 0.42, 0.6)
-		for x: float in [-0.2, 1.3]:
-			m.box(Vector3(x - 0.09, y, -2.2), Vector3(x + 0.09, 2.35, -2.0), WOOD)
-		for h: float in [1.75, 2.2]:
-			m.box(Vector3(-0.4, h, -2.18), Vector3(1.5, h + 0.14, -2.02), LIGHT, true)
-		m.box(Vector3(0.53, 0.55, -2.17), Vector3(0.57, 1.75, -2.03), STEEL)
-		_heap(m, Vector3(0.5, y, -1.35), 0.55, 0.34, DUST)
-		_heap(m, Vector3(-0.4, y, -2.7), 0.35, 0.2, DUST)
+		SawmillModels.machine(m)
 		# the workbench
 		_bench(m, Vector3(-3.2, y, -2.6), Vector3(-1.0, 1.1, -1.85))
 		m.box(Vector3(-2.75, 1.1, -2.35), Vector3(-1.4, 1.18, -2.1), PLANK)
@@ -1033,17 +1015,13 @@ static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
 		&"net_house":
 			_net_yard(m, y)
 		&"sawmill":
-			# a log on two trestles, where two people saw; logs waiting; sawdust
+			# two trestles for the log that two people saw; sawdust
 			for x: float in [-2.75, -0.95]:
 				_trestle(m, Vector3(x, y, 2.6), 0.36, 0.68, true)
-			_log(m, Vector3(-3.3, 1.08, 2.6), Vector3(-0.4, 1.08, 2.6), 0.24)
 			_heap(m, Vector3(-1.85, y, 2.6), 0.42, 0.2, DUST)
-			for row: int in 3:
-				for i: int in 3 - row:
-					_log(m, Vector3(1.0, y + 0.27 + row * 0.44, 2.0 + i * 0.56 + row * 0.28), Vector3(3.5 - 0.1 * (i % 2), y + 0.27 + row * 0.44, 2.0 + i * 0.56 + row * 0.28), 0.27)
+			# (the logs move: SawWork)
 			_stump(m, Vector3(0.6, y, 4.2), 0.3, 0.4)
 			_stump(m, Vector3(-3.3, y, 4.3), 0.26, 0.5)
-			_log(m, Vector3(1.6, y + 0.26, 4.4), Vector3(3.4, y + 0.26, 4.4), 0.25)
 		&"bakery":
 			_stall(m)
 			_barrel(m, Vector3(-2.35, y, 1.35), 0.3, 0.8)

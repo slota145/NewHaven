@@ -2,7 +2,7 @@ class_name AnnexModels
 extends RefCounted
 ## What makes a plain house or workshop an L or a T (assets/concepts/buildings/building_shapes_v01.jpg): a lower wing at
 ## the medium house, a round tower at the large one, the oven's own round house at the bakery, two sheds at the
-## storehouse (StoreWings). The building itself stays as
+## storehouse (StoreWings), a lean-to at the sawmill (SawmillModels). The building itself stays as
 ## it was (BuildingDef.body), so those of older saves, which have no annex, look and work as before.
 ## Same local space as BuildingModels: 0 is the middle of the body.
 
@@ -56,12 +56,17 @@ static func hides(def_id: StringName, wall: int, u: float) -> bool:
 static func plots(def: BuildingDef) -> Array[Rect2]:
 	if def.id == StoreWings.STORE:
 		return StoreWings.PLOTS
+	if def.id == SawmillModels.MILL:
+		return [SawmillModels.PLOT]
 	return [WING_PLOT if def.id == HOUSE else TOWER_PLOT if def.id == TOWER_HOUSE else OVEN_PLOT]
 
 
 static func ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool) -> void:
 	if def.id == StoreWings.STORE:
 		StoreWings.ground(m, b, detail)
+		return
+	if def.id == SawmillModels.MILL:
+		SawmillModels.ground(m, b, detail)
 		return
 	var y := BuildingModels.FLOOR_Y if def.id == OVEN else HouseModels.SLAB
 	plot_ground(m, plots(def)[0], b, y, 1 if def.id == OVEN else 0, detail)
@@ -93,6 +98,9 @@ static func plot_ground(m: MeshBuilder, r: Rect2, b: Building, y: float, inner: 
 static func base(m: MeshBuilder, def: BuildingDef, detail: bool) -> void:
 	if def.id == StoreWings.STORE:
 		StoreWings.base(m, detail)
+		return
+	if def.id == SawmillModels.MILL:
+		SawmillModels.base(m, detail)
 		return
 	if def.id == HOUSE:
 		var rng := HouseModels._dice(1, 22)
@@ -130,6 +138,8 @@ static func wall(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, directio
 			_oven_wall(m, direction, detail)
 		StoreWings.STORE:
 			StoreWings.wall(m, s, direction, detail)
+		SawmillModels.MILL:
+			SawmillModels.wall(m, direction, detail)
 
 
 static func roof(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, detail: bool, share: float) -> void:
@@ -153,6 +163,8 @@ static func roof(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, detail: 
 			_cone(m, s, OVEN_AT, OVEN_R + 0.27, OVEN_TOP - 0.06, 1.5, 7 if detail else 4, detail)
 		StoreWings.STORE:
 			StoreWings.roof(m, s, detail, share)
+		SawmillModels.MILL:
+			SawmillModels.roof(m, detail, share)
 
 
 ## What is seen when the roof is off.
@@ -212,6 +224,9 @@ static func inside(m: MeshBuilder, def: BuildingDef, which: int) -> void:
 static func site(m: MeshBuilder, def: BuildingDef, b: Building, s: HouseModels.Look, progress: float) -> void:
 	if def.id == StoreWings.STORE:
 		StoreWings.site(m, b, s, progress)
+		return
+	if def.id == SawmillModels.MILL:
+		SawmillModels.site(m, b, progress)
 		return
 	ground(m, def, b, true)
 	if progress < 0.15:

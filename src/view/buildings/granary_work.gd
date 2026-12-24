@@ -97,12 +97,12 @@ static func with_keeper(what: Job, time: float, grain: int) -> Array[Array]:
 			var sway := 0.05 * sin(time * 2.3)
 			if s.y >= 0.0 and s.y < 0.98:
 				out.append([&"hung_sack", Transform3D(Basis(Vector3.BACK, sway), neck)])
-			out.append([&"rope", _between(top, neck)])
+			out.append([&"rope", between(top, neck)])
 			if s.y < 0.0:
 				out.append([&"hook", Transform3D(Basis.IDENTITY, neck)])
 			var t := pose(what, time) - PULL
 			var hands := (PersonPose.hand(0, PersonPose.pull(t)) + PersonPose.hand(1, PersonPose.pull(t))) * 0.5
-			out.append([&"rope", _between(top + Vector3(-0.08, 0, 0), _spot(what) * hands)])
+			out.append([&"rope", between(top + Vector3(-0.08, 0, 0), _spot(what) * hands)])
 		Job.TURN:
 			var t := fmod(time / TURNED, 1.0)
 			var fly := (t - 0.52) / 0.3
@@ -131,7 +131,7 @@ static func with_keeper(what: Job, time: float, grain: int) -> Array[Array]:
 static func resting_rope() -> Array[Array]:
 	var top := Vector3(GranaryModels.DOOR, GranaryModels.BEAM_Y - 0.2, GranaryModels.ROPE_Z)
 	var hook := Vector3(top.x, 2.6, top.z)
-	return [[&"rope", _between(top, hook)], [&"hook", Transform3D(Basis.IDENTITY, hook)]]
+	return [[&"rope", between(top, hook)], [&"hook", Transform3D(Basis.IDENTITY, hook)]]
 
 
 ## Where somebody at this work stands, as a place in the building.
@@ -140,7 +140,7 @@ static func _spot(what: Job) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(p.z)), Vector3(p.x, BuildingModels.FLOOR_Y + 0.02, p.y))
 
 
-static func _between(a: Vector3, b: Vector3) -> Transform3D:
+static func between(a: Vector3, b: Vector3) -> Transform3D:
 	var way := b - a
 	var up := Vector3.UP if absf(way.normalized().y) < 0.95 else Vector3.RIGHT
 	return Transform3D(Basis.looking_at(-way.normalized(), up) * Basis.from_scale(Vector3(1, 1, way.length())), a)

@@ -51,7 +51,7 @@ func _defs() -> void:
 	var a: GameSetup = defs.setup(&"normal")
 	a.starting_goods[&"wood"] = 1
 	check(defs.setup(&"normal").starting_goods[&"wood"] != 1, "setup() gives a copy, the definition stays")
-	check(BuildingSystem.rotated_size(defs.building(&"sawmill"), 1) == Vector2i(10, 8), "rotation swaps width and depth")
+	check(BuildingSystem.rotated_size(defs.building(&"sawmill"), 1) == Vector2i(10, 11), "rotation swaps width and depth")
 
 
 func _placement() -> void:
@@ -126,7 +126,7 @@ func _placement() -> void:
 	# rotation
 	var r := _spot(sim, &"sawmill", 1)
 	var rid := s.place(&"sawmill", r, 1)
-	check(rid > 0 and s.buildings[rid].size == Vector2i(10, 8), "a rotated building takes its rotated footprint")
+	check(rid > 0 and s.buildings[rid].size == Vector2i(10, 11), "a rotated building takes its rotated footprint")
 
 
 func _has_trees_left(sim: Simulation, rect: Rect2i) -> bool:

@@ -94,6 +94,10 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part.begins_with("sawing"):
+		await _sawing(game, out, part)
+		quit()
+		return
 	if part.begins_with("porters"):
 		await _porters(game, out, part)
 		quit()
@@ -1359,6 +1363,41 @@ func _harvest(game: Node, out: String) -> void:
 
 
 ## The vegetable garden: how it grows, each vegetable, the work, and choosing what grows there.
+## One cycle at the sawmill: the crank, the boards, the way to the stack.
+func _sawing(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.population.add_settlers(6, 0)
+	sim.stockpile.add(&"bread", 60)
+	sim.setup.free_building = true
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"sawmill")]
+	_clear_around(game, sim.region.index(floori(b.middle().x), floori(b.middle().y)), 18.0)
+	b.input[&"wood"] = 22
+	b.output[&"planks"] = 14
+	_hour(sim, 10)
+	b.input[&"wood"] = 18
+	b.output[&"planks"] = 14
+	if part == "sawing_open":
+		game.buildings_view.open(b.id)
+	var def: BuildingDef = sim.building_defs[b.def_id]
+	var middle := sim.region.index(floori(b.middle().x) + 1, floori(b.middle().y))
+	var last := -1.0
+	for want: float in [0.25, 0.5, 0.66, 0.79, 0.95]:
+		for i: int in 3000:
+			var p := ProductionSystem.smooth_progress(b, def, 0.0)
+			b.input[&"wood"] = maxi(b.input.get(&"wood", 0) as int, 18)
+			var here := 0
+			for c: Citizen in sim.workforce.workers_of(b.id):
+				here += int(c.walk == null and c.act == Citizen.Act.WORK)
+			var hour := sim.calendar.minute_of_day(sim.tick) / 60.0
+			if here == 3 and hour > 9.0 and hour < 16.0 and p >= want and p < want + 0.05 and p != last:
+				last = p
+				break
+			sim.step()
+		_look(game, middle, 32.0 if part == "sawing_open" else 40.0, 17.0 if part == "sawing_open" else 13.0)
+		await _frames(18)
+		_save(out, "p%02d" % roundi(want * 100.0))
+
+
 ## The porters in the sheds of the storehouse and its cat: all four kinds of work.
 func _porters(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
@@ -1389,7 +1428,7 @@ func _extending(game: Node, out: String, part: String) -> void:
 	sim.stockpile.add(&"bread", 40)
 	sim.stockpile.add(&"stone", 20)
 	sim.setup.free_building = true
-	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse"}[part.get_slice("_", 1)])
+	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse", "sawmill": "sawmill"}[part.get_slice("_", 1)])
 	var b: Building = sim.buildings.buildings[_place_apart(sim, what)]
 	sim.setup.free_building = false
 	var middle := sim.region.index(floori(b.middle().x), floori(b.middle().y))
@@ -1448,7 +1487,7 @@ func _annexes(game: Node, out: String, part: String) -> void:
 	sim.setup.free_building = true
 	sim.population.add_settlers(6, 0)
 	sim.stockpile.add(&"bread", 40)
-	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse"}[part.get_slice("_", 1)])
+	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse", "sawmill": "sawmill"}[part.get_slice("_", 1)])
 	if what == &"storehouse":
 		var some: Dictionary[StringName, int] = {&"planks": 34, &"stone": 46, &"hide": 14, &"leather": 9, &"shoes": 12, &"coat": 6, &"fish": 15, &"meat": 8, &"grain": 66, &"flour": 40,
 			&"carrots": 18, &"cabbages": 12, &"onions": 9, &"pumpkins": 14, &"apples": 6}
@@ -1460,7 +1499,7 @@ func _annexes(game: Node, out: String, part: String) -> void:
 	_hour(sim, 10)
 	var site := part.ends_with("_site")
 	var inner := part.ends_with("_in")
-	for which: int in ([] if site or inner or what == &"storehouse" else [0, 1, 2]):
+	for which: int in ([] if site or inner or what == &"storehouse" or what == &"sawmill" else [0, 1, 2]):
 		while HouseModels.look_of(b) != which:
 			sim.buildings.buildings.erase(b.id)
 			game.buildings_view._remove(b.id)

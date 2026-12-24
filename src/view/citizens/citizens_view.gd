@@ -105,6 +105,9 @@ var _bakers: Dictionary[int, Array] = {}
 ## The same for tanneries and shoemakers' workshops (LeatherWork).
 var _crafts: Dictionary[int, Array] = {}
 var _stores: Array[int] = []
+var _sawmills: Array[int] = []
+## Where the one at each frame saw stands in this frame.
+var _cranking: Dictionary[int, Transform3D] = {}
 ## What porters move in the sheds in this frame: building -> [[StoreWork.Job, where the porter stands], …].
 var _handling: Dictionary[int, Array] = {}
 var _shared: Dictionary[StringName, int] = {}
@@ -411,6 +414,7 @@ func _process(delta: float) -> void:
 		_leather()
 		_granaries(time)
 		_storehouses(time)
+		_saws()
 		var gulls: Array[Vector3] = []
 		if port_life:
 			gulls = port_life.gull_places()
@@ -1029,6 +1033,35 @@ func _granaries(time: float) -> void:
 	_keeping.clear()
 
 
+## The third sawyer, while there is work.
+func _cranks(c: Citizen, b: Building) -> bool:
+	return b.def_id == SawmillModels.MILL and _station.get(c.id, 0) == SawWork.STATION and b.status == ProductionSystem.Status.WORKING
+
+
+## Logs, boards and the frame saws of the sawmills.
+func _saws() -> void:
+	for id: int in _sawmills:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done:
+			continue
+		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(ProductionSystem.centre(b)) > 110.0:
+			continue
+		var annex := AnnexModels.has(_sim.building_defs[b.def_id], b)
+		var p := _progress(b)
+		var there := _cranking.has(id)
+		var all := SawWork.stock(b, annex)
+		all.append_array(SawWork.things(p, b.cycle_active, b.status == ProductionSystem.Status.WORKING, there, _seconds))
+		for thing: Array in all:
+			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+		if there and p >= SawWork.STEPPED:
+			var boards := SawWork.carried(b, p, annex)
+			for i: int in boards.size():
+				var at := BuildingModels.within(b, boards[i])
+				at.origin = at.origin.lerp(_cranking[id] * (LOAD + Vector3(0, 0.02 + 0.06 * i, 0)), SawWork.held(p).x)
+				_show_load(&"mill_board", at)
+	_cranking.clear()
+
+
 ## What a porter without a load does now (INSIDE: also at old storehouses, which have no sheds).
 func _tidies(c: Citizen, b: Building) -> StoreWork.Job:
 	if b.def_id != StoreWings.STORE or not AnnexModels.has(_sim.building_defs[b.def_id], b):
@@ -1269,6 +1302,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
 		local = GranaryWork.AT[_keeps(c, b)]
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and _cranks(c, b):
+		local = SawWork.place(_progress(b), AnnexModels.has(def, b))
+		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and _tidies(c, b) != StoreWork.Job.INSIDE:
 		local = StoreWork.place(_tidies(c, b), _sim.tick + _part_of_tick(), _store_stock())
 		local.z = deg_to_rad(local.z)
@@ -1486,6 +1522,9 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return Bakery.pose(b, def, _part_of_tick(), beat) if job >= 0 else 9.0 + beat * 0.5
 	if LeatherWork.does(b.def_id):
 		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + c.id * 1.7)
+	if _cranks(c, b):
+		_cranking[b.id] = at
+		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)
 	match def.work_poses[spot]:
 		"split":
 			return 3.0 + chop
@@ -1506,6 +1545,7 @@ func _number_workers() -> void:
 	_bakers.clear()
 	_crafts.clear()
 	_stores.clear()
+	_sawmills.clear()
 	_net_houses.clear()
 	_lodges.clear()
 	_gatherers.clear()
@@ -1516,6 +1556,8 @@ func _number_workers() -> void:
 			_lodges.append(house.id)
 		elif house.def_id == &"gatherer_hut":
 			_gatherers.append(house.id)
+		elif house.def_id == SawmillModels.MILL:
+			_sawmills.append(house.id)
 		elif house.def_id == StoreWings.STORE:
 			_stores.append(house.id)
 			_crafts[house.id] = []

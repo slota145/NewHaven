@@ -434,6 +434,11 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   przekłada deski ze stosu na stos, przestawia skrzynkę na regale, liczy kamień albo głaszcze kota. Ruszają tylko to, co naprawdę leży, i po rundzie (90 ticków) wszystko
   wraca na miejsce; to sam obraz, symulacja o tym nie wie. Bez towaru stoją w budynku jak dawniej. Kot śpi na pierwszym stosie desek i chodzi wygrzewać się przed wiatę.
   Miauknięcia `purr_a` i `purr_b` grają na zmianę (`SoundBook.IN_TURN`, życzenie autora). Testy: `test_porters.gd`; zrzuty: `porters`, `porters_right`, `porters_open`.
+- ✅ **Tartak na planie L** (życzenie autora, zrobione 2026-12-24; `SawmillModels`, `SawWork`): stary tartak 8 × 10 plus boczna wiata na deski
+  (`annex`, można ją dobudować i odbić). Budowa dalej kosztuje samo drewno, żeby brak desek nikogo nie zablokował; deski kosztuje tylko dobudówka.
+  Dwoje tnie kłodę na podwórzu (rzaz pogłębia się z postępem), trzeci kręci korbą piły ramowej i odnosi dwie deski na stos dokładnie wtedy, gdy symulacja
+  je dolicza. Kłody i deski to prawdziwy zapas budynku (jedna kłoda na 2 drewna). Gdy trzeci akurat coś nosi, piła stoi. Bez kota (życzenie autora).
+  Testy: `test_sawmill.gd`; zrzuty: `sawing`, `sawing_open`, `annex_sawmill`, `extend_sawmill`.
 - ✅ **Odbicie lustrzane i „Dobuduj”** (zgoda autora, zrobione 2026-12-24):
   - `Building.flip`: przycisk „Odbij” (klawisz F) przy stawianiu, tylko dla budynków niesymetrycznych (`BuildingDef.flips()`). Kratki liczy `BuildingSystem.turned(…, flip)`.
     Odbite są siatki (`BuildingModels.mirrored`), nigdy transformacje węzłów; rzeczy i ludzie w środku stoją przez `BuildingModels.within()` / `at()`.

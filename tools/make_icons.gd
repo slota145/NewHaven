@@ -78,6 +78,9 @@ func _run() -> void:
 		if def.sails:
 			looks.append(WorkshopModels.sails())
 		_offsets = [WorkshopModels.sails_place()]
+		if id == SawmillModels.MILL:
+			_offsets = []
+			looks.append(_saw_goods(b))
 		await _take(looks, out.path_join("build_%s.png" % id))
 	# the brig of the harbour panel
 	var brig: Array[ArrayMesh] = [ShipMesh.hull(), ShipMesh.rigging()]
@@ -95,6 +98,18 @@ func _run() -> void:
 			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
 		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
 	quit()
+
+
+## What lies and stands at a sawmill at work.
+func _saw_goods(b: Building) -> ArrayMesh:
+	b.input = {&"wood": 24}
+	b.output = {&"planks": 16}
+	var all := SawWork.stock(b, true)
+	all.append_array(SawWork.things(0.2, true, true, true, 0.0))
+	var st := SurfaceTool.new()
+	for thing: Array in all:
+		st.append_from(CitizenMeshes.load_of(thing[0] as StringName), 0, thing[1] as Transform3D)
+	return st.commit()
 
 
 ## Fits the model into the picture.

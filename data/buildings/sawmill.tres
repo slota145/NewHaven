@@ -6,9 +6,18 @@
 script = ExtResource("1_7v8ir")
 id = &"sawmill"
 display_name = "Tartak"
-description = "Przerabia drewno na deski: z jednej kłody dwie deski."
+description = "Przerabia drewno na deski: z jednej kłody dwie deski. Dwoje traczy tnie kłody na podwórzu, trzeci kręci korbą piły ramowej i odnosi deski pod boczną wiatę."
 category = &"production"
-footprint = Vector2i(8, 10)
+footprint = Vector2i(11, 10)
+gaps = Array[Rect2i]([Rect2i(8, 6, 3, 4)])
+door = Vector2i(4, 10)
+body = Rect2i(0, 0, 8, 10)
+annex = "wiatę na deski"
+annex_cost = Dictionary[StringName, int]({
+&"planks": 4,
+&"wood": 6
+})
+annex_time = 180
 build_cost = Dictionary[StringName, int]({
 &"wood": 16
 })
