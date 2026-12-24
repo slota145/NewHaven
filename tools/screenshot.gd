@@ -1362,7 +1362,7 @@ func _extending(game: Node, out: String, part: String) -> void:
 	sim.stockpile.add(&"bread", 40)
 	sim.stockpile.add(&"stone", 20)
 	sim.setup.free_building = true
-	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery"}[part.get_slice("_", 1)])
+	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse"}[part.get_slice("_", 1)])
 	var b: Building = sim.buildings.buildings[_place_apart(sim, what)]
 	sim.setup.free_building = false
 	var middle := sim.region.index(floori(b.middle().x), floori(b.middle().y))
@@ -1421,14 +1421,19 @@ func _annexes(game: Node, out: String, part: String) -> void:
 	sim.setup.free_building = true
 	sim.population.add_settlers(6, 0)
 	sim.stockpile.add(&"bread", 40)
-	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery"}[part.get_slice("_", 1)])
+	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse"}[part.get_slice("_", 1)])
+	if what == &"storehouse":
+		var some: Dictionary[StringName, int] = {&"planks": 34, &"stone": 46, &"hide": 14, &"leather": 9, &"shoes": 12, &"coat": 6, &"fish": 15, &"meat": 8, &"grain": 66, &"flour": 40,
+			&"carrots": 18, &"cabbages": 12, &"onions": 9, &"pumpkins": 14, &"apples": 6}
+		for good: StringName in some:
+			sim.stockpile.add(good, some[good])
 	var b: Building = sim.buildings.buildings[_place_apart(sim, what)]
 	var middle := sim.region.index(floori(b.middle().x), floori(b.middle().y))
 	_clear_around(game, middle, 18.0)
 	_hour(sim, 10)
 	var site := part.ends_with("_site")
 	var inner := part.ends_with("_in")
-	for which: int in ([] if site or inner else [0, 1, 2]):
+	for which: int in ([] if site or inner or what == &"storehouse" else [0, 1, 2]):
 		while HouseModels.look_of(b) != which:
 			sim.buildings.buildings.erase(b.id)
 			game.buildings_view._remove(b.id)
@@ -1439,7 +1444,7 @@ func _annexes(game: Node, out: String, part: String) -> void:
 		_look(game, middle, -28.0 if what != &"bakery" else 28.0, 22.0)
 		await _frames(12)
 		_save(out, "look_%d" % which)
-	for yaw: float in ([] if site or inner else [35.0, 140.0, 220.0]):
+	for yaw: float in ([] if site or inner else [35.0, 140.0, 220.0, 0.0, -50.0] if what == &"storehouse" else [35.0, 140.0, 220.0]):
 		_look(game, middle, yaw, 22.0)
 		await _frames(12)
 		_save(out, "around_%d" % roundi(yaw))

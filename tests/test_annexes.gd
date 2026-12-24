@@ -4,11 +4,12 @@ extends "res://tests/test_base.gd"
 
 
 func run() -> void:
-	for id: StringName in [&"house_medium", &"house_large", &"bakery"]:
+	for id: StringName in [&"house_medium", &"house_large", &"bakery", &"storehouse"]:
 		_shape(id)
 		_model(id)
 		_older(id)
 		_extend(id)
+	_stock()
 	_mirror()
 	_not_everywhere()
 	_cats()
@@ -50,11 +51,12 @@ func _shape(id: StringName) -> void:
 		check(all and b.rect().encloses(b.body), "%s, turn %d: the building itself is all there" % [id, turn])
 		# 0 of the model is the middle of the body, and the annex stands on cells of its own
 		var place := Transform3D(Basis(Vector3.UP, turn * PI * 0.5), Vector3(b.middle().x, 0, b.middle().y))
-		var r := AnnexModels.plot(def)
 		var ok := true
-		for i: int in 100:
+		for i: int in 100 * AnnexModels.plots(def).size():
 			@warning_ignore("integer_division")
-			var p := Vector2(r.position.x + r.size.x * (i % 10 + 0.5) / 10.0, r.position.y + r.size.y * (i / 10 + 0.5) / 10.0)
+			var r := AnnexModels.plots(def)[i / 100]
+			@warning_ignore("integer_division")
+			var p := Vector2(r.position.x + r.size.x * (i % 10 + 0.5) / 10.0, r.position.y + r.size.y * (i / 10 % 10 + 0.5) / 10.0)
 			var at := place * Vector3(p.x, 0, p.y)
 			ok = ok and sim.buildings.at(Vector2i(floori(at.x), floori(at.z))) == number
 		check(ok, "%s, turn %d: the annex is drawn on the building's cells" % [id, turn])
@@ -120,7 +122,7 @@ func _extend(id: StringName) -> void:
 			var middle := b.middle()
 			var door := b.door()
 			ExtendBuildingCommand.new(b.id, flip).apply(sim)
-			check(b.adding and b.done and b.flip == flip and sim.stockpile.amount(good) == 0, what + ": the work starts, the building is still in use")
+			check(b.adding and b.done and b.flip == (flip and def.flips()) and sim.stockpile.amount(good) == 0, what + ": the work starts, the building is still in use")
 			check(b.middle() == middle and b.door() == door and b.rotation == turn, what + ": it did not move, nor did its door")
 			var same := true
 			for cell: int in old:
@@ -131,11 +133,12 @@ func _extend(id: StringName) -> void:
 			for gap: Rect2i in def.gaps:
 				gone += gap.get_area()
 			check(same and b.shape.size() == def.footprint.x * def.footprint.y - gone, what + ": the old cells and those of the annex")
-			var r := AnnexModels.plot(def)
 			var on := true
-			for i: int in 100:
+			for i: int in 100 * AnnexModels.plots(def).size():
 				@warning_ignore("integer_division")
-				var p := Vector3(r.position.x + r.size.x * (i % 10 + 0.5) / 10.0, 0, r.position.y + r.size.y * (i / 10 + 0.5) / 10.0)
+				var r := AnnexModels.plots(def)[i / 100]
+				@warning_ignore("integer_division")
+				var p := Vector3(r.position.x + r.size.x * (i % 10 + 0.5) / 10.0, 0, r.position.y + r.size.y * (i / 10 % 10 + 0.5) / 10.0)
 				var at := BuildingModels.place(b) * BuildingModels.at(b, p)
 				on = on and sim.buildings.at(Vector2i(floori(at.x), floori(at.z))) == b.id
 			check(on, what + ": drawn where it stands")
@@ -185,6 +188,36 @@ func _old_one(sim: Simulation, def: BuildingDef, turn: int, flip: bool) -> Build
 		sim.buildings._fill(b, b.id)
 		return b
 	return null
+
+
+## What lies in the sheds of the storehouse: nothing out of nothing, more for more, and all of it under the roofs.
+func _stock() -> void:
+	var stock: Dictionary[StringName, int] = {}
+	check(StoreWings.goods(stock).is_empty(), "empty sheds without goods")
+	for file: String in DirAccess.get_files_at("res://data/goods"):
+		var good := StringName(file.get_basename())
+		var few: Dictionary[StringName, int] = {good: 1}
+		var many: Dictionary[StringName, int] = {good: 5000}
+		check(StoreWings.goods(few).size() == 1 and StoreWings.goods(many).size() >= 1, "%s has its place" % good)
+		stock[good] = 5000
+	var boxes: Array[AABB] = []
+	var ok := true
+	var apart := true
+	for thing: Array in StoreWings.goods(stock):
+		var box := (thing[1] as Transform3D) * CitizenMeshes.load_of(thing[0]).get_aabb()
+		var x0 := minf(absf(box.position.x), absf(box.end.x))
+		var x1 := maxf(absf(box.position.x), absf(box.end.x))
+		if x0 < StoreWings.X0 or x1 > StoreWings.X1 - 0.08 or box.position.z < StoreWings.Z0 + 0.08 or box.end.z > StoreWings.Z1 or box.position.y < BuildingModels.FLOOR_Y or box.end.y > StoreWings.TOP + 0.05:
+			ok = false
+			print(thing[0], box)
+		for other: AABB in boxes:
+			var both := other.intersection(box)
+			if both.size.x > 0.12 and both.size.y > 0.12 and both.size.z > 0.12:
+				apart = false
+				print("in each other: ", thing[0], box, other)
+		boxes.append(box)
+	check(ok, "all goods lie in the sheds")
+	check(apart, "and not in each other")
 
 
 ## The mirror image of a building: its meshes, cells, door and the places inside.

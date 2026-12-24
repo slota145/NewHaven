@@ -426,6 +426,10 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   - Stuknięcie kota (portowego albo ze spichlerza): mruczenie (`purr`), dymek z imieniem; panel budynku się nie otwiera.
   - Testy: `test_annexes.gd`; zrzuty: `annex_medium|large|bakery` (z końcówką `_in`, `_site`), `port_cats`.
   - Do uzgodnienia: koty na targu i przy domach.
+- ✅ **Magazyn na planie U** (zgoda autora, zrobione 2026-12-24; `StoreWings`): dawny magazyn 7×9 (`body`) i dwie otwarte wiaty wysunięte 3 m przed front;
+  całość 13×12, wolne są podwórze (7×3) i oba tylne rogi. Koszt nowego bez zmian; dawny dostaje wiaty przez „Dobuduj” (6 drewna, 4 deski).
+  Pod wiatami leży prawdziwy zapas (`StoreWings.goods`, magazyny dzielą się nim po równo; jedzenie tylko, gdy nie ma spichlerza). Półki w środku budynku są na razie ozdobą.
+  Testy: `test_annexes.gd`; zrzuty: `annex_storehouse`, `annex_storehouse_in`, `extend_storehouse`.
 - ✅ **Odbicie lustrzane i „Dobuduj”** (zgoda autora, zrobione 2026-12-24):
   - `Building.flip`: przycisk „Odbij” (klawisz F) przy stawianiu, tylko dla budynków niesymetrycznych (`BuildingDef.flips()`). Kratki liczy `BuildingSystem.turned(…, flip)`.
     Odbite są siatki (`BuildingModels.mirrored`), nigdy transformacje węzłów; rzeczy i ludzie w środku stoją przez `BuildingModels.within()` / `at()`.

@@ -99,12 +99,14 @@ func _initialize() -> void:
 		Color(0.79, 0.5, 0.5), Color(0.29, 0.38, 0.5), 2.6, true,
 		{"workers": 2, "inputs": {&"hide": 1, &"leather": 1}, "outputs": {&"coat": 1}, "time": 120, "buffer": 6, "jobs": ["krawiec", "krawcowa"]}, [],
 		{"yard": 2.1, "side": 1.75, "spots": [Vector3(2.75, -0.8, 0), Vector3(-2.4, 1.72, 0)], "poses": ["bench", "bench"]})
-	_building(&"storehouse", "Magazyn", &"storage", Vector2i(7, 9), {&"wood": 10, &"planks": 8}, 360,
-		"Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej.",
+	_building(&"storehouse", "Magazyn", &"storage", Vector2i(13, 12), {&"wood": 10, &"planks": 8}, 360,
+		"Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej. Pod wiatami leży to, co naprawdę mamy, a przez podwórze można poprowadzić drogę.",
 		Color(0.86, 0.79, 0.64), Color(0.36, 0.41, 0.47), 3.8, false,
 		{"workers": 4, "time": 0, "store": true, "jobs": ["tragarz", "tragarka"]}, [],
 		{"spots": [Vector3(-0.7, 2.2, 0), Vector3(0.7, 2.2, 0), Vector3(-0.7, 0.6, 0), Vector3(0.7, 0.6, 0)],
-		"poses": ["stand", "stand", "stand", "stand"]})
+		"poses": ["stand", "stand", "stand", "stand"],
+		"gaps": [Rect2i(0, 0, 3, 4), Rect2i(10, 0, 3, 4), Rect2i(3, 9, 7, 3)], "door": Vector2i(6, 9), "body": Rect2i(3, 0, 7, 9),
+		"annex": ["dwie wiaty", {&"wood": 6, &"planks": 4}, 240]})
 	_building(&"granary", "Spichlerz", &"storage", Vector2i(10, 10), {&"wood": 14, &"planks": 14, &"stone": 6}, 420,
 		"Osobny skład na jedzenie, zboże i mąkę. Postaw go między polami, młynem i piekarnią, a wszyscy będą mieli bliżej. Spichlerznicy noszą tylko jedzenie, a w wolnych chwilach pilnują zboża i głaszczą kota. Jedzenie się tu nie psuje: kot nie pozwala.",
 		Color(0.88, 0.71, 0.36), Color(0.66, 0.28, 0.18), 3.5, false,

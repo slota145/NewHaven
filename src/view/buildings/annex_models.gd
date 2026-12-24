@@ -1,7 +1,8 @@
 class_name AnnexModels
 extends RefCounted
 ## What makes a plain house or workshop an L or a T (assets/concepts/buildings/building_shapes_v01.jpg): a lower wing at
-## the medium house, a round tower at the large one, the oven's own round house at the bakery. The building itself stays as
+## the medium house, a round tower at the large one, the oven's own round house at the bakery, two sheds at the
+## storehouse (StoreWings). The building itself stays as
 ## it was (BuildingDef.body), so those of older saves, which have no annex, look and work as before.
 ## Same local space as BuildingModels: 0 is the middle of the body.
 
@@ -51,21 +52,35 @@ static func hides(def_id: StringName, wall: int, u: float) -> bool:
 	return wall == 1 and (def_id == HOUSE and u < 0.0 or def_id == TOWER_HOUSE and u > 0.0)
 
 
-static func plot(def: BuildingDef) -> Rect2:
-	return WING_PLOT if def.id == HOUSE else TOWER_PLOT if def.id == TOWER_HOUSE else OVEN_PLOT
+## The ground it stands on, beside the building's own.
+static func plots(def: BuildingDef) -> Array[Rect2]:
+	if def.id == StoreWings.STORE:
+		return StoreWings.PLOTS
+	return [WING_PLOT if def.id == HOUSE else TOWER_PLOT if def.id == TOWER_HOUSE else OVEN_PLOT]
 
 
 static func ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool) -> void:
-	var r := plot(def)
+	if def.id == StoreWings.STORE:
+		StoreWings.ground(m, b, detail)
+		return
 	var y := BuildingModels.FLOOR_Y if def.id == OVEN else HouseModels.SLAB
+	plot_ground(m, plots(def)[0], b, y, 1 if def.id == OVEN else 0, detail)
+	if detail and def.id == OVEN:
+		# split logs for the oven
+		for i: int in 5:
+			var at := Vector3(4.12 + (i % 3) * 0.19 + (0.1 if i > 2 else 0.0), y + (0.16 if i > 2 else 0.0), -0.45)
+			m.box(at, at + Vector3(0.17, 0.15, 0.4), WorkshopModels.PALE if i % 2 else WorkshopModels.LIGHT)
+
+
+## Earth on a stone foundation; inner: the side where the building is (-1 = none).
+static func plot_ground(m: MeshBuilder, r: Rect2, b: Building, y: float, inner: int, detail: bool) -> void:
 	var drop := (b.ground_low - b.base_height) * RegionMap.HEIGHT_STEP - 0.3
 	if not detail:
 		m.box(Vector3(r.position.x, drop, r.position.y), Vector3(r.end.x, y - 0.02, r.end.y), HouseModels.STONES[0])
 	m.quad(Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y), Vector3.UP, HouseModels.EARTH)
 	if not detail:
 		return
-	var rng := HouseModels._dice(def.footprint.x, 21)
-	var inner := 1 if def.id == OVEN else 0
+	var rng := HouseModels._dice(roundi(r.size.x * 7.0), 21)
 	for wall: int in 4:
 		if wall != inner:
 			var f := HouseModels.Face.new(r, wall)
@@ -73,14 +88,12 @@ static func ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool) 
 			for i: int in roundi(f.half * 3.0):
 				var u := lerpf(-f.half, f.half - 0.3, rng.randf())
 				HouseModels._plate(m, f, u, u + rng.randf_range(0.12, 0.3), y, y + rng.randf_range(0.04, 0.14), -0.16, 0.0, WorkshopModels._tint(WorkshopModels.GRASS, rng.randf_range(0.85, 1.05)))
-	if def.id == OVEN:
-		# split logs for the oven
-		for i: int in 5:
-			var at := Vector3(4.12 + (i % 3) * 0.19 + (0.1 if i > 2 else 0.0), y + (0.16 if i > 2 else 0.0), -0.45)
-			m.box(at, at + Vector3(0.17, 0.15, 0.4), WorkshopModels.PALE if i % 2 else WorkshopModels.LIGHT)
 
 
 static func base(m: MeshBuilder, def: BuildingDef, detail: bool) -> void:
+	if def.id == StoreWings.STORE:
+		StoreWings.base(m, detail)
+		return
 	if def.id == HOUSE:
 		var rng := HouseModels._dice(1, 22)
 		for wall: int in [1, 2, 3]:
@@ -115,6 +128,8 @@ static func wall(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, directio
 			_tower(m, s, direction, detail, high)
 		OVEN:
 			_oven_wall(m, direction, detail)
+		StoreWings.STORE:
+			StoreWings.wall(m, s, direction, detail)
 
 
 static func roof(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, detail: bool, share: float) -> void:
@@ -136,6 +151,8 @@ static func roof(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, detail: 
 				m.box(at + Vector3(-0.17, 0.1, -0.015), at + Vector3(-0.04, 0.27, 0.015), HouseModels.IRON, true)
 		OVEN:
 			_cone(m, s, OVEN_AT, OVEN_R + 0.27, OVEN_TOP - 0.06, 1.5, 7 if detail else 4, detail)
+		StoreWings.STORE:
+			StoreWings.roof(m, s, detail, share)
 
 
 ## What is seen when the roof is off.
@@ -193,6 +210,9 @@ static func inside(m: MeshBuilder, def: BuildingDef, which: int) -> void:
 
 ## The annex of a building site.
 static func site(m: MeshBuilder, def: BuildingDef, b: Building, s: HouseModels.Look, progress: float) -> void:
+	if def.id == StoreWings.STORE:
+		StoreWings.site(m, b, s, progress)
+		return
 	ground(m, def, b, true)
 	if progress < 0.15:
 		return

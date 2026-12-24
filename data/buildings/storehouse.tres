@@ -6,9 +6,18 @@
 script = ExtResource("1_gkqqm")
 id = &"storehouse"
 display_name = "Magazyn"
-description = "Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej."
+description = "Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej. Pod wiatami leży to, co naprawdę mamy, a przez podwórze można poprowadzić drogę."
 category = &"storage"
-footprint = Vector2i(7, 9)
+footprint = Vector2i(13, 12)
+gaps = Array[Rect2i]([Rect2i(0, 0, 3, 4), Rect2i(10, 0, 3, 4), Rect2i(3, 9, 7, 3)])
+door = Vector2i(6, 9)
+body = Rect2i(3, 0, 7, 9)
+annex = "dwie wiaty"
+annex_cost = Dictionary[StringName, int]({
+&"planks": 4,
+&"wood": 6
+})
+annex_time = 240
 build_cost = Dictionary[StringName, int]({
 &"planks": 8,
 &"wood": 10

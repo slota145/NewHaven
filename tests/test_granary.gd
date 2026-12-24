@@ -75,7 +75,7 @@ func _saves() -> void:
 	var b := _build(sim, GRANARY, 1)
 	var again := Building.from_dict(JSON.parse_string(JSON.stringify(b.to_dict())) as Dictionary)
 	check(again.shape == b.shape and again.gate == b.gate, "a save keeps the shape and the door")
-	var plain := _build(sim, &"storehouse")
+	var plain := _build(sim, &"house_small")
 	check(plain.shape.is_empty() and not plain.to_dict().has("shape"), "a plain building needs none")
 
 

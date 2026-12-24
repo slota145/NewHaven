@@ -169,8 +169,8 @@ func _yard(sim: Simulation, road: bool) -> Array[Building]:
 	check(at.x >= 0, "room for a street")
 	if at.x < 0:
 		return []
-	# doors face +z, towards the road
-	var out: Array[Building] = [_place(sim, &"storehouse", at + Vector2i(1, -11)), _place(sim, &"cart_shed", at + Vector2i(12, -12)),
+	# doors face +z, towards the road; that of the store is at the back of its yard, 3 m from it
+	var out: Array[Building] = [_place(sim, &"storehouse", at + Vector2i(1, -12)), _place(sim, &"cart_shed", at + Vector2i(15, -12)),
 		_place(sim, &"sawmill", at + Vector2i(38, -12))]
 	check(not out.has(null), "the buildings stand by it")
 	if road:
