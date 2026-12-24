@@ -1904,6 +1904,10 @@ func position_of(c: Citizen, time: float) -> Vector4:
 	var y1 := _ground(Walk.centre(c.walk.cells[mini(i + 1, c.walk.cells.size() - 1)], size))
 	var dir := front - back
 	var y := lerpf(y0, y1, smoothstep(0.3, 0.7, p - i))
+	var next := c.walk.cells[mini(i + 1, c.walk.cells.size() - 1)]
+	if absf(y1 - y0) > 0.1 and _sim.buildings.decks.has(next) and _sim.buildings.decks.has(c.walk.cells[i]):
+		# on the steps between a deck and its landing stage, not through them
+		y = lerpf(y0, y1, clampf((p - i - (0.42 if y1 < y0 else 0.0)) / 0.58, 0.0, 1.0))
 	var road := roads.surface(pos + aside) if roads else -INF
 	return Vector4(pos.x + aside.x, road if road > -INF else y, pos.y + aside.y, atan2(dir.x, dir.y))
 

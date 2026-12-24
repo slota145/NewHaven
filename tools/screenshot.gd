@@ -1548,7 +1548,7 @@ func _stage(game: Node, out: String, part: String) -> void:
 			var what := ""
 			if c.act == Citizen.Act.UNLOAD and c.walk == null:
 				what = "unload"
-			elif c.act == Citizen.Act.BOAT and c.walk and c.walk.cells[-1] == shore and not sim.paths.is_water(c.walk.cells[0]) and c.walk.arrive_tick - sim.tick in [2, 4, 7]:
+			elif c.act == Citizen.Act.BOAT and c.walk and c.walk.cells[-1] == shore and not sim.paths.is_water(c.walk.cells[0]) and c.walk.arrive_tick - sim.tick in [1, 2, 3, 4, 5]:
 				what = "going"
 			elif c.act == Citizen.Act.BOAT and c.walk and c.walk.cells[0] == shore and sim.tick - c.walk.depart_tick in [3, 7]:
 				what = "leaving"
@@ -1565,7 +1565,7 @@ func _stage(game: Node, out: String, part: String) -> void:
 				_save(out, "%s_%d_side" % [what, n])
 		if late and done.get("unload", 0) >= 4:
 			break
-		if done.get("unload", 0) >= 4 and done.get("going", 0) >= 3:
+		if done.get("going", 0) >= 4:
 			break
 
 
