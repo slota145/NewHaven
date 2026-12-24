@@ -117,7 +117,8 @@ static func _cargo(m: MeshBuilder) -> void:
 	_coil(m, Vector3(0.1, 0, 0.98), 0.3)
 
 
-static func _nets(m: MeshBuilder) -> void:
+## fish: some hang beside the net and in baskets; otherwise there is a second net.
+static func _nets(m: MeshBuilder, fish := true) -> void:
 	# two trestles with a pole, the net hanging over it, floats and fish drying
 	for x: float in [-1.35, 0.1, 1.35]:
 		for z: int in [-1, 1]:
@@ -134,6 +135,13 @@ static func _nets(m: MeshBuilder) -> void:
 		var c: Color = [BLUE, RED, WHITE][i]
 		var at := Vector3(-1.3 + i * 0.12, 1.3 - i * 0.24, 0.0)
 		m.box(at - Vector3.ONE * 0.11, at + Vector3.ONE * 0.11, c, true)
+	if not fish:
+		for i: int in 11:
+			var x := 0.22 + i * 0.1
+			m.box(Vector3(x, 0.75 + 0.2 * sin(i * 1.3), -0.13), Vector3(x + 0.025, 1.98, -0.1), SACK, true)
+		for i: int in 9:
+			m.box(Vector3(0.22, 1.85 - i * 0.12, -0.125), Vector3(1.25, 1.875 - i * 0.12, -0.105), SACK, true)
+		return
 	for i: int in 5:
 		_fish(m, Vector3(0.35 + i * 0.2, 1.87, -0.2), FISH if i % 3 else FISH_RED)
 	_pot(m, Vector3(-1.05, 0, 0.65))
@@ -397,9 +405,9 @@ static func bobber() -> ArrayMesh:
 	return m.build()
 
 
-static func caught() -> ArrayMesh:
+static func caught(red := false) -> ArrayMesh:
 	var m := MeshBuilder.new()
-	_fish(m, Vector3.ZERO, FISH)
+	_fish(m, Vector3.ZERO, FISH_RED if red else FISH)
 	return m.build()
 
 

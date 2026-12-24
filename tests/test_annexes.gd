@@ -4,7 +4,7 @@ extends "res://tests/test_base.gd"
 
 
 func run() -> void:
-	for id: StringName in [&"house_medium", &"house_large", &"bakery", &"storehouse", &"sawmill", &"woodcutter"]:
+	for id: StringName in [&"house_medium", &"house_large", &"bakery", &"storehouse", &"sawmill", &"woodcutter", &"fisher_hut"]:
 		_shape(id)
 		_model(id)
 		_older(id)

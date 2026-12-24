@@ -55,7 +55,8 @@ var coat_until := 0
 var warm_until := 0
 ## Woodcutters: wood in their arms, not in the hut yet.
 var wood := 0
-## And the wood they have just brought (it counts already) and split at the hut until until_tick.
+## And the wood they have just brought (it counts already) and split at the hut until until_tick; for fishers the fish
+## they gut and hang up.
 var splits := 0
 ## Gatherers: the plant they go to or pick (cell, -1 = none), since when they pick it (-1 = on the way), and what is in
 ## the basket, not in the hut yet.

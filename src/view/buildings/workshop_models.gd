@@ -973,6 +973,9 @@ static func _yard(m: MeshBuilder, def: BuildingDef, annex := false) -> void:
 	if annex and def.id == HutModels.HUT:
 		HutModels.yard(m)
 		return
+	if annex and def.id == FisherModels.HUT:
+		FisherModels.yard(m)
+		return
 	if LeatherModels.has(def):
 		LeatherModels.yard(m, def)
 	var y := BuildingModels.FLOOR_Y

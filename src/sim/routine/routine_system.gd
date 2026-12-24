@@ -614,9 +614,11 @@ func _arrive(c: Citizen) -> void:
 	elif c.act == Citizen.Act.BOAT:
 		_boat_arrives(c, from)
 	elif c.act == Citizen.Act.CATCH:
-		# guts the fish and mends the nets for a while
+		# guts the fish and hangs it up, or mends the nets for a while
 		var hut: Building = _sim.buildings.buildings.get(c.workplace_id)
 		if hut and hut.id == c.building_id:
+			if (_sim.building_defs[hut.def_id] as BuildingDef).harvest == &"fish":
+				c.splits = c.fish
 			_land(c, hut)
 		c.act = Citizen.Act.WORK
 		c.until_tick = _sim.tick + HUT_TICKS + _pick(c, 61, HUT_TICKS)

@@ -38,13 +38,15 @@ func _initialize() -> void:
 		{"workers": 3, "outputs": {&"stone": 2}, "time": 100, "jobs": ["kamieniarz", "kamieniarka"]}, [],
 		{"pit": true, "rock": 24, "cut": 14, "fill": 8,
 		"spots": [Vector3(-1.9, -1.45, 180), Vector3(0.9, -1.45, 180), Vector3(-2.3, 2.0, 180)], "poses": ["mine", "mine", "bench"]})
-	_building(&"fisher_hut", "Chata rybacka", &"food", Vector2i(6, 8), {&"wood": 10, &"planks": 4}, 240,
-		"Jedni łowią z wędką na brzegu, drudzy wypływają łódkami. Ryby je się tak samo jak chleb. Postaw ją blisko wody: nad morzem albo nad rzeką.",
+	_building(&"fisher_hut", "Chata rybacka", &"food", Vector2i(9, 8), {&"wood": 10, &"planks": 4}, 240,
+		"Jedni łowią z wędką na brzegu, drudzy wypływają łódkami. Złowione ryby oprawiają i wieszają na pomoście: tyle tam wisi, ile naprawdę jest. Postaw ją blisko wody: nad morzem albo nad rzeką.",
 		Color(0.42, 0.55, 0.62), Color(0.6, 0.45, 0.25), 2.6, true,
 		{"workers": 4, "outputs": {&"fish": 1}, "time": 150, "harvest": &"fish", "radius": 16,
 		"jobs": ["rybak", "rybaczka"]}, [],
 		{"yard": 3.4, "spots": [Vector3(1.9, 1.85, 180), Vector3(-1.95, 1.1, 0), Vector3(-0.75, 1.1, 0), Vector3(2.35, 3.0, 90)],
-		"poses": ["bench", "bench", "bench", "stand"]})
+		"poses": ["bench", "bench", "bench", "stand"],
+		"gaps": [Rect2i(6, 0, 3, 4)], "door": Vector2i(3, 8), "body": Rect2i(0, 0, 6, 8),
+		"annex": ["pomost z suszarnią", {&"wood": 4, &"planks": 4}, 150]})
 	_building(&"shipyard", "Stocznia", &"production", Vector2i(16, 14), {&"wood": 30, &"planks": 24}, 480,
 		"Tu powstają nasze statki, na razie kutry rybackie. Postaw ją nad morzem, a sama ustawi się pochylnią do wody: na plaży albo tuż przy kamiennym nabrzeżu. Potem dotknij jej, zamów kuter i nadaj mu imię.",
 		Color(0.72, 0.55, 0.38), Color(0.6, 0.45, 0.25), 3.4, true,

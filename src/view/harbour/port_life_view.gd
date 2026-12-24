@@ -11,6 +11,9 @@ const REAL_LIGHTS := 4
 const MAX_GULLS := 14
 ## Heights for the gulls (m): where new ones come from, trees, roofs, and the top of a ship.
 const SKY := 16.0
+## How far from the port or the first hut gulls still visit the deck of a fishers' hut (m).
+const DECK_REACH := 35.0
+const GULLS_AT_HUT := 3
 const TREE := 5.5
 const ROOF := 9.0
 const SHIP_TOP := 21.5
@@ -34,6 +37,8 @@ var _boat_places: Array[Transform3D] = []
 var _flock := MultiMesh.new()
 var _lamps: Array[Vector3] = []
 var _perches: Array[Vector3] = []
+## So many of them belong to the port, the others to fishers' huts near it.
+var _port_perches := 0
 var _lights: Array[OmniLight3D] = []
 var _layout: PortLayout
 var _centre := Vector3.ZERO
@@ -98,6 +103,11 @@ func setup(sim: Simulation, ground: Material) -> void:
 	_sim = sim
 	_ground = ground
 	sim.events.fleet_changed.connect(func() -> void: _fleet_changed = true)
+	var built := func(id: int) -> void:
+		var b: Building = sim.buildings.buildings.get(id)
+		_fleet_changed = _fleet_changed or b == null or b.def_id == FisherModels.HUT
+	for of: Signal in [sim.events.building_completed, sim.events.building_removed, sim.events.building_changed]:
+		of.connect(built)
 	_shine.shader = ShipView.SHADER
 	_shine.set_shader_parameter("water_y", -100.0)
 	_cloth.shader = ShipView.SHADER
@@ -161,7 +171,7 @@ func _process(delta: float) -> void:
 
 ## 1 in the port, 0 far from it.
 func how_near(at: Vector3) -> float:
-	if _perches.is_empty() and _lamps.is_empty():
+	if _port_perches == 0 and _lamps.is_empty():
 		return 0.0
 	return 1.0 - smoothstep(_spread * 0.8, _spread + 26.0, Vector2(at.x - _centre.x, at.z - _centre.z).length())
 
@@ -222,6 +232,7 @@ func _build() -> void:
 				_perches.append(Vector3(at.x + d.x * 0.07, top + 0.78, at.y + d.y * 0.07))
 			elif not quay:
 				_perches.append(Vector3(at.x + d.x * 0.4, top + (0.72 if deep else 1.22), at.y + d.y * 0.4))
+	_port_perches = _perches.size()
 	_static.mesh = m.build()
 	_glass.mesh = glass.build()
 	_light_pools.mesh = pools.build()
@@ -315,6 +326,9 @@ func _light_nearest(delta: float, night: float) -> void:
 # --- gulls ----------------------------------------------------------------------------------------------------
 
 func _gather() -> void:
+	_perches.resize(_port_perches)
+	var decks := _decks()
+	var alone := false
 	var cells := _layout.views.keys()
 	var sum := Vector2.ZERO
 	for cell: int in cells:
@@ -322,19 +336,26 @@ func _gather() -> void:
 	if cells.is_empty():
 		# without a port some live at a shipyard
 		var yards := _sim.fleet.yards().filter(func(b: Building) -> bool: return b.done)
-		if yards.is_empty():
+		if yards.is_empty() and decks.is_empty():
 			gulls.clear()
 			_flock.instance_count = 0
 			return
-		sum = ShoreFace.at(yards[0], 0.0, 9.0)
+		alone = yards.is_empty()
+		sum = ProductionSystem.centre(decks[0]) if yards.is_empty() else ShoreFace.at(yards[0], 0.0, 9.0)
 	_home = Vector3(sum.x, 0, sum.y)
 	_spread = 10.0 if cells.is_empty() else 0.0
 	for cell: int in cells:
 		_spread += Walk.centre(cell, _sim.region.size).distance_to(sum) / cells.size()
+	for b: Building in decks:
+		# not to a hut at the other end of the land
+		if ProductionSystem.centre(b).distance_to(sum) < _spread + DECK_REACH:
+			_perches.append_array(FisherModels.perches(b))
 	if gulls.is_empty():
 		_centre = _home
 	@warning_ignore("integer_division")
 	var count := clampi((5 if cells.is_empty() else 3) + cells.size() / 12, 3, MAX_GULLS)
+	if alone:
+		count = GULLS_AT_HUT
 	gulls.resize(mini(gulls.size(), count))
 	while gulls.size() < count:
 		var g := Gull.new()
@@ -356,6 +377,15 @@ func _gather() -> void:
 	if _flock.mesh == null:
 		_flock.mesh = PortMeshes.gull()
 	_flock.instance_count = gulls.size()
+
+
+## Fishers' huts with a deck, where gulls sit on the posts and look at the fish.
+func _decks() -> Array[Building]:
+	var out: Array[Building] = []
+	for b: Building in _sim.buildings.buildings.values():
+		if b.def_id == FisherModels.HUT and b.done and AnnexModels.has(_sim.building_defs[b.def_id], b):
+			out.append(b)
+	return out
 
 
 func gull_places() -> Array[Vector3]:

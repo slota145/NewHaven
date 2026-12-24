@@ -2,8 +2,8 @@ class_name AnnexModels
 extends RefCounted
 ## What makes a plain house or workshop an L or a T (assets/concepts/buildings/building_shapes_v01.jpg): a lower wing at
 ## the medium house, a round tower at the large one, the oven's own round house at the bakery, two sheds at the
-## storehouse (StoreWings), a lean-to at the sawmill (SawmillModels) and at the woodcutters' hut (HutModels). The building itself stays as
-## it was (BuildingDef.body), so those of older saves, which have no annex, look and work as before.
+## storehouse (StoreWings), a lean-to at the sawmill (SawmillModels) and at the woodcutters' hut (HutModels), a deck
+## at the fishers' (FisherModels). The building itself stays as it was (BuildingDef.body), so those of older saves, which have no annex, look and work as before.
 ## Same local space as BuildingModels: 0 is the middle of the body.
 
 const HOUSE := &"house_medium"
@@ -60,6 +60,8 @@ static func plots(def: BuildingDef) -> Array[Rect2]:
 		return [SawmillModels.PLOT]
 	if def.id == HutModels.HUT:
 		return [HutModels.PLOT]
+	if def.id == FisherModels.HUT:
+		return [FisherModels.PLOT]
 	return [WING_PLOT if def.id == HOUSE else TOWER_PLOT if def.id == TOWER_HOUSE else OVEN_PLOT]
 
 
@@ -72,6 +74,9 @@ static func ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool) 
 		return
 	if def.id == HutModels.HUT:
 		HutModels.ground(m, b, detail)
+		return
+	if def.id == FisherModels.HUT:
+		FisherModels.ground(m, b, detail)
 		return
 	var y := BuildingModels.FLOOR_Y if def.id == OVEN else HouseModels.SLAB
 	plot_ground(m, plots(def)[0], b, y, 1 if def.id == OVEN else 0, detail)
@@ -109,6 +114,9 @@ static func base(m: MeshBuilder, def: BuildingDef, detail: bool) -> void:
 		return
 	if def.id == HutModels.HUT:
 		HutModels.base(m, detail)
+		return
+	if def.id == FisherModels.HUT:
+		FisherModels.base(m, detail)
 		return
 	if def.id == HOUSE:
 		var rng := HouseModels._dice(1, 22)
@@ -242,6 +250,9 @@ static func site(m: MeshBuilder, def: BuildingDef, b: Building, s: HouseModels.L
 		return
 	if def.id == HutModels.HUT:
 		HutModels.site(m, b, s as WorkshopModels.Look, progress)
+		return
+	if def.id == FisherModels.HUT:
+		FisherModels.site(m, b, progress)
 		return
 	ground(m, def, b, true)
 	if progress < 0.15:

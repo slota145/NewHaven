@@ -109,6 +109,7 @@ var _stores: Array[int] = []
 var _sawmills: Array[int] = []
 ## The woodcutters of each hut, in the order of their numbers.
 var _huts: Dictionary[int, Array] = {}
+var _fisheries: Array[int] = []
 ## Where the one at each frame saw stands in this frame.
 var _cranking: Dictionary[int, Transform3D] = {}
 ## And where the one at the grindstone sits: [place, pose].
@@ -304,6 +305,8 @@ func _process(delta: float) -> void:
 					_show_craft(c, pose, Transform3D(basis, pos))
 				if pose >= 3.0 and pose < 4.0:
 					_split(c, pose - 3.0, pos, yaw)
+				if _splits(c, FisherModels.HUT) and FishWork.carries(_left(c)):
+					_show_catch(c, Transform3D(basis, pos + basis * LOAD))
 				if _splits(c) and HutWork.held(_left(c)):
 					var hands := LOAD if pose < HutWork.BENDS else _hands(pose - HutWork.BENDS)
 					_show_load(&"split_wood", Transform3D(basis * Basis(Vector3.UP, 0.0 if HutWork.part(_left(c)) == HutWork.Part.PUT else PI * 0.5), pos + basis * (hands + Vector3(0, -0.15, 0.12))))
@@ -402,6 +405,10 @@ func _process(delta: float) -> void:
 				var arms := Transform3D(basis, pos + basis * LOAD)
 				_show_load(&"basket", arms)
 				_show_fish(id, c.fish, arms * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
+			elif inside == Indoors.WORK and behind.length_squared() >= 0.01 and _splits(c, FisherModels.HUT) and _left(c) > FishWork.GO:
+				# from the door to the table, still with the basket
+				pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
+				_show_catch(c, Transform3D(basis, pos + basis * LOAD))
 			elif c.basket and c.walk and not _on_water(pos):
 				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 				var arms := Transform3D(basis, pos + basis * LOAD)
@@ -439,6 +446,7 @@ func _process(delta: float) -> void:
 		_storehouses(time)
 		_saws()
 		_stacks()
+		_racks()
 		var gulls: Array[Vector3] = []
 		if port_life:
 			gulls = port_life.gull_places()
@@ -739,8 +747,9 @@ func _show_rod(c: Citizen, time: float, at: Transform3D, water: float, into: Vec
 	var part := fmod(_sim.routine.fished(c, def, time), 1.0) if def else 0.5
 	var each := _sim.routine.fish_ticks(c, def) if def else 1
 	# ticks until the fish is in, and since the last one
-	var rest := (1.0 - part) * each if c.fish_since >= 0 else 99.0
-	var since := part * each if c.fish_since >= 0 else 99.0
+	var fishes := def != null and c.fish_since >= 0  # not when the hut has just been taken down
+	var rest := (1.0 - part) * each if fishes else 99.0
+	var since := part * each if fishes else 99.0
 	var bite := smoothstep(26.0, 14.0, rest) * smoothstep(9.0, 11.0, rest)
 	var lift := smoothstep(11.0, 8.0, rest)
 	if ears:
@@ -768,6 +777,12 @@ func _show_rod(c: Citizen, time: float, at: Transform3D, water: float, into: Vec
 
 static func _fish_kind(who: int, i: int) -> StringName:
 	return &"fish_red" if (who + i * 3) % 4 == 0 else &"fish_grey"
+
+
+## A basket in the arms with the fish somebody has brought to the hut.
+func _show_catch(c: Citizen, arms: Transform3D) -> void:
+	_show_load(&"basket", arms)
+	_show_fish(c.id, c.splits, arms * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
 
 
 ## What lies in a boat or a basket: two for each fish of the stock, in layers.
@@ -1097,12 +1112,12 @@ func _saws() -> void:
 	_sharpening.clear()
 
 
-## Whether a woodcutter is busy with the logs just brought, at a hut with a lean-to.
-func _splits(c: Citizen) -> bool:
+## Whether a woodcutter is busy with the logs just brought, at a hut with a lean-to (or a fisher with fish, at a hut with a deck).
+func _splits(c: Citizen, hut := HutModels.HUT) -> bool:
 	if c.splits == 0 or c.act != Citizen.Act.WORK or c.walk:
 		return false
 	var b: Building = _sim.buildings.buildings.get(c.building_id)
-	return b != null and b.def_id == HutModels.HUT and AnnexModels.has(_sim.building_defs[b.def_id], b)
+	return b != null and b.def_id == hut and AnnexModels.has(_sim.building_defs[b.def_id], b)
 
 
 ## Ticks until somebody does something else.
@@ -1110,12 +1125,12 @@ func _left(c: Citizen) -> float:
 	return maxf(c.until_tick - _sim.tick - _part_of_tick(), 0.0)
 
 
-## Those of a hut who have not finished with their logs.
-func _splitting(id: int) -> Array[Citizen]:
+## Those of a hut who have not finished with their logs or fish.
+func _splitting(id: int, hut := HutModels.HUT) -> Array[Citizen]:
 	var out: Array[Citizen] = []
 	for who: int in _huts.get(id, []):
 		var c: Citizen = _sim.population.citizens.get(who)
-		if c and c.building_id == id and _splits(c):
+		if c and c.building_id == id and _splits(c, hut):
 			out.append(c)
 	return out
 
@@ -1124,6 +1139,45 @@ func _splitting(id: int) -> Array[Citizen]:
 func _slot(c: Citizen, b: Building) -> int:
 	var busy := _splitting(b.id)
 	return HutWork.stack(b.output.get(&"wood", 0) as int, busy.size()) + maxi(busy.find(c), 0)
+
+
+## The first place on the racks for the fish of somebody at the fishers' hut.
+func _hook(c: Citizen, b: Building) -> int:
+	var busy := _splitting(b.id, FisherModels.HUT)
+	var n := 0
+	var before := 0
+	for other: Citizen in busy:
+		n += other.splits
+		if busy.find(other) < busy.find(c):
+			before += other.splits
+	return FishWork.hanging(b.output.get(&"fish", 0) as int, n) + before
+
+
+## The fish on the racks of the fishers' huts, and what lies on their tables.
+func _racks() -> void:
+	for id: int in _fisheries:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done or not AnnexModels.has(_sim.building_defs[b.def_id], b):
+			continue
+		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(ProductionSystem.centre(b)) > 110.0:
+			continue
+		var busy := _splitting(id, FisherModels.HUT)
+		var hangs: int = busy.reduce(func(n: int, c: Citizen) -> int: return n + c.splits, 0)
+		hangs = FishWork.hanging(b.output.get(&"fish", 0) as int, hangs)
+		for i: int in hangs:
+			_show_load(FishWork.kind(i), BuildingModels.within(b, FishWork.slot(i)))
+		for c: Citizen in busy:
+			if _behind.has(c.id):
+				continue  # still coming with it
+			var first := _hook(c, b)
+			var station: int = _station.get(c.id, 0)
+			for thing: Array in FishWork.fish(station, _left(c), first, c.splits):
+				_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+			var basket := FishWork.basket(station, _left(c), first, c.splits)
+			if not basket.is_empty():
+				var at := BuildingModels.within(b, basket[0] as Transform3D)
+				_show_load(&"basket", at)
+				_show_fish(c.id, basket[1] as int, at * Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
 
 
 ## The wood under the lean-tos of the woodcutters, and what lies in front of their huts.
@@ -1476,6 +1530,11 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and _splits(c):
 		local = HutWork.place(_station.get(c.id, 0) % 2, _left(c), _slot(c, b))
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and b.def_id == FisherModels.HUT and AnnexModels.has(def, b):
+		local = FishWork.NET[_station.get(c.id, 0) % FishWork.NET.size()]
+		if _splits(c, FisherModels.HUT):
+			local = FishWork.place(_station.get(c.id, 0), _left(c), _hook(c, b), c.splits)
+		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and _tidies(c, b) != StoreWork.Job.INSIDE:
 		local = StoreWork.place(_tidies(c, b), _sim.tick + _part_of_tick(), _store_stock())
 		local.z = deg_to_rad(local.z)
@@ -1679,6 +1738,10 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return StoreWork.pose(tidies, _sim.tick + _part_of_tick(), _seconds, _store_stock())
 	if b.def_id == HutModels.HUT and AnnexModels.has(def, b):
 		return HutWork.pose(_station.get(c.id, 0) % 2, _left(c), _slot(c, b), chop, beat) if _splits(c) else 0.0
+	if b.def_id == FisherModels.HUT and AnnexModels.has(def, b):
+		if _splits(c, FisherModels.HUT):
+			return FishWork.pose(_station.get(c.id, 0), _left(c), _hook(c, b), c.splits, beat)
+		return FishWork.MENDS + beat if b.status != ProductionSystem.Status.OFF_HOURS else 0.0
 	if def.slip:
 		return _ship_pose(c, b, def, chop, at, yaw)
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
@@ -1720,6 +1783,7 @@ func _number_workers() -> void:
 	_stores.clear()
 	_sawmills.clear()
 	_huts.clear()
+	_fisheries.clear()
 	_net_houses.clear()
 	_lodges.clear()
 	_gatherers.clear()
@@ -1734,6 +1798,9 @@ func _number_workers() -> void:
 			_sawmills.append(house.id)
 		elif house.def_id == HutModels.HUT:
 			_huts[house.id] = []
+		elif house.def_id == FisherModels.HUT:
+			_huts[house.id] = []
+			_fisheries.append(house.id)
 		elif house.def_id == StoreWings.STORE:
 			_stores.append(house.id)
 			_crafts[house.id] = []

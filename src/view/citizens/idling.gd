@@ -39,7 +39,9 @@ static func choices(c: Citizen, season: int, hour: int, cold := false) -> Array[
 	if cold:
 		return [BLOW, SHIVER, STAMP, COLD, BLOW]
 	if c.stage == Citizen.Stage.CHILD:
-		return [HOP, WHIRL, BEETLE, HOP, SCRATCH, FAR] if season != 3 else [HOP, WHIRL, COLD, COLD, FAR]
+		if season == 3:
+			return [HOP, WHIRL, COLD, COLD, FAR]
+		return [HOP, WHIRL, BEETLE, HOP, SCRATCH, FAR]
 	var out: Array[int] = [SCRATCH, HIPS, FAR, CROSSED, STRETCH]
 	if c.stage == Citizen.Stage.ELDER:
 		out = [STICK, STICK, STICK, FAR, SCRATCH]

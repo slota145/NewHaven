@@ -81,6 +81,9 @@ func _run() -> void:
 		if id == SawmillModels.MILL:
 			_offsets = []
 			looks.append(_saw_goods(b))
+		if id == FisherModels.HUT:
+			_offsets = []
+			looks.append(_drying_fish())
 		if id == HutModels.HUT:
 			_offsets = []
 			looks.append(_split_wood())
@@ -101,6 +104,14 @@ func _run() -> void:
 			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
 		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
 	quit()
+
+
+## The fish on the racks.
+func _drying_fish() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	for i: int in 18:
+		st.append_from(CitizenMeshes.load_of(FishWork.kind(i)), 0, FishWork.slot(i))
+	return st.commit()
 
 
 ## The stack of the woodcutters.

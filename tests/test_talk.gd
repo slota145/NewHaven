@@ -84,6 +84,9 @@ func _gestures() -> void:
 	check(kinds.size() == 5, "all gestures come up: %s" % [kinds.keys()])
 	check(still > 1800 and still < 5000, "with pauses between them: %d of 6000 still" % still)
 	check(jumps == 0, "gestures begin at their beginning")
+	var child := Citizen.new()
+	child.stage = Citizen.Stage.CHILD
+	check(Idling.HOP in Idling.choices(child, 1, 12) and Idling.COLD in Idling.choices(child, 3, 12), "children hop")
 	check(Idling.COLD in Idling.choices(c, 3, 12) and not Idling.COLD in Idling.choices(c, 1, 12), "they feel cold only in winter")
 	var a := Idling.chat_pose(3, 9, 5.0)
 	var b := Idling.chat_pose(9, 3, 5.0)

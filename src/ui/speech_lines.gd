@@ -39,6 +39,7 @@ const LINES: Dictionary[StringName, Array] = {
 		"Najlepiej biorą, kiedy akurat ziewam.",
 		"Mewa znowu patrzy na moje wiadro. Ja patrzę na mewę.",
 		"Cierpliwość to też przynęta.",
+		"Policzyłem ryby na suszarni. Mewa też policzyła.",
 	],
 	&"net_house": [
 		"W sieci są same dziury, a jednak działa.",
