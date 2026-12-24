@@ -55,6 +55,8 @@ var coat_until := 0
 var warm_until := 0
 ## Woodcutters: wood in their arms, not in the hut yet.
 var wood := 0
+## And the wood they have just brought (it counts already) and split at the hut until until_tick.
+var splits := 0
 ## Gatherers: the plant they go to or pick (cell, -1 = none), since when they pick it (-1 = on the way), and what is in
 ## the basket, not in the hut yet.
 var plant := -1
@@ -83,6 +85,8 @@ func to_dict() -> Dictionary:
 		"walk": walk.to_dict() if walk else {}, "bundle": bundle, "fish": [fish, fish_since, fish_effort]}
 	if wood:
 		d["wood"] = wood
+	if splits:
+		d["splits"] = splits
 	if shoes_until:
 		d["shoes"] = shoes_until
 	if coat_until:
@@ -122,6 +126,7 @@ static func from_dict(d: Dictionary) -> Citizen:
 	c.fish_since = int(caught[1])
 	c.fish_effort = int(caught[2])
 	c.wood = int(d.get("wood", 0))
+	c.splits = int(d.get("splits", 0))
 	c.shoes_until = int(d.get("shoes", 0))
 	c.coat_until = int(d.get("coat", 0))
 	c.warm_until = int(d.get("warm", 0))

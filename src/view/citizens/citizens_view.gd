@@ -107,6 +107,8 @@ var _bakers: Dictionary[int, Array] = {}
 var _crafts: Dictionary[int, Array] = {}
 var _stores: Array[int] = []
 var _sawmills: Array[int] = []
+## The woodcutters of each hut, in the order of their numbers.
+var _huts: Dictionary[int, Array] = {}
 ## Where the one at each frame saw stands in this frame.
 var _cranking: Dictionary[int, Transform3D] = {}
 ## And where the one at the grindstone sits: [place, pose].
@@ -302,6 +304,9 @@ func _process(delta: float) -> void:
 					_show_craft(c, pose, Transform3D(basis, pos))
 				if pose >= 3.0 and pose < 4.0:
 					_split(c, pose - 3.0, pos, yaw)
+				if _splits(c) and HutWork.held(_left(c)):
+					var hands := LOAD if pose < HutWork.BENDS else _hands(pose - HutWork.BENDS)
+					_show_load(&"split_wood", Transform3D(basis * Basis(Vector3.UP, 0.0 if HutWork.part(_left(c)) == HutWork.Part.PUT else PI * 0.5), pos + basis * (hands + Vector3(0, -0.15, 0.12))))
 			elif afloat:
 				pose = 19.0 + fmod(Time.get_ticks_msec() / 1000.0 / STROKE_SECONDS, 1.0) if rows else 11.0
 				pos.y -= (SITTING - 0.04) * tall
@@ -407,6 +412,10 @@ func _process(delta: float) -> void:
 				if what != &"":
 					pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
 					_show_load(what, Transform3D(basis, pos + basis * LOAD))
+			elif inside == Indoors.WORK and behind.length_squared() >= 0.01 and _splits(c) and _left(c) > HutWork.GATHER:
+				# from the door to the block, still with the logs
+				pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
+				_show_load(&"wood", Transform3D(basis, pos + basis * LOAD))
 			if hunt:
 				_show_hunt(c, hunt, Transform3D(basis.orthonormalized(), pos), time)
 			if pose == 0.0 and not afloat and (inside == Indoors.NO or inside == Indoors.WORK) and _shows_gestures(id, pos):
@@ -429,6 +438,7 @@ func _process(delta: float) -> void:
 		_granaries(time)
 		_storehouses(time)
 		_saws()
+		_stacks()
 		var gulls: Array[Vector3] = []
 		if port_life:
 			gulls = port_life.gull_places()
@@ -1087,6 +1097,55 @@ func _saws() -> void:
 	_sharpening.clear()
 
 
+## Whether a woodcutter is busy with the logs just brought, at a hut with a lean-to.
+func _splits(c: Citizen) -> bool:
+	if c.splits == 0 or c.act != Citizen.Act.WORK or c.walk:
+		return false
+	var b: Building = _sim.buildings.buildings.get(c.building_id)
+	return b != null and b.def_id == HutModels.HUT and AnnexModels.has(_sim.building_defs[b.def_id], b)
+
+
+## Ticks until somebody does something else.
+func _left(c: Citizen) -> float:
+	return maxf(c.until_tick - _sim.tick - _part_of_tick(), 0.0)
+
+
+## Those of a hut who have not finished with their logs.
+func _splitting(id: int) -> Array[Citizen]:
+	var out: Array[Citizen] = []
+	for who: int in _huts.get(id, []):
+		var c: Citizen = _sim.population.citizens.get(who)
+		if c and c.building_id == id and _splits(c):
+			out.append(c)
+	return out
+
+
+## The place in the stack for what somebody splits.
+func _slot(c: Citizen, b: Building) -> int:
+	var busy := _splitting(b.id)
+	return HutWork.stack(b.output.get(&"wood", 0) as int, busy.size()) + maxi(busy.find(c), 0)
+
+
+## The wood under the lean-tos of the woodcutters, and what lies in front of their huts.
+func _stacks() -> void:
+	for id: int in _huts:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done or not AnnexModels.has(_sim.building_defs[b.def_id], b):
+			continue
+		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(ProductionSystem.centre(b)) > 110.0:
+			continue
+		var busy := _splitting(id)
+		var high := HutWork.stack(b.output.get(&"wood", 0) as int, busy.size())
+		for i: int in high:
+			_show_load(&"split_wood", BuildingModels.within(b, HutWork.unit(i)))
+		for i: int in busy.size():
+			var c := busy[i]
+			if HutWork.laid(_left(c)):
+				_show_load(&"split_wood", BuildingModels.within(b, HutWork.unit(high + i)))
+			for thing: Array in HutWork.things(_station.get(c.id, 0) % 2, _left(c), _behind.has(c.id)):
+				_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+
+
 ## What a porter without a load does now (INSIDE: also at old storehouses, which have no sheds).
 func _tidies(c: Citizen, b: Building) -> StoreWork.Job:
 	if b.def_id != StoreWings.STORE or not AnnexModels.has(_sim.building_defs[b.def_id], b):
@@ -1414,6 +1473,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and _cranks(c, b):
 		local = SawWork.place(_progress(b), AnnexModels.has(def, b))
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and _splits(c):
+		local = HutWork.place(_station.get(c.id, 0) % 2, _left(c), _slot(c, b))
+		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and _tidies(c, b) != StoreWork.Job.INSIDE:
 		local = StoreWork.place(_tidies(c, b), _sim.tick + _part_of_tick(), _store_stock())
 		local.z = deg_to_rad(local.z)
@@ -1615,6 +1677,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 			_handling[b.id] = []
 		_handling[b.id].append([tidies, at])
 		return StoreWork.pose(tidies, _sim.tick + _part_of_tick(), _seconds, _store_stock())
+	if b.def_id == HutModels.HUT and AnnexModels.has(def, b):
+		return HutWork.pose(_station.get(c.id, 0) % 2, _left(c), _slot(c, b), chop, beat) if _splits(c) else 0.0
 	if def.slip:
 		return _ship_pose(c, b, def, chop, at, yaw)
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
@@ -1655,6 +1719,7 @@ func _number_workers() -> void:
 	_crafts.clear()
 	_stores.clear()
 	_sawmills.clear()
+	_huts.clear()
 	_net_houses.clear()
 	_lodges.clear()
 	_gatherers.clear()
@@ -1667,6 +1732,8 @@ func _number_workers() -> void:
 			_gatherers.append(house.id)
 		elif house.def_id == SawmillModels.MILL:
 			_sawmills.append(house.id)
+		elif house.def_id == HutModels.HUT:
+			_huts[house.id] = []
 		elif house.def_id == StoreWings.STORE:
 			_stores.append(house.id)
 			_crafts[house.id] = []
@@ -1685,6 +1752,8 @@ func _number_workers() -> void:
 				if not _bakers.has(place):
 					_bakers[place] = []
 				_bakers[place].append(id)
+			if _huts.has(place):
+				_huts[place].append(id)
 			if _crafts.has(place):
 				_crafts[place].append(id)
 			count[place] = _station[id] + 1

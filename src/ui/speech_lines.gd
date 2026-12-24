@@ -14,6 +14,7 @@ const LINES: Dictionary[StringName, Array] = {
 		"Słojów naliczył[em|am] osiemdziesiąt. Starsze niż mój teść!",
 		"Pień pniowi nierówny. Wiem, bo na każdym siedział[em|am].",
 		"Ładny las. Taki… drewniany.",
+		"Sąg ułożony równiutko. Proszę obok niego nie kichać.",
 	],
 	&"sawmill": [
 		"Prosta deska to szczęśliwa deska.",

@@ -186,7 +186,7 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 		if plain:
 			_ground(m, def, b, detail)
 			if detail:
-				_yard(m, def)
+				_yard(m, def, AnnexModels.has(def, b))
 		if def.id == &"bakery":
 			_awning(m, s)
 		if def.sails:
@@ -202,7 +202,7 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 		else:
 			HouseModels._base(m, s, BuildingModels.covered(def), BASE, detail)
 			for wall: int in 4:
-				_wall(m, def, s, wall, detail, false)
+				_wall(m, def, s, wall, detail, false, AnnexModels.has(def, b))
 			_roof(m, def, s, detail, 1.0)
 		if AnnexModels.has(def, b):
 			AnnexModels.ground(m, def, b, detail)
@@ -230,7 +230,7 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 	var annex := AnnexModels.has(def, b)
 	var base := MeshBuilder.new()
 	_ground(base, def, b, true)
-	_yard(base, def)
+	_yard(base, def, annex)
 	var walls: Array[ArrayMesh] = []
 	var roof := MeshBuilder.new()
 	if def.sails:
@@ -267,7 +267,7 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 			AnnexModels.roof(roof, def, s, true, 1.0)
 		for wall: int in 4:
 			var m := MeshBuilder.new()
-			_wall(m, def, s, wall, true, true)
+			_wall(m, def, s, wall, true, true, annex)
 			if annex:
 				AnnexModels.wall(m, def, s, wall, true, true)
 			walls.append(m.build())
@@ -320,7 +320,7 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 		if progress >= 0.58:
 			for wall: int in 4:
 				if wall == 1 or wall == 3 or progress >= 0.68:
-					_wall(m, def, s, wall, true, false)
+					_wall(m, def, s, wall, true, false, AnnexModels.has(def, b))
 			HouseModels._scaffold(m, def, r)
 		if progress >= 0.78:
 			_roof(m, def, s, true, clampf((progress - 0.68) / 0.3, 0.3, 0.8))
@@ -530,7 +530,7 @@ static func _panes(def: BuildingDef, wall: int) -> Array[Vector3]:
 	return []
 
 
-static func _wall(m: MeshBuilder, def: BuildingDef, s: Look, wall: int, detail: bool, inside: bool) -> void:
+static func _wall(m: MeshBuilder, def: BuildingDef, s: Look, wall: int, detail: bool, inside: bool, annex := false) -> void:
 	var r := BuildingModels.covered(def)
 	var f := HouseModels.Face.new(r, wall)
 	var top := _top(def)
@@ -553,7 +553,7 @@ static func _wall(m: MeshBuilder, def: BuildingDef, s: Look, wall: int, detail: 
 			HouseModels._door(m, f, _door_u(def), s, detail)
 	if LeatherModels.has(def):
 		LeatherModels.wall(m, def, s, f, wall, detail)
-	if def.id == &"woodcutter" and wall == 0:
+	if def.id == HutModels.HUT and wall == 0 and not annex:
 		_wood_store(m, f, s, detail)
 	if def.id == &"bakery" and wall == 2 and detail:
 		_pretzel_sign(m, f)
@@ -579,7 +579,7 @@ static func _boards(m: MeshBuilder, f: HouseModels.Face, y0: float, y1: float, d
 	HouseModels._plate(m, f, -f.half, f.half, y1 - 0.16, y1, 0.0, 0.09, edge)
 
 
-## Firewood along the side wall of the woodcutter's, in one look under a small roof.
+## Firewood along the side wall of a woodcutters' hut without the lean-to, in one look under a small roof.
 static func _wood_store(m: MeshBuilder, f: HouseModels.Face, s: Look, detail: bool) -> void:
 	if s.lean_to:
 		for i: int in 3:
@@ -969,7 +969,10 @@ static func _loaves(m: MeshBuilder, at: Vector3, count: int, along: float) -> vo
 
 # --- in front of the building ------------------------------------------------------------------------------
 
-static func _yard(m: MeshBuilder, def: BuildingDef) -> void:
+static func _yard(m: MeshBuilder, def: BuildingDef, annex := false) -> void:
+	if annex and def.id == HutModels.HUT:
+		HutModels.yard(m)
+		return
 	if LeatherModels.has(def):
 		LeatherModels.yard(m, def)
 	var y := BuildingModels.FLOOR_Y

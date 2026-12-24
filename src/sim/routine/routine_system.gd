@@ -152,6 +152,7 @@ func home_cell(c: Citizen) -> int:
 # --- decisions ------------------------------------------------------------------------------------------
 
 func _decide(c: Citizen) -> void:
+	c.splits = 0
 	if _sim.fleet.fishing.ship_of(c):
 		c.until_tick = SeaFishing.FAR  # until they go ashore
 		return
@@ -580,6 +581,7 @@ func _home(c: Citizen, ticks: int) -> void:
 
 ## Starts the activity in the cell, walking there first when needed. Ticks: how long it lasts there.
 func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) -> void:
+	c.splits = 0
 	c.act = act
 	c.building_id = building_id
 	if c.cell != cell:
@@ -630,9 +632,11 @@ func _arrive(c: Citizen) -> void:
 		_sim.forage.arrive(c)
 	elif c.act == Citizen.Act.BRING:
 		var hut: Building = _sim.buildings.buildings.get(c.building_id)
+		var brought := c.wood
 		_put_wood(c, hut)
 		if hut and hut.id == c.workplace_id and _sim.calendar.minute_of_day(_sim.tick) < _sim.balance.work_end_minute:
 			c.act = Citizen.Act.WORK
+			c.splits = brought
 			c.until_tick = _sim.tick + SPLIT_TICKS + _pick(c, 64, SPLIT_TICKS)
 		else:
 			_decide(c)

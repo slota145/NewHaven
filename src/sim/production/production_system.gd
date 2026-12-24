@@ -268,7 +268,7 @@ func _cut(b: Building, def: BuildingDef, all: int) -> Status:
 		return Status.WORKING
 	if not _output_room(b, def):
 		return Status.OUTPUT_FULL
-	var c := _at_tree(b)
+	var c := _at_tree(b, b.target)
 	if c:
 		c.wood = outputs(b, def)[&"wood"]
 		b.cycle_active = false
@@ -278,14 +278,15 @@ func _cut(b: Building, def: BuildingDef, all: int) -> Status:
 	return Status.WORKING
 
 
-## Somebody of the building who stands at its tree now (null = nobody).
-func _at_tree(b: Building) -> Citizen:
+## Somebody of the building who stands at its tree now (null = nobody); turn: which one, when there are more.
+func _at_tree(b: Building, turn := 0) -> Citizen:
+	var there: Array[Citizen] = []
 	for c: Citizen in _sim.workforce.workers_of(b.id):
 		if c.act == Citizen.Act.CHOP and c.walk == null and c.building_id == b.id and c.wood == 0:
 			var d := Walk.centre(c.cell, _sim.region.size) - Walk.centre(b.target, _sim.region.size)
 			if d.length() < 1.5:
-				return c
-	return null
+				there.append(c)
+	return null if there.is_empty() else there[turn % there.size()]
 
 
 ## 0..1 how far the tree is cut through, or once it lies, cut up.

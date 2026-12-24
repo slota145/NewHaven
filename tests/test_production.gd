@@ -127,6 +127,14 @@ func _sawmill() -> void:
 	check(sim.stockpile.amount(&"wood") >= stock_wood + held, "a demolished building returns the goods it held")
 
 
+## In stock, at the hut and in the arms of the woodcutters.
+func _all_wood(sim: Simulation, b: Building) -> int:
+	var n: int = sim.stockpile.amount(&"wood") + b.output.get(&"wood", 0)
+	for c: Citizen in sim.population.citizens.values():
+		n += c.wood
+	return n
+
+
 func _woodcutter() -> void:
 	var sim := _sim()
 	var def: BuildingDef = sim.building_defs[&"woodcutter"]
@@ -137,15 +145,16 @@ func _woodcutter() -> void:
 	check(trees > 5, "trees around the woodcutter (%d)" % trees)
 	var cut: Array[int] = []
 	sim.events.trees_removed.connect(func(cells: PackedInt32Array) -> void: cut.append_array(cells))
-	var wood := sim.stockpile.amount(&"wood")
+	var wood := _all_wood(sim, b)
+	var lay := 1 if b.felled_tick >= 0 else 0  # cut down last evening, not cut up yet
 	for i: int in GameCalendar.MINUTES_PER_DAY:
 		sim.step()
 	@warning_ignore("integer_division")
 	var per_day := (sim.balance.work_end_minute - sim.balance.work_start_minute) / def.recipe_time
 	# walking there and carrying the logs back takes the time of one tree
-	var made := sim.stockpile.amount(&"wood") - wood
+	var made := _all_wood(sim, b) - wood
 	check(made == per_day or made == per_day - 1, "a day of work: about %d wood (%d)" % [per_day, made])
-	check(cut.size() - made == (1 if b.felled_tick >= 0 else 0) and sim.production.trees_in_radius(c, def.work_radius) == trees - cut.size(), "one tree cut per wood")
+	check(cut.size() + lay - made == (1 if b.felled_tick >= 0 else 0) and sim.production.trees_in_radius(c, def.work_radius) == trees - cut.size(), "one tree cut per wood")
 	per_day = cut.size()
 	var first := cut[0]
 	var map := sim.region
@@ -170,8 +179,11 @@ func _woodcutter() -> void:
 	var trodden := 0
 	for i: int in per_day:
 		back += 1 if grown.has(cut[i]) else 0
-		trodden += 1 if sim.paths.levels.has(cut[i]) else 0
-	check(back > 0 and back + trodden >= per_day, "cut trees grow back after %d days, but not on a path (%d + %d of %d)" % [sim.balance.tree_regrow_days, back, trodden, per_day])
+		@warning_ignore("integer_division")
+		var built := sim.buildings.at(Vector2i(cut[i] % map.size, cut[i] / map.size)) != 0
+		check(not (built and grown.has(cut[i])), "no tree grows into a hut")
+		trodden += 1 if sim.paths.levels.has(cut[i]) or built else 0
+	check(back > 0 and back + trodden >= per_day, "cut trees grow back after %d days, but not on a path or under a hut (%d + %d of %d)" % [sim.balance.tree_regrow_days, back, trodden, per_day])
 
 	# no trees left in range
 	var lonely := _sim(77)

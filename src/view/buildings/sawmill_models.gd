@@ -85,28 +85,8 @@ static func wall(m: MeshBuilder, direction: int, detail: bool) -> void:
 
 ## Slopes away from the big roof, from under its eaves; weathered boards, as if it had been added later.
 static func roof(m: MeshBuilder, detail: bool, share: float) -> void:
-	var rows := 9 if detail else 4
-	var rng := HouseModels._dice(33, 5)
-	var from := X0 - 0.12
-	var to := X1 + 0.32
-	var drop := (HIGH - LOW) / (X1 - X0)
-	for i: int in rows:
-		# from the eaves up, as roofs are laid
-		if float(i) / rows >= share:
-			break
-		var x1 := lerpf(to, from, float(i) / rows)
-		var x0 := lerpf(to, from, (i + 1.0) / rows)
-		var y := HIGH - (x1 - X0) * drop + 0.03
-		var z := Z0 - 0.3
-		while z < Z1 + 0.29:
-			var next := Z1 + 0.3
-			if detail:
-				next = minf(z + rng.randf_range(0.7, 1.5), Z1 + 0.3)
-				if Z1 + 0.3 - next < 0.4:
-					next = Z1 + 0.3
-			var c := WorkshopModels._tint([WorkshopModels.LIGHT, WorkshopModels.WOOD, WorkshopModels.LIGHT][rng.randi() % 3] as Color, rng.randf_range(0.95, 1.12))
-			m.box(Vector3(maxf(x0 - 0.06, from), y, z), Vector3(x1, y + 0.14, next), c, true)
-			z = next
+	var boards: Array[Color] = [WorkshopModels.LIGHT, WorkshopModels.WOOD, WorkshopModels.LIGHT]
+	AnnexModels.lean_roof(m, Rect2(X0, Z0, X1 - X0, Z1 - Z0), HIGH, LOW, boards, detail, share, 9)
 
 
 static func site(m: MeshBuilder, b: Building, progress: float) -> void:

@@ -81,6 +81,9 @@ func _run() -> void:
 		if id == SawmillModels.MILL:
 			_offsets = []
 			looks.append(_saw_goods(b))
+		if id == HutModels.HUT:
+			_offsets = []
+			looks.append(_split_wood())
 		await _take(looks, out.path_join("build_%s.png" % id))
 	# the brig of the harbour panel
 	var brig: Array[ArrayMesh] = [ShipMesh.hull(), ShipMesh.rigging()]
@@ -98,6 +101,14 @@ func _run() -> void:
 			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
 		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
 	quit()
+
+
+## The stack of the woodcutters.
+func _split_wood() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	for i: int in 17:
+		st.append_from(CitizenMeshes.load_of(&"split_wood"), 0, HutWork.unit(i))
+	return st.commit()
 
 
 ## What lies and stands at a sawmill at work.

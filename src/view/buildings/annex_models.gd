@@ -2,7 +2,7 @@ class_name AnnexModels
 extends RefCounted
 ## What makes a plain house or workshop an L or a T (assets/concepts/buildings/building_shapes_v01.jpg): a lower wing at
 ## the medium house, a round tower at the large one, the oven's own round house at the bakery, two sheds at the
-## storehouse (StoreWings), a lean-to at the sawmill (SawmillModels). The building itself stays as
+## storehouse (StoreWings), a lean-to at the sawmill (SawmillModels) and at the woodcutters' hut (HutModels). The building itself stays as
 ## it was (BuildingDef.body), so those of older saves, which have no annex, look and work as before.
 ## Same local space as BuildingModels: 0 is the middle of the body.
 
@@ -58,6 +58,8 @@ static func plots(def: BuildingDef) -> Array[Rect2]:
 		return StoreWings.PLOTS
 	if def.id == SawmillModels.MILL:
 		return [SawmillModels.PLOT]
+	if def.id == HutModels.HUT:
+		return [HutModels.PLOT]
 	return [WING_PLOT if def.id == HOUSE else TOWER_PLOT if def.id == TOWER_HOUSE else OVEN_PLOT]
 
 
@@ -67,6 +69,9 @@ static func ground(m: MeshBuilder, def: BuildingDef, b: Building, detail: bool) 
 		return
 	if def.id == SawmillModels.MILL:
 		SawmillModels.ground(m, b, detail)
+		return
+	if def.id == HutModels.HUT:
+		HutModels.ground(m, b, detail)
 		return
 	var y := BuildingModels.FLOOR_Y if def.id == OVEN else HouseModels.SLAB
 	plot_ground(m, plots(def)[0], b, y, 1 if def.id == OVEN else 0, detail)
@@ -101,6 +106,9 @@ static func base(m: MeshBuilder, def: BuildingDef, detail: bool) -> void:
 		return
 	if def.id == SawmillModels.MILL:
 		SawmillModels.base(m, detail)
+		return
+	if def.id == HutModels.HUT:
+		HutModels.base(m, detail)
 		return
 	if def.id == HOUSE:
 		var rng := HouseModels._dice(1, 22)
@@ -140,6 +148,8 @@ static func wall(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, directio
 			StoreWings.wall(m, s, direction, detail)
 		SawmillModels.MILL:
 			SawmillModels.wall(m, direction, detail)
+		HutModels.HUT:
+			HutModels.wall(m, s as WorkshopModels.Look, direction, detail)
 
 
 static func roof(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, detail: bool, share: float) -> void:
@@ -165,6 +175,8 @@ static func roof(m: MeshBuilder, def: BuildingDef, s: HouseModels.Look, detail: 
 			StoreWings.roof(m, s, detail, share)
 		SawmillModels.MILL:
 			SawmillModels.roof(m, detail, share)
+		HutModels.HUT:
+			HutModels.roof(m, s, detail, share)
 
 
 ## What is seen when the roof is off.
@@ -228,6 +240,9 @@ static func site(m: MeshBuilder, def: BuildingDef, b: Building, s: HouseModels.L
 	if def.id == SawmillModels.MILL:
 		SawmillModels.site(m, b, progress)
 		return
+	if def.id == HutModels.HUT:
+		HutModels.site(m, b, s as WorkshopModels.Look, progress)
+		return
 	ground(m, def, b, true)
 	if progress < 0.15:
 		return
@@ -243,6 +258,31 @@ static func site(m: MeshBuilder, def: BuildingDef, b: Building, s: HouseModels.L
 			wall(m, def, s, direction, true, false, clampf((progress - 0.35) / 0.4, 0.2, 1.0))
 	if progress >= 0.85:
 		roof(m, def, s, true, 0.7)
+
+
+## The roof of a lean-to that slopes away to the right (r: its posts, x and z), in rows as roofs are laid, from the eaves up.
+static func lean_roof(m: MeshBuilder, r: Rect2, high: float, low: float, colors: Array[Color], detail: bool, share: float, rows_near: int) -> void:
+	var rows := rows_near if detail else 4
+	var rng := HouseModels._dice(33, 5)
+	var from := r.position.x - 0.12
+	var to := r.end.x + 0.32
+	var drop := (high - low) / r.size.x
+	for i: int in rows:
+		if float(i) / rows >= share:
+			break
+		var x1 := lerpf(to, from, float(i) / rows)
+		var x0 := lerpf(to, from, (i + 1.0) / rows)
+		var y := high - (x1 - r.position.x) * drop + 0.03
+		var z := r.position.y - 0.3
+		while z < r.end.y + 0.29:
+			var next := r.end.y + 0.3
+			if detail:
+				next = minf(z + rng.randf_range(0.7, 1.5), r.end.y + 0.3)
+				if r.end.y + 0.3 - next < 0.4:
+					next = r.end.y + 0.3
+			var c := WorkshopModels._tint(colors[rng.randi() % colors.size()], rng.randf_range(0.95, 1.12))
+			m.box(Vector3(maxf(x0 - 0.06, from), y, z), Vector3(x1, y + 0.14, next), c, true)
+			z = next
 
 
 # --- pieces ------------------------------------------------------------------------------------------------

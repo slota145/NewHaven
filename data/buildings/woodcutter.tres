@@ -6,9 +6,17 @@
 script = ExtResource("1_l20qo")
 id = &"woodcutter"
 display_name = "Chata drwala"
-description = "Drwal ścina drzewa w okolicy i przynosi drewno. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach."
+description = "Drwale ścinają drzewa w okolicy, rąbią je przed chatą i układają pod boczną wiatą: tyle tam leży, ile naprawdę jest. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach."
 category = &"production"
-footprint = Vector2i(5, 5)
+footprint = Vector2i(8, 5)
+gaps = Array[Rect2i]([Rect2i(5, 3, 3, 2)])
+door = Vector2i(2, 5)
+body = Rect2i(0, 0, 5, 5)
+annex = "wiatę na drewno"
+annex_cost = Dictionary[StringName, int]({
+&"wood": 6
+})
+annex_time = 120
 build_time = 180
 workers = 2
 job_male = "drwal"

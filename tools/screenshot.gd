@@ -102,6 +102,10 @@ func _run() -> void:
 		await _sharpening(game, out)
 		quit()
 		return
+	if part.begins_with("splitting"):
+		await _splitting(game, out, part)
+		quit()
+		return
 	if part.begins_with("sawing"):
 		await _sawing(game, out, part)
 		quit()
@@ -1447,6 +1451,40 @@ func _sharpening(game: Node, out: String) -> void:
 		_save(out, "s%d" % i)
 
 
+## The woodcutters with the logs they brought: splitting, sawing, on the way to the stack.
+func _splitting(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.population.add_settlers(1, 0)
+	sim.stockpile.add(&"bread", 60)
+	sim.setup.free_building = true
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"woodcutter")]
+	var middle := sim.region.index(floori(b.middle().x) + 1, floori(b.middle().y))
+	_clear_around(game, middle, 11.0)
+	_hour(sim, 9)
+	var seen: Dictionary[String, bool] = {}
+	for i: int in 9000:
+		sim.step()
+		b.output[&"wood"] = maxi(b.output.get(&"wood", 0) as int, 13)
+		var hour := sim.calendar.minute_of_day(sim.tick) / 60.0
+		for c: Citizen in sim.workforce.workers_of(b.id):
+			if c.splits == 0 or c.act != Citizen.Act.WORK or c.walk or hour < 8.0 or hour > 16.0:
+				continue
+			var station := game.citizens_view._station.get(c.id, 0) as int
+			var left := c.until_tick - sim.tick
+			for want: int in [14, 12, 7, 1]:
+				var what := "%d_%02d" % [station, want]
+				if left != want or seen.has(what) or part == "splitting" and station == 1 and want == 7:
+					continue
+				seen[what] = true
+				_look(game, middle, (50.0 if want < 12 else 20.0) + (55.0 if station == 1 and want == 14 else 0.0), 9.0)
+				await _frames(3)
+				game.citizens_view._behind.clear()
+				await _frames(18)
+				_save(out, "w" + what)
+		if seen.size() >= 7:
+			break
+
+
 ## One cycle at the sawmill: the crank, the boards, the way to the stack.
 func _sawing(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
@@ -1512,7 +1550,7 @@ func _extending(game: Node, out: String, part: String) -> void:
 	sim.stockpile.add(&"bread", 40)
 	sim.stockpile.add(&"stone", 20)
 	sim.setup.free_building = true
-	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse", "sawmill": "sawmill"}[part.get_slice("_", 1)])
+	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse", "sawmill": "sawmill", "hut": "woodcutter"}[part.get_slice("_", 1)])
 	var b: Building = sim.buildings.buildings[_place_apart(sim, what)]
 	sim.setup.free_building = false
 	var middle := sim.region.index(floori(b.middle().x), floori(b.middle().y))
@@ -1571,7 +1609,7 @@ func _annexes(game: Node, out: String, part: String) -> void:
 	sim.setup.free_building = true
 	sim.population.add_settlers(6, 0)
 	sim.stockpile.add(&"bread", 40)
-	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse", "sawmill": "sawmill"}[part.get_slice("_", 1)])
+	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse", "sawmill": "sawmill", "hut": "woodcutter"}[part.get_slice("_", 1)])
 	if what == &"storehouse":
 		var some: Dictionary[StringName, int] = {&"planks": 34, &"stone": 46, &"hide": 14, &"leather": 9, &"shoes": 12, &"coat": 6, &"fish": 15, &"meat": 8, &"grain": 66, &"flour": 40,
 			&"carrots": 18, &"cabbages": 12, &"onions": 9, &"pumpkins": 14, &"apples": 6}
@@ -1584,7 +1622,7 @@ func _annexes(game: Node, out: String, part: String) -> void:
 	var site := part.ends_with("_site")
 	var inner := part.ends_with("_in")
 	for which: int in ([] if site or inner or what == &"storehouse" or what == &"sawmill" else [0, 1, 2]):
-		while HouseModels.look_of(b) != which:
+		while HouseModels.look_of(b) != which and what != &"woodcutter" or what == &"woodcutter" and WorkshopModels.look_of(sim.building_defs[what], b) != which % 2:
 			sim.buildings.buildings.erase(b.id)
 			game.buildings_view._remove(b.id)
 			b.id += 1

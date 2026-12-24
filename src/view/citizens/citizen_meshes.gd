@@ -291,6 +291,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(0.06, -0.09, -0.2), Vector3(0.5, 0.31, 0.2), Color("#e3ac45", 0.0), true)
 		&"mill_log", &"mill_sawn", &"mill_board", &"mill_stick", &"mill_kerf", &"mill_sash", &"mill_crank", &"mill_rod", &"mill_stone", &"mill_blade", &"spark":
 			SawmillModels.thing(b, good)
+		&"billet", &"split_wood":
+			HutModels.thing(b, good)
 		&"half_log":
 			# half of a short log standing upright, its flat side to +x
 			b.box(Vector3(-0.12, 0.0, -0.11), Vector3(0.0, 0.34, 0.11), Color("#6b4730", 0.0), true)

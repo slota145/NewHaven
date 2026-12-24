@@ -16,12 +16,14 @@ func _initialize() -> void:
 		"Duży dom dla licznej rodziny (6 miejsc) z wieżyczką, z której widać, czyj statek płynie.", Color(0.9, 0.9, 0.86), Color(0.3, 0.36, 0.45), 4.7, true, {}, [6],
 		{"body": Rect2i(2, 0, 7, 8), "gaps": [Rect2i(0, 0, 2, 4), Rect2i(0, 7, 2, 1)], "door": Vector2i(5, 8),
 		"annex": ["wieżyczkę", {&"planks": 6, &"stone": 4}, 240]})
-	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(5, 5), {}, 180,
-		"Drwal ścina drzewa w okolicy i przynosi drewno. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach.",
+	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(8, 5), {}, 180,
+		"Drwale ścinają drzewa w okolicy, rąbią je przed chatą i układają pod boczną wiatą: tyle tam leży, ile naprawdę jest. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach.",
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,
 		{"workers": 2, "outputs": {&"wood": 1}, "time": 110, "harvest": &"tree", "radius": 18,
 		"jobs": ["drwal", "drwalka"]}, [],
-		{"yard": 1.6, "spots": [Vector3(-0.35, 1.3, 270), Vector3(1.3, 1.35, 180)], "poses": ["split", "bench"]})
+		{"yard": 1.6, "spots": [Vector3(-0.35, 1.3, 270), Vector3(1.3, 1.35, 180)], "poses": ["split", "bench"],
+		"gaps": [Rect2i(5, 3, 3, 2)], "door": Vector2i(2, 5), "body": Rect2i(0, 0, 5, 5),
+		"annex": ["wiatę na drewno", {&"wood": 6}, 120]})
 	_building(&"sawmill", "Tartak", &"production", Vector2i(11, 10), {&"wood": 16}, 420,
 		"Przerabia drewno na deski: z jednej kłody dwie deski. Dwoje traczy tnie kłody na podwórzu, trzeci kręci korbą piły ramowej i odnosi deski pod boczną wiatę.", Color(0.75, 0.56, 0.38), Color(0.66, 0.46, 0.12), 3.6, false,
 		{"workers": 3, "inputs": {&"wood": 1}, "outputs": {&"planks": 2}, "time": 90,

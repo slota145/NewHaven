@@ -434,6 +434,11 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   przekłada deski ze stosu na stos, przestawia skrzynkę na regale, liczy kamień albo głaszcze kota. Ruszają tylko to, co naprawdę leży, i po rundzie (90 ticków) wszystko
   wraca na miejsce; to sam obraz, symulacja o tym nie wie. Bez towaru stoją w budynku jak dawniej. Kot śpi na pierwszym stosie desek i chodzi wygrzewać się przed wiatę.
   Miauknięcia `purr_a` i `purr_b` grają na zmianę (`SoundBook.IN_TURN`, życzenie autora). Testy: `test_porters.gd`; zrzuty: `porters`, `porters_right`, `porters_open`.
+- ✅ **Chata drwala na planie L** (zgoda autora, zrobione 2026-12-24; `HutModels`, `HutWork`): stara chata 5 × 5 plus boczna wiata 3 × 3 (`annex`,
+  można ją dobudować za samo drewno i odbić). Nowa chata dalej nic nie kosztuje. Przyniesione drewno liczy się przy drzwiach jak dotąd, a `Citizen.splits`
+  mówi, że drwal jeszcze je rąbie (pierwszy na pieńku, drugi piłą na kozłach). Potem układa je na sągu; sąg to `output` minus to, co jeszcze w robocie.
+  Czas pracy i bilans drewna bez zmian. Dach wiaty wspólny z tartakiem: `AnnexModels.lean_roof`. Chaty bez wiaty wyglądają i działają jak przedtem.
+  Testy: `test_hut.gd`; zrzuty: `splitting`, `annex_hut`, `annex_hut_in`, `annex_hut_site`.
 - ✅ **Drobiazgi przy domach i ostrzenie pił** (zgoda autora, zrobione 2026-12-24; `HomeLife`, `HomeYard`, `HomesView`):
   - Rzeczy przybywają z czasem mieszkania (`Household.settled_tick`): doniczka od razu, ławka po dniu, druga doniczka po dwóch, beczka na deszczówkę
     po trzech; konik, gdy jest małe dziecko; doniczki i dynia według pory roku. Tylko ławka coś znaczy w symulacji: wolni dorośli na niej
