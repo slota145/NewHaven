@@ -37,6 +37,7 @@ var forage: ForageSystem
 ## The year on the fields and the feast after the harvest.
 var farming: Farming
 var feast: HarvestFeast
+var gardens: HomeGardens
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -80,6 +81,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	forage = ForageSystem.new(self)
 	farming = Farming.new(self)
 	feast = HarvestFeast.new(self)
+	gardens = HomeGardens.new(self)
 	stockpile.add_all(setup.starting_goods)
 	population.add_settlers(setup.starting_families, setup.starting_children)
 	wildlife.populate()
@@ -132,6 +134,7 @@ func step() -> void:
 	wildlife.step()
 	hunting.step()
 	feast.step()
+	gardens.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -170,6 +173,7 @@ func to_dict() -> Dictionary:
 		"forage": forage.to_dict(),
 		"farming": farming.to_dict(),
 		"feast": feast.to_dict(),
+		"gardens": gardens.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
 		"new_trees": paths.new_trees.keys(),
@@ -231,6 +235,7 @@ func from_dict(d: Dictionary) -> void:
 	routine.from_dict(d.get("routine", {}))
 	fleet.from_dict(d.get("fleet", {}))
 	harbour.from_dict(d.get("harbour", {}))
+	gardens.from_dict(d.get("gardens", []))
 	paths.from_dict(d.get("wear", []), d.get("new_trees", []))
 	for cell: Variant in d.get("walked", []):
 		paths.walked[int(cell)] = true

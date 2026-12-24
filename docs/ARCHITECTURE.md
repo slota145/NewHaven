@@ -445,6 +445,11 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   Kto nie ma ryb, naprawia sieć. Czas pracy i bilans bez zmian. Mewy: słupki pomostu to żerdzie (`PortLifeView`, `DECK_REACH`), a gdy nie ma jeszcze portu
   ani stoczni, 3 mewy mieszkają przy pierwszej takiej chacie. Chaty bez pomostu wyglądają i działają jak przedtem.
   Testy: `test_drying.gd`; zrzuty: `drying`, `annex_fisher`, `annex_fisher_in`, `annex_fisher_site`.
+- ✅ **Latarnia na kładce i ogródki przy domach** (zgoda autora, zrobione 2026-12-24; `HomeGardens`, `GardenPlot`): na końcu pomostu nad wodą stoi latarnia
+  (świeci nocą, także bez portu; mewa ma na niej miejsce). Rodzina, która mieszka już 2 dni, zakłada przy domu ogródek 3×2 z płotkiem i otwartą furtką
+  (3 płotki, 3 zestawy roślin; osobny wygląd co pół pory roku, zimą słoma). Miejsce należy do symulacji i jest w zapisie: tylko wolny, równy grunt, nie przy
+  drzwiach, zawsze z przejściem dookoła; ludzie go obchodzą, drzewa na nim nie odrastają, a każda budowa ma pierwszeństwo. Ktoś z rodziny w wolnej chwili
+  pieli i podlewa (`Citizen.Act.TEND`, jedna osoba naraz, nie zimą). Daje tylko radość dla oka. Kwiaty w skrzynkach pod oknami i róże znikają na zimę.
 - ✅ **Pomost chaty nad wodą** (życzenie autora, zrobione 2026-12-24; `LandingStage`): chata stoi na suchym, ale kratki pomostu mogą być wodą, gdy jej podłoga
   jest najwyżej `HIGHEST` = 6 kroków nad wodą. Gdzie jest miejsce na dwie łódki i dokąd pływać, dochodzi niska kładka 1 × 4 (`BuildingDef.landing`, `Building.stage`,
   `pier`; zapisywane) i `FishingGrounds.stage`: tam cumują łódki i tam się je rozładowuje. Ludzie idą stałą drogą przez podwórko i pomost (`landing_way`, `walkway`);

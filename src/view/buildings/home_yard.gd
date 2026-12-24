@@ -303,7 +303,7 @@ static func _walkable(sim: Simulation, b: Building, origin: Vector2, right: Vect
 	var n := ceili(a.distance_to(e) * 2.0)
 	for i: int in n + 1:
 		var cell := _cell(sim, a.lerp(e, float(i) / maxi(n, 1)))
-		if cell < 0 or sim.buildings.occupancy[cell] != 0 or sim.region.is_water(cell % sim.region.size, floori(float(cell) / sim.region.size)) \
+		if cell < 0 or sim.buildings.occupancy[cell] != 0 or sim.gardens.cells.has(cell) or sim.region.is_water(cell % sim.region.size, floori(float(cell) / sim.region.size)) \
 				or absi(sim.region.heights[cell] - b.base_height) > LEVEL:
 			return false
 	return true
@@ -314,6 +314,8 @@ static func _free(sim: Simulation, b: Building, cell: int) -> bool:
 	var x := cell % size
 	var z := floori(float(cell) / size)
 	if sim.buildings.occupancy[cell] != 0 or sim.region.is_water(x, z) or sim.roads.has(cell) or sim.region.has_tree(cell) or sim.region.is_crag(cell):
+		return false
+	if sim.gardens.cells.has(cell):
 		return false
 	if absi(sim.region.heights[cell] - b.base_height) > LEVEL or sim.paths.levels.has(cell) or sim.forage.plants.has(cell):
 		return false

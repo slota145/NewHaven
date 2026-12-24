@@ -36,6 +36,7 @@ func update() -> void:
 	var eye := rig.camera.global_position if rig else Vector3.ZERO
 	var day := _sim.calendar.day(_sim.tick)
 	var winter := _sim.calendar.season(_sim.tick) == 3
+	var gardens: Dictionary[int, bool] = {}  # once for a house of two families
 	for w: Dwelling in _sim.population.dwellings.values():
 		var h: Household = _sim.population.households.get(w.household_id)
 		var b: Building = _sim.buildings.buildings.get(w.building_id)
@@ -43,6 +44,9 @@ func update() -> void:
 			continue
 		if rig and eye.distance_to(BuildingModels.place(b).origin) > FAR:
 			continue
+		if _sim.gardens.plots.has(b.id) and not gardens.has(b.id):
+			gardens[b.id] = true
+			_put(GardenPlot.kind(b.id, _sim.calendar, _sim.tick), GardenPlot.place(_sim.gardens, _sim.gardens.plots[b.id]))
 		var def: BuildingDef = _sim.building_defs[b.def_id]
 		for thing: Array in HomeYard.things(_sim, b, def, h):
 			_put(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
@@ -113,7 +117,7 @@ func _put(kind: StringName, at: Transform3D, data := Color()) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = cloth
-		mm.mesh = HomeYard.garment(kind) if cloth else HomeYard.model(kind)
+		mm.mesh = HomeYard.garment(kind) if cloth else GardenPlot.model(kind) if kind.begins_with("plot_") else HomeYard.model(kind)
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = _cloth if cloth else _material

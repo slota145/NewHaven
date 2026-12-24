@@ -15,6 +15,7 @@ const STAGE := 0.3
 const STAGE_PLOT := Rect2(5.98, 0.05, 0.94, 3.9)
 const POSTS: Array[Vector2] = [Vector2(6.86, 0.14), Vector2(6.86, 2.0), Vector2(6.86, 3.86)]
 const POST := 0.5
+const LANTERN := Vector2(6.84, 0.16)
 const STAIRS_END := 6.4
 const BUOY := Vector3(5.88, 0.72, 2.9)
 
@@ -142,11 +143,18 @@ static func site(m: MeshBuilder, b: Building, progress: float) -> void:
 		base(m, true)
 
 
+## The foot of the lantern at the end of the landing stage; its arm reaches over the boards.
+static func lantern(b: Building) -> Transform3D:
+	return BuildingModels.within(b, Transform3D(Basis.IDENTITY, Vector3(LANTERN.x, stage_y(b), LANTERN.y)))
+
+
 ## Where gulls like to sit: the posts of the railing at the corners, and the end of a rack.
 static func perches(b: Building) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for at: Vector3 in [Vector3(5.82, RAIL, 0.18), Vector3(5.82, RAIL, 3.82), Vector3(4.6, RAIL, 3.82), Vector3(FishWork.POLES[0], FishWork.HIGH + 0.14, 3.04)]:
 		out.append(BuildingModels.within(b, Transform3D(Basis.IDENTITY, at)).origin)
+	if not b.stage.is_empty():
+		out.append(lantern(b) * Vector3(0, PortMeshes.LANTERN_HEIGHT + 0.28, 0))
 	return out
 
 

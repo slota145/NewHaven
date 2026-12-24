@@ -11,6 +11,9 @@ func run() -> void:
 	_rest()
 	_saved()
 	_stone()
+	_gardens()
+	_tending()
+	_windows()
 	await _seen()
 
 
@@ -242,3 +245,140 @@ func _seen() -> void:
 	check(sat, "and in the evening somebody sits before the house")
 	holder.queue_free()
 	await wait_frames(1)
+
+
+func _gardens() -> void:
+	for id: StringName in [&"house_small", &"house_medium", &"house_large"]:
+		for rotation: int in 4:
+			var sim := _sim()
+			var b := _home(sim, id, rotation, rotation % 2 == 1)
+			_level(sim, b)
+			var h := HomeLife.family(sim, b)
+			check(sim.gardens.plots.is_empty(), "no garden on the first day")
+			h.settled_tick = sim.tick - HomeLife.GARDEN * GameCalendar.MINUTES_PER_DAY
+			for i: int in 5 * HomeGardens.EACH:
+				sim.step()
+			check(sim.gardens.plots.has(b.id), "then a garden (%s turned %d)" % [id, rotation])
+			if not sim.gardens.plots.has(b.id):
+				continue
+			var p := sim.gardens.plots[b.id]
+			var own := sim.gardens.cells_of(p)
+			var ok := own.size() == 6
+			var place := GardenPlot.place(sim.gardens, p)
+			var area := Rect2(Vector2(place.origin.x, place.origin.z), Vector2.ZERO).expand(Vector2((place * Vector3(3, 0, 2)).x, (place * Vector3(3, 0, 2)).z))
+			var beside := false
+			for cell: int in own:
+				@warning_ignore("integer_division")
+				var at := Vector2i(cell % sim.region.size, cell / sim.region.size)
+				ok = ok and sim.buildings.occupancy[cell] == 0 and area.has_point(Vector2(at) + Vector2(0.5, 0.5)) and not sim.paths.can_stand(at.x, at.y)
+				ok = ok and maxi(absi(at.x - b.door().x), absi(at.y - b.door().y)) > 1
+				beside = beside or b.rect().grow(1).has_point(at)
+			check(ok and beside and is_equal_approx(area.get_area(), 6.0), "by the house, on free ground, not before the door")
+			check(is_equal_approx(place.basis.determinant(), 1.0), "and not inside out")
+			# nobody walks through it
+			var size := sim.region.size
+			var side := HomeGardens.along(p)
+			var from := sim.region.index(p.x - side.x, p.y - side.y)
+			var to := sim.region.index(p.x + side.x * 3, p.y + side.y * 3)
+			if sim.paths.can_stand(from % size, floori(float(from) / size)) and sim.paths.can_stand(to % size, floori(float(to) / size)):
+				var way := sim.paths.route(from, to)
+				check(not way.is_empty() and not Array(way).any(func(cell: int) -> bool: return sim.gardens.cells.has(cell)), "people walk around it (%s turned %d: %s, garden %s)" % [id, rotation, way, own])
+			var out_of := sim.routine._on_foot(own[0], sim.region.index(b.door().x, b.door().y))
+			check(out_of.size() > 1, "whoever stood there when it was laid out gets away")
+			# saved
+			var other := Simulation.new(defs.balance, sim.setup, defs.buildings, defs.terrains, defs.names)
+			other.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+			check(other.gardens.plots == sim.gardens.plots and other.gardens.cells == sim.gardens.cells, "saved")
+			# whatever is built there comes first
+			sim.buildings.occupancy[own[4]] = 999
+			sim.gardens.on_ground_taken()
+			check(sim.gardens.plots.is_empty() and sim.gardens.cells.is_empty(), "gone when something is built there")
+			sim.buildings.occupancy[own[4]] = 0
+			var again := sim.gardens.find(b)
+			check(again.z != 0 or again.w != 0, "a new one finds its place")
+			sim.gardens._lay_out(b.id, again)
+			sim.buildings.occupancy[sim.gardens.gate(again)] = 999
+			sim.gardens.on_ground_taken()
+			check(sim.gardens.plots.is_empty(), "and it never closes a passage")
+			sim.buildings.occupancy[sim.gardens.gate(again)] = 0
+			sim.gardens._lay_out(b.id, again)
+			sim.region.removed_trees[again.x + again.y * sim.region.size] = true
+			sim.production._on_regrow({"data": {"cell": again.x + again.y * sim.region.size}})
+			check(sim.region.removed_trees.has(again.x + again.y * sim.region.size), "no tree comes up among the cabbages")
+			sim.buildings.demolish(b.id)
+			for i: int in HomeGardens.EACH:
+				sim.step()
+			check(sim.gardens.plots.is_empty(), "no house, no garden")
+	# every look can be drawn, inside its fence
+	var ok := true
+	for fence: int in GardenPlot.FENCES:
+		for plants: int in GardenPlot.SETS:
+			for time: int in 8:
+				var box := GardenPlot.model(StringName("plot_%d_%d_%d" % [fence, plants, time])).get_aabb()
+				ok = ok and box.position.x > -0.05 and box.position.z > -0.1 and box.end.x < 3.05 and box.end.z < 2.05 and box.end.y > 0.5 and box.end.y < 2.0
+	check(ok, "every garden stays inside its fence")
+
+
+func _tending() -> void:
+	var sim := _sim()
+	var b := _home(sim)
+	_level(sim, b)
+	var h := HomeLife.family(sim, b)
+	h.settled_tick = sim.tick - 3 * GameCalendar.MINUTES_PER_DAY
+	var there := 0
+	var most := 0
+	var through := false
+	var out_again := false
+	var was: Dictionary[int, bool] = {}
+	for i: int in 3 * GameCalendar.MINUTES_PER_DAY:
+		sim.step()
+		var now := 0
+		for id: int in sim.population.citizens:
+			var c: Citizen = sim.population.citizens[id]
+			if c.act == Citizen.Act.TEND:
+				now += 1
+				if c.walk == null and sim.gardens.cells.has(c.cell):
+					there += 1
+					was[id] = true
+				elif c.walk and c.walk.cells.size() > 1 and sim.gardens.plots.has(b.id):
+					through = through or c.walk.cells[-2] == sim.gardens.gate(sim.gardens.plots[b.id])
+			elif was.has(id) and c.walk and not c.walk.cells.is_empty() and sim.gardens.cells.has(c.walk.cells[0]):
+				out_again = out_again or c.walk.cells.size() > 1
+		most = maxi(most, now)
+	check(there > 0, "somebody looks after the garden (%d ticks)" % there)
+	check(most <= 1, "one at a time")
+	check(through, "in through the gate")
+	check(out_again, "and out again")
+	while sim.calendar.season(sim.tick) != 3:
+		sim.tick += GameCalendar.MINUTES_PER_DAY
+	check(sim.gardens.to_tend(h) < 0, "nobody works there in winter")
+
+
+func _windows() -> void:
+	var sim := _sim()
+	var b := _home(sim, &"house_large")
+	var def: BuildingDef = sim.building_defs[b.def_id]
+	HouseModels.winter = false
+	var summer := _count(HouseModels.finished(def, b, true))
+	HouseModels.winter = true
+	var winter := _count(HouseModels.finished(def, b, true))
+	HouseModels.winter = false
+	check(winter < summer, "no flowers at the windows in winter (%d -> %d)" % [summer, winter])
+	check(_count(HouseModels.finished(def, b, true)) == summer, "they come back in spring")
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var view := BuildingsView.new()
+	holder.add_child(view)
+	view.setup(sim, StandardMaterial3D.new())
+	var before := view._nodes[b.id].mesh
+	while sim.calendar.season(sim.tick) != 3:
+		sim.tick += GameCalendar.MINUTES_PER_DAY
+	for i: int in 3:
+		view._process(0.1)
+	check(view._nodes[b.id].mesh != before, "houses on the map follow the season")
+	holder.free()
+	HouseModels.winter = false
+
+
+func _count(mesh: ArrayMesh) -> int:
+	return (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()

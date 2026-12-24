@@ -11,6 +11,7 @@ func run() -> void:
 	_day()
 	_older()
 	_taken_down()
+	await _lantern()
 	await _tool()
 
 
@@ -186,6 +187,37 @@ func _taken_down() -> void:
 	check(not sim.paths.is_water(there.cell) or there.walk != null, "and whoever was on it is ashore")
 
 
+## A lantern at the end of the stage, also where there is no port.
+func _lantern() -> void:
+	var sim := _sim()
+	var life := PortLifeView.new()
+	root.add_child(life)
+	life.setup(sim, null)
+	await wait_frames(2)
+	check(life._lamps.is_empty(), "no hut, no lantern")
+	for way: int in 8:
+		var ways: Array[int] = [way]
+		var spots := _spots(sim, 1, ways)
+		if spots.is_empty():
+			continue
+		var b := _build(sim, spots[0])
+		await wait_frames(2)
+		check(life._lamps.size() == 1, "a lantern on the landing stage (turn %d)" % way)
+		if life._lamps.size() == 1:
+			var foot := FisherModels.lantern(b).origin
+			var size := sim.region.size
+			var under := func(at: Vector3) -> bool: return b.stage.has(floori(at.z) * size + floori(at.x))
+			check(under.call(foot) and under.call(life._lamps[0]), "its foot and its light over the boards")
+			check(life._perches.any(func(p: Vector3) -> bool: return p.y > foot.y + 2.5 and Vector2(p.x - foot.x, p.z - foot.z).length() < 0.2), "a gull can sit on it")
+			var middle := ProductionSystem.centre(b)
+			check(life.how_near(Vector3(middle.x, 0, middle.y)) == 0.0, "still no port")
+		sim.buildings.demolish(b.id)
+		await wait_frames(2)
+		check(life._lamps.is_empty(), "gone with the hut")
+	life.queue_free()
+	await wait_frames(1)
+
+
 ## The build tool finds such a place by itself.
 func _tool() -> void:
 	var sim := _sim()
@@ -213,6 +245,6 @@ func _tool() -> void:
 	var mirrored := tool.flip
 	tool.flip_building()
 	check(tool.flip != mirrored, "and mirror it")
-	tool.queue_free()
+	tool.free()
 	runner.free()
 	await wait_frames(1)

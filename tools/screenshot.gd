@@ -94,6 +94,10 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part.begins_with("gardens"):
+		await _gardens(game, out, part)
+		quit()
+		return
 	if part.begins_with("homes"):
 		await _homes(game, out, part)
 		quit()
@@ -1382,6 +1386,59 @@ func _harvest(game: Node, out: String) -> void:
 
 ## The vegetable garden: how it grows, each vegetable, the work, and choosing what grows there.
 ## Six houses with what the families have by them: homes, homes_early, homes_evening, homes_winter, homes_autumn.
+## Gardens by the houses: gardens (spring), gardens_1 .. gardens_3 = the other seasons, gardens_tend = somebody at work there.
+func _gardens(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 300)
+	sim.population.add_settlers(8, 4)
+	var kinds: Array[StringName] = [&"house_small", &"house_medium", &"house_large"]
+	var list: Array[Building] = []
+	for i: int in 6:
+		@warning_ignore("integer_division")
+		list.append(sim.buildings.buildings[_place_apart(sim, kinds[i / 2])])
+	_hour(sim, 9)
+	for i: int in 200:
+		sim.step()
+	for h: Household in sim.population.households.values():
+		h.settled_tick = sim.tick - 5 * GameCalendar.MINUTES_PER_DAY
+	for i: int in 200:
+		sim.step()
+	print("gardens ", sim.gardens.plots)
+	var season := int(part.get_slice("_", 1)) if part.contains("_") else 0
+	if part != "gardens_tend":
+		sim.tick += (season * 6 + 4) * GameCalendar.MINUTES_PER_DAY
+		for i: int in 90 if season == 3 else 0:
+			sim.step()
+	var n := 0
+	for i: int in list.size():
+		var b := list[i]
+		if not sim.gardens.plots.has(b.id):
+			print("no garden ", b.def_id)
+			continue
+		var p := sim.gardens.plots[b.id]
+		var cell := sim.gardens.inside(p)
+		if part == "gardens_tend":
+			var found := false
+			for k: int in 1500:
+				sim.step()
+				if sim.population.citizens.values().any(func(c: Citizen) -> bool: return c.act == Citizen.Act.TEND and c.cell == cell and c.walk == null):
+					found = true
+					break
+			if not found:
+				continue
+		for k: int in 4:
+			game.buildings_view._process(0.1)
+			game.buildings_view.homes.update()
+		_clear_around(game, cell, 14.0)
+		_look(game, cell, rad_to_deg(atan2(p.z, p.w)) + 25.0, 6.5 if part == "gardens_tend" else 10.0)
+		await _frames(18)
+		_save(out, "g%d_%s" % [i, b.def_id])
+		n += 1
+		if n >= 3 and part == "gardens_tend":
+			break
+
+
 func _homes(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
@@ -1539,6 +1596,15 @@ func _stage(game: Node, out: String, part: String) -> void:
 		_look(game, middle, b.rotation * 90.0 + view * side, 17.0)
 		await _frames(24)
 		_save(out, "hut_%03d" % roundi(view))
+	if part.ends_with("evening"):
+		_hour(sim, 21)
+		_look(game, middle, b.rotation * 90.0 + 60.0 * side, 14.0)
+		await _frames(60)
+		_save(out, "evening")
+		_look(game, middle, b.rotation * 90.0 + 120.0 * side, 9.0)
+		await _frames(40)
+		_save(out, "evening_near")
+		return
 	var shore := sim.region.index(g.landing.x, g.landing.y)
 	var done: Dictionary[String, int] = {}
 	for i: int in 1600:

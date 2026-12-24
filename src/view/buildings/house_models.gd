@@ -155,9 +155,15 @@ static func _look_with(def: BuildingDef, b: Building) -> Look:
 	return s
 
 
+## Whether it is winter: then no flowers grow at the windows (BuildingsView).
+static var winter := false
+
+
 ## The finished house as one mesh, shared by all that look the same.
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
 	var key := "%s %s %d %d %s %.1f" % [def.id, AnnexModels.has(def, b), look_of(b), b.base_height - b.ground_low, detail, alpha]
+	if winter:
+		key += " winter"
 	if not _kept.has(key):
 		if _kept.size() >= KEPT:
 			_kept.clear()
@@ -508,6 +514,9 @@ static func _window(m: MeshBuilder, f: Face, u: float, y: float, w: float, h: fl
 
 
 static func _flowers(m: MeshBuilder, f: Face, u: float, y: float, w: float, d: float) -> void:
+	if winter:
+		_plate(m, f, u - w * 0.5, u + w * 0.5, y, y + 0.02, d - 0.18, d - 0.02, EARTH)
+		return
 	_plate(m, f, u - w * 0.5, u + w * 0.5, y, y + 0.08, d - 0.18, d - 0.02, GREEN)
 	var n := roundi(w / 0.16)
 	for i: int in n:
@@ -589,7 +598,7 @@ static func _climber(m: MeshBuilder, f: Face, side: float, top: float, roses: bo
 		var d := rng.randf_range(0.1, 0.19)
 		var s := size * rng.randf_range(0.7, 1.2) * 0.5
 		_plate(m, f, u - s, u + s, y, y + s * 2.0, 0.0, d, GREEN if i % 3 else GREEN_DARK)
-		if roses and detail and i % 3 == 0:
+		if roses and detail and not winter and i % 3 == 0:
 			_plate(m, f, u - 0.05, u + 0.05, y + s, y + s + 0.1, d, d + 0.05, PETALS[1] if i % 2 else PETALS[2])
 
 

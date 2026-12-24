@@ -8,6 +8,7 @@ const DAY := GameCalendar.MINUTES_PER_DAY
 const BENCH := 1
 const MORE_FLOWERS := 2
 const BARREL := 3
+const GARDEN := 2
 ## How many sit on a bench.
 const SEATS := 2
 

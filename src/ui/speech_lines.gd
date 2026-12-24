@@ -291,6 +291,14 @@ const LINES: Dictionary[StringName, Array] = {
 		"Zgubił[em|am] się. Na własnym podwórku.",
 		"Lubię tak stać i wyglądać na zajęt[ego|ą].",
 	],
+	&"home_garden": [
+		"Płotek stoi. Teraz jeszcze przekonać ślimaki.",
+		"To jest chwast. A to? To chyba… też już nie.",
+		"Podlewam. Chmury, patrzcie i uczcie się.",
+		"Sąsiad ma wyższe słoneczniki. Na razie.",
+		"Mały ogródek, a kolana czują go jak pole.",
+		"Zawsze zamykam furtkę. No, prawie zawsze.",
+	],
 	&"bench": [
 		"Usiad[łem|łam] tylko na chwilę. To było przed południem.",
 		"Własna ławka! Skrzypi, ale skrzypi po naszemu.",

@@ -43,6 +43,7 @@ const COMPANY := 45
 const COMPANY_REACH := 14
 ## Ticks on the bench before the house (and up to as many more).
 const REST_TICKS := 25
+const TEND_TICKS := 24
 
 ## Campfire cell (-1 = no camp) and the tent spot of each family living there.
 var campfire := -1
@@ -542,6 +543,8 @@ func _leisure(c: Citizen, minute: int) -> void:
 		return
 	if not child and _pick(c, 9, 4) == 0 and _bench(c, left):
 		return
+	if not child and _pick(c, 64, 3) == 0 and _tend(c, left):
+		return
 	var view := _harbour_spot(c, child)
 	if view >= 0:
 		_go(c, Citizen.Act.WATCH, view, mini(12 + _pick(c, 8, 30), left), 0)
@@ -566,6 +569,16 @@ func _bench(c: Citizen, left: int) -> bool:
 	if others.size() >= HomeLife.SEATS:
 		return false
 	_go(c, Citizen.Act.REST, home_cell(c), mini(REST_TICKS + _pick(c, 8, REST_TICKS), left), home.id)
+	return true
+
+
+## Looks after the plants in the own garden for a while.
+func _tend(c: Citizen, left: int) -> bool:
+	var home := _sim.population.home_of(c)
+	var cell := _sim.gardens.to_tend(_sim.population.households.get(c.household_id))
+	if cell < 0 or home == null:
+		return false
+	_go(c, Citizen.Act.TEND, cell, mini(TEND_TICKS + _pick(c, 65, TEND_TICKS), left), home.id)
 	return true
 
 
@@ -602,7 +615,7 @@ func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) 
 	c.until_tick = _sim.tick + maxi(ticks, 1)
 
 
-## The way on foot; over the yard and the deck of a hut when it begins or ends at its boats.
+## The way on foot; over the yard and the deck of a hut when it begins or ends at its boats, through the gate of a garden.
 func _on_foot(from: int, to: int) -> PackedInt32Array:
 	var off := _over_deck(from)
 	var on := _over_deck(to)
@@ -620,8 +633,10 @@ func _on_foot(from: int, to: int) -> PackedInt32Array:
 	return out
 
 
-## From the door to the boats when the cell is where one gets into them; otherwise empty.
+## From the gate into a garden, or from the door to the boats when the cell is where one gets into them; otherwise empty.
 func _over_deck(cell: int) -> PackedInt32Array:
+	if _sim.gardens.cells.has(cell):
+		return _sim.gardens.way_in(cell)
 	var b: Building = _sim.buildings.buildings.get(_sim.buildings.decks.get(cell, 0))
 	if b == null or not b.done:
 		return PackedInt32Array()
@@ -639,6 +654,8 @@ func _arrive(c: Citizen) -> void:
 		c.until_tick = _sim.tick + 10 + _pick(c, 8, 25)
 	elif c.act == Citizen.Act.REST:
 		c.until_tick = _sim.tick + REST_TICKS + _pick(c, 8, REST_TICKS)
+	elif c.act == Citizen.Act.TEND:
+		c.until_tick = _sim.tick + TEND_TICKS + _pick(c, 65, TEND_TICKS)
 	elif c.act == Citizen.Act.FISH:
 		c.until_tick = _sim.tick + ROD_TICKS + _pick(c, 60, ROD_TICKS)
 		c.until_tick = mini(c.until_tick, _sim.tick + maxi(_sim.balance.work_end_minute - _sim.calendar.minute_of_day(_sim.tick), 1))

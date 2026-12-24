@@ -143,7 +143,12 @@ func can_stand(x: int, z: int) -> bool:
 
 
 func is_cluttered(cell: int) -> bool:
-	return _sim.harbour != null and _sim.harbour.layout.blocked.has(cell)
+	return _sim.harbour != null and _sim.harbour.layout.blocked.has(cell) or _is_garden(cell)
+
+
+## Nobody climbs over the fence of a garden: the way in is through its gate (HomeGardens.way_in).
+func _is_garden(cell: int) -> bool:
+	return _sim.gardens != null and _sim.gardens.cells.has(cell)
 
 
 ## The nearest cell one can stand on, the given one first (-1 = none around).
@@ -169,8 +174,19 @@ func route(from: int, to: int) -> PackedInt32Array:
 	if _routes.has(key):
 		return _routes[key]
 	var out := PackedInt32Array()
-	for p: Vector2i in _grid.get_id_path(_pos(from), _pos(to)):
+	var start := from
+	if _is_garden(from):  # the fence was put up around somebody: over it, once
+		start = nearest_free(_pos(from).x, _pos(from).y, 4)
+		if start < 0:
+			return out
+		out.append(from)
+		if start == to:
+			out.append(to)
+			return out
+	for p: Vector2i in _grid.get_id_path(_pos(start), _pos(to)):
 		out.append(_map.index(p.x, p.y))
+	if out.size() == 1:
+		out.clear()
 	_routes[key] = out
 	return out
 
@@ -331,7 +347,7 @@ func clear_wear(cells: PackedInt32Array) -> void:
 func _update_cell(x: int, z: int) -> void:
 	var p := Vector2i(x, z)
 	var cell := _map.index(x, z)
-	_grid.set_point_solid(p, is_blocked(cell))
+	_grid.set_point_solid(p, is_blocked(cell) or _is_garden(cell))
 	var cost := cell_time(cell)
 	if is_water(cell):
 		cost += WATER_COST

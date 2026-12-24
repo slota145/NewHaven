@@ -132,7 +132,7 @@ func way(cell: int) -> float:
 				cost += 20.0
 				continue
 			var to := map.index(x, z)
-			if _sim.buildings.occupancy[to] or _sim.roads.has(to) or _sim.paths.is_water(to):
+			if _sim.buildings.occupancy[to] or _sim.roads.has(to) or _sim.gardens.cells.has(to) or _sim.paths.is_water(to):
 				cost += 20.0
 			elif map.has_tree(to):
 				cost += 4.0

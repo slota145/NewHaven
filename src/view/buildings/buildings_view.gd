@@ -26,6 +26,9 @@ var _shown_step: Dictionary[int, int] = {}
 ## What is being added to older buildings.
 var _annexes: Dictionary[int, MeshInstance3D] = {}
 var _marks: Dictionary[int, Label3D] = {}
+## Whether houses look as in winter, and those that do not yet look as they should.
+var _winter := false
+var _old_look: Array[int] = []
 var _mark_timer := 0.0
 var _stuck_since: Dictionary[int, int] = {}
 ## Turning sails of the windmills.
@@ -50,6 +53,8 @@ func setup(sim: Simulation, p_material: Material) -> void:
 	_add_smoke()
 	homes.setup(sim, material)
 	add_child(homes)
+	_winter = sim.calendar.season(sim.tick) == 3
+	HouseModels.winter = _winter
 	sim.events.building_placed.connect(_refresh)
 	sim.events.building_completed.connect(_refresh)
 	sim.events.building_changed.connect(_on_changed)
@@ -62,6 +67,7 @@ func _process(delta: float) -> void:
 	homes.rig = rig
 	if _sim == null:
 		return
+	_follow_season()
 	_mark_timer -= delta
 	if _mark_timer <= 0.0:
 		_mark_timer = 0.25
@@ -99,6 +105,24 @@ func _process(delta: float) -> void:
 			_refresh(id)
 		elif b.adding and floori(b.elapsed(_sim.tick) * 10.0) != _shown_step.get(id, -1):
 			_show_annex(b, def)
+
+
+## Flowers at the windows come and go with the winter: a few houses at a time.
+func _follow_season() -> void:
+	var winter := _sim.calendar.season(_sim.tick) == 3
+	if winter != HouseModels.winter:
+		HouseModels.winter = winter
+	if winter != _winter:
+		_winter = winter
+		_old_look.clear()
+		for id: int in _nodes:
+			var b: Building = _sim.buildings.buildings.get(id)
+			if b and b.done and HouseModels.is_house(_sim.building_defs[b.def_id]):
+				_old_look.append(id)
+	for i: int in mini(2, _old_look.size()):
+		var id: int = _old_look.pop_back()
+		if _sim.buildings.buildings.has(id) and not _opened.has(id):
+			_on_changed(id)
 
 
 ## Something is being added to a building, or was: it may be its mirror image now.

@@ -394,7 +394,7 @@ func _on_regrow(event: Dictionary) -> void:
 	@warning_ignore("integer_division")
 	if _sim.buildings.at(Vector2i(cell % map.size, cell / map.size)) != 0 or _sim.roads.has(cell):
 		return  # something was built there meanwhile
-	if _sim.paths.levels.has(cell) or _reserved.has(cell):  # a path leads there or the old one still lies there: look again tomorrow
+	if _sim.paths.levels.has(cell) or _reserved.has(cell) or _sim.gardens.cells.has(cell):  # a path leads there, somebody has a garden or the old one still lies there: look again tomorrow
 		_sim.scheduler.schedule(_sim.tick + GameCalendar.MINUTES_PER_DAY,
 			REGROW_EVENT, {"cell": cell})
 		return

@@ -49,6 +49,9 @@ var _light_timer := 0.0
 var _hulls: Array[Hull] = []
 ## Shipyards or their ships have changed.
 var _fleet_changed := false
+var _lamps_changed := false
+## The huts of fishers with a lantern on their landing stage.
+var _lit: Array[int] = []
 
 
 ## Where a ship is (x, z and its angle), and the oval around it that its hull, yards and bowsprit fit in.
@@ -106,6 +109,7 @@ func setup(sim: Simulation, ground: Material) -> void:
 	var built := func(id: int) -> void:
 		var b: Building = sim.buildings.buildings.get(id)
 		_fleet_changed = _fleet_changed or b == null or b.def_id == FisherModels.HUT
+		_lamps_changed = _lamps_changed or b == null or b.def_id == FisherModels.HUT
 	for of: Signal in [sim.events.building_completed, sim.events.building_removed, sim.events.building_changed]:
 		of.connect(built)
 	_shine.shader = ShipView.SHADER
@@ -149,12 +153,14 @@ func setup(sim: Simulation, ground: Material) -> void:
 func _process(delta: float) -> void:
 	if _sim == null:
 		return
-	if _layout != _sim.harbour.layout:
+	if _layout != _sim.harbour.layout or _lamps_changed and _stages() != _lit:
+		_lamps_changed = false
 		_layout = _sim.harbour.layout
 		_build()
 	elif _fleet_changed:
 		_gather()
 	_fleet_changed = false
+	_lamps_changed = false
 	if _lamps.is_empty() and gulls.is_empty():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
@@ -171,7 +177,7 @@ func _process(delta: float) -> void:
 
 ## 1 in the port, 0 far from it.
 func how_near(at: Vector3) -> float:
-	if _port_perches == 0 and _lamps.is_empty():
+	if _port_perches == 0:
 		return 0.0
 	return 1.0 - smoothstep(_spread * 0.8, _spread + 26.0, Vector2(at.x - _centre.x, at.z - _centre.z).length())
 
@@ -233,6 +239,14 @@ func _build() -> void:
 			elif not quay:
 				_perches.append(Vector3(at.x + d.x * 0.4, top + (0.72 if deep else 1.22), at.y + d.y * 0.4))
 	_port_perches = _perches.size()
+	_lit = _stages()
+	for id: int in _lit:
+		var b: Building = _sim.buildings.buildings[id]
+		var at := FisherModels.lantern(b)
+		m.append(PortMeshes.lantern(false), at)
+		glass.append(PortMeshes.lamp_glass(), at)
+		_lamps.append(at * PortMeshes.LAMP)
+		_pool(pools, at * PortMeshes.LAMP, at.origin.y)
 	_static.mesh = m.build()
 	_glass.mesh = glass.build()
 	_light_pools.mesh = pools.build()
@@ -249,7 +263,12 @@ func _pool(m: MeshBuilder, lamp: Vector3, level: float) -> void:
 			var cell := map.index(x, z)
 			var wet := map.is_water(x, z) and not _sim.roads.has(cell)
 			var y := map.water_level_m() - 0.02 if wet else _sim.roads.height_m(x, z) + 0.03
-			if _sim.roads.is_stairs(cell) or y > level + 0.5:
+			var deck: Building = _sim.buildings.buildings.get(_sim.buildings.decks.get(cell, 0))
+			if deck:
+				# on the boards, not on the water below them
+				wet = false
+				y = 0.03 + (level if deck.stage.has(cell) else deck.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y)
+			elif _sim.roads.is_stairs(cell) or y > level + 0.5:
 				continue
 			for i: int in 4:
 				var a := Vector2(x + (i % 2) * 0.5, z + (i >> 1) * 0.5)
@@ -380,6 +399,14 @@ func _gather() -> void:
 
 
 ## Fishers' huts with a deck, where gulls sit on the posts and look at the fish.
+func _stages() -> Array[int]:
+	var out: Array[int] = []
+	for b: Building in _decks():
+		if not b.stage.is_empty():
+			out.append(b.id)
+	return out
+
+
 func _decks() -> Array[Building]:
 	var out: Array[Building] = []
 	for b: Building in _sim.buildings.buildings.values():

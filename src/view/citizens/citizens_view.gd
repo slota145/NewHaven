@@ -373,6 +373,14 @@ func _process(delta: float) -> void:
 					_show_load(&"coat_open", Transform3D(basis, pos) * TailorWork.held(PersonPose.shake(0.9)))
 			elif c.act == Citizen.Act.WARM:
 				pose = Idling.AT_FIRE
+			elif c.act == Citizen.Act.TEND and _sim.gardens.cells.has(c.cell):
+				# weeds, and gives water
+				@warning_ignore("integer_division")
+				if (_sim.tick / 8 + id) % 2:
+					pose = 138.0 + fposmod(_seconds * 0.45, 0.999)
+				else:
+					_sprinkle(id, Transform3D(basis, pos), sin(beat * 0.5 * TAU))
+					pose = 140.0 + fposmod(beat * 0.5, 1.0)
 			elif c.act == Citizen.Act.CHOP:
 				pose = _chop(c, time, fmod(chop + (id % 7) / 7.0, 1.0), pos, yaw)
 			var haul: Haul = _sim.logistics.hauls.get(id)
@@ -1886,6 +1894,13 @@ func position_of(c: Citizen, time: float) -> Vector4:
 			var fire := Walk.centre(_sim.routine.campfire, size)
 			var away := (at - fire).normalized() * 1.12
 			return Vector4(fire.x + away.x, _ground(at), fire.y + away.y, atan2(-away.x, -away.y))
+		if c.act == Citizen.Act.TEND and _sim.gardens.cells.has(c.cell):
+			# on the path, towards one bed or the other
+			var garden := GardenPlot.place(_sim.gardens, _sim.gardens.plots[_sim.gardens.cells[c.cell]])
+			var spot := garden * GardenPlot.STAND
+			@warning_ignore("integer_division")
+			var bed := garden.basis.x * (1.0 if (_sim.tick / 16 + c.id) % 2 else -1.0)
+			return Vector4(spot.x, spot.y + 0.03, spot.z, atan2(bed.x, bed.z))
 		if c.act == Citizen.Act.WATCH:
 			look = _look_from(c, at)
 		elif c.act == Citizen.Act.FISH:
@@ -2165,6 +2180,10 @@ static func look_of(c: Citizen, pose: float) -> Color:
 
 
 func _ground(at: Vector2) -> float:
+	if not _sim.gardens.cells.is_empty() and _sim.region.in_bounds(floori(at.x), floori(at.y)):
+		var house: int = _sim.gardens.cells.get(_sim.region.index(floori(at.x), floori(at.y)), 0)
+		if house:
+			return _sim.gardens.level(_sim.gardens.plots[house]) * RegionMap.HEIGHT_STEP + 0.03
 	if not _sim.buildings.decks.is_empty():
 		var cell := Vector2i(at.floor())
 		var b: Building = _sim.buildings.buildings.get(_sim.buildings.at(cell))
