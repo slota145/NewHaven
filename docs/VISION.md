@@ -315,6 +315,24 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
   przełącznik przy zakładaniu nowej gry.
 - Kolejność: źródła jedzenia → zwierzęta w ogóle (hodowla) → menażeria → pierwsze jajo.
 
+## Zwierzęta hodowlane (plan przyjęty przez autora 2026-12-24)
+
+**Pomysł autora:** kury (jajka), owce (wełna), krowy (mleko, skóra) i świnie. Każde może dać mięso, ale najlepszym źródłem są świnie, bo najszybciej się mnożą.
+
+**Plan**
+- **Kury: sam kurnik, bez zagrody.** Biegają luzem w pobliżu, uciekają przechodniom, wieczorem wracają spać; nie wchodzą do ogródków.
+- **Owce, krowy, świnie: pastwisko rysowane palcem jak pole.** Płotek, furtka, koryto i szopa w rogu powstają same; większe pastwisko = większe stado.
+  Większy budynek przez „Dobuduj” (dojarnia, stodoła na siano), na planie L.
+- Różnice: kury tanie, na start; świnie dużo mięsa i trochę skóry, ale jedzą warzywa; owce strzyżone wiosną i jesienią; krowy drogie, rosną wolno i chcą miejsca.
+- Dwa zastosowania każdego towaru: jajka do jedzenia i do placków z piekarni; mleko do picia i na ser na zimę; wełna na zimowe ubrania bez polowania, później na koce.
+- Pierwsze zwierzęta przypływają statkiem i schodzą po trapie.
+- Gracz ustawia wielkość stada, mięso jest tylko z nadwyżki. Ubój poza widokiem, para na rozmnożenie zawsze zostaje.
+- Zimą jedzą siano. Głodne nie zdychają, tylko dają mniej. Nawóz poprawia plony na polach. Małe rodzą się i dorastają na oczach gracza.
+- Stada mają limit (płynność na telefonie); po kurach test na telefonie autora.
+- Na później: kozy na strome zbocza, kaczki i gęsi przy porcie, ule, pies pasterski, osiołek do wozu.
+- **Kolejność:** 1. kury i kurnik → 2. pastwiska i owce → 3. świnie → 4. krowy, mleko i ser.
+- Prompty do Gemini: `assets/concepts/nature/livestock.md`.
+
 ## 18. Dźwięki, interfejs, humor i dużo towarów (2026-12-23)
 
 **Pomysły autora**

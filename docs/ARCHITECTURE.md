@@ -591,6 +591,7 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     Wygląd: `TailorModels`, `TailorWork`; kożuch, czapka i znak zawodu to części na ubraniu (`PersonMeshes.winter_piece`, slot koloru 9);
     pozy 120–137. Dzieci mają kożuszki zawsze (ozdoba). Testy: `tests/test_winter.gd`, zrzuty: `leather_houses_tailor`, `leather_tailor`, `winter_*`.
   - **Skóra dalej** (pomysł autora 2026-12-23): dużo później skórzane pancerze; skór dołożą też zwierzęta hodowlane.
+  - **Zwierzęta hodowlane** (plan przyjęty przez autora 2026-12-24, następny etap): kury → pastwiska i owce → świnie → krowy; zasady w `VISION.md`.
   - ✅ **Zbieracze i dary lasu (2026-12-23):** `ForageSystem` rozstawia z ziarna regionu borówki, maliny, grzyby, zioła, leszczyny i dzikie
     jabłonie; stan rośliny (młoda, kwitnie, dojrzała, zebrana, zimowa) wynika z kalendarza (`TIMES`), w zapisie jest tylko to, co zebrano.
     Zioła rosną wiosną, jagody latem, grzyby, orzechy i jabłka jesienią, zimą nic: zbieracze noszą wtedy towary. **Chata zbieraczy**
