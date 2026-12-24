@@ -71,6 +71,14 @@ static func line(entry: Dictionary) -> String:
 			return "Zima! Bez kożuchów: %s. Będą chodzić i pracować na dworze trochę wolniej i grzać się przy ognisku." % a
 		"all_shod":
 			return "Wszyscy dorośli chodzą w porządnych butach. Kamyki straciły zajęcie."
+		"hens_landed":
+			return "Ze statku „%s” zeszła skrzynka, która gdacze. To nasze pierwsze kury!" % a
+		"first_hens":
+			return "Kury zamieszkały w kurniku. Kogut od razu obwołał się burmistrzem."
+		"first_eggs":
+			return "Pierwsze jajka z własnego kurnika! Żadne się nie stłukło. No, jedno."
+		"first_chicks":
+			return "Wykluły się pierwsze kurczaki! Chodzą za kwoką gęsiego, choć to nie gęsi."
 		"first_net":
 			return "Załoga kutra „%s” wyciągnęła pierwszą sieć pełną ryb!" % a
 		"built":
@@ -96,7 +104,7 @@ static func symbol(kind: String) -> String:
 			return "house"
 		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm":
 			return "people"
-		"hunger", "fed", "first_harvest", "first_vegetables", "grain_reserve", "first_forage", "first_game":
+		"hunger", "fed", "first_harvest", "first_vegetables", "grain_reserve", "first_forage", "first_game", "first_eggs", "hens_landed", "first_hens", "first_chicks":
 			return "bread"
 		"feast_today", "feast":
 			return "bell"

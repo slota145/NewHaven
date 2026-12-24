@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -27,6 +27,7 @@ const STATUS_TEXT := {
 	Status.OFF_SEASON: "Nic teraz nie dojrzewa w zasięgu",
 	Status.GROWING: "Rośnie",
 	Status.FALLOW: "Czeka na siew",
+	Status.NO_HENS: "Czeka na pierwsze kury",
 }
 ## Statuses that need the player's attention (the view marks the building).
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS, Status.NO_CUTTER, Status.NO_PIER, Status.SMALL_CREW, Status.NO_GAME]
@@ -83,13 +84,20 @@ static func staff(b: Building, def: BuildingDef) -> int:
 ## Goods one cycle gives.
 static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	if b.cells.is_empty():
-		return def.recipe_outputs
+		return def.second_outputs if b.second else def.recipe_outputs
 	if def.garden:
 		return Crops.harvest(b)
 	var out: Dictionary[StringName, int] = {}
 	for good: StringName in def.recipe_outputs:
 		out[good] = maxi(roundi(def.recipe_outputs[good] * share(b, def)), 1)
 	return out
+
+
+## All goods somebody may fetch from there, with what one cycle gives of each.
+static func made(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
+	if def.second_outputs.is_empty():
+		return outputs(b, def)
+	return def.recipe_outputs.merged(def.second_outputs)
 
 
 ## 0..1 progress of the current cycle.
@@ -120,13 +128,17 @@ static func buffer_limit(def: BuildingDef, recipe: Dictionary[StringName, int], 
 static func needs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	if def.slip and _stages_to_begin(b) == 0:
 		return {}
-	return def.recipe_inputs
+	return def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs)
 
 
 ## How much of a good it keeps ready: a shipyard only what the ordered ship still needs.
 static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 	if def.slip:
 		return def.recipe_inputs.get(good, 0) * mini(_stages_to_begin(b), maxi(def.buffer_cycles, 1))
+	if Poultry.keeps(def):
+		return Poultry.GRAIN_KEPT
+	if not def.recipe_inputs.has(good):
+		return def.second_inputs.get(good, 0) * 3
 	return buffer_limit(def, def.recipe_inputs, good)
 
 
@@ -204,14 +216,25 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		if (_sim.tick + b.id) % SEARCH_EVERY != 0 and b.status in [Status.WORKING, Status.OFF_SEASON]:
 			return b.status  # looking around takes time
 		return Status.WORKING if _sim.forage.anything(b) else Status.OFF_SEASON
+	if Poultry.keeps(def):
+		b.cycle_active = false
+		if Poultry.full(b):
+			return Status.OUTPUT_FULL
+		if b.flock == null or b.flock.hens.is_empty():
+			return Status.NO_HENS
+		return Status.WORKING if working_hours else Status.OFF_HOURS
 	if not b.cycle_active:
-		for good: StringName in def.recipe_inputs:
-			if b.input.get(good, 0) < def.recipe_inputs[good]:
-				return Status.NO_INPUT
+		var recipe := def.recipe_inputs
+		if not def.second_inputs.is_empty():
+			# the two recipes take turns when both can be made
+			b.second = not b.second and _enough(b, def.second_inputs) or not _enough(b, def.recipe_inputs) and _enough(b, def.second_inputs)
+			recipe = def.second_inputs if b.second else def.recipe_inputs
+		if not _enough(b, recipe):
+			return Status.NO_INPUT
 		if not _output_room(b, def):
 			return Status.OUTPUT_FULL
-		for good: StringName in def.recipe_inputs:
-			b.input[good] -= def.recipe_inputs[good]
+		for good: StringName in recipe:
+			b.input[good] -= recipe[good]
 		b.cycle_active = true
 		b.work = 0
 	if def.harvest == &"tree" and not _has_target(b, def):
@@ -228,6 +251,13 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.OUTPUT_FULL
 	_finish(b, def)
 	return Status.WORKING
+
+
+static func _enough(b: Building, recipe: Dictionary[StringName, int]) -> bool:
+	for good: StringName in recipe:
+		if b.input.get(good, 0) < recipe[good]:
+			return false
+	return true
 
 
 ## No more fish fit in the hut until some are taken away.

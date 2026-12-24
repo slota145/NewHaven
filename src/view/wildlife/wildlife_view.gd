@@ -60,7 +60,7 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 	_sim = sim
 	_clock = clock
 	_rng.seed = 11
-	for model: int in AnimalMeshes.Model.size():
+	for model: int in STRIDE.size():  # the hens after them live in HensView
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true

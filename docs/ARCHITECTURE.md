@@ -904,3 +904,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
 - **Menu główne (2026-12-23):** `main_menu.gd` układa wszystko według obrazka `menu_v01` (współrzędne 2576 × 1159 razy wysokość ekranu).
   Tło `menu_back.jpg` ożywia `menu_picture.gdshader` (fale, błyski, kołysanie brygu, latarnia) według maski `menu_mask.png`, a mewy z modelu z gry
   rysuje `MenuGulls` z arkusza `gulls.png`. Szyld, przyciski, maskę i arkusz robi `tools/cut_interface.py`. Test wydajności jest teraz w Ustawieniach menu.
+- **Kury i kurnik (2026-12-24):** symulacja zna stado (`Flock` w budynku: wiek i odmiana kur, jajka w gniazdach, lęgi, zajęcie opiekuna, skrzynka)
+  i prowadzi je `Poultry`; wielkość stada ustawia `SetFlockCommand`. Pierwsze kury przypływają skrzynką i opiekun musi po nią pójść;
+  jajka liczą się dopiero, gdy je zbierze. **Gdzie kura stoi i co robi, wie tylko widok** (`HensView`), więc nie ma tego w zapisie gry.
+  `CoopWork` ustawia opiekuna i rzeczy przy kurniku, `CoopModels` to budynek. Piekarnia ma drugi przepis (`second_inputs`/`second_outputs`
+  w `BuildingDef`): placki z mąki i jajek, gdy są jajka. Testy: `test_hens` (zasady), `test_hens_view` (chodzenie, rampa, gniazda).

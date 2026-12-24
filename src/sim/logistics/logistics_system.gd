@@ -341,7 +341,7 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 		for deliver: bool in [false, true]:
 			if deliver and (b.paused or b.wanted_workers <= 0):
 				continue
-			var recipe := ProductionSystem.needs(b, def) if deliver else ProductionSystem.outputs(b, def)
+			var recipe := ProductionSystem.needs(b, def) if deliver else ProductionSystem.made(b, def)
 			for good: StringName in recipe:
 				var food := is_food(good)
 				if food_only and not food:
@@ -351,7 +351,7 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 				var urgent := false
 				if deliver:
 					var coming: int = b.input.get(good, 0) + _promised(id, good, true)
-					urgent = coming < recipe[good]
+					urgent = coming < recipe[good] and def.recipe_inputs.has(good) and b.flock == null
 					count = mini(ProductionSystem.wanted(b, def, good) - coming,
 						_sim.stockpile.amount(good) - _booked.get(good, 0))
 				else:

@@ -1,6 +1,6 @@
 # Zwierzęta hodowlane: prompty do Gemini
 
-Prompty z 2026-12-24. Plan: `docs/VISION.md`, „Zwierzęta hodowlane”.
+Prompty z 2026-12-24; **obrazki gotowe** (autor, 2026-12-24). Plan: `docs/VISION.md`, „Zwierzęta hodowlane”.
 Najpierw prompt 1, potem jego gotowy obrazek dołączaj do 2, 3, 5 i 6. Najważniejsze są 1, 2 i 3.
 
 | Prompt | Dołącz | Plik |

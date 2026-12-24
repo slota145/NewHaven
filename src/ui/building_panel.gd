@@ -12,7 +12,7 @@ signal shown(building_id: int)
 signal annex_wanted(building_id: int, flip: bool)
 
 ## What people of these bring has no fixed pace.
-const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST]
+const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST]
 ## By Animal.Kind.
 const GAME_NAMES: Array[String] = ["jeleń", "dzik", "zając", "bażant"]
 
@@ -29,6 +29,8 @@ var _bar: ProgressBar
 var _pause: Button
 var _places: Stepper
 var _priority: Stepper
+## How many hens to keep.
+var _flock: Stepper
 ## What grows in a vegetable garden.
 var _crops: CropPicker
 ## Ordering a ship in a yard.
@@ -92,6 +94,11 @@ func _ready() -> void:
 			_sim.submit(SetWorkersCommand.new(_id, _places.value, _priority.value)))
 		UiTheme.to_ink(s)
 		stack.add_child(s)
+	_flock = Stepper.new("Stado", Poultry.LEAST, Poultry.MOST)
+	_flock.set_value_width(76)
+	_flock.changed.connect(func(v: int) -> void: _sim.submit(SetFlockCommand.new(_id, v)))
+	UiTheme.to_ink(_flock)
+	stack.add_child(_flock)
 	_crops = CropPicker.new(45.0, 4)
 	_crops.picked.connect(func(crop: StringName) -> void: _sim.submit(SetCropCommand.new(_id, crop)))
 	stack.add_child(_crops)
@@ -276,6 +283,7 @@ func _refresh() -> void:
 	if _crops.visible and b.crop != _crops.current and b.crop != &"":
 		_crops.choose(b.crop)
 	_places.visible = b.done and def != null and def.employs()
+	_flock.visible = b.done and Poultry.keeps(def)
 	_priority.visible = _places.visible
 	_bar.visible = not b.done or producer
 	if not b.done:
@@ -303,7 +311,12 @@ func _refresh() -> void:
 		_show_yard(lines, b, def)
 		return
 	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods)
-	if not def.recipe_inputs.is_empty():
+	if Poultry.keeps(def):
+		recipe = "Jajka, a czasem trochę mięsa. Zboże mile widziane: najedzone kury niosą dwa razy więcej."
+	elif not def.second_outputs.is_empty():
+		recipe = "%s  →  %s\nalbo  %s  →  %s" % [UiStyle.goods_text(def.recipe_inputs, _goods), UiStyle.goods_text(def.recipe_outputs, _goods),
+			UiStyle.goods_text(def.second_inputs, _goods), UiStyle.goods_text(def.second_outputs, _goods)]
+	elif not def.recipe_inputs.is_empty():
 		recipe = UiStyle.goods_text(def.recipe_inputs, _goods) + "  →  " + recipe
 	elif def.harvest == &"tree":
 		recipe = "1 drzewo  →  " + recipe
@@ -349,6 +362,8 @@ func _refresh() -> void:
 	elif ForageSystem.gathers(def):
 		var near := _sim.forage.around(ProductionSystem.centre(b), def.work_radius)
 		lines.append("Dojrzałe rośliny w zasięgu %d m: %d z %d" % [def.work_radius, near.y, near.x])
+	elif Poultry.keeps(def):
+		_add_hens(lines, b)
 	elif Hunting.hunts_here(def):
 		_add_hunt(lines, b, def)
 	if not def.recipe_inputs.is_empty():
@@ -364,6 +379,31 @@ func _refresh() -> void:
 	_bar.value = ProductionSystem.progress(b, def)
 	_bar.visible = def.harvest not in OWN_PACE
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
+
+
+## Who lives in a coop, what lies in the nests, and whether they have grain.
+func _add_hens(lines: PackedStringArray, b: Building) -> void:
+	var f := _sim.poultry.flock(b)
+	_flock.set_value(f.limit)
+	if f.hens.is_empty():
+		match f.crate:
+			Flock.Crate.AT_SEA:
+				lines.append("Pierwsze kury płyną statkiem. Opiekun odbierze je przy trapie.")
+			Flock.Crate.WAITING:
+				lines.append("Skrzynka z pierwszymi kurami czeka. Ktoś musi po nią pójść!")
+			Flock.Crate.CARRIED:
+				lines.append("Pierwsze kury są już w drodze do kurnika.")
+		return
+	var n := f.count(_sim.tick)
+	lines.append("Kury: %d · koguty: %d · kurczaki: %d" % [n.x, n.y, n.z])
+	lines.append("Jajka w gniazdach: %d" % f.eggs)
+	if f.brood:
+		@warning_ignore("integer_division")
+		lines.append("Kwoka siedzi na jajkach (%d). Pisklęta za: %s." % [f.brood, _days(maxi(ceili(float(f.brood_until - _sim.tick) / GameCalendar.MINUTES_PER_DAY), 1))])
+	lines.append("Ziarno: %s" % ("dziś sypane, kury zadowolone" if _sim.poultry.has_grain(f) else "brak, szukają jedzenia same"))
+	var spare := _sim.poultry.surplus(f).size()
+	if spare:
+		lines.append("Ponad stado: %d. Wieczorem opiekun zostawi z nich mięso." % spare)
 
 
 ## "1 dzień", "5 dni".

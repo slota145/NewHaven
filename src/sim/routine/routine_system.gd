@@ -189,7 +189,8 @@ func _decide(c: Citizen) -> void:
 			c.fish_since = -1
 			c.fish = 0
 			c.fish_effort = 0
-	if (c.basket or c.plant >= 0) and (work == null or not ForageSystem.gathers(_sim.building_defs[work.def_id])):
+	if (c.basket or c.plant >= 0) and (work == null or not (Poultry.keeps(_sim.building_defs[work.def_id]) if c.basket_good == Poultry.CRATE
+			else ForageSystem.gathers(_sim.building_defs[work.def_id]))):
 		_sim.forage.drop(c)
 	if _sim.feast.calls(c):
 		_go(c, Citizen.Act.FEAST, _sim.feast.cell_of(c), _sim.feast.left(), 0)
@@ -249,6 +250,9 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	var gathers := ForageSystem.gathers(def)
 	if gathers and (c.plant >= 0 or c.basket) and _sim.forage.next(c, work, b.work_end_minute - minute):
 		return
+	var keeps := Poultry.keeps(def)
+	if keeps and c.basket and _sim.poultry.next(c, work, 0):
+		return
 	var way := _sim.paths.route(home_cell(c), door)
 	var lead := _pick(c, 2, 8, true)
 	if not way.is_empty():
@@ -282,6 +286,11 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	if gathers and minute >= b.work_start_minute:
 		# nothing ripe (winter): they carry goods for the others
 		if not _sim.forage.next(c, work, b.work_end_minute - minute) and not _new_haul(c):
+			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
+		return
+	if keeps and minute >= b.work_start_minute:
+		# the hens look after themselves most of the day: meanwhile goods are carried
+		if not _sim.poultry.next(c, work, b.work_end_minute - minute) and (minute >= Poultry.LAST_HAUL or not _new_haul(c)):
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
 	if Hunting.hunts_here(def) and minute >= b.work_start_minute:
@@ -699,6 +708,7 @@ func _arrive(c: Citizen) -> void:
 		var place: Building = _sim.buildings.buildings.get(c.building_id)
 		if place == null or c.workplace_id != place.id or place.target >= 0 \
 				or (_sim.building_defs[place.def_id] as BuildingDef).store \
+				or place.flock \
 				or (_sim.building_defs[place.def_id] as BuildingDef).carts:
 			_decide(c)
 	else:

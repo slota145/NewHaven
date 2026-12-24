@@ -1,9 +1,9 @@
 class_name AnimalMeshes
 extends RefCounted
 ## Animals after assets/concepts/nature/wildlife_v01.jpg, made of boxes measured in cubes of 5 cm, looking towards +z.
-## COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
+## The hens of the coop after livestock_v01.jpg. COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
 
-enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK }
+enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK }
 enum Bone { BODY, NECK, HEAD, FORE_L, FORE_R, HIND_L, HIND_R, TAIL, WING, WING_TIP }
 
 const CUBE := 0.05
@@ -63,6 +63,13 @@ static func material(model: Model) -> ShaderMaterial:
 				j[4] = Vector2(0.25, 0.0)
 			elif model in [Model.DRAKE, Model.DUCK]:
 				j[4] = Vector2(1.5, -0.7)
+			elif model in [Model.HEN_WHITE, Model.HEN_RUST, Model.HEN_SPECKLED, Model.ROOSTER]:
+				j[1] = Vector3(3.6, 0, 1.8)
+				j[2] = Vector2(6.2, 1.8)
+				j[3] = Vector2(9.4, 2.6)
+				j[6] = 2.3
+			elif model == Model.CHICK:
+				j = [Vector3(1.3, 0, 0.6), Vector3(1.3, 0, 0.6), Vector2(2.4, 0.6), Vector2(3.2, 0.9), Vector2(1.6, -0.7), 0.0, 1.1, 0.0]
 	s.set_shader_parameter("fore", (j[0] as Vector3) * CUBE)
 	s.set_shader_parameter("hind", (j[1] as Vector3) * CUBE)
 	s.set_shader_parameter("neck", (j[2] as Vector2) * CUBE)
@@ -107,6 +114,16 @@ func _make(model: Model) -> void:
 			_duck(true)
 		Model.DUCK:
 			_duck(false)
+		Model.HEN_WHITE:
+			_fowl(Color("#f1ece0"), Color("#d8d0c0"), false)
+		Model.HEN_RUST:
+			_fowl(Color("#b35425"), Color("#8c3f1c"), false)
+		Model.HEN_SPECKLED:
+			_fowl(Color("#b9b1a6"), Color("#5f574f"), false)
+		Model.ROOSTER:
+			_fowl(Color("#b0501f"), Color("#7c3417"), true)
+		Model.CHICK:
+			_chick()
 
 
 # --- pieces ------------------------------------------------------------------------------------------------
@@ -360,6 +377,68 @@ func _duck(drake: bool) -> void:
 	_b(Bone.HEAD, Color("#e8b433") if drake else Color("#c98a3c"), -0.7, 8.4, 4.3, 0.7, 9, 6)
 	_wings(_dark(grey, 0.86), _dark(grey, 0.6), 4.8, -2.4, 1.2, 1.9, 7.0)
 	_bird_legs(Color("#e07a2c"), 2.6)
+
+
+## A hen of the coop, or the rooster with his tail.
+func _fowl(c: Color, dark: Color, rooster: bool) -> void:
+	var red := Color("#d3322b")
+	var legs := Color("#e8a63a")
+	var green := Color("#1f5c50")
+	var breast := green if rooster else c
+	_b(Bone.BODY, c, -2.3, 3.8, -2.6, 2.3, 7.4, 2.0)
+	_b(Bone.BODY, _light(c), -1.8, 7.4, -2.4, 1.8, 8.0, 1.6)
+	_b(Bone.BODY, breast, -1.9, 3.6, 2.0, 1.9, 7.4, 3.1)
+	_b(Bone.BODY, breast if rooster else _dark(c, 0.9), -1.7, 2.9, -2.0, 1.7, 3.8, 2.4)
+	_b(Bone.BODY, dark, -1.7, 4.6, -3.5, 1.7, 7.9, -2.6)
+	if rooster:
+		# an arch of long feathers
+		for i: int in 6:
+			var a := 2.2 - i * 0.42
+			var y := 7.2 + sin(a) * 4.2
+			var z := -4.6 + cos(a) * 2.4 - i * 0.32
+			_b(Bone.BODY, green if i % 2 else Color("#2c7a64"), -1.0 + i * 0.07, y - 1.0, z - 0.8, 1.0 - i * 0.07, y + 0.7, z + 0.8)
+		_pair(Bone.BODY, Color("#173f3d"), 0.5, 6.0, -5.2, 1.4, 9.6, -3.2)
+	else:
+		for i: int in 3:
+			_b(Bone.BODY, dark if i == 2 else c, -1.4 + i * 0.25, 6.6 + i * 1.1, -4.0 - i * 0.7, 1.4 - i * 0.25, 8.4 + i * 1.1, -2.6 - i * 0.7)
+	var neck := Color("#e2963a") if rooster else c
+	for i: int in 3:
+		var half := 1.7 - i * 0.22
+		_b(Bone.NECK, neck if i else _dark(neck, 0.93), -half, 6.4 + i * 1.1, 0.6 + i * 0.45, half, 7.8 + i * 1.1, 3.3 + i * 0.2)
+	_b(Bone.HEAD, neck, -1.2, 9.2, 1.7, 1.2, 11.4, 4.0)
+	_pair(Bone.HEAD, EYE, 1.2, 10.3, 2.9, 1.27, 10.9, 3.5)
+	_pair(Bone.HEAD, red, 1.2, 9.4, 2.7, 1.25, 10.2, 3.7)
+	_b(Bone.HEAD, Color("#efbb45"), -0.45, 9.7, 4.0, 0.45, 10.4, 5.1)
+	_b(Bone.HEAD, red, -0.5, 8.5 if not rooster else 8.0, 3.6, 0.5, 9.6, 4.4)
+	for i: int in 4 if rooster else 3:
+		_b(Bone.HEAD, red, -0.28, 11.2, 1.7 + i * 0.7, 0.28, 12.1 + (0.7 if rooster else 0.0) + 0.35 * (i % 2), 2.35 + i * 0.7)
+	if c.b > 0.6 and dark.b < 0.5:
+		# speckles
+		for i: int in 20:
+			var z := -2.4 + (i * 7 % 10) * 0.45
+			var y := 4.4 + (i * 3 % 7) * 0.45
+			_pair(Bone.BODY, dark if i % 2 else _light(c), 2.3, y, z, 2.36, y + 0.35, z + 0.4)
+			if i < 9:
+				_pair(Bone.BODY, dark, 0.3 + (i % 3) * 0.5, 8.0, -2.3 + i * 0.42, 0.65 + (i % 3) * 0.5, 8.06, -2.0 + i * 0.42)
+	_wings(green if rooster else _dark(c, 0.9) if dark.b > 0.5 else dark, dark, 6.6, -2.4, 1.8, 2.3, 5.0)
+	_bird_legs(legs, 3.8)
+
+
+func _chick() -> void:
+	var c := Color("#f7d653")
+	_b(Bone.BODY, c, -1.1, 1.0, -1.4, 1.1, 2.9, 0.9)
+	_b(Bone.BODY, _light(c), -0.8, 2.9, -1.1, 0.8, 3.1, 0.6)
+	_b(Bone.BODY, _dark(c, 0.92), -0.5, 1.9, -1.8, 0.5, 2.7, -1.4)
+	_pair(Bone.BODY, _dark(c, 0.9), 1.1, 1.6, -0.9, 1.25, 2.4, 0.4)
+	_b(Bone.HEAD, c, -0.85, 2.6, 0.1, 0.85, 4.3, 1.6)
+	_pair(Bone.HEAD, EYE, 0.85, 3.4, 0.9, 0.9, 3.8, 1.25)
+	_b(Bone.HEAD, Color("#ee9a3a"), -0.25, 3.0, 1.6, 0.25, 3.4, 2.2)
+	_legs(false, Color("#e8953a"), 0.3, 0.0, -0.15, 0.6, 1.1, 0.15)
+	_legs(false, Color("#e8953a"), 0.2, 0.0, -0.15, 0.7, 0.2, 0.6)
+
+
+static func _light(c: Color) -> Color:
+	return c.lightened(0.08)
 
 
 func _fox() -> void:

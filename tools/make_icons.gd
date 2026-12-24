@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -288,6 +288,34 @@ static func _good(id: StringName) -> ArrayMesh:
 			_lump(m, Vector3(-0.05, 0.85, 0.05), Vector3(0.8, 0.27, 0.3), 0.0, Color("#b5672f"))
 			for x: float in [-0.4, 0.3]:
 				m.box(Vector3(x, 0.55, -0.28), Vector3(x + 0.12, 1.15, 0.38), Color("#f0e6cc"))
+		&"eggs":
+			# three in a nest
+			for i: int in 14:
+				var a := i * TAU / 14.0
+				var one := MeshBuilder.new()
+				one.box(Vector3(-0.3, 0.0, -0.13), Vector3(0.3, 0.34 + 0.08 * (i % 3), 0.13), CoopModels.STRAW if i % 2 else CoopModels.STRAW_DARK, true)
+				m.append(one, Transform3D(Basis(Vector3.UP, -a + PI * 0.5 + 0.2 * (i % 3 - 1)), Vector3(cos(a) * 0.72, 0, sin(a) * 0.72)))
+			m.box(Vector3(-0.7, 0.0, -0.7), Vector3(0.7, 0.16, 0.7), CoopModels.STRAW_DARK)
+			for at: Vector3 in [Vector3(-0.27, 0.5, 0.12), Vector3(0.27, 0.5, 0.16), Vector3(0.02, 0.56, -0.26)]:
+				# round, narrower at the top
+				for layer: Array in [[-0.36, -0.28, 0.15], [-0.28, -0.14, 0.23], [-0.14, 0.08, 0.27], [0.08, 0.2, 0.235], [0.2, 0.3, 0.17], [0.3, 0.36, 0.09]]:
+					for i: int in 4:
+						var r: float = layer[2]
+						var one := MeshBuilder.new()
+						one.box(Vector3(-r, layer[0], -r * 0.414), Vector3(r, layer[1], r * 0.414), Color("#f8ecd4") if at.x < 0.1 else Color("#eccf9f"), true, 0.94)
+						m.append(one, Transform3D(Basis(Vector3.UP, i * PI / 4.0), at))
+		&"pancakes":
+			for i: int in 8:
+				var one := MeshBuilder.new()
+				one.box(Vector3(-0.95, 0.0, -0.4), Vector3(0.95, 0.1, 0.4), Color("#a9743f"), true)
+				if i < 4:
+					m.append(one, Transform3D(Basis(Vector3.UP, i * PI / 4.0), Vector3.ZERO))
+			for k: int in 5:
+				for i: int in 4:
+					var one := MeshBuilder.new()
+					one.box(Vector3(-0.72, 0.0, -0.3), Vector3(0.72, 0.2, 0.3), [Color("#d9923a"), Color("#e9b25c")][k % 2], true)
+					m.append(one, Transform3D(Basis(Vector3.UP, i * PI / 4.0 + k * 0.2), Vector3(0.05 * (k % 3 - 1), 0.1 + k * 0.21, 0.03 * (k % 2))))
+			m.box(Vector3(-0.2, 1.15, -0.2), Vector3(0.2, 1.35, 0.2), Color("#fbe88e"))
 		&"coat":
 			var brown := Color("#9a663c")
 			var fur := Color("#f0e4c8")

@@ -20,6 +20,7 @@ var fleet_view: FleetView
 var felling: FellingView
 var birds: BirdsView
 var wildlife: WildlifeView
+var hens: HensView
 var forage: ForageView
 var feast: FeastView
 var sounds: SoundView
@@ -126,6 +127,13 @@ func _ready() -> void:
 	wildlife.citizens = citizens_view
 	wildlife.process_priority = 1  # after the people: hunters hand it the game they carry
 	citizens_view.wildlife = wildlife
+	hens = HensView.new()
+	hens.name = "Hens"
+	world.add_child(hens)
+	hens.setup(sim, runner.clock)
+	hens.citizens = citizens_view
+	hens.buildings = buildings_view
+	hens.process_priority = 1  # after the people, whom they run away from
 	forage = ForageView.new()
 	forage.name = "Forage"
 	world.add_child(forage)
@@ -152,6 +160,7 @@ func _ready() -> void:
 	port_life.rig = rig
 	birds.rig = rig
 	wildlife.rig = rig
+	hens.rig = rig
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
 	sounds = SoundView.new()
@@ -169,6 +178,7 @@ func _ready() -> void:
 	sounds.feast = feast
 	citizens_view.ears = sounds
 	birds.ears = sounds
+	hens.ears = sounds
 	buildings_view.clock = runner.clock
 	saver = GameSaver.new()
 	saver.runner = runner

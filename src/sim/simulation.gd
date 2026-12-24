@@ -38,6 +38,8 @@ var forage: ForageSystem
 var farming: Farming
 var feast: HarvestFeast
 var gardens: HomeGardens
+## Hens and their keepers.
+var poultry: Poultry
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -82,6 +84,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	farming = Farming.new(self)
 	feast = HarvestFeast.new(self)
 	gardens = HomeGardens.new(self)
+	poultry = Poultry.new(self)
 	stockpile.add_all(setup.starting_goods)
 	population.add_settlers(setup.starting_families, setup.starting_children)
 	wildlife.populate()
@@ -135,6 +138,7 @@ func step() -> void:
 	hunting.step()
 	feast.step()
 	gardens.step()
+	poultry.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -174,6 +178,7 @@ func to_dict() -> Dictionary:
 		"farming": farming.to_dict(),
 		"feast": feast.to_dict(),
 		"gardens": gardens.to_dict(),
+		"poultry": poultry.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
 		"new_trees": paths.new_trees.keys(),
@@ -244,6 +249,7 @@ func from_dict(d: Dictionary) -> void:
 	forage.from_dict(d.get("forage", {}))
 	farming.from_dict(d.get("farming", {}))
 	feast.from_dict(d.get("feast", {}))
+	poultry.from_dict(d.get("poultry", {}))
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if not d.has("farming"):

@@ -176,6 +176,7 @@ func land(c: Citizen, hut: Building) -> void:
 func drop(c: Citizen) -> void:
 	_pick(c)
 	c.basket = 0
+	c.basket_good = &""
 
 
 ## Ends the work at a plant: what was picked goes into the basket, if it took long enough.

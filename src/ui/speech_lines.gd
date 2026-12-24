@@ -183,6 +183,15 @@ const LINES: Dictionary[StringName, Array] = {
 		"Zboże trzeba przewracać, żeby się nie nudziło.",
 		"Kto spał w mące? Są ślady. Małe, okrągłe.",
 	],
+	&"coop": [
+		"Proszę się nie pchać, ziarna starczy dla wszystkich!",
+		"Ta biała mnie lubi. Ta ruda tylko udaje, że mnie nie zna.",
+		"Kogut wstaje przede mną. I musi o tym opowiedzieć.",
+		"Liczę kury do snu. Zasypiam pierwsz[y|a].",
+		"Co było pierwsze, jajko czy kura? U nas skrzynka ze statku.",
+		"Jajko jeszcze ciepłe. Dziękuję, droga pani.",
+		"Do ogródków nie wchodzą. Prawie nigdy. Prawie.",
+	],
 	&"cart_shed": [
 		"Koło skrzypi, bo lubi śpiewać.",
 		"Kto pcha, ten jedzie. No, prawie.",
@@ -442,7 +451,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
-	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"shipyard": ["szkutnik", "szkutniczka"],
 }
 

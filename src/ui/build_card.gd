@@ -3,10 +3,13 @@ extends Button
 ## A parchment card in the building chest: a picture, a name and the cost in goods (red when there is too little).
 
 const SIZE := Vector2(126, 152)
+## Still wide enough for the longest name.
+const NARROWEST := 108.0
 
 ## What it costs; 0 = "some of it", shown without a number.
 var cost: Dictionary[StringName, int] = {}
 var _numbers: Dictionary[StringName, Label] = {}
+var _title: Label
 
 
 func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int], note := "") -> void:
@@ -27,6 +30,7 @@ func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int
 	var name_ := UiTheme.ink(title, 17 if title.length() < 12 else 15)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(name_)
+	_title = name_
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -40,6 +44,13 @@ func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int
 			_numbers[good] = n
 	if note != "":
 		row.add_child(UiTheme.ink(note, 15))
+
+
+## A little narrower among many cards; a long name gets smaller letters then.
+func widen(width: float) -> void:
+	custom_minimum_size.x = width
+	if _title.text.length() >= 12:
+		_title.add_theme_font_size_override("font_size", 15 if width > 118.0 else 13)
 
 
 func refresh(stock: Stockpile) -> void:

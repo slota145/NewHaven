@@ -35,6 +35,8 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"wings": [["wings_b"], -15.0, SoundSettings.NATURE],
 	&"gull": [["gull_a", "gull_b", "gull_c", "gull_d"], -11.0, SoundSettings.NATURE],
 	&"crow": [["crow_a"], -13.0, SoundSettings.NATURE],
+	&"rooster": [["rooster_a"], -13.0, SoundSettings.NATURE],
+	&"hens": [["hens_a", "hens_b"], -20.0, SoundSettings.NATURE],
 	&"song": [["song_a", "song_b"], -16.0, SoundSettings.NATURE],
 	&"bell": [["bell_a"], -10.0, SoundSettings.INTERFACE],
 	&"tap": [["tap_a", "tap_b"], -16.0, SoundSettings.INTERFACE],

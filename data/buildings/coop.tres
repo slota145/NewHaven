@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_smmtb"]
+
+[resource]
+script = ExtResource("1_smmtb")
+id = &"coop"
+display_name = "Kurnik"
+description = "Kury chodzą, gdzie chcą, a na noc same wracają do kurnika, więc zagroda nie jest potrzebna. Znoszą jajka i wysiadują kurczęta; z ziarnem niosą się dwa razy lepiej. Pierwsze kury przypłyną statkiem, a jeśli nie ma jeszcze portu, znajdą się w bagażach osadników. Na mięso idzie tylko nadwyżka stada."
+category = &"food"
+footprint = Vector2i(6, 6)
+gaps = Array[Rect2i]([Rect2i(3, 3, 3, 3)])
+door = Vector2i(1, 6)
+build_cost = Dictionary[StringName, int]({
+&"planks": 2,
+&"wood": 8
+})
+build_time = 160
+workers = 1
+job_male = "kurnikarz"
+job_female = "kurnikarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"grain": 2
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"eggs": 1,
+&"meat": 1
+})
+recipe_time = 60
+harvest = &"hens"
+work_radius = 9
+wall_color = Color(0.72, 0.52, 0.32, 1)
+roof_color = Color(0.55, 0.31, 0.2, 1)
+wall_height = 2.4
+yard = 3.0
+work_spots = Array[Vector3]([Vector3(-0.4, 2.1, 0)])
+work_poses = Array[String](["stand"])

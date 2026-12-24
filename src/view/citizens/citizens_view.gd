@@ -107,6 +107,7 @@ var _bakers: Dictionary[int, Array] = {}
 var _crafts: Dictionary[int, Array] = {}
 var _stores: Array[int] = []
 var _sawmills: Array[int] = []
+var _coop_ids: Array[int] = []
 ## The woodcutters of each hut, in the order of their numbers.
 var _huts: Dictionary[int, Array] = {}
 var _fisheries: Array[int] = []
@@ -420,8 +421,13 @@ func _process(delta: float) -> void:
 			elif c.basket and c.walk and not _on_water(pos):
 				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 				var arms := Transform3D(basis, pos + basis * LOAD)
-				_show_load(&"basket", arms)
-				_show_load(StringName("heap_" + c.basket_good), arms)
+				if c.basket_good == Poultry.CRATE:
+					_show_load(Poultry.CRATE, arms)
+				else:
+					_show_load(&"basket", arms)
+					_show_load(StringName("heap_" + c.basket_good), arms)
+			elif c.basket and c.walk and c.basket_good == Poultry.CRATE:
+				_show_load(Poultry.CRATE, Transform3D(basis, pos + basis * Vector3(0, 0.3, 0.72)))  # in the boat
 			elif inside == Indoors.WORK and behind.length_squared() >= 0.01 and _crafts.has(c.building_id):
 				var what := _craft_load(c)
 				if what != &"":
@@ -452,6 +458,7 @@ func _process(delta: float) -> void:
 		_leather()
 		_granaries(time)
 		_storehouses(time)
+		_coops(time)
 		_saws()
 		_stacks()
 		_racks()
@@ -1093,6 +1100,26 @@ func _granaries(time: float) -> void:
 	_keeping.clear()
 
 
+## Eggs in the nests, the small door, grain on the ground, and the crate with the first hens where it waits.
+func _coops(time: float) -> void:
+	for id: int in _coop_ids:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done or b.flock == null:
+			continue
+		var f := b.flock
+		if f.crate == Flock.Crate.WAITING and f.crate_cell >= 0:
+			var at := Walk.centre(f.crate_cell, _sim.region.size)
+			_show_load(Poultry.CRATE, Transform3D(Basis(Vector3.UP, 0.4), Vector3(at.x, _ground(at) + 0.21 + 0.012 * maxf(sin(_seconds * 7.0) * sin(_seconds * 1.3), 0.0), at.y)))
+		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(b.middle()) > 90.0:
+			continue
+		var here := false
+		for who: int in _crafts.get(id, []):
+			var c: Citizen = _sim.population.citizens.get(who)
+			here = here or (c != null and c.act == Citizen.Act.WORK and c.walk == null and not _behind.has(who))
+		for thing: Array in CoopWork.things(f, _sim.calendar, time, here):
+			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+
+
 ## The third sawyer, while there is work.
 func _cranks(c: Citizen, b: Building) -> bool:
 	return b.def_id == SawmillModels.MILL and _station.get(c.id, 0) == SawWork.STATION and b.status == ProductionSystem.Status.WORKING
@@ -1543,6 +1570,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
 		local = GranaryWork.AT[_keeps(c, b)]
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and b.def_id == CoopModels.COOP and b.flock:
+		local = CoopWork.place(b.flock, _sim.tick + _part_of_tick())
+		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and _sharpens(c, b):
 		local = Vector3(SawWork.AT_STONE.x, SawWork.AT_STONE.y, 0.0)
 	elif how == Indoors.WORK and _cranks(c, b):
@@ -1751,6 +1781,12 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 			_keeping[b.id] = []
 		_keeping[b.id].append(what)
 		return GranaryWork.pose(what, _seconds)
+	if b.def_id == CoopModels.COOP:
+		if b.flock == null:
+			return 0.0
+		if b.flock.chore == Flock.Chore.FEED:
+			_scatter(c.id, minf(beat, 0.999), at.origin, yaw)
+		return CoopWork.pose(b.flock, _sim.tick + _part_of_tick(), beat)
 	var tidies := _tidies(c, b)
 	if tidies != StoreWork.Job.INSIDE:
 		if not _handling.has(b.id):
@@ -1803,6 +1839,7 @@ func _number_workers() -> void:
 	_crafts.clear()
 	_stores.clear()
 	_sawmills.clear()
+	_coop_ids.clear()
 	_huts.clear()
 	_fisheries.clear()
 	_net_houses.clear()
@@ -1815,6 +1852,9 @@ func _number_workers() -> void:
 			_lodges.append(house.id)
 		elif house.def_id == &"gatherer_hut":
 			_gatherers.append(house.id)
+		elif house.def_id == CoopModels.COOP:
+			_coop_ids.append(house.id)
+			_crafts[house.id] = []
 		elif house.def_id == SawmillModels.MILL:
 			_sawmills.append(house.id)
 		elif house.def_id == HutModels.HUT:
@@ -2162,6 +2202,8 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 			return &"arm_basket" if c.act == Citizen.Act.PICK and c.basket == 0 and c.walk else &""
 		&"storehouse":
 			return &"frame"
+		&"coop":
+			return &"arm_basket" if pose >= 9.0 and pose < 11.0 else &""
 		&"net_house":
 			return &"net" if pose >= 1.0 and pose < 3.0 and c.act == Citizen.Act.CREW and c.id % 2 == 0 else &""
 		&"fisher_hut":

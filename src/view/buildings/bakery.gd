@@ -60,10 +60,16 @@ static func things(b: Building, def: BuildingDef, alpha: float, baker: bool, tim
 	var p := ProductionSystem.smooth_progress(b, def, alpha)
 	var busy := baker and b.status == ProductionSystem.Status.WORKING
 	# finished bread that waits to be fetched, at the back of the table
+	var raw := &"cake_raw" if b.second else &"loaf_raw"
+	var done := &"cake" if b.second else &"loaf"
 	var ready := mini(b.output.get(&"bread", 0), 12)
 	for i: int in ready:
 		@warning_ignore("integer_division")
 		out.append([&"loaf", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-2.02 + (i % 6) * 0.24, TABLE - 0.006 + (i / 6) * 0.1, -1.76))])
+	for i: int in mini(b.output.get(&"pancakes", 0), 24):
+		# stacks of six beside it
+		@warning_ignore("integer_division")
+		out.append([&"cake", Transform3D(Basis.IDENTITY, Vector3(-1.95 + (i / 6) * 0.23 + 0.006 * (i % 3), TABLE + (i % 6) * 0.028, -1.5 if ready > 0 else -1.7))])
 	if b.cycle_active:
 		if p < KNEAD:
 			var s := sin(time * 3.0) if busy else 0.0
@@ -77,11 +83,11 @@ static func things(b: Building, def: BuildingDef, alpha: float, baker: bool, tim
 			for i: int in mini(ceili(made), 6):
 				var size := clampf(made - i, 0.05, 1.0)
 				@warning_ignore("integer_division")
-				out.append([&"loaf_raw", Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(TABLE_AT.x + 0.02 + (i % 2) * 0.26, TABLE, -1.56 + (i / 2) * 0.16))])
+				out.append([raw, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(TABLE_AT.x + 0.02 + (i % 2) * 0.26, TABLE, -1.56 + (i / 2) * 0.16))])
 		elif p >= DOWN:
 			for i: int in 6:
 				@warning_ignore("integer_division")
-				out.append([&"loaf", Transform3D(Basis.IDENTITY, Vector3(TABLE_AT.x + 0.02 + (i % 2) * 0.26, TABLE, -1.56 + (i / 2) * 0.16))])
+				out.append([done, Transform3D(Basis.IDENTITY, Vector3(TABLE_AT.x + 0.02 + (i % 2) * 0.26, TABLE, -1.56 + (i / 2) * 0.16))])
 	if busy and at_oven(p):
 		var r := reach(p)
 		var shovel := Transform3D(Basis(Vector3.UP, PI * 0.5), OVEN_AT + Vector3(0, BuildingModels.FLOOR_Y + 0.02, 0)) * Transform3D(Basis(Vector3.RIGHT, 0.04), hands(r))
@@ -92,7 +98,7 @@ static func things(b: Building, def: BuildingDef, alpha: float, baker: bool, tim
 		if full or p > (BAKED + OUT) * 0.5:
 			for i: int in 6:
 				@warning_ignore("integer_division")
-				out.append([&"loaf_raw" if full else &"loaf", shovel * Transform3D(Basis.IDENTITY, Vector3(-0.1 + (i % 2) * 0.205, 0.01, 0.86 + (i / 2) * 0.155))])
+				out.append([raw if full else done, shovel * Transform3D(Basis.IDENTITY, Vector3(-0.1 + (i % 2) * 0.205, 0.01, 0.86 + (i / 2) * 0.155))])
 	else:
 		# leans in the corner
 		out.append([&"shovel", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5 + 0.2), LEAN_AT + Vector3(0, 0.18, 0))])

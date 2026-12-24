@@ -198,6 +198,11 @@ static func inside(stock: Dictionary[StringName, int]) -> Array[Array]:
 			var at := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.72, TABLE + 0.14, 1.75 + i * 0.44))
 			out.append([&"basket", at])
 			out.append([StringName("heap_" + FORAGED[i]), at])
+	# crates under the table
+	for k: int in 2:
+		var kept: StringName = [&"eggs", &"pancakes"][k]
+		for i: int in mini(ceili(stock.get(kept, 0) / float(CRATE)), 2):
+			out.append([kept, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.72, BuildingModels.FLOOR_Y + 0.17, 1.95 + (k * 2 + i) * 0.7))])
 	for i: int in mini(ceili(stock.get(&"bread", 0) / 4.0), 12):
 		@warning_ignore("integer_division")
 		out.append([&"loaf", Transform3D(Basis(Vector3.UP, 0.15 * (i % 3 - 1)), Vector3(-1.86 + (i % 2) * 0.24, TABLE + 0.1 * (i / 6), 3.9 + (i / 2 % 3) * 0.17))])

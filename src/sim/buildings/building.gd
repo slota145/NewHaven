@@ -73,6 +73,10 @@ var harvested := false
 var crop: StringName = &""
 var planted: StringName = &""
 var previous: StringName = &""
+## A chicken coop: its birds (Poultry).
+var flock: Flock
+## The cycle going on (or the last one) is of the other recipe (BuildingDef.second_inputs).
+var second := false
 ## ProductionSystem.Status, for the UI.
 var status := 0
 
@@ -133,6 +137,10 @@ func to_dict() -> Dictionary:
 		d["stubble"] = true
 	if crop != &"":
 		d["crop"] = [crop, planted, previous]
+	if flock:
+		d["flock"] = flock.to_dict()
+	if second:
+		d["second"] = true
 	if face:
 		d["face"] = true
 	if not wet.is_empty():
@@ -211,4 +219,7 @@ static func from_dict(d: Dictionary) -> Building:
 	b.crop = StringName(crops[0])
 	b.planted = StringName(crops[1])
 	b.previous = StringName(crops[2])
+	if d.has("flock"):
+		b.flock = Flock.from_dict(d["flock"])
+	b.second = bool(d.get("second", false))
 	return b

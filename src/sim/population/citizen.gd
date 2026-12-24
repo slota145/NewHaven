@@ -15,7 +15,8 @@ enum Stage { CHILD, ADULT, ELDER }
 ## SHOES: on the way to a new pair of shoes, or putting it on (ShoeSystem).
 ## COAT: the same with a winter coat; WARM: at the campfire, for the cold (CoatSystem).
 ## TEND: in the garden of the own house, or on the way to it (HomeGardens).
-## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut.
+## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
+## hens on the way to their crate and back with it (Poultry).
 enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND }
 
 var id: int

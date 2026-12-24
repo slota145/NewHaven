@@ -117,6 +117,12 @@ func moored() -> bool:
 	return ship != null and ship.phase == Ship.Phase.MOORED
 
 
+## Something is waited for: the next ship comes within a day.
+func hurry() -> void:
+	if ship == null and next_tick >= 0:
+		next_tick = mini(next_tick, _sim.tick + 8 * 60)
+
+
 func step() -> void:
 	if ship:
 		_sail()

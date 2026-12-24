@@ -132,6 +132,10 @@ func _run() -> void:
 		await _annexes(game, out, part)
 		quit()
 		return
+	if part.begins_with("coop_"):
+		await _coop(game, out, part)
+		quit()
+		return
 	if part.begins_with("granary_"):
 		await _granary(game, out, part)
 		quit()
@@ -1845,6 +1849,189 @@ func _annexes(game: Node, out: String, part: String) -> void:
 		_look(game, middle, -28.0 if what != &"bakery" else 28.0, 22.0)
 		await _frames(12)
 		_save(out, "site_%d" % roundi(p * 100.0))
+
+
+## So many seconds of the game for the hens, without drawing them.
+func _run_hens(game: Node, seconds: float) -> void:
+	var sim: Simulation = game.runner.simulation
+	for i: int in roundi(seconds * 10.0):
+		if i % 3 == 0:
+			sim.step()
+			game.citizens_view._process(0.0)
+		game.hens.step(0.1, sim.tick + (i % 3) / 3.0, 1.0, Vector2(game.rig.target.x, game.rig.target.z), 10.0)
+
+
+## The hen coop: its looks and stages (coop_look), a day of the hens (coop_day), the keeper's work (coop_work), chicks and
+## the evening (coop_chicks), and the panel (coop_ui).
+func _coop(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(4, 0)
+	sim.stockpile.add(&"bread", 60)
+	sim.stockpile.add(&"grain", 60)
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"coop")]
+	var def: BuildingDef = sim.building_defs[b.def_id]
+	var middle := sim.region.index(floori(b.middle().x), floori(b.middle().y))
+	_clear_around(game, middle, 14.0)
+	var f := sim.poultry.flock(b)
+	if part == "coop_look":
+		_hour(sim, 10)
+		for which: int in 2:
+			while WorkshopModels.look_of(def, b) != which:
+				sim.buildings.buildings.erase(b.id)
+				game.buildings_view._remove(b.id)
+				b.id += 1
+				sim.buildings.buildings[b.id] = b
+			sim.buildings.version += 1
+			game.buildings_view._refresh(b.id)
+			game.citizens_view._stations_old = true
+			f.crate = Flock.Crate.NONE
+			if f.hens.is_empty():
+				sim.poultry._open_crate(f)
+			f.eggs = 7
+			_look(game, middle, 30.0, 14.0)
+			await _frames(40)
+			_save(out, "look_%d" % which)
+		for yaw: float in [-40.0, 130.0, 215.0]:
+			_look(game, middle, yaw, 13.0)
+			await _frames(10)
+			_save(out, "around_%d" % roundi(yaw + 40.0))
+		_look(game, middle, 20.0, 6.5)
+		await _frames(10)
+		_save(out, "near")
+		_look(game, middle, 30.0, 90.0)
+		await _frames(10)
+		_save(out, "far")
+		game.buildings_view.open(b.id)
+		_look(game, middle, 30.0, 9.0)
+		await _frames(30)
+		_save(out, "inside")
+		game.buildings_view.open(0)
+		b.done = false
+		game.buildings_view._remove(b.id)
+		for p: float in [0.1, 0.4, 0.65, 0.85]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 30.0, 14.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	if part == "coop_crate":
+		_hour(sim, 7)
+		for i: int in 1500:
+			sim.step()
+			if f.crate == Flock.Crate.WAITING:
+				break
+		_look(game, f.crate_cell, 210.0, 5.0)
+		await _frames(20)
+		_save(out, "waits")
+		for i: int in 1500:
+			sim.step()
+			for w: Citizen in sim.workforce.workers_of(b.id):
+				if w.basket_good == Poultry.CRATE and w.walk and w.walk.progress(sim.tick) > 12.0:
+					_look(game, w.walk.cells[mini(12, w.walk.cells.size() - 1)], 200.0, 6.0)
+					await _frames(12)
+					_save(out, "carried")
+					return
+		return
+	if part == "coop_bake":
+		var bakery: Building = sim.buildings.buildings[_place_apart(sim, &"bakery")]
+		var bakes: BuildingDef = sim.building_defs[&"bakery"]
+		sim.stockpile.add(&"flour", 60)
+		sim.stockpile.add(&"eggs", 60)
+		_hour(sim, 9)
+		game.buildings_view.open(bakery.id)
+		_look(game, sim.region.index(floori(bakery.middle().x) - 1, floori(bakery.middle().y) - 2), 25.0, 6.5)
+		for goal: float in [0.42, 0.56, 0.97]:
+			for i: int in 3000:
+				if bakery.second and bakery.cycle_active and absf(ProductionSystem.progress(bakery, bakes) - goal) < 0.012:
+					break
+				sim.step()
+			await _frames(15)
+			_save(out, "bake_%d" % roundi(goal * 100.0))
+		return
+	sim.poultry._open_crate(f)
+	f.add(0, false, -90000)
+	f.add(1, false, -90000)
+	b.input[&"grain"] = 4
+	if part == "coop_ui":
+		_hour(sim, 11)
+		f.eggs = 5
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, 30.0, 18.0)
+		await _frames(40)
+		_save(out, "panel")
+		game.build_tool.selected.emit(0)
+		game.build_bar.open(2)
+		await _frames(20)
+		_save(out, "cards")
+		return
+	if part == "coop_day":
+		_hour(sim, 11)
+		_look(game, middle, 30.0, 9.0)
+		await _frames(3)
+		for i: int in 6:
+			_run_hens(game, 7.0)
+			var at: Vector3 = game.hens.places(b.id)[i]
+			if i % 2:
+				_look(game, sim.region.index(floori(at.x), floori(at.z)), 30.0, 5.0)
+			else:
+				_look(game, middle, 30.0, 12.0)
+			await _frames(6)
+			_save(out, "day_%d" % i)
+		return
+	if part == "coop_chicks":
+		_hour(sim, 11)
+		for look: int in 5:
+			f.add(look % 3, false, sim.tick - 900)
+		f.brood = 3
+		f.brood_until = sim.tick + 4000
+		_look(game, middle, 30.0, 9.0)
+		await _frames(3)
+		for i: int in 4:
+			_run_hens(game, 6.0)
+			var at: Vector3 = game.hens.places(b.id)[-1]
+			_look(game, sim.region.index(floori(at.x), floori(at.z)), 30.0 + 40.0 * i, 4.5)
+			await _frames(6)
+			_save(out, "chicks_%d" % i)
+		var nest := BuildingModels.within(b, Transform3D(Basis.IDENTITY, CoopModels.NESTS[0])).origin
+		_look(game, sim.region.index(floori(nest.x), floori(nest.z)), 20.0, 5.0)
+		await _frames(6)
+		_save(out, "broody")
+		return
+	if part == "coop_evening":
+		_hour(sim, 18)
+		for i: int in 25:
+			sim.step()
+		_look(game, middle, 25.0, 9.0)
+		await _frames(3)
+		for i: int in 6:
+			_run_hens(game, 5.0)
+			await _frames(5)
+			_save(out, "evening_%d %d" % [i, sim.calendar.minute_of_day(sim.tick)])
+		game.buildings_view.open(b.id)
+		_look(game, middle, 30.0, 8.0)
+		await _frames(30)
+		_save(out, "night")
+		return
+	_hour(sim, 7)
+	for chore: int in [Flock.Chore.FEED, Flock.Chore.COLLECT, Flock.Chore.TIDY, Flock.Chore.CLOSE]:
+		if chore == Flock.Chore.COLLECT:
+			f.eggs = 9
+		for i: int in 1500:
+			var here := sim.workforce.workers_of(b.id).any(func(w: Citizen) -> bool: return w.act == Citizen.Act.WORK and w.walk == null)
+			if here and f.chore == chore and CoopWork.share(f, sim.tick) > (0.0 if chore == Flock.Chore.FEED else 0.35 if chore != Flock.Chore.CLOSE else 0.75):
+				break
+			sim.step()
+		_look(game, middle, -30.0 if chore == Flock.Chore.FEED else 25.0, 8.5)
+		await _frames(3)
+		if chore == Flock.Chore.FEED:
+			_run_hens(game, 4.0)
+		await _frames(9)
+		_save(out, "work_%d_a" % chore)
+		await _frames(25)
+		_save(out, "work_%d_b" % chore)
 
 
 func _granary(game: Node, out: String, part: String) -> void:

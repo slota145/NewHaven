@@ -158,8 +158,13 @@ func _refresh_cards() -> void:
 ## The chest is as wide as its cards need, the screen allows, and the round buttons ask for.
 func _fit() -> void:
 	var most := get_viewport_rect().size.x - 2.0 * UiTheme.side_margin(get_viewport())
-	var cards := _cards.size() * (BuildCard.SIZE.x + 6.0) - 6.0
-	_scroll.custom_minimum_size = Vector2(minf(cards, most - 76.0), BuildCard.SIZE.y)
+	# a quarter of the screen at most: many cards get a little narrower rather than hide
+	var room := minf(most, get_viewport_rect().get_area() * 0.25 / maxf(_column.get_combined_minimum_size().y, 1.0)) - 76.0
+	var each := clampf(floorf((room + 6.0) / maxi(_cards.size(), 1)), BuildCard.NARROWEST + 6.0, BuildCard.SIZE.x + 6.0)
+	for card: BuildCard in _cards:
+		card.widen(each - 6.0)
+	var cards := minf(_cards.size() * each - 6.0, room)
+	_scroll.custom_minimum_size = Vector2(cards, BuildCard.SIZE.y)
 	_chest.custom_minimum_size.x = clampf(cards + 76.0, GROUPS.size() * (RING + 14.0) + 60.0, most)
 	_placing.custom_minimum_size.x = minf(most, 1120.0)
 	_at_bottom(_column)

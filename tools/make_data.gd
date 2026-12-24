@@ -74,6 +74,13 @@ func _initialize() -> void:
 		{"workers": 3, "outputs": {&"berries": 1, &"mushrooms": 1, &"herbs": 1, &"nuts": 1, &"apples": 1}, "time": 60, "harvest": &"forage", "radius": 45,
 		"jobs": ["zbieracz", "zbieraczka"]}, [],
 		{"yard": 4.0, "spots": [Vector3(-2.35, 2.5, 180), Vector3(1.9, 1.75, 180), Vector3(-0.95, 1.3, 180)], "poses": ["bench", "bench", "bench"]})
+	_building(&"coop", "Kurnik", &"food", Vector2i(6, 6), {&"wood": 8, &"planks": 2}, 160,
+		"Kury chodzą, gdzie chcą, a na noc same wracają do kurnika, więc zagroda nie jest potrzebna. Znoszą jajka i wysiadują kurczęta; z ziarnem niosą się dwa razy lepiej. Pierwsze kury przypłyną statkiem, a jeśli nie ma jeszcze portu, znajdą się w bagażach osadników. Na mięso idzie tylko nadwyżka stada.",
+		Color(0.72, 0.52, 0.32), Color(0.55, 0.31, 0.2), 2.4, false,
+		{"workers": 1, "inputs": {&"grain": 2}, "outputs": {&"eggs": 1, &"meat": 1}, "time": 60, "harvest": &"hens", "radius": 9,
+		"jobs": ["kurnikarz", "kurnikarka"]}, [],
+		{"yard": 3.0, "spots": [Vector3(-0.4, 2.1, 0)], "poses": ["stand"],
+		"gaps": [Rect2i(3, 3, 3, 3)], "door": Vector2i(1, 6)})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej zboża. Sieje się latem i jesienią, a żniwa są raz w roku, na początku lata: wtedy pomaga każdy, kto ma wolne ręce. Jeden zbiór starcza na długo, więc do pierwszych żniw osadę muszą wyżywić rybacy, myśliwi i zbieracze.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 576}, "time": 1680, "jobs": ["rolnik", "rolniczka"]}, [],
@@ -87,8 +94,8 @@ func _initialize() -> void:
 		{"workers": 1, "inputs": {&"grain": 6}, "outputs": {&"flour": 6}, "time": 35, "buffer": 6, "jobs": ["młynarz", "młynarka"]}, [],
 		{"sails": true, "spots": [Vector3(0, 1.1, 180)], "poses": ["bench"]})
 	_building(&"bakery", "Piekarnia", &"food", Vector2i(8, 8), {&"wood": 10, &"planks": 12}, 420,
-		"Piecze chleb z mąki. Jedna piekarnia przerabia wszystko, co zmiele młyn. Dorosły zjada bochenek dziennie, dziecko pół.", Color(0.94, 0.86, 0.68), Color(0.69, 0.33, 0.2), 3.2, true,
-		{"workers": 2, "inputs": {&"flour": 6}, "outputs": {&"bread": 6}, "time": 35, "buffer": 6, "jobs": ["piekarz", "piekarka"]}, [],
+		"Piecze chleb z mąki. Jedna piekarnia przerabia wszystko, co zmiele młyn. Dorosły zjada bochenek dziennie, dziecko pół. Gdy są jajka, na zmianę smaży też placki: z tej samej mąki wychodzi ich więcej.", Color(0.94, 0.86, 0.68), Color(0.69, 0.33, 0.2), 3.2, true,
+		{"workers": 2, "inputs": {&"flour": 6}, "outputs": {&"bread": 6}, "second": [{&"flour": 4, &"eggs": 3}, {&"pancakes": 9}], "time": 35, "buffer": 6, "jobs": ["piekarz", "piekarka"]}, [],
 		{"yard": 2.6, "spots": [Vector3(1.5, 2.1, 0), Vector3(-1.0, -0.7, 180)], "poses": ["bench", "bench"],
 		"body": Rect2i(0, 0, 6, 8), "gaps": [Rect2i(6, 0, 2, 1), Rect2i(6, 4, 2, 4)], "door": Vector2i(3, 8),
 		"annex": ["domek pieca", {&"wood": 2, &"stone": 6}, 180]})
@@ -186,6 +193,9 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		outputs.assign(production.get("outputs", {}))
 		def.recipe_outputs = outputs
 		def.recipe_time = production["time"]
+		var second: Array = production.get("second", [{}, {}])
+		def.second_inputs.assign(second[0])
+		def.second_outputs.assign(second[1])
 		def.harvest = production.get("harvest", &"")
 		def.buffer_cycles = production.get("buffer", def.buffer_cycles)
 		def.store = production.get("store", false)
