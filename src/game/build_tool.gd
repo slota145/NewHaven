@@ -6,7 +6,7 @@ extends Node3D
 ## - mouse: the preview follows the cursor, a click places it
 ## - touch: drag the preview with a finger (the camera stays), or tap to move it there; a tap on the
 ##   preview itself (or the "Postaw" button) places it
-## R rotates, Esc / right click cancels. Without a chosen building a tap selects the building under it.
+## R rotates, F mirrors, Esc / right click cancels. Without a chosen building a tap selects the building under it.
 ## The tool only submits commands; the simulation decides.
 
 signal changed
@@ -34,6 +34,8 @@ var fields: FieldTool
 var camera: Camera3D
 var def_id: StringName = &""
 var rotation_q := 0
+## The mirror image, for buildings that are not the same on both sides.
+var flip := false
 var origin := NONE
 var problem: BuildingSystem.Problem = BuildingSystem.Problem.NONE
 ## Extra line for the build bar (e.g. trees within a woodcutter's reach).
@@ -77,6 +79,7 @@ func active() -> bool:
 
 func start(p_def_id: StringName) -> void:
 	def_id = p_def_id
+	flip = flip and can_flip()
 	origin = NONE
 	var centre := _cell_at(get_viewport().get_visible_rect().size * 0.5)
 	if centre != NONE:
@@ -106,11 +109,23 @@ func rotate_building() -> void:
 	_refresh()
 
 
+func can_flip() -> bool:
+	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
+	return def != null and def.flips()
+
+
+## Swaps left and right.
+func flip_building() -> void:
+	if active() and can_flip():
+		flip = not flip
+		_refresh()
+
+
 ## Places the building where the preview is; stays in building mode so more can be placed.
 func confirm() -> void:
 	if not active() or origin == NONE:
 		return
-	runner.simulation.submit(PlaceBuildingCommand.new(def_id, origin, rotation_q))
+	runner.simulation.submit(PlaceBuildingCommand.new(def_id, origin, rotation_q, flip))
 	changed.emit()
 
 
@@ -134,7 +149,7 @@ func claims_touch(screen_pos: Vector2) -> bool:
 func _process(_delta: float) -> void:
 	if active() and origin != NONE:
 		# the stock or the ground may change while the preview waits
-		var p := runner.simulation.buildings.check(def_id, origin, rotation_q)
+		var p := runner.simulation.buildings.check(def_id, origin, rotation_q, flip)
 		if p != problem:
 			_refresh()
 
@@ -197,6 +212,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if k.physical_keycode == KEY_R:
 			rotate_building()
+		elif k.physical_keycode == KEY_F:
+			flip_building()
 		elif k.physical_keycode == KEY_ESCAPE:
 			cancel()
 		else:
@@ -300,10 +317,10 @@ func _refresh() -> void:
 		return
 	var sim := runner.simulation
 	var def: BuildingDef = sim.building_defs.get(def_id)
-	problem = sim.buildings.check(def_id, origin, rotation_q)
+	problem = sim.buildings.check(def_id, origin, rotation_q, flip)
 	var ok := problem == BuildingSystem.Problem.NONE
 	var s := size()
-	var cells := BuildingSystem.cells_at(def, origin, rotation_q, sim.region.size)
+	var cells := BuildingSystem.cells_at(def, origin, rotation_q, sim.region.size, flip)
 	var heights := BuildingSystem.heights_of(sim.region, cells) if not cells.is_empty() else sim.region.height_range(Rect2i(origin, s))
 	var floor_level := BuildingSystem.level(def, heights)
 	# the building itself, see-through (on steep ground: at the highest point)
@@ -313,6 +330,7 @@ func _refresh() -> void:
 	b.size = s
 	b.rotation = rotation_q
 	b.origin = origin
+	b.flip = flip
 	b.done = true
 	BuildingSystem.outline(b, def, sim.region.size)
 	b.ground_low = heights.x

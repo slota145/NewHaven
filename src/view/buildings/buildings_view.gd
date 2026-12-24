@@ -23,6 +23,8 @@ var _far: Dictionary[int, MeshInstance3D] = {}
 var _sim: Simulation
 var _nodes: Dictionary[int, MeshInstance3D] = {}
 var _shown_step: Dictionary[int, int] = {}
+## What is being added to older buildings.
+var _annexes: Dictionary[int, MeshInstance3D] = {}
 var _marks: Dictionary[int, Label3D] = {}
 var _mark_timer := 0.0
 var _stuck_since: Dictionary[int, int] = {}
@@ -46,6 +48,7 @@ func setup(sim: Simulation, p_material: Material) -> void:
 	_add_smoke()
 	sim.events.building_placed.connect(_refresh)
 	sim.events.building_completed.connect(_refresh)
+	sim.events.building_changed.connect(_on_changed)
 	sim.events.building_removed.connect(_remove)
 	for id: int in sim.buildings.buildings:
 		_refresh(id)
@@ -89,6 +92,36 @@ func _process(delta: float) -> void:
 			field.grow(ProductionSystem.smooth_progress(b, def, clock.alpha() if clock else 0.0), _waiting(b, def))
 		elif not b.done and floori(b.progress(_sim.tick) * 10.0) != _shown_step.get(id, -1):
 			_refresh(id)
+		elif b.adding and floori(b.elapsed(_sim.tick) * 10.0) != _shown_step.get(id, -1):
+			_show_annex(b, def)
+
+
+## Something is being added to a building, or was: it may be its mirror image now.
+func _on_changed(id: int) -> void:
+	var b: Building = _sim.buildings.buildings[id]
+	var was_open := is_open(id) and not _opened[id].closing
+	_shut(id)
+	if _far.has(id):
+		_far[id].queue_free()
+		_far.erase(id)
+	if _annexes.has(id) and not b.adding:
+		_annexes[id].queue_free()
+		_annexes.erase(id)
+	_refresh(id)
+	_smoking.clear()
+	_life_timer = 0.0
+	if was_open:
+		open(id)
+
+
+func _show_annex(b: Building, def: BuildingDef) -> void:
+	if not _annexes.has(b.id):
+		_annexes[b.id] = MeshInstance3D.new()
+		_annexes[b.id].material_override = material
+		add_child(_annexes[b.id])
+	_shown_step[b.id] = floori(b.elapsed(_sim.tick) * 10.0)
+	_annexes[b.id].mesh = BuildingModels.annex(def, b, minf(_shown_step[b.id] / 10.0, 0.95))
+	_annexes[b.id].transform = BuildingModels.place(b)
 
 
 ## Sheaves or crates at the gate of a field.
@@ -147,9 +180,9 @@ func _refresh(id: int) -> void:
 		(node as FieldNode).show_work(floorf(progress * 10.0) / 10.0)
 		return
 	node.mesh = BuildingModels.build(def, b, floorf(progress * 10.0) / 10.0)
-	var centre := b.middle()
-	node.transform = Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5),
-		Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
+	node.transform = BuildingModels.place(b)
+	if b.adding:
+		_show_annex(b, def)
 	if b.done and not _far.has(id):
 		var far := MeshInstance3D.new()
 		far.mesh = BuildingModels.finished(def, b, false)
@@ -260,7 +293,7 @@ func _update_life() -> void:
 	_smoke.instance_count = smoking.size() * PUFFS
 	for i: int in smoking.size():
 		var b := _sim.buildings.buildings[smoking[i]]
-		var top := _nodes[b.id].transform * BuildingModels.chimney_top(_sim.building_defs[b.def_id])
+		var top := _nodes[b.id].transform * BuildingModels.at(b, BuildingModels.chimney_top(_sim.building_defs[b.def_id]))
 		for k: int in PUFFS:
 			_smoke.set_instance_transform(i * PUFFS + k, Transform3D(Basis(Vector3.UP, k * 0.7), top))
 			var own := absi(hash(Vector2i(b.id, k))) % 100 / 100.0
@@ -338,6 +371,9 @@ func _remove(id: int) -> void:
 	var node: MeshInstance3D = _nodes.get(id)
 	if node:
 		node.queue_free()
+	if _annexes.has(id):
+		_annexes[id].queue_free()
+		_annexes.erase(id)
 	_far.erase(id)
 	_life_timer = 0.0
 	_nodes.erase(id)

@@ -18,6 +18,10 @@ extends Resource
 ## The part of the footprint where the building itself stands, when something was added to it; its middle is
 ## the 0 of the model. Empty = the whole footprint.
 @export var body := Rect2i()
+## What was added (accusative, for "Dobuduj …"), and what it costs and takes to add it to a building without it.
+@export var annex: String
+@export var annex_cost: Dictionary[StringName, int] = {}
+@export var annex_time: int = 0
 ## Goods taken from the settlement stock when the building is placed.
 @export var build_cost: Dictionary[StringName, int] = {}
 ## Game minutes (ticks) the construction takes.
@@ -109,6 +113,14 @@ func produces() -> bool:
 ## Size of the building itself, without what was added.
 func plot() -> Vector2i:
 	return body.size if body.size.x > 0 else footprint
+
+
+## Whether its mirror image is another shape (then the player may choose).
+func flips() -> bool:
+	for gap: Rect2i in gaps:
+		if Rect2i(footprint.x - gap.end.x, gap.position.y, gap.size.x, gap.size.y) not in gaps:
+			return true
+	return false
 
 
 ## The worker's station is in the open (yard or shed), so it can be seen without looking inside.

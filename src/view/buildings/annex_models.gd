@@ -25,7 +25,25 @@ const BRASS := Color("#d9a93c", 0.0)
 
 ## This one has its annex (those of older saves have none).
 static func has(def: BuildingDef, b: Building) -> bool:
-	return def.body.size.x > 0 and not b.shape.is_empty()
+	return def.body.size.x > 0 and not b.shape.is_empty() and not b.adding
+
+
+## Only the annex, for a building that has none yet.
+static func alone(def: BuildingDef, b: Building, progress: float, alpha: float) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var s: HouseModels.Look = HouseModels.look(def, HouseModels.look_of(b)) if HouseModels.is_house(def) else WorkshopModels.look(def, WorkshopModels.look_of(def, b))
+	if progress < 1.0:
+		site(m, def, b, s, progress)
+	else:
+		ground(m, def, b, true)
+		base(m, def, true)
+		for direction: int in 4:
+			wall(m, def, s, direction, true, false)
+		roof(m, def, s, true, 1.0)
+	if alpha >= 0.0:
+		for i: int in m.colors.size():
+			m.colors[i].a = alpha
+	return m.build()
 
 
 ## The window of a wall (along it) that would look into the annex.

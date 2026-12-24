@@ -8,6 +8,10 @@ var def_id: StringName
 var origin: Vector2i
 ## Quarter turns, 0..3 (1 and 3 swap width and depth).
 var rotation: int
+## Built as its mirror image (left and right swapped).
+var flip := false
+## Something is being added to it, from started_tick to finish_tick; it works and is lived in meanwhile.
+var adding := false
 ## Size on the grid after rotation.
 var size: Vector2i
 ## Floor level in 0.25 m steps (the highest ground under it; the foundation fills down to the lowest).
@@ -98,8 +102,11 @@ func door() -> Vector2i:
 
 ## 0..1 construction progress.
 func progress(now: int) -> float:
-	if done:
-		return 1.0
+	return 1.0 if done else elapsed(now)
+
+
+## 0..1 of the time from started_tick to finish_tick.
+func elapsed(now: int) -> float:
 	return clampf(float(now - started_tick) / maxf(finish_tick - started_tick, 1), 0.0, 1.0)
 
 
@@ -109,6 +116,10 @@ func to_dict() -> Dictionary:
 		"event": finish_event, "workers": workers, "wanted": wanted_workers, "prio": priority,
 		"paused": paused, "input": input, "output": output,
 		"cycle": cycle_active, "work": work, "target": target, "status": status}
+	if flip:
+		d["flip"] = true
+	if adding:
+		d["adding"] = true
 	if felled_tick >= 0:
 		d["felled"] = felled_tick
 	if gathered:
@@ -157,6 +168,8 @@ static func from_dict(d: Dictionary) -> Building:
 	b.body = Rect2i(int(own[0]), int(own[1]), int(own[2]), int(own[3]))
 	var way_in: Array = d.get("gate", [-1, -1])
 	b.gate = Vector2i(int(way_in[0]), int(way_in[1]))
+	b.flip = bool(d.get("flip", false))
+	b.adding = bool(d.get("adding", false))
 	b.face = bool(d.get("face", false))
 	b.paved = bool(d.get("paved", false))
 	for bits: Variant in d.get("wet", []):

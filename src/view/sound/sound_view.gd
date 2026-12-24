@@ -99,6 +99,11 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 	_clock = clock
 	sim.events.building_placed.connect(func(_id: int) -> void: UiSound.play(&"place", 250))
 	sim.events.building_completed.connect(func(_id: int) -> void: UiSound.play(&"done", 4000))
+	sim.events.building_changed.connect(func(id: int) -> void:
+		if sim.buildings.buildings[id].adding:
+			UiSound.play(&"place", 250)
+		else:
+			UiSound.play(&"done", 4000))
 	sim.events.chronicle_added.connect(_on_chronicle)
 
 

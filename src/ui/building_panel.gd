@@ -8,6 +8,8 @@ const PRIORITIES: Array[String] = ["niskie", "zwykłe", "wysokie"]
 
 ## The panel now shows this building (0 = closed).
 signal shown(building_id: int)
+## The player thinks about adding to this building, on this side or (flip) on the other (0 = no more).
+signal annex_wanted(building_id: int, flip: bool)
 
 ## What people of these bring has no fixed pace.
 const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST]
@@ -33,6 +35,14 @@ var _crops: CropPicker
 var _order_row: HBoxContainer
 var _ship_name: LineEdit
 var _cancel_ship: Button
+## Adding a wing, tower, … to an older building: the question, its price, and the choice of the side.
+var _extend: Button
+var _annex_text: RichTextLabel
+var _annex_row: HBoxContainer
+var _other_side: Button
+var _build_annex: Button
+var _asking := false
+var _flip := false
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -102,6 +112,7 @@ func _ready() -> void:
 	_cancel_ship = UiStyle.button("Anuluj zamówienie", Vector2(0, 44), 17)
 	_cancel_ship.pressed.connect(func() -> void: _sim.submit(OrderShipCommand.new(_id, "", true)))
 	stack.add_child(_cancel_ship)
+	_add_annex_rows(stack)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	stack.add_child(row)
@@ -124,6 +135,8 @@ func _ready() -> void:
 func show_building(id: int) -> void:
 	var changed := id != _id
 	_id = id
+	if changed:
+		_ask_annex(false)
 	visible = id != 0
 	_refresh()
 	if changed:
@@ -131,6 +144,73 @@ func show_building(id: int) -> void:
 			_ship_name.release_focus()
 		_ship_name.text = _sim.fleet.free_name() if id and _sim else ""
 		shown.emit(id)
+
+
+func _add_annex_rows(stack: VBoxContainer) -> void:
+	_annex_text = UiTheme.lines(WIDTH)
+	stack.add_child(_annex_text)
+	_extend = UiStyle.button("Dobuduj", Vector2(0, 48), 18)
+	_extend.pressed.connect(func() -> void: _ask_annex(true))
+	stack.add_child(_extend)
+	_annex_row = HBoxContainer.new()
+	_annex_row.add_theme_constant_override("separation", 8)
+	stack.add_child(_annex_row)
+	_other_side = UiStyle.button("Z drugiej strony", Vector2(150, 48), 17)
+	_other_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_other_side.pressed.connect(func() -> void:
+		_flip = not _flip
+		annex_wanted.emit(_id, _flip))
+	_annex_row.add_child(_other_side)
+	_build_annex = UiStyle.button("Buduj", Vector2(84, 48), 18)
+	_build_annex.pressed.connect(func() -> void:
+		_sim.submit(ExtendBuildingCommand.new(_id, _flip))
+		_ask_annex(false))
+	_annex_row.add_child(_build_annex)
+	var no := UiStyle.button("Nie", Vector2(60, 48), 18)
+	no.pressed.connect(func() -> void: _ask_annex(false))
+	_annex_row.add_child(no)
+
+
+## Opens or closes the question; first the side where there is room.
+func _ask_annex(ask: bool) -> void:
+	if ask == _asking:
+		return
+	_asking = ask
+	if ask:
+		_flip = false
+		for flip: bool in [false, true]:
+			if _sim.buildings.extend_problem(_id, flip) in [BuildingSystem.Problem.NONE, BuildingSystem.Problem.COST]:
+				_flip = flip
+				break
+	annex_wanted.emit(_id if ask else 0, _flip)
+
+
+func _refresh_annex(b: Building, def: BuildingDef) -> void:
+	var can := def != null and _sim.buildings.can_extend(b)
+	if _asking and not can:
+		_ask_annex(false)
+	_extend.visible = can and not _asking
+	_annex_row.visible = can and _asking
+	_annex_text.visible = _annex_row.visible or b.adding
+	var text := ""
+	if b.adding:
+		var left := maxi(b.finish_tick - _sim.tick, 0)
+		@warning_ignore("integer_division")
+		text = "Dobudowa: %d%%, jeszcze ok. %d h %02d min" % [roundi(b.elapsed(_sim.tick) * 100.0), left / 60, left % 60]
+	elif can:
+		_extend.text = "Dobuduj " + def.annex
+		_other_side.visible = def.flips()
+		var problem := _sim.buildings.extend_problem(_id, _flip) if _asking else BuildingSystem.Problem.NONE
+		_build_annex.disabled = problem != BuildingSystem.Problem.NONE
+		text = "Koszt: " + ("za darmo" if _sim.setup.free_building else UiStyle.goods_text(def.annex_cost, _goods))
+		if problem == BuildingSystem.Problem.COST:
+			text += "\n" + UiTheme.colored("Brakuje: ", UiTheme.RED) + UiStyle.goods_text(_sim.stockpile.missing(def.annex_cost), _goods)
+		elif problem != BuildingSystem.Problem.NONE:
+			text += "\n" + UiTheme.colored("%s. Spróbuj z drugiej strony" % BuildingSystem.PROBLEM_TEXT[problem] if def.flips() else BuildingSystem.PROBLEM_TEXT[problem], UiTheme.RED)
+		elif _flip:
+			text += "\nBudynek zamieni się stronami, jak w lustrze"
+	if text != _annex_text.text:
+		_annex_text.text = text
 
 
 func _order_ship() -> void:
@@ -180,6 +260,7 @@ func _refresh() -> void:
 	if b.def_id != _drawn:
 		_drawn = b.def_id
 		_picture.texture = UiTheme.icon("build_" + b.def_id)
+	_refresh_annex(b, def)
 	var producer := def != null and def.works()
 	_order_row.visible = b.done and def != null and def.slip and b.order == null
 	_cancel_ship.visible = b.done and b.order != null and b.order.launch_tick < 0

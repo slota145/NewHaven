@@ -75,6 +75,8 @@ static func line(entry: Dictionary) -> String:
 			return "Załoga kutra „%s” wyciągnęła pierwszą sieć pełną ryb!" % a
 		"built":
 			return "Ukończono budowę: %s." % a
+		"extended":
+			return "Dobudówka gotowa: %s." % a
 	return String(entry.get("k", ""))
 
 
@@ -98,6 +100,6 @@ static func symbol(kind: String) -> String:
 			return "bread"
 		"feast_today", "feast":
 			return "bell"
-		"built":
+		"built", "extended":
 			return "hammer"
 	return "anchor" if kind.begins_with("ship") or kind in ["port_ready", "settlers_landed", "first_net"] else "book"

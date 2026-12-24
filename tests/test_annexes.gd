@@ -8,6 +8,9 @@ func run() -> void:
 		_shape(id)
 		_model(id)
 		_older(id)
+		_extend(id)
+	_mirror()
+	_not_everywhere()
 	_cats()
 	HouseModels.clear()
 	WorkshopModels._kept.clear()
@@ -97,6 +100,150 @@ func _older(id: StringName) -> void:
 	check(not AnnexModels.has(def, old) and old.middle() == Vector2(10, 10) + Vector2(def.body.size) * 0.5, "%s of an older save stands where it stood" % id)
 	var box := BuildingModels.finished(def, old, true).get_aabb()
 	check(box.position.x > -def.body.size.x * 0.5 - 0.1 and box.end.x < def.body.size.x * 0.5 + 0.1, "%s of an older save got no annex" % id)
+
+
+## Something added to a house of an older save: on both sides, in every direction.
+func _extend(id: StringName) -> void:
+	var def: BuildingDef = defs.building(id)
+	for turn: int in 4:
+		for flip: bool in [false, true]:
+			var what := "%s, turn %d, flip %s" % [id, turn, flip]
+			var sim := _sim()
+			sim.setup.free_building = false
+			var b := _old_one(sim, def, turn, flip)
+			var good: StringName = def.annex_cost.keys()[0]
+			sim.stockpile.take_all({good: sim.stockpile.amount(good)} as Dictionary[StringName, int])
+			check(sim.buildings.extend_problem(b.id, flip) == BuildingSystem.Problem.COST, what + ": it costs something")
+			for g: StringName in def.annex_cost:
+				sim.stockpile.add(g, def.annex_cost[g] - sim.stockpile.amount(g))
+			var old := sim.buildings.cells_of(b)
+			var middle := b.middle()
+			var door := b.door()
+			ExtendBuildingCommand.new(b.id, flip).apply(sim)
+			check(b.adding and b.done and b.flip == flip and sim.stockpile.amount(good) == 0, what + ": the work starts, the building is still in use")
+			check(b.middle() == middle and b.door() == door and b.rotation == turn, what + ": it did not move, nor did its door")
+			var same := true
+			for cell: int in old:
+				same = same and b.shape.has(cell)
+			for cell: int in b.shape:
+				same = same and sim.buildings.occupancy[cell] == b.id
+			var gone := 0
+			for gap: Rect2i in def.gaps:
+				gone += gap.get_area()
+			check(same and b.shape.size() == def.footprint.x * def.footprint.y - gone, what + ": the old cells and those of the annex")
+			var r := AnnexModels.plot(def)
+			var on := true
+			for i: int in 100:
+				@warning_ignore("integer_division")
+				var p := Vector3(r.position.x + r.size.x * (i % 10 + 0.5) / 10.0, 0, r.position.y + r.size.y * (i / 10 + 0.5) / 10.0)
+				var at := BuildingModels.place(b) * BuildingModels.at(b, p)
+				on = on and sim.buildings.at(Vector2i(floori(at.x), floori(at.z))) == b.id
+			check(on, what + ": drawn where it stands")
+			check(not AnnexModels.has(def, b), what + ": not there yet")
+			# saved in the middle of the work
+			while sim.tick < b.started_tick + 60:
+				sim.step()
+			var copy := sim
+			if turn == 0:
+				copy = _sim()
+				copy.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+			b = copy.buildings.buildings[b.id]
+			while copy.tick <= b.finish_tick:
+				copy.step()
+			check(not b.adding and AnnexModels.has(def, b) and not copy.buildings.can_extend(b), what + ": finished, and only once")
+			copy.buildings.demolish(b.id)
+			check(copy.buildings.occupancy.count(b.id) == 0, what + ": nothing is left of it")
+
+
+## A building as an older save has it: its old size, no shape. Room for the annex is left on the side of flip.
+func _old_one(sim: Simulation, def: BuildingDef, turn: int, flip: bool) -> Building:
+	for i: int in 3600:
+		@warning_ignore("integer_division")
+		var at := Vector2i(20 + i % 60, 40 + i / 60)
+		if sim.buildings.check(def.id, at, turn, flip) not in [BuildingSystem.Problem.NONE, BuildingSystem.Problem.COST]:
+			continue
+		var b := Building.new()
+		b.id = sim.buildings.next_id()
+		b.def_id = def.id
+		b.origin = at
+		b.rotation = turn
+		b.flip = flip
+		b.size = BuildingSystem.rotated_size(def, turn)
+		BuildingSystem.outline(b, def, sim.region.size)
+		var heights := BuildingSystem.heights_of(sim.region, b.shape)
+		b.base_height = BuildingSystem.level(def, heights)
+		b.ground_low = heights.x
+		b.origin = b.body.position
+		b.size = b.body.size
+		b.body = Rect2i()
+		b.shape.clear()
+		b.gate = Vector2i(-1, -1)
+		b.flip = false
+		b.done = true
+		sim.buildings._next_id += 1
+		sim.buildings.buildings[b.id] = b
+		sim.buildings._fill(b, b.id)
+		return b
+	return null
+
+
+## The mirror image of a building: its meshes, cells, door and the places inside.
+func _mirror() -> void:
+	check(not defs.building(&"house_small").flips() and defs.building(&"granary").flips() and defs.building(&"bakery").flips(), "only buildings with two sides are mirrored")
+	for id: StringName in [&"house_medium", &"house_large", &"bakery", &"granary"]:
+		var def: BuildingDef = defs.building(id)
+		for turn: int in 4:
+			var a := Building.new()
+			a.id = 3
+			a.done = true
+			a.rotation = turn
+			a.origin = Vector2i(40, 40)
+			a.size = BuildingSystem.rotated_size(def, turn)
+			var b := Building.from_dict(JSON.parse_string(JSON.stringify(a.to_dict())))
+			b.flip = true
+			BuildingSystem.outline(a, def, 128)
+			BuildingSystem.outline(b, def, 128)
+			check(a.shape.size() == b.shape.size() and a.shape != b.shape, "%s %d: as large, another shape" % [id, turn])
+			check(Building.from_dict(JSON.parse_string(JSON.stringify(b.to_dict()))).flip, "%s: saved as a mirror image" % id)
+			var ok := true
+			for cell: int in a.shape:
+				@warning_ignore("integer_division")
+				var p := Vector2i(cell % 128, cell / 128) - Vector2i(40, 40)
+				var q := Vector2i(p.x, b.size.y - 1 - p.y) if turn % 2 else Vector2i(b.size.x - 1 - p.x, p.y)
+				ok = ok and b.shape.has((q.y + 40) * 128 + q.x + 40)
+			check(ok, "%s %d: left and right swapped" % [id, turn])
+			var from := BuildingModels.finished(def, a, true).get_aabb()
+			var to := BuildingModels.finished(def, b, true).get_aabb()
+			check(absf(from.position.x + to.end.x) < 0.001 and absf(from.size.y - to.size.y) < 0.001 and from.position.z == to.position.z, "%s: so is the model" % id)
+			var thing := BuildingModels.within(b, Transform3D(Basis(Vector3.UP, 0.7), Vector3(1.0, 0.5, 2.0)))
+			check(thing.basis.determinant() > 0.9 and thing.origin.is_equal_approx(BuildingModels.place(b) * Vector3(-1.0, 0.5, 2.0)), "things inside are not turned inside out")
+	# the outside of a mirrored mesh is still its outside
+	var plain := BoxMesh.new()
+	var box := ArrayMesh.new()
+	box.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, plain.get_mesh_arrays())
+	var turned_box := BuildingModels.mirrored(box, false).surface_get_arrays(0)
+	var points: PackedVector3Array = turned_box[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = turned_box[Mesh.ARRAY_NORMAL]
+	var order: PackedInt32Array = turned_box[Mesh.ARRAY_INDEX]
+	var outside := true
+	for i: int in range(0, order.size(), 3):
+		var face := (points[order[i + 2]] - points[order[i]]).cross(points[order[i + 1]] - points[order[i]])
+		outside = outside and face.dot(normals[order[i]]) > 0.0
+	check(outside, "mirrored faces look outwards")
+
+
+## Nothing is added over roads, neighbours or to what has it already.
+func _not_everywhere() -> void:
+	var sim := _sim()
+	var def: BuildingDef = defs.building(&"house_medium")
+	var b := _old_one(sim, def, 0, false)
+	var side := b.origin + Vector2i(-2, 1)
+	sim.buildings.occupancy[sim.region.index(side.x, side.y)] = 999
+	check(sim.buildings.extend_problem(b.id, false) == BuildingSystem.Problem.OCCUPIED, "not through the neighbour")
+	var before := b.to_dict()
+	ExtendBuildingCommand.new(b.id, false).apply(sim)
+	check(b.to_dict() == before, "and then nothing changes")
+	check(sim.buildings.extend_problem(12345, false) == BuildingSystem.Problem.UNKNOWN, "nor to a house that is not there")
 
 
 func _cats() -> void:

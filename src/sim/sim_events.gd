@@ -11,6 +11,8 @@ signal year_started(year: int)
 signal building_placed(id: int)
 signal building_completed(id: int)
 signal building_removed(id: int)
+## Something is being added to a building, or was.
+signal building_changed(id: int)
 ## Cell indices of trees that disappeared (cleared for a building, later cut by woodcutters).
 signal trees_removed(cells: PackedInt32Array)
 ## The ground height changed inside the rectangle of cells (dug out for a building, later earthworks).

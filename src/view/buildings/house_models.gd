@@ -186,6 +186,7 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 ## Forgets the shared meshes.
 static func clear() -> void:
 	_kept.clear()
+	BuildingModels._mirrors.clear()
 
 
 ## Pieces for looking inside, like BuildingModels.parts().

@@ -232,6 +232,10 @@ func _ready() -> void:
 	panel.setup(sim, DefDatabase.goods)
 	build_tool.selected.connect(panel.show_building)
 	panel.shown.connect(buildings_view.open)
+	var annex := AnnexPreview.new()
+	world.add_child(annex)
+	annex.setup(sim)
+	panel.annex_wanted.connect(annex.show_for)
 	population_panel = PopulationPanel.new()
 	ui.add_child(population_panel)
 	population_panel.setup(sim)
@@ -346,7 +350,7 @@ func _start_benchmark() -> void:
 
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
-	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "hunger", "fed",
+	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
 			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "ship_ready", "ship_launched", "first_harvest", "first_vegetables", "grain_reserve", "feast_today", "feast"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 

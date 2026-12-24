@@ -94,6 +94,10 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part.begins_with("extend_"):
+		await _extending(game, out, part)
+		quit()
+		return
 	if part.begins_with("annex_"):
 		await _annexes(game, out, part)
 		quit()
@@ -1351,6 +1355,66 @@ func _harvest(game: Node, out: String) -> void:
 
 
 ## The vegetable garden: how it grows, each vegetable, the work, and choosing what grows there.
+## An older building: the question in its panel, both sides, the work, and what comes of it; or choosing the side while placing.
+func _extending(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.population.add_settlers(6, 0)
+	sim.stockpile.add(&"bread", 40)
+	sim.stockpile.add(&"stone", 20)
+	sim.setup.free_building = true
+	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery"}[part.get_slice("_", 1)])
+	var b: Building = sim.buildings.buildings[_place_apart(sim, what)]
+	sim.setup.free_building = false
+	var middle := sim.region.index(floori(b.middle().x), floori(b.middle().y))
+	_clear_around(game, middle, 18.0)
+	_hour(sim, 10)
+	if part.ends_with("_place"):
+		game.build_tool.start(what)
+		for flip: int in 2:
+			game.build_tool._set_origin(b.origin + Vector2i(-1, -12))
+			_look(game, sim.region.index(b.origin.x + 4, b.origin.y - 8), -28.0, 24.0)
+			await _frames(20)
+			_save(out, "place_%d" % flip)
+			game.build_tool.flip_building()
+		return
+	# as an older save has it
+	sim.buildings._fill(b, 0)
+	b.origin = b.body.position
+	b.size = b.body.size
+	b.body = Rect2i()
+	b.shape.clear()
+	b.gate = Vector2i(-1, -1)
+	sim.buildings._fill(b, b.id)
+	game.buildings_view._on_changed(b.id)
+	_look(game, middle, -28.0, 24.0)
+	game.build_tool.selected.emit(b.id)
+	await _frames(2)
+	var panel: BuildingPanel = game.find_children("*", "BuildingPanel", true, false)[0]
+	panel._ask_annex(true)
+	await _frames(12)
+	_save(out, "2_asked")
+	panel._other_side.pressed.emit()
+	await _frames(12)
+	_save(out, "3_other")
+	if panel._build_annex.disabled:
+		panel._other_side.pressed.emit()
+		await _frames(2)
+	panel._build_annex.pressed.emit()
+	sim.step()
+	for k: int in 100:
+		sim.step()
+	panel.show_building(0)
+	await _frames(40)
+	_save(out, "5_work")
+	while b.adding:
+		sim.step()
+	await _frames(20)
+	_save(out, "6_done")
+	game.build_tool.selected.emit(b.id)
+	await _frames(25)
+	_save(out, "7_inside")
+
+
 ## The houses with a wing and a tower and the bakery with its oven house, from all sides, inside, on the site and from far away.
 func _annexes(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation

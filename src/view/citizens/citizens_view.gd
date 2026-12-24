@@ -910,10 +910,9 @@ func _bakeries(time: float) -> void:
 		var b: Building = _sim.buildings.buildings.get(id)
 		if b and b.done and b.output.get(&"fish", 0) > 0:
 			var middle := ProductionSystem.centre(b)
-			var yard := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
 			var i := 0
 			for at: Transform3D in WorkshopModels.fish_in_crates(b.output[&"fish"]):
-				_show_load(_fish_kind(id, i), yard * at)
+				_show_load(_fish_kind(id, i), BuildingModels.within(b, at))
 				i += 1
 	for id: int in _bakers:
 		if buildings == null or not buildings.is_open(id):
@@ -923,13 +922,12 @@ func _bakeries(time: float) -> void:
 			continue
 		var def: BuildingDef = _sim.building_defs[b.def_id]
 		var centre := ProductionSystem.centre(b)
-		var room := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(centre.x, b.base_height * RegionMap.HEIGHT_STEP, centre.y))
 		var there := false
 		for who: int in _bakers[id]:
 			var c: Citizen = _sim.population.citizens.get(who)
 			there = there or (c != null and c.act == Citizen.Act.WORK and c.walk == null and c.building_id == id and not _behind.has(who))
 		for thing: Array in Bakery.things(b, def, _part_of_tick(), there, time):
-			_show_load(thing[0], room * (thing[1] as Transform3D))
+			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 
 
 ## Which of those at work in a tannery or at a shoemaker's somebody is: 0 = the first (-1 = not at work).
@@ -971,14 +969,13 @@ func _leather() -> void:
 		var middle := ProductionSystem.centre(b)
 		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(middle) > 110.0:
 			continue
-		var yard := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
 		var walking := false
 		for who: int in _crafts[id]:
 			var c: Citizen = _sim.population.citizens.get(who)
 			if c and _turn_of(c, id) == 0:
 				walking = _behind.has(who) and _behind[who].length_squared() >= 0.01 and _craft_load(c) != &""
 		for thing: Array in LeatherWork.things(b, _progress(b), walking, _seconds):
-			_show_load(thing[0], yard * (thing[1] as Transform3D))
+			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 
 
 func _show_cat(id: int, what: StringName, at: Transform3D) -> void:
@@ -1004,7 +1001,6 @@ func _granaries(time: float) -> void:
 		var middle := ProductionSystem.centre(b)
 		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(middle) > 110.0:
 			continue
-		var place := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
 		var stock: Dictionary[StringName, int] = {}
 		for good: StringName in _sim.stockpile.amounts:
 			stock[good] = ceili(float(_sim.stockpile.amounts[good]) / all.size())
@@ -1020,10 +1016,10 @@ func _granaries(time: float) -> void:
 			things.append_array(GranaryWork.resting_rope())
 		var two := GranaryWork.cats(b, time, _seconds, GranaryWork.Job.PET in jobs, open, _sim.coats.winter())
 		for i: int in two.size():
-			_show_cat(PortCats.number(b.id, i), two[i][0], place * (two[i][1] as Transform3D))
+			_show_cat(PortCats.number(b.id, i), two[i][0], BuildingModels.within(b, two[i][1] as Transform3D))
 		things.append_array(GranaryWork.mouse(b, time))
 		for thing: Array in things:
-			_show_load(thing[0], place * (thing[1] as Transform3D))
+			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 	_keeping.clear()
 
 
@@ -1083,11 +1079,10 @@ func _show_trays() -> void:
 		if b == null or not b.done:
 			continue
 		var middle := ProductionSystem.centre(b)
-		var yard := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
 		var n := 0
 		for good: StringName in b.output:
 			if b.output[good] > 0 and n < WorkshopModels.TRAYS.size():
-				_show_load(StringName("heap_" + good), yard * Transform3D(Basis.IDENTITY, WorkshopModels.TRAYS[n]))
+				_show_load(StringName("heap_" + good), BuildingModels.within(b, Transform3D(Basis.IDENTITY, WorkshopModels.TRAYS[n])))
 				n += 1
 
 
@@ -1098,12 +1093,11 @@ func _show_lodges() -> void:
 		if b == null or not b.done:
 			continue
 		var middle := ProductionSystem.centre(b)
-		var yard := Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y))
 		if b.output.get(Hunting.HIDE, 0) > 0:
-			_show_load(&"stretched_hide", yard * Transform3D(Basis.IDENTITY, WorkshopModels.HIDE_FRAME))
+			_show_load(&"stretched_hide", BuildingModels.within(b, Transform3D(Basis.IDENTITY, WorkshopModels.HIDE_FRAME)))
 		for i: int in mini(ceili(b.output.get(Hunting.MEAT, 0) / 5.0), 6):
 			@warning_ignore("integer_division")
-			_show_load(&"ham", yard * Transform3D(Basis(Vector3.UP, i * 0.7), WorkshopModels.SMOKEHOUSE + Vector3(-0.24 + (i % 3) * 0.24, 1.32, 0.12 - (i / 3) * 0.3)))
+			_show_load(&"ham", BuildingModels.within(b, Transform3D(Basis(Vector3.UP, i * 0.7), WorkshopModels.SMOKEHOUSE + Vector3(-0.24 + (i % 3) * 0.24, 1.32, 0.12 - (i / 3) * 0.3))))
 
 
 ## A hunter at the lodge: scrapes a hide or makes arrows; the other one shoots at the target.
@@ -1216,6 +1210,8 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		var index := maxi(h.members().find(c.id), 0)
 		local = BuildingModels.bed(def, index) if how == Indoors.BED else BuildingModels.seat(def, index)
 	var turn := b.rotation * PI * 0.5
+	if b.flip:
+		local = Vector3(-local.x, local.y, -local.z)
 	var p := Vector3(local.x, 0.0, local.y).rotated(Vector3.UP, turn)
 	var centre := ProductionSystem.centre(b)
 	return Vector4(centre.x + p.x, b.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y + 0.02 + up, centre.y + p.z,

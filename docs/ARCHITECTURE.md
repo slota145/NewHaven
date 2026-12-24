@@ -425,7 +425,14 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
     chacie rybackiej i sieciarni. Tylko widok, nic się nie zapisuje.
   - Stuknięcie kota (portowego albo ze spichlerza): mruczenie (`purr`), dymek z imieniem; panel budynku się nie otwiera.
   - Testy: `test_annexes.gd`; zrzuty: `annex_medium|large|bakery` (z końcówką `_in`, `_site`), `port_cats`.
-  - Do uzgodnienia: „Dobuduj” dla starych domów, odbicie lustrzane dobudówek, koty na targu i przy domach.
+  - Do uzgodnienia: koty na targu i przy domach.
+- ✅ **Odbicie lustrzane i „Dobuduj”** (zgoda autora, zrobione 2026-12-24):
+  - `Building.flip`: przycisk „Odbij” (klawisz F) przy stawianiu, tylko dla budynków niesymetrycznych (`BuildingDef.flips()`). Kratki liczy `BuildingSystem.turned(…, flip)`.
+    Odbite są siatki (`BuildingModels.mirrored`), nigdy transformacje węzłów; rzeczy i ludzie w środku stoją przez `BuildingModels.within()` / `at()`.
+  - `ExtendBuildingCommand`: dawny budynek (dawny rozmiar, puste `shape`) dostaje dobudówkę z lewej albo z prawej za `annex_cost`, w czasie `annex_time`.
+    W trakcie (`Building.adding`) dalej się w nim mieszka i pracuje; bryła i drzwi stoją w miejscu, ziemia pod dobudówką jest zajęta od razu.
+    Z drugiej strony cały budynek staje się swoim lustrzanym odbiciem. Rozbiórka w trakcie zwraca koszt dobudówki.
+  - W panelu: „Dobuduj …”, zapowiedź na ziemi (`AnnexPreview`), „Z drugiej strony”, „Buduj”. Testy: `test_annexes.gd`; zrzuty: `extend_medium|large|bakery`, `extend_large_place`.
 - Len i konopie dopiero, gdy będzie z nich pożytek (tkacz, powroźnik).
 - **Mniej budynków na planie prostego prostokąta** (życzenie autora 2026-12-23): nowe budynki projektujemy na planie L, T, U, z przybudówką
   albo wieżyczką; obecne domy i warsztaty dostają takie kształty stopniowo (domy i piekarnia gotowe; następne: magazyn na planie U i warsztaty, `building_shapes_v01.jpg`). Budynek zajmuje tylko

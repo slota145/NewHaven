@@ -21,6 +21,7 @@ const PROBLEM_TEXT := {
 	Problem.TOO_BIG: "Za duże pole",
 }
 const FINISH_EVENT := &"building_finished"
+const ANNEX_EVENT := &"annex_finished"
 
 var buildings: Dictionary[int, Building] = {}
 ## Building id per cell (0 = free).
@@ -44,6 +45,7 @@ func _init(sim: Simulation) -> void:
 	occupancy.resize(sim.region.size * sim.region.size)
 	fields.resize(occupancy.size())
 	sim.on_event(FINISH_EVENT, _on_finished)
+	sim.on_event(ANNEX_EVENT, _on_extended)
 
 
 ## Floor level (in steps) for ground from heights.x to heights.y: dig in by up to half the difference
@@ -63,7 +65,9 @@ static func rotated_size(def: BuildingDef, rotation: int) -> Vector2i:
 
 
 ## Where a cell of the footprint lies when the building is turned (the same way as its model).
-static func turned(def: BuildingDef, cell: Vector2i, rotation: int) -> Vector2i:
+static func turned(def: BuildingDef, cell: Vector2i, rotation: int, flip := false) -> Vector2i:
+	if flip:
+		cell.x = def.footprint.x - 1 - cell.x
 	match posmod(rotation, 4):
 		1:
 			return Vector2i(cell.y, def.footprint.x - 1 - cell.x)
@@ -75,7 +79,7 @@ static func turned(def: BuildingDef, cell: Vector2i, rotation: int) -> Vector2i:
 
 
 ## The cells the building really covers there, sorted.
-static func cells_at(def: BuildingDef, origin: Vector2i, rotation: int, map_size: int) -> PackedInt32Array:
+static func cells_at(def: BuildingDef, origin: Vector2i, rotation: int, map_size: int, flip := false) -> PackedInt32Array:
 	var out := FieldPlan.rect_cells(Rect2i(origin, rotated_size(def, rotation)), map_size)
 	if def.gaps.is_empty():
 		return out
@@ -83,7 +87,7 @@ static func cells_at(def: BuildingDef, origin: Vector2i, rotation: int, map_size
 	for gap: Rect2i in def.gaps:
 		for z: int in range(gap.position.y, gap.end.y):
 			for x: int in range(gap.position.x, gap.end.x):
-				var p := origin + turned(def, Vector2i(x, z), rotation)
+				var p := origin + turned(def, Vector2i(x, z), rotation, flip)
 				free[p.y * map_size + p.x] = true
 	var own := PackedInt32Array()
 	for cell: int in out:
@@ -101,7 +105,7 @@ static func heights_of(map: RegionMap, cells: PackedInt32Array) -> Vector2i:
 
 
 ## Why a building cannot stand there (Problem.NONE = it can).
-func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
+func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -> Problem:
 	var def: BuildingDef = _sim.building_defs.get(def_id)
 	if def == null:
 		return Problem.UNKNOWN
@@ -113,7 +117,7 @@ func check(def_id: StringName, origin: Vector2i, rotation: int) -> Problem:
 		return _check_shore(def, rect, rotation)
 	var bad_terrain := false
 	var rock := 0
-	var cells := cells_at(def, origin, rotation, map.size)
+	var cells := cells_at(def, origin, rotation, map.size, flip)
 	for cell: int in cells:
 		var x := cell % map.size
 		@warning_ignore("integer_division")
@@ -194,8 +198,8 @@ func _at_rock(def: BuildingDef) -> bool:
 
 
 ## Starts a construction site; returns its id, or 0 when it cannot be placed (command_failed is emitted).
-func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
-	var problem := check(def_id, origin, rotation)
+func place(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -> int:
+	var problem := check(def_id, origin, rotation, flip)
 	if problem != Problem.NONE:
 		_sim.events.command_failed.emit(PROBLEM_TEXT[problem])
 		return 0
@@ -205,6 +209,7 @@ func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
 	b.origin = origin
 	b.rotation = posmod(rotation, 4)
 	b.size = rotated_size(def, b.rotation)
+	b.flip = flip and def.flips()
 	if def.field:
 		b.cells = FieldPlan.rect_cells(b.rect(), _sim.region.size)
 	else:
@@ -215,13 +220,110 @@ func place(def_id: StringName, origin: Vector2i, rotation: int) -> int:
 ## The real shape of a building that is not a plain rectangle, and its door.
 static func outline(b: Building, def: BuildingDef, map_size: int) -> void:
 	if not def.gaps.is_empty():
-		b.shape = cells_at(def, b.origin, b.rotation, map_size)
+		b.shape = cells_at(def, b.origin, b.rotation, map_size, b.flip)
 	if def.body.size.x > 0:
-		var one := turned(def, def.body.position, b.rotation)
-		var other := turned(def, def.body.end - Vector2i.ONE, b.rotation)
+		var one := turned(def, def.body.position, b.rotation, b.flip)
+		var other := turned(def, def.body.end - Vector2i.ONE, b.rotation, b.flip)
 		b.body = Rect2i(b.origin + Vector2i(mini(one.x, other.x), mini(one.y, other.y)), (one - other).abs() + Vector2i.ONE)
 	if def.door.x >= 0:
-		b.gate = b.origin + turned(def, def.door, b.rotation)
+		b.gate = b.origin + turned(def, def.door, b.rotation, b.flip)
+
+
+# --- adding to older buildings -------------------------------------------------------------------------------
+
+## Whether new buildings of this kind have something that this one lacks.
+func can_extend(b: Building) -> bool:
+	var def: BuildingDef = _sim.building_defs.get(b.def_id)
+	return def != null and def.body.size.x > 0 and b.done and b.shape.is_empty() and b.size == (Vector2i(def.body.size.y, def.body.size.x) if b.rotation % 2 else def.body.size)
+
+
+## The outline this building would have.
+func extended(b: Building, def: BuildingDef, flip: bool) -> Building:
+	var out := Building.new()
+	out.id = b.id
+	out.def_id = b.def_id
+	out.rotation = b.rotation
+	out.flip = flip
+	out.done = true
+	out.size = rotated_size(def, b.rotation)
+	outline(out, def, _sim.region.size)
+	out.origin = b.origin - out.body.position
+	outline(out, def, _sim.region.size)
+	out.gate = b.door()  # the door stays where its road leads
+	out.base_height = b.base_height
+	out.ground_low = b.ground_low
+	if Rect2i(0, 0, _sim.region.size, _sim.region.size).encloses(out.rect()):
+		out.ground_low = mini(b.ground_low, heights_of(_sim.region, out.shape).x)
+	return out
+
+
+## Why nothing can be added on that side (Problem.NONE = it can).
+func extend_problem(id: int, flip: bool) -> Problem:
+	var b: Building = buildings.get(id)
+	if b == null or not can_extend(b):
+		return Problem.UNKNOWN
+	var def: BuildingDef = _sim.building_defs[b.def_id]
+	var after := extended(b, def, flip)
+	var map := _sim.region
+	if not Rect2i(0, 0, map.size, map.size).encloses(after.rect()):
+		return Problem.OUTSIDE
+	for cell: int in after.shape:
+		if occupancy[cell] == id:
+			continue
+		@warning_ignore("integer_division")
+		var p := Vector2i(cell % map.size, cell / map.size)
+		if map.is_water(p.x, p.y):
+			return Problem.WATER
+		var tid := map.terrain_id(p.x, p.y)
+		var tdef: TerrainDef = _sim.terrain_defs.get(tid)
+		if (tdef != null and not tdef.buildable) or (not def.allowed_terrain.is_empty() and tid not in def.allowed_terrain):
+			return Problem.TERRAIN
+		if occupancy[cell] != 0:
+			return Problem.OCCUPIED
+		if _sim.roads.has(cell):
+			return Problem.ROAD
+		if map.heights[cell] > b.base_height + def.max_cut or map.heights[cell] < b.base_height - def.max_fill:
+			return Problem.STEEP
+	if not _sim.setup.free_building and not _sim.stockpile.has_all(def.annex_cost):
+		return Problem.COST
+	return Problem.NONE
+
+
+## Starts to add it. The ground is taken at once; the building goes on as before until it is finished.
+func extend(id: int, flip: bool) -> void:
+	var problem := extend_problem(id, flip)
+	if problem != Problem.NONE:
+		_sim.events.command_failed.emit(PROBLEM_TEXT[problem])
+		return
+	var b := buildings[id]
+	var def: BuildingDef = _sim.building_defs[b.def_id]
+	var after := extended(b, def, flip and def.flips())
+	if not _sim.setup.free_building:
+		_sim.stockpile.take_all(def.annex_cost)
+	b.origin = after.origin
+	b.size = after.size
+	b.shape = after.shape
+	b.body = after.body
+	b.gate = after.gate
+	b.flip = after.flip
+	b.ground_low = after.ground_low
+	b.adding = true
+	b.started_tick = _sim.tick
+	b.finish_tick = _sim.tick + maxi(1, roundi(def.annex_time * _sim.setup.build_time_multiplier))
+	b.finish_event = _sim.scheduler.schedule(b.finish_tick, ANNEX_EVENT, {"id": id})
+	_dig(b)
+	_take_ground(b)
+	_sim.events.building_changed.emit(id)
+
+
+func _on_extended(event: Dictionary) -> void:
+	var b: Building = buildings.get(int(event["data"]["id"]))
+	if b == null or not b.adding:
+		return
+	b.adding = false
+	version += 1
+	_sim.chronicle.add(&"extended", [(_sim.building_defs[b.def_id] as BuildingDef).display_name])
+	_sim.events.building_changed.emit(b.id)
 
 
 ## What a building costs; a field costs by its area (the definition is for one of its footprint).
@@ -393,6 +495,15 @@ func _start(b: Building, def: BuildingDef) -> int:
 	b.finish_tick = _sim.tick + maxi(1, roundi(def.build_time * clampf(share, 0.5, 3.0) * _sim.setup.build_time_multiplier))
 	b.finish_event = _sim.scheduler.schedule(b.finish_tick, FINISH_EVENT, {"id": b.id})
 	buildings[b.id] = b
+	_take_ground(b)
+	if def.slip:
+		_sim.fleet.refresh()
+	_sim.events.building_placed.emit(b.id)
+	return b.id
+
+
+## Its cells are its own now: no trees, no paths and nobody on them.
+func _take_ground(b: Building) -> void:
 	_fill(b, b.id)
 	version += 1
 	var trees := _sim.region.remove_trees_on(cells_of(b))
@@ -403,10 +514,6 @@ func _start(b: Building, def: BuildingDef) -> int:
 	_sim.routine.on_building_placed(b)
 	_sim.feast.on_ground_taken()
 	_sim.wildlife.on_building_placed(b.rect())
-	if def.slip:
-		_sim.fleet.refresh()
-	_sim.events.building_placed.emit(b.id)
-	return b.id
 
 
 ## Removes a building: a construction site gives back its whole cost, a finished building half of it.
@@ -423,7 +530,9 @@ func demolish(id: int) -> void:
 			@warning_ignore("integer_division")
 			refund[good] = paid[good] if not b.done else paid[good] / 2
 		_sim.stockpile.add_all(refund)
-	if not b.done:
+		if b.adding:
+			_sim.stockpile.add_all(def.annex_cost)
+	if not b.done or b.adding:
 		_sim.scheduler.cancel(b.finish_event)
 	_sim.production.release(b)
 	_sim.fleet.on_building_removed(b)

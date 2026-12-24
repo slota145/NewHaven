@@ -42,6 +42,7 @@ var _tool: BuildTool
 var _roads: RoadTool
 var _fields: FieldTool
 var _turn: Button
+var _flip: Button
 var _stairs: Button
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
@@ -235,6 +236,10 @@ func _ready() -> void:
 	_turn.tooltip_text = "Obróć budynek (R)"
 	_turn.pressed.connect(func() -> void: _tool.rotate_building())
 	line.add_child(_turn)
+	_flip = UiStyle.button("Odbij", Vector2(88, 52))
+	_flip.tooltip_text = "Zamień lewą stronę z prawą (F)"
+	_flip.pressed.connect(func() -> void: _tool.flip_building())
+	line.add_child(_flip)
 	_stairs = UiStyle.button(STAIRS[0], Vector2(136, 52))
 	_stairs.tooltip_text = "Między niskim a wysokim pokładem. Auto: na styk powstają schody, z odstępem 1 kratki ściana."
 	_stairs.pressed.connect(func() -> void: _roads.next_stairs())
@@ -313,6 +318,7 @@ func _refresh() -> void:
 
 func _write() -> void:
 	_turn.visible = _tool.active()
+	_flip.visible = _tool.active() and _tool.can_flip()
 	_stairs.visible = _roads.active() and RoadSystem.is_harbour(_roads.kind)
 	_stairs.text = STAIRS[_roads.stairs]
 	_crops.visible = _fields.active() and _sim.building_defs[_fields.def_id].garden

@@ -18,6 +18,10 @@ const INSIDE := 0.25
 ## Order of the walls in parts(): the direction each one faces.
 const WALL_DIRS: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 const BED_LENGTH := 1.8
+const MIRROR := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3.ZERO)
+
+## Mirror images of the shared meshes.
+static var _mirrors: Dictionary[ArrayMesh, ArrayMesh] = {}
 
 
 ## The walled (or roofed) part of the footprint: x and z from position to end; the yard is in front of it,
@@ -27,11 +31,63 @@ static func covered(def: BuildingDef) -> Rect2:
 	return Rect2(-half.x + INSET, -half.y + INSET, half.x * 2.0 - INSET * 2.0 - def.side, half.y * 2.0 - INSET * 2.0 - def.yard)
 
 
+## Where 0 of its model stands in the world. A mirrored building has mirrored meshes, never a mirrored transform.
+static func place(b: Building) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, b.rotation * PI * 0.5), Vector3(b.middle().x, b.base_height * RegionMap.HEIGHT_STEP, b.middle().y))
+
+
+## The same place in the building itself or in its mirror image.
+static func at(b: Building, p: Vector3) -> Vector3:
+	return Vector3(-p.x, p.y, p.z) if b.flip else p
+
+
+## Where a thing of the building is in the world; the thing itself is not mirrored.
+static func within(b: Building, t: Transform3D) -> Transform3D:
+	return place(b) * (MIRROR * t * MIRROR if b.flip else t)
+
+
+## Left and right swapped.
+static func mirrored(mesh: ArrayMesh, keep := true) -> ArrayMesh:
+	if _mirrors.has(mesh):
+		return _mirrors[mesh]
+	var out := ArrayMesh.new()
+	if mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		points = MIRROR * points
+		normals = MIRROR * normals
+		for i: int in range(0, order.size(), 3):  # the faces keep their order: see-through ones are drawn in it
+			var other := order[i + 1]
+			order[i + 1] = order[i + 2]
+			order[i + 2] = other
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_INDEX] = order
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if keep:
+		if _mirrors.size() >= HouseModels.KEPT:
+			_mirrors.clear()
+		_mirrors[mesh] = out
+	return out
+
+
+## Only what is added to an older building, while it grows (1 = as it will be); alpha as in build().
+static func annex(def: BuildingDef, b: Building, progress: float, alpha := -1.0) -> ArrayMesh:
+	var mesh := AnnexModels.alone(def, b, progress, alpha)
+	return mirrored(mesh, false) if b.flip else mesh
+
+
 ## The whole building as one mesh.
 ## alpha: vertex alpha for the see-through placing preview; below 0 = the normal look.
 static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0) -> ArrayMesh:
 	if b.done:
 		return finished(def, b, true, alpha)
+	return mirrored(_site(def, b, progress), false) if b.flip else _site(def, b, progress)
+
+
+static func _site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	if def.pit:
 		return QuarryModels.site(def, b, progress)
 	if def.slip:
@@ -41,6 +97,10 @@ static func build(def: BuildingDef, b: Building, progress: float, alpha := -1.0)
 
 ## detail = false: the simple form for the distance.
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
+	return mirrored(_finished(def, b, detail, alpha)) if b.flip else _finished(def, b, detail, alpha)
+
+
+static func _finished(def: BuildingDef, b: Building, detail: bool, alpha: float) -> ArrayMesh:
 	if def.pit:
 		return QuarryModels.finished(def, b, detail, alpha)
 	if def.slip:
@@ -51,7 +111,15 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 ## The building in pieces, for looking inside: {"base": ground, floor, furniture and the stone base of the walls,
 ## "walls": one mesh per WALL_DIRS (none for a shed), "roof"}.
 static func parts(def: BuildingDef, b: Building) -> Dictionary:
-	return HouseModels.parts(def, b) if HouseModels.is_house(def) else WorkshopModels.parts(def, b)
+	var out := HouseModels.parts(def, b) if HouseModels.is_house(def) else WorkshopModels.parts(def, b)
+	if b.flip:
+		var walls: Array[ArrayMesh] = []
+		for mesh: ArrayMesh in out["walls"]:
+			walls.append(mirrored(mesh, false))
+		if walls.size() == 4:
+			walls = [walls[1], walls[0], walls[2], walls[3]]
+		out = {"base": mirrored(out["base"], false), "walls": walls, "roof": mirrored(out["roof"], false)}
+	return out
 
 
 ## Where people of a house are: in their beds (lying, head to the back wall) or around the table.
