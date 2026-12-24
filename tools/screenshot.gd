@@ -94,6 +94,14 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part.begins_with("homes"):
+		await _homes(game, out, part)
+		quit()
+		return
+	if part == "sharpening":
+		await _sharpening(game, out)
+		quit()
+		return
 	if part.begins_with("sawing"):
 		await _sawing(game, out, part)
 		quit()
@@ -1363,6 +1371,82 @@ func _harvest(game: Node, out: String) -> void:
 
 
 ## The vegetable garden: how it grows, each vegetable, the work, and choosing what grows there.
+## Six houses with what the families have by them: homes, homes_early, homes_evening, homes_winter, homes_autumn.
+func _homes(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 200)
+	var kinds: Array[StringName] = [&"house_small", &"house_medium", &"house_large"]
+	sim.population.add_settlers(8, 6)
+	var list: Array[Building] = []
+	for i: int in 6:
+		@warning_ignore("integer_division")
+		list.append(sim.buildings.buildings[_place_apart(sim, kinds[i / 2])])
+	if part == "homes_winter" or part == "homes_autumn":
+		for i: int in (18 if part == "homes_winter" else 12) * GameCalendar.MINUTES_PER_DAY:
+			sim.tick += 1
+	_hour(sim, 10 if part != "homes_evening" else 20)
+	for h: Household in sim.population.households.values():
+		h.settled_tick = sim.tick - 5 * GameCalendar.MINUTES_PER_DAY
+	while part == "homes_early" and sim.calendar.minute_of_day(sim.tick) != 5 * 60 + 25 or part == "homes_evening" and sim.calendar.minute_of_day(sim.tick) < 20 * 60 + 40:
+		sim.step()
+	for i: int in list.size():
+		var b := list[i]
+		if HomeLife.family(sim, b) == null:
+			print("empty ", b.def_id)
+			continue
+		print(b.def_id, " look ", HouseModels.look_of(b), " line ", game.buildings_view.homes.lines.has(b.id))
+		if part == "homes_winter" and i < 4:
+			continue
+		while part in ["homes", "homes_winter"] and not HomeYard.wash_day(b.id, sim.calendar.day(sim.tick), part == "homes_winter"):
+			sim.tick += GameCalendar.MINUTES_PER_DAY
+		for k: int in 7:
+			game.buildings_view.homes.update()
+		var cell := sim.region.index(floori(b.middle().x), floori(b.middle().y) + 1)
+		_clear_around(game, cell, 14.0)
+		var yaw := 25.0
+		if game.buildings_view.homes.lines.has(b.id):
+			var l: HomeYard.Line = game.buildings_view.homes.lines[b.id]
+			var side := l.to - l.from
+			var off := (l.from + l.to) * 0.5 - Vector3(b.middle().x, 0.0, b.middle().y)
+			var out_of := Vector2(side.z, -side.x)
+			if out_of.dot(Vector2(off.x, off.z)) < 0.0:
+				out_of = -out_of
+			yaw = rad_to_deg(atan2(out_of.x, out_of.y)) + 25.0
+			cell = sim.region.index(floori((l.from.x + l.to.x) * 0.5), floori((l.from.z + l.to.z) * 0.5))
+			print("washing ", HomeYard.wash_day(b.id, sim.calendar.day(sim.tick), false))
+		_look(game, cell, yaw, 10.0)
+		await _frames(16)
+		_save(out, "h%d_%s" % [i, b.def_id])
+
+
+## No wood: the third sawyer sharpens.
+func _sharpening(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.population.add_settlers(6, 0)
+	sim.stockpile.add(&"bread", 60)
+	sim.setup.free_building = true
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"sawmill")]
+	var stone := BuildingModels.within(b, Transform3D(Basis.IDENTITY, SawmillModels.STONE)).origin
+	var middle := sim.region.index(floori(stone.x), floori(stone.z))
+	_clear_around(game, middle, 18.0)
+	sim.stockpile.amounts[&"wood"] = 0
+	_hour(sim, 11)
+	for i: int in 400:
+		var c: Array = sim.workforce.workers_of(b.id).filter(func(x: Citizen) -> bool: return x.walk == null and x.act == Citizen.Act.WORK)
+		if c.size() == 3:
+			break
+		sim.step()
+	print("status ", b.status)
+	game.buildings_view.open(b.id)
+	for i: int in 4:
+		_look(game, middle, [10.0, 60.0, -30.0, 10.0][i] as float, [7.0, 6.0, 7.0, 6.0][i] as float)
+		await _frames(14)
+		game.citizens_view._seconds = [1.3, 2.6, 4.1, 7.9][i] as float
+		await _frames(2)
+		_save(out, "s%d" % i)
+
+
 ## One cycle at the sawmill: the crank, the boards, the way to the stack.
 func _sawing(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation

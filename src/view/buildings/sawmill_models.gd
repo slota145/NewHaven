@@ -20,6 +20,9 @@ const BLADE_Z := -2.1
 const BED_Y := 0.74
 const CRANK := Vector3(1.5, 1.08, BLADE_Z)
 const ARM := 0.13
+## The middle of the grindstone.
+const STONE := Vector3(4.75, 0.95, -3.19)
+const STONE_R := 0.37
 
 
 static func ground(m: MeshBuilder, b: Building, detail: bool) -> void:
@@ -48,20 +51,15 @@ static func base(m: MeshBuilder, detail: bool) -> void:
 		m.box(Vector3(SawWork.ANNEX_X - 0.62, y, z - 0.06), Vector3(SawWork.ANNEX_X + 0.62, y + 0.1, z + 0.06), WorkshopModels.WOOD, true)
 	# the corner for sharpening: a grindstone in its frame, a tub, a stump to sit on, blocks of wood
 	for x: float in [4.55, 4.95]:
-		m.box(Vector3(x - 0.05, y, -3.5), Vector3(x + 0.05, 0.92, -3.38), WorkshopModels.LIGHT)
-		m.box(Vector3(x - 0.05, y, -3.0), Vector3(x + 0.05, 0.92, -2.88), WorkshopModels.LIGHT)
-		m.box(Vector3(x - 0.06, 0.84, -3.55), Vector3(x + 0.06, 0.94, -2.83), WorkshopModels.WOOD, true)
-	for i: int in 4:
-		var k := i * PI / 8.0
-		var a := cos(k) * 0.36
-		var h := sin(k) * 0.36 + 0.07
-		m.box(Vector3(4.68, 0.95 - h, -3.19 - a), Vector3(4.82, 0.95 + h, -3.19 + a), HouseModels.STONES[3 if i % 2 else 2])
-	m.box(Vector3(4.4, 0.92, -3.22), Vector3(5.1, 0.98, -3.16), WorkshopModels.IRON)
+		m.box(Vector3(x - 0.05, y, -3.5), Vector3(x + 0.05, STONE.y - 0.03, -3.38), WorkshopModels.LIGHT)
+		m.box(Vector3(x - 0.05, y, -3.0), Vector3(x + 0.05, STONE.y - 0.03, -2.88), WorkshopModels.LIGHT)
+		m.box(Vector3(x - 0.06, STONE.y - 0.11, -3.55), Vector3(x + 0.06, STONE.y - 0.01, -2.83), WorkshopModels.WOOD, true)
+	# (the stone itself turns: SawWork)
 	WorkshopModels._barrel(m, Vector3(6.0, y, -4.05), 0.27, 0.62)
-	WorkshopModels._stump(m, Vector3(5.45, y, -3.2), 0.24, 0.42)
+	WorkshopModels._stump(m, Vector3(SawWork.AT_STONE.x, y, SawWork.AT_STONE.y), 0.24, SawWork.STUMP)
 	for i: int in 5:
 		@warning_ignore("integer_division")
-		m.box(Vector3(4.05 + (i % 3) * 0.3, y + (i / 3) * 0.2, -4.35), Vector3(4.3 + (i % 3) * 0.3, y + 0.18 + (i / 3) * 0.2, -4.02), WorkshopModels.PLANK if i % 2 else WorkshopModels.PALE)
+		m.box(Vector3(5.15 + (i % 3) * 0.2, y + (i / 3) * 0.2, -4.4), Vector3(5.32 + (i % 3) * 0.2, y + 0.18 + (i / 3) * 0.2, -4.02), WorkshopModels.PLANK if i % 2 else WorkshopModels.PALE)
 
 
 ## Boards at the back, with saws hanging on them.
@@ -180,5 +178,20 @@ static func thing(m: MeshBuilder, what: StringName) -> void:
 				var a := 0.24 if k == 0 else 0.17
 				var c := 0.17 if k == 0 else 0.24
 				m.box(Vector3(-a, -c, -0.03), Vector3(a, c, 0.03), WorkshopModels.WOOD, true)
+		&"mill_stone":
+			# turns around x
+			for i: int in 4:
+				var k := (i + 0.5) * PI / 8.0
+				m.box(Vector3(-0.07, -sin(k) * STONE_R, -cos(k) * STONE_R), Vector3(0.07, sin(k) * STONE_R, cos(k) * STONE_R), HouseModels.STONES[3 if i % 2 else 1], true)
+			m.box(Vector3(-0.3, -0.03, -0.03), Vector3(0.3, 0.03, 0.03), WorkshopModels.IRON, true)
+			m.box(Vector3(0.071, -0.28, -0.02), Vector3(0.075, 0.28, 0.02), HouseModels.STONES[2], true)
+		&"mill_blade":
+			m.box(Vector3(-0.42, -0.012, -0.05), Vector3(0.42, 0.012, 0.07), WorkshopModels.STEEL, true)
+			for i: int in 9:
+				m.box(Vector3(-0.4 + i * 0.09, -0.01, 0.07), Vector3(-0.35 + i * 0.09, 0.01, 0.1), WorkshopModels.STEEL, true)
+			for side: float in [-1.0, 1.0]:
+				m.box(Vector3(side * 0.42 - 0.03, -0.09, -0.04), Vector3(side * 0.42 + 0.03, 0.09, 0.04), WorkshopModels.LIGHT, true)
+		&"spark":
+			m.box(Vector3(-0.018, -0.018, -0.045), Vector3(0.018, 0.018, 0.045), Color("#ffb52e", 0.0), true)
 		&"mill_rod":
 			m.box(Vector3(-0.025, -0.025, 0.0), Vector3(0.025, 0.025, 1.0), WorkshopModels.LIGHT, true)

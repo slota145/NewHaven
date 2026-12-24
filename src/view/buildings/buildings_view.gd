@@ -31,6 +31,8 @@ var _stuck_since: Dictionary[int, int] = {}
 ## Turning sails of the windmills.
 var _sails: Dictionary[int, MeshInstance3D] = {}
 ## Moving cranes of the quarries.
+## Benches, pots and washing by the houses.
+var homes := HomesView.new()
 var _cranes: Dictionary[int, QuarryCrane] = {}
 ## Ships growing on the slipways.
 var _stocks: Dictionary[int, ShipOnStocks] = {}
@@ -46,6 +48,8 @@ func setup(sim: Simulation, p_material: Material) -> void:
 	_sim = sim
 	material = p_material
 	_add_smoke()
+	homes.setup(sim, material)
+	add_child(homes)
 	sim.events.building_placed.connect(_refresh)
 	sim.events.building_completed.connect(_refresh)
 	sim.events.building_changed.connect(_on_changed)
@@ -55,6 +59,7 @@ func setup(sim: Simulation, p_material: Material) -> void:
 
 
 func _process(delta: float) -> void:
+	homes.rig = rig
 	if _sim == null:
 		return
 	_mark_timer -= delta

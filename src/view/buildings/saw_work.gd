@@ -31,6 +31,17 @@ const WOOD_EACH := 2
 const LOGS_MOST := 12
 
 
+## Sharpening: the stump at the grindstone and how high it is. Of every ROUND seconds the first are at the stone, then
+## the blade is looked at.
+const AT_STONE := Vector2(4.75, -4.02)
+const STUMP := 0.42
+const GRIND := 156
+const LOOKS := 114
+const ROUND := 9.0
+const GROUND := 6.6
+const SPARKS := 14
+
+
 static func stack_x(annex: bool) -> float:
 	return ANNEX_X if annex else OLD_X
 
@@ -143,3 +154,43 @@ static func _spot(at: Vector2, look: float) -> Vector3:
 ## A log that lies along x, from its left end.
 static func _log(at: Vector3, length: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(1, 1, length)), at)
+
+
+# --- the grindstone -----------------------------------------------------------------------------------------
+
+## Without wood there is time for the saws.
+static func sharpens(seconds: float) -> bool:
+	return fposmod(seconds, ROUND) < GROUND
+
+
+static func sharpening_pose(seconds: float) -> float:
+	var t := fposmod(seconds, ROUND)
+	return GRIND + fposmod(t / 1.1, 1.0) * 0.998 if t < GROUND else LOOKS + (t - GROUND) / (ROUND - GROUND) * 0.998
+
+
+## The stone (it stands still when nobody is there), the blade on it and the sparks.
+static func stone(somebody: bool, seconds: float) -> Array[Array]:
+	var out: Array[Array] = []
+	var t := fposmod(seconds, ROUND)
+	var grinds := somebody and t < GROUND
+	out.append([&"mill_stone", Transform3D(Basis(Vector3.RIGHT, fposmod(seconds * 9.0, TAU) if grinds else 0.4), SawmillModels.STONE)])
+	if not grinds:
+		return out
+	var touch := SawmillModels.STONE + Vector3(0, 0.29, -0.25)
+	var slide := 0.24 * sin(t / 1.1 * TAU)
+	out.append([&"mill_blade", Transform3D(Basis(Vector3.RIGHT, -0.75), touch + Vector3(slide, 0.02, -0.02))])
+	for i: int in SPARKS:
+		# each flies for half a second, then again somewhere else
+		var beat := seconds * 2.1 + i / float(SPARKS)
+		var age := fposmod(beat, 1.0) * 0.48
+		var h := hash(Vector2i(i, floori(beat)))
+		var speed := Vector3(((h & 63) / 63.0 - 0.5) * 1.6, 1.3 + ((h >> 6) & 63) / 63.0 * 1.5, 1.0 + ((h >> 12) & 63) / 63.0 * 1.6)
+		var at := touch + speed * age + Vector3(0, -4.9 * age * age, 0)
+		var way := (speed + Vector3(0, -9.8 * age, 0)).normalized()
+		out.append([&"spark", Transform3D(Basis.looking_at(way, Vector3.UP).scaled(Vector3.ONE * (1.0 - age)), at)])
+	return out
+
+
+## The blade in the hand of somebody who looks at it (from the feet).
+static func looked_at(pose_now: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.5), PersonPose.hand(1, PersonPose.proud(pose_now - LOOKS)) + Vector3(-0.3, 0.02, 0.05))

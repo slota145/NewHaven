@@ -41,6 +41,8 @@ const KEEP_TICKS := 25
 ## Of a hundred people with a free moment, how many go to talk to somebody who stands near, and how near that is.
 const COMPANY := 45
 const COMPANY_REACH := 14
+## Ticks on the bench before the house (and up to as many more).
+const REST_TICKS := 25
 
 ## Campfire cell (-1 = no camp) and the tent spot of each family living there.
 var campfire := -1
@@ -532,6 +534,8 @@ func _leisure(c: Citizen, minute: int) -> void:
 	if (child and c.age_days(_sim.tick) < 1.0) or _pick(c, 6, 4) == 0:
 		_home(c, mini(30 + _pick(c, 7, 60), left))
 		return
+	if not child and _pick(c, 9, 4) == 0 and _bench(c, left):
+		return
 	var view := _harbour_spot(c, child)
 	if view >= 0:
 		_go(c, Citizen.Act.WATCH, view, mini(12 + _pick(c, 8, 30), left), 0)
@@ -543,6 +547,20 @@ func _leisure(c: Citizen, minute: int) -> void:
 		_home(c, mini(60, left))
 	else:
 		_go(c, Citizen.Act.STROLL, spot, mini(10 + _pick(c, 8, 30), left), 0)
+
+
+## Sits down before the own house for a while, if there is a bench with room on it (HomeLife).
+func _bench(c: Citizen, left: int) -> bool:
+	var h: Household = _sim.population.households.get(c.household_id)
+	var home := _sim.population.home_of(c)
+	if home == null or not HomeLife.has_bench(_sim, h):
+		return false
+	var others := HomeLife.resting(_sim, h)
+	others.erase(c.id)
+	if others.size() >= HomeLife.SEATS:
+		return false
+	_go(c, Citizen.Act.REST, home_cell(c), mini(REST_TICKS + _pick(c, 8, REST_TICKS), left), home.id)
+	return true
 
 
 ## How fast somebody walks: good shoes help, the cold without a coat does not.
@@ -585,6 +603,8 @@ func _arrive(c: Citizen) -> void:
 	# back to the same choice: the activity now starts in place (or something changed on the way)
 	if c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK or c.act == Citizen.Act.WATCH:
 		c.until_tick = _sim.tick + 10 + _pick(c, 8, 25)
+	elif c.act == Citizen.Act.REST:
+		c.until_tick = _sim.tick + REST_TICKS + _pick(c, 8, REST_TICKS)
 	elif c.act == Citizen.Act.FISH:
 		c.until_tick = _sim.tick + ROD_TICKS + _pick(c, 60, ROD_TICKS)
 		c.until_tick = mini(c.until_tick, _sim.tick + maxi(_sim.balance.work_end_minute - _sim.calendar.minute_of_day(_sim.tick), 1))

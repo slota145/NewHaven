@@ -18,6 +18,7 @@
 //   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat,
 //   138..139 = planting on both knees, 140..141 = with a watering can, 142..143 = pulling up a vegetable,
 //   144..145 = the same with a fall and a very small carrot, 146..147 = turning grain with a shovel, 148..149 = drawing a rope down,
+//   156..157 = sitting at a grindstone,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
 render_mode cull_back;
@@ -471,6 +472,18 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 155.5) {
+		// sits at the grindstone: the blade goes to and fro over it, one foot works the treadle
+		float s = sin((pose - 156.0) * TAU);
+		feet_down = false;
+		hip = vec2(-1.45, -1.42 - 0.07 * s);
+		knee = vec2(1.35, 1.1 + 0.16 * s);
+		arm = vec2(-0.98) + vec2(0.05, -0.05) * s;
+		elbow = vec2(-0.42) + vec2(0.1, -0.1) * s;
+		grip = 0.05;
+		swing = 0.18 * s;
+		bend = 0.2;
+		nod = 0.2;
 	} else if (pose > 153.5) {
 		float s = sin((pose - 154.0) * TAU);
 		hip = vec2(s, -s) * 0.5;

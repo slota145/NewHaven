@@ -111,6 +111,8 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		out[&"stroll"] = 2.5
 	elif c.act == Citizen.Act.BREAK:
 		out[&"break"] = 3.0
+	elif c.act == Citizen.Act.REST and c.walk == null:
+		out[&"bench"] = 8.0
 	if c.stage == Citizen.Stage.ELDER:
 		out[&"elder"] = 5.0
 	_about_work(c, out)

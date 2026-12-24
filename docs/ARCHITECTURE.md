@@ -434,6 +434,15 @@ Ustalone z autorem 2026-12-21. Zmiana którejkolwiek = aktualizacja tej sekcji.
   przekłada deski ze stosu na stos, przestawia skrzynkę na regale, liczy kamień albo głaszcze kota. Ruszają tylko to, co naprawdę leży, i po rundzie (90 ticków) wszystko
   wraca na miejsce; to sam obraz, symulacja o tym nie wie. Bez towaru stoją w budynku jak dawniej. Kot śpi na pierwszym stosie desek i chodzi wygrzewać się przed wiatę.
   Miauknięcia `purr_a` i `purr_b` grają na zmianę (`SoundBook.IN_TURN`, życzenie autora). Testy: `test_porters.gd`; zrzuty: `porters`, `porters_right`, `porters_open`.
+- ✅ **Drobiazgi przy domach i ostrzenie pił** (zgoda autora, zrobione 2026-12-24; `HomeLife`, `HomeYard`, `HomesView`):
+  - Rzeczy przybywają z czasem mieszkania (`Household.settled_tick`): doniczka od razu, ławka po dniu, druga doniczka po dwóch, beczka na deszczówkę
+    po trzech; konik, gdy jest małe dziecko; doniczki i dynia według pory roku. Tylko ławka coś znaczy w symulacji: wolni dorośli na niej
+    odpoczywają (`Act.REST`, najwyżej dwoje, nie zimą). Reszta to widok.
+  - Sznur z praniem staje na wolnych kratkach obok domu lub za nim (`find_line`), niczego nie zajmuje i znika, gdy gracz tam buduje. Bez miejsca nie ma sznura.
+    Pranie co drugi dzień (zimą co czwarty, sztywne): ubrania tej rodziny w jej kolorach, prześcieradło i jedna skarpeta. Wiesza się je rano i zdejmuje
+    wieczorem według zegara, także gdy nikogo akurat nie ma w domu. Kołysze je `laundry.gdshader`.
+  - Tartak: gdy brakuje drewna, trzeci tracz ostrzy piłę na kamieniu pod boczną wiatą (bez wiaty nie ma kamienia).
+  Testy: `test_homes.gd`; zrzuty: `homes`, `homes_early`, `homes_evening`, `homes_winter`, `sharpening`.
 - ✅ **Tartak na planie L** (życzenie autora, zrobione 2026-12-24; `SawmillModels`, `SawWork`): stary tartak 8 × 10 plus boczna wiata na deski
   (`annex`, można ją dobudować i odbić). Budowa dalej kosztuje samo drewno, żeby brak desek nikogo nie zablokował; deski kosztuje tylko dobudówka.
   Dwoje tnie kłodę na podwórzu (rzaz pogłębia się z postępem), trzeci kręci korbą piły ramowej i odnosi dwie deski na stos dokładnie wtedy, gdy symulacja

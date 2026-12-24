@@ -262,6 +262,7 @@ func _move(h: Household, w: Dwelling) -> void:
 	if h.dwelling_id and dwellings.has(h.dwelling_id):
 		dwellings[h.dwelling_id].household_id = 0
 	h.dwelling_id = w.id
+	h.settled_tick = _sim.tick
 	w.household_id = h.id
 	_sim.routine.on_household_moved(h)
 	_sim.events.household_moved.emit(h.id)

@@ -98,6 +98,7 @@ const STRIKES: Dictionary[int, Array] = {
 	146: [[0.15, 0.62], &"rustle"],
 	148: [[0.3], &"scrape"],
 	152: [[0.45, 0.6, 0.72], &"rustle"],
+	156: [[0.2, 0.7], &"scrape"],
 	132: [[0.1, 0.3, 0.5, 0.7], &"rustle"],
 }
 

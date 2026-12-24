@@ -41,7 +41,8 @@ const COAT_ON := 0.26
 const NOTHING: Array[int] = []
 const ONLY_CLOAK: Array[int] = [OLD_CLOAK]
 
-enum Indoors { NO, UNSEEN, WORK, TABLE, BED }
+## BENCH: before the house; YARD: with the washing.
+enum Indoors { NO, UNSEEN, WORK, TABLE, BED, BENCH, YARD }
 
 var rig: CameraRig
 ## To know which buildings are opened (optional).
@@ -108,6 +109,8 @@ var _stores: Array[int] = []
 var _sawmills: Array[int] = []
 ## Where the one at each frame saw stands in this frame.
 var _cranking: Dictionary[int, Transform3D] = {}
+## And where the one at the grindstone sits: [place, pose].
+var _sharpening: Dictionary[int, Array] = {}
 ## What porters move in the sheds in this frame: building -> [[StoreWork.Job, where the porter stands], …].
 var _handling: Dictionary[int, Array] = {}
 var _shared: Dictionary[StringName, int] = {}
@@ -214,6 +217,8 @@ func _process(delta: float) -> void:
 					_places.erase(id)
 					_behind.erase(id)
 					continue
+			elif c.act == Citizen.Act.REST and c.walk == null and _benches(c):
+				inside = Indoors.BENCH
 			if _sim.logistics.carts.has(id):
 				_drive(c, time, passed, turn)
 				continue
@@ -281,6 +286,15 @@ func _process(delta: float) -> void:
 			elif inside == Indoors.TABLE:
 				pose = 11.0
 				pos.y += 0.43 - SITTING * tall
+			elif inside == Indoors.BENCH:
+				pose = 11.0
+				pos.y += HomeYard.SEAT - SITTING * tall
+			elif inside == Indoors.YARD:
+				pose = _washing_pose(c, time, Transform3D(basis, pos))
+			elif inside == Indoors.WORK and _sharpens(c, _sim.buildings.buildings[c.building_id]):
+				pose = SawWork.sharpening_pose(_seconds)
+				pos.y += SawWork.STUMP - SITTING * tall
+				_sharpening[c.building_id] = [Transform3D(basis, pos), pose]
 			elif inside == Indoors.WORK:
 				pose = _work_pose(c, beat, chop, Transform3D(basis, pos), yaw)
 				if LeatherWork.sits(pose):
@@ -1038,6 +1052,12 @@ func _cranks(c: Citizen, b: Building) -> bool:
 	return b.def_id == SawmillModels.MILL and _station.get(c.id, 0) == SawWork.STATION and b.status == ProductionSystem.Status.WORKING
 
 
+## The same one, when there is no wood and the lean-to has its grindstone.
+func _sharpens(c: Citizen, b: Building) -> bool:
+	return b.def_id == SawmillModels.MILL and _station.get(c.id, 0) == SawWork.STATION and b.status == ProductionSystem.Status.NO_INPUT \
+		and AnnexModels.has(_sim.building_defs[b.def_id], b)
+
+
 ## Logs, boards and the frame saws of the sawmills.
 func _saws() -> void:
 	for id: int in _sawmills:
@@ -1051,6 +1071,10 @@ func _saws() -> void:
 		var there := _cranking.has(id)
 		var all := SawWork.stock(b, annex)
 		all.append_array(SawWork.things(p, b.cycle_active, b.status == ProductionSystem.Status.WORKING, there, _seconds))
+		if annex:
+			all.append_array(SawWork.stone(_sharpening.has(id), _seconds))
+			if _sharpening.has(id) and not SawWork.sharpens(_seconds):
+				_show_load(&"mill_blade", (_sharpening[id][0] as Transform3D) * SawWork.looked_at(_sharpening[id][1] as float))
 		for thing: Array in all:
 			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 		if there and p >= SawWork.STEPPED:
@@ -1060,6 +1084,7 @@ func _saws() -> void:
 				at.origin = at.origin.lerp(_cranking[id] * (LOAD + Vector3(0, 0.02 + 0.06 * i, 0)), SawWork.held(p).x)
 				_show_load(&"mill_board", at)
 	_cranking.clear()
+	_sharpening.clear()
 
 
 ## What a porter without a load does now (INSIDE: also at old storehouses, which have no sheds).
@@ -1265,11 +1290,91 @@ func _indoors(c: Citizen) -> Indoors:
 		if def.work_spots.is_empty() or not (open or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
-	if not open or def.dwellings.is_empty():
+	if def.dwellings.is_empty():
 		return Indoors.UNSEEN
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	var before := _before_house(c, b, def, minute)
+	if before != Indoors.UNSEEN:
+		return before
+	if not open:
+		return Indoors.UNSEEN
 	var baby := c.stage == Citizen.Stage.CHILD and c.age_days(_sim.tick) < 1.0
 	return Indoors.BED if baby or minute >= 21 * 60 + 30 or minute < 5 * 60 else Indoors.TABLE
+
+
+## Whether somebody who is at home sits on the bench or sees to the washing.
+func _before_house(c: Citizen, b: Building, def: BuildingDef, minute: int) -> Indoors:
+	var morning := minute >= HomeYard.HANG_FROM and minute < 6 * 60 + 30
+	var evening := minute >= HomeYard.SIT_FROM and minute < 21 * 60 + 40
+	if buildings == null or c.stage == Citizen.Stage.CHILD or c.walk or not (morning or evening):
+		return Indoors.UNSEEN
+	var h: Household = _sim.population.households.get(c.household_id)
+	if h == null or b != _sim.population.home_of(c):
+		return Indoors.UNSEEN
+	var how := Indoors.UNSEEN
+	var washes := _washer(b, h)
+	if c.id == washes and _washing(b, h, _sim.tick + _part_of_tick()).on_way >= 0.0:
+		how = Indoors.YARD
+	elif evening and minute < HomeYard.SIT_TO and HomeLife.has_bench(_sim, h) and c.id in HomeYard.sitters(_sim, h, washes):
+		how = Indoors.BENCH
+	if how != Indoors.UNSEEN and not _places.has(c.id):
+		# comes out of the door
+		var at := BuildingModels.place(b) * BuildingModels.at(b, HomeYard.door(def))
+		_places[c.id] = at + Vector3(0, HouseModels.SLAB, 0)
+	return how
+
+
+## Whose turn it is with the washing today (0 = nobody's).
+func _washer(b: Building, h: Household) -> int:
+	var day := _sim.calendar.day(_sim.tick)
+	if not buildings or not buildings.homes.lines.has(b.id) or not HomeYard.wash_day(b.id, day, _winter):
+		return 0
+	return HomeYard.washes(_sim, h, day)
+
+
+func _benches(c: Citizen) -> bool:
+	return HomeLife.has_bench(_sim, _sim.population.households.get(c.household_id)) and _sim.population.home_of(c) != null
+
+
+func _washing(b: Building, h: Household, time: float) -> HomeYard.Washing:
+	var minute := _sim.calendar.minute_of_day(floori(time)) + fposmod(time, 1.0)
+	return HomeYard.washing(b.id, minute, HomeYard.clothes(_sim, h).size(), buildings.homes.lines[b.id].length)
+
+
+## Where somebody of the family is before the house.
+func _place_before(c: Citizen, how: Indoors) -> Vector4:
+	var b := _sim.population.home_of(c)
+	var def: BuildingDef = _sim.building_defs[b.def_id]
+	var h: Household = _sim.population.households[c.household_id]
+	if how == Indoors.BENCH:
+		var there := HomeLife.resting(_sim, h) if c.act == Citizen.Act.REST else HomeYard.sitters(_sim, h, _washer(b, h))
+		var minute := _sim.calendar.minute_of_day(_sim.tick)
+		if c.act == Citizen.Act.HOME and minute >= HomeYard.SIT_TO - 4:
+			# time to go in
+			var out := BuildingModels.place(b) * BuildingModels.at(b, HomeYard.door(def))
+			return Vector4(out.x, out.y + HouseModels.SLAB, out.z, b.rotation * PI * 0.5 + PI)
+		var seat := BuildingModels.within(b, HomeYard.seat(def, b, maxi(there.find(c.id), 0) % HomeLife.SEATS))
+		return Vector4(seat.origin.x, seat.origin.y, seat.origin.z, atan2(seat.basis.z.x, seat.basis.z.z))
+	var l := buildings.homes.lines[b.id]
+	var w := _washing(b, h, _sim.tick + _part_of_tick())
+	var at := l.along(w.on_way)
+	var ahead := l.along(w.on_way + (-0.2 if w.back else 0.2)) - at
+	if w.busy:
+		var middle := Vector2(l.from.x + l.to.x, l.from.z + l.to.z) * 0.5
+		ahead = middle - at
+		at += Vector2(l.to.x - l.from.x, l.to.z - l.from.z) * (w.at - 0.5) * 0.8
+	return Vector4(at.x, _ground(at), at.y, atan2(ahead.x, ahead.y))
+
+
+## With the basket to the line, up and down there, and back.
+func _washing_pose(c: Citizen, time: float, at: Transform3D) -> float:
+	var b := _sim.population.home_of(c)
+	var w := _washing(b, _sim.population.households[c.household_id], time)
+	if w.busy:
+		_show_load(&"basket", at * Transform3D(Basis.IDENTITY, Vector3(0.5, 0.16, 0.1)))
+		return 66.0 + fmod(_seconds / 1.3, 1.0) * 0.998
+	_show_load(&"basket", Transform3D(at.basis, at * LOAD))
+	return 15.0 + fmod(w.on_way / STEP_LENGTH, 1.0) * 0.998
 
 
 func _spot_of(c: Citizen, def: BuildingDef) -> int:
@@ -1278,6 +1383,8 @@ func _spot_of(c: Citizen, def: BuildingDef) -> int:
 
 ## Like position_of, for people seen inside or at a work station.
 func _place_inside(c: Citizen, how: Indoors) -> Vector4:
+	if how == Indoors.BENCH or how == Indoors.YARD:
+		return _place_before(c, how)
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	var def: BuildingDef = _sim.building_defs[b.def_id]
 	var local := Vector3.ZERO
@@ -1302,6 +1409,8 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
 		local = GranaryWork.AT[_keeps(c, b)]
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and _sharpens(c, b):
+		local = Vector3(SawWork.AT_STONE.x, SawWork.AT_STONE.y, 0.0)
 	elif how == Indoors.WORK and _cranks(c, b):
 		local = SawWork.place(_progress(b), AnnexModels.has(def, b))
 		local.z = deg_to_rad(local.z)
@@ -1708,7 +1817,7 @@ class Look:
 
 func _look(c: Citizen, inside: Indoors) -> Look:
 	# the feast is no place for working clothes
-	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or c.act == Citizen.Act.FEAST
+	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or inside >= Indoors.BENCH or c.act == Citizen.Act.FEAST
 	if at_home and inside == Indoors.NO:
 		inside = Indoors.TABLE
 	var l: Look = _looks.get(c.id)
