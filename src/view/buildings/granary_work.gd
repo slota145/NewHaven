@@ -225,13 +225,13 @@ static func cats(b: Building, time: float, seconds: float, petted: bool, open: b
 	var out: Array[Array] = []
 	var first := (b.id * 3) % 3
 	if petted:
-		out.append(_cat(CAT_SACK, -90.0, floori(time / 75.0) % 2 == 1, first, seconds))
+		out.append(resting(CAT_SACK, -90.0, floori(time / 75.0) % 2 == 1, first, seconds))
 	else:
 		out.append(_going(YARD, time + b.id * 37.0, first, seconds))
 	if open or winter:
 		var at := INDOORS[floori(time / 400.0) % 2]
 		if open:
-			out.append(_cat(at[0], at[1], at[2], (first + 1) % 3, seconds))
+			out.append(resting(at[0], at[1], at[2], (first + 1) % 3, seconds))
 	else:
 		out.append(_going(RIDGE, time + b.id * 53.0, (first + 1) % 3, seconds))
 	return out
@@ -255,7 +255,7 @@ static func _going(places: Array[Array], time: float, coat: int, seconds: float)
 	var takes := maxf(from.distance_to(to) / CAT_PACE, 0.01)
 	var left := STAY - fposmod(time, STAY)
 	if left >= takes or from == to:
-		return _cat(from, here[1], here[2], coat, seconds)
+		return resting(from, here[1], here[2], coat, seconds)
 	# jumps down at the start and up at the end, walks between
 	var t := 1.0 - left / takes
 	var at := from.lerp(to, t)
@@ -268,7 +268,8 @@ static func _going(places: Array[Array], time: float, coat: int, seconds: float)
 	return [StringName(String(step) + str(coat)), Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), at)]
 
 
-static func _cat(at: Vector3, look: float, sleeps: bool, coat: int, seconds: float) -> Array:
+## A cat that stays where it is: [name, place].
+static func resting(at: Vector3, look: float, sleeps: bool, coat: int, seconds: float) -> Array:
 	var turn := Basis(Vector3.UP, deg_to_rad(look))
 	if sleeps:
 		var breath := 1.0 + 0.045 * sin(seconds * 1.7)

@@ -169,6 +169,8 @@ const LINES: Dictionary[StringName, Array] = {
 		"Nie zgubione, tylko bardzo dobrze schowane.",
 		"Mam tu porządek, tylko innym trudno go zauważyć.",
 		"Noszę i noszę, a ręce coraz dłuższe.",
+		"Tych desek nie ruszam. Kot na nich śpi.",
+		"Kot też jest na stanie. Sztuk: jeden.",
 	],
 	&"granary": [
 		"Kot jest tu kierownikiem. Ja tylko noszę worki.",

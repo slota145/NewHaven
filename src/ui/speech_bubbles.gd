@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 		_somebody()
 
 
-## A cat was tapped: it says what cats say, and purrs.
+## A cat was tapped: it says what cats say, and meows.
 func _poke_cat(id: int) -> void:
 	for b: Bubble in bubbles.duplicate():
 		if b.who == id or not b.own:

@@ -5,6 +5,9 @@ extends RefCounted
 
 const FOLDER := "res://assets/audio/"
 
+## The two meows of a tapped cat (purr_a, purr_b) are heard one after the other, not by chance.
+const IN_TURN: Array[StringName] = [&"purr"]
+
 ## name: [recordings, volume (dB), bus]
 const SOUNDS: Dictionary[StringName, Array] = {
 	&"axe": [["axe_a", "axe_b", "axe_c"], -1.0, SoundSettings.WORK],

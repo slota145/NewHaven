@@ -105,6 +105,10 @@ var _bakers: Dictionary[int, Array] = {}
 ## The same for tanneries and shoemakers' workshops (LeatherWork).
 var _crafts: Dictionary[int, Array] = {}
 var _stores: Array[int] = []
+## What porters move in the sheds in this frame: building -> [[StoreWork.Job, where the porter stands], …].
+var _handling: Dictionary[int, Array] = {}
+var _shared: Dictionary[StringName, int] = {}
+var _shared_at := -1
 ## What the keepers of each granary do in this frame (GranaryWork.Job).
 var _keeping: Dictionary[int, Array] = {}
 ## Where each person belongs now (without smoothing) and how far behind the figure still is: entering a
@@ -406,7 +410,7 @@ func _process(delta: float) -> void:
 		_bakeries(time)
 		_leather()
 		_granaries(time)
-		_storehouses()
+		_storehouses(time)
 		var gulls: Array[Vector3] = []
 		if port_life:
 			gulls = port_life.gull_places()
@@ -966,7 +970,7 @@ func _show_craft(c: Citizen, pose: float, at: Transform3D) -> void:
 func _leather() -> void:
 	for id: int in _crafts:
 		var b: Building = _sim.buildings.buildings.get(id)
-		if b == null or not b.done or b.def_id == GranaryModels.GRANARY:
+		if b == null or not b.done or not LeatherWork.does(b.def_id):
 			continue
 		var middle := ProductionSystem.centre(b)
 		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(middle) > 110.0:
@@ -1025,32 +1029,63 @@ func _granaries(time: float) -> void:
 	_keeping.clear()
 
 
-## What lies in the open sheds of the storehouses. They share what there is; food only where no granary has it.
-func _storehouses() -> void:
-	if _stores.is_empty():
-		return
+## What a porter without a load does now (INSIDE: also at old storehouses, which have no sheds).
+func _tidies(c: Citizen, b: Building) -> StoreWork.Job:
+	if b.def_id != StoreWings.STORE or not AnnexModels.has(_sim.building_defs[b.def_id], b):
+		return StoreWork.Job.INSIDE
+	return StoreWork.job(b, _station.get(c.id, 0), _sim.tick, _store_stock())
+
+
+## What of each good belongs to one storehouse. They share what there is; food only where no granary has it.
+func _store_stock() -> Dictionary[StringName, int]:
+	if _shared_at == Engine.get_process_frames():
+		return _shared
+	_shared_at = Engine.get_process_frames()
+	_shared = {}
 	var granary := false
 	for id: int in _crafts:
 		var b: Building = _sim.buildings.buildings.get(id)
 		granary = granary or (b != null and b.done and b.def_id == GranaryModels.GRANARY)
-	var all: Array[Building] = []
+	var n := 0
 	for id: int in _stores:
 		var b: Building = _sim.buildings.buildings.get(id)
-		if b and b.done:
-			all.append(b)
-	if all.is_empty():
-		return
-	var stock: Dictionary[StringName, int] = {}
+		n += 1 if b and b.done else 0
 	for good: StringName in _sim.stockpile.amounts:
 		if not (granary and _sim.logistics.is_food(good)):
-			stock[good] = ceili(float(_sim.stockpile.amounts[good]) / all.size())
-	for b: Building in all:
-		if not AnnexModels.has(_sim.building_defs[b.def_id], b):
+			_shared[good] = ceili(float(_sim.stockpile.amounts[good]) / maxi(n, 1))
+	return _shared
+
+
+## The goods in the open sheds of the storehouses, what the porters move there, and the cat.
+func _storehouses(time: float) -> void:
+	for id: int in _stores:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done or not AnnexModels.has(_sim.building_defs[b.def_id], b):
 			continue
 		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(ProductionSystem.centre(b)) > 110.0:
 			continue
-		for thing: Array in StoreWings.goods(stock):
+		var stock := _store_stock()
+		var things := StoreWings.goods(stock)
+		var petted := false
+		for porter: Array in _handling.get(id, []):
+			var what: StoreWork.Job = porter[0]
+			petted = petted or what == StoreWork.Job.PET
+			var m := StoreWork.move(what, stock) if what == StoreWork.Job.PLANKS or what == StoreWork.Job.CRATE else null
+			var r := StoreWork.round_at(StoreWork.part(time))
+			if m == null or r.x + r.y <= 0.0:
+				continue
+			for i: int in things.size():
+				if things[i][0] == m.good and (things[i][1] as Transform3D).origin.is_equal_approx(m.from.origin):
+					things.remove_at(i)
+					break
+			var lies := BuildingModels.within(b, m.to if r.x > 0.5 else m.from)
+			lies.origin = lies.origin.lerp((porter[1] as Transform3D) * LOAD, r.y)
+			_show_load(m.good, lies)
+		for thing: Array in things:
 			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+		var cat := StoreWork.cat(b, time, _seconds, petted, stock)
+		_show_cat(PortCats.number(id, 0), cat[0], BuildingModels.within(b, cat[1] as Transform3D))
+	_handling.clear()
 
 
 ## The arrow in the air, the game and the pole it hangs on.
@@ -1192,6 +1227,8 @@ func _indoors(c: Citizen) -> Indoors:
 	if c.act == Citizen.Act.WORK:
 		if b.def_id == GranaryModels.GRANARY:
 			return Indoors.WORK if open or GranaryWork.in_open(_keeps(c, b)) else Indoors.UNSEEN
+		if _tidies(c, b) != StoreWork.Job.INSIDE:
+			return Indoors.WORK
 		if def.work_spots.is_empty() or not (open or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
@@ -1231,6 +1268,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
 		local = GranaryWork.AT[_keeps(c, b)]
+		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and _tidies(c, b) != StoreWork.Job.INSIDE:
+		local = StoreWork.place(_tidies(c, b), _sim.tick + _part_of_tick(), _store_stock())
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK:
 		local = def.work_spots[_spot_of(c, def)]
@@ -1424,6 +1464,12 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 			_keeping[b.id] = []
 		_keeping[b.id].append(what)
 		return GranaryWork.pose(what, _seconds)
+	var tidies := _tidies(c, b)
+	if tidies != StoreWork.Job.INSIDE:
+		if not _handling.has(b.id):
+			_handling[b.id] = []
+		_handling[b.id].append([tidies, at])
+		return StoreWork.pose(tidies, _sim.tick + _part_of_tick(), _seconds, _store_stock())
 	if def.slip:
 		return _ship_pose(c, b, def, chop, at, yaw)
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
@@ -1472,6 +1518,7 @@ func _number_workers() -> void:
 			_gatherers.append(house.id)
 		elif house.def_id == StoreWings.STORE:
 			_stores.append(house.id)
+			_crafts[house.id] = []
 		elif LeatherWork.does(house.def_id) or house.def_id == GranaryModels.GRANARY:
 			_crafts[house.id] = []
 	var count: Dictionary[int, int] = {}

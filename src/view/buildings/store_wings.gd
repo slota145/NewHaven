@@ -10,9 +10,9 @@ const X0 := 3.52
 const X1 := 6.05
 const Z0 := -0.08
 const Z1 := 7.05
-const TOP := 2.5
+const TOP := 2.85
 const PITCH := 0.8
-const EAVES := 0.32
+const EAVES := 0.22
 const PLOTS: Array[Rect2] = [Rect2(-6.45, -0.45, 2.9, 7.9), Rect2(3.55, -0.45, 2.9, 7.9)]
 const FLOOR := BuildingModels.FLOOR_Y + 0.03
 ## Posts towards the yard; the last ones stand at the front.
@@ -32,9 +32,12 @@ const RACK: Array[StringName] = [&"hide", &"leather", &"shoes", &"coat", &"fish"
 const FORAGED: Array[StringName] = [&"berries", &"mushrooms", &"herbs", &"nuts", &"apples"]
 ## Bundles that find room.
 const WOOD_MOST := 24
-const PLANKS_MOST := 24
+const PLANKS_MOST := 18
 const STONE_MOST := 24
-const SACKS_MOST := 10
+const SACKS_MOST := 7
+## The first of the three stacks of planks; a passage is left between them and the yard.
+const PLANKS_X := -4.8
+const PLANKS_Z := 6.0
 
 
 static func ground(m: MeshBuilder, b: Building, detail: bool) -> void:
@@ -72,7 +75,7 @@ static func base(m: MeshBuilder, detail: bool) -> void:
 		return
 	# beams on the floor, so that the wood lies dry
 	for z: float in [3.1, 3.9, 4.5, 5.2, 5.8, 6.6]:
-		m.box(Vector3(-X1 + 0.12, FLOOR, z - 0.05), Vector3(-X0 - 0.3, FLOOR + 0.07, z + 0.05), WorkshopModels.WOOD, true)
+		m.box(Vector3(-X1 + 0.12, FLOOR, z - 0.05), Vector3(-4.6, FLOOR + 0.07, z + 0.05), WorkshopModels.WOOD, true)
 	# the rack
 	var z1 := RACK_Z + (COLUMNS - 0.5) * RACK_STEP
 	for i: int in 4:
@@ -89,7 +92,7 @@ static func base(m: MeshBuilder, detail: bool) -> void:
 		m.box(at + Vector3(-0.06, 0.0, -0.06), at + Vector3(0.06, 0.17, 0.06), Color("#f5c65a", HouseModels.GLASS))
 		m.box(at + Vector3(-0.08, -0.04, -0.08), at + Vector3(0.08, 0.0, 0.08), WorkshopModels.IRON, true)
 	for i: int in 3:
-		m.box(Vector3(4.3, FLOOR, 1.2 + i * 0.2), Vector3(4.75, FLOOR + 0.2 * (i + 1), 1.4 + i * 0.2), WorkshopModels.PALE, true)
+		m.box(Vector3(3.7, FLOOR, 1.2 + i * 0.2), Vector3(4.15, FLOOR + 0.2 * (i + 1), 1.4 + i * 0.2), WorkshopModels.PALE, true)
 
 
 ## The boards outside and at the back.
@@ -158,53 +161,56 @@ static func site(m: MeshBuilder, b: Building, s: HouseModels.Look, progress: flo
 static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 	var out: Array[Array] = []
 	var along := Basis(Vector3.UP, PI * 0.5)
-	for i: int in _bundles(stock, &"wood", BUNDLE, WOOD_MOST):
+	for i: int in bundles(stock, &"wood", BUNDLE, WOOD_MOST):
 		# three stacks along the wall, two bundles wide
 		@warning_ignore("integer_division")
 		var high := i / 6
 		out.append([&"wood", Transform3D(along, Vector3(-5.68 + (i % 2) * 0.42, FLOOR + 0.25 + high * 0.36, 6.2 - (i / 2 % 3) * 1.35))])
-	for i: int in _bundles(stock, &"planks", BUNDLE, PLANKS_MOST):
-		@warning_ignore("integer_division")
-		var high := i / 4
-		out.append([&"planks", Transform3D(along, Vector3(-4.7 + (i % 2) * 0.4, FLOOR + 0.2 + high * 0.27, 6.0 - (i / 2 % 2) * 1.65))])
-	for i: int in _bundles(stock, &"stone", BUNDLE, STONE_MOST):
+	for i: int in bundles(stock, &"planks", BUNDLE, PLANKS_MOST):
+		out.append([&"planks", planks(i)])
+	for i: int in bundles(stock, &"stone", BUNDLE, STONE_MOST):
 		@warning_ignore("integer_division")
 		var high := i / 8
 		@warning_ignore("integer_division")
 		var row := i / 2 % 4
 		out.append([&"stone", Transform3D(Basis(Vector3.UP, 0.09 * (i * 7 % 5 - 2)), Vector3(-5.6 + (i % 2) * 0.6, FLOOR + 0.17 + high * 0.33, 0.45 + row * 0.46))])
 	for k: int in RACK.size():
-		for i: int in _bundles(stock, RACK[k], CRATE, 2):
-			out.append([RACK[k], _on_rack(k * 2 + i, 0.16)])
+		for i: int in bundles(stock, RACK[k], CRATE, 2):
+			out.append([RACK[k], on_rack(k * 2 + i)])
 	# one basket of what was gathered in each of the five kinds would not fit: the first of them that there is
 	for good: StringName in FORAGED:
 		if stock.get(good, 0) > 0:
-			out.append([good, _on_rack(RACK.size() * 2, 0.16)])
+			out.append([good, on_rack(RACK.size() * 2)])
 			break
-	for i: int in _bundles(stock, &"grain", SACK, SACKS_MOST):
-		out.append([&"grain_sack", _sack(i, 5.1, 0.3)])
-	for i: int in _bundles(stock, &"flour", SACK, SACKS_MOST):
-		out.append([&"flour_sack", _sack(i, 3.0, 0.0)])
+	for i: int in bundles(stock, &"grain", SACK, SACKS_MOST):
+		out.append([&"grain_sack", _sack(i, 4.95, 0.3)])
+	for i: int in bundles(stock, &"flour", SACK, SACKS_MOST):
+		out.append([&"flour_sack", _sack(i, 2.6, 0.0)])
 	return out
 
 
-static func _bundles(stock: Dictionary[StringName, int], good: StringName, each: int, most: int) -> int:
+## How many bundles, crates or sacks of a good are seen.
+static func bundles(stock: Dictionary[StringName, int], good: StringName, each: int, most: int) -> int:
 	return mini(ceili(stock.get(good, 0) / float(each)), most)
 
 
-## The places of the rack, from below; the loads stand with their long side along it.
-static func _on_rack(place: int, up: float) -> Transform3D:
+## The place of one bundle of planks: three stacks, filled evenly.
+static func planks(i: int) -> Transform3D:
+	@warning_ignore("integer_division")
+	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(PLANKS_X, FLOOR + 0.2 + i / 3 * 0.27, PLANKS_Z - (i % 3) * 1.6))
+
+
+## The places of the rack, from below and from the front; the loads stand with their long side along it.
+static func on_rack(place: int) -> Transform3D:
 	@warning_ignore("integer_division")
 	var level := place / COLUMNS
-	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(RACK_X, LEVELS[level] + up, RACK_Z + (place % COLUMNS) * RACK_STEP - 0.03))
+	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(RACK_X, LEVELS[level] + 0.16, RACK_Z + (COLUMNS - 1 - place % COLUMNS) * RACK_STEP - 0.03))
 
 
+## Four on the floor along the yard, three on them.
 static func _sack(i: int, z: float, up: float) -> Transform3D:
-	@warning_ignore("integer_division")
-	var on_top := i / 6
-	@warning_ignore("integer_division")
-	var row := i % 6 / 2
-	return Transform3D(Basis(Vector3.UP, 0.2 * (i * 7 % 5 - 2)), Vector3(4.25 + (i % 2) * 0.46, FLOOR + up + on_top * 0.55, z + row * 0.42 + on_top * 0.2))
+	var on_top := 1 if i >= 4 else 0
+	return Transform3D(Basis(Vector3.UP, 0.2 * (i * 7 % 5 - 2)), Vector3(4.07, FLOOR + up + on_top * 0.55, z + (i - on_top * 3.5) * 0.45))
 
 
 static func _post(m: MeshBuilder, at: Vector3, detail: bool) -> void:

@@ -57,7 +57,7 @@ func _places(time: float, seconds: float) -> Array[Array]:
 		var places := _walks[i]
 		var cat: Array
 		if night:
-			cat = GranaryWork._cat(places[0][0], places[0][1], true, i % 3, seconds + i)
+			cat = GranaryWork.resting(places[0][0], places[0][1], true, i % 3, seconds + i)
 		else:
 			cat = GranaryWork._going(places, time + i * 47.0, i % 3, seconds + i * 0.7)
 		out.append([-1000000 - i, cat[0], cat[1]])
@@ -73,7 +73,7 @@ func _places(time: float, seconds: float) -> Array[Array]:
 		var at := Vector2(door) + Vector2(0.5, 0.5) + Vector2(out_way.y, -out_way.x) * 0.4 - out_way * 0.15
 		# looks out for the boats; when there is fish inside, at the door
 		var look := rad_to_deg(b.rotation * PI * 0.5) + (180.0 if b.output.get(&"fish", 0) > 0 else 0.0)
-		var cat := GranaryWork._cat(Vector3(at.x, _sim.roads.height_m(door.x, door.y), at.y), look, night, id % 3, seconds + id)
+		var cat := GranaryWork.resting(Vector3(at.x, _sim.roads.height_m(door.x, door.y), at.y), look, night, id % 3, seconds + id)
 		out.append([number(id, 0), cat[0], cat[1]])
 	return out
 

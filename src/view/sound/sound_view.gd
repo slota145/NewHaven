@@ -39,6 +39,8 @@ var _ear := AudioListener3D.new()
 var _voices: Array[AudioStreamPlayer3D] = []
 var _loops: Array[Loop] = []
 var _last: Dictionary[StringName, int] = {}
+## Next recording of the sounds that take turns.
+var _turns: Dictionary[StringName, int] = {}
 var _poses: Dictionary[int, float] = {}
 var _rests: Dictionary[int, float] = {}
 ## Trees that have begun to fall (1) and landed (2), by cell.
@@ -191,7 +193,11 @@ func play(what: StringName, at: Vector3, strength := 1.0) -> void:
 		_last[what] = now
 		var entry := SoundBook.SOUNDS[what]
 		var recordings: Array = entry[0]
-		v.stream = SoundBook.stream(recordings[_rng.randi() % recordings.size()])
+		var number := _rng.randi() % recordings.size()
+		if SoundBook.IN_TURN.has(what):
+			number = _turns.get(what, 0) % recordings.size()
+			_turns[what] = number + 1
+		v.stream = SoundBook.stream(recordings[number])
 		v.bus = entry[2]
 		v.volume_db = float(entry[1]) + linear_to_db(strength) + _rng.randf_range(-2.0, 0.5)
 		v.pitch_scale = _rng.randf_range(0.93, 1.07)

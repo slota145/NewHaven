@@ -94,6 +94,10 @@ func _run() -> void:
 		await _felling(game, out)
 		quit()
 		return
+	if part.begins_with("porters"):
+		await _porters(game, out, part)
+		quit()
+		return
 	if part.begins_with("extend_"):
 		await _extending(game, out, part)
 		quit()
@@ -1355,6 +1359,29 @@ func _harvest(game: Node, out: String) -> void:
 
 
 ## The vegetable garden: how it grows, each vegetable, the work, and choosing what grows there.
+## The porters in the sheds of the storehouse and its cat: all four kinds of work.
+func _porters(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.population.add_settlers(6, 0)
+	for good: StringName in [&"bread", &"stone", &"planks", &"leather"]:
+		sim.stockpile.add(good, {&"bread": 60, &"stone": 40, &"planks": 6, &"leather": 8}[good])
+	sim.setup.free_building = true
+	var b: Building = sim.buildings.buildings[_place_apart(sim, &"storehouse")]
+	_clear_around(game, sim.region.index(floori(b.middle().x), floori(b.middle().y)), 18.0)
+	_hour(sim, 10)
+	var right := part.ends_with("_right")
+	var at := BuildingModels.place(b) * Vector3(4.6 if right else -4.6, 0, 4.4)
+	var from := sim.tick
+	if part == "porters_open":
+		game.buildings_view.open(b.id)
+	for i: int in 5:
+		while sim.tick < from + i * 52:
+			sim.step()
+		_look(game, sim.region.index(floori(at.x), floori(at.z)), -28.0 if right else 22.0, 20.0 if part == "porters_open" else 10.0)
+		await _frames(18)
+		_save(out, "t%d" % i)
+
+
 ## An older building: the question in its panel, both sides, the work, and what comes of it; or choosing the side while placing.
 func _extending(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
