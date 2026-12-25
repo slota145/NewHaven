@@ -405,6 +405,11 @@ static func cost_of(def: BuildingDef, area: int) -> Dictionary[StringName, int]:
 	return out
 
 
+## The largest field, garden or pasture (cells). Pastures do not grow with the privilege: their herds have a limit of their own.
+func most_cells(def: BuildingDef) -> int:
+	return FieldPlan.MAX_CELLS if def.pasture else roundi(_sim.privileges.value(Privileges.FIELD_CELLS, FieldPlan.MAX_CELLS))
+
+
 ## What a field on the wanted cells would be like: it goes around water, rocks, steep places, roads and
 ## buildings (leaving a way around these), and only its largest piece counts.
 func plan_field(def_id: StringName, wanted: PackedInt32Array, crop := Crops.MIXED) -> FieldPlan:
@@ -441,7 +446,7 @@ func plan_field(def_id: StringName, wanted: PackedInt32Array, crop := Crops.MIXE
 		for why: int in reasons:
 			if reasons[why] > p.cells.size() and reasons[why] >= reasons.get(p.problem, 0):
 				p.problem = why as Problem
-	elif p.cells.size() > FieldPlan.MAX_CELLS:
+	elif p.cells.size() > most_cells(def):
 		p.problem = Problem.TOO_BIG
 	elif not _sim.setup.free_building and not _sim.stockpile.has_all(p.cost):
 		p.problem = Problem.COST

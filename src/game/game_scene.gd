@@ -17,6 +17,7 @@ var ship_view: ShipView
 var cargo: CargoView
 var port_panel: PortPanel
 var letters_panel: LettersPanel
+var book_panel: BookPanel
 var port_life: PortLifeView
 var fleet_view: FleetView
 var felling: FellingView
@@ -70,7 +71,7 @@ func _ready() -> void:
 		saved = {}
 	var setup := GameLaunch.take() if saved.is_empty() else GameSetup.from_dict((saved["sim"] as Dictionary).get("setup", {}))
 	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
-		DefDatabase.names, DefDatabase.letters)
+		DefDatabase.names, DefDatabase.letters, DefDatabase.privileges)
 	var sim := runner.simulation
 	if not saved.is_empty():
 		sim.from_dict(saved["sim"])  # before the views: they show the state they find
@@ -315,11 +316,23 @@ func _ready() -> void:
 		panel.show_building(0)
 		port_panel.hide()
 		letters_panel.toggle())
-	letters_panel.visibility_changed.connect(func() -> void:
-		goods.alerts.visible = not letters_panel.visible
-		if letters_panel.visible:
-			for other: Control in [population_panel, stock_panel, port_panel]:
-				other.hide())
+	book_panel = BookPanel.new()
+	ui.add_child(book_panel)
+	book_panel.setup(sim, DefDatabase.goods)
+	var open_book := func() -> void:
+		panel.show_building(0)
+		book_panel.toggle()
+	goods.book_pressed.connect(open_book)
+	letters_panel.book_pressed.connect(open_book)
+	# these two take the middle of the screen
+	var wide: Array[Control] = [letters_panel, book_panel]
+	for one: Control in wide:
+		one.visibility_changed.connect(func() -> void:
+			goods.alerts.visible = not letters_panel.visible and not book_panel.visible
+			if one.visible:
+				for other: Control in [population_panel, stock_panel, port_panel] + wide:
+					if other != one:
+						other.hide())
 	goods.feast_pressed.connect(show_feast)
 	goods.port_pressed.connect(func() -> void:
 		panel.show_building(0)
@@ -346,15 +359,16 @@ func _ready() -> void:
 	# one thing at a time: an open chest puts the panels away and a panel closes the chest
 	build_bar.opened.connect(func() -> void:
 		panel.show_building(0)
-		for other: Control in [population_panel, stock_panel, port_panel, letters_panel]:
+		for other: Control in [population_panel, stock_panel, port_panel, letters_panel, book_panel]:
 			other.hide())
 	population_panel.visibility_changed.connect(func() -> void: goods.alerts.visible = not population_panel.visible)
-	for other: Control in [panel, population_panel, stock_panel, port_panel, letters_panel]:
+	for other: Control in [panel, population_panel, stock_panel, port_panel, letters_panel, book_panel]:
 		other.visibility_changed.connect(func() -> void:
 			if other.visible:
 				build_bar.close()
-				if other != letters_panel:
-					letters_panel.hide())
+				if other not in wide:
+					letters_panel.hide()
+					book_panel.hide())
 	_message = UiStyle.label("", 22)
 	_message.add_theme_color_override("font_color", UiStyle.BAD)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -430,6 +444,10 @@ func _on_chronicle(entry: Dictionary) -> void:
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
 		_message_left = 9.0  # there is more to read
+	elif entry.get("k", "") == &"privilege":
+		UiSound.play(&"seal")
+		_show_message(ChronicleText.line(entry), UiStyle.GOLD)
+		_message_left = 9.0
 
 
 func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
@@ -447,7 +465,7 @@ func _process(delta: float) -> void:
 		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:
 		_message_left -= delta
-		_message.visible = _message_left > 0.0 and not letters_panel.visible  # the board has buttons there
+		_message.visible = _message_left > 0.0 and not letters_panel.visible and not book_panel.visible  # they have buttons there
 		_message.offset_bottom = -build_bar.height() - 12.0
 	if _debug.visible:
 		var sim := runner.simulation

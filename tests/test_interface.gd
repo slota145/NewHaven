@@ -176,6 +176,45 @@ func _on_screen() -> void:
 	root.size = Vector2i(1280, 720)
 	await _frames(2)
 
+	# the Book of Privileges: every page in every state fits
+	var book: BookPanel = game.book_panel
+	letters.toggle()
+	letters.book_pressed.emit()
+	check(book.visible and not letters.visible, "the book takes the place of the letters")
+	var free := sim.setup.free_building
+	sim.setup.free_building = false
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		for id: StringName in _defs().privileges:
+			var page: PrivilegeDef = _defs().privileges[id]
+			for state: int in (1 if page.planned else 5):
+				sim.privileges.from_dict({})
+				# closed or open, being sent, another one being sent, granted
+				if state > 0:
+					for other: StringName in page.needs:
+						sim.privileges.grant(other)
+				if state == 2:
+					sim.privileges.choose(id)
+				elif state == 3:
+					sim.privileges.choose(&"big_fields" if id != &"big_fields" else &"deep_harbour")
+				elif state == 4:
+					sim.privileges.grant(id)
+				book.turn(page.tab, id)
+				await _frames(2)
+				check(book.shown == id, "%s is shown" % id)
+				_inside(book, root.get_visible_rect(), "book %s, %d, %d" % [id, state, wide])
+				check(book._page.get_combined_minimum_size().y <= BookPanel.RIGHT.size.y + 0.5, "%s fits the page (%d: %s)" % [id, state, book._page.get_combined_minimum_size()])
+				for medal: Control in book._tree.get_children():
+					var name_of := medal.get_child(medal.get_child_count() - 1) as Label
+					check(name_of.get_line_count() <= 2 and medal.position.y + medal.size.y <= BookPanel.LEFT.end.y, "the name fits: %s" % name_of.text)
+	sim.privileges.from_dict({})
+	sim.setup.free_building = free
+	bar.open(1)
+	check(not book.visible, "the chest closes the book")
+	bar.close()
+	root.size = Vector2i(1280, 720)
+	await _frames(2)
+
 	# the panels of all buildings stay between the top row and the edge, whatever they have to say
 	var spot := 0
 	for id: StringName in _defs().buildings:

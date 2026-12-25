@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PrivilegeDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/privilege_def.gd" id="1_ec3nf"]
+
+[resource]
+script = ExtResource("1_ec3nf")
+id = &"new_crafts"
+tab = &"crafts"
+place = Vector2i(1, 1)
+title = "Nowe warsztaty"
+needs = Array[StringName]([&"extensions"])
+planned = true

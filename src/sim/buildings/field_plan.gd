@@ -3,7 +3,7 @@ extends RefCounted
 ## A field the player draws: which of the wanted cells can be ploughed and what the field would be like.
 ## Made by BuildingSystem.plan_field.
 
-## Largest field (cells = m²); the smallest one: BuildingDef.least_cells.
+## Largest field (cells = m²) without a privilege, see BuildingSystem.most_cells; the smallest one: BuildingDef.least_cells.
 const MAX_CELLS := 400
 ## Largest step (in 0.25 m) to a neighbouring cell that can still be ploughed.
 const MAX_STEP := 2

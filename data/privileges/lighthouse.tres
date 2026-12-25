@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PrivilegeDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/privilege_def.gd" id="1_lxl5f"]
+
+[resource]
+script = ExtResource("1_lxl5f")
+id = &"lighthouse"
+tab = &"port"
+place = Vector2i(2, 1)
+title = "Latarnia morska"
+needs = Array[StringName]([&"ship_plan", &"crane"])
+planned = true

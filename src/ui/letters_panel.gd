@@ -17,6 +17,8 @@ const WRITERS: Dictionary[StringName, Array] = {
 const PLACE := Vector2(352, 474)
 const INSIDE := 306.0
 
+signal book_pressed
+
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _gold: Label
@@ -51,6 +53,11 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", UiTheme.CREAM)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	var book := UiStyle.button("Księga Przywilejów", Vector2(0, 46), 18)
+	book.icon = UiTheme.symbol("book")
+	book.add_theme_constant_override("icon_max_width", 28)
+	book.pressed.connect(book_pressed.emit)
+	head.add_child(book)
 	head.add_child(UiTheme.picture(UiTheme.symbol("gold"), 38))
 	_gold = UiStyle.label("0", 24)
 	_gold.tooltip_text = "Złoto osady"
@@ -255,22 +262,25 @@ func _wish(l: Letter, good: StringName, accepted: bool) -> Control:
 
 ## What an accepted letter waits for, in one sentence.
 func _hint(l: Letter) -> String:
-	if l.state != Letter.State.ACCEPTED:
-		return ""
-	var letters := _sim.letters
-	if _sim.harbour.berth() == null:
+	return waiting_for(_sim, l) if l.state == Letter.State.ACCEPTED else ""
+
+
+## The same for a privilege of the book.
+static func waiting_for(sim: Simulation, l: Letter) -> String:
+	var letters := sim.letters
+	if sim.harbour.berth() == null:
 		return "Najpierw port z miejscem dla statku."
 	var ready := true
 	for good: StringName in l.wants:
 		var left := l.missing(good) - letters.waiting(l, good)
 		if left > 0:
 			ready = false
-			if letters.spare(good) == 0 and _sim.stockpile.amount(good) > 0:
+			if letters.spare(good) == 0 and sim.stockpile.amount(good) > 0:
 				return "Jedzenie na %d dni zostaje w osadzie." % Letters.KEEP_FOOD_DAYS
-	if _sim.harbour.moored() and not letters.loading.is_empty() and letters.loading["letter"] == l.id:
+	if sim.harbour.moored() and not letters.loading.is_empty() and letters.loading["letter"] == l.id:
 		return "Marynarze noszą ładunek na statek."
 	if ready:
-		return "Gotowe! Marynarze zaraz to zabiorą." if _sim.harbour.moored() else "Gotowe na nabrzeżu, czeka na statek."
+		return "Gotowe! Marynarze zaraz to zabiorą." if sim.harbour.moored() else "Gotowe na nabrzeżu, czeka na statek."
 	return "Tragarze noszą towar na nabrzeże, zabiera go statek."
 
 

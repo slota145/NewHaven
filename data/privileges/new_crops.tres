@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PrivilegeDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/privilege_def.gd" id="1_r11d3"]
+
+[resource]
+script = ExtResource("1_r11d3")
+id = &"new_crops"
+tab = &"fields"
+place = Vector2i(1, 2)
+title = "Nowe uprawy"
+needs = Array[StringName]([&"big_fields"])
+planned = true

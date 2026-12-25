@@ -302,7 +302,7 @@ func _next_at_quay(c: Citizen, h: Haul) -> int:
 ## The best trip between the stores and the quay, or null; its score is in _quay_score.
 func _for_the_ship(from: int) -> Haul:
 	var letters := _sim.letters
-	if letters.list.is_empty() and letters.quay.is_empty():
+	if letters.list.is_empty() and letters.quay.is_empty() and _sim.privileges.order() == null:
 		return null
 	var quay := letters.porter_cell()
 	if quay < 0:

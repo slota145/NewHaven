@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PrivilegeDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/privilege_def.gd" id="1_fs6ra"]
+
+[resource]
+script = ExtResource("1_fs6ra")
+id = &"crane"
+tab = &"port"
+place = Vector2i(1, 2)
+title = "Dźwig portowy"
+needs = Array[StringName]([&"deep_harbour"])
+planned = true

@@ -232,6 +232,14 @@ func _run() -> void:
 		await _ship(game, out)
 		quit()
 		return
+	if part == "book_pictures":
+		await _book_pictures(game, out)
+		quit()
+		return
+	if part == "book":
+		await _book(game, out)
+		quit()
+		return
 	if part in ["letters", "letters_pile"]:
 		await _letters(game, out, part == "letters_pile")
 		quit()
@@ -997,6 +1005,101 @@ func _port(game: Node, out: String, boat_only := false, cats_only := false) -> v
 
 
 ## Letters from the Old Continent: the board, porters bringing goods to the quay, sailors loading them, the reward.
+## The pictures of the Book of Privileges, without the interface: saved here, cut and put into assets/ui/book by
+## `python3 tools/cut_interface.py book <folder>`.
+func _book_pictures(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.balance.harbour_depth = 20.0
+	sim.privileges.grant(&"big_fields")
+	var at := _bay(sim)
+	sim.roads.build(at + Vector2i(-6, -1), at + Vector2i(5, 58), RoadSystem.Kind.QUAY_HIGH)
+	while sim.harbour.ship == null or sim.harbour.ship.phase != Ship.Phase.MOORED:
+		sim.step()
+	while sim.calendar.minute_of_day(sim.tick) != 11 * 60:
+		sim.step()
+	game._ui.visible = false
+	var b := sim.harbour.berth()
+	var back := rad_to_deg(atan2(-b.out.x, -b.out.y))
+	game.rig.target = Vector3(b.foot.x, 1.0, b.foot.y)
+	game.rig.yaw = deg_to_rad(back + 130.0)
+	game.rig.distance = 48.0
+	game.rig.snap()
+	await _frames(25)
+	_save(out, "deep_harbour")
+	# the largest flat piece of land for a field of 40 x 20
+	var best := Vector2i.ZERO
+	var most := 0
+	for z: int in range(4, sim.region.size - 26, 6):
+		for x: int in range(4, sim.region.size - 46, 6):
+			var p := sim.buildings.plan_field(&"field", FieldPlan.rect_cells(Rect2i(x, z, 40, 20), sim.region.size))
+			if p.cells.size() > most:
+				most = p.cells.size()
+				best = Vector2i(x, z)
+	var id := sim.buildings.place_field(&"field", FieldPlan.rect_cells(Rect2i(best, Vector2i(40, 20)), sim.region.size))
+	print("field: ", most, " id ", id)
+	var field: Building = sim.buildings.buildings[id]
+	sim.scheduler.cancel(field.finish_event)
+	sim.buildings._on_finished({"data": {"id": id}})
+	Farming.put(field, sim.building_defs[&"field"], 0.62, sim.tick)
+	game.rig.target = Vector3(best.x + 20, sim.region.height_m(best.x + 20, best.y + 10), best.y + 10)
+	game.rig.yaw = deg_to_rad(35.0)
+	game.rig.distance = 38.0
+	game.rig.snap()
+	await _frames(25)
+	_save(out, "big_fields")
+
+
+func _bay(sim: Simulation) -> Vector2i:
+	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	return at
+
+
+func _book(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	for good: StringName in [&"wood", &"planks", &"bread", &"stone", &"fish"]:
+		sim.stockpile.add(good, 200)
+	sim.population.add_settlers(8, 0)
+	var free := sim.setup.free_building
+	sim.setup.free_building = true
+	var at := _bay(sim)
+	sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
+	sim.setup.free_building = free
+	await _frames(40)
+	_save(out, "book_0_button")
+	game.book_panel.toggle()
+	await _frames(5)
+	_save(out, "book_1_port")
+	sim.stockpile.add(Letters.GOLD, 20)
+	sim.privileges.choose(&"deep_harbour")
+	while sim.harbour.ship == null or sim.harbour.ship.phase != Ship.Phase.MOORED:
+		sim.step()
+	for i: int in 260:
+		sim.step()
+	await _frames(5)
+	_save(out, "book_2_sending")
+	game.book_panel.turn(&"fields")
+	await _frames(5)
+	_save(out, "book_3_fields")
+	game.book_panel.turn(&"town")
+	await _frames(5)
+	_save(out, "book_4_town")
+	sim.privileges.grant(&"deep_harbour")
+	await _frames(5)
+	game.book_panel.turn(&"port", &"deep_harbour")
+	await _frames(5)
+	_save(out, "book_5_granted")
+	game.book_panel.turn(&"port", &"ship_plan")
+	await _frames(5)
+	_save(out, "book_6_ship")
+	game.book_panel.hide()
+	await _frames(5)
+	_save(out, "book_7_message")
+
+
 func _letters(game: Node, out: String, only_pile: bool) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true

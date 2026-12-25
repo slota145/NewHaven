@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PrivilegeDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/privilege_def.gd" id="1_kliod"]
+
+[resource]
+script = ExtResource("1_kliod")
+id = &"big_fields"
+tab = &"fields"
+place = Vector2i(0, 1)
+title = "Większe pola"
+text = "Pola i ogrody dwa razy większe: do 800 m². Król pytał, czy widać je z pałacu. Jeszcze nie, ale to dobry początek."
+icon = "icons/build_field"
+picture = "big_fields"
+cost = Dictionary[StringName, int]({
+&"bread": 40,
+&"gold": 15,
+&"planks": 60,
+&"stone": 40
+})
+effects = Dictionary[StringName, float]({
+&"field_cells": 800.0
+})

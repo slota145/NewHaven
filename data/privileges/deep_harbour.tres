@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PrivilegeDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/privilege_def.gd" id="1_6ypq2"]
+
+[resource]
+script = ExtResource("1_6ypq2")
+id = &"deep_harbour"
+tab = &"port"
+place = Vector2i(0, 1)
+title = "Port na głębokiej wodzie"
+text = "Król przysyła mistrza od długich pali i jeszcze dłuższych opowieści. Nabrzeża i pomosty staną nawet tam, gdzie dna nie widać."
+icon = "icons/road_quay_high"
+picture = "deep_harbour"
+cost = Dictionary[StringName, int]({
+&"fish": 30,
+&"gold": 25,
+&"planks": 80,
+&"stone": 120
+})
+effects = Dictionary[StringName, float]({
+&"harbour_depth": 12.0
+})

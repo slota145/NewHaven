@@ -1,6 +1,6 @@
 """Cuts the parts of the interface out of the concept pictures (assets/concepts/ui) and prepares the pictures made by
 tools/make_icons.gd. Usage: python3 tools/cut_interface.py <folder with the pictures of make_icons.gd>   (Pillow, NumPy, SciPy)
-With the word letters instead of a folder: only the pictures of the letters.
+With the word letters instead of a folder: only the pictures of the letters and the book.
 Everything goes to assets/ui/: frames as big as on a 1280 x 720 screen, symbols and pictures twice as big."""
 import glob, os, sys
 import numpy as np
@@ -276,9 +276,52 @@ def letters():
         Image.fromarray(out.astype('uint8')).resize((176, 176), Image.LANCZOS).save(D + 'letters/' + n + '.png')
 
 
+def book():
+    """The Book of Privileges: the open book, bookmarks, medallions, symbols, and the pictures of its pages
+    (tools/screenshot.gd, part book_pictures, saves them; here only the plan of the ship is drawn, from the concept)."""
+    parts = Image.open(C + 'letters_parts_v01.jpg').convert('RGB')
+    os.makedirs(D + 'book', exist_ok=True)
+    p = scaled(trim(thinner(cut(parts, (708, 30, 1446, 474)))), 1)
+    p.resize((1060, 570), Image.LANCZOS).save(D + 'book/open.png')
+    for i, n in enumerate(('port', 'fields', 'crafts', 'town', 'beauty')):
+        x = 608 + round(i * 279.3)
+        scaled(trim(thinner(cut(parts, (x, 756, x + 122, 912)))), .8).save(D + 'book/mark_' + n + '.png')
+        scaled(trim(thinner(cut(parts, (x + 120, 756, x + 242, 964)))), .8).save(D + 'book/mark_' + n + '_on.png')
+    for i, n in enumerate(('planned', 'open', 'chosen', 'granted')):
+        x = 604 + round(i * 165.6)
+        scaled(trim(thinner(cut(parts, (x, 976, x + 146, 1122)), 9)), 1).resize((128, 128), Image.LANCZOS).save(D + 'book/medal_' + n + '.png')
+    # the plan of the ship: ink on old paper
+    sheet = Image.open(os.path.join(ROOT, 'assets/concepts/ships/brig_sheet_v01.jpg')).convert('L')
+    page = Image.new('L', (800, 280), int(np.median(sheet)))
+    for box, at, size in (((225, 745, 700, 1092), (24, 14), (345, 252)), ((880, 745, 1066, 1092), (390, 14), (135, 252)), ((1450, 850, 1985, 1024), (540, 75), (246, 80))):
+        page.paste(sheet.crop(box).resize(size, Image.LANCZOS), at)
+    g = np.asarray(page).astype(float)
+    dark = ndimage.maximum_filter(g, 3) - g  # edges as pen strokes
+    ink = (np.clip(dark / 110, 0, 1) * .85 + np.clip((205 - g) / 205, 0, 1) * .22).clip(0, .9)
+    yy, xx = np.mgrid[0:280, 0:800]
+    ink = np.maximum(ink, .09 * ((xx % 40 == 0) | (yy % 40 == 0)))[..., None]
+    paper = np.array([233, 212, 170.]) * (1 - .1 * (np.hypot((xx - 400) / 400, (yy - 140) / 140) ** 3)[..., None])
+    Image.fromarray((paper * (1 - ink) + np.array([70, 42, 28.]) * ink).clip(0, 255).astype('uint8')).save(D + 'book/ship_plan.png')
+    for name, box in (('wheat', (736, 1138, 856, 1268)), ('rose', (1166, 1136, 1266, 1268)), ('ship', (1856, 1134, 1990, 1270)), ('crate', (1728, 1132, 1834, 1270))):
+        q = trim(thinner(cut(parts, box), 7))
+        s = scaled(q, 92 / max(q.shape[:2]))
+        o = Image.new('RGBA', (96, 96))
+        o.paste(s, ((96 - s.width) // 2, (96 - s.height) // 2))
+        o.save(D + 'symbols/' + name + '.png')
+
+
 for sub in ('symbols', 'icons'):
     os.makedirs(D + sub, exist_ok=True)
 letters()
+book()
+if sys.argv[1:2] == ['book']:  # and the pictures from the game: a strip of the middle
+    for n in ('deep_harbour', 'big_fields'):
+        p = Image.open(os.path.join(sys.argv[2], n + '.png')).convert('RGB')
+        w = p.width
+        h = round(w * .35)
+        top = (p.height - h) // 2
+        p.crop((0, top, w, top + h)).resize((800, 280), Image.LANCZOS).save(D + 'book/' + n + '.png')
+    sys.exit()
 if sys.argv[1:] == ['letters']:  # only these
     sys.exit()
 shapes()

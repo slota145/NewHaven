@@ -956,3 +956,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Jedzenie na 3 dni zostaje w osadzie (`spare`), a przy głodzie wraca z nabrzeża. Gotowy ładunek przyspiesza statek, najwcześniej 2 dni po poprzednim.
   Złoto to zwykły towar (`gold`) w magazynie; kupiec sprzedaje za nie jedną rzecz na wizytę. Bez `letter_defs` (stare testy) symulacja działa bez listów.
   Widok: `CargoView` (stos odpowiada `letters.quay`, biurko z daszkiem), marynarze i pisarz w `ShipView`, tablica `LettersPanel`. Portrety i papier wycina `tools/cut_interface.py letters`. Testy: `test_letters`, `test_interface`.
+- **Księga Przywilejów (2026-12-25, drugi krok sekcji 9 wizji):** strony w `data/privileges/*.tres` (`PrivilegeDef`, robi je `tools/make_data.gd`): zakładka, miejsce medalionu (3 × 3), `needs`, `cost`, `effects`;
+  bez ceny = `planned`, czyli tylko zapowiedź. Zasady: `Privileges` (src/sim/harbour). Naraz zbieramy na jeden przywilej; jest on dla portu zwykłym zleceniem (`Letter` o numerze 0, `Letters.orders()`: najpierw przyjęte listy, potem Księga),
+  więc raty, nabrzeże i marynarze działają jak przy listach. Po zmianie strony to, co odpłynęło, zostaje policzone. Granice czytamy przez `Privileges.value(efekt, podstawa)`, nigdy mniej niż podstawa:
+  `field_cells` (`BuildingSystem.most_cells`, 400 → 800, bez pastwisk) i `harbour_depth` (`RoadSystem.harbour_depth`, 8 → 12 m). W piaskownicy przywileje są za darmo.
+  Nowy przywilej z liczbą = tylko nowy plik; z nową zasadą = nowa nazwa efektu. Ekran: `BookPanel`; obrazki stron robi `tools/screenshot.gd` (część `book_pictures`) i `tools/cut_interface.py book <folder>`. Testy: `test_privileges`, `test_interface`.

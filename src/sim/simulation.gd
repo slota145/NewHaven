@@ -27,6 +27,7 @@ var routine: RoutineSystem
 var harbour: HarbourSystem
 ## Requests of the Old Continent.
 var letters: Letters
+var privileges: Privileges
 ## Shipyards and our own ships.
 var fleet: FleetSystem
 var food: FoodSystem
@@ -53,6 +54,8 @@ var building_defs: Dictionary[StringName, BuildingDef] = {}
 var terrain_defs: Dictionary[StringName, TerrainDef] = {}
 ## Without them no letters come.
 var letter_defs: Dictionary[StringName, LetterDef] = {}
+## Pages of the Book of Privileges.
+var privilege_defs: Dictionary[StringName, PrivilegeDef] = {}
 ## The common balance before the setup's speeds.
 var _base_balance: BalanceConfig
 var _commands: Array[SimCommand] = []
@@ -62,13 +65,16 @@ var _handlers: Dictionary[StringName, Callable] = {}
 func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 		p_building_defs: Dictionary[StringName, BuildingDef] = {},
 		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}, p_names: NameList = null,
-		p_letter_defs: Dictionary[StringName, LetterDef] = {}) -> void:
+		p_letter_defs: Dictionary[StringName, LetterDef] = {},
+		p_privilege_defs: Dictionary[StringName, PrivilegeDef] = {}) -> void:
 	_base_balance = p_balance if p_balance != null else BalanceConfig.new()
 	setup = p_setup if p_setup != null else GameSetup.new()
 	balance = setup.apply_to(_base_balance)
 	building_defs = p_building_defs
 	terrain_defs = p_terrain_defs
 	letter_defs = p_letter_defs
+	privilege_defs = p_privilege_defs
+	privileges = Privileges.new(self)  # the others ask it for their limits
 	calendar = GameCalendar.new(balance.days_per_season)
 	tick = balance.start_minute_of_day
 	world_seed = setup.world_seed
@@ -192,6 +198,7 @@ func to_dict() -> Dictionary:
 		"roads": roads.to_dict(),
 		"harbour": harbour.to_dict(),
 		"letters": letters.to_dict(),
+		"privileges": privileges.to_dict(),
 		"fleet": fleet.to_dict(),
 		"wildlife": wildlife.to_dict(),
 		"hunting": hunting.to_dict(),
@@ -264,6 +271,7 @@ func from_dict(d: Dictionary) -> void:
 	coats.from_dict(d.get("coats", {}))
 	routine.from_dict(d.get("routine", {}))
 	fleet.from_dict(d.get("fleet", {}))
+	privileges.from_dict(d.get("privileges", {}))
 	letters.from_dict(d.get("letters", {}))
 	harbour.from_dict(d.get("harbour", {}))
 	gardens.from_dict(d.get("gardens", []))

@@ -8,6 +8,7 @@ const TERRAIN_DIR := "res://data/terrain"
 const BUILDINGS_DIR := "res://data/buildings"
 const SETUP_DIR := "res://data/setup"
 const LETTERS_DIR := "res://data/letters"
+const PRIVILEGES_DIR := "res://data/privileges"
 const NAMES_PATH := "res://data/names/names_default.tres"
 const BALANCE_PATH := "res://data/balance/balance_default.tres"
 
@@ -20,6 +21,8 @@ var setups: Dictionary[StringName, GameSetup] = {}
 var names: NameList
 ## Requests of the Old Continent.
 var letters: Dictionary[StringName, LetterDef] = {}
+## Pages of the royal book (PrivilegeDef).
+var privileges: Dictionary[StringName, PrivilegeDef] = {}
 ## Problems found while loading (empty when all is fine).
 var errors: Array[String] = []
 
@@ -71,6 +74,20 @@ func load_all() -> void:
 		for good: StringName in l.wants.keys() + l.reward.keys():
 			if not goods.has(good):
 				errors.append("letter %s has an unknown good %s" % [l.id, good])
+	privileges.clear()
+	for def: Resource in load_dir(PRIVILEGES_DIR):
+		var p := def as PrivilegeDef
+		if p == null or p.id == &"" or privileges.has(p.id) or p.planned != p.cost.is_empty():
+			errors.append("bad or duplicate privilege in %s" % PRIVILEGES_DIR)
+			continue
+		privileges[p.id] = p
+		for good: StringName in p.cost:
+			if not goods.has(good):
+				errors.append("privilege %s costs an unknown good %s" % [p.id, good])
+	for id: StringName in privileges:
+		for other: StringName in privileges[id].needs:
+			if not privileges.has(other):
+				errors.append("privilege %s needs an unknown one %s" % [id, other])
 	names = load(NAMES_PATH) as NameList
 	if names == null or names.female.is_empty() or names.male.is_empty() or names.family.is_empty():
 		errors.append("no names in %s" % NAMES_PATH)

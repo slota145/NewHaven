@@ -381,7 +381,7 @@ func _refresh_field() -> void:
 		if p.problem == BuildingSystem.Problem.TOO_SMALL:
 			text += " (najmniej %d m²)" % def.least_cells
 		elif p.problem == BuildingSystem.Problem.TOO_BIG:
-			text += " (najwyżej %d m²)" % FieldPlan.MAX_CELLS
+			text += " (najwyżej %d m²)" % _sim.buildings.most_cells(def)
 		elif p.problem == BuildingSystem.Problem.COST:
 			text += ": brakuje " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
 		parts.append(text)
@@ -430,7 +430,7 @@ func _refresh_road() -> void:
 	if p.problem != RoadSystem.Problem.NONE:
 		var text: String = RoadSystem.PROBLEM_TEXT[p.problem]
 		if p.problem == RoadSystem.Problem.TOO_DEEP:
-			text += " (najwyżej %d m)" % roundi(_sim.balance.harbour_depth)
+			text += " (najwyżej %d m)" % roundi(_sim.roads.harbour_depth())
 		if p.problem == RoadSystem.Problem.COST:
 			text += ": " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
 		parts.append(text)

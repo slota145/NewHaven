@@ -466,7 +466,7 @@ func _reachable(p: RoadPlan) -> bool:
 func _too_deep(at: Vector2i) -> bool:
 	var map := _sim.region
 	return map.in_bounds(at.x, at.y) and map.is_water(at.x, at.y) \
-		and map.water_level_m() - map.height_m(at.x, at.y) > _sim.balance.harbour_depth
+		and map.water_level_m() - map.height_m(at.x, at.y) > harbour_depth()
 
 
 func _ground_cm(cell: int) -> int:
@@ -551,6 +551,11 @@ func _plan_removal(p: RoadPlan, line: Array[Vector2i]) -> void:
 		p.cost[good] = full[good] / 2
 	if p.cells.is_empty():
 		p.problem = Problem.NOTHING
+
+
+## How deep the water under piers and quays may be (m).
+func harbour_depth() -> float:
+	return _sim.privileges.value(Privileges.HARBOUR_DEPTH, _sim.balance.harbour_depth)
 
 
 ## Finds where the line runs over water and spans it with an arch from bank to bank.

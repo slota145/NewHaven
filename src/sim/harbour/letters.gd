@@ -49,7 +49,19 @@ func find(id: int) -> Letter:
 	for l: Letter in list:
 		if l.id == id:
 			return l
-	return null
+	return _sim.privileges.order() if id == Privileges.ORDER_ID else null
+
+
+## Everything goods are sent for: accepted letters, then the chosen privilege.
+func orders() -> Array[Letter]:
+	var out: Array[Letter] = []
+	for l: Letter in list:
+		if l.state == Letter.State.ACCEPTED:
+			out.append(l)
+	var book := _sim.privileges.order()
+	if book:
+		out.append(book)
+	return out
 
 
 func accepted() -> int:
@@ -91,9 +103,8 @@ func _past(l: Letter) -> void:
 ## Goods of this kind the accepted letters still wait for (what is being carried aboard counts as sent).
 func missing(good: StringName) -> int:
 	var n := 0
-	for l: Letter in list:
-		if l.state == Letter.State.ACCEPTED:
-			n += l.missing(good)
+	for l: Letter in orders():
+		n += l.missing(good)
 	if loading and loading["good"] == good and find(loading["letter"]):
 		n -= loading["n"]
 	return n
@@ -109,11 +120,10 @@ func short(good: StringName) -> int:
 ## All goods that lie on the quay or are asked for.
 func goods() -> Array[StringName]:
 	var out: Array[StringName] = []
-	for l: Letter in list:
-		if l.state == Letter.State.ACCEPTED:
-			for good: StringName in l.wants:
-				if good not in out:
-					out.append(good)
+	for l: Letter in orders():
+		for good: StringName in l.wants:
+			if good not in out:
+				out.append(good)
 	for good: StringName in quay:
 		if quay[good] > 0 and good not in out:
 			out.append(good)
@@ -131,11 +141,10 @@ func spare(good: StringName) -> int:
 ## Of what this letter lacks, how much already lies on the quay (letters accepted earlier go first).
 func waiting(l: Letter, good: StringName) -> int:
 	var n: int = quay.get(good, 0)
-	for other: Letter in list:
+	for other: Letter in orders():
 		if other == l:
 			break
-		if other.state == Letter.State.ACCEPTED:
-			n -= other.missing(good)
+		n -= other.missing(good)
 	return clampi(n, 0, l.missing(good))
 
 
@@ -259,9 +268,7 @@ func busy() -> bool:
 
 ## A whole letter could be loaded.
 func _some_ready() -> bool:
-	for l: Letter in list:
-		if l.state != Letter.State.ACCEPTED:
-			continue
+	for l: Letter in orders():
 		var all := true
 		for good: StringName in l.wants:
 			all = all and waiting(l, good) >= l.missing(good)
@@ -273,9 +280,7 @@ func _some_ready() -> bool:
 func _next_lot() -> void:
 	if not _sim.harbour.ship.unloading.is_empty() or _sim.tick > _sim.harbour.ship.leave_tick + PATIENCE:
 		return
-	for l: Letter in list:
-		if l.state != Letter.State.ACCEPTED:
-			continue
+	for l: Letter in orders():
 		for good: StringName in l.wants:
 			var n := mini(mini(LOT, quay.get(good, 0)), l.missing(good))
 			if n > 0:
@@ -303,10 +308,17 @@ func _aboard() -> void:
 		put(good, loading["n"])  # put aside meanwhile: back to the quay
 		loading = {}
 		return
-	l.sent[good] = l.sent.get(good, 0) + loading["n"]
+	# another page of the book may have been chosen meanwhile
+	var n := clampi(l.missing(good), 0, loading["n"])
+	put(good, loading["n"] - n)
+	if n:
+		l.sent[good] = l.sent.get(good, 0) + n
 	loading = {}
 	if l.complete():
-		_reward(l)
+		if l.id == Privileges.ORDER_ID:
+			_sim.privileges.grant(l.def_id)
+		else:
+			_reward(l)
 
 
 func _reward(l: Letter) -> void:

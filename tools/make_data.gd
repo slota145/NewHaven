@@ -154,6 +154,21 @@ func _initialize() -> void:
 		{"workers": 2, "time": 0, "carts": true, "jobs": ["woźnica", "woźniczka"]}, [],
 		{"yard": 3.2, "open": true, "spots": [Vector3(0, 0.6, 90), Vector3(0, 2.6, 270)], "poses": ["stand", "stand"]})
 	# --- letters (numbers for 50 people; gold makes up what the other gifts are not worth)
+	_privilege(&"deep_harbour", &"port", Vector2i(0, 1), "Port na głębokiej wodzie",
+		"Król przysyła mistrza od długich pali i jeszcze dłuższych opowieści. Nabrzeża i pomosty staną nawet tam, gdzie dna nie widać.",
+		"icons/road_quay_high", "deep_harbour", [], {&"planks": 80, &"stone": 120, &"fish": 30, &"gold": 25}, {&"harbour_depth": 12.0})
+	_privilege(&"ship_plan", &"port", Vector2i(1, 0), "Plan nowego statku",
+		"Rysunki większego statku, z podpisem króla i śladem po kubku. Sam statek zbudujemy w jednej z następnych aktualizacji gry.",
+		"symbols/ship", "ship_plan", [&"deep_harbour"], {&"planks": 150, &"leather": 20, &"wool": 30, &"gold": 45})
+	_privilege(&"big_fields", &"fields", Vector2i(0, 1), "Większe pola",
+		"Pola i ogrody dwa razy większe: do 800 m². Król pytał, czy widać je z pałacu. Jeszcze nie, ale to dobry początek.",
+		"icons/build_field", "big_fields", [], {&"planks": 60, &"stone": 40, &"bread": 40, &"gold": 15}, {&"field_cells": 800.0})
+	for page: Array in [[&"crane", &"port", Vector2i(1, 2), "Dźwig portowy", [&"deep_harbour"]], [&"lighthouse", &"port", Vector2i(2, 1), "Latarnia morska", [&"ship_plan", &"crane"]],
+			[&"big_herds", &"fields", Vector2i(1, 0), "Większe stada", [&"big_fields"]], [&"new_crops", &"fields", Vector2i(1, 2), "Nowe uprawy", [&"big_fields"]],
+			[&"extensions", &"crafts", Vector2i(0, 1), "Rozbudowy warsztatów", []], [&"new_crafts", &"crafts", Vector2i(1, 1), "Nowe warsztaty", [&"extensions"]],
+			[&"town_houses", &"town", Vector2i(0, 1), "Domy miejskie", []], [&"town_hall", &"town", Vector2i(1, 1), "Ratusz", [&"town_houses"]], [&"great_works", &"town", Vector2i(2, 1), "Wielkie budowle", [&"town_hall"]],
+			[&"parks", &"beauty", Vector2i(0, 1), "Parki", []], [&"fountains", &"beauty", Vector2i(1, 0), "Fontanny", [&"parks"]], [&"statues", &"beauty", Vector2i(1, 2), "Posągi", [&"parks"]]]:
+		_privilege(page[0], page[1], page[2], page[3], "", "", "", page[4])
 	_letter(&"king_first", &"king", "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem.",
 		"Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!", {&"wood": 30}, {&"planks": 10}, 0, true)
 	_letter(&"king_feast", &"king", "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła.",
@@ -205,6 +220,25 @@ func _initialize() -> void:
 	_setup("sandbox", "Piaskownica", "Budowanie bez kosztów i bardzo szybko — do swobodnego tworzenia.",
 		{&"wood": 999, &"planks": 999, &"bread": 999}, 0.1, true, 6, 4)
 	quit()
+
+
+## A page of the Book of Privileges; without a price it is only a promise.
+func _privilege(id: StringName, tab: StringName, place: Vector2i, title: String, text: String, icon: String, picture: String,
+		needs: Array, cost: Dictionary = {}, effects: Dictionary = {}) -> void:
+	var def := PrivilegeDef.new()
+	def.id = id
+	def.tab = tab
+	def.place = place
+	def.title = title
+	def.text = text
+	def.icon = icon
+	def.picture = picture
+	def.needs.assign(needs)
+	def.cost.assign(cost)
+	def.effects.assign(effects)
+	def.planned = cost.is_empty()
+	DirAccess.make_dir_recursive_absolute("res://data/privileges")
+	ResourceSaver.save(def, "res://data/privileges/%s.tres" % id)
 
 
 ## What the other gifts are not worth comes in gold; a letter pays a third more than the merchant would.
