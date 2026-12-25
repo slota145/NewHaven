@@ -77,15 +77,23 @@ func show_work(progress: float) -> void:
 		m.box(a + along - Vector3(0.065, 0.3, 0.065), a + along + Vector3(0.065, PastureModels.FENCE + 0.08, 0.065), PastureModels.POST)
 	if has_shed and progress > 0.3:
 		var one := MeshBuilder.new()
-		PastureModels.shed(one, 0.6, 1.0 if progress >= 1.0 else (progress - 0.3) / 0.75)
+		_build_shed(one, 1.0 if progress >= 1.0 else (progress - 0.3) / 0.75)
 		m.append(one, shed)
 	if progress >= 1.0:
-		PastureModels.trough(m, trough)
-		PastureModels.rack(m, rack)
-		PastureModels.salt(m, _on(_beside(rack, Vector3(1.3, 0, 0))))
-		_worn(m)
+		_furnish(m)
 		_finish()
 	mesh = m.build() if not m.is_empty() else null
+
+
+func _build_shed(m: MeshBuilder, progress: float) -> void:
+	PastureModels.shed(m, 0.6, progress)
+
+
+func _furnish(m: MeshBuilder) -> void:
+	PastureModels.trough(m, trough)
+	PastureModels.rack(m, rack)
+	PastureModels.salt(m, _on(_beside(rack, Vector3(1.3, 0, 0))))
+	_worn(m)
 
 
 func _finish() -> void:
@@ -103,10 +111,8 @@ func _finish() -> void:
 func _process(delta: float) -> void:
 	if _leaf.get_parent() == null:
 		return
+	_swing_gate(delta)
 	var h := _b.herd
-	_swing = move_toward(_swing, 1.0 if gate_wanted else 0.0, delta * 1.6)
-	gate_wanted = false
-	_leaf.basis = Basis(Vector3.UP, _leaf_yaw - smoothstep(0.0, 1.0, _swing) * 1.75)
 	var size := 0
 	if h and h.hay > 0:
 		size = clampi(ceili(float(h.hay) / maxi(Shepherding.hay_wanted(h), 1) * PastureModels.STACKS), 1, PastureModels.STACKS)
@@ -116,6 +122,12 @@ func _process(delta: float) -> void:
 			_stacks[size] = PastureModels.stack(size)
 		_stack.mesh = _stacks[size] if size else null
 	_rack_hay.visible = h != null and _sim.tick < h.fed_until and h.fed_until > 0
+
+
+func _swing_gate(delta: float) -> void:
+	_swing = move_toward(_swing, 1.0 if gate_wanted else 0.0, delta * 1.6)
+	gate_wanted = false
+	_leaf.basis = Basis(Vector3.UP, _leaf_yaw - smoothstep(0.0, 1.0, _swing) * 1.75)
 
 
 # --- where things are ---------------------------------------------------------------------------------------
@@ -131,6 +143,10 @@ func _on(p: Vector3) -> Vector3:
 
 static func _beside(at: Transform3D, by: Vector3) -> Vector3:
 	return at * by
+
+
+func herd() -> FarmHerd:
+	return _b.herd
 
 
 ## Whether a sheep can be there.

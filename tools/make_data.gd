@@ -86,6 +86,11 @@ func _initialize() -> void:
 		Color(0.5, 0.62, 0.3), Color(0.86, 0.72, 0.42), 2.2, false,
 		{"workers": 1, "outputs": {&"wool": 2, &"meat": 1}, "time": 60, "harvest": &"sheep", "jobs": ["pasterz", "pasterka"]}, [],
 		{"field": true, "pasture": true, "least": 60, "cut": 4, "fill": 4, "spots": [Vector3(0, 0, 0)], "poses": ["stand"]})
+	_building(&"pig_pen", "Zagroda świń", &"food", Vector2i(12, 10), {&"wood": 10, &"stone": 8, &"planks": 4}, 260,
+		"Obrysuj kawałek ziemi, a płot, kamienny chlew, koryto i błotko powstaną same. Świnie mnożą się najszybciej i dają najwięcej mięsa, a do tego trochę skór. Świniarz codziennie przynosi im wiadro z magazynu: nadwyżkę warzyw, a gdy jej nie ma, same obierki. Pierwsze przypłyną statkiem. Na mięso idzie tylko nadwyżka stada.",
+		Color(0.45, 0.33, 0.22), Color(0.4, 0.46, 0.28), 2.2, false,
+		{"workers": 1, "outputs": {&"meat": 14, &"hide": 1}, "time": 60, "harvest": &"pigs", "jobs": ["świniarz", "świniarka"]}, [],
+		{"field": true, "pasture": true, "least": 60, "cut": 4, "fill": 4, "spots": [Vector3(0, 0, 0)], "poses": ["stand"]})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej zboża. Sieje się latem i jesienią, a żniwa są raz w roku, na początku lata: wtedy pomaga każdy, kto ma wolne ręce. Jeden zbiór starcza na długo, więc do pierwszych żniw osadę muszą wyżywić rybacy, myśliwi i zbieracze.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 576}, "time": 1680, "jobs": ["rolnik", "rolniczka"]}, [],

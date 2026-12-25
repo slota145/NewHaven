@@ -419,7 +419,7 @@ func _process(delta: float) -> void:
 				# from the door to the table, still with the basket
 				pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
 				_show_catch(c, Transform3D(basis, pos + basis * LOAD))
-			elif c.basket and c.walk and c.basket_good != Shepherding.LEADS and not _on_water(pos):
+			elif c.basket and c.walk and c.basket_good not in [Shepherding.LEADS, PigKeeping.SCRAPS] and not _on_water(pos):
 				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 				var arms := Transform3D(basis, pos + basis * LOAD)
 				if c.basket_good == Poultry.CRATE:
@@ -1763,7 +1763,26 @@ func _shepherd_pose(c: Citizen, b: Building, beat: float, chop: float, at: Trans
 			return 138.0 + fposmod(_seconds * 0.7, 1.0) * PI * 4.0 / 60.0
 		&"count":
 			return 17.0 + beat * 0.999
+		&"wet":
+			_sprinkle(c.id, at, 0.0)
+			return 140.25
+		&"feed":
+			_pour(c.id, at)
+			return 140.25
+		&"pail":
+			return 140.25 if job.step >= 0.85 else 0.0
+		&"scratch":
+			return 138.5 + 0.12 * sin(_seconds * 9.0)
 	return 0.0
+
+
+## Scraps tumble out of the pail.
+func _pour(who: int, at: Transform3D) -> void:
+	for i: int in 11:
+		var h := hash(Vector2i(who, i))
+		var t := fposmod(_seconds * 1.7 + i / 11.0, 1.0)
+		var p := Vector3(-0.3 + ((h & 31) / 31.0 - 0.5) * 0.3, 0.68 + 0.14 * t - 0.62 * t * t, 0.62 + 0.42 * t)
+		_show_load(StringName("scrap_%d" % (i % 3)), Transform3D(Basis(Vector3(0.6, 0.8, 0), t * 6.0 + i), at * p))
 
 
 ## Water from the can, over the plants ahead.
@@ -1911,7 +1930,7 @@ func _number_workers() -> void:
 		elif house.def_id == CoopModels.COOP:
 			_coop_ids.append(house.id)
 			_crafts[house.id] = []
-		elif house.def_id == PastureModels.PASTURE:
+		elif house.def_id in [PastureModels.PASTURE, StyModels.PEN]:
 			_pasture_ids.append(house.id)
 		elif house.def_id == SawmillModels.MILL:
 			_sawmills.append(house.id)
@@ -2237,7 +2256,9 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
 	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:
-		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit == PastureModels.PASTURE else &"grain_shovel"
+		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit in [PastureModels.PASTURE, StyModels.PEN] else &"grain_shovel"
+	if outfit == StyModels.PEN and pose >= 138.0:
+		return &"pail_pour" if pose >= 140.0 and pose < 142.0 else &""
 	if outfit == PastureModels.PASTURE and pose >= 138.0 and pose < 140.0:
 		return &"shears"
 	if pose >= 138.34 and pose < 140.0:
@@ -2273,6 +2294,10 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 			return &"arm_basket" if pose >= 9.0 and pose < 11.0 else &""
 		PastureModels.PASTURE:
 			return &"crook" if pose < 3.0 or pose >= 17.0 and pose < 19.0 and c.act == Citizen.Act.WORK else &""
+		StyModels.PEN:
+			if c.basket and c.basket_good == PigKeeping.SCRAPS:
+				return &"pail_full" if c.basket > PigKeeping.FULL else &"pail"
+			return &"stick" if pose < 3.0 and c.basket == 0 else &""
 		&"net_house":
 			return &"net" if pose >= 1.0 and pose < 3.0 and c.act == Citizen.Act.CREW and c.id % 2 == 0 else &""
 		&"fisher_hut":

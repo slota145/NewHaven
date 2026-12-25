@@ -45,6 +45,9 @@ const TICKS: Dictionary[FarmHerd.Chore, int] = {FarmHerd.Chore.WATER: 20, FarmHe
 	FarmHerd.Chore.WATCH: 45, FarmHerd.Chore.RAKE: 18, FarmHerd.Chore.CLOSE: 24}
 const SPREAD_TICKS := 14
 
+## What this one keeps, and what the chronicle says when they step off the ship, are left here by somebody, are at home.
+var kind := HARVEST
+var tells: Array[StringName] = [&"sheep_landed", &"sheep_left", &"first_sheep"]
 ## What the chronicle has told already.
 var _told: Dictionary[StringName, bool] = {}
 var _sim: Simulation
@@ -58,10 +61,18 @@ static func keeps(def: BuildingDef) -> bool:
 	return def != null and def.harvest == HARVEST
 
 
-## Sheep there is land for.
+## Sheep there is land for (any herd: most).
 @warning_ignore("integer_division")
 static func room(cells: int) -> int:
 	return clampi(cells / LAND, LEAST, MOST)
+
+
+func most(cells: int) -> int:
+	return room(cells)
+
+
+func grow_ticks() -> int:
+	return GROW_TICKS
 
 
 func step() -> void:
@@ -69,14 +80,16 @@ func step() -> void:
 		return
 	for id: int in _sim.buildings.buildings:
 		var b: Building = _sim.buildings.buildings[id]
-		if b.done and keeps(_sim.building_defs.get(b.def_id)):
+		var def: BuildingDef = _sim.building_defs.get(b.def_id)
+		if b.done and def and def.harvest == kind:
 			_live(b, herd(b))
 
 
 func herd(b: Building) -> FarmHerd:
 	if b.herd == null:
 		b.herd = FarmHerd.new()
-		b.herd.limit = room(b.cells.size())
+		b.herd.limit = most(b.cells.size())
+		b.herd.grow = grow_ticks()
 	return b.herd
 
 
@@ -86,7 +99,7 @@ static func full(b: Building) -> bool:
 
 func set_limit(building_id: int, limit: int) -> void:
 	var b: Building = _sim.buildings.buildings[building_id]
-	herd(b).limit = clampi(limit, LEAST, room(b.cells.size()))
+	herd(b).limit = clampi(limit, LEAST, most(b.cells.size()))
 
 
 func _season() -> int:
@@ -111,6 +124,11 @@ func _live(b: Building, h: FarmHerd) -> void:
 	if h.coming != FarmHerd.Coming.HOME:
 		_first(b, h)
 		return
+	_grow(b, h)
+
+
+func _grow(_b: Building, h: FarmHerd) -> void:
+	var tick := _sim.tick
 	var hunger := hungry(h)
 	var n := h.count(tick)
 	for s: FarmHerd.Sheep in h.sheep:
@@ -184,15 +202,20 @@ func _first(b: Building, h: FarmHerd) -> void:
 		FarmHerd.Coming.AT_SEA:
 			if harbour.berth() == null:
 				_stray(b, h)
+			elif _others(h, FarmHerd.Coming.LANDING):
+				return  # one herd after the other
 			elif harbour.moored() and _sim.tick >= harbour.ship.moor_tick + HarbourSystem.PLANK_TICKS + EVERY:
 				h.land_tick = _sim.tick + HarbourSystem.PERSON_TICKS * 2
 				for c: Citizen in _sim.population.citizens.values():
 					if c.act == Citizen.Act.ABOARD:
 						h.land_tick = maxi(h.land_tick, c.until_tick + HarbourSystem.PERSON_TICKS * 2)  # people first
 				h.cell = _sim.region.index(harbour.berth().foot.x, harbour.berth().foot.y)
+				if _others(h, FarmHerd.Coming.WAITING):
+					var beside := _sim.paths.nearest_free(harbour.berth().foot.x + 3, harbour.berth().foot.y, 5)
+					h.cell = beside if beside >= 0 else h.cell
 				h.coming = FarmHerd.Coming.LANDING
 				_buy(h)
-				_sim.chronicle.add(&"sheep_landed", [harbour.ship.name])
+				_sim.chronicle.add(tells[0], [harbour.ship.name])
 		FarmHerd.Coming.LANDING:
 			if _sim.tick >= h.land_tick + h.sheep.size() * HarbourSystem.PERSON_TICKS:
 				h.coming = FarmHerd.Coming.WAITING
@@ -204,6 +227,14 @@ func _first(b: Building, h: FarmHerd) -> void:
 			h.coming = FarmHerd.Coming.WAITING  # the shepherd works somewhere else now: they stay where they are
 
 
+## Whether another herd is just at this.
+func _others(h: FarmHerd, coming: FarmHerd.Coming) -> bool:
+	for b: Building in _sim.buildings.buildings.values():
+		if b.herd and b.herd != h and b.herd.coming == coming:
+			return true
+	return false
+
+
 ## No ship can come: somebody passing by leaves them near the store.
 func _stray(b: Building, h: FarmHerd) -> void:
 	h.coming = FarmHerd.Coming.WAITING
@@ -211,7 +242,7 @@ func _stray(b: Building, h: FarmHerd) -> void:
 	var near := _sim.paths.nearest_free(floori(at.x) + 3, floori(at.y) + 3, 5)
 	h.cell = near if near >= 0 else _sim.routine.door_cell(b)
 	_buy(h)
-	_sim.chronicle.add(&"sheep_left")
+	_sim.chronicle.add(tells[1])
 
 
 func _buy(h: FarmHerd) -> void:
@@ -235,7 +266,7 @@ func next(c: Citizen, b: Building, left: int) -> bool:
 		_empty_hands(c)
 		h.coming = FarmHerd.Coming.HOME
 		h.cell = -1
-		_once(&"first_sheep")
+		_once(tells[2])
 	elif c.basket and c.basket_good == DUNG:
 		var field := field_at(c.cell)
 		if field and c.basket == 1:
@@ -260,6 +291,8 @@ func next(c: Citizen, b: Building, left: int) -> bool:
 		_done(b, h)
 		if was == FarmHerd.Chore.RAKE and _carry_dung(c, b, h):
 			return true
+	if _errand(c, b, h, left):
+		return true
 	var chore := _due(b, h, left)
 	if chore == FarmHerd.Chore.NONE:
 		return false
@@ -268,11 +301,24 @@ func next(c: Citizen, b: Building, left: int) -> bool:
 		return true
 	h.chore = chore
 	h.chore_from = _sim.tick
-	h.chore_until = _sim.tick + TICKS[chore]
-	if chore == FarmHerd.Chore.SHEAR:
-		h.target = to_shear(h).id
-	_sim.routine.stay(c, Citizen.Act.WORK, door, TICKS[chore], b.id)
+	h.chore_until = _sim.tick + _ticks(chore)
+	h.target = _target(h, chore)
+	_sim.routine.stay(c, Citizen.Act.WORK, door, _ticks(chore), b.id)
 	return true
+
+
+## Something to fetch first.
+func _errand(_c: Citizen, _b: Building, _h: FarmHerd, _left: int) -> bool:
+	return false
+
+
+## The animal this is done to (id).
+func _target(h: FarmHerd, chore: FarmHerd.Chore) -> int:
+	return to_shear(h).id if chore == FarmHerd.Chore.SHEAR else 0
+
+
+func _ticks(chore: FarmHerd.Chore) -> int:
+	return TICKS[chore]
 
 
 func _empty_hands(c: Citizen) -> void:
@@ -334,10 +380,14 @@ func _done(b: Building, h: FarmHerd) -> void:
 			h.watch_slot = _sim.tick / 180
 		FarmHerd.Chore.CLOSE:
 			h.closed_day = day
-			for s: FarmHerd.Sheep in surplus(h):
-				h.sheep.erase(s)
-				b.output[MEAT] = b.output.get(MEAT, 0) + MEAT_PER_SHEEP
+			_butcher(b, h)
 	h.chore = FarmHerd.Chore.NONE
+
+
+func _butcher(b: Building, h: FarmHerd) -> void:
+	for s: FarmHerd.Sheep in surplus(h):
+		h.sheep.erase(s)
+		b.output[MEAT] = b.output.get(MEAT, 0) + MEAT_PER_SHEEP
 
 
 # --- dung for the fields ------------------------------------------------------------------------------------

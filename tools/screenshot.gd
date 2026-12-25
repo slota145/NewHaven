@@ -136,6 +136,10 @@ func _run() -> void:
 		await _coop(game, out, part)
 		quit()
 		return
+	if part.begins_with("pigs_"):
+		await _pigs(game, out, part)
+		quit()
+		return
 	if part.begins_with("sheep_"):
 		await _sheep(game, out, part)
 		quit()
@@ -2036,6 +2040,153 @@ func _coop(game: Node, out: String, part: String) -> void:
 		_save(out, "work_%d_a" % chore)
 		await _frames(25)
 		_save(out, "work_%d_b" % chore)
+
+
+func _run_pigs(game: Node, seconds: float) -> void:
+	var sim: Simulation = game.runner.simulation
+	for i: int in roundi(seconds * 10.0):
+		if i % 3 == 0:
+			sim.step()
+			game.citizens_view._process(0.0)
+		game.pigs.step(0.1, sim.tick + (i % 3) / 3.0, 1.0, Vector2(game.rig.target.x, game.rig.target.z), 10.0)
+
+
+## A pig pen: looks and stages (pigs_look), the mud and its guests (pigs_mud), the seasons (pigs_year), what the keeper does
+## (pigs_work), night (pigs_night), the cards and the panel (pigs_ui).
+func _pigs(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(4, 0)
+	sim.stockpile.add(&"bread", 90)
+	sim.stockpile.add(&"carrots", 60)
+	var size := sim.region.size
+	var o := Vector2i.ZERO
+	var plot := Vector2i(15, 12)
+	for x: int in range(20, size - 40, 3):
+		for z: int in range(20, size - 40, 3):
+			var rect := Rect2i(x - 2, z - 2, plot.x + 4, plot.y + 4)
+			if o == Vector2i.ZERO and _free(sim, rect) and sim.buildings.plan_field(&"pig_pen", FieldPlan.rect_cells(Rect2i(Vector2i(x, z), plot), size)).cells.size() == plot.x * plot.y:
+				o = Vector2i(x, z)
+	var wanted := PackedInt32Array()
+	for cell: int in FieldPlan.rect_cells(Rect2i(o, plot), size):
+		@warning_ignore("integer_division")
+		var c := Vector2i(cell % size, cell / size) - o
+		if c.x + c.y > 2 and (plot.x - 1 - c.x) + c.y > 3 and c.x + (plot.y - 1 - c.y) > 1:
+			wanted.append(cell)
+	var b: Building = sim.buildings.buildings[sim.buildings.place_field(&"pig_pen", wanted)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * (o.y + (plot.y >> 1)) + o.x + (plot.x >> 1)
+	_clear_around(game, middle, 20.0)
+	if part == "pigs_look":
+		_hour(sim, 10)
+		for p: float in [0.5, 0.9]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 30.0, 22.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	var h := sim.pig_keeping.herd(b)
+	sim.pig_keeping._buy(h)
+	h.coming = FarmHerd.Coming.HOME
+	for i: int in 4:
+		h.add(false, sim.tick - PigKeeping.PIG_GROWS * 2)
+	for i: int in 6:
+		h.add(false, sim.tick - [300, 1500, 4000, 500, 2500, 5500][i]).mother = h.sheep[1 + i / 2].id
+	_look(game, middle, 30.0, 20.0)
+	await _frames(3)
+	var node: PigPenNode = game.buildings_view.field(b.id)
+	var cell_of := func(p: Vector2) -> int: return sim.region.index(floori(p.x), floori(p.y))
+	var sty: int = cell_of.call(Vector2(node.shed.origin.x, node.shed.origin.z))
+	var open := rad_to_deg(node.shed.basis.get_euler().y) + 45.0
+	if part == "pigs_look":
+		_run_pigs(game, 10.0)
+		for yaw: float in [30.0, 120.0, 210.0, 300.0]:
+			_look(game, middle, yaw, 20.0)
+			await _frames(10)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, sty, open, 9.0)
+		await _frames(10)
+		_save(out, "sty")
+		_look(game, middle, 30.0, 85.0)
+		await _frames(10)
+		_save(out, "far")
+	elif part == "pigs_mud":
+		_hour(sim, 13)
+		for i: int in 6:
+			_run_pigs(game, 12.0)
+			_look(game, cell_of.call(node.wallow), open + 20.0 * i - 40.0, 6.5 if i % 2 == 0 else 10.0)
+			await _frames(6)
+			_save(out, "mud_%d" % i)
+	elif part == "pigs_year":
+		for season: int in 4:
+			sim.tick = (season * 6 + 2) * GameCalendar.MINUTES_PER_DAY + 12 * 60
+			node.mud = PigPenNode.SIZES[season]
+			h.fed_until = sim.tick + 600
+			_run_pigs(game, 14.0)
+			_look(game, cell_of.call(node.wallow.lerp(Vector2(node.shed.origin.x, node.shed.origin.z), 0.3)), open, 14.0)
+			await _frames(30)
+			_save(out, "season_%d" % season)
+	elif part == "pigs_night":
+		_hour(sim, 18)
+		for i: int in 4:
+			_run_pigs(game, 13.0)
+			_look(game, sty, open, 10.0)
+			await _frames(6)
+			_save(out, "night_%d" % i)
+	elif part == "pigs_ui":
+		_hour(sim, 11)
+		game.build_tool.selected.emit(b.id)
+		await _frames(40)
+		_save(out, "panel")
+		game.build_tool.selected.emit(0)
+		game.build_bar.open(3)
+		await _frames(20)
+		_save(out, "cards")
+		game.build_bar.open(-1)
+		game.field_tool.start(&"pig_pen")
+		await _frames(10)
+		_save(out, "draw")
+	elif part == "pigs_pail":
+		_hour(sim, 7)
+		var shots := 0
+		for i: int in 1200:
+			sim.step()
+			game.citizens_view._process(0.0)
+			var c: Citizen = sim.workforce.workers_of(b.id)[0]
+			if c.basket_good == PigKeeping.SCRAPS and c.walk and c.walk.progress(sim.tick) > (3.0 if shots == 0 else 16.0) and (shots == 0 or c.basket > 1):
+				var p: Vector4 = game.citizens_view.position_of(c, sim.tick)
+				_look(game, cell_of.call(Vector2(p.x, p.z)), rad_to_deg(p.w) + 40.0, 5.0)
+				await _frames(12)
+				_save(out, "pail_%d" % shots)
+				shots += 1
+				if shots == 2:
+					break
+	else:
+		_hour(sim, 8)
+		for chore: int in [FarmHerd.Chore.FEED, FarmHerd.Chore.WET, FarmHerd.Chore.SCRATCH, FarmHerd.Chore.RAKE]:
+			var c: Citizen = sim.workforce.workers_of(b.id)[0]
+			for i: int in 900:
+				if c.act == Citizen.Act.WORK and c.walk == null:
+					break
+				sim.step()
+			h.chore = chore as FarmHerd.Chore
+			h.pail = 5 if chore == FarmHerd.Chore.FEED else 0
+			h.chore_from = sim.tick
+			h.chore_until = sim.tick + 60
+			c.until_tick = sim.tick + 60
+			h.target = h.sheep[1].id if chore == FarmHerd.Chore.SCRATCH else 0
+			_run_pigs(game, 8.0)
+			var at := node.shepherd(h, sim.tick).at
+			_look(game, cell_of.call(Vector2(at.x, at.z)), open + (30.0 if chore != FarmHerd.Chore.SCRATCH else 60.0), 6.0)
+			for k: int in 2:
+				await _frames(8)
+				_save(out, "work_%d_%d" % [chore, k])
+				_run_pigs(game, 0.8 if chore != FarmHerd.Chore.SCRATCH else 5.0)
+			h.chore = FarmHerd.Chore.NONE
+			h.fed_slot = -1
 
 
 ## So many seconds of the game for the sheep, without drawing them.

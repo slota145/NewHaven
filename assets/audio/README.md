@@ -81,3 +81,7 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | sheep_b | b03d4284-8405-4aed-a293-8623a7b790b7 |
 | lamb_a | 83f4a0a7-9618-43b0-8db4-5273450b92e8 |
 | shears_a | d2ad92ff-864a-4056-9493-7b1529a1973d |
+| pig_a | 529a45fe-4a99-469f-9da3-d21e09c9e571 |
+| pig_b | 1dac5ef3-8892-4b44-8acf-c7ac7d4b779b |
+| piglet_a | fbb2abd1-aa1c-4ada-92c5-73e7b8059acc |
+| mud_a | 0680f00f-2d9c-40fd-8654-ec6c0d8f54d9 |

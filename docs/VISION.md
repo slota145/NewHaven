@@ -330,7 +330,7 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
 - Zimą jedzą siano. Głodne nie zdychają, tylko dają mniej. Nawóz poprawia plony na polach. Małe rodzą się i dorastają na oczach gracza.
 - Stada mają limit (płynność na telefonie); po kurach test na telefonie autora.
 - Na później: kozy na strome zbocza, kaczki i gęsi przy porcie, ule, pies pasterski, osiołek do wozu.
-- **Kolejność:** ✅ 1. kury i kurnik (2026-12-24) → ✅ 2. pastwiska i owce (2026-12-25; koce z wełny później) → test na telefonie autora → 3. świnie → 4. krowy, mleko i ser.
+- **Kolejność:** ✅ 1. kury i kurnik (2026-12-24) → ✅ 2. pastwiska i owce (2026-12-25; koce z wełny później) → ✅ 3. świnie i błotko (2026-12-25; prawdziwy deszcz to osobny pomysł) → test na telefonie autora → 4. krowy, mleko i ser.
 - Prompty do Gemini: `assets/concepts/nature/livestock.md`.
 
 ## 18. Dźwięki, interfejs, humor i dużo towarów (2026-12-23)

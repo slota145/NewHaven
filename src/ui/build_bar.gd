@@ -11,7 +11,7 @@ const GROUPS: Array[Array] = [
 	["road", "Drogi", [], []],
 	["house", "Domy", [&"housing"], []],
 	["bread", "Jedzenie", [&"food"], []],
-	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture"]],
+	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
 	["anchor", "Port", [], [&"shipyard", &"net_house"]]]
@@ -363,7 +363,7 @@ func _refresh_field() -> void:
 		_info.text = "%s: %s — obrysuj grządki palcem albo przeciągnij na skos" % [def.display_name, CropPicker.name_of(_fields.crop).to_lower()]
 		return
 	if p == null and def.pasture:
-		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, wiata i koryto powstaną same" % def.display_name
+		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, %s i koryto powstaną same" % [def.display_name, "chlew, błotko" if PigKeeping.pigs(def) else "wiata"]
 		return
 	if p == null:
 		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
@@ -371,7 +371,7 @@ func _refresh_field() -> void:
 	var parts: PackedStringArray = ["%s — %d m²" % [def.display_name, p.cells.size()]]
 	if p.problem == BuildingSystem.Problem.NONE or p.problem == BuildingSystem.Problem.COST:
 		if def.pasture:
-			parts.append("owce: do %d · pasterz: 1 (wolne ręce: %d)" % [Shepherding.room(p.cells.size()), _sim.workforce.unemployed()])
+			parts.append("%s: do %d · %s: 1 (wolne ręce: %d)" % ["świnie" if PigKeeping.pigs(def) else "owce", _sim.herder(def).most(p.cells.size()), "świniarz" if PigKeeping.pigs(def) else "pasterz", _sim.workforce.unemployed()])
 		else:
 			_farm_parts(parts, p, def)
 		if not _sim.setup.free_building:

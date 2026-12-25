@@ -915,3 +915,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Pierwsze owce schodzą po trapie za osadnikami, a bez portu zostawia je wędrowny pasterz; pasterz sam je przyprowadza.
   `PastureNode` sam znajduje miejsce na wiatę (5 × 5 m na planie L, gdy się zmieści), koryto, paśnik i stóg; `SheepView` wie, gdzie stoi każda owca (tego nie ma w zapisie).
   Wędrówki ludzi omijają pastwiska (`PathGrid.FENCE_COST`). Krawiec ma drugi przepis: 3 wełny → płaszcz. Testy: `test_sheep`, `test_sheep_view`.
+- **Zagroda świń (2026-12-25):** `PigKeeping` dziedziczy po `Shepherding` (przypłynięcie, prowadzenie do domu, nawóz) i ma własne zasady: 10 m² na świnię
+  (3–14, do tego najwyżej 10 młodych na tucz), miot 3–5 prosiąt, dorastanie 5 dni, z nadwyżki 20 mięsa i skóra. `Simulation.herder(def)` mówi, kto prowadzi stado.
+  Świniarz raz dziennie idzie z wiadrem do składu: bierze warzywa tylko ponad jedno na mieszkańca, inaczej same obierki (mniejszy miot i 12 mięsa); bez wiadra nie ma prosiąt.
+  Widok: `PigPenNode` (chlew `StyModels` na planie L, błotko zależne od pory roku: jesienią największe, latem schnie i jest podlewane, zimą zamarza), `PigsView` na bazie `SheepView`.
+  **Pogody (deszczu) w grze nie ma**, błotko zna tylko porę roku. Błoto i drapanie niczego nie zmieniają w zasadach. Testy: `test_pigs`, `test_pigs_view`.

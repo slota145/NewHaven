@@ -201,6 +201,15 @@ const LINES: Dictionary[StringName, Array] = {
 		"One naprawdę chodzą za mną? A może to ja chodzę przed nimi…",
 		"Siano na zimę samo się nie ususzy. Sprawdzał[em|am].",
 	],
+	&"pig_pen": [
+		"Uwaga pod nogi! Nie wy. Ja.",
+		"Prosię przebiegło mi między nogami. Znowu. To chyba sport.",
+		"Czyste nie będą. Szczęśliwe owszem.",
+		"Knur ma dziś humor. Dostał podwójne drapanie.",
+		"Obierki dla nich, marchewka dla mnie. No dobrze, pół marchewki.",
+		"Mył[em|am] buty rano. Nie wiem po co.",
+		"One leżą w błocie, a ja pracuję. Kto tu jest mądrzejszy?",
+	],
 	&"cart_shed": [
 		"Koło skrzypi, bo lubi śpiewać.",
 		"Kto pcha, ten jedzie. No, prawie.",
@@ -460,7 +469,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
-	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"shipyard": ["szkutnik", "szkutniczka"],
 }
 

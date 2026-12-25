@@ -23,7 +23,7 @@ const MODELS: Array[AnimalMeshes.Model] = [AnimalMeshes.Model.SHEEP, AnimalMeshe
 	AnimalMeshes.Model.RAM_SHORN, AnimalMeshes.Model.LAMB]
 const LAMB := 4
 
-enum Does { STAND, GRAZE, REST, EAT }
+enum Does { STAND, GRAZE, REST, EAT, WALLOW }
 
 var rig: CameraRig
 var citizens: CitizensView
@@ -66,6 +66,9 @@ class Beast:
 	## Outside the pasture: on the ship, waiting, or behind the shepherd.
 	var away := false
 	var shorn_seen := -1000
+	## Pigs: how dirty (0..1), and how far it has rolled onto its back.
+	var mud := 0.0
+	var roll := 0.0
 	var seen := 0
 
 
@@ -73,7 +76,7 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 	_sim = sim
 	_clock = clock
 	_rng.seed = 31
-	for model: AnimalMeshes.Model in MODELS:
+	for model: AnimalMeshes.Model in _models():
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
@@ -88,6 +91,16 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 		add_child(node)
 		_meshes.append(mm)
 	_counts.resize(_meshes.size())
+
+
+## Models in the order of _draw.
+func _models() -> Array[AnimalMeshes.Model]:
+	return MODELS
+
+
+## Whether this view shows the herd that lives there.
+func _mine(node: PastureNode) -> bool:
+	return not node is PigPenNode
 
 
 func _process(delta: float) -> void:
@@ -112,7 +125,7 @@ func step(delta: float, time: float, pace: float, around: Vector2, distance: flo
 			if b.herd == null or b.herd.sheep.is_empty() or not b.done:
 				continue
 			var node := buildings.field(id) as PastureNode
-			if node == null:
+			if node == null or not _mine(node):
 				continue
 			if b.herd.coming != FarmHerd.Coming.HOME:
 				_on_the_way(b, node, time, passed)
@@ -254,7 +267,7 @@ func _graze(b: Building, node: PastureNode, time: float, passed: float) -> void:
 			node.gate_wanted = true
 		one.moves = false
 		if passed > 0.0:
-			if h.chore == FarmHerd.Chore.SHEAR and h.target == s.id:
+			if h.chore in [FarmHerd.Chore.SHEAR, FarmHerd.Chore.SCRATCH] and h.target == s.id:
 				_shorn(node, h, one, time, passed)
 			elif bed:
 				_to_bed(b, node, one, i)
@@ -494,7 +507,7 @@ func _go(node: PastureNode, one: Beast, goal: Vector2, speed: float, then: Does)
 func _apart(b: Building, node: PastureNode, passed: float) -> void:
 	for s: FarmHerd.Sheep in b.herd.sheep:
 		var one: Beast = _all.get(Vector2i(b.id, s.id))
-		if one == null or not one.way.is_empty() or one.in_bed or b.herd.target == s.id:
+		if one == null or not one.way.is_empty() or one.in_bed or one.does == Does.WALLOW or b.herd.target == s.id:
 			continue
 		for other_s: FarmHerd.Sheep in b.herd.sheep:
 			var other: Beast = _all.get(Vector2i(b.id, other_s.id))
@@ -547,7 +560,7 @@ func _draw(_b: Building, h: FarmHerd, s: FarmHerd.Sheep, one: Beast, i: int, tim
 	var size := Vector3.ONE
 	var model := 2 if s.ram else 0
 	if not h.grown(s, _sim.tick):
-		var age := clampf((time - s.born) / Shepherding.GROW_TICKS, 0.0, 1.0)
+		var age := clampf((time - s.born) / h.grow, 0.0, 1.0)
 		if age < 0.6:
 			model = LAMB
 			size *= lerpf(0.85, 1.3, age / 0.6)

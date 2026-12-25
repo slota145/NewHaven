@@ -12,7 +12,7 @@ signal shown(building_id: int)
 signal annex_wanted(building_id: int, flip: bool)
 
 ## What people of these bring has no fixed pace.
-const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST, Shepherding.HARVEST]
+const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST, Shepherding.HARVEST, PigKeeping.PIGS]
 ## By Animal.Kind.
 const GAME_NAMES: Array[String] = ["jeleń", "dzik", "zając", "bażant"]
 
@@ -29,7 +29,7 @@ var _bar: ProgressBar
 var _pause: Button
 var _places: Stepper
 var _priority: Stepper
-## How many hens or sheep to keep.
+## How many hens, sheep or pigs to keep.
 var _flock: Stepper
 ## What grows in a vegetable garden.
 var _crops: CropPicker
@@ -283,10 +283,10 @@ func _refresh() -> void:
 	if _crops.visible and b.crop != _crops.current and b.crop != &"":
 		_crops.choose(b.crop)
 	_places.visible = b.done and def != null and def.employs()
-	_flock.visible = b.done and (Poultry.keeps(def) or Shepherding.keeps(def))
+	_flock.visible = b.done and (Poultry.keeps(def) or _sim.herder(def) != null)
 	if _flock.visible:
 		_flock.min_value = Poultry.LEAST if Poultry.keeps(def) else Shepherding.LEAST
-		_flock.max_value = Poultry.MOST if Poultry.keeps(def) else Shepherding.room(b.cells.size())
+		_flock.max_value = Poultry.MOST if Poultry.keeps(def) else _sim.herder(def).most(b.cells.size())
 	_priority.visible = _places.visible
 	_bar.visible = not b.done or producer
 	if not b.done:
@@ -316,6 +316,8 @@ func _refresh() -> void:
 	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods)
 	if Poultry.keeps(def):
 		recipe = "Jajka, a czasem trochę mięsa. Zboże mile widziane: najedzone kury niosą dwa razy więcej."
+	elif PigKeeping.pigs(def):
+		recipe = "Dużo mięsa i trochę skór z nadwyżki stada. Świniarz karmi raz dziennie: warzywami, gdy jest ich w osadzie z zapasem, a inaczej obierkami."
 	elif Shepherding.keeps(def):
 		recipe = "Wełna ze strzyżenia wiosną i jesienią, a z nadwyżki stada trochę mięsa. Latem pasterz kosi siano na zimę."
 	elif not def.second_outputs.is_empty():
@@ -371,6 +373,8 @@ func _refresh() -> void:
 		_add_hens(lines, b)
 	elif Shepherding.keeps(def):
 		_add_sheep(lines, b)
+	elif PigKeeping.pigs(def):
+		_add_pigs(lines, b)
 	elif Hunting.hunts_here(def):
 		_add_hunt(lines, b, def)
 	if not def.recipe_inputs.is_empty():
@@ -445,6 +449,37 @@ func _add_sheep(lines: PackedStringArray, b: Building) -> void:
 	var spare := _sim.shepherding.surplus(h).size()
 	if spare:
 		lines.append("Ponad stado: %d. Wieczorem pasterz zostawi z nich mięso." % spare)
+
+
+## Who lives in a pig pen, what is in the pail and how the mud is.
+func _add_pigs(lines: PackedStringArray, b: Building) -> void:
+	var keeping := _sim.pig_keeping
+	var h := keeping.herd(b)
+	_flock.set_value(h.limit)
+	match h.coming:
+		FarmHerd.Coming.NONE:
+			lines.append("Pierwsze świnie się zapowiedziały. Zaraz ktoś je przyprowadzi.")
+		FarmHerd.Coming.AT_SEA:
+			lines.append("Pierwsze świnie płyną statkiem. Zejdą po trapie zaraz za osadnikami.")
+		FarmHerd.Coming.LANDING:
+			lines.append("Świnie schodzą po trapie!")
+		FarmHerd.Coming.WAITING:
+			lines.append("Pierwsze świnie czekają. Świniarz musi po nie pójść!")
+		FarmHerd.Coming.LED:
+			lines.append("Świniarz prowadzi świnie do domu.")
+	if h.coming != FarmHerd.Coming.HOME:
+		return
+	var n := h.count(_sim.tick)
+	lines.append("Lochy: %d · knury: %d · prosięta: %d" % [n.x, n.y, n.z])
+	if keeping.hungry(h):
+		lines.append(UiTheme.colored("Nikt nie przyniósł wiadra: świnie są głodne i nie będzie prosiąt", UiTheme.RED))
+	elif h.fed_slot >= 0:
+		lines.append("Ostatnie wiadro: %s" % ("warzywa, świnie zadowolone" if h.well_fed else "same obierki, więc mięsa będzie mniej"))
+	lines.append("Warzywa na dzień: %d · osada ma na zbyciu: %d" % [keeping.portions(h), keeping.spare_vegetables()])
+	lines.append("Błotko: %s" % (["w sam raz", "świeżo podlane" if _sim.tick < h.wet_until else "podsycha, świniarz je podleje", "jesienne, największe", "zamarzło do wiosny"] as Array[String])[_sim.calendar.season(_sim.tick)])
+	var spare := keeping.surplus(h).size()
+	if spare:
+		lines.append("Ponad stado: %d. Wieczorem świniarz zostawi z nich mięso." % spare)
 
 
 ## "1 dzień", "5 dni".

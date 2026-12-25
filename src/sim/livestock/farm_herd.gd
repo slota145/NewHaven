@@ -1,9 +1,10 @@
 class_name FarmHerd
 extends RefCounted
-## The sheep of one pasture and how things stand there (data only; what happens: Shepherding).
+## The sheep of one pasture, or the pigs of a pen, and how things stand there (data only; what happens: Shepherding, PigKeeping).
 
 ## What the shepherd is doing on the pasture. RAKE: dung for the fields; CLOSE: counting the sheep in the evening.
-enum Chore { NONE, WATER, HAY, MOW, SHEAR, WATCH, RAKE, CLOSE }
+## With pigs: emptying the pail into their trough, water for the mud, scratching a back.
+enum Chore { NONE, WATER, HAY, MOW, SHEAR, WATCH, RAKE, CLOSE, FEED, WET, SCRATCH }
 ## The first sheep: ordered with the next ship, walking down the gangway, waiting in a cell, behind the shepherd, here.
 enum Coming { NONE, AT_SEA, LANDING, WAITING, LED, HOME }
 
@@ -27,9 +28,15 @@ var next_id := 1
 var limit := 0
 ## Portions of hay on the stack: one is for one sheep and day.
 var hay := 0
+## Ticks until a young one is grown.
+var grow := Shepherding.GROW_TICKS
 var fed_until := 0
 var fed_slot := -1
 var next_lamb := 0
+## Pigs: the full pail (PigKeeping.FULL + vegetables, 0 = none), what was in the last one, until when the mud is wet.
+var pail := 0
+var well_fed := false
+var wet_until := 0
 ## What the shepherd can rake up (Shepherding.DUNG_LOAD = one basket).
 var dung := 0
 var watered_day := -1
@@ -50,7 +57,7 @@ var cell := -1
 
 
 func grown(s: Sheep, tick: int) -> bool:
-	return tick - s.born >= Shepherding.GROW_TICKS
+	return tick - s.born >= grow
 
 
 ## Ewes (x), rams (y) and lambs (z).
@@ -92,7 +99,7 @@ func to_dict() -> Dictionary:
 		list.append([s.id, s.ram, s.born, s.wool, s.thin, s.mother, s.last_lamb])
 	return {"sheep": list, "next": next_id, "limit": limit, "hay": [hay, fed_until, fed_slot], "lamb": next_lamb, "dung": dung,
 		"days": [watered_day, closed_day, watch_slot], "chore": [chore, chore_from, chore_until, target], "shorn": [shorn, shorn_tick],
-		"coming": [coming, land_tick, cell]}
+		"coming": [coming, land_tick, cell], "pigs": [grow, pail, int(well_fed), wet_until]}
 
 
 static func from_dict(d: Dictionary) -> FarmHerd:
@@ -126,4 +133,9 @@ static func from_dict(d: Dictionary) -> FarmHerd:
 	h.coming = int(a[0]) as Coming
 	h.land_tick = int(a[1])
 	h.cell = int(a[2])
+	a = d.get("pigs", [Shepherding.GROW_TICKS, 0, 0, 0])
+	h.grow = int(a[0])
+	h.pail = int(a[1])
+	h.well_fed = bool(int(a[2]))
+	h.wet_until = int(a[3])
 	return h

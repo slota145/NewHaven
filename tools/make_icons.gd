@@ -65,7 +65,7 @@ func _run() -> void:
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.buildings[id]
 		if def.field:
-			await _take([_garden() if def.garden else _pasture() if def.pasture else _field()], out.path_join("build_%s.png" % id))
+			await _take([_garden() if def.garden else _pasture(PigKeeping.pigs(def)) if def.pasture else _field()], out.path_join("build_%s.png" % id))
 			continue
 		var b := Building.new()
 		b.id = 3
@@ -89,6 +89,7 @@ func _run() -> void:
 			looks.append(_split_wood())
 		await _take(looks, out.path_join("build_%s.png" % id))
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.SHEEP))], out.path_join("symbol_sheep.png"), -62.0, 12.0)
+	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.PIG))], out.path_join("symbol_pig.png"), -62.0, 12.0)
 	# the brig of the harbour panel
 	var brig: Array[ArrayMesh] = [ShipMesh.hull(), ShipMesh.rigging()]
 	_offsets = [Vector3.ZERO]
@@ -441,18 +442,30 @@ static func _garden() -> ArrayMesh:
 	return m.build()
 
 
-## A corner of a pasture with its shed and three sheep.
-static func _pasture() -> ArrayMesh:
+## A corner of a pasture with its shed and three sheep, or of a pen with its sty, mud and pigs.
+static func _pasture(pigs: bool) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	m.box(Vector3(0, -0.3, 0), Vector3(9, 0.0, 8), Color("#7fa848"))
 	var one := MeshBuilder.new()
-	PastureModels.shed(one, 0.0, 1.0)
+	if pigs:
+		StyModels.sty(one, 0.0, 1.0)
+		for x: int in 20:
+			for z: int in 16:
+				var p := Vector2(x, z) * 0.25 + Vector2(3.7, 3.9)
+				var far := p.distance_to(Vector2(6.0, 5.8)) + 0.12 * sin(x * 2.1 + z)
+				if far < 1.95:
+					m.box(Vector3(p.x, 0, p.y), Vector3(p.x + 0.25, 0.02, p.y + 0.25), PigPenNode.MUD[1 if far > 1.6 else 2 if far > 0.9 else 3])
+	else:
+		PastureModels.shed(one, 0.0, 1.0)
 	m.append(one, Transform3D(Basis(), Vector3(2.9, 0, 2.9)))
 	for x: int in 9:
 		PastureModels.fence(m, Vector3(x, 0, 7.9), Vector3.RIGHT, x)
 	for z: int in 8:
 		PastureModels.fence(m, Vector3(8.9, 0, z), Vector3.BACK, z + 1)
-	for s: Array in [[AnimalMeshes.Model.SHEEP, Vector3(6.6, 0, 6.3), 1.0], [AnimalMeshes.Model.LAMB, Vector3(5.1, 0, 7.0), 0.4], [AnimalMeshes.Model.SHEEP, Vector3(4.6, 0, 5.4), -1.9]]:
+	var herd: Array[Array] = [[AnimalMeshes.Model.PIG, Vector3(7.0, 0, 6.2), 1.0], [AnimalMeshes.Model.PINK_PIGLET, Vector3(5.2, 0, 7.0), 0.4], [AnimalMeshes.Model.PIG_MUDDY, Vector3(5.1, 0, 5.2), -1.9]]
+	if not pigs:
+		herd = [[AnimalMeshes.Model.SHEEP, Vector3(6.6, 0, 6.3), 1.0], [AnimalMeshes.Model.LAMB, Vector3(5.1, 0, 7.0), 0.4], [AnimalMeshes.Model.SHEEP, Vector3(4.6, 0, 5.4), -1.9]]
+	for s: Array in herd:
 		var a := AnimalMeshes.mesh(s[0]).surface_get_arrays(0)
 		var part := MeshBuilder.new()
 		part.vertices = a[Mesh.ARRAY_VERTEX]

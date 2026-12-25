@@ -1,9 +1,9 @@
 class_name AnimalMeshes
 extends RefCounted
 ## Animals after assets/concepts/nature/wildlife_v01.jpg, made of boxes measured in cubes of 5 cm, looking towards +z.
-## The hens of the coop and the sheep after livestock_v01.jpg. COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
+## The hens of the coop, the sheep and the pigs after livestock_v01.jpg. COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
 
-enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK, SHEEP, SHEEP_SHORN, RAM, RAM_SHORN, LAMB }
+enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK, SHEEP, SHEEP_SHORN, RAM, RAM_SHORN, LAMB, PIG, PIG_MUDDY, HOG, HOG_MUDDY, PINK_PIGLET, PINK_PIGLET_MUDDY }
 enum Bone { BODY, NECK, HEAD, FORE_L, FORE_R, HIND_L, HIND_R, TAIL, WING, WING_TIP }
 
 const CUBE := 0.05
@@ -44,7 +44,9 @@ static func material(model: Model) -> ShaderMaterial:
 			j = [Vector3(10, 4.4, 5), Vector3(10.6, -5.2, 5.6), Vector2(12.6, 5), Vector2(18, 7.4), Vector2(2.5, -1.1), 0.0, 2.2, 0.25]
 		Model.BOAR, Model.SOW:
 			j = [Vector3(7.5, 5.5, 3.6), Vector3(8, -6.5, 4), Vector2(12, 7), Vector2(11.5, 10), Vector2(0.5, 0.12), 0.0, 4.0, 0.12]
-		Model.PIGLET:
+		Model.PIG, Model.PIG_MUDDY, Model.HOG, Model.HOG_MUDDY:
+			j = [Vector3(6, 5.4, 2.8), Vector3(6.4, -6.2, 3.2), Vector2(10.6, 6.6), Vector2(10.4, 8.6), Vector2(0.55, 0.05), 0.0, 4.4, 0.12]
+		Model.PIGLET, Model.PINK_PIGLET, Model.PINK_PIGLET_MUDDY:
 			j = [Vector3(3.8, 2.8, 1.8), Vector3(4, -3.4, 2), Vector2(5.6, 3.6), Vector2(5.4, 5), Vector2(0.55, 0.1), 0.0, 2.0, 0.08]
 		Model.HARE:
 			j = [Vector3(2.8, 2.6, 1.2), Vector3(3.2, -2.6, 1.0), Vector2(4.6, 3), Vector2(5.4, 4), Vector2(0.55, 0.1), 0.75, 1.6, 0.2]
@@ -138,6 +140,12 @@ func _make(model: Model) -> void:
 			_sheep(true, false)
 		Model.LAMB:
 			_lamb()
+		Model.PIG, Model.PIG_MUDDY:
+			_pig(false, model == Model.PIG_MUDDY)
+		Model.HOG, Model.HOG_MUDDY:
+			_pig(true, model == Model.HOG_MUDDY)
+		Model.PINK_PIGLET, Model.PINK_PIGLET_MUDDY:
+			_pink_piglet(model == Model.PINK_PIGLET_MUDDY)
 
 
 # --- pieces ------------------------------------------------------------------------------------------------
@@ -407,6 +415,94 @@ func _lamb() -> void:
 		_legs(front, c, 0.6, 3.2, z - 0.9, 2.1, 5.4, z + 0.9)
 		_legs(front, FACE, 0.8, 0.7, z - 0.6, 1.9, 3.4, z + 0.6)
 		_legs(front, HOOF, 0.7, 0, z - 0.6, 2.0, 0.7, z + 0.8)
+
+
+# --- pigs -------------------------------------------------------------------------------------------------
+
+const PINK := Color("#e58f85")
+const SNOUT := Color("#cc6a68")
+const MUD := Color("#5d432d")
+
+
+## A barrel on short legs with a curled tail; the boar has spots, bristles and small tusks. Mud: up to the ears.
+func _pig(boar: bool, muddy: bool) -> void:
+	var c := PINK if not boar else Color("#cf897f")
+	var spot := Color("#5b4b47")
+	_b(Bone.BODY, c, -3.8, 4.6, -9.0, 3.8, 14.0, 6.6)
+	_b(Bone.BODY, c, -4.7, 5.6, -8.2, 4.7, 12.8, 5.8)
+	_b(Bone.BODY, c, -3.2, 5.6, -9.9, 3.2, 13.0, 7.4)
+	_b(Bone.BODY, _light(c), -2.6, 13.8, -7.6, 2.6, 14.6, 5.4)
+	_b(Bone.BODY, _dark(c, 0.9), -3.0, 4.1, -7.0, 3.0, 4.8, 5.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	if boar:
+		for r: Array in [[-6.8, 8.4, 3.2, 3.6], [-1.4, 7.0, 3.6, 3.0], [2.6, 9.4, 2.6, 2.8]]:
+			_pair(Bone.BODY, spot, 4.7, r[1], r[0], 4.78, float(r[1]) + float(r[3]), float(r[0]) + float(r[2]))
+			_pair(Bone.BODY, spot, 4.7, float(r[1]) + 0.8, float(r[0]) - 0.7, 4.77, float(r[1]) + float(r[3]) - 0.8, float(r[0]) + float(r[2]) + 0.7)
+		_b(Bone.BODY, spot, -2.7, 14.55, -5.6, 1.2, 14.68, -2.0)
+		for i: int in 7:
+			_b(Bone.BODY, spot, -0.7, 14.5, -5.6 + i * 1.7, 0.7, 15.4 + 0.5 * (i % 2), -4.6 + i * 1.7)
+	else:
+		for i: int in 8:
+			var z := rng.randf_range(-7.5, 4.0)
+			var y := rng.randf_range(8.0, 11.8)
+			_pair(Bone.BODY, _light(c), 4.7, y, z, 4.76, y + 0.7, z + 1.3)
+	if muddy:
+		_b(Bone.BODY, MUD, -4.85, 4.9, -8.35, 4.85, 8.2, 5.95)
+		_b(Bone.BODY, MUD, -3.9, 4.0, -9.1, 3.9, 6.4, 6.7)
+		_b(Bone.BODY, MUD, -3.0, 14.4, -5.8, 2.2, 14.8, 2.2)
+		for i: int in 9:
+			var z := -7.8 + i * 1.5
+			_pair(Bone.BODY, MUD if i % 3 else _light(MUD), 4.72, 7.8, z, 4.88, 8.8 + (i * 5 % 4) * 0.9, z + 1.5)
+	# the tail: once around
+	for r: Array in [[-0.3, 10.6, -10.6, 0.4, 11.3, -9.8], [0.2, 11.0, -11.2, 1.0, 11.7, -10.4], [-0.2, 11.7, -11.4, 0.8, 12.4, -10.7], [-0.8, 11.0, -11.5, -0.1, 12.2, -10.8]]:
+		_b(Bone.TAIL, _dark(c, 0.88), r[0], r[1], r[2], r[3], r[4], r[5])
+	_b(Bone.NECK, c, -3.4, 6.2, 6.0, 3.4, 13.2, 8.6)
+	_b(Bone.HEAD, c, -3.0, 6.4, 8.0, 3.0, 13.4, 11.8)
+	_b(Bone.HEAD, c, -3.3, 6.8, 8.6, 3.3, 10.4, 11.4)
+	_b(Bone.HEAD, c, -1.9, 6.6, 11.8, 1.9, 10.4, 13.6)
+	_b(Bone.HEAD, SNOUT, -1.7, 6.8, 13.6, 1.7, 10.0, 14.4)
+	_pair(Bone.HEAD, _dark(SNOUT, 0.55), 0.35, 7.7, 14.4, 1.05, 9.1, 14.48)
+	_b(Bone.HEAD, _dark(c, 0.7), -1.4, 6.45, 11.8, 1.4, 6.7, 13.4)
+	_pair(Bone.HEAD, EYE, 1.9, 10.5, 11.8, 2.6, 11.3, 11.88)
+	# ears that hang over the eyes
+	var ear := spot if boar else _dark(c, 0.9)
+	_pair(Bone.HEAD, ear, 1.3, 12.8, 9.4, 3.8, 14.6, 10.6)
+	_pair(Bone.HEAD, ear, 1.8, 11.9, 10.6, 3.9, 14.0, 12.2)
+	if boar:
+		_b(Bone.HEAD, spot, -3.05, 11.0, 8.4, 0.2, 13.5, 11.0)
+		_pair(Bone.HEAD, Color("#f1ead8"), 1.7, 7.4, 12.4, 2.3, 9.0, 13.0)
+	if muddy:
+		_b(Bone.HEAD, MUD, -3.4, 6.3, 8.4, 3.4, 8.4, 11.9)
+		_b(Bone.HEAD, MUD, -1.0, 9.8, 13.0, 1.6, 10.5, 14.45)
+	for front: bool in [true, false]:
+		var z := 5.4 if front else -6.2
+		_legs(front, MUD if muddy else c, 1.2, 2.8, z - 1.6, 3.9, 7.0, z + 1.6)
+		_legs(front, _dark(MUD if muddy else c, 0.92), 1.5, 0.9, z - 1.1, 3.4, 3.0, z + 1.1)
+		_legs(front, Color("#7b5750"), 1.4, 0, z - 1.1, 3.5, 0.9, z + 1.4)
+
+
+func _pink_piglet(muddy: bool) -> void:
+	var c := Color("#eda096")
+	_b(Bone.BODY, c, -1.9, 2.9, -4.8, 1.9, 6.8, 3.8)
+	_b(Bone.BODY, c, -2.2, 3.4, -4.2, 2.2, 6.3, 3.2)
+	_b(Bone.BODY, c, -1.5, 3.3, -5.3, 1.5, 6.3, 4.1)
+	if muddy:
+		_b(Bone.BODY, MUD, -2.3, 2.7, -4.3, 2.3, 4.4, 3.3)
+		_pair(Bone.BODY, MUD, 2.2, 4.3, -2.6, 2.32, 5.4, 0.4)
+		_b(Bone.BODY, MUD, -1.0, 6.7, -2.6, 1.3, 6.95, 0.8)
+	_b(Bone.TAIL, _dark(c, 0.88), -0.2, 5.2, -5.9, 0.35, 5.7, -5.3)
+	_b(Bone.TAIL, _dark(c, 0.88), 0.1, 5.6, -6.2, 0.6, 6.4, -5.7)
+	_b(Bone.HEAD, c, -1.7, 3.6, 3.6, 1.7, 7.2, 6.2)
+	_b(Bone.HEAD, c, -1.0, 3.7, 6.2, 1.0, 5.6, 7.2)
+	_b(Bone.HEAD, SNOUT.lightened(0.12), -0.95, 3.8, 7.2, 0.95, 5.5, 7.6)
+	_pair(Bone.HEAD, _dark(SNOUT, 0.55), 0.2, 4.3, 7.6, 0.55, 5.0, 7.66)
+	_pair(Bone.HEAD, EYE, 0.95, 5.6, 6.2, 1.45, 6.2, 6.27)
+	_pair(Bone.HEAD, _dark(c, 0.88), 0.7, 6.8, 4.2, 2.0, 8.2, 5.1)
+	for front: bool in [true, false]:
+		var z := 2.8 if front else -3.4
+		_legs(front, MUD if muddy else c, 0.5, 1.6, z - 0.8, 1.8, 3.9, z + 0.8)
+		_legs(front, _dark(c, 0.8), 0.6, 0, z - 0.6, 1.7, 1.7, z + 0.7)
 
 
 # --- small ones -------------------------------------------------------------------------------------------

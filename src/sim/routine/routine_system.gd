@@ -190,7 +190,8 @@ func _decide(c: Citizen) -> void:
 			c.fish = 0
 			c.fish_effort = 0
 	if (c.basket or c.plant >= 0) and (work == null or not (Poultry.keeps(_sim.building_defs[work.def_id]) if c.basket_good == Poultry.CRATE
-			else Shepherding.keeps(_sim.building_defs[work.def_id]) if c.basket_good in [Shepherding.LEADS, Shepherding.DUNG]
+			else _sim.herder(_sim.building_defs[work.def_id]) != null if c.basket_good in [Shepherding.LEADS, Shepherding.DUNG]
+			else PigKeeping.pigs(_sim.building_defs[work.def_id]) if c.basket_good == PigKeeping.SCRAPS
 			else ForageSystem.gathers(_sim.building_defs[work.def_id]))):
 		_sim.forage.drop(c)
 	if _sim.feast.calls(c):
@@ -251,7 +252,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	var gathers := ForageSystem.gathers(def)
 	if gathers and (c.plant >= 0 or c.basket) and _sim.forage.next(c, work, b.work_end_minute - minute):
 		return
-	var keeps := Poultry.keeps(def) or Shepherding.keeps(def)
+	var keeps := Poultry.keeps(def) or _sim.herder(def) != null
 	if keeps and c.basket and _keep(c, work, def, 0):
 		return
 	var way := _sim.paths.route(home_cell(c), door)
@@ -313,9 +314,9 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	_go(c, Citizen.Act.WORK, door, mini(60 + _pick(c, 5, 90), left), work.id)
 
 
-## The next thing to do for the hens or the sheep.
+## The next thing to do for the hens, the sheep or the pigs.
 func _keep(c: Citizen, work: Building, def: BuildingDef, left: int) -> bool:
-	return _sim.poultry.next(c, work, left) if Poultry.keeps(def) else _sim.shepherding.next(c, work, left)
+	return _sim.poultry.next(c, work, left) if Poultry.keeps(def) else _sim.herder(def).next(c, work, left)
 
 
 ## The tree is cut up: takes its logs to the hut (ProductionSystem).

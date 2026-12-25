@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_xaku3"]
+
+[resource]
+script = ExtResource("1_xaku3")
+id = &"pig_pen"
+display_name = "Zagroda świń"
+description = "Obrysuj kawałek ziemi, a płot, kamienny chlew, koryto i błotko powstaną same. Świnie mnożą się najszybciej i dają najwięcej mięsa, a do tego trochę skór. Świniarz codziennie przynosi im wiadro z magazynu: nadwyżkę warzyw, a gdy jej nie ma, same obierki. Pierwsze przypłyną statkiem. Na mięso idzie tylko nadwyżka stada."
+category = &"food"
+footprint = Vector2i(12, 10)
+build_cost = Dictionary[StringName, int]({
+&"planks": 4,
+&"stone": 8,
+&"wood": 10
+})
+build_time = 260
+max_cut = 4
+max_fill = 4
+workers = 1
+job_male = "świniarz"
+job_female = "świniarka"
+recipe_outputs = Dictionary[StringName, int]({
+&"hide": 1,
+&"meat": 14
+})
+recipe_time = 60
+harvest = &"pigs"
+wall_color = Color(0.45, 0.33, 0.22, 1)
+roof_color = Color(0.4, 0.46, 0.28, 1)
+wall_height = 2.2
+field = true
+pasture = true
+least_cells = 60
+work_spots = Array[Vector3]([Vector3(0, 0, 0)])
+work_poses = Array[String](["stand"])
