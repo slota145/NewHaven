@@ -61,6 +61,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			return PortMeshes.mooring(-1)
 		&"mooring_right":
 			return PortMeshes.mooring(1)
+		&"barrow":
+			return DockModels.barrow_mesh()
 		&"basket":
 			return PortMeshes.fish_basket(false)
 		&"dry_fish":

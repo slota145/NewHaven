@@ -154,6 +154,17 @@ func _initialize() -> void:
 		{"workers": 3, "time": 0, "store": true, "food_only": true, "jobs": ["spichlerznik", "spichlerzniczka"]}, [],
 		{"spots": [Vector3(1.8, 0.66, 90), Vector3(-0.62, 3.12, 180), Vector3(3.68, 0.42, 90)], "poses": ["stand", "stand", "stand"],
 		"gaps": [Rect2i(5, 6, 5, 4)], "door": Vector2i(7, 6)})
+	_building(&"harbour_store", "Magazyn portowy", &"storage", Vector2i(18, 10), {&"wood": 26, &"planks": 34, &"stone": 40}, 720,
+		"Skład przy samym nabrzeżu, na lądzie albo na kamiennych płytach. Dokerzy najpierw obsługują statki, a na taczkę biorą dla nich dwa razy więcej niż zwykły tragarz. Na rampie czeka to, co masz na sprzedaż.",
+		Color(0.72, 0.71, 0.68), Color(0.3, 0.33, 0.38), 5.9, false,
+		{"workers": 4, "time": 0, "store": true, "docks": true, "on_quay": true, "jobs": ["doker", "dokerka"]}, [],
+		{"spots": [Vector3(5.7, -1.0, 180), Vector3(6.9, -0.1, 180), Vector3(-3.6, 4.5, 0), Vector3(6.3, 3.6, 0)], "poses": ["stand", "stand", "stand", "stand"],
+		"gaps": [Rect2i(0, 9, 14, 1), Rect2i(14, 0, 4, 2)], "door": Vector2i(3, 9)})
+	_building(&"harbour_crane", "Dźwig portowy", &"storage", Vector2i(5, 5), {&"wood": 24, &"planks": 20, &"stone": 24}, 480,
+		"Stawia się go na skraju kamiennego nabrzeża, przodem do wody. Dwie osoby chodzą w kołach i ładunek jedzie w górę. Przy statku pod dźwigiem każdy przynosi podwójnie, bo nikt nie dźwiga po trapie, a królewski statek rozładowuje się dwa razy szybciej. Nasze statki handlowe chętnie cumują właśnie pod nim, a królewski trzyma się swojego miejsca.",
+		Color(0.7, 0.7, 0.7), Color(0.54, 0.31, 0.19), 5.0, false,
+		{"workers": 2, "time": 0, "crane": true, "jobs": ["dźwigowy", "dźwigowa"]}, [],
+		{"spots": [Vector3(-1.0, 1.5, 0), Vector3(1.1, 1.4, 20)], "poses": ["stand", "stand"]})
 	_building(&"cart_shed", "Wozownia", &"storage", Vector2i(8, 10), {&"wood": 14, &"planks": 12}, 420,
 		"Woźnice z końmi i wozami. Wóz bierze 4 razy więcej niż człowiek i jedzie szybciej, ale tylko drogą. Doprowadź drogę do wozowni, magazynu i warsztatów.",
 		Color(0.72, 0.55, 0.38), Color(0.5, 0.32, 0.2), 3.4, false,
@@ -166,10 +177,13 @@ func _initialize() -> void:
 	_privilege(&"ship_plan", &"port", Vector2i(1, 0), "Plan nowego statku",
 		"Rysunki większego statku, z podpisem króla i śladem po kubku. Sam statek zbudujemy w jednej z następnych aktualizacji gry.",
 		"symbols/ship", "ship_plan", [&"deep_harbour"], {&"planks": 150, &"leather": 20, &"wool": 30, &"gold": 45})
+	_privilege(&"crane", &"port", Vector2i(1, 2), "Mocniejsze dźwigi",
+		"Królewski mistrz od lin i bloczków poprawi każdy dźwig w porcie. Udźwignie trzy razy tyle, co człowiek, a skrzypieć będzie na jedną nutę.",
+		"icons/build_harbour_crane", "deep_harbour", [&"deep_harbour"], {&"planks": 100, &"wood": 60, &"leather": 15, &"gold": 30}, {&"crane_loads": 3.0})
 	_privilege(&"big_fields", &"fields", Vector2i(0, 1), "Większe pola",
 		"Pola i ogrody dwa razy większe: do 800 m². Król pytał, czy widać je z pałacu. Jeszcze nie, ale to dobry początek.",
 		"icons/build_field", "big_fields", [], {&"planks": 60, &"stone": 40, &"bread": 40, &"gold": 15}, {&"field_cells": 800.0})
-	for page: Array in [[&"crane", &"port", Vector2i(1, 2), "Dźwig portowy", [&"deep_harbour"]], [&"lighthouse", &"port", Vector2i(2, 1), "Latarnia morska", [&"ship_plan", &"crane"]],
+	for page: Array in [[&"lighthouse", &"port", Vector2i(2, 1), "Latarnia morska", [&"ship_plan", &"crane"]],
 			[&"big_herds", &"fields", Vector2i(1, 0), "Większe stada", [&"big_fields"]], [&"new_crops", &"fields", Vector2i(1, 2), "Nowe uprawy", [&"big_fields"]],
 			[&"extensions", &"crafts", Vector2i(0, 1), "Rozbudowy warsztatów", []], [&"new_crafts", &"crafts", Vector2i(1, 1), "Nowe warsztaty", [&"extensions"]],
 			[&"town_houses", &"town", Vector2i(0, 1), "Domy miejskie", []], [&"town_hall", &"town", Vector2i(1, 1), "Ratusz", [&"town_houses"]], [&"great_works", &"town", Vector2i(2, 1), "Wielkie budowle", [&"town_hall"]],
@@ -364,6 +378,9 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.store = production.get("store", false)
 		def.food_only = production.get("food_only", false)
 		def.carts = production.get("carts", false)
+		def.docks = production.get("docks", false)
+		def.crane = production.get("crane", false)
+		def.on_quay = production.get("on_quay", false)
 		def.work_radius = production.get("radius", 0)
 	_save(def, "res://data/buildings/%s.tres" % id)
 

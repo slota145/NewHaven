@@ -17,10 +17,10 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
 	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer"]
@@ -301,6 +301,25 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.apron = Color("#4b3a30")
 			c.bib = true
 			c.hat = &"linen_scarf"
+		&"harbour_store":
+			# dockers: rolled-up sleeves, a leather vest and a blue neckerchief
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#e6d9bd")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#3e5a52")
+			c.vest = Color("#7a4a28")
+			c.gloves = Color("#5b4030")
+			c.boots = Color("#3d2a1e")
+			c.bare_arms = not female
+			c.hat = &"flat"
+		&"harbour_crane":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#6f8fae")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#6a4a30")
+			c.apron = Color("#8a6a42")
+			c.bare_arms = not female
+			c.hat = &"linen_scarf" if female else &"brown_cap"
 		&"net_house":
 			# yellow oilskins
 			c.shirt = Tint.FIXED
@@ -567,6 +586,11 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 			# a strap across the chest
 			for i: int in 7:
 				_b(t, Tint.FIXED, LEATHER_DARK, -4.6 + i * 1.3, 21.2 - i, 2.65, -2.9 + i * 1.3, 22.6 - i, 2.9 if not female or i > 3 else 3.7)
+		&"harbour_store":
+			_b(t, Tint.FIXED, Color("#34609c"), -2.8, 22.6, -2.8, 2.8, 23.9, 3.2, false)
+			_b(t, Tint.FIXED, Color("#294d80"), -1.0, 20.4, 2.95, 1.0, 22.8, 3.5)
+			# leather on the shoulder that carries
+			_b(t, Tint.FIXED, LEATHER_DARK, 2.2, 22.6, -2.9, 5.4, 23.7, 2.9)
 		SAILOR:
 			for i: int in 4:
 				_b(t, Tint.FIXED, Color("#5b83ad"), -2.3, 15.4 + i * 1.7, 2.7, 2.3, 16.1 + i * 1.7, 2.85)

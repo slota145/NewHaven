@@ -978,3 +978,9 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   `SeaChart` ma drugą mapę dla dużych statków (`FleetSystem.chart_for`): 3 m wody i więcej miejsca. Bryg (240 sztuk) cumuje tylko przy wysokich nabrzeżach i pomostach.
   Widok: `BigYardModels` (z części `YardParts`: dachy, ściany, koło), `BigShipOnStocks`, `BigYardWork` (ludzie na rusztowaniach, w kole dźwigu, przy kowadle i długiej pile), `BrigLook` i `BrigRig` na liniach `ShipMesh`, zielone zamiast niebieskich.
   Koło, hak i człowiek w kole ruszają się z jednej liczby (`BigYardWork.rope`). Kuźnia, staw na maszty, parnik i żaglownia są ozdobą. Test: `test_big_shipyard`.
+- **Magazyn portowy i dźwig (2026-12-25):** `BuildingDef.docks` (dokerzy), `on_quay` (może stać na nabrzeżu), `crane` (tylko na skraju nabrzeża, przodem do wody).
+  `Building.quay` = stoi na płytach; wtedy nic nie kopiemy, poziom bierze się z pokładu (`HarbourCranes.quay_level`), a `HarbourSystem.on_quay_changed` układa port na nowo.
+  Zajętych płyt nie da się rozebrać. `HarbourCranes` (`sim.cranes`) mówi, który dźwig stoi przy statku (`at`), ile razy więcej można donieść (`lift`: 2, z przywilejem 3) i co dźwig ma teraz podnosić (`job`).
+  Dokerzy: `_for_the_ships` przed zwykłymi kursami, `DOCKER_LOADS`. Nasze statki handlowe wolą miejsce przy dźwigu (`CRANE_WORTH`), królewski trzyma się swojego.
+  Dźwig nie teleportuje towaru: liczy się to, co ktoś przyniósł, a `HarbourCraneView` pokazuje ten sam rodzaj towaru w swoim tempie (jeden obrót = 34 ticki). Koło, lina i nogi ludzi idą z jednej funkcji `rope`.
+  Widok: `DockModels`. Pasek budowania: nabrzeża i pomosty mają teraz własną grupę, bo karty portu nie mieściły się naraz. Test: `test_dockers`.

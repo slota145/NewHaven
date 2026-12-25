@@ -74,7 +74,7 @@ func _run() -> void:
 		BuildingSystem.outline(b, def, 128)
 		b.done = true
 		b.paved = true
-		var looks: Array[ArrayMesh] = [BuildingModels.finished(def, b, true)]
+		var looks: Array[ArrayMesh] = [BuildingModels.finished(def, b, true, 0.0 if def.crane else -1.0)]
 		if def.sails:
 			looks.append(WorkshopModels.sails())
 		_offsets = [WorkshopModels.sails_place()]

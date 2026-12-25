@@ -187,7 +187,7 @@ Prompty do Gemini: `assets/concepts/ui/letters.md`.
 - **Mała stocznia** (jest): kuter rybacki, a do tego dwa nowe małe statki, ok. 12 m: **koga** (wozi niewielkie ładunki na kontynent, pierwszy własny handel)
   i **karawelka pocztowa** (szybka; częstsze listy, później zwiad wzdłuż wybrzeża).
 - **Duża stocznia** (jest, kamienna, 28 × 36 m, przy głębokiej wodzie): **brygi** (20 m), **galeony** (30 m) i kolejne wielkie okręty.
-- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig → 4. obce statki po prowiant i na handel → 5. galeon jako finał, otwierany w Księdze Przywilejów.
+- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig **(zrobione)** → 4. obce statki po prowiant i na handel → 5. galeon jako finał, otwierany w Księdze Przywilejów.
 - Własne statki handlowe sprzedają nadwyżki za złoto. Gracz nadaje im nazwy; później kolory kadłuba i żagli.
 - Prompty: `assets/concepts/ships/big_shipyard.md`.
 
@@ -196,8 +196,8 @@ Prompty do Gemini: `assets/concepts/ui/letters.md`.
 Cel: port z dużym ruchem, w którym naraz dzieje się wiele różnych rzeczy.
 
 - **Karczma portowa:** przesiadują w niej marynarze ze statków, a wieczorem też osadnicy (z limitem osób, żeby cała osada się nie schodziła). Zużywa trunki, gdy już będą.
-- **Magazyn portowy:** towary wyładowane ze statków i czekające na załadunek.
-- **Dźwig załadunkowy:** przyspiesza załadunek i ładnie pracuje (przywilej „Dźwig portowy” już czeka w Księdze).
+- **Magazyn portowy (jest):** stoi na lądzie albo na nabrzeżu, dokerzy obsługują najpierw statki i wożą taczkami podwójnie, a na rampie widać towary na sprzedaż.
+- **Dźwig portowy (jest):** stoi na skraju nabrzeża, dwie osoby w kołach. Przy statku pod dźwigiem każdy przynosi podwójnie, królewski statek rozładowuje się dwa razy szybciej. Przywilej „Mocniejsze dźwigi” robi z tego trzy razy. Dostępny od razu, nic nie jest zamknięte.
 
 - **Obce statki po prowiant i na handel** (pomysł autora 2026-12-25, robimy zaraz po magazynie i dźwigu): kupcy pod obcymi banderami zawijają na dzień lub dwa,
   kupują prowiant (chleb, ryby, ser, warzywa, woda) za złoto i mają na pokładzie coś na wymianę.

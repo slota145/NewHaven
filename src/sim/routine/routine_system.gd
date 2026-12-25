@@ -355,7 +355,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
 			return
-	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not _sim.weather.raining():
+	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not def.crane and not _sim.weather.raining():
 		var spot := _company(c)
 		if spot < 0:
 			spot = _spot(c, door, 3)

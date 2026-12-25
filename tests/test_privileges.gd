@@ -83,7 +83,7 @@ func _definitions() -> void:
 		for good: StringName in p.cost:
 			goods += p.cost[good] * defs.balance.trade_values[good] if good != &"gold" else 0
 		check(goods > p.cost[&"gold"] * defs.balance.trade_values[&"gold"], "%s: most of the price is in goods" % id)
-	check(tabs.size() == 5 and ready == 3, "five parts, three privileges ready (%d)" % ready)
+	check(tabs.size() == 5 and ready == 4, "five parts, four privileges ready (%d)" % ready)
 
 
 func _nothing_closed() -> void:
@@ -94,7 +94,7 @@ func _nothing_closed() -> void:
 		check(s.buildings.most_cells(defs.building(&"field")) == 400, "fields as large as before")
 	sim.privileges.choose(&"ship_plan")
 	check(sim.privileges.chosen == &"", "what needs another privilege waits")
-	sim.privileges.choose(&"crane")
+	sim.privileges.choose(&"extensions")
 	check(sim.privileges.chosen == &"", "nobody pays for a promise")
 
 

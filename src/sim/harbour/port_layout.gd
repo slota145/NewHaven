@@ -180,7 +180,7 @@ func _afloat(at: Vector2i) -> bool:
 ## Part of a level deck, not a ramp or stairs.
 func _level(cell: int) -> bool:
 	var kind: int = _sim.roads.kinds.get(cell, RoadSystem.Kind.NONE)
-	return RoadSystem.is_harbour(kind) and _sim.roads.decks[cell] == _sim.roads.level_of(kind)
+	return RoadSystem.is_harbour(kind) and _sim.roads.decks[cell] == _sim.roads.level_of(kind) and _sim.buildings.occupancy[cell] == 0
 
 
 func _walkable(at: Vector2i) -> bool:

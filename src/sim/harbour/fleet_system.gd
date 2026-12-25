@@ -22,6 +22,8 @@ const SLIDE := 0.055
 const HALF_WIDTH := 2.1
 ## Straight wall on both sides of the middle of a mooring (cells), and how far from the yard anchors are dropped.
 const WALL := 3
+## Metres of a longer way a place at a crane is worth to a merchant.
+const CRANE_WORTH := 40.0
 const BIG_WALL := 6
 const ANCHOR_FROM := 12
 const ANCHOR_TO := 60
@@ -529,13 +531,14 @@ func _piers(from: Vector2, boat: Boat) -> Array[Array]:
 		for d: Vector2i in PathGrid.NEIGHBOURS:
 			if _alongside(def, at, d, kind, keep):
 				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + half_width(boat))
-				out.append([middle.distance_to(near) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0, middle, d])
+				out.append([middle.distance_to(near) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0 \
+					- (CRANE_WORTH if def.trades and _sim.cranes.is_near(middle, Vector2(d.y, d.x).abs(), def.half_long) else 0.0), middle, d])
 	out.sort()
 	if base >= 0:
 		# only those its crew can walk to, unless there are none
 		var good: Array[Array] = []
 		for i: int in range(0, mini(out.size(), 160), 4):
-			if good.size() < 8 and not fishing.beside(out[i][1], out[i][2], base, half_width(boat), home == null, maxi(def.half_long - 4, 2)).is_empty():
+			if good.size() < 8 and not fishing.beside(out[i][1], out[i][2], base, half_width(boat), home == null, maxi(def.half_long - 4, 3)).is_empty():
 				good.append(out[i])
 		return good
 	if out.size() > 8:

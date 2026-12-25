@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_es444"]
+
+[resource]
+script = ExtResource("1_es444")
+id = &"harbour_crane"
+display_name = "Dźwig portowy"
+description = "Stawia się go na skraju kamiennego nabrzeża, przodem do wody. Dwie osoby chodzą w kołach i ładunek jedzie w górę. Przy statku pod dźwigiem każdy przynosi podwójnie, bo nikt nie dźwiga po trapie, a królewski statek rozładowuje się dwa razy szybciej. Nasze statki handlowe chętnie cumują właśnie pod nim, a królewski trzyma się swojego miejsca."
+category = &"storage"
+footprint = Vector2i(5, 5)
+build_cost = Dictionary[StringName, int]({
+&"planks": 20,
+&"stone": 24,
+&"wood": 24
+})
+build_time = 480
+workers = 2
+job_male = "dźwigowy"
+job_female = "dźwigowa"
+crane = true
+wall_color = Color(0.7, 0.7, 0.7, 1)
+roof_color = Color(0.54, 0.31, 0.19, 1)
+wall_height = 5.0
+work_spots = Array[Vector3]([Vector3(-1, 1.5, 0), Vector3(1.1, 1.4, 20)])
+work_poses = Array[String](["stand", "stand"])

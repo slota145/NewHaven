@@ -516,7 +516,7 @@ func _plan_removal(p: RoadPlan, line: Array[Vector2i]) -> void:
 			for x: int in range(area.position.x, area.end.x):
 				var cell := map.index(x, z)
 				var kind: int = kinds.get(cell, Kind.NONE)
-				if is_harbour(kind):
+				if is_harbour(kind) and _sim.buildings.occupancy[cell] == 0:
 					p.cells[cell] = Kind.NONE
 					harbour[kind] = harbour.get(kind, Vector2.ZERO) + Vector2(1.0, (decks[cell] - _ground_cm(cell)) / 100.0)
 	var planks := 0

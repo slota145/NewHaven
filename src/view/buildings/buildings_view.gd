@@ -39,6 +39,9 @@ var homes := HomesView.new()
 var _cranes: Dictionary[int, QuarryCrane] = {}
 ## Ships growing on the slipways.
 var _stocks: Dictionary[int, ShipOnStocks] = {}
+## Cranes on the quays.
+var _lift_time := 0.0
+var _lifts: Dictionary[int, HarbourCraneView] = {}
 ## The camera (to know which walls are in the way).
 var rig: CameraRig
 ## Optional: nothing turns while the game is paused.
@@ -84,6 +87,10 @@ func _process(delta: float) -> void:
 	for id: int in _cranes:
 		if rig == null or rig.camera.global_position.distance_to(_cranes[id].global_position) < FAR + 10.0:
 			_cranes[id].advance(delta)
+	var now := _sim.tick + (clock.alpha() if clock else 0.0)
+	for id: int in _lifts:
+		_lifts[id].advance(clampf(now - _lift_time, 0.0, 6.0))
+	_lift_time = now
 	for id: int in _stocks:
 		if rig == null or rig.camera.global_position.distance_to(_stocks[id].global_position) < ShipOnStocks.FAR + 10.0:
 			_stocks[id].advance(clock.alpha() if clock else 0.0)
@@ -237,12 +244,23 @@ func _refresh(id: int) -> void:
 		_add_sails(id)
 	if def.pit and b.done and not _cranes.has(id):
 		_add_crane(b, def)
+	if def.crane and b.done and not _lifts.has(id):
+		var lift := HarbourCraneView.new()
+		add_child(lift)
+		lift.transform = node.transform
+		lift.setup(_sim, b, material)
+		_lifts[id] = lift
 	if def.slip and b.done and not _stocks.has(id):
 		var stocks := BigShipOnStocks.new() if ShoreFace.yard(b).big else ShipOnStocks.new()
 		add_child(stocks)
 		stocks.transform = node.transform
 		stocks.setup(_sim, b, def, material)
 		_stocks[id] = stocks
+
+
+## The moving parts of a crane on a quay (null = none).
+func lift(id: int) -> HarbourCraneView:
+	return _lifts.get(id)
 
 
 ## The field as it is drawn (null = not a finished field).
@@ -402,6 +420,9 @@ func _remove(id: int) -> void:
 	if _cranes.has(id):
 		_cranes[id].queue_free()
 		_cranes.erase(id)
+	if _lifts.has(id):
+		_lifts[id].queue_free()
+		_lifts.erase(id)
 	if _stocks.has(id):
 		_stocks[id].queue_free()
 		_stocks.erase(id)

@@ -26,6 +26,7 @@ const NONE := Vector2i(-1, -1)
 const ROCK_REACH := 12
 ## A shipyard looks for the shore this far around (m).
 const SHORE_REACH := 10
+const QUAY_REACH := 9
 ## The hut of fishers takes a place where its deck is over the water when there is one so near (m).
 const DECK_REACH := 4
 
@@ -104,7 +105,7 @@ func rotate_building() -> void:
 	if not active():
 		return
 	var centre := _centre_cell()
-	if (_seeks_rock() or _seeks_shore()) and origin != NONE:
+	if (_seeks_rock() or _seeks_shore() or _seeks_quay()) and origin != NONE:
 		# another side of the rock or bank that is near enough
 		for k: int in range(1, 4):
 			if _snap(centre, (rotation_q + k) % 4):
@@ -294,7 +295,7 @@ func _tap(screen_pos: Vector2) -> void:
 func _move_to(cell: Vector2i) -> void:
 	if _seeks_deck() and not _loose and _snap_deck(cell):
 		return
-	if not (_seeks_rock() or _seeks_shore()) or not _snap(cell):
+	if not (_seeks_rock() or _seeks_shore() or _seeks_quay()) or not _snap(cell):
 		_set_origin(cell - _half())
 
 
@@ -312,6 +313,11 @@ func _seeks_rock() -> bool:
 func _seeks_shore() -> bool:
 	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
 	return def != null and def.slip
+
+
+func _seeks_quay() -> bool:
+	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
+	return def != null and def.crane
 
 
 func _seeks_deck() -> bool:
@@ -337,7 +343,7 @@ func _snap_deck(cell: Vector2i, ways: Array[int] = []) -> bool:
 func _snap(cell: Vector2i, only := -1) -> bool:
 	var sim := runner.simulation
 	var def: BuildingDef = sim.building_defs[def_id]
-	var spot := ShoreFace.nearest(sim, def, cell, SHORE_REACH, only) if def.slip else RockFace.nearest(sim, def, cell, ROCK_REACH, only)
+	var spot := HarbourCranes.nearest(sim, def, cell, QUAY_REACH, only) if def.crane else ShoreFace.nearest(sim, def, cell, SHORE_REACH, only) if def.slip else RockFace.nearest(sim, def, cell, ROCK_REACH, only)
 	if spot.z < 0:
 		return false
 	if spot.z != rotation_q:
@@ -399,6 +405,11 @@ func _refresh() -> void:
 			b.base_height = site.ground - 1
 			b.wet = site.wet
 			b.over_water = site.ground - sim.region.water_level
+	var quay := sim.buildings.quay_under(def, Rect2i(origin, s))
+	if quay >= 0:
+		b.quay = true
+		b.base_height = quay
+		b.ground_low = quay
 	sim.buildings.add_stage(b, def)
 	if not b.shape.is_empty():
 		cells = b.shape
@@ -449,7 +460,9 @@ func _grid_mesh(foot: Rect2i, cells: PackedInt32Array, ok: bool, dry: Rect2i) ->
 	const W := 0.06
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
-			var y := map.surface_m(x, z) + 0.03
+			if def and def.crane and map.is_water(x, z) and not sim.roads.has_deck(map.index(x, z)):
+				continue  # it belongs at the edge
+			var y := maxf(map.surface_m(x, z), sim.roads.height_m(x, z)) + 0.06
 			var inside := cells.has(map.index(x, z))
 			var bad := _cell_blocks(def, x, z) and not (inside and map.is_water(x, z) and not dry.has_point(Vector2i(x, z)) and sim.buildings.at(Vector2i(x, z)) == 0)
 			var dist := maxi(maxi(foot.position.x - x, x - foot.end.x + 1), maxi(foot.position.y - z, z - foot.end.y + 1))
@@ -496,6 +509,8 @@ func _line(m: MeshBuilder, lo: Vector3, hi: Vector3, color: Color) -> void:
 func _cell_blocks(def: BuildingDef, x: int, z: int) -> bool:
 	var sim := runner.simulation
 	var map := sim.region
+	if def and (def.crane or def.on_quay) and RoadSystem.is_quay(sim.roads.kinds.get(map.index(x, z), RoadSystem.Kind.NONE)):
+		return sim.buildings.at(Vector2i(x, z)) != 0
 	if (map.is_water(x, z) and not (def and def.slip)) or sim.buildings.at(Vector2i(x, z)) != 0 or sim.roads.has(map.index(x, z)):
 		return true
 	var tid := map.terrain_id(x, z)

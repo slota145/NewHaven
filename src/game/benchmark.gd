@@ -19,7 +19,7 @@ const MORE: Array[Array] = [
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"garden"],
 	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"house_large", &"granary"]]
-const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house"]
+const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
@@ -166,6 +166,10 @@ func _build_port() -> void:
 	var x := roundi(shape.bay_x)
 	_port = Vector2i(x, _coast(x))
 	sim.roads.build(_port + Vector2i(-7, -1), _port + Vector2i(7, 15), RoadSystem.Kind.QUAY_HIGH)
+	var crane := HarbourCranes.nearest(sim, sim.building_defs[&"harbour_crane"], _port + Vector2i(4, 12), 12)
+	if crane.z >= 0:
+		sim.buildings.place(&"harbour_crane", Vector2i(crane.x, crane.y), crane.z)
+	_place(&"harbour_store", _port - Vector2i(9, 14))
 	await get_tree().process_frame
 	var yard: Building = null
 	var spot := ShoreFace.nearest(sim, sim.building_defs[&"shipyard"], _port + Vector2i(34, 0), 60)

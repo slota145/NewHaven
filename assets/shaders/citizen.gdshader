@@ -18,7 +18,7 @@
 //   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat,
 //   138..139 = planting on both knees, 140..141 = with a watering can, 142..143 = pulling up a vegetable,
 //   144..145 = the same with a fall and a very small carrot, 146..147 = turning grain with a shovel, 148..149 = drawing a rope down,
-//   162..163 = at an anvil, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
+//   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
 render_mode cull_back;
@@ -472,6 +472,15 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 163.5) {
+		// behind a barrow: both hands low on its handles, leaning into it
+		float s = sin((pose - 164.0) * TAU);
+		hip = vec2(s, -s) * 0.5;
+		knee = vec2(max(-s, 0.0), max(s, 0.0)) * 0.75;
+		arm = vec2(-0.5);
+		elbow = vec2(-0.34);
+		bend = 0.2;
+		nod = -0.12;
 	} else if (pose > 161.5) {
 		// the left hand holds the iron on the anvil with tongs, the right one lets the hammer fall on it
 		float t = pose - 162.0;

@@ -30,6 +30,8 @@ var stage := PackedInt32Array()
 var gate := Vector2i(-1, -1)
 ## A quarry cut into a big rock (RockFace), not lying on flat rock.
 var face := false
+## It stands on the stones of a quay.
+var quay := false
 ## A shipyard standing at a stone quay, paved on its level (ShoreFace).
 var paved := false
 ## How many height steps the yard of a shipyard, or the ground under a hut with a pier, is above the water.
@@ -161,6 +163,8 @@ func to_dict() -> Dictionary:
 		d["over"] = over_water
 	if paved:
 		d["paved"] = true
+	if quay:
+		d["quay"] = true
 	if pier:
 		d["pier"] = true
 	if not stage.is_empty():
@@ -199,6 +203,7 @@ static func from_dict(d: Dictionary) -> Building:
 	b.adding = bool(d.get("adding", false))
 	b.face = bool(d.get("face", false))
 	b.paved = bool(d.get("paved", false))
+	b.quay = bool(d.get("quay", false))
 	b.pier = bool(d.get("pier", false))
 	for cell: Variant in d.get("stage", []):
 		b.stage.append(int(cell))

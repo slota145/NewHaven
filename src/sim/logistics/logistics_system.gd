@@ -22,6 +22,8 @@ const PRIORITY_METRES := 20.0
 const URGENT_METRES := 60.0
 ## Goods for sale wait until the settlement has what it needs.
 const SALE_METRES := 40.0
+## Loads a docker takes at once to a ship (on a barrow).
+const DOCKER_LOADS := 2
 
 ## Kept in a granary though nobody eats it as it is.
 const RAW_FOOD: Array[StringName] = [&"grain", &"flour"]
@@ -215,7 +217,13 @@ func _is_served(b: Building, food: bool) -> bool:
 
 ## Finds the best trip for the person and takes it on. only: the one building to help (0 = any). food_only: nothing else.
 func take_job(c: Citizen, only := 0, cart := false, food_only := false) -> bool:
-	var h := _best(c.cell, only, cart, food_only) if not instant else null
+	var h: Haul = null
+	if not instant:
+		var work: Building = _sim.buildings.buildings.get(c.workplace_id)
+		if only == 0 and work and (_sim.building_defs[work.def_id] as BuildingDef).docks:
+			h = _for_the_ships(c.cell, DOCKER_LOADS)
+		if h == null:
+			h = _best(c.cell, only, cart, food_only)
 	if h == null:
 		return false
 	h.cart = cart
@@ -281,6 +289,7 @@ func _next_at_quay(c: Citizen, h: Haul) -> int:
 			_sim.stockpile.add(h.good, -h.count)
 		elif h.loaded:
 			place.take(h.good, h.count)
+			_sim.cranes.note(h.building_id, h.good)
 			h.building_id = 0
 		_count(h, 1)
 		if not h.loaded:
@@ -297,6 +306,7 @@ func _next_at_quay(c: Citizen, h: Haul) -> int:
 	if c.cell != quay:
 		return quay
 	place.put(h.good, h.count)
+	_sim.cranes.note(h.building_id, h.good)
 	_end(c.id)
 	return -1
 
@@ -312,24 +322,25 @@ func expected(id: int) -> bool:
 
 
 ## The best trip between the stores and the ships, or null; its score is in _quay_score.
-func _for_the_ships(from: int) -> Haul:
+func _for_the_ships(from: int, loads := 1) -> Haul:
 	_quay_score = INF
 	var best: Haul = null
 	if not (_sim.letters.list.is_empty() and _sim.letters.quay.is_empty() and _sim.privileges.order() == null):
-		best = _for_the_ship(from, Letters.QUAY, null, 0.0)
+		best = _for_the_ship(from, Letters.QUAY, null, 0.0, loads)
 	for boat: Boat in _sim.fleet.boats.values():
 		if boat.phase == Boat.Phase.MOORED and _sim.fleet.trade.trades(boat):
-			best = _for_the_ship(from, SeaTrade.place_id(boat.id), best, SALE_METRES)
+			best = _for_the_ship(from, SeaTrade.place_id(boat.id), best, SALE_METRES, loads)
 	return best
 
 
 ## The best trip between the stores and one place at the water, if it is better than the best so far.
-func _for_the_ship(from: int, id: int, so_far: Haul, extra: float) -> Haul:
+func _for_the_ship(from: int, id: int, so_far: Haul, extra: float, loads: int) -> Haul:
 	var best := so_far
 	var place := _quayside(id)
 	var quay := place.porter_cell() if place else -1
 	if quay < 0:
 		return best
+	var capacity := _sim.balance.carry_capacity * (loads + _sim.cranes.lift(id) - 1)
 	var room := place.room()
 	if room < Quayside.ANY and _coming.has(id):
 		for good: StringName in _coming[id]:
@@ -338,7 +349,7 @@ func _for_the_ship(from: int, id: int, so_far: Haul, extra: float) -> Haul:
 		var short := place.short(good)
 		var deliver := short > 0
 		var left := absi(short) - _promised(id, good, deliver)
-		var count := mini(left, _sim.balance.carry_capacity)
+		var count := mini(left, capacity)
 		if deliver:
 			left = mini(left, room)
 			count = mini(mini(count, room), place.spare(good) - _booked.get(good, 0))

@@ -248,6 +248,20 @@ const LINES: Dictionary[StringName, Array] = {
 		"Kowal mówi, że gwoździ starczy. Zawsze tak mówi.",
 		"Jak to zwodujemy, morze się podniesie!",
 	],
+	&"harbour_store": [
+		"Toczę, co się da. Resztę pcham.",
+		"Beczka zawsze stacza się w stronę wody. Zawsze.",
+		"Koga czeka, bryg czeka, a taczka skrzypi po swojemu.",
+		"Ostrożnie z serem, jest starszy, niż wygląda!",
+		"Wszystko policzył[em|am]. Dwa razy wyszło inaczej, więc wziął[em|ęłam] średnią.",
+	],
+	&"harbour_crane": [
+		"Przeszed[łem|łam] dziś dwie mile i nadal jestem na nabrzeżu.",
+		"W prawo! Nie, w twoje prawo!",
+		"To koło jest jak życie: kręci się, byle nie stawać.",
+		"Podniesiemy wszystko. Z odkładaniem bywa różnie.",
+		"Mewa siada na haku i myśli, że to dla niej.",
+	],
 	&"no_trade": [
 		"Mam dziś wolne ręce. I wolną głowę.",
 		"Chętnie coś zrobię. Tylko niech ktoś powie co!",
@@ -538,6 +552,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
 	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"dairy": ["serowar", "serowarka"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"harbour_store": ["doker", "dokerka"], &"harbour_crane": ["dźwigowy", "dźwigowa"],
 	&"shipyard": ["szkutnik", "szkutniczka"], &"big_shipyard": ["okrętmistrz", "okrętmistrzyni"],
 }
 

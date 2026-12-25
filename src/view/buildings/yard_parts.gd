@@ -182,6 +182,11 @@ static func ladder(m: MeshBuilder, foot: Vector3, top: Vector3, side: Vector3) -
 ## A wheel somebody walks in: around x, its middle at the origin. Only this turns.
 static func treadwheel(radius: float, wide: float) -> ArrayMesh:
 	var m := MeshBuilder.new()
+	add_treadwheel(m, radius, wide)
+	return m.build()
+
+
+static func add_treadwheel(m: MeshBuilder, radius: float, wide: float) -> void:
 	const PARTS := 18
 	for i: int in PARTS:
 		var a := TAU * i / PARTS
@@ -199,4 +204,3 @@ static func treadwheel(radius: float, wide: float) -> ArrayMesh:
 			var p := Vector3(0, cos(a), sin(a)) * radius
 			m.beam(x - p, x + p, 0.11, WOOD)
 	m.beam(Vector3(-wide * 0.5 - 0.35, 0, 0), Vector3(wide * 0.5 + 0.35, 0, 0), 0.28, TIMBER)
-	return m.build()

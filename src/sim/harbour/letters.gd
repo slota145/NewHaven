@@ -222,7 +222,7 @@ func _deck(at: Vector2i) -> bool:
 		return false
 	var cell := _cell(at)
 	var kind: int = _sim.roads.kinds.get(cell, RoadSystem.Kind.NONE)
-	return RoadSystem.is_high(kind) and _sim.roads.decks[cell] == _sim.roads.level_of(kind)
+	return RoadSystem.is_high(kind) and _sim.roads.decks[cell] == _sim.roads.level_of(kind) and _sim.buildings.occupancy[cell] == 0
 
 
 func _cell(at: Vector2i) -> int:

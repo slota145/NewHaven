@@ -16,7 +16,7 @@ extends Resource
 ## Ids of the pages that must be granted first.
 @export var needs: Array[StringName] = []
 @export var cost: Dictionary[StringName, int] = {}
-## New limits: field_cells, harbour_depth (read by the simulation).
+## New limits: field_cells, harbour_depth, crane_loads (read by the simulation).
 @export var effects: Dictionary[StringName, float] = {}
 ## Only a promise so far: drawn in pale ink, cannot be paid for yet.
 @export var planned: bool = false

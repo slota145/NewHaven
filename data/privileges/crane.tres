@@ -7,6 +7,17 @@ script = ExtResource("1_fs6ra")
 id = &"crane"
 tab = &"port"
 place = Vector2i(1, 2)
-title = "Dźwig portowy"
+title = "Mocniejsze dźwigi"
+text = "Królewski mistrz od lin i bloczków poprawi każdy dźwig w porcie. Udźwignie trzy razy tyle, co człowiek, a skrzypieć będzie na jedną nutę."
+icon = "icons/build_harbour_crane"
+picture = "deep_harbour"
 needs = Array[StringName]([&"deep_harbour"])
-planned = true
+cost = Dictionary[StringName, int]({
+&"gold": 30,
+&"leather": 15,
+&"planks": 100,
+&"wood": 60
+})
+effects = Dictionary[StringName, float]({
+&"crane_loads": 3.0
+})

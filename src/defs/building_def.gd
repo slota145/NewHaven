@@ -72,6 +72,12 @@ extends Resource
 @export var store := false
 ## A store only for food, and for grain and flour (a granary).
 @export var food_only := false
+## Its workers are dockers: they serve the ships first and take two loads at once for them.
+@export var docks := false
+## It may stand on a quay as well as on the ground.
+@export var on_quay := false
+## A crane: stands only at the edge of a quay, its front to the water, and lifts goods into ships.
+@export var crane := false
 ## Its workers drive carts (one each), which go only on roads.
 @export var carts := false
 
@@ -144,4 +150,4 @@ func flips() -> bool:
 func spot_in_open(index: int) -> bool:
 	if side > 0.0 and work_spots[index].x > plot().x * 0.5 - side - 0.45:
 		return true
-	return open_walls or field or pit or slip or (yard > 0.0 and work_spots[index].y > plot().y * 0.5 - yard - 0.45)
+	return open_walls or field or pit or slip or crane or docks or (yard > 0.0 and work_spots[index].y > plot().y * 0.5 - yard - 0.45)

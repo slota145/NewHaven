@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -18,6 +18,7 @@ const PROBLEM_TEXT := {
 	Problem.NO_WATER: "Rybacy muszą mieć blisko do wody",
 	Problem.NO_SHORE: "Stocznia musi stać na płaskim brzegu, przodem do głębokiej wody",
 	Problem.HIGH_SHORE: "Brzeg jest tu za wysoki na pomost nad wodą",
+	Problem.NO_QUAY: "Dźwig musi stać na równym kamiennym nabrzeżu, przodem do wody i z przejściem za plecami",
 	Problem.TOO_SMALL: "Za małe pole",
 	Problem.TOO_BIG: "Za duże pole",
 }
@@ -129,6 +130,9 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 		return Problem.OUTSIDE
 	if def.slip:
 		return _check_shore(def, rect, rotation)
+	var deck := quay_under(def, rect)
+	if def.crane or deck >= 0:
+		return _check_quay(def, rect, rotation, deck)
 	var bad_terrain := false
 	var rock := 0
 	var cells := cells_at(def, origin, rotation, map.size, flip)
@@ -180,6 +184,33 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 	if def.harvest == &"fish" and not grounds_at(def, origin, rotation, true, flip).enough():
 		return Problem.NO_WATER
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
+		return Problem.COST
+	return Problem.NONE
+
+
+## Height (steps) of the quay a building would stand on, -1 = it stands on the ground.
+func quay_under(def: BuildingDef, rect: Rect2i) -> int:
+	return HarbourCranes.quay_level(_sim, rect) if def.crane or def.on_quay else -1
+
+
+func _check_quay(def: BuildingDef, rect: Rect2i, rotation: int, deck: int) -> Problem:
+	if deck < 0 or def.crane and not HarbourCranes.faces_water(_sim, rect, rotation):
+		return Problem.NO_QUAY
+	# a way past it: behind a crane, before the doors of a warehouse
+	var width := def.footprint.x
+	for u: int in width:
+		var p := RockFace.cell_at(rect, rotation, u, -1 if def.crane else def.footprint.y)
+		if not _sim.region.in_bounds(p.x, p.y) or occupancy[_sim.region.index(p.x, p.y)] != 0 \
+				or _sim.region.is_water(p.x, p.y) and not _sim.roads.has_deck(_sim.region.index(p.x, p.y)):
+			return Problem.NO_QUAY if def.crane else Problem.OCCUPIED
+	var keep := _sim.harbour.lane()
+	var things := _sim.letters.blocked()
+	if _sim.harbour.ship and rect.grow(1).has_point(_sim.harbour.ship.berth.foot):
+		return Problem.OCCUPIED  # the gangplank of the ship
+	for cell: int in FieldPlan.rect_cells(rect, _sim.region.size):
+		if occupancy[cell] != 0 or keep.has(cell) or _sim.fleet.occupied.has(cell) or cell in things:
+			return Problem.OCCUPIED
+	if not _sim.setup.free_building and not _sim.stockpile.has_all(def.build_cost):
 		return Problem.COST
 	return Problem.NONE
 
@@ -562,6 +593,13 @@ func _start(b: Building, def: BuildingDef) -> int:
 		b.gate = ShoreFace.cell_at(b.rect(), b.rotation, def.footprint.x / 2, -1)
 		ShoreFace.carve(_sim.region, b.rect(), b.rotation, site)
 		_sim.events.terrain_changed.emit(b.rect())
+	elif quay_under(def, b.rect()) >= 0:
+		b.quay = true
+		b.base_height = quay_under(def, b.rect())
+		b.ground_low = b.base_height
+		if def.crane:
+			@warning_ignore("integer_division")
+			b.gate = RockFace.cell_at(b.rect(), b.rotation, def.footprint.x / 2, -1)
 	else:
 		b.base_height = level(def, heights)
 		add_stage(b, def)
@@ -592,6 +630,8 @@ func _take_ground(b: Building) -> void:
 	_sim.wildlife.on_building_placed(b.rect())
 	if b.pier:
 		_sim.fleet.refresh()
+	if b.quay:
+		_sim.harbour.on_quay_changed()
 
 
 ## Removes a building: a construction site gives back its whole cost, a finished building half of it.
@@ -626,6 +666,8 @@ func demolish(id: int) -> void:
 	_sim.routine.on_building_removed(b)
 	if def and (def.slip or b.pier):
 		_sim.fleet.refresh()
+	if b.quay:
+		_sim.harbour.on_quay_changed()
 	_sim.events.building_removed.emit(id)
 
 

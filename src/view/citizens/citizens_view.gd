@@ -32,6 +32,9 @@ const MILKING := 158.0
 const TUGGING := 160.0
 ## At an anvil with a hammer and tongs.
 const ANVIL := 162.0
+const PUSHING := 164.0
+## Where the load lies on a barrow.
+const ON_BARROW := Vector3(0, 0.86, 1.2)
 const LOAD := Vector3(0.0, 1.08, 0.42)
 ## Height of the underside of somebody sitting (without the clothes) over the place of the feet, and of the hips.
 const SITTING := 0.545
@@ -164,6 +167,7 @@ var _bakers: Dictionary[int, Array] = {}
 ## The same for tanneries and shoemakers' workshops (LeatherWork).
 var _crafts: Dictionary[int, Array] = {}
 var _stores: Array[int] = []
+var _dock_stores: Array[int] = []
 var _sawmills: Array[int] = []
 var _coop_ids: Array[int] = []
 var _pasture_ids: Array[int] = []
@@ -475,6 +479,14 @@ func _process(delta: float) -> void:
 					steps = c.until_tick - time
 				pose = 15.0 + fmod(steps / STEP_LENGTH, 1.0)
 				_show_load(&"bundle", Transform3D(basis, pos + basis * LOAD))
+			elif haul and _barrows(c, haul):
+				pose = PUSHING if c.walk == null or _on_water(pos) else PUSHING + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) * 0.999
+				var barrow := Transform3D(basis, pos)
+				_show_load(&"barrow", barrow)
+				if haul.loaded:
+					_show_load(haul.good, barrow * Transform3D(Basis.IDENTITY, ON_BARROW))
+					if haul.count > _sim.balance.carry_capacity:
+						_show_load(haul.good, barrow * Transform3D(Basis(Vector3.UP, 0.12), ON_BARROW + Vector3(0, 0.34, 0.02)))
 			elif haul and haul.loaded:
 				if c.walk == null:
 					pose = 15.0
@@ -550,6 +562,7 @@ func _process(delta: float) -> void:
 		_leather()
 		_granaries(time)
 		_storehouses(time)
+		_platforms()
 		_coops(time)
 		_pastures(time)
 		_saws()
@@ -1455,6 +1468,32 @@ func _stacks() -> void:
 				_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 
 
+## Dockers have a barrow with them wherever they take goods to a ship or from it.
+func _barrows(c: Citizen, h: Haul) -> bool:
+	var work: Building = _sim.buildings.buildings.get(c.workplace_id)
+	return work != null and work.def_id == DockModels.STORE and (h.building_id < 0 or h.loaded and h.count > _sim.balance.carry_capacity)
+
+
+## What the settlement has to sell waits on the platforms of the harbour warehouses.
+func _platforms() -> void:
+	for id: int in _dock_stores:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done or _unseen(b, 140.0):
+			continue
+		var i := 0
+		for good: StringName in _sim.fleet.trade.sale:
+			var n := mini(ceili(_sim.fleet.trade.surplus(good) / float(_sim.balance.carry_capacity)), 4)
+			if n <= 0 or i >= DockModels.PILES.size():
+				continue
+			var box := CitizenMeshes.load_of(good).get_aabb()
+			var fit := minf(1.0, 1.05 / maxf(box.size.x, box.size.z))
+			var y := DockModels.FLOOR + DockModels.PLATFORM_Y
+			for k: int in n:
+				_show_load(good, BuildingModels.within(b, Transform3D(Basis(Vector3.UP, 0.1 * (k % 2)).scaled(Vector3.ONE * fit), Vector3(DockModels.PILES[i].x, y - box.position.y * fit, DockModels.PILES[i].y))))
+				y += box.size.y * fit
+			i += 1
+
+
 ## What a porter without a load does now (INSIDE: also at old storehouses, which have no sheds).
 func _tidies(c: Citizen, b: Building) -> StoreWork.Job:
 	if b.def_id != StoreWings.STORE or not AnnexModels.has(_sim.building_defs[b.def_id], b):
@@ -1771,6 +1810,19 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 			up = lerpf(BigYardModels.floor_y(high, job.at.x, job.at.y), BigYardModels.board_y(high, job.at.y, job.level), job.boards) + job.up - BuildingModels.FLOOR_Y
 		else:
 			up = lerpf(ShipyardModels.floor_y(high, b.paved, job.at.x, job.at.y), ShipyardModels.board_y(high, job.at.y), job.boards) - BuildingModels.FLOOR_Y
+	elif def.crane:
+		var spot := _spot_of(c, def)
+		var lift := buildings.lift(b.id) if buildings else null
+		if lift and lift.busy():
+			local = Vector3(DockModels.WHEEL.x * (1 if spot else -1), DockModels.WHEEL.z, 0.0)
+			up = DockModels.WHEEL.y - DockModels.WHEEL_RADIUS + 0.08
+		else:
+			local = Vector3(def.work_spots[spot].x, def.work_spots[spot].y, deg_to_rad(def.work_spots[spot].z))
+			up = DockModels.FOOT
+	elif how == Indoors.WORK and def.docks:
+		var spot := _spot_of(c, def)
+		local = Vector3(def.work_spots[spot].x, def.work_spots[spot].y, deg_to_rad(def.work_spots[spot].z))
+		up = DockModels.PLATFORM_Y if DockModels.PLATFORM.has_point(Vector2(local.x, local.y)) else -DockModels.FLOOR
 	elif def.pasture and buildings and buildings.field(b.id):
 		return (buildings.field(b.id) as PastureNode).shepherd(b.herd, _sim.tick + _part_of_tick()).at
 	elif def.sown() and buildings and buildings.field(b.id):
@@ -2093,6 +2145,11 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		if b.flock.chore == Flock.Chore.FEED:
 			_scatter(c.id, minf(beat, 0.999), at.origin, yaw)
 		return CoopWork.pose(b.flock, _sim.tick + _part_of_tick(), beat)
+	if def.crane:
+		var lift := buildings.lift(b.id) if buildings else null
+		return 1.0 + fmod(lift.steps() / STEP_LENGTH, 1.0) * 0.999 if lift and lift.turning() else 0.0
+	if def.docks:
+		return 21.0 + fposmod(_seconds * 0.3 + c.id * 0.37, 1.0) * 0.999 if spot < 2 else 0.0
 	var tidies := _tidies(c, b)
 	if tidies != StoreWork.Job.INSIDE:
 		if not _handling.has(b.id):
@@ -2146,6 +2203,7 @@ func _number_workers() -> void:
 	_bakers.clear()
 	_crafts.clear()
 	_stores.clear()
+	_dock_stores.clear()
 	_sawmills.clear()
 	_coop_ids.clear()
 	_pasture_ids.clear()
@@ -2176,6 +2234,8 @@ func _number_workers() -> void:
 		elif house.def_id == FisherModels.HUT:
 			_huts[house.id] = []
 			_fisheries.append(house.id)
+		elif house.def_id == DockModels.STORE:
+			_dock_stores.append(house.id)
 		elif house.def_id == StoreWings.STORE:
 			_stores.append(house.id)
 			_crafts[house.id] = []
@@ -2512,6 +2572,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= PUSHING:
+		return &""
 	if pose >= ANVIL:
 		return &"smith_hammer"
 	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:

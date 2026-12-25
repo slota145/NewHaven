@@ -200,6 +200,10 @@ func _run() -> void:
 		await _big(game, out, part)
 		quit()
 		return
+	if part.begins_with("dock"):
+		await _docks(game, out, part)
+		quit()
+		return
 	if part in ["cog", "cog_sea", "cog_gold", "cog_yard", "cog_load", "cog_ui", "mail", "mail_sea", "mail_yard"]:
 		await _cog(game, out, part)
 		quit()
@@ -3759,6 +3763,155 @@ func _cog(game: Node, out: String, part: String) -> void:
 		_sail_look(game, boat, view[1], view[2])
 		await _frames(40)
 		_save(out, "cog_" + str(view[0]))
+
+
+## The harbour's own buildings. dock_store, dock_crane: from all sides; dock_lift: one round of the crane; dock_work:
+## dockers with their barrows; dock_site: both being built; dock_place: choosing the place.
+func _docks(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.population.add_settlers(12, 4)
+	sim.stockpile.add_all({&"bread": 3000, &"wood": 700, &"planks": 700, &"stone": 700, &"wool": 160, &"cheese": 120, &"shoes": 60, &"fish": 100} as Dictionary[StringName, int])
+	var shape := RegionShape.new(sim.world_seed, map.size, map.version)
+	var x := roundi(shape.bay_x)
+	var z := roundi(shape.coast_z(x)) - 6
+	while not map.is_water(x, z + 1):
+		z += 1
+	for wide: int in [22, 18, 14]:
+		if sim.roads.plan(Vector2i(x - wide, z - 1), Vector2i(x + wide, z + 19), RoadSystem.Kind.QUAY_HIGH).problem == RoadSystem.Problem.NONE:
+			sim.roads.build(Vector2i(x - wide, z - 1), Vector2i(x + wide, z + 19), RoadSystem.Kind.QUAY_HIGH)
+			break
+	map.remove_trees_in(Rect2i(x - 40, z - 40, 80, 60))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	sim.harbour.next_tick = 4 * GameCalendar.MINUTES_PER_DAY
+	if part == "dock_place":
+		_hour(sim, 10)
+		for id: StringName in [&"harbour_crane", &"harbour_store"]:
+			game.build_tool.start(id)
+			game.build_tool._move_to(Vector2i(x + 4, z + (15 if id == &"harbour_crane" else 6)))
+			_look(game, map.index(x, z + 12), 32.0, 34.0)
+			await _frames(30)
+			_save(out, String(id))
+		return
+	var spot := HarbourCranes.nearest(sim, sim.building_defs[&"harbour_crane"], Vector2i(x + 14, z + 16), 14)
+	var crane: Building = sim.buildings.buildings[sim.buildings.place(&"harbour_crane", Vector2i(spot.x, spot.y), spot.z)]
+	var store: Building = null
+	for dz: int in range(12, -30, -1):
+		var id := sim.buildings.place(&"harbour_store", Vector2i(x - 6, z + dz - 9), 0)
+		if id:
+			store = sim.buildings.buildings[id]
+			break
+	print("crane ", crane.origin, " ", crane.rotation, " store ", store.origin, " ", store.quay)
+	if part == "dock_site":
+		for k: int in 3:
+			for i: int in 130:
+				sim.step()
+			_look(game, map.index(x, z + 6), 28.0, 34.0)
+			await _frames(30)
+			_save(out, "site_%d" % k)
+		return
+	_done_at_once(sim, crane)
+	_done_at_once(sim, store)
+	for good: StringName in [&"stone", &"wool", &"cheese", &"shoes", &"planks", &"fish"]:
+		sim.fleet.trade.set_sale(good, true, 10)
+	_hour(sim, 6)
+	_hour(sim, 9)
+	var mid := map.index(int(crane.middle().x), int(crane.middle().y))
+	var house := map.index(int(store.middle().x), int(store.middle().y))
+	if part == "dock_store":
+		for view: Array in [["front", 25.0, 34.0], ["left", -35.0, 30.0], ["back", 205.0, 32.0]]:
+			_look(game, house, view[1], view[2])
+			game.rig.target.y = 3.5
+			await _frames(30)
+			_save(out, "store_" + str(view[0]))
+		return
+	var boat := Boat.new()
+	boat.id = 77
+	boat.kind = &"cog"
+	boat.name = "Pękata Berta"
+	var ahead := Vector2(0, 1).rotated(-crane.rotation * PI * 0.5)
+	var at := crane.middle() + ahead * (2.5 + sim.ship_defs[&"cog"].half_width + 0.3)
+	boat.add_key(0.0, at, rad_to_deg(atan2(-ahead.y, ahead.x)))
+	boat.place = Vector3i(roundi(at.x * 100), roundi(at.y * 100), 0)
+	boat.has_place = true
+	boat.phase = Boat.Phase.MOORED
+	boat.out = Vector2i(ahead.round())
+	sim.fleet.boats[77] = boat
+	sim.fleet.refresh()
+	if part == "dock_crane":
+		for view: Array in [["front", 25.0, 30.0], ["side", 95.0, 28.0], ["back", 200.0, 28.0]]:
+			_look(game, mid, crane.rotation * 90.0 + view[1], view[2])
+			game.rig.target.y = 4.0
+			await _frames(30)
+			_save(out, "crane_" + str(view[0]))
+		return
+	if part == "dock_barrow":
+		for i: int in 2000:
+			sim.step()
+			boat.cargo.clear()
+			var found := 0
+			for h: int in sim.logistics.hauls:
+				var c: Citizen = sim.population.citizens[h]
+				if sim.logistics.hauls[h].building_id < 0 and sim.logistics.hauls[h].loaded and c.workplace_id == store.id and c.walk and Walk.centre(sim.routine.cell_now(c), map.size).x > store.rect().end.x - 5:
+					found = h
+			if found == 0:
+				continue
+			for k: int in 2:
+				_arrive(game)
+				_look(game, sim.routine.cell_now(sim.population.citizens[found]), [-60.0, 75.0][k], 9.0)
+				game.rig.target.y = 4.2
+				await _frames(20)
+				_save(out, "barrow_%d" % k)
+			return
+		return
+	if part == "dock_work":
+		for view: Array in [["wide", 30.0, 32.0], ["wheel", 120.0, 11.0]]:
+			var where := -1
+			for i: int in 13:
+				sim.step()
+			for i: int in 400:
+				sim.step()
+				boat.cargo.clear()
+				for h: int in sim.logistics.hauls:
+					var c: Citizen = sim.population.citizens[h]
+					if sim.logistics.hauls[h].building_id < 0 and sim.logistics.hauls[h].loaded and c.workplace_id == store.id and c.walk:
+						var cell := sim.routine.cell_now(c)
+						if not Rect2(store.rect().grow(-1)).has_point(Walk.centre(cell, map.size)):
+							where = cell
+				if where >= 0:
+					break
+			print("docker ", where, " tick ", sim.tick, " on board ", sim.fleet.trade.loaded(boat))
+			if view[0] in ["wide", "wheel"] or where < 0:
+				where = mid
+			_arrive(game)
+			_look(game, where, view[1], view[2])
+			game.rig.target.y = 3.2 if view[0] != "wide" else 1.0
+			await _frames(30)
+			_save(out, "work_" + str(view[0]))
+			if view[0] == "wheel":
+				var wheel: HarbourCraneView = game.buildings_view.lift(crane.id)
+				wheel._t = 0.2
+				wheel._pose()
+				for k: int in 2:
+					_arrive(game)
+					_look(game, mid, [78.0, 188.0][k], 10.0)
+					game.rig.target.y = 4.8
+					await _frames(20)
+					_save(out, "wheel_%d" % k)
+		return
+	var lift: HarbourCraneView = game.buildings_view.lift(crane.id)
+	lift._t = -1.0
+	sim.cranes.note(SeaTrade.place_id(77), &"wool")
+	lift._begin()
+	for t: float in [0.03, 0.24, 0.42, 0.66]:
+		lift._t = t
+		lift._pose()
+		_arrive(game)
+		_look(game, mid, crane.rotation * 90.0 + 50.0, 24.0)
+		game.rig.target.y = 4.0
+		await _frames(20)
+		_save(out, "lift_%d" % roundi(t * 100.0))
 
 
 func _sail_look(game: Node, boat: Boat, turn: float, far: float) -> void:

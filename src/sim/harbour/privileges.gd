@@ -7,6 +7,7 @@ extends RefCounted
 
 const FIELD_CELLS := &"field_cells"
 const HARBOUR_DEPTH := &"harbour_depth"
+const CRANE_LOADS := &"crane_loads"
 ## Stands for the book where a load has the number of its letter.
 const ORDER_ID := 0
 

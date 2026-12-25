@@ -30,6 +30,7 @@ var letters: Letters
 var privileges: Privileges
 ## Shipyards and our own ships.
 var fleet: FleetSystem
+var cranes: HarbourCranes
 var food: FoodSystem
 var shoes: ShoeSystem
 var coats: CoatSystem
@@ -87,6 +88,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
 	routine = RoutineSystem.new(self)
+	cranes = HarbourCranes.new(self)
 	fleet = FleetSystem.new(self)
 	letters = Letters.new(self)
 	harbour = HarbourSystem.new(self)

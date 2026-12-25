@@ -74,6 +74,14 @@ func on_roads_changed() -> void:
 	_arrange()
 
 
+## Something was built on a quay, or is ready there, or gone.
+func on_quay_changed() -> void:
+	if ship == null:
+		_known = false
+		_lane_version = -1
+	_arrange()
+
+
 ## Our own ships lie somewhere else now.
 func on_fleet_changed() -> void:
 	_arrange()
@@ -96,6 +104,7 @@ func _arrange() -> void:
 	if _sim.roads.has_harbour():
 		keep = _cells_for(berth())
 	keep.merge(_sim.fleet.occupied)
+	keep.merge(_sim.cranes.landings())
 	layout = PortLayout.new(_sim, keep)
 	for cell: int in _sim.letters.blocked():
 		layout.blocked[cell] = true
@@ -217,7 +226,7 @@ func _land_settlers() -> void:
 ## Goods go ashore lot by lot.
 func _unload(good: StringName, n: int) -> void:
 	var from: int = _sim.tick + PLANK_TICKS if ship.unloading.is_empty() else ship.unloading[-1]["at"]
-	ship.unloading.append({"good": good, "n": n, "at": maxi(from, _sim.tick) + LOT_TICKS})
+	ship.unloading.append({"good": good, "n": n, "at": maxi(from, _sim.tick) + _sim.cranes.lot_ticks(LOT_TICKS)})
 
 
 func _leave() -> void:
@@ -359,7 +368,7 @@ func _find_berth() -> Berth:
 	var best: Berth = null
 	var best_score := 0
 	for cell: int in roads.kinds:
-		if not RoadSystem.is_high(roads.kinds[cell]):
+		if not RoadSystem.is_high(roads.kinds[cell]) or _sim.buildings.occupancy[cell] != 0:
 			continue
 		var at := _pos(cell)
 		for out: Vector2i in PathGrid.NEIGHBOURS:
@@ -493,7 +502,7 @@ func _reaches_land(cell: int) -> bool:
 				continue
 			if not _sim.region.is_water(n.x, n.y):
 				return true
-			if _sim.roads.has_deck(next):
+			if _sim.roads.has_deck(next) and _sim.buildings.occupancy[next] == 0:
 				seen[next] = true
 				queue.append(next)
 	return false
