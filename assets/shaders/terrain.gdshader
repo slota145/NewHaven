@@ -8,10 +8,15 @@ render_mode cull_back;
 // 0 spring, 1 summer, 2 autumn, 3 winter; fractional while blending into the next season.
 uniform float season = 1.0;
 uniform bool use_instance_tint = false;
-// ground only: how worn each cell is by walking (red, 0..1) and dirt roads (green), one texel per 1 m cell; and the
+// ground only: how worn each cell is by walking (red, 0..1) and dirt roads (green), and where
+// puddles gather (blue: 0 = never), one texel per 1 m cell; and the
 // region's size
 uniform sampler2D wear_map : filter_linear, repeat_disable, hint_default_black;
 uniform float region_size = 0.0;
+// after rain (RainView): how wet everything is, how hard it rains now, and the sky that puddles mirror
+uniform float wet = 0.0;
+uniform float rain = 0.0;
+uniform vec3 sky = vec3(0.6, 0.7, 0.78);
 // surface of the water: what is under it fades into the deep
 uniform float water_y = 1.9;
 // how brightly windows shine (the material of buildings where somebody is up in the dark)
@@ -56,9 +61,10 @@ void fragment() {
 	// trodden ground: voxel by voxel the grass gives way to bare earth
 	float under_roof = step(0.2, veg) * step(veg, 0.3);  // inside buildings no snow falls
 	float bare = 0.0;
+	float pool = 0.0;
 	if (region_size > 0.0 && veg > 0.4 && world_normal.y > 0.5) {
 		vec2 at = (voxel.xz + 0.5) / 10.0 / region_size;
-		vec2 ground = texture(wear_map, at).rg;
+		vec3 ground = texture(wear_map, at).rgb;
 		float worn = ground.r;
 		bare = smoothstep(0.0, 0.16, worn - 0.08 - 0.42 * hash(voxel + 17.0));
 		vec3 earth = vec3(0.61, 0.44, 0.28) * (0.88 + 0.2 * h);
@@ -69,6 +75,8 @@ void fragment() {
 		vec3 gravel = mix(vec3(0.66, 0.54, 0.38), vec3(0.62, 0.59, 0.53), step(0.72, stone)) * (0.88 + 0.2 * h);
 		col = mix(col, gravel, road);
 		bare = max(bare, road);
+		// bare earth holds the water better than grass
+		pool = step(0.05, ground.b) * step(1.08 - 0.5 * wet, ground.b + 0.16 * max(road, min(worn * 1.5, 1.0)) + 0.05 * (hash(voxel + 3.0) - 0.5)) * step(0.05, wet);
 		veg *= 1.0 - bare;
 	}
 
@@ -88,6 +96,29 @@ void fragment() {
 	float up = smoothstep(0.55, 0.85, world_normal.y);
 	col = mix(col, snow_color * (0.96 + 0.04 * h), winter * up * (1.0 - 0.55 * bare) * (1.0 - under_roof));
 
+	float shine = 0.0;
+	if (wet > 0.0) {
+		float soaked = wet * (1.0 - under_roof);
+		col *= 1.0 - soaked * mix(0.12, 0.24, up);
+		shine = soaked * up * 0.5;
+		if (pool > 0.5) {
+			// a piece of the sky, with the voxels of the bottom still showing a little
+			col = mix(col * 0.6, sky * (0.95 + 0.08 * h), 0.62);
+			shine = 1.0;
+		}
+		if (rain > 0.0) {
+			float near = 1.0 - smoothstep(30.0, 60.0, -VERTEX.z);
+			// rings in the puddles, and drops bursting everywhere else
+			vec2 place = floor(voxel.xz / 5.0);
+			float turn = TIME * 1.3 + hash(place.xyy) * 9.0;
+			float age = fract(turn);
+			vec2 middle = (place + 0.3 + 0.4 * vec2(hash(vec3(place, floor(turn))), hash(vec3(floor(turn), place)))) * 5.0;
+			float ring = step(abs(distance(voxel.xz + 0.5, middle) - age * 3.2), 0.5) * (1.0 - age) * step(hash(place.yxx + floor(turn)), 0.3 + rain);
+			float burst = step(1.0 - 0.009 * rain, hash(voxel + floor(TIME * 9.0) * 0.37)) * up * (1.0 - under_roof);
+			col += (pool * ring * 0.22 + (1.0 - pool) * burst * 0.13) * near;
+		}
+	}
+
 	float under = water_y - world_pos.y;
 	if (under > 0.0) {
 		// green with algae at the surface of walls and posts, darker and bluer further down
@@ -102,6 +133,6 @@ void fragment() {
 	ALBEDO = to_linear(col);
 	float lamp = step(0.05, COLOR.a) * step(COLOR.a, 0.15) * glow;
 	EMISSION = vec3(1.0, 0.55, 0.16) * (0.75 + 0.35 * h) * lamp;
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.2;
+	ROUGHNESS = mix(0.95, 0.55, shine);
+	SPECULAR = mix(0.2, 0.25, shine);
 }

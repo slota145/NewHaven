@@ -919,7 +919,7 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   (3–14, do tego najwyżej 10 młodych na tucz), miot 3–5 prosiąt, dorastanie 5 dni, z nadwyżki 20 mięsa i skóra. `Simulation.herder(def)` mówi, kto prowadzi stado.
   Świniarz raz dziennie idzie z wiadrem do składu: bierze warzywa tylko ponad jedno na mieszkańca, inaczej same obierki (mniejszy miot i 12 mięsa); bez wiadra nie ma prosiąt.
   Widok: `PigPenNode` (chlew `StyModels` na planie L, błotko zależne od pory roku: jesienią największe, latem schnie i jest podlewane, zimą zamarza), `PigsView` na bazie `SheepView`.
-  **Pogody (deszczu) w grze nie ma**, błotko zna tylko porę roku. Błoto i drapanie niczego nie zmieniają w zasadach. Testy: `test_pigs`, `test_pigs_view`.
+  Błotko zna porę roku i deszcz (patrz niżej). Błoto i drapanie niczego nie zmieniają w zasadach. Testy: `test_pigs`, `test_pigs_view`.
 - **Krowy, mleko i ser (2026-12-25):** `CowKeeping` dziedziczy po `Shepherding`: 26 m² na krowę (3–10 sztuk), cielę rośnie 12 dni, dojenie rano i po południu
   (2 mleka od krowy, głodna 1), siana zjada więcej niż owca, z nadwyżki stada mięso i skóry. `Sheep.wool` liczy u krów ticki od dojenia. Serowarnia: 4 mleka → 5 serów.
   Widok: `CowPastureNode` (obora `CowModels` na planie L), `CowsView` na bazie `SheepView`. Krowa jest dojona tam, gdzie stoi: `CowsView` podaje węzłowi jej miejsce
@@ -929,3 +929,13 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   (nabrzeże, pomost, stocznia z gotowym kutrem, dom sieci), drogi i pomosty. Stada są od razu pełne (`Shepherding.settle`, `Poultry.settle`). Nowe kolumny:
   zwierzęta i FPS w porcie. **Nowy rodzaj budynku trzeba dopisać do `MORE` albo `PORT`**: pilnuje tego `tests/test_benchmark.gd`. Gdy test zacznie mierzyć coś
   nowego, podbij `Benchmark.TEST`, bo wyników o różnych numerach nie wolno porównywać.
+- **Deszcz i kałuże (2026-12-25):** `Weather` (`src/sim/world/weather.gd`): najwyżej jedna ulewa dziennie; czy, kiedy i jak mocna, wynika z ziarna świata i numeru
+  dnia, więc nie ma jej w zapisie. Wiosną ok. połowy dni, latem co trzeci, jesienią trochę częściej niż co drugi, zimą i pierwszego dnia nigdy; czeka, aż skończy się
+  święto plonów. **Deszcz niczego nie psuje**: minuta deszczu na rosnącej uprawie przybliża zbiór o 2 minuty (`Building.rained`, najwyżej dzień; zboże liczy tylko
+  wiosnę), błotko świń napełnia się samo, a kto spędza wolny czas na dworze, zawraca do domu (`RoutineSystem.on_rain`). Praca i noszenie towarów trwają. Co trzecie
+  dziecko (co dzień inne, `splashes`) zostaje skakać po kałużach.
+  Widok: `RainView` (jedna siatka 1500 smug, cały ruch w `rain.gdshader`), mokra ziemia, kałuże i kręgi w `terrain.gdshader` i `water.gdshader`, chmury w `DayNightView`.
+  Kałuże leżą tylko na równym: `RegionView._find_puddles` liczy je raz i trzyma w niebieskim kanale mapy ścieżek. Peleryny to `PersonMeshes.WINTER` 9 i 10.
+  Pranie jest zdejmowane, kury idą do kurnika, w oknach pali się światło. `Weather.forced` ustala pogodę na stałe (testy, zdjęcia, test wydajności).
+  Ozdobą są: kaptury, kałuże, pranie, kury i skakanie. Test wydajności ma teraz nr 3 i kolumnę „FPS w deszczu”; wszystko inne mierzy przy suchej pogodzie.
+  Testy: `test_rain`; testy liczące dni upraw mają `weather.forced = 0`.

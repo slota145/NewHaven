@@ -43,6 +43,7 @@ var poultry: Poultry
 var shepherding: Shepherding
 var pig_keeping: PigKeeping
 var cow_keeping: CowKeeping
+var weather: Weather
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -91,6 +92,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	shepherding = Shepherding.new(self)
 	pig_keeping = PigKeeping.new(self)
 	cow_keeping = CowKeeping.new(self)
+	weather = Weather.new(self)
 	stockpile.add_all(setup.starting_goods)
 	population.add_settlers(setup.starting_families, setup.starting_children)
 	wildlife.populate()
@@ -132,6 +134,7 @@ func step() -> void:
 			push_warning("Simulation: no handler for event %s" % event["type"])
 	# 3. who works where, what everyone does, production, logistics, eating, population
 	workforce.update()
+	weather.step()
 	routine.step()
 	coats.step()
 	production.step()
@@ -191,6 +194,7 @@ func to_dict() -> Dictionary:
 		"shepherding": shepherding.to_dict(),
 		"pig_keeping": pig_keeping.to_dict(),
 		"cow_keeping": cow_keeping.to_dict(),
+		"weather": weather.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
 		"new_trees": paths.new_trees.keys(),
@@ -265,6 +269,7 @@ func from_dict(d: Dictionary) -> void:
 	shepherding.from_dict(d.get("shepherding", {}))
 	pig_keeping.from_dict(d.get("pig_keeping", {}))
 	cow_keeping.from_dict(d.get("cow_keeping", {}))
+	weather.from_dict(d.get("weather", {}))
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if not d.has("farming"):

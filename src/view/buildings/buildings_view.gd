@@ -182,6 +182,17 @@ func is_open(id: int) -> bool:
 	return _opened.has(id)
 
 
+## The ground of the building one looks into: middle x and z, half of its width and depth (0 = none is open).
+func open_rect() -> Vector4:
+	for id: int in _opened:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b:
+			var r := Rect2(b.rect())
+			var c := r.get_center()
+			return Vector4(c.x, c.y, r.size.x * 0.5 + 0.4, r.size.y * 0.5 + 0.4)
+	return Vector4.ZERO
+
+
 func _shut(id: int) -> void:
 	if _opened.has(id):
 		_opened[id].queue_free()
@@ -301,6 +312,7 @@ func _update_life() -> void:
 	for w: Dwelling in _sim.population.dwellings.values():
 		if w.household_id > 0:
 			homes[w.building_id] = true
+	var gloomy := _sim.weather.level > 0.35
 	var smoking: Array[int] = []
 	for id: int in _nodes:
 		var b: Building = _sim.buildings.buildings.get(id)
@@ -308,7 +320,7 @@ func _update_life() -> void:
 			continue
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
 		var home := homes.has(id)
-		var shines := lit_material != null and (home and home_lit(id, minute) or b.workers > 0 and minute >= 17 * 60 + 30 and minute < 20 * 60)
+		var shines := lit_material != null and (home and (home_lit(id, minute) or gloomy and id % 3 > 0) or b.workers > 0 and minute >= 17 * 60 + 30 and minute < 20 * 60)
 		var look := lit_material if shines else material
 		if _nodes[id].material_override != look:
 			_nodes[id].material_override = look

@@ -16,6 +16,7 @@ func _sim(families := 8, children := 0) -> Simulation:
 	setup.starting_families = families
 	setup.starting_children = children
 	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	sim.weather.forced = 0.0  # the days are counted here; test_rain has the rain
 	sim.stockpile.add(&"bread", 5000)
 	return sim
 

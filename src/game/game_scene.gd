@@ -24,6 +24,7 @@ var hens: HensView
 var sheep: SheepView
 var pigs: PigsView
 var cows: CowsView
+var rain: RainView
 var forage: ForageView
 var feast: FeastView
 var sounds: SoundView
@@ -161,6 +162,14 @@ func _ready() -> void:
 	cows.buildings = buildings_view
 	cows.ships = ship_view
 	cows.process_priority = 1
+	rain = RainView.new()
+	rain.name = "Rain"
+	world.add_child(rain)
+	rain.setup(sim, runner.clock, region_view.ground_material)
+	rain.buildings = buildings_view
+	rain.region_view = region_view
+	rain.process_priority = 2  # after the camera and the children in the puddles
+	citizens_view.rain = rain
 	forage = ForageView.new()
 	forage.name = "Forage"
 	world.add_child(forage)
@@ -191,6 +200,7 @@ func _ready() -> void:
 	sheep.rig = rig
 	pigs.rig = rig
 	cows.rig = rig
+	rain.rig = rig
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
 	sounds = SoundView.new()
@@ -394,7 +404,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "ship_ready", "ship_launched", "first_harvest", "first_vegetables", "grain_reserve", "feast_today", "feast"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "ship_ready", "ship_launched", "first_harvest", "first_vegetables", "grain_reserve", "first_rain", "feast_today", "feast"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 
 

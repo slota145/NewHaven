@@ -9,6 +9,8 @@ uniform float wave_height = 0.04;
 // values are in COLOR.rg
 uniform sampler2D sea_map : filter_linear, repeat_disable, hint_default_white;
 uniform float region_size = 1.0;
+// how hard it rains, 0..1
+uniform float rain = 0.0;
 
 varying vec3 world_pos;
 
@@ -60,6 +62,17 @@ void fragment() {
 	// glints
 	float glint = sin(TIME * 2.0 + voxel.x * 3.1 + voxel.y * 2.3) * sin(TIME * 1.7 - voxel.y * 2.7);
 	col += vec3(0.05) * smoothstep(0.6, 1.0, glint) * near;
+
+	if (rain > 0.0) {
+		// greyer under the clouds, and pricked by drops: rings of 20 cm voxels
+		col = mix(col, vec3(dot(col, vec3(0.33))) * vec3(0.92, 1.0, 1.05), 0.35 * min(rain * 2.0, 1.0));
+		vec2 place = floor(voxel);
+		float turn = TIME * 1.4 + hash(place) * 7.0;
+		float age = fract(turn);
+		vec2 middle = place + 0.25 + 0.5 * vec2(hash(place + floor(turn)), hash(place - floor(turn)));
+		float ring = step(abs(distance(voxel, middle) - age * 0.55), 0.1) * (1.0 - age);
+		col += 0.16 * ring * step(hash(place + 0.5 + floor(turn)), 0.2 + 0.7 * rain) * near;
+	}
 
 	// foam: a ragged edge at the shore and lines of surf running up to it
 	float ragged = 0.35 * sin(TIME * 0.9 + voxel.x * 0.7 + voxel.y * 0.5) + 0.7 * (h - 0.5);

@@ -66,7 +66,7 @@ func _string(b: Building, h: Household, l: HomeYard.Line, day: int, winter: bool
 	if not HomeYard.wash_day(b.id, day, winter):
 		return
 	var all := HomeYard.clothes(_sim, h)
-	var hung := HomeYard.washing(b.id, _sim.calendar.minute_of_day(_sim.tick), all.size(), l.length).hung
+	var hung := HomeYard.washing(b.id, _sim.calendar.minute_of_day(_sim.tick), all.size(), l.length, _sim.weather.starts_today()).hung
 	var wide := 0.0
 	for piece: Array in all:
 		wide += piece[3] as float

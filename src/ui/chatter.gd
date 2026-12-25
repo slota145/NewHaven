@@ -63,6 +63,10 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		if child:
 			out[&"child"] = 1.0
 		return out
+	if _sim.weather.raining():
+		out[&"rain_child" if child else &"rain" if c.outside() else &"rain_home"] = 7.0
+	elif _sim.weather.wet_at(now) > 0.4:
+		out[&"after_rain"] = 1.5
 	if home and home.hungry_days > 0:
 		out[&"hungry"] = 5.0
 	if c.act == Citizen.Act.WATCH:
@@ -193,6 +197,8 @@ func talk(a: Citizen, b: Citizen) -> Array[String]:
 			tags[&"harbour"] = 3.0
 		if a.stage == Citizen.Stage.ELDER and b.stage == Citizen.Stage.ELDER:
 			tags[&"elder"] = 5.0
+		if _sim.weather.raining():
+			tags[&"rain"] = 5.0
 		var season := _sim.calendar.season(_sim.tick)
 		if season == 3:
 			tags[&"winter"] = 1.5

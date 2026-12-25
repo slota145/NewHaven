@@ -68,11 +68,17 @@ static func wash_day(id: int, day: int, winter: bool) -> bool:
 	return posmod(day + absi(hash(Vector2i(id, 11))), 4 if winter else 2) == 0
 
 
-static func washing(id: int, minute: float, pieces: int, length: float) -> Washing:
+## rain: the minute at which it begins to rain that day (-1 = it stays dry): then it is taken in at once, and before a rainy
+## morning nothing is hung out.
+static func washing(id: int, minute: float, pieces: int, length: float, rain := -1) -> Washing:
 	var w := Washing.new()
 	var walk := length / PACE
 	var start := HANG_FROM + absi(hash(Vector2i(id, 12))) % 8
 	var evening := TAKE_FROM + absi(hash(Vector2i(id, 13))) % 10
+	if rain >= 0:
+		if rain < start + walk * 2.0 + pieces * HANG_TICKS + 20.0:
+			return w
+		evening = mini(evening, rain + absi(hash(Vector2i(id, 14))) % 6)
 	var takes := minute >= evening
 	var t := minute - (evening if takes else start)
 	var each := TAKE_TICKS if takes else HANG_TICKS

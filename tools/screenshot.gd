@@ -98,6 +98,10 @@ func _run() -> void:
 		await _gardens(game, out, part)
 		quit()
 		return
+	if part.begins_with("rain"):
+		await _rain(game, out, part)
+		quit()
+		return
 	if part.begins_with("homes"):
 		await _homes(game, out, part)
 		quit()
@@ -659,6 +663,109 @@ func _carry(game: Node, out: String) -> void:
 
 
 ## The performance test (short), its report and the menu with its button.
+## A village in the rain: near and far, the port, children in the puddles, the pigs, and after the rain.
+func _rain(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 900)
+	sim.population.add_settlers(12, 16)
+	sim.weather.forced = 0.0
+	var at := Vector2i.ZERO
+	var best := 999.0
+	for z: int in range(20, sim.region.size - 30, 3):
+		for x: int in range(12, sim.region.size - 50, 3):
+			var high := sim.region.height_range(Rect2i(x, z - 12, 38, 22))
+			var mark := (high.y - high.x) * 4.0 + Vector2(x, z).distance_to(Vector2.ONE * sim.region.size * 0.5) * 0.15
+			if mark < best and sim.paths.can_stand(x, z) and sim.paths.can_stand(x + 18, z) and sim.paths.can_stand(x + 36, z) and sim.paths.can_stand(x + 18, z - 10):
+				best = mark
+				at = Vector2i(x, z)
+	var middle := sim.region.index(at.x + 18, at.y)
+	_clear_around(game, middle, 26.0)
+	print("rain at ", at, " people ", sim.population.count(), " ", sim.region.height_range(Rect2i(at.x, at.y - 11, 46, 22)))
+	var x := at.x
+	for id: StringName in [&"house_medium", &"bakery", &"house_small", &"house_large"] as Array[StringName]:
+		var foot: Vector2i = sim.building_defs[id].footprint
+		print(id, " ", sim.buildings.place(id, Vector2i(x, at.y - foot.y - 2), 0))
+		x += foot.x + 3
+	sim.buildings.place(&"field", Vector2i(at.x, at.y + 4), 2)
+	sim.buildings.place(&"garden", Vector2i(at.x + 14, at.y + 4), 2)
+	sim.buildings.place(&"house_medium", Vector2i(at.x + 26, at.y + 4), 2)
+	sim.roads.build(at, at + Vector2i(36, 0), RoadSystem.Kind.DIRT)
+	for b: Building in sim.buildings.buildings.values():
+		sim.scheduler.cancel(b.finish_event)
+		sim.buildings._on_finished({"data": {"id": b.id}})
+		if sim.building_defs[b.def_id].sown():
+			Farming.put(b, sim.building_defs[b.def_id], 0.5, sim.tick)
+	_hour(sim, 8)
+	_hour(sim, 11 if part != "rain_dusk" else 18)
+	if part == "rain_look":
+		_look(game, middle, 25.0, 30.0)
+		await _frames(20)
+		_save(out, "dry")
+	sim.weather.forced = 0.9
+	sim.weather.level = 0.0
+	for i: int in 40:
+		sim.step()
+	match part:
+		"rain_look":
+			for d: float in [14.0, 30.0, 70.0]:
+				_look(game, middle, 25.0, d)
+				await _frames(20)
+				_save(out, "rain_%d" % roundi(d))
+			var port := Vector2i(roundi(RegionShape.new(sim.world_seed, sim.region.size, sim.region.version).bay_x), sim.region.size - 30)
+			_look(game, sim.region.index(port.x, port.y), 25.0, 30.0)
+			await _frames(20)
+			_save(out, "sea")
+			for b: Building in sim.buildings.buildings.values():
+				if b.def_id == &"house_medium":
+					game.buildings_view.open(b.id)
+					_look(game, sim.region.index(b.door().x, b.door().y), 25.0, 14.0)
+					break
+			await _frames(40)
+			_save(out, "inside")
+		"rain_kids":
+			game.runner.clock.set_paused(false)
+			var n := 0
+			for k: int in 900:
+				await _frames(1)
+				var kid: Citizen = null
+				for c: Citizen in sim.population.citizens.values():
+					if c.act == Citizen.Act.STROLL and c.walk == null and sim.routine.splashes(c) and c.until_tick > sim.tick + 5:
+						kid = c
+						break
+				if kid == null:
+					continue
+				_look(game, kid.cell, rad_to_deg(game.citizens_view._yaw.get(kid.id, 0.0)) + 25.0, 7.0)
+				await _frames(1)
+				if game.rain._splashes.size() > 0 and game.rain._splashes[0][1] > 0.08:
+					_save(out, "kid_%d" % n)
+					n += 1
+					await _frames(6)
+				if n >= 4:
+					break
+			for c: Citizen in sim.population.citizens.values():
+				if c.walk and c.stage == Citizen.Stage.ADULT and n < 8:
+					var goes := c.walk.cells[clampi(floori(c.walk.progress(sim.tick)), 0, c.walk.cells.size() - 1)]
+					_look(game, goes, 25.0, 8.0)
+					await _frames(3)
+					_save(out, "walk_%d" % n)
+					n += 1
+		"rain_dusk":
+			_look(game, middle, 25.0, 26.0)
+			await _frames(40)
+			_save(out, "dusk")
+	if part == "rain_look":
+		game.buildings_view.open(0)
+		game.region_view.set_rain(1.0, 0.0)
+		game.rain.set_process(false)
+		game.rain._node.visible = false
+		sim.weather.forced = 0.0
+		for d: float in [12.0, 30.0]:
+			_look(game, middle, 25.0, d)
+			await _frames(20)
+			_save(out, "after_%d" % roundi(d))
+
+
 func _benchmark(out: String) -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var bench: GDScript = load("res://src/game/benchmark.gd")
@@ -684,6 +791,11 @@ func _benchmark(out: String) -> void:
 		await process_frame
 	await _frames(2)
 	_save(out, "bench_port")
+	while is_instance_valid(game) and game.runner.simulation.weather.forced < 0.5:
+		await process_frame
+	await _frames(2)
+	if is_instance_valid(game):
+		_save(out, "bench_rain")
 	while is_instance_valid(game):
 		await process_frame
 	await _frames(10)

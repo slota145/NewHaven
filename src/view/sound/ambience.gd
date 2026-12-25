@@ -7,7 +7,7 @@ const REACH := 26
 const STEP := 4
 ## Seconds a sound takes to come up or go.
 const SLOW := 2.0
-const ORDER: Array[StringName] = [&"sea", &"harbour", &"river", &"forest", &"meadow", &"night", &"winter", &"village"]
+const ORDER: Array[StringName] = [&"sea", &"harbour", &"river", &"forest", &"meadow", &"night", &"winter", &"rain", &"village"]
 
 
 ## What lies around a point.
@@ -21,6 +21,7 @@ class Around:
 	var port := 0.0
 	var night := 0.0
 	var season := 0
+	var rain := 0.0
 	## Distance of the camera (m).
 	var distance := 40.0
 
@@ -75,6 +76,10 @@ static func mix(a: Around) -> Dictionary[StringName, float]:
 	out[&"night"] = a.night * warm * (1.0 - 0.75 * sea) * (1.0 - 0.5 * high)
 	out[&"winter"] = [0.0, 0.0, 0.3, 0.9][a.season] * (1.0 - 0.4 * sea) + high * 0.25 * (1.0 - sea)
 	out[&"village"] = a.houses * day * (1.0 - high)
+	# birds and crickets are silent in the rain
+	for key: StringName in [&"forest", &"meadow", &"night"]:
+		out[key] *= 1.0 - 0.75 * a.rain
+	out[&"rain"] = sqrt(a.rain) * (1.0 - 0.45 * high)
 	for key: StringName in out:
 		out[key] = clampf(out[key], 0.0, 1.0)
 	return out
@@ -117,6 +122,7 @@ static func look(sim: Simulation, at: Vector2) -> Around:
 			houses += 1
 	a.houses = smoothstep(0.0, 7.0, houses)
 	a.season = sim.calendar.season(sim.tick)
+	a.rain = sim.weather.level
 	a.night = PortLifeView.night_of(sim)
 	return a
 

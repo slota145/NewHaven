@@ -13,6 +13,8 @@ const SKY_KEYS: Array[Array] = [
 ]
 const SUN_DAY := Color("#fff4e0")
 const SUN_LOW := Color("#ffb070")
+## Under rain clouds.
+const GREY := Color("#8d9ba8")
 const MOON := Color("#8fa8d8")
 ## The light turns in steps of this many degrees, not every frame: a shadow map redrawn from a light that
 ## moves a little each frame makes the shadow edges crawl and shimmer.
@@ -26,6 +28,7 @@ var _clock: SimClock
 var _region: RegionView
 var _light := DirectionalLight3D.new()
 var _env := Environment.new()
+var _clouds := 0.0
 
 
 func setup(sim: Simulation, clock: SimClock, region: RegionView) -> void:
@@ -62,12 +65,20 @@ func _ready() -> void:
 	add_child(world_env)
 
 
-func _process(_delta: float) -> void:
+## The clouds come and go gently, also when the game runs fast.
+func _follow(wanted: float, delta: float) -> float:
+	_clouds = move_toward(_clouds, wanted, delta / 2.0 if _sim.weather.forced < 0.0 else 1.0)
+	return _clouds
+
+
+func _process(delta: float) -> void:
 	if _sim == null:
 		return
 	var cal := _sim.calendar
 	var hours := (cal.minute_of_day(_sim.tick) + _clock.alpha()) / 60.0
-	var sky := sky_color(hours)
+	var clouds := _follow(_sim.weather.clouds_at(_sim.tick + _clock.alpha()), delta)
+	var clear := sky_color(hours)
+	var sky := clear.lerp(GREY * maxf(clear.get_luminance() * 1.35, 0.05), clouds * 0.85)
 	_env.background_color = sky
 	_env.fog_light_color = sky
 	# sun: 6:00 rises in the east, 12:00 highest, 18:00 sets in the west
@@ -84,13 +95,19 @@ func _process(_delta: float) -> void:
 		_light.light_color = MOON
 		_light.light_energy = 0.28
 		_light.rotation = Vector3(-deg_to_rad(45.0), deg_to_rad(150.0), 0.0)
+	# grey light without hard shadows, and a little mist
+	_light.light_color = _light.light_color.lerp(Color("#c9d6e2"), clouds * 0.8)
+	_light.light_energy *= 1.0 - 0.5 * clouds
+	_light.shadow_opacity = 1.0 - 0.6 * clouds
+	_env.fog_density = lerpf(0.0008, 0.0013, clouds)
 	if rig:
 		# shadows only as far as needed: more detail when zoomed in (in steps, so zooming does not shimmer)
 		_light.directional_shadow_max_distance = clampf(snappedf(rig.distance * 2.2 + 30.0, 20.0), 60.0, 380.0)
 	var night := 1.0 - smoothstep(-0.08, 0.12, elevation) if is_day else 1.0
 	_env.ambient_light_color = sky.lerp(Color("#9fb0d0"), 0.35)
-	_env.ambient_light_energy = lerpf(0.55, 0.3, night)
+	_env.ambient_light_energy = lerpf(0.55, 0.3, night) * (1.0 + 0.35 * clouds)
 	if _region:
+		_region.set_sky(sky)
 		var season := float(cal.season(_sim.tick))
 		_region.set_season(season + smoothstep(0.75, 1.0, cal.season_progress(_sim.tick)))
 

@@ -40,6 +40,10 @@ enum Piece { BODY = 0, FAR = 100, HAIR = 200, BEARD = 300, TOOL = 400, WINTER = 
 const OLD_CLOAK := 4
 const HATS := 5
 const SHAWL := 8
+const RAIN_CAPE := 9
+const RAIN_HOOD := 10
+const HOODED: Array[int] = [RAIN_CAPE, RAIN_HOOD]
+const CAPE_ONLY: Array[int] = [RAIN_CAPE]
 const COAT_ON := 0.26
 const NOTHING: Array[int] = []
 const ONLY_CLOAK: Array[int] = [OLD_CLOAK]
@@ -80,6 +84,11 @@ var _looks: Dictionary[int, Look] = {}
 var _eye := Vector3.ZERO
 var _near_all := true
 var _winter := false
+## It rains: hoods up.
+var _rainy := false
+var rain: RainView
+## Children in the puddles: how far their jump was in the last frame.
+var _hops: Dictionary[int, float] = {}
 var _boats: MultiMesh
 ## Loads in people's arms, one MultiMesh per kind of goods.
 var _loads: Dictionary[StringName, MultiMesh] = {}
@@ -207,6 +216,7 @@ func _process(delta: float) -> void:
 		_near_all = camera == null
 		_eye = camera.global_position if camera else Vector3.ZERO
 		_winter = _sim.calendar.season(_sim.tick) == 3
+		_rainy = _sim.weather.raining()
 		_hour = _sim.calendar.hour(_sim.tick)
 		var time := _sim.tick + _clock.alpha() if _clock else float(_sim.tick)
 		var turn := 1.0 - exp(-delta * 10.0)
@@ -505,6 +515,8 @@ func _idle(c: Citizen, at: Vector3, yaw: float, inside: Indoors, step: float) ->
 		if _greets[c.id] > _seconds:
 			return Vector2(17.0 + fmod(_seconds * 1.6, 1.0), atan2(_eye.x - at.x, _eye.z - at.z))
 		_greets.erase(c.id)
+	if _rainy and inside == Indoors.NO and c.act == Citizen.Act.STROLL and _sim.routine.splashes(c):
+		return Vector2(_puddle_jump(c.id, at, still), yaw)
 	var other: int = chats.get(c.id, 0)
 	if inside == Indoors.NO and c.walk == null and (c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK
 			or c.act == Citizen.Act.WATCH and c.building_id == 0 and _sim.harbour.sight() == 0):
@@ -520,6 +532,22 @@ func _idle(c: Citizen, at: Vector3, yaw: float, inside: Indoors, step: float) ->
 	if _talks.get(c.id, 0.0) > _seconds:
 		return Vector2(Idling.TALK + 0.17 + fmod(_seconds * 0.27, 0.66), yaw)
 	return Vector2(Idling.pose(c, still, 3 if _winter else _sim.calendar.season(_sim.tick), _hour, _winter and inside == Indoors.NO and _sim.coats.cold(c)), yaw)
+
+
+## Hop, hop, hop, and a moment to look at how far it went.
+func _puddle_jump(id: int, at: Vector3, still: float) -> float:
+	var t := fposmod(still + id * 0.7, 3.1) / 2.2
+	var before: float = _hops.get(id, 0.0)
+	_hops[id] = t
+	if t >= 1.0:
+		return 0.0
+	for landing: float in [0.27, 0.52, 0.77]:
+		if before < landing and t >= landing and t - before < 0.2:
+			if rain:
+				rain.splash(at)
+			if ears:
+				ears.play(&"splash", at)
+	return Idling.HOP + t * 0.998
 
 
 ## Two people who stand next to each other begin to chat.
@@ -1499,6 +1527,9 @@ func _indoors(c: Citizen) -> Indoors:
 func _before_house(c: Citizen, b: Building, def: BuildingDef, minute: int) -> Indoors:
 	var morning := minute >= HomeYard.HANG_FROM and minute < 6 * 60 + 30
 	var evening := minute >= HomeYard.SIT_FROM and minute < 21 * 60 + 40
+	var rains := _sim.weather.starts_today()
+	if rains >= 0 and minute >= rains and minute < rains + 45:
+		morning = true  # quick, the washing!
 	if buildings == null or c.stage == Citizen.Stage.CHILD or c.walk or not (morning or evening):
 		return Indoors.UNSEEN
 	var h: Household = _sim.population.households.get(c.household_id)
@@ -1508,7 +1539,7 @@ func _before_house(c: Citizen, b: Building, def: BuildingDef, minute: int) -> In
 	var washes := _washer(b, h)
 	if c.id == washes and _washing(b, h, _sim.tick + _part_of_tick()).on_way >= 0.0:
 		how = Indoors.YARD
-	elif evening and minute < HomeYard.SIT_TO and HomeLife.has_bench(_sim, h) and c.id in HomeYard.sitters(_sim, h, washes):
+	elif evening and not _rainy and minute < HomeYard.SIT_TO and HomeLife.has_bench(_sim, h) and c.id in HomeYard.sitters(_sim, h, washes):
 		how = Indoors.BENCH
 	if how != Indoors.UNSEEN and not _places.has(c.id):
 		# comes out of the door
@@ -1531,7 +1562,7 @@ func _benches(c: Citizen) -> bool:
 
 func _washing(b: Building, h: Household, time: float) -> HomeYard.Washing:
 	var minute := _sim.calendar.minute_of_day(floori(time)) + fposmod(time, 1.0)
-	return HomeYard.washing(b.id, minute, HomeYard.clothes(_sim, h).size(), buildings.homes.lines[b.id].length)
+	return HomeYard.washing(b.id, minute, HomeYard.clothes(_sim, h).size(), buildings.homes.lines[b.id].length, _sim.weather.starts_today())
 
 
 ## Where somebody of the family is before the house.
@@ -2191,7 +2222,7 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 		data.b += 8 * roundi(remap(at.basis.y.length(), BABY_SIZE, GROWN_CHILD_SIZE, 13.0, 3.0))
 	else:
 		at.basis = at.basis.scaled_local(l.width)
-	var wear := _winter_wear(c, l, inside, pose) if _winter else NOTHING
+	var wear := _winter_wear(c, l, inside, pose) if _winter else _rain_wear(c, l, inside) if _rainy else NOTHING
 	if not _near_all and at.origin.distance_squared_to(_eye) > DETAIL_DISTANCE * DETAIL_DISTANCE:
 		_put(Piece.FAR + l.number, at, data)
 		if not wear.is_empty():
@@ -2202,7 +2233,8 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 	for piece: int in wear:
 		_put(Piece.WINTER + piece, at, data)
 		under = under or (piece >= HATS and piece < HATS + 3)
-	_put(Piece.HAIR + (hair_under(c) if under else l.hair), at, data)
+	# a bun would stick out of the hood
+	_put(Piece.HAIR + (PersonMeshes.HAIR_M.size() - 1 if RAIN_HOOD in wear else hair_under(c) if under else l.hair), at, data)
 	if l.beard:
 		_put(Piece.BEARD + l.beard, at, data)
 	var tool := _tool_of(c, l.outfit, pose)
@@ -2212,16 +2244,28 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 		_put(Piece.TOOL + PersonMeshes.TOOLS.find(&"scarf" if c.id % 2 else &"scarf_green"), at, data)
 
 
+## Outside, or at work in a yard or a shed.
+func _in_open(c: Citizen, inside: Indoors) -> bool:
+	if inside == Indoors.NO:
+		return true
+	if inside != Indoors.WORK:
+		return false
+	var b: Building = _sim.buildings.buildings.get(c.building_id)
+	var def: BuildingDef = _sim.building_defs.get(b.def_id) if b else null
+	return def != null and not def.work_spots.is_empty() and (_crafts.has(b.id) or def.spot_in_open(mini(_station.get(c.id, 0), def.work_spots.size() - 1)))
+
+
+## In the rain: a cape of waxed cloth, with the hood up unless the trade has a hat.
+func _rain_wear(c: Citizen, l: Look, inside: Indoors) -> Array[int]:
+	if inside != Indoors.YARD and not _in_open(c, inside) or _crafts.has(c.building_id) and inside == Indoors.WORK:
+		return NOTHING
+	return CAPE_ONLY if PersonMeshes.has_hat(l.outfit) else HOODED
+
+
 ## What somebody has on over the clothes in winter, as numbers of PersonMeshes.winter_piece: first the coat.
 func _winter_wear(c: Citizen, l: Look, inside: Indoors, pose: float) -> Array[int]:
-	if inside != Indoors.NO:
-		# in a yard or a shed they work in their coats
-		if inside != Indoors.WORK:
-			return NOTHING
-		var b: Building = _sim.buildings.buildings.get(c.building_id)
-		var def: BuildingDef = _sim.building_defs.get(b.def_id) if b else null
-		if def == null or def.work_spots.is_empty() or not (_crafts.has(b.id) or def.spot_in_open(mini(_station.get(c.id, 0), def.work_spots.size() - 1))):
-			return NOTHING
+	if not _in_open(c, inside):
+		return NOTHING
 	var kid := c.stage == Citizen.Stage.CHILD
 	if not kid and not _sim.coats.wears(c):
 		return ONLY_CLOAK if _sim.coats.old_cloaks() else NOTHING

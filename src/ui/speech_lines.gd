@@ -336,6 +336,33 @@ const LINES: Dictionary[StringName, Array] = {
 		"Zgubił[em|am] się. Na własnym podwórku.",
 		"Lubię tak stać i wyglądać na zajęt[ego|ą].",
 	],
+	&"rain": [
+		"Nie jestem z cukru. Ale i tak przyspieszę.",
+		"Woda z góry, woda z dołu. Prawie jak na statku!",
+		"Kaptur działa. Buty mają inne zdanie.",
+		"Pada! Pola piją, a ja razem z nimi.",
+		"Wczoraj podlewał[em|am]. Oczywiście, że wczoraj.",
+		"Mówił[em|am], że będzie padać. Mówię tak codziennie.",
+	],
+	&"rain_home": [
+		"Słyszysz, jak bębni? Najlepsza muzyka to ta zza okna.",
+		"Pada, a ja pod dachem. Mały sukces, ale mój.",
+		"Jedna kropla spadła mi na nos. Dach i ja musimy porozmawiać.",
+		"Jak przestanie, to wyjdę. Nie ma pośpiechu!",
+	],
+	&"rain_child": [
+		"Kałuża! Nie, WIELKA kałuża!",
+		"Chlup! Jeszcze raz! Chlup!",
+		"Mam mokro w bucie. W drugim też. Super!",
+		"Mama mówiła, żeby nie skakać. Ja tylko głośno chodzę.",
+		"To nie kałuża. To morze, a ja jestem statkiem!",
+	],
+	&"after_rain": [
+		"Pachnie mokrą ziemią. Mógł[|a]bym to jeść. Prawie.",
+		"Omijam kałuże. Kałuże omijają mnie rzadziej.",
+		"Po deszczu wszystko jest nowe. Nawet błoto.",
+		"Świnie dziś takie szczęśliwe, że aż zazdroszczę.",
+	],
 	&"home_garden": [
 		"Płotek stoi. Teraz jeszcze przekonać ślimaki.",
 		"To jest chwast. A to? To chyba… też już nie.",
@@ -464,6 +491,7 @@ const TALKS: Dictionary[StringName, Array] = {
 		["Zimno dziś.", "Zimno. Wczoraj było zimno na próbę."],
 		["Ładny szalik!", "Ciepły! A ładny przy okazji."],
 	],
+	&"rain": [["Pada.", "Myślał[em|am], że to tylko u mnie."], ["Dobrze, że pada, pola się napiją.", "Mój kołnierz już się napił."], ["Skąd tyle wody?", "Z góry. Nie narzekaj, jest za darmo."]],
 	&"summer": [["Gorąco!", "Stań w moim cieniu. Policzę tylko połowę."], ["Do żniw daleko?", "Zboże jeszcze się nie zdecydowało."]],
 	&"hungry": [["Jadł kto coś dzisiaj?", "Nadzieję. Bez soli."]],
 	&"children": [

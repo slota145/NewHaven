@@ -318,7 +318,7 @@ func _call(delta: float) -> void:
 			play(&"gull", _ear.global_position + Vector3(cos(way), 0.3, sin(way)) * 34.0)
 	_next_song -= delta
 	if _next_song <= 0.0:
-		_next_song = _rng.randf_range(4.0, 12.0) * (3.0 if _around.season == 3 else 1.0)
+		_next_song = _rng.randf_range(4.0, 12.0) * (3.0 if _around.season == 3 or _around.rain > 0.1 else 1.0)
 		if day > 0.5:
 			_bird(false)
 	_next_crow -= delta

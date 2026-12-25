@@ -10,6 +10,7 @@ instance uniform float growth = 0.0;
 // 1 = there was a harvest before: stubble until the cell is sown again
 instance uniform float stubble = 0.0;
 uniform float season = 1.0;
+uniform float wet = 0.0;
 uniform vec3 sprout = vec3(0.49, 0.66, 0.23);
 uniform vec3 snow_color = vec3(0.94, 0.95, 0.97);
 // as in Farming
@@ -57,6 +58,7 @@ void fragment() {
 	col *= mix(0.62, 1.06, part);  // darker down between the stalks
 	float winter = clamp(1.0 - abs(season - 3.0), 0.0, 1.0);
 	col = mix(col, snow_color, winter * smoothstep(0.55, 0.85, facing.y) * 0.75);
+	col *= 1.0 - 0.17 * wet;
 	ALBEDO = to_linear(col);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;

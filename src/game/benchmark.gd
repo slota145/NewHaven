@@ -2,7 +2,7 @@ class_name Benchmark
 extends CanvasLayer
 ## The performance test from the main menu: the game screen with a village that grows in stages. For each
 ## stage it measures the simulation (a whole day as fast as it goes) and drawing at 8×, seen from above, from
-## near and in the port. From the fourth unit on there is everything one can build: every workshop, all animals with
+## near, in the port and in the rain. From the fourth unit on there is everything one can build: every workshop, all animals with
 ## full herds, roads and carts, a port with a ship, a shipyard and a cutter. The report is text (tabs between columns), shown and kept by the menu, easy to send on.
 ## The same seed every time, so devices and versions can be compared. Nothing of it is saved as a game.
 
@@ -24,7 +24,7 @@ const PORT: Array[StringName] = [&"shipyard", &"net_house"]
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 2
+const TEST := 3
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -33,7 +33,7 @@ const FULL_LOAD := 24
 ## Time of a frame spent on the simulation while preparing, and the longest preparation of a stage.
 const STEP_BUDGET_USEC := 25000
 const PREPARE_LIMIT_SECONDS := 60.0
-const COLUMNS: Array[String] = ["Ludzie", "Budynki", "Zwierzęta", "FPS z góry", "najgorszy 1%", "FPS z bliska", "najgorszy 1%", "FPS w porcie",
+const COLUMNS: Array[String] = ["Ludzie", "Budynki", "Zwierzęta", "FPS z góry", "najgorszy 1%", "FPS z bliska", "najgorszy 1%", "FPS w porcie", "FPS w deszczu",
 	"Symulacja ms/tick", "Tempo ×8", "CPU ms", "GPU ms", "Rysowania", "Trójkąty tys."]
 
 signal finished(report: String)
@@ -107,6 +107,7 @@ func run() -> void:
 	var view := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(view, true)
 	var sim := runner.simulation
+	sim.weather.forced = 0.0
 	@warning_ignore("integer_division")
 	_centre = Vector2i(sim.routine.camp() % sim.region.size, sim.routine.camp() / sim.region.size)
 	for i: int in stages.size():
@@ -120,11 +121,14 @@ func run() -> void:
 		var far := await _measure(FAR)
 		var near := await _measure(NEAR)
 		var port := await _measure(NEAR * 1.6, _port + Vector2i(0, 8)) if _port.x >= 0 else near
+		sim.weather.forced = 1.0
+		var rain := await _measure(NEAR)
+		sim.weather.forced = 0.0
 		runner.clock.set_paused(true)
 		if _stopped != "":
 			break
-		_add_row(tick_ms, far, near, port)
-		if minf(far["fps"], minf(near["fps"], port["fps"])) < 6.0:
+		_add_row(tick_ms, far, near, port, rain)
+		if minf(minf(far["fps"], rain["fps"]), minf(near["fps"], port["fps"])) < 6.0:
 			_stopped = "zakończony wcześniej: za wolno na większą wioskę"
 			break
 	RenderingServer.viewport_set_measure_render_time(view, false)
@@ -363,14 +367,15 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 	return out
 
 
-func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[String, float], port: Dictionary[String, float]) -> void:
+func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[String, float], port: Dictionary[String, float],
+		rain: Dictionary[String, float]) -> void:
 	var sim := runner.simulation
 	var people := sim.population.count()
-	if minf(far["fps"], minf(near["fps"], port["fps"])) >= 30.0:
+	if minf(minf(far["fps"], rain["fps"]), minf(near["fps"], port["fps"])) >= 30.0:
 		_smooth_people = maxi(_smooth_people, people)
-	var gpu := maxf(far["gpu"], maxf(near["gpu"], port["gpu"]))
+	var gpu := maxf(maxf(far["gpu"], rain["gpu"]), maxf(near["gpu"], port["gpu"]))
 	_rows.append(PackedStringArray([str(people), str(sim.buildings.buildings.size()), str(_animals()),
-		"%.0f" % far["fps"], "%.0f" % far["low"], "%.0f" % near["fps"], "%.0f" % near["low"], "%.0f" % port["fps"],
+		"%.0f" % far["fps"], "%.0f" % far["low"], "%.0f" % near["fps"], "%.0f" % near["low"], "%.0f" % port["fps"], "%.0f" % rain["fps"],
 		"%.2f" % tick_ms, "%d%%" % roundi(minf(far["pace"], near["pace"]) * 100.0),
 		"%.1f" % maxf(far["cpu"], maxf(near["cpu"], port["cpu"])), "%.1f" % gpu if gpu > 0.0 else "?",
 		"%.0f" % maxf(far["calls"], maxf(near["calls"], port["calls"])), "%.0f" % (maxf(far["triangles"], maxf(near["triangles"], port["triangles"])) / 1000.0)]))
@@ -387,7 +392,7 @@ func _report() -> String:
 			DisplayServer.screen_get_refresh_rate(), roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)],
 		"Płynnie (co najmniej 30 FPS): do %d osób" % _smooth_people if _smooth_people else "Płynnie (co najmniej 30 FPS): na żadnym etapie",
 	]
-	lines.append("Test nr %d: z portem, warsztatami i zwierzętami. Mierzy więcej niż dawny, więc wyników nie porównuj z tamtymi." % TEST)
+	lines.append("Test nr %d: z portem, warsztatami, zwierzętami i deszczem. Mierzy więcej niż dawny, więc wyników nie porównuj z tamtymi." % TEST)
 	if _stopped != "":
 		lines.append("Test %s." % _stopped)
 	lines.append("\t".join(PackedStringArray(COLUMNS)))

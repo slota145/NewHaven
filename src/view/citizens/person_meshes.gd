@@ -26,7 +26,7 @@ const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe"
 	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
-const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl"]
+const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
 const OVER := 20
 const FUR := Color("#e9dcc0")
 ## Hairstyles; the last of each fit under a hat.
@@ -963,6 +963,23 @@ func _winter(what: StringName) -> void:
 				_b(h, Tint.COAT, ONE, minf(s * 4.5, s * 5.5), 24.8, -3.6, maxf(s * 4.5, s * 5.5), 32.4, 3.6)
 				_b(h, f, FUR, minf(s * 4.3, s * 5.8), 25.2, 3.4, maxf(s * 4.3, s * 5.8), 33.0, 4.9)
 			_b(h, f, FUR, -5.8, 32.2, 3.8, 5.8, 34.4, 5.2)
+		&"rain_cape":
+			# waxed cloth: over the shoulders, open at the front, down to the knees behind
+			var light := _light(ONE, 1.12)
+			_b(t, Tint.COAT, ONE, -7.0, 20.0, -4.2, 7.0, 23.8, 4.2, false)
+			_b(t, Tint.COAT, light, -4.8, 23.4, -4.0, 4.8, 25.0, 4.3)
+			_b(t, Tint.COAT, _dark(ONE, 0.92), -6.6, 12.8, -4.7, 6.6, 21.0, -3.3, false)
+			_b(Bone.SKIRT, Tint.COAT, _dark(ONE, 0.84), -7.0, 5.0, -5.7, 7.0, 13.4, -4.3, false)
+			for s: int in [-1, 1]:
+				_b(t, Tint.COAT, _dark(ONE, 0.95), minf(s * 1.6, s * 5.0), 15.4, 3.6, maxf(s * 1.6, s * 5.0), 20.6, 4.5)
+			_b(t, f, GOLD, -0.8, 21.4, 4.1, 0.8, 22.9, 4.5)
+		&"rain_hood":
+			_b(h, Tint.COAT, ONE, -5.5, 32.0, -5.5, 5.5, 35.0, 5.6, false)
+			_b(h, Tint.COAT, _light(ONE, 1.12), -4.4, 35.0, -4.8, 4.4, 36.2, 3.8)
+			_b(h, Tint.COAT, _dark(ONE, 0.92), -5.6, 24.6, -6.0, 5.6, 34.0, -3.4, false)
+			_b(h, Tint.COAT, _dark(ONE, 0.86), -2.4, 30.6, -7.2, 2.4, 34.6, -5.9)
+			for s: int in [-1, 1]:
+				_b(h, Tint.COAT, ONE, minf(s * 4.5, s * 5.6), 24.8, -3.6, maxf(s * 4.5, s * 5.6), 32.4, 4.4)
 		&"shawl":
 			var c := Color("#8a7a5c")
 			_b(t, f, c, -6.4, 19.4, -3.9, 6.4, 23.8, 4.3, false)

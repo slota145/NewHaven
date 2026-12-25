@@ -10,6 +10,7 @@ render_mode cull_back;
 instance uniform float growth = 0.0;
 instance uniform float stubble = 0.0;
 uniform float season = 1.0;
+uniform float wet = 0.0;
 uniform vec3 snow_color = vec3(0.94, 0.95, 0.97);
 // as in Farming
 const float SOWN = 0.18;
@@ -76,6 +77,7 @@ void fragment() {
 	vec3 col = tint * (0.9 + 0.2 * h) * mix(0.72, 1.04, part);
 	float winter = clamp(1.0 - abs(season - 3.0), 0.0, 1.0);
 	col = mix(col, snow_color, winter * smoothstep(0.55, 0.85, facing.y) * 0.75);
+	col *= 1.0 - 0.17 * wet;
 	ALBEDO = to_linear(col);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;

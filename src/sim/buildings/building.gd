@@ -67,6 +67,8 @@ var gathered := 0
 ## Fields (Farming): when the sowing was finished (-1 = not sown), how far the crop has grown (0..1, worked out from the
 ## date), and whether there was a harvest before (stubble lies on the field).
 var sown_tick := -1
+## Ticks of rain on what grows there (Farming).
+var rained := 0
 var grown := 0.0
 var harvested := false
 ## Vegetable gardens (Crops): what the player wants there, what is planted now and what grew there before.
@@ -137,6 +139,8 @@ func to_dict() -> Dictionary:
 		d["gathered"] = gathered
 	if sown_tick >= 0:
 		d["sown"] = sown_tick
+	if rained:
+		d["rained"] = rained
 	if harvested:
 		d["stubble"] = true
 	if crop != &"":
@@ -221,6 +225,7 @@ static func from_dict(d: Dictionary) -> Building:
 	b.felled_tick = int(d.get("felled", -1))
 	b.gathered = int(d.get("gathered", 0))
 	b.sown_tick = int(d.get("sown", -1))
+	b.rained = int(d.get("rained", 0))
 	b.harvested = bool(d.get("stubble", false))
 	b.status = int(d.get("status", 0))
 	var crops: Array = d.get("crop", ["", "", ""])

@@ -51,6 +51,8 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwsze warzywa z własnego ogrodu! Jedna marchewka była tak mała, że dostała imię."
 		"grain_reserve":
 			return "Od teraz żniwa są raz w roku. Do najbliższych mamy w składzie zapas zboża: %s." % a
+		"first_rain":
+			return "Pierwszy deszcz! Pola się cieszą, dzieci szukają kałuż, a dorośli sprawdzają, czy dach naprawdę jest dachem."
 		"feast_today":
 			return "Całe zboże zebrane! Dziś wieczorem święto plonów."
 		"feast":

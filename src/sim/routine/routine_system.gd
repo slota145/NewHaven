@@ -14,6 +14,7 @@ extends RefCounted
 const LEISURE_START := 7 * 60
 const LEISURE_END := 19 * 60
 const PLAY_RADIUS := 9
+const PUDDLE_RADIUS := 6
 const STROLL_RADIUS := 22
 ## How often someone working outside looks whether the place changed (the next tree).
 const OUTSIDE_WORK_TICKS := 10
@@ -44,6 +45,11 @@ const COMPANY_REACH := 14
 ## Ticks on the bench before the house (and up to as many more).
 const REST_TICKS := 25
 const TEND_TICKS := 24
+## What nobody does in the rain.
+const IN_THE_SUN: Array[Citizen.Act] = [Citizen.Act.STROLL, Citizen.Act.BREAK, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.WATCH]
+## People hurry home through the rain. Of so many children one stays out: there are puddles.
+const RAIN_PACE := 1.35
+const PUDDLES := 3
 
 ## Campfire cell (-1 = no camp) and the tent spot of each family living there.
 var campfire := -1
@@ -70,6 +76,20 @@ func step() -> void:
 			_arrive(c)
 		else:
 			_decide(c)
+
+
+## It begins to rain: whoever only passes the time outside goes home, a few at a time.
+func on_rain() -> void:
+	for id: int in _sim.population.citizens:
+		var c: Citizen = _sim.population.citizens[id]
+		if _in_the_sun(c) and not splashes(c):
+			halt(c)
+			c.until_tick = c.until_tick if c.walk else mini(c.until_tick, _sim.tick + 1 + _pick(c, 66, 9))
+
+
+## Does something now that can wait for better weather. (A launch does not wait.)
+func _in_the_sun(c: Citizen) -> bool:
+	return c.act in IN_THE_SUN and not (c.act == Citizen.Act.WATCH and c.building_id)
 
 
 ## The person's job or home changed: decide again now (someone on the way finishes the walk first).
@@ -304,7 +324,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
 			return
-	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest:
+	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not _sim.weather.raining():
 		var spot := _company(c)
 		if spot < 0:
 			spot = _spot(c, door, 3)
@@ -553,6 +573,13 @@ func _leisure(c: Citizen, minute: int) -> void:
 		left = mini(left, IDLE_TICKS)  # soon ready to carry something
 	if not (child and c.age_days(_sim.tick) < 1.0) and _launch_spot(c, left):
 		return
+	if _sim.weather.raining():
+		var spot := _spot(c, home_cell(c), PUDDLE_RADIUS) if splashes(c) else -1
+		if spot >= 0:
+			_go(c, Citizen.Act.STROLL, spot, mini(12 + _pick(c, 8, 20), left), 0)
+		else:
+			_home(c, mini(left, _sim.weather.left() + _pick(c, 67, 25) if child else left))
+		return
 	# babies stay at home
 	if (child and c.age_days(_sim.tick) < 1.0) or _pick(c, 6, 4) == 0:
 		_home(c, mini(30 + _pick(c, 7, 60), left))
@@ -572,6 +599,11 @@ func _leisure(c: Citizen, minute: int) -> void:
 		_home(c, mini(60, left))
 	else:
 		_go(c, Citizen.Act.STROLL, spot, mini(10 + _pick(c, 8, 30), left), 0)
+
+
+## Whether this child plays in the puddles instead of going home (by turns, another one in every shower).
+func splashes(c: Citizen) -> bool:
+	return c.stage == Citizen.Stage.CHILD and c.age_days(_sim.tick) >= 1.0 and (c.id + _sim.calendar.day(_sim.tick)) % PUDDLES == 0
 
 
 ## Sits down before the own house for a while, if there is a bench with room on it (HomeLife).
@@ -624,7 +656,7 @@ func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) 
 		if way.is_empty():
 			way = _on_foot(c.cell, cell)
 		if not way.is_empty():
-			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace if cart else pace(c))
+			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace if cart else pace(c) * (RAIN_PACE if act == Citizen.Act.HOME and _sim.weather.raining() else 1.0))
 			c.until_tick = c.walk.arrive_tick
 			return
 		c.cell = cell  # no way there (walled in): just be there
@@ -666,7 +698,9 @@ func _arrive(c: Citizen) -> void:
 	c.cell = c.walk.cells[-1]
 	c.walk = null
 	# back to the same choice: the activity now starts in place (or something changed on the way)
-	if c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK or c.act == Citizen.Act.WATCH:
+	if _sim.weather.raining() and _in_the_sun(c) and not splashes(c):
+		_decide(c)
+	elif c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK or c.act == Citizen.Act.WATCH:
 		c.until_tick = _sim.tick + 10 + _pick(c, 8, 25)
 	elif c.act == Citizen.Act.REST:
 		c.until_tick = _sim.tick + REST_TICKS + _pick(c, 8, REST_TICKS)
@@ -735,6 +769,8 @@ func _spot(c: Citizen, around: int, radius: int) -> int:
 		var cell := _sim.region.index(x, z)
 		if cell == c.cell or _sim.region.has_tree(cell):
 			continue
+		if campfire >= 0 and maxi(absi(x - _pos(campfire).x), absi(z - _pos(campfire).y)) <= 1:
+			continue  # not in the fire
 		if dry_way(c.cell, cell):
 			return cell
 	return -1

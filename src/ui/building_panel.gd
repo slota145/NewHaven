@@ -524,6 +524,18 @@ static func _days(n: int) -> String:
 	return "1 dzień" if n == 1 else "%d dni" % maxi(n, 0)
 
 
+static func _in_days(n: int) -> String:
+	return "za %s" % _days(n) if n > 0 else "jeszcze dziś"
+
+
+## What the rain has done for the crop.
+func _add_rain(lines: PackedStringArray, b: Building) -> void:
+	@warning_ignore("integer_division")
+	var hours := Farming.sooner(b) / 60
+	if hours > 0:
+		lines.append(UiTheme.colored("Deszcz przyspieszył zbiór o %d godz." % hours, Color("#2f6f94")))
+
+
 ## The year of a field: what it gives and what comes next.
 func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
 	if b.manured:
@@ -540,7 +552,8 @@ func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 		Farming.Stage.GROW:
 			@warning_ignore("integer_division")
 			var days := _sim.farming.ripe_tick(b) / GameCalendar.MINUTES_PER_DAY - _sim.calendar.day(_sim.tick)
-			lines.append("Żniwa za %s. Do tego czasu rolnicy pracują gdzie indziej" % _days(days))
+			lines.append("Żniwa %s. Do tego czasu rolnicy pracują gdzie indziej" % _in_days(days))
+			_add_rain(lines, b)
 		Farming.Stage.MOW:
 			lines.append("Żniwa! Kto ma wolne ręce, pomaga kosić")
 		Farming.Stage.GATHER:
@@ -561,7 +574,8 @@ func _add_garden(lines: PackedStringArray, b: Building, def: BuildingDef) -> voi
 		Farming.Stage.GROW:
 			@warning_ignore("integer_division")
 			var days := _sim.farming.ripe_of(b, def) / GameCalendar.MINUTES_PER_DAY - _sim.calendar.day(_sim.tick)
-			lines.append("Rośnie: %s. Zbiór za %s" % [grows, _days(days)])
+			lines.append("Rośnie: %s. Zbiór %s" % [grows, _in_days(days)])
+			_add_rain(lines, b)
 		Farming.Stage.MOW:
 			lines.append("Zbiory! Wszyscy wyrywają: %s" % grows)
 		Farming.Stage.GATHER:

@@ -142,7 +142,8 @@ func _coop(b: Building, f: Flock, time: float, passed: float) -> void:
 		var chick := not f.grown(h, _sim.tick)
 		var key := Vector2i(b.id, h.id)
 		var bird: Bird = _birds.get(key)
-		var bed: bool = minute >= TO_BED + i * 3 + (12 if h.rooster else 0) or minute < RISE + i * 4 - (4 if h.rooster else 0)
+		var bed: bool = minute >= TO_BED + i * 3 + (12 if h.rooster else 0) or minute < RISE + i * 4 - (4 if h.rooster else 0) \
+				or _sim.weather.level > 0.22 + 0.02 * mini(i, 10)  # nobody likes wet feathers
 		var sits := broody and not chick and not h.rooster
 		if sits:
 			broody = false

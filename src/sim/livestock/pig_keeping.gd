@@ -58,6 +58,15 @@ static func meat_full(b: Building) -> bool:
 	return b.output.get(MEAT, 0) >= MEAT_FULL
 
 
+## The rain fills the wallow by itself.
+func step() -> void:
+	super()
+	if _sim.weather.raining() and _sim.tick % EVERY == 0:
+		for b: Building in _sim.buildings.buildings.values():
+			if b.herd and pigs(_sim.building_defs[b.def_id]):
+				b.herd.wet_until = maxi(b.herd.wet_until, _sim.tick + 20 * 60)
+
+
 func stuffed(b: Building) -> bool:
 	return meat_full(b)
 

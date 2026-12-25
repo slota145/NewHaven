@@ -11,6 +11,8 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | amb_meadow_a | 6fb1e322-6071-43b2-8b29-ae8b880e95e4 |
 | amb_night_a | dafb3d53-f5bb-46a5-a90b-b4be0624d38f |
 | amb_night_b | 59fefa6f-795f-440a-b668-a368a684cd52 |
+| amb_rain_a | 16b25d5a-d627-4c92-833f-987b5420d33f |
+| amb_rain_b | dc18ae3a-a2f3-497c-b259-c586e16ceb84 |
 | amb_river_a | 5151e5e6-01ad-4ac0-bc0f-a4b776f4a695 |
 | amb_sea_a | 72a34e28-f86c-498a-bd8c-5ec00cc67438 |
 | amb_sea_b | de2c3fe9-da7f-4569-826a-a1a0a9c67e93 |
@@ -89,4 +91,6 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | cow_b | 82734a80-78ec-423b-a4bf-c64df0d21f33 |
 | calf_a | 1de8d946-6771-4bd8-bacb-b3d901be3a49 |
 | milking_a | 414dead4-efdb-4dab-a1f2-ea2a389ea848 |
+| splash_a | aef4bc34-5360-4dc4-9c6b-24ba5514bca7 |
+| splash_b | fda12c50-1662-4f9f-9413-a64666861901 |
 | cowbell_a | ed672359-ab7f-4aaa-914d-2ccbbe57e98d |

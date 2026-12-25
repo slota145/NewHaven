@@ -24,7 +24,9 @@ var _meal: StringName = &""
 
 
 ## 0..1: how large the mud is now.
-func mud_size(season: int, wet: bool) -> float:
+func mud_size(season: int, wet: bool, rain := false) -> float:
+	if rain and season != WINTER:
+		return 1.0
 	return maxf(SIZES[season], WATERED if wet and season < 2 else 0.0)
 
 
@@ -109,7 +111,7 @@ func _process(delta: float) -> void:
 	_swing_gate(delta)
 	var h := _b.herd
 	var season := _sim.calendar.season(_sim.tick)
-	mud = move_toward(mud, mud_size(season, h != null and _sim.tick < h.wet_until), delta * 0.12)
+	mud = move_toward(mud, mud_size(season, h != null and _sim.tick < h.wet_until, _sim.weather.raining()), delta * 0.12)
 	var looks := Vector2(roundf(mud * 12.0), float(season == WINTER))
 	if looks != _looks:
 		_looks = looks

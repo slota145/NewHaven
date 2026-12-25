@@ -107,7 +107,8 @@ func _live(b: Building, node: PastureNode, h: FarmHerd, s: FarmHerd.Sheep, one: 
 			one.speed = RUN * 1.2
 			one.then = Does.STAND
 			return
-	if not pen.frozen() and dice < (0.72 if lamb else 0.36):
+	# rain is the best thing there is
+	if not pen.frozen() and dice < (0.72 if lamb or _sim.weather.raining() else 0.36):
 		var spot := _mud_place(pen, one)
 		if spot != Vector2.INF and _go(node, one, spot, WALK * 1.7, Does.WALLOW):
 			one.wait = _rng.randf_range(12.0, 24.0)
