@@ -13,7 +13,7 @@ signal changed
 signal selected(building_id: int)
 ## Somebody tapped the ship.
 signal ship_tapped
-## Somebody tapped one of our merchant ships.
+## Somebody tapped one of our merchant or mail ships.
 signal boat_tapped(id: int)
 ## The tap was on one of the people.
 signal person_tapped(id: int)
@@ -246,8 +246,8 @@ func _on_ship(screen_pos: Vector2) -> bool:
 
 
 func _boat_at(screen_pos: Vector2) -> int:
-	for boat: Boat in runner.simulation.fleet.trade.ships():
-		if boat.phase != Boat.Phase.AWAY and _near_ship(screen_pos, boat.pose(runner.simulation.tick), 5, [2.0, 5.0, 8.0]):
+	for boat: Boat in runner.simulation.fleet.boats.values():
+		if runner.simulation.fleet.has_sailors(boat) and boat.phase != Boat.Phase.AWAY and _near_ship(screen_pos, boat.pose(runner.simulation.tick), 5, [2.0, 5.0, 8.0]):
 			return boat.id
 	return 0
 
@@ -424,7 +424,7 @@ func _refresh() -> void:
 		var near := sim.hunting.game_near(centre, def.work_radius)
 		hint = "zwierzyna w zasięgu: %d" % near.x
 	elif SeaFishing.fishes(def):
-		var free := sim.fleet.boats.values().filter(func(boat: Boat) -> bool: return boat.home == 0 and not sim.fleet.trade.trades(boat)).size()
+		var free := sim.fleet.boats.values().filter(func(boat: Boat) -> bool: return boat.home == 0 and not sim.fleet.has_sailors(boat)).size()
 		hint = "wolne kutry: %d" % free
 	if def.employs():
 		hint += "%smiejsca pracy: %d (wolne ręce: %d)" % [" · " if hint != "" else "", def.workers,

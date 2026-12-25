@@ -203,7 +203,9 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	s.rig.pose(sails, boom)
 	if boat.home:
 		_nets.show_net(boat, s.hull.transform, time, now)
-	if _sim.fleet.trade.trades(boat):
+	if boat.kind == &"caravel":
+		_stow_mail(boat, s)
+	elif _sim.fleet.trade.trades(boat):
 		_stow(boat, s)
 	else:
 		_fill(boat, s, part)
@@ -215,8 +217,8 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	if tied and s.tied_to != boat.place:
 		s.tied_to = boat.place
 		_tie(boat, s, level)
-	# the sailors of a merchant ship live on it and go below at night
-	var home := boat.phase == Boat.Phase.MOORED and _sim.fleet.trade.trades(boat) and night < 0.5
+	# ships with sailors of their own: these live on board and go below at night
+	var home := boat.phase == Boat.Phase.MOORED and _sim.fleet.has_sailors(boat) and night < 0.5
 	s.crew_node.visible = home or boat.phase != Boat.Phase.MOORED and boat.crew.is_empty()
 	if s.crew_node.visible:
 		_crew(boat, s, sails, now)
@@ -274,6 +276,14 @@ func _stow(boat: Boat, s: Ship3D) -> void:
 		for i: int in 1 if good == Letters.GOLD else ceili(boat.cargo[good] / float(CargoView.PER_LOAD)):
 			pieces.append(good)
 	s.fish.mesh = null if pieces.is_empty() else CogLook.cargo(pieces)
+
+
+## The mailbag lies on deck as long as it is full.
+func _stow_mail(boat: Boat, s: Ship3D) -> void:
+	if boat.mail == s.level:
+		return
+	s.level = boat.mail
+	s.fish.mesh = CaravelLook.bag() if boat.mail else null
 
 
 ## One at the tiller, one on the foredeck: at the launch they wave, then they work the ropes.

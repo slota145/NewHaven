@@ -14,6 +14,9 @@ const GREEN: Array[Color] = [Color("#66804f", 0.0), Color("#5e7748", 0.0), Color
 const TRIM := Color("#c99c4a", 0.0)
 const HOLD_FLOOR := 0.35
 
+## Half of its greatest width.
+var beam := 2.1
+
 
 func _init() -> void:
 	foot = -1.4
@@ -24,6 +27,7 @@ func _init() -> void:
 	lantern = Vector3(1.05, 2.9, 3.2)
 	rail = 1.85
 	wake = Vector2(0.65, 0.5)
+	tall = 1.0
 
 
 func bow_at(y: float) -> float:
@@ -39,7 +43,7 @@ func side(y: float, z: float) -> float:
 	var stern := stern_at(y)
 	if z > bow or z < stern:
 		return 0.0
-	var w := 2.1
+	var w := beam
 	if z > 0.0:
 		w *= pow(1.0 - pow(z / bow, 2.7), 0.6)
 	else:
@@ -77,15 +81,25 @@ func fittings(m: MeshBuilder, k: float) -> void:
 	_hatch(m, DECK, HOLD_FLOOR)
 	if k < 0.7:
 		return
+	_front(m)
 	_castle(m)
-	# the rudder with its irons and the tiller over the castle's edge
-	m.box(Vector3(-0.09, foot + 0.1, -6.35), Vector3(0.09, 2.1, -5.75), HULL[1], true)
-	for y: float in [-0.7, 0.4, 1.5]:
-		m.box(Vector3(-0.11, y, -6.2), Vector3(0.11, y + 0.1, -5.5), IRON, true)
+	_rudder(m)
 	m.beam(Vector3(0, 2.0, -6.05), Vector3(0, 3.15, -5.75), 0.14, RAIL)
 	m.beam(Vector3(0, 3.15, -5.9), Vector3(0.05, 3.2, -4.3), 0.12, RAIL)
 	if k < 0.85:
 		return
+	_gear(m)
+	_anchors(m)
+
+
+## The rudder with its irons.
+func _rudder(m: MeshBuilder) -> void:
+	m.box(Vector3(-0.09, foot + 0.1, -6.35), Vector3(0.09, 2.1, -5.75), HULL[1], true)
+	for y: float in [-0.7, 0.4, 1.5]:
+		m.box(Vector3(-0.11, y, -6.2), Vector3(0.11, y + 0.1, -5.5), IRON, true)
+
+
+func _gear(m: MeshBuilder) -> void:
 	# the little crane for the cargo, with the lantern on it
 	m.box(Vector3(1.0, DECK, 3.1), Vector3(1.2, DECK + 2.0, 3.3), FRAME_DARK)
 	m.beam(Vector3(1.1, DECK + 1.95, 3.3), Vector3(1.0, DECK + 2.25, 1.75), 0.15, FRAME_DARK)
@@ -107,7 +121,10 @@ func fittings(m: MeshBuilder, k: float) -> void:
 		var z := bow_at(y) + 0.12 + 0.05 * i
 		m.box(Vector3(-0.1, y, z - 0.12), Vector3(0.1, y + 0.26, z + 0.12), TRIM, true)
 	m.box(Vector3(-0.12, 1.85, 6.15), Vector3(0.12, 2.15, 6.6), TRIM, true)
-	# anchors at the bow
+
+
+## Anchors at the bow, and round holes along the side.
+func _anchors(m: MeshBuilder) -> void:
 	for s: int in [-1, 1]:
 		var x := s * (side(1.2, 4.7) + 0.1)
 		m.box(Vector3(x - 0.05, 0.55, 4.65), Vector3(x + 0.05, 1.7, 4.75), IRON, true)
@@ -115,22 +132,25 @@ func fittings(m: MeshBuilder, k: float) -> void:
 		for z: float in [4.3, 4.98]:
 			m.box(Vector3(x - 0.05, 0.6, z), Vector3(x + 0.05, 0.85, z + 0.12), IRON, true)
 		m.box(Vector3(x - 0.06, 1.45, 4.42), Vector3(x + 0.06, 1.55, 4.98), RAIL, true)
-		# round holes along the side
 		for z: float in [-1.6, -0.4, 0.8, 2.0]:
 			var w := half_width(0.95, z)
 			m.box(Vector3(s * w - 0.05, 0.93, z - 0.16), Vector3(s * w + 0.05, 1.21, z + 0.16), TRIM, true)
 			m.box(Vector3(s * w - 0.07, 0.98, z - 0.1), Vector3(s * w + 0.07, 1.16, z + 0.1), DARK, true)
 
 
-func _castle(m: MeshBuilder) -> void:
-	# its front with a door, and steps on both sides
+## The front of the castle with a door, and steps up to it.
+func _front(m: MeshBuilder) -> void:
 	var w := half_width(DECK + 0.6, CASTLE_FROM) - V
 	m.box(Vector3(-w, DECK, CASTLE_FROM - 0.1), Vector3(w, CASTLE, CASTLE_FROM + 0.05), HULL[1])
 	m.box(Vector3(-0.36, DECK, CASTLE_FROM + 0.05), Vector3(0.36, DECK + 1.0, CASTLE_FROM + 0.1), RAIL.darkened(0.25))
 	m.box(Vector3(0.2, DECK + 0.45, CASTLE_FROM + 0.1), Vector3(0.28, DECK + 0.55, CASTLE_FROM + 0.14), GOLD)
+	var edge := minf(1.85, half_width(DECK + 0.05, CASTLE_FROM) - V - 0.02)
 	for i: int in 5:
 		var y := DECK + 0.24 * (i + 1)
-		m.box(Vector3(1.1, DECK, CASTLE_FROM + 0.05), Vector3(1.85, y, CASTLE_FROM + 1.25 - i * 0.24), ShipMesh.DECK_COLORS[i % 3])
+		m.box(Vector3(edge - 0.75, DECK, CASTLE_FROM + 0.05), Vector3(edge, y, CASTLE_FROM + 1.25 - i * 0.24), ShipMesh.DECK_COLORS[i % 3])
+
+
+func _castle(m: MeshBuilder) -> void:
 	# battlements: a low rail with teeth
 	var from := CASTLE + 0.3
 	var z := CASTLE_FROM - 0.25

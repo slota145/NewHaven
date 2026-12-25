@@ -1,6 +1,6 @@
 class_name Boat
 extends RefCounted
-## One of the settlement's own ships (data only): fishing cutters, sent out by SeaFishing, and merchant ships (SeaTrade). Moves along a planned track like Ship.
+## One of the settlement's own ships (data only): fishing cutters, sent out by SeaFishing, merchant ships (SeaTrade) and mail ships (SeaMail). Moves along a planned track like Ship.
 
 ## SLIDE: down the slipway. REST: afloat, before its way is planned. SAIL: under way. MOORED: at a deck or at anchor.
 ## OUT: on a fishing trip, until it turns for home. VOYAGE: outward bound for the Old Continent. AWAY: out of sight.
@@ -43,6 +43,8 @@ var earned := 0
 var load_tick := 0
 var back_tick := 0
 var leaving := false
+## Letters in its bag.
+var mail := 0
 
 
 func pose(time: float) -> Vector3:
@@ -92,8 +94,8 @@ func to_dict() -> Dictionary:
 	if home or hold or not crew.is_empty():
 		d["fishing"] = {"home": home, "crew": crew.duplicate(), "wait": wait_tick, "idle": idle_until, "hold": hold,
 			"casts": Array(casts), "hauled": hauled, "side": side}
-	if earned or not cargo.is_empty():
-		d["trade"] = {"cargo": cargo.duplicate(), "earned": earned, "load": load_tick, "back": back_tick, "leaving": leaving}
+	if earned or mail or load_tick or back_tick or not cargo.is_empty():
+		d["trade"] = {"cargo": cargo.duplicate(), "earned": earned, "load": load_tick, "back": back_tick, "leaving": leaving, "mail": mail}
 	return d
 
 
@@ -129,4 +131,5 @@ static func from_dict(d: Dictionary) -> Boat:
 	b.load_tick = int(t.get("load", 0))
 	b.back_tick = int(t.get("back", 0))
 	b.leaving = bool(t.get("leaving", false))
+	b.mail = int(t.get("mail", 0))
 	return b

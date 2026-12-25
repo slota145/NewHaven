@@ -16,6 +16,8 @@ var lantern := Vector3(0.55, 2.7, -2.4)
 var rail := 1.7
 ## Size of the wake (across, along) compared with the brig's.
 var wake := Vector2(0.55, 0.5)
+## How much higher its mast is than a cutter's (m), for the gulls.
+var tall := 0.0
 ## Room for the name on the bow (m).
 var name_width := 1.75
 var _meshes: Dictionary[StringName, ArrayMesh] = {}
@@ -23,7 +25,7 @@ var _meshes: Dictionary[StringName, ArrayMesh] = {}
 
 static func of(kind: StringName) -> ShipLook:
 	if not _known.has(kind):
-		_known[kind] = CogLook.new() if kind == &"cog" else ShipLook.new()
+		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else ShipLook.new()
 	return _known[kind]
 
 

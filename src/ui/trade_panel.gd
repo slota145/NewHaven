@@ -24,6 +24,7 @@ var _toggle: Button
 var _keep: Stepper
 var _ships: VBoxContainer
 var _state := ""
+var _hint: Label
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -60,12 +61,12 @@ func _ready() -> void:
 	head.add_theme_constant_override("separation", 12)
 	stack.add_child(head)
 	head.add_child(UiTheme.title("Handel ze Starym Kontynentem", 28))
-	var hint := UiTheme.ink("Dotknij towaru i wystaw nadwyżkę na sprzedaż", 17)
-	hint.add_theme_color_override("font_color", UiTheme.SOFT_INK)
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.size_flags_vertical = Control.SIZE_FILL
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	head.add_child(hint)
+	_hint = UiTheme.ink("Dotknij towaru i wystaw nadwyżkę na sprzedaż", 17)
+	_hint.add_theme_color_override("font_color", UiTheme.SOFT_INK)
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint.size_flags_vertical = Control.SIZE_FILL
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(_hint)
 	head.add_child(UiTheme.seal_close(hide))
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 20)
@@ -171,10 +172,18 @@ func _refresh() -> void:
 	var ships: PackedStringArray = []
 	for boat: Boat in trade.ships():
 		ships.append(boat.name + ship_text(_sim, boat, _goods) + str(boat.leaving))
-	var state := "%s %s %s %s %s %d" % [chosen, _sim.stockpile.amounts, trade.sale, wanted, ships, trade.surplus(chosen)]
+	var news := trade.known > trade.season()
+	var state := "%s %s %s %s %s %s %d" % [news, chosen, _sim.stockpile.amounts, trade.sale, wanted, ships, trade.surplus(chosen)]
 	if state == _state:
 		return
 	_state = state
+	if news:
+		var names: PackedStringArray = []
+		for id: StringName in trade.wanted(1):
+			names.append(_goods[id].display_name.to_lower())
+		_hint.text = "Wieści z poczty: następna pora roku szuka: " + ", ".join(names)
+	else:
+		_hint.text = "Dotknij towaru i wystaw nadwyżkę na sprzedaż"
 	for id: StringName in _cards:
 		var card := _cards[id]
 		var amount := _sim.stockpile.amount(id)

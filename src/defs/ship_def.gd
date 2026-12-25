@@ -14,8 +14,11 @@ extends Resource
 @export var hold: int = 0
 ## Half of the hull's width with the fenders (m).
 @export var half_width: float = 2.1
-## Crews of net houses sail it, or it carries surplus goods to the Old Continent.
+## Crews of net houses sail it, or it carries surplus goods to the Old Continent, or it fetches letters from there.
 @export var fishes := false
 @export var trades := false
+@export var mails := false
+## Compared with the others.
+@export var speed := 1.0
 ## Names offered to the player.
 @export var names: Array[String] = []

@@ -96,6 +96,9 @@ func _refresh() -> void:
 	var ship := h.ship
 	_title.text = "Statek „%s”" % ship.name if ship else "Port"
 	var text := _state_text(h)
+	var mail := LettersPanel.mail_text(_sim)
+	if mail != "":
+		text += "\n" + UiTheme.inline("symbols/letter") + " " + UiTheme.plain(mail)
 	if text != _state.text:
 		_state.text = text
 	_show.visible = ship != null

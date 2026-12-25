@@ -10,7 +10,7 @@ const FOURTH_GAP := 40
 ## How long (s) people still talk about news.
 const NEWS_SECONDS := 45.0
 const NEWS: Dictionary[String, StringName] = {"built": &"built", "born_girl": &"born", "born_boy": &"born", "couple": &"couple",
-		"trade_left": &"trade_left", "trade_back": &"trade_back"}
+		"trade_left": &"trade_left", "trade_back": &"trade_back", "mail_back": &"mail_back"}
 
 var random := RandomNumberGenerator.new()
 ## Lines said (for the gap before the next word to the player).

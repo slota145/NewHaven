@@ -334,24 +334,45 @@ func _reward(l: Letter) -> void:
 # --- new letters --------------------------------------------------------------------------------------------
 
 func _hand_over() -> void:
+	bring(_sim.harbour.ship.name, NEW_ONES, false)
+
+
+## A ship hands over up to so many letters. told: its captain has said what we have. Returns how many there were.
+func bring(ship_name: String, most: int, told := true) -> int:
 	var n := 0
-	while n < NEW_ONES and list.size() < MOST:
-		var def := _choose()
+	while n < most and list.size() < MOST:
+		var def := _choose(told)
 		if def == null:
 			break
 		_write(def)
 		n += 1
 	if n:
-		_sim.chronicle.add(&"letters_came" if n > 1 else &"letter_came", [_sim.harbour.ship.name])
+		_sim.chronicle.add(&"letters_came" if n > 1 else &"letter_came", [ship_name])
 		_sim.events.harbour_changed.emit()
+	return n
 
 
-func _choose() -> LetterDef:
-	var fresh: Array[LetterDef] = []
-	var old: Array[LetterDef] = []
+## There is a wish the settlement could fulfil.
+func somebody_writes() -> bool:
+	var writers := _writers()
+	for id: StringName in _sim.letter_defs:
+		var def: LetterDef = _sim.letter_defs[id]
+		if not def.first and def.writer not in writers and _possible(def):
+			return true
+	return past.is_empty() and list.is_empty()
+
+
+func _writers() -> Array[StringName]:
 	var writers: Array[StringName] = []
 	for l: Letter in list:
 		writers.append((_sim.letter_defs[l.def_id] as LetterDef).writer)
+	return writers
+
+
+func _choose(told := false) -> LetterDef:
+	var fresh: Array[LetterDef] = []
+	var old: Array[LetterDef] = []
+	var writers := _writers()
 	for id: StringName in _sim.letter_defs:
 		var def: LetterDef = _sim.letter_defs[id]
 		if def.first:
@@ -364,11 +385,26 @@ func _choose() -> LetterDef:
 			old.append(def)
 		else:
 			fresh.append(def)
+	if told and fresh.any(_plenty_for):
+		fresh.assign(fresh.filter(_plenty_for))
 	if not fresh.is_empty():
 		return fresh[_sim.rng.randi_range(0, fresh.size() - 1)]
 	# all known: the one that was here longest ago
 	old.sort_custom(func(a: LetterDef, b: LetterDef) -> bool: return past.find(a.id) < past.find(b.id))
 	return null if old.is_empty() else old[0]
+
+
+## At least half of it lies in the stores already.
+func _plenty_for(def: LetterDef) -> bool:
+	for good: StringName in def.wants:
+		if spare(good) < def.wants[good] * _share() * 0.5:
+			return false
+	return true
+
+
+## The wishes grow with the settlement.
+func _share() -> float:
+	return clampf(_sim.population.count() / PEOPLE, 0.5, 3.0)
 
 
 ## Nobody asks for what the settlement does not have yet.
@@ -394,7 +430,7 @@ func _write(def: LetterDef) -> void:
 	_next_id += 1
 	l.def_id = def.id
 	l.families = def.families
-	var k := clampf(_sim.population.count() / PEOPLE, 0.5, 3.0)
+	var k := _share()
 	for good: StringName in def.wants:
 		l.wants[good] = rounded(def.wants[good] * k)
 	for good: StringName in def.reward:

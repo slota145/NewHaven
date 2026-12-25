@@ -55,7 +55,7 @@ var _flip := false
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
-	for id: StringName in [&"cutter", &"cog"]:
+	for id: StringName in [&"cutter", &"cog", &"caravel"]:
 		if sim.ship_defs.has(id):
 			_kinds.add_child(_ship_card(sim.ship_defs[id]))
 	sim.events.building_removed.connect(func(id: int) -> void:
@@ -257,7 +257,7 @@ func _ship_card(def: ShipDef) -> Button:
 	picture.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	picture.offset_top = 8
 	picture.offset_bottom = 86
-	var name_of := UiTheme.ink(def.display_name, 18)
+	var name_of := UiTheme.ink(def.display_name.get_slice(" ", 0), 18)
 	name_of.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(name_of)
 	name_of.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)

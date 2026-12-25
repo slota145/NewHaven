@@ -33,6 +33,9 @@ var occupied: Dictionary[int, bool] = {}
 var fishing: SeaFishing
 ## Voyages of the merchant ships.
 var trade: SeaTrade
+## The mail ships, and the way to the Old Continent for both.
+var mail: SeaMail
+var voyage: SeaVoyage
 
 var _sim: Simulation
 var _next_id := 1
@@ -46,7 +49,9 @@ var _stands: Dictionary[int, PackedInt32Array] = {}
 func _init(sim: Simulation) -> void:
 	_sim = sim
 	fishing = SeaFishing.new(sim, self)
+	voyage = SeaVoyage.new(sim, self)
 	trade = SeaTrade.new(sim, self)
+	mail = SeaMail.new(sim, self)
 
 
 ## What such a ship is like; a cutter, when nobody has said.
@@ -66,12 +71,17 @@ func half_width(boat: Boat) -> float:
 	return def_of(boat.kind).half_width
 
 
-## Where those who come to the ship set out from: its net house, or for a merchant ship the nearest store (-1 = nobody comes).
+## Its sailors live on board; the others are sailed by fishers of a net house.
+func has_sailors(boat: Boat) -> bool:
+	return not def_of(boat.kind).fishes
+
+
+## Where those who come to the ship set out from: its net house, or for one with its own sailors the nearest store (-1 = nobody comes).
 func base_of(boat: Boat) -> int:
 	var home: Building = _sim.buildings.buildings.get(boat.home)
 	if home:
 		return _sim.routine.door_cell(home)
-	if not def_of(boat.kind).trades:
+	if not has_sailors(boat):
 		return -1
 	var at := boat.pose(_sim.tick)
 	var size := _sim.region.size
@@ -266,6 +276,7 @@ func step() -> void:
 					sail_to_place(boat)
 	fishing.step()
 	trade.step()
+	mail.step()
 
 
 ## People want to see it, so not at night and not without a word.
@@ -385,7 +396,7 @@ func sail_to_place(boat: Boat) -> void:
 	var from := Vector2(here.x, here.y)
 	var at_sea := boat.phase == Boat.Phase.OUT
 	var far := boat.phase == Boat.Phase.AWAY
-	var start := Vector2(from.x, _sim.region.size + SeaTrade.OFFING) if far else from if at_sea else from + Vector2(boat.out) * 4.0
+	var start := Vector2(from.x, _sim.region.size + SeaVoyage.OFFING) if far else from if at_sea else from + Vector2(boat.out) * 4.0
 	boat.has_place = false
 	_note_occupied()
 	var avoid := others(boat)
@@ -589,7 +600,7 @@ func follow(boat: Boat, time: float, path: PackedVector2Array) -> float:
 		var way_angle := rad_to_deg(atan2(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y))
 		for k: int in range(1, parts + 1):
 			gone += length / parts
-			time += length / parts / clampf(0.3 + minf(gone, all - gone) * 0.05, 0.3, SPEED)
+			time += length / parts / clampf(0.3 + minf(gone, all - gone) * 0.05, 0.3, SPEED * def_of(boat.kind).speed)
 			angle += clampf(wrapf(way_angle - angle, -180.0, 180.0), -14.0, 14.0)
 			boat.add_key(time, path[i].lerp(path[i + 1], k / float(parts)), angle)
 	return time
@@ -631,6 +642,7 @@ func from_dict(d: Dictionary) -> void:
 	_next_id = int(d.get("next", 1))
 	fishing.from_dict(d.get("fishing", {}))
 	trade.from_dict(d.get("trade", {}))
+	voyage.forget()
 	for e: Dictionary in d.get("boats", []):
 		var boat := Boat.from_dict(e)
 		boats[boat.id] = boat

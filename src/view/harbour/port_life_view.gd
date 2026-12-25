@@ -448,7 +448,7 @@ func _fly(delta: float, now: float, night: float) -> void:
 	var feast := _sim.fleet.festive()
 	for boat: Boat in _sim.fleet.boats.values():
 		var pose := boat.pose(_sim.tick)
-		_hulls.append(_cutter(pose, (14.5 if boat.phase == Boat.Phase.SLIDE else 11.5) + (1.0 if boat.kind == &"cog" else 0.0)))
+		_hulls.append(_cutter(pose, (14.5 if boat.phase == Boat.Phase.SLIDE else 11.5) + ShipLook.of(boat.kind).tall))
 		if feast and boat.yard == feast.id and boat.phase <= Boat.Phase.REST:
 			goal = Vector3(pose.x, 0.0, pose.y)
 		elif goal == _home and pose.y < _sim.region.size + 40 and (boat.hold > 0 or SeaWork.stage(boat, _sim.tick).x > 0.0):
@@ -456,7 +456,7 @@ func _fly(delta: float, now: float, night: float) -> void:
 	for b: Building in _sim.fleet.yards():
 		if b.order and b.order.stage > 0:
 			var at := ShoreFace.at(b, 0.0, ShoreFace.STOCKS)
-			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 15.5 if b.order.kind == &"cog" else 14.5))
+			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 14.5 + ShipLook.of(b.order.kind).tall))
 			if b == feast:
 				goal = Vector3(at.x, 0.0, at.y)
 	_centre = _centre.move_toward(goal, delta * 7.0)

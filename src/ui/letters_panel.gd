@@ -110,7 +110,7 @@ func _refresh() -> void:
 ## Everything a card shows, to know when to make it again.
 func _state(l: Letter) -> String:
 	if l == null:
-		return "none %s %d" % [_sim.letters.thanked, _sim.letters.list.size()]
+		return "none %s %d %s" % [_sim.letters.thanked, _sim.letters.list.size(), mail_text(_sim)]
 	var s := "%d %d %s %s" % [l.id, l.state, l.sent, _sure == l.id]
 	for good: StringName in l.wants:
 		s += " %d" % (_sim.letters.waiting(l, good) if l.state == Letter.State.ACCEPTED else int(_sim.stockpile.amount(good) >= l.wants[good]))
@@ -128,7 +128,7 @@ func _empty(first: bool) -> Control:
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
 	stack.add_theme_constant_override("separation", 18)
 	p.add_child(stack)
-	var lines: Array[String] = ["Tu jest miejsce na następny list. Przywiezie go statek."]
+	var lines: Array[String] = ["Tu jest miejsce na następny list. " + ("Przywiezie go statek." if mail_text(_sim) == "" else mail_text(_sim))]
 	if first and thanks(_sim) != "":
 		# the latest answer stays on the board until a new letter comes
 		var picture := UiTheme.picture(load(UiTheme.PATH + "letters/opened.png"), 200)
@@ -298,6 +298,36 @@ func _def(l: Letter) -> LetterDef:
 
 func _writer(l: Letter) -> Array:
 	return WRITERS.get(_def(l).writer, ["Ktoś", "sun"])
+
+
+## What our mail ship is doing ("" = there is none).
+static func mail_text(sim: Simulation) -> String:
+	var ships := sim.fleet.mail.ships()
+	if ships.is_empty():
+		return ""
+	# the one that brings something first
+	ships.sort_custom(func(a: Boat, b: Boat) -> bool: return a.mail > b.mail or a.mail == b.mail and a.phase > b.phase)
+	var boat := ships[0]
+	var doing := ""
+	match boat.phase:
+		Boat.Phase.SLIDE, Boat.Phase.REST:
+			doing = "właśnie zeszła na wodę."
+		Boat.Phase.VOYAGE:
+			doing = "płynie po pocztę."
+		Boat.Phase.AWAY:
+			doing = "odbiera pocztę. Wróci %s." % PortPanel.days_text(sim, maxi(boat.back_tick, sim.tick))
+		Boat.Phase.SAIL:
+			doing = "wraca z listem!" if boat.mail else "płynie na swoje miejsce."
+		_:
+			if sim.fleet.voyage.foot(boat) < 0:
+				doing = "stoi na kotwicy i czeka na wolny pomost, do którego da się dojść."
+			elif sim.harbour.berth() == null:
+				doing = "czeka, aż w porcie będzie miejsce dla dużego statku."
+			elif sim.letters.list.size() >= Letters.MOST:
+				doing = "czeka, aż na tablicy z listami zwolni się miejsce."
+			else:
+				doing = "odpoczywa i niedługo popłynie po list."
+	return "„%s” %s" % [boat.name, doing]
 
 
 ## The line for the button at the top ("" = no letters).

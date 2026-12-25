@@ -11,14 +11,6 @@ const WANTED_RATE := 0.9
 const LEAST := 10
 const WAIT := 5 * 60
 const AWAY_DAYS := 2
-## Hours of sailing out and of coming into sight.
-const OUT_FROM := 6 * 60
-const OUT_TO := 17 * 60
-const BACK_AT := 7 * 60
-## Out there the ship can no longer be seen (m beyond the region), and how far the chart reaches.
-const HORIZON := 170.0
-const OFFING := 52.0
-const STEP := 10
 const MOST_KEPT := 500
 ## One of each of these is wanted, others every season.
 const FASHIONS: Array[Array] = [
@@ -31,11 +23,11 @@ var sale: Dictionary[StringName, int] = {}
 ## Gold earned by all ships, and their voyages.
 var income := 0
 var voyages := 0
+## The last season whose wishes are known beforehand.
+var known := -1
 
 var _sim: Simulation
 var _fleet: FleetSystem
-## Cells beside the ships where porters stand: ship -> [version of the harbour, cell].
-var _feet: Dictionary[int, Array] = {}
 
 
 ## The hold of a ship at a pier, as the porters see it.
@@ -111,13 +103,23 @@ func send(boat_id: int) -> void:
 
 # --- what is worth what -------------------------------------------------------------------------------------
 
-## Goods the Old Continent pays more for this season.
-func wanted() -> Array[StringName]:
-	var out: Array[StringName] = []
+## Seasons since the beginning.
+func season() -> int:
 	@warning_ignore("integer_division")
-	var season := _sim.calendar.day(_sim.tick) / _sim.balance.days_per_season
+	return _sim.calendar.day(_sim.tick) / _sim.balance.days_per_season
+
+
+## A mail ship has told what will be wanted in that season.
+func hear(of_season: int) -> void:
+	known = maxi(known, of_season)
+
+
+## Goods the Old Continent pays more for this season, or will some seasons ahead.
+func wanted(ahead := 0) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var when := season() + ahead
 	for i: int in FASHIONS.size():
-		out.append(FASHIONS[i][absi(hash(Vector3i(_sim.world_seed, season, i))) % FASHIONS[i].size()])
+		out.append(FASHIONS[i][absi(hash(Vector3i(_sim.world_seed, when, i))) % FASHIONS[i].size()])
 	return out
 
 
@@ -186,44 +188,32 @@ func dock(id: int) -> Dock:
 
 ## The cell of the deck beside the ship where goods go on board (-1 = nobody can walk there).
 func foot(boat: Boat) -> int:
-	if not boat.has_place or boat.out == Vector2i.ZERO:
-		return -1
-	var version := hash([_sim.roads.version, _sim.buildings.version, boat.place])
-	var known: Array = _feet.get(boat.id, [])
-	if known.is_empty() or known[0] != version:
-		var cells := _fleet.fishing.beside(Vector2(boat.place.x, boat.place.y) / 100.0, boat.out, _fleet.base_of(boat), _fleet.half_width(boat), true)
-		known = [version, -1 if cells.is_empty() else cells[0]]
-		_feet[boat.id] = known
-	return known[1]
+	return _fleet.voyage.foot(boat)
 
 
 # --- every tick ---------------------------------------------------------------------------------------------
 
 func step() -> void:
 	var tick := _sim.tick
+	var voyage := _fleet.voyage
 	for boat: Boat in _fleet.boats.values():
 		if not trades(boat):
 			continue
-		match boat.phase:
-			Boat.Phase.MOORED:
-				if tick % 10 != boat.id % 10:
-					continue
-				if foot(boat) >= 0:
-					if _ready_to_go(boat):
-						_sail(boat)
-				elif tick % 60 == boat.id % 60 and _fleet.has_pier(boat):
-					_fleet.sail_to_place(boat)
-			Boat.Phase.VOYAGE:
-				if tick >= boat.end_tick():
-					_vanish(boat)
-			Boat.Phase.AWAY:
-				if tick >= boat.back_tick and tick % 10 == boat.id % 10:
-					_return(boat)
-
-
-func _daylight() -> bool:
-	var minute := _sim.calendar.minute_of_day(_sim.tick)
-	return minute >= OUT_FROM and minute < OUT_TO
+		if boat.phase == Boat.Phase.VOYAGE and tick >= boat.end_tick():
+			voyage.vanish(boat, AWAY_DAYS)
+		if tick % 10 != boat.id % 10:
+			continue
+		if boat.phase == Boat.Phase.MOORED:
+			if voyage.at_pier(boat) and _ready_to_go(boat) and voyage.sail(boat):
+				boat.earned = worth(boat.cargo)
+				_sim.chronicle.add(&"trade_left", [boat.name])
+		elif boat.phase == Boat.Phase.AWAY and voyage.come_back(boat):
+			# gold where the goods were
+			boat.cargo.clear()
+			boat.cargo[Letters.GOLD] = boat.earned
+			income += boat.earned
+			voyages += 1
+			_sim.chronicle.add(&"trade_back", [boat.name, str(boat.earned)])
 
 
 func _ready_to_go(boat: Boat) -> bool:
@@ -231,10 +221,7 @@ func _ready_to_go(boat: Boat) -> bool:
 	if n == 0:
 		boat.leaving = false
 		return false
-	if boat.cargo.has(Letters.GOLD) or not _daylight():
-		return false
-	var visitor := _sim.harbour.ship
-	if visitor and visitor.phase != Ship.Phase.MOORED:
+	if boat.cargo.has(Letters.GOLD) or not _fleet.voyage.may_sail():
 		return false
 	if _sim.logistics.expected(place_id(boat.id)):
 		return false  # somebody is on the way with a load
@@ -243,61 +230,16 @@ func _ready_to_go(boat: Boat) -> bool:
 	return n >= LEAST and _sim.tick - boat.load_tick >= WAIT
 
 
-func _sail(boat: Boat) -> void:
-	var here := boat.pose(_sim.tick)
-	var from := Vector2(here.x, here.y)
-	var start := from + Vector2(boat.out) * 4.0
-	var size := _sim.region.size
-	var avoid := _fleet.others(boat)
-	for aside: float in [0.0, 40.0, -40.0, 90.0, -90.0]:
-		var x := clampf(start.x + aside, 30.0, size - 30.0)
-		var way := _fleet.chart().way(start, Vector2(x, size + OFFING), avoid)
-		if way.size() < 2:
-			continue
-		way.append(Vector2(x, size + HORIZON))
-		var path := SeaChart.rounded(way)
-		_fleet.follow(boat, _fleet.leave(boat, from, path), path)
-		boat.phase = Boat.Phase.VOYAGE
-		boat.earned = worth(boat.cargo)
-		boat.leaving = false
-		_sim.chronicle.add(&"trade_left", [boat.name])
-		_sim.events.fleet_changed.emit()
-		return
-
-
-func _vanish(boat: Boat) -> void:
-	boat.phase = Boat.Phase.AWAY
-	@warning_ignore("integer_division")
-	var day := _sim.tick / GameCalendar.MINUTES_PER_DAY + AWAY_DAYS
-	boat.back_tick = day * GameCalendar.MINUTES_PER_DAY + BACK_AT + absi(hash(Vector2i(boat.id, day))) % 120
-	_sim.events.fleet_changed.emit()
-
-
-## In sight again, with gold where the goods were.
-func _return(boat: Boat) -> void:
-	var visitor := _sim.harbour.ship
-	if not _daylight() or visitor and visitor.phase != Ship.Phase.MOORED:
-		return
-	_fleet.sail_to_place(boat)
-	if boat.phase == Boat.Phase.AWAY:
-		return
-	boat.cargo.clear()
-	boat.cargo[Letters.GOLD] = boat.earned
-	income += boat.earned
-	voyages += 1
-	_sim.chronicle.add(&"trade_back", [boat.name, str(boat.earned)])
-
-
 # --- save ---------------------------------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	return {"sale": sale.duplicate(), "income": income, "voyages": voyages}
+	return {"sale": sale.duplicate(), "income": income, "voyages": voyages, "known": known}
 
 
 func from_dict(d: Dictionary) -> void:
 	sale.clear()
-	_feet.clear()
 	for good: Variant in d.get("sale", {}):
 		sale[StringName(good)] = int(d["sale"][good])
 	income = int(d.get("income", 0))
 	voyages = int(d.get("voyages", 0))
+	known = int(d.get("known", -1))

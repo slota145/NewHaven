@@ -413,6 +413,11 @@ const LINES: Dictionary[StringName, Array] = {
 		"Słyszycie? Tak brzęczy dobry interes.",
 		"Złoto przypłynęło. Nagle każdy ma czas pomóc przy rozładunku.",
 	],
+	&"mail_back": [
+		"Poczta! Oby to nie był rachunek za ten kontynent.",
+		"Ciekawe, kto pisze. Ja bym napisał[|a], ale nie mam do kogo.",
+		"Dzwonią! Albo listy, albo obiad. Jedno i drugie dobre.",
+	],
 	&"launch": [
 		"Tylko żeby mnie nie ochlapało. Nowe ubranie!",
 		"Oby pływał! Bo jak nie, to mamy bardzo drogą ławkę.",

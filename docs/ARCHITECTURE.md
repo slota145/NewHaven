@@ -968,3 +968,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Rejs: pełna ładownia albo co najmniej 10 sztuk i 5 godzin bez nowego towaru, za dnia → `VOYAGE` → `AWAY` (za horyzontem, 2 dni) → `SAIL` do pomostu. Zysk jest ustalony przy wypłynięciu, a **złoto liczy się dopiero w magazynie**. Miejsce przy pomoście czeka na statek.
   Widok: `ShipLook` = wygląd rodzaju statku dla `FleetView`, stoczni i ikon; `HullLook` buduje kadłub etapami z samych linii (`side`, `top`, `deck`), więc następny statek to nowa klasa jak `CogLook` i ożaglowanie `ShipRig`.
   W ładowni leży to, co naprawdę jest na statku; dwaj marynarze kogi są ozdobą. Ekran: `TradePanel`. Testy: `test_sea_trade`, `test_interface`.
+- **Karawelka pocztowa (2026-12-25, drugi krok planu floty):** `ShipDef.mails` i `speed` (1,5). Zasady: `SeaMail` (src/sim/harbour): gdy na tablicy jest miejsce, w porcie jest postój dla brygu i ktoś miałby o co prosić,
+  płynie za dnia po list, wraca następnego ranka i odpoczywa 10 godzin; list wychodzi więc co ok. 2 dni. List bez miejsca czeka w torbie (`Boat.mail`). Listy z karawelki wybiera `Letters._choose(told)`: najpierw takie, na które mamy w magazynach
+  co najmniej połowę towaru. Przywozi też wieści: `SeaTrade.known` = pora roku, której `wanted` pokazuje już `TradePanel`. Towarów nie wozi (listy nadal zabiera bryg).
+  Wspólne dla kogi i karawelki pływanie na kontynent jest w `SeaVoyage` (`sail`, `vanish`, `come_back`, `foot`). `FleetSystem.has_sailors` = statek bez załogi z sieciarni.
+  Widok: `CaravelLook` (na liniach kogi, węższa), `CaravelRig` (skośne reje; żagiel podciąga się do rei pochyleniem siatki). Marynarze, gołębie, mapa i luneta są ozdobą. Testy: `test_sea_mail`, `test_interface`.

@@ -170,6 +170,20 @@ func _on_screen() -> void:
 	sim.letters.thanked = &"king_first"
 	await _frames(2)
 	_inside(letters, root.get_visible_rect(), "an empty board")
+	var post := Boat.new()
+	post.id = 950
+	post.kind = &"caravel"
+	post.name = "Poczta Pantoflowa XX"
+	post.track = PackedInt32Array([0, 6000, 6000, 0, 100, 6000, 6000, 0])
+	sim.fleet.boats[post.id] = post
+	for phase: int in [Boat.Phase.REST, Boat.Phase.SAIL, Boat.Phase.MOORED, Boat.Phase.VOYAGE, Boat.Phase.AWAY]:
+		post.phase = phase as Boat.Phase
+		await _frames(2)
+		check(LettersPanel.mail_text(sim) != "", "the mail ship is reported")
+		_inside(letters, root.get_visible_rect(), "the mail ship %d" % phase)
+		for place: Control in letters._places:
+			check(place.get_child(0).get_combined_minimum_size().y <= LettersPanel.PLACE.y + 0.5, "the report fits its place")
+	sim.fleet.boats.clear()
 	bar.open(1)
 	check(not letters.visible, "the chest puts the board away")
 	bar.close()
@@ -222,6 +236,7 @@ func _on_screen() -> void:
 	for wide: int in [1280, 1600]:
 		root.size = Vector2i(wide, 720)
 		sim.fleet.boats.clear()
+		sim.fleet.trade.known = sim.fleet.trade.season() + (1 if wide == 1280 else 0)
 		await _frames(3)
 		_inside(trade, root.get_visible_rect(), "trade without a ship %d" % wide)
 		for id: StringName in trade._cards:

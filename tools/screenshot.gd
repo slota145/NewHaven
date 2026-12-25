@@ -196,7 +196,7 @@ func _run() -> void:
 		await _hunt(game, out, part)
 		quit()
 		return
-	if part in ["cog", "cog_sea", "cog_gold", "cog_yard", "cog_load", "cog_ui"]:
+	if part in ["cog", "cog_sea", "cog_gold", "cog_yard", "cog_load", "cog_ui", "mail", "mail_sea", "mail_yard"]:
 		await _cog(game, out, part)
 		quit()
 		return
@@ -3538,8 +3538,10 @@ func _cog(game: Node, out: String, part: String) -> void:
 		await _frames(30)
 		_save(out, "cog_order")
 		game.build_tool.selected.emit(0)
-	sim.fleet.order(yard.id, "Pękata Berta", &"cog")
-	if part == "cog_yard":
+		sim.fleet.trade.hear(sim.fleet.trade.season() + 1)
+	var post := part.begins_with("mail")
+	sim.fleet.order(yard.id, "Jaskółka" if post else "Pękata Berta", &"caravel" if post else &"cog")
+	if part in ["cog_yard", "mail_yard"]:
 		game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
 		_hour(sim, 10)
 		for goal: Array in [[1, 0.95], [2, 0.95], [4, 0.5], [6, 0.9]]:
@@ -3586,11 +3588,13 @@ func _cog(game: Node, out: String, part: String) -> void:
 			await _frames(20)
 			_save(out, "cog_trade_good")
 			return
-	for view: Array in [["side", 80.0, 27.0], ["back", 215.0, 15.0]] if part == "cog" else [["deck", 200.0, 11.0], ["bow", 35.0, 13.0]] if part == "cog_load" else []:
+	if part == "mail":
+		boat.mail = 1
+	for view: Array in [["side", 80.0, 27.0], ["back", 215.0, 14.0], ["bow", 40.0, 14.0], ["deck", 120.0, 12.0]] if part == "mail" else [["side", 80.0, 27.0], ["back", 215.0, 15.0]] if part == "cog" else [["deck", 200.0, 11.0], ["bow", 35.0, 13.0]] if part == "cog_load" else []:
 		_sail_look(game, boat, view[1], view[2])
 		await _frames(40)
 		_save(out, "cog_" + str(view[0]))
-	if part in ["cog", "cog_load"]:
+	if part in ["cog", "cog_load", "mail"]:
 		return
 	if part == "cog_gold":
 		boat.cargo[&"stone"] = 40
@@ -3603,7 +3607,10 @@ func _cog(game: Node, out: String, part: String) -> void:
 		await _frames(40)
 		_save(out, "cog_gold")
 		return
-	boat.cargo[&"stone"] = 40
+	if post:
+		sim.fleet.voyage.sail(boat)
+	else:
+		boat.cargo[&"stone"] = 40
 	boat.leaving = true
 	while boat.phase != Boat.Phase.VOYAGE or sim.tick < boat.set_tick + 14:
 		sim.step()

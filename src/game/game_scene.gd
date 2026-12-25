@@ -332,9 +332,13 @@ func _ready() -> void:
 		trade_panel.hide()
 		show_boat(id))
 	port_panel.trade_wanted.connect(trade_panel.open)
-	build_tool.boat_tapped.connect(func(_id: int) -> void:
+	build_tool.boat_tapped.connect(func(id: int) -> void:
 		panel.show_building(0)
-		trade_panel.open())
+		if sim.fleet.mail.carries(sim.fleet.boats[id]):
+			if not letters_panel.visible:
+				letters_panel.toggle()
+		else:
+			trade_panel.open())
 	# these take the middle of the screen
 	var wide: Array[Control] = [letters_panel, book_panel, trade_panel]
 	for one: Control in wide:
@@ -462,7 +466,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "first_harvest", "first_vegetables", "grain_reserve", "first_rain", "feast_today", "feast"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "mail_left", "mail_back", "first_harvest", "first_vegetables", "grain_reserve", "first_rain", "feast_today", "feast"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
