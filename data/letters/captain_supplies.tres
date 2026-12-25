@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_t78sv"]
+
+[resource]
+script = ExtResource("1_t78sv")
+id = &"captain_supplies"
+writer = &"captain"
+text = "Załoga od miesiąca je suchary i zaczyna mówić do nich po imieniu. Macie mięso i orzechy? To pilne, jeden suchar dostał już koję."
+thanks = "Załoga najedzona, suchary zwolnione ze służby z honorami."
+wants = Dictionary[StringName, int]({
+&"meat": 15,
+&"nuts": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 21
+})

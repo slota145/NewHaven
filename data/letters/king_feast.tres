@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_1ohbh"]
+
+[resource]
+script = ExtResource("1_1ohbh")
+id = &"king_feast"
+writer = &"king"
+text = "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła."
+thanks = "Uczta się udała! Krzeseł zabrakło, ale nikt nie chciał siadać, tak smakowało."
+wants = Dictionary[StringName, int]({
+&"bread": 40,
+&"cheese": 12
+})
+reward = Dictionary[StringName, int]({
+&"gold": 44
+})

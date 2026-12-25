@@ -172,7 +172,7 @@ func _state_text(h: HarbourSystem) -> String:
 		lines.append("Rozładunek: %s." % UiStyle.goods_text(goods, _goods))
 	if ship.families:
 		lines.append("Na pokładzie czekają osadnicy (rodzin: %d)." % ship.families)
-	lines.append("Kupiec wymienia towar za towar — dotknij, by się wymienić:")
+	lines.append("Kupiec bierze towary, a za złoto ma coś lepszego. Dotknij, by się wymienić:")
 	return "\n".join(lines)
 
 

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_wxc8g"]
+
+[resource]
+script = ExtResource("1_wxc8g")
+id = &"king_throne"
+writer = &"king"
+text = "Mój tron skrzypi na każdej naradzie i wszyscy udają, że nie słyszą. Przyślijcie desek na nowy. Mocnych. Nie pytajcie dlaczego."
+thanks = "Nowy tron nie skrzypi. Teraz skrzypi podłoga, ale to już sprawa ministra podłóg."
+wants = Dictionary[StringName, int]({
+&"planks": 40
+})
+reward = Dictionary[StringName, int]({
+&"gold": 22
+})

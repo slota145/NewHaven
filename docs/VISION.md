@@ -178,7 +178,7 @@ Stolica może wysyłać **zamówienia królewskie** — opcjonalne, bez presji, 
   i **rzeczy prestiżowe: wspaniałe okręty, wojsko** i podobne (pomysł autora). Osadnicy nie płacą nim za jedzenie ani mieszkanie.
   Bez złota da się spokojnie żyć i rozwijać osadę. Widać je w świecie jako skrzynię noszoną z portu.
 
-**Kolejność:** 1. listy, ładowanie na statek i złoto → 2. Księga z zakładkami i pierwszymi przywilejami (większe pola, głębszy port, nowy statek)
+**Kolejność:** ✅ 1. listy, ładowanie na statek i złoto (2026-12-25) → 2. Księga z zakładkami i pierwszymi przywilejami (większe pola, głębszy port, nowy statek)
 → 3. sprzedaż nadwyżek i kolejne przywileje → później rzeczy prestiżowe za złoto. Etapy osady (sekcja 4) mogą otwierać kolejne strony Księgi.
 Prompty do Gemini: `assets/concepts/ui/letters.md`.
 

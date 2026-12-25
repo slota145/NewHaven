@@ -336,7 +336,7 @@ func _view() -> void:
 	check(gap < 0.15, "the gangplank follows the deck (%.2f m)" % gap)
 	game.port_panel.show()
 	await wait_frames(3)
-	check(game.port_panel._rows.size() == 4 and game.port_panel._offers.visible, "the panel lists the offers")
+	check(game.port_panel._rows.size() == 5 and game.port_panel._offers.visible, "the panel lists the offers")
 	check(view._loads.size() > 0, "sailors carry goods ashore")
 	_gulls(sim, life, "moored")
 	_until(sim, Ship.Phase.LEAVING)

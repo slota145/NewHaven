@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_t6ts0"]
+
+[resource]
+script = ExtResource("1_t6ts0")
+id = &"scholar_samples"
+writer = &"scholar"
+text = "Czy kamień z nowego świata jest twardszy od naszego? A drewno bardziej drewniane? Nauka musi to wiedzieć! Proszę o próbki."
+thanks = "Wyniki: kamień twardy, drewno drewniane. Dostałem za to medal!"
+wants = Dictionary[StringName, int]({
+&"planks": 10,
+&"stone": 20,
+&"wood": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 22
+})

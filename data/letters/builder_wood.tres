@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_t2agx"]
+
+[resource]
+script = ExtResource("1_t2agx")
+id = &"builder_wood"
+writer = &"builder"
+text = "Mój najlepszy cieśla chce się do Was przeprowadzić z całą rodziną. Puszczę go, ale za porządną furę drewna. Pusto tu będzie bez jego gwizdania."
+thanks = "Cieśla już płynie. W warsztacie cisza, aż miło. No dobrze, trochę tęsknię."
+wants = Dictionary[StringName, int]({
+&"wood": 60
+})
+reward = Dictionary[StringName, int]({
+&"gold": 4
+})
+families = 1

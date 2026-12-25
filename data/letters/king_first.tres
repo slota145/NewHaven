@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_hm0mg"]
+
+[resource]
+script = ExtResource("1_hm0mg")
+id = &"king_first"
+writer = &"king"
+text = "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem."
+thanks = "Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!"
+wants = Dictionary[StringName, int]({
+&"wood": 30
+})
+reward = Dictionary[StringName, int]({
+&"gold": 10,
+&"planks": 10
+})
+first = true

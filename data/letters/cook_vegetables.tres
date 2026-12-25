@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_6j3dy"]
+
+[resource]
+script = ExtResource("1_6j3dy")
+id = &"cook_vegetables"
+writer = &"cook"
+text = "Król zjadł marchewkę i powiedział „jeszcze”. To się nigdy dotąd nie zdarzyło. Przyślijcie warzyw, póki pamięta!"
+thanks = "Zjadł wszystko, nawet cebulę. Lekarz króla płakał ze szczęścia. Albo od cebuli."
+wants = Dictionary[StringName, int]({
+&"carrots": 25,
+&"onions": 15
+})
+reward = Dictionary[StringName, int]({
+&"gold": 18
+})

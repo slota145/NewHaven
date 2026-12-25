@@ -153,6 +153,51 @@ func _initialize() -> void:
 		Color(0.72, 0.55, 0.38), Color(0.5, 0.32, 0.2), 3.4, false,
 		{"workers": 2, "time": 0, "carts": true, "jobs": ["woźnica", "woźniczka"]}, [],
 		{"yard": 3.2, "open": true, "spots": [Vector3(0, 0.6, 90), Vector3(0, 2.6, 270)], "poses": ["stand", "stand"]})
+	# --- letters (numbers for 50 people; gold makes up what the other gifts are not worth)
+	_letter(&"king_first", &"king", "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem.",
+		"Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!", {&"wood": 30}, {&"planks": 10}, 0, true)
+	_letter(&"king_feast", &"king", "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła.",
+		"Uczta się udała! Krzeseł zabrakło, ale nikt nie chciał siadać, tak smakowało.", {&"bread": 40, &"cheese": 12})
+	_letter(&"king_throne", &"king", "Mój tron skrzypi na każdej naradzie i wszyscy udają, że nie słyszą. Przyślijcie desek na nowy. Mocnych. Nie pytajcie dlaczego.",
+		"Nowy tron nie skrzypi. Teraz skrzypi podłoga, ale to już sprawa ministra podłóg.", {&"planks": 40})
+	_letter(&"king_families", &"king", "Dwie rodziny codziennie pytają mnie o drogę do Was. Przyślijcie kamień na nowe nabrzeże, a wsadzę je na statek razem z kuframi i babcią.",
+		"Nabrzeże stoi, rodziny już się pakują. Babcia wzięła tylko trzy kufry.", {&"stone": 50}, {}, 2)
+	_letter(&"cook_eggs", &"cook", "Ratunku! Obiecałem królowi omlet na sto jaj, a królewska kura poszła na urlop. Uratujcie moją czapkę i mój honor!",
+		"Omlet zajął cały stół! Kura wróciła, spojrzała i znowu poszła na urlop.", {&"eggs": 30}, {&"flour": 15})
+	_letter(&"cook_fish", &"cook", "Podobno u Was ryby same wskakują do łódek. Przyślijcie kilka koszy, zrobię z nich zupę, o której będą śpiewać. Oby ładnie.",
+		"Śpiewają! Trochę fałszywie, ale z pełnymi ustami inaczej się nie da.", {&"fish": 40}, {&"bread": 10})
+	_letter(&"cook_vegetables", &"cook", "Król zjadł marchewkę i powiedział „jeszcze”. To się nigdy dotąd nie zdarzyło. Przyślijcie warzyw, póki pamięta!",
+		"Zjadł wszystko, nawet cebulę. Lekarz króla płakał ze szczęścia. Albo od cebuli.", {&"carrots": 25, &"onions": 15})
+	_letter(&"cook_forest", &"cook", "Szukam smaku lasu. Próbowałem ugotować szyszkę i nie polecam. Macie może grzyby i zioła?",
+		"To jest to! Szyszkę oddałem wiewiórce, też nie chciała.", {&"mushrooms": 25, &"herbs": 15}, {&"cheese": 6})
+	_letter(&"aunt_wool", &"aunt", "Kochani, dziergam skarpety dla całej rodziny, a rodzina ciągle rośnie. Przyślijcie wełny. I piszcie częściej, bo się martwię!",
+		"Skarpety gotowe! Dla Was też coś zrobiłam, bo na pewno chodzicie za lekko ubrani.", {&"wool": 15}, {&"coat": 3})
+	_letter(&"aunt_apples", &"aunt", "Śniły mi się jabłka z Waszego lasu. Sąsiadka mówi, że to znak. Ja mówię, że to ochota na szarlotkę.",
+		"Szarlotka wyszła tak dobra, że sąsiadka przyznała mi rację. Pierwszy raz od lat!", {&"apples": 25}, {&"pancakes": 12})
+	_letter(&"aunt_nephew", &"aunt", "Mój siostrzeniec z żoną marzą o wyjeździe do Was. Przyślijcie im coś na drogę, bo on bez kanapki nie wsiądzie na żaden statek.",
+		"Zjedli połowę jeszcze przed portem. Są już w drodze, zaopiekujcie się nimi!", {&"bread": 25, &"berries": 15}, {}, 1)
+	_letter(&"captain_planks", &"captain", "Mój statek ma nową dziurę. Ładna, okrągła, ale jednak dziura. Załatam ją Waszymi deskami, a odwdzięczę się kamieniem z ładowni.",
+		"Pływamy! Dziura została w porcie, na pamiątkę.", {&"planks": 30}, {&"stone": 25})
+	_letter(&"captain_supplies", &"captain", "Załoga od miesiąca je suchary i zaczyna mówić do nich po imieniu. Macie mięso i orzechy? To pilne, jeden suchar dostał już koję.",
+		"Załoga najedzona, suchary zwolnione ze służby z honorami.", {&"meat": 15, &"nuts": 20})
+	_letter(&"merchant_shoes", &"merchant", "Damy w stolicy chcą nosić „prawdziwe buty z dzikiego kontynentu”. Nie mówię im, że szyje je bardzo spokojny szewc. Biorę każdą parę!",
+		"Sprzedane w jeden poranek! Jedna dama kupiła trzy lewe i jest zachwycona.", {&"shoes": 10})
+	_letter(&"merchant_leather", &"merchant", "Potrzebuję skóry na sakiewki. Sakiewki są mi potrzebne na złoto, a złoto dam Wam. Interes się kręci!",
+		"Sakiewki rozeszły się od ręki. Mam teraz za dużo złota i za mało sakiewek.", {&"leather": 20})
+	_letter(&"merchant_pumpkins", &"merchant", "Zapanowała moda na dynie. Nikt nie wie po co, ale każdy musi mieć jedną. Przyślijcie, zanim im przejdzie!",
+		"Moda właśnie minęła, ale zdążyłam. Teraz modna jest rzepa, proszę się nie śmiać.", {&"pumpkins": 25})
+	_letter(&"builder_stone", &"builder", "Buduję wieżę. Narysowałem ją trochę krzywo, więc potrzebuję kamienia, żeby podeprzeć rysunek. To znaczy wieżę.",
+		"Wieża stoi prosto! To rysunek był krzywy.", {&"stone": 50}, {&"planks": 20})
+	_letter(&"builder_wood", &"builder", "Mój najlepszy cieśla chce się do Was przeprowadzić z całą rodziną. Puszczę go, ale za porządną furę drewna. Pusto tu będzie bez jego gwizdania.",
+		"Cieśla już płynie. W warsztacie cisza, aż miło. No dobrze, trochę tęsknię.", {&"wood": 60}, {}, 1)
+	_letter(&"scholar_herbs", &"scholar", "Piszę księgę o roślinach nowego świata. Na razie ma tytuł i plamę z atramentu. Poproszę o zioła i jagody do badań.",
+		"Zioła opisane, jagody… też opisane. Z pamięci, bo zjadłem próbki.", {&"herbs": 20, &"berries": 15})
+	_letter(&"scholar_samples", &"scholar", "Czy kamień z nowego świata jest twardszy od naszego? A drewno bardziej drewniane? Nauka musi to wiedzieć! Proszę o próbki.",
+		"Wyniki: kamień twardy, drewno drewniane. Dostałem za to medal!", {&"stone": 20, &"wood": 20, &"planks": 10})
+	_letter(&"admiral_coats", &"admiral", "Na okręcie wieje. Marynarze się nie skarżą, ale słyszę, jak szczękają zębami w rytm werbla. Proszę o ciepłe kożuchy.",
+		"Zęby umilkły, werbel gra solo. Flota dziękuje.", {&"coat": 6})
+	_letter(&"admiral_milk", &"admiral", "Mój kot odmawia wejścia na pokład bez mleka i świeżej ryby. Bez kota nie wypływam ja, a beze mnie flota. Sprawa jest więc państwowa.",
+		"Kot na pokładzie, flota na morzu. Rozkazy wydaje teraz głównie on.", {&"milk": 20, &"fish": 15})
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
 		{&"wood": 60, &"planks": 30, &"bread": 40}, 1.0, false, 3, 2)
 	_setup("peaceful", "Spokojna", "Więcej zapasów i szybsza budowa — na spokojny start.",
@@ -160,6 +205,30 @@ func _initialize() -> void:
 	_setup("sandbox", "Piaskownica", "Budowanie bez kosztów i bardzo szybko — do swobodnego tworzenia.",
 		{&"wood": 999, &"planks": 999, &"bread": 999}, 0.1, true, 6, 4)
 	quit()
+
+
+## What the other gifts are not worth comes in gold; a letter pays a third more than the merchant would.
+func _letter(id: StringName, writer: StringName, text: String, thanks: String, wants: Dictionary, reward: Dictionary = {},
+		families := 0, first := false) -> void:
+	var def := LetterDef.new()
+	def.id = id
+	def.writer = writer
+	def.text = text
+	def.thanks = thanks
+	def.wants.assign(wants)
+	def.families = families
+	def.first = first
+	var values: Dictionary[StringName, int] = BalanceConfig.new().trade_values
+	var worth := 0.0
+	for good: StringName in def.wants:
+		worth += def.wants[good] * values[good] * 1.35
+	for good: StringName in reward:
+		worth -= int(reward[good]) * values[good]
+	def.reward[&"gold"] = maxi(10 if first else 3, roundi((worth - families * 120) / values[&"gold"]))
+	for good: StringName in reward:
+		def.reward[good] = reward[good]
+	DirAccess.make_dir_recursive_absolute("res://data/letters")
+	ResourceSaver.save(def, "res://data/letters/%s.tres" % id)
 
 
 func _building(id: StringName, name: String, category: StringName, footprint: Vector2i, cost: Dictionary,

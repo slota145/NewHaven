@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_wq1wb"]
+
+[resource]
+script = ExtResource("1_wq1wb")
+id = &"king_families"
+writer = &"king"
+text = "Dwie rodziny codziennie pytają mnie o drogę do Was. Przyślijcie kamień na nowe nabrzeże, a wsadzę je na statek razem z kuframi i babcią."
+thanks = "Nabrzeże stoi, rodziny już się pakują. Babcia wzięła tylko trzy kufry."
+wants = Dictionary[StringName, int]({
+&"stone": 50
+})
+reward = Dictionary[StringName, int]({
+&"gold": 3
+})
+families = 2

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_wgdgy"]
+
+[resource]
+script = ExtResource("1_wgdgy")
+id = &"captain_planks"
+writer = &"captain"
+text = "Mój statek ma nową dziurę. Ładna, okrągła, ale jednak dziura. Załatam ją Waszymi deskami, a odwdzięczę się kamieniem z ładowni."
+thanks = "Pływamy! Dziura została w porcie, na pamiątkę."
+wants = Dictionary[StringName, int]({
+&"planks": 30
+})
+reward = Dictionary[StringName, int]({
+&"gold": 6,
+&"stone": 25
+})

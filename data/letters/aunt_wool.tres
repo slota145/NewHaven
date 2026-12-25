@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_16gky"]
+
+[resource]
+script = ExtResource("1_16gky")
+id = &"aunt_wool"
+writer = &"aunt"
+text = "Kochani, dziergam skarpety dla całej rodziny, a rodzina ciągle rośnie. Przyślijcie wełny. I piszcie częściej, bo się martwię!"
+thanks = "Skarpety gotowe! Dla Was też coś zrobiłam, bo na pewno chodzicie za lekko ubrani."
+wants = Dictionary[StringName, int]({
+&"wool": 15
+})
+reward = Dictionary[StringName, int]({
+&"coat": 3,
+&"gold": 4
+})

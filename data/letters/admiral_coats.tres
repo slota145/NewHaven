@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_b481n"]
+
+[resource]
+script = ExtResource("1_b481n")
+id = &"admiral_coats"
+writer = &"admiral"
+text = "Na okręcie wieje. Marynarze się nie skarżą, ale słyszę, jak szczękają zębami w rytm werbla. Proszę o ciepłe kożuchy."
+thanks = "Zęby umilkły, werbel gra solo. Flota dziękuje."
+wants = Dictionary[StringName, int]({
+&"coat": 6
+})
+reward = Dictionary[StringName, int]({
+&"gold": 21
+})

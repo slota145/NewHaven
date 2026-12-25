@@ -1,5 +1,6 @@
 """Cuts the parts of the interface out of the concept pictures (assets/concepts/ui) and prepares the pictures made by
 tools/make_icons.gd. Usage: python3 tools/cut_interface.py <folder with the pictures of make_icons.gd>   (Pillow, NumPy, SciPy)
+With the word letters instead of a folder: only the pictures of the letters.
 Everything goes to assets/ui/: frames as big as on a 1280 x 720 screen, symbols and pictures twice as big."""
 import glob, os, sys
 import numpy as np
@@ -232,8 +233,54 @@ def pictures(folder):
         o.save(D + ('symbols/' + n[7:] if symbol else 'icons/' + n))
 
 
+def letters():
+    """Letters from the Old Continent: paper, envelopes, seals, a coin, and the people who write them in round brass frames."""
+    parts = Image.open(C + 'letters_parts_v01.jpg').convert('RGB')
+    os.makedirs(D + 'letters', exist_ok=True)
+    for n, box, k in (('paper', (716, 496, 1068, 736), .7), ('sealed', (1108, 494, 1468, 740), .75), ('opened', (1504, 494, 1860, 740), .75)):
+        scaled(trim(thinner(cut(parts, box), 7)), k).save(D + 'letters/' + n + '.png')
+    for i, n in enumerate(('crown', 'sun', 'ship', 'ladle', 'heart')):
+        x = 900 + round(i * 157.3)
+        scaled(trim(thinner(cut(parts, (x, 1278, x + 148, 1428)))), .75).save(D + 'letters/seal_' + n + '.png')
+    for name, box, size in (('symbols/letter_new', (1578, 1154, 1704, 1252), 96), ('symbols/gold', (1292, 1139, 1420, 1269), 96), ('icons/good_gold', (1434, 1144, 1562, 1266), 80)):
+        p = trim(thinner(cut(parts, box), 7))
+        s = scaled(p, (size - 4) / max(p.shape[:2]))
+        o = Image.new('RGBA', (size, size))
+        o.paste(s, ((size - s.width) // 2, (size - s.height) // 2))
+        o.save(D + name + '.png')
+    people = Image.open(os.path.join(ROOT, 'assets/concepts/people/letter_writers_v01.jpg')).convert('RGB')
+    a = np.asarray(people).astype(float)
+    far = np.abs(a - 228).max(2) < 20
+    lab, _ = ndimage.label(far)
+    ground = lab == lab[5, 5]
+    alpha = ndimage.gaussian_filter((~ndimage.binary_dilation(ground, iterations=2)).astype(float), 1)
+    ring = PARTS.crop((1208, 773, 1368, 933)).convert('RGBA').resize((240, 240), Image.LANCZOS)
+    yy, xx = np.mgrid[0:240, 0:240] - 119.5
+    r = np.hypot(xx, yy)
+    backs = {'king': '#7a2f35', 'cook': '#4f7a6a', 'aunt': '#7d6a9a', 'captain': '#5f8fa8', 'merchant': '#b98a4a', 'builder': '#5f7f9a', 'scholar': '#8a9a5a', 'admiral': '#a8604a'}
+    for n, (x0, y0, x1) in {'king': (94, 182, 458), 'cook': (707, 180, 1081), 'aunt': (1328, 220, 1664), 'captain': (1921, 206, 2290),
+            'merchant': (95, 799, 442), 'builder': (711, 842, 1078), 'scholar': (1332, 829, 1662), 'admiral': (1915, 800, 2295)}.items():
+        side, left, top = 392, (x0 + x1 - 392) // 2, y0 - 26
+        if n == 'admiral':  # with the cat on his shoulder
+            side, left, top = 440, 1872, y0 - 30
+        box = (left, top, left + side, top + side)
+        face, al = people.crop(box), Image.fromarray((alpha * 255).astype('uint8')).crop(box)
+        back = np.array([int(backs[n][i:i + 2], 16) for i in (1, 3, 5)], float)
+        disc = Image.fromarray((back * (1.18 - r[..., None] / 120 * .4)).clip(0, 255).astype('uint8')).convert('RGBA')
+        disc.paste(face.resize((204, 204), Image.LANCZOS), (18, 22), al.resize((204, 204), Image.LANCZOS))
+        out = np.asarray(disc).astype(float).copy()
+        rim = np.asarray(ring).astype(float)
+        k = ((r - 92) / 2).clip(0, 1)[..., None]
+        out[..., :3] = out[..., :3] * (1 - k) + rim[..., :3] * k
+        out[..., 3] = (117 - r).clip(0, 1) * 255
+        Image.fromarray(out.astype('uint8')).resize((176, 176), Image.LANCZOS).save(D + 'letters/' + n + '.png')
+
+
 for sub in ('symbols', 'icons'):
     os.makedirs(D + sub, exist_ok=True)
+letters()
+if sys.argv[1:] == ['letters']:  # only these
+    sys.exit()
 shapes()
 controls()
 menu()

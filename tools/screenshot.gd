@@ -232,6 +232,10 @@ func _run() -> void:
 		await _ship(game, out)
 		quit()
 		return
+	if part in ["letters", "letters_pile"]:
+		await _letters(game, out, part == "letters_pile")
+		quit()
+		return
 	if part == "sea":
 		await _sea(game, out)
 		quit()
@@ -990,6 +994,73 @@ func _port(game: Node, out: String, boat_only := false, cats_only := false) -> v
 	await _frames(60)
 	await shoot.call("port_night", centre, 150.0, 40.0)
 	await shoot.call("port_night_sea", centre + Vector2(0, 4), 25.0, 36.0)
+
+
+## Letters from the Old Continent: the board, porters bringing goods to the quay, sailors loading them, the reward.
+func _letters(game: Node, out: String, only_pile: bool) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(10, 0)
+	for good: StringName in [&"wood", &"planks", &"bread", &"cheese", &"wool", &"stone", &"eggs", &"fish"]:
+		sim.stockpile.add(good, 200)
+	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
+	while sim.letters.list.is_empty() and not only_pile:
+		sim.step()
+	var b := sim.harbour.berth()
+	var pile := Walk.centre(sim.letters.pile_cell(), sim.region.size)
+	var back := rad_to_deg(atan2(-b.out.x, -b.out.y))
+	var shoot := func(name: String, target: Vector2, yaw: float, distance: float) -> void:
+		game.rig.target = Vector3(target.x, 2.0, target.y)
+		game.rig.yaw = deg_to_rad(yaw)
+		game.rig.distance = distance
+		game.rig.snap()
+		await _frames(20)
+		_save(out, name)
+	if only_pile:
+		sim.harbour.next_tick = sim.tick + 5000
+		sim.letters.list.clear()
+		for id: StringName in [&"king_feast", &"king_throne", &"cook_fish"]:
+			sim.letters._write(sim.letter_defs[id])
+		for l: Letter in sim.letters.list:
+			sim.letters.accept(l.id)
+		var lying := func() -> int:
+			var n := 0
+			for good: StringName in sim.letters.quay:
+				n += sim.letters.quay[good]
+			return n
+		while lying.call() < 60 and sim.harbour.ship == null:
+			sim.step()
+		await shoot.call("letters_8_waiting", Vector2(b.foot) - Vector2(b.out) * 3, back + 20.0, 16.0)
+		while lying.call() < 80 and sim.harbour.ship == null:
+			sim.step()
+		await shoot.call("letters_9_porters", Vector2(b.foot) - Vector2(b.out) * 3, back - 30.0, 14.0)
+		return
+	await shoot.call("letters_1_news", Vector2(b.foot), back + 30.0, 30.0)
+	game.letters_panel.toggle()
+	await shoot.call("letters_2_sealed", Vector2(b.foot), back + 30.0, 30.0)
+	for l: Letter in sim.letters.list:
+		sim.letters.open(l.id)
+	await shoot.call("letters_3_open", Vector2(b.foot), back + 30.0, 30.0)
+	sim.letters.list.clear()
+	for id: StringName in [&"king_feast", &"aunt_wool", &"king_families"]:
+		sim.letters._write(sim.letter_defs[id])
+	for l: Letter in sim.letters.list:
+		l.state = Letter.State.OPEN
+	await shoot.call("letters_4_three", Vector2(b.foot), back + 30.0, 30.0)
+	for l: Letter in sim.letters.list:
+		sim.letters.accept(l.id)
+	while sim.letters.quay.is_empty() and sim.letters.loading.is_empty():
+		sim.step()
+	for i: int in 40:
+		sim.step()
+	await shoot.call("letters_5_progress", Vector2(b.foot), back + 30.0, 30.0)
+	game.letters_panel.hide()
+	await shoot.call("letters_6_loading", Vector2(b.foot), back + 30.0, 22.0)
+	await shoot.call("letters_7_close", (pile + Vector2(b.foot)) * 0.5, back - 35.0, 15.0)
 
 
 ## The visit of a ship: at sea, coming in, moored, settlers and goods going ashore, at night, leaving.

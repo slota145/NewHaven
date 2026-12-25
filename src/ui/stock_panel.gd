@@ -2,7 +2,7 @@ class_name StockPanel
 extends PanelContainer
 ## Everything the settlement has, by groups, on a sheet of parchment under the goods bar.
 
-const GROUPS: Array[String] = ["Jedzenie", "Budowa", "Do przerobu", "Gotowe wyroby"]
+const GROUPS: Array[String] = ["Jedzenie", "Budowa", "Do przerobu", "Gotowe wyroby", "Skarbiec"]
 const COLUMNS := 3
 
 var _sim: Simulation
@@ -49,9 +49,9 @@ func _process(_delta: float) -> void:
 		_refresh()
 
 
-## 0 = food, 1 = for building, 2 = the rest.
+## 0 = food, 1 = for building, 2 = to be worked on, 3 = finished, 4 = gold.
 func group_of(id: StringName) -> int:
-	return 0 if id in _sim.balance.foods else 1 if id in GoodsBar.ALWAYS else 3 if _goods[id].category == &"goods" else 2
+	return 4 if id == Letters.GOLD else 0 if id in _sim.balance.foods else 1 if id in GoodsBar.ALWAYS else 3 if _goods[id].category == &"goods" else 2
 
 
 func _refresh() -> void:

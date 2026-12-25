@@ -7,6 +7,7 @@ const GOODS_DIR := "res://data/goods"
 const TERRAIN_DIR := "res://data/terrain"
 const BUILDINGS_DIR := "res://data/buildings"
 const SETUP_DIR := "res://data/setup"
+const LETTERS_DIR := "res://data/letters"
 const NAMES_PATH := "res://data/names/names_default.tres"
 const BALANCE_PATH := "res://data/balance/balance_default.tres"
 
@@ -17,6 +18,8 @@ var buildings: Dictionary[StringName, BuildingDef] = {}
 ## Ready-made game setups by file name (normal, peaceful, sandbox).
 var setups: Dictionary[StringName, GameSetup] = {}
 var names: NameList
+## Requests of the Old Continent.
+var letters: Dictionary[StringName, LetterDef] = {}
 ## Problems found while loading (empty when all is fine).
 var errors: Array[String] = []
 
@@ -58,6 +61,16 @@ func load_all() -> void:
 			errors.append("building %s harvests without a work radius" % b.id)
 		if b.footprint.x < 1 or b.footprint.y < 1:
 			errors.append("building %s has an empty footprint" % b.id)
+	letters.clear()
+	for def: Resource in load_dir(LETTERS_DIR):
+		var l := def as LetterDef
+		if l == null or l.id == &"" or letters.has(l.id) or l.wants.is_empty() or l.reward.is_empty() and l.families == 0:
+			errors.append("bad or duplicate letter in %s" % LETTERS_DIR)
+			continue
+		letters[l.id] = l
+		for good: StringName in l.wants.keys() + l.reward.keys():
+			if not goods.has(good):
+				errors.append("letter %s has an unknown good %s" % [l.id, good])
 	names = load(NAMES_PATH) as NameList
 	if names == null or names.female.is_empty() or names.male.is_empty() or names.family.is_empty():
 		errors.append("no names in %s" % NAMES_PATH)

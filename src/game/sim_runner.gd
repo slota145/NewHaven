@@ -14,8 +14,9 @@ var _rate_time := 0.0
 
 
 func start_new(balance: BalanceConfig, setup: GameSetup, building_defs: Dictionary[StringName, BuildingDef],
-		terrain_defs: Dictionary[StringName, TerrainDef], names: NameList = null) -> void:
-	simulation = Simulation.new(balance, setup, building_defs, terrain_defs, names)
+		terrain_defs: Dictionary[StringName, TerrainDef], names: NameList = null,
+		letter_defs: Dictionary[StringName, LetterDef] = {}) -> void:
+	simulation = Simulation.new(balance, setup, building_defs, terrain_defs, names, letter_defs)
 	clock = SimClock.new(simulation.balance.day_real_seconds)
 
 

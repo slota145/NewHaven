@@ -1,6 +1,6 @@
 # Listy, Księga Przywilejów i złoto: prompty do Gemini
 
-Prompty z 2026-12-25; obrazków jeszcze nie ma. Plan: `docs/VISION.md`, sekcja 9.
+Prompty z 2026-12-25; **obrazki gotowe** (autor, 2026-12-25). Plan: `docs/VISION.md`, sekcja 9.
 Najpierw prompt 1, potem jego gotowy obrazek dołączaj do 2. Do pierwszego kroku (listy) najważniejsze są 2, 3 i 4.
 Teksty wpisuje gra, a obrazki budynków w Księdze robimy z modeli z gry.
 

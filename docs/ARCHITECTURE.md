@@ -949,3 +949,10 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   drogi dom–praca są szukane z wyprzedzeniem, po jednej na tick (`RoutineSystem._think_ahead`), a nie wszystkie rano naraz; rodziny, które dostają domy
   w tej samej chwili, ruszają w ciągu `MOVE_SPREAD` ticków. `WorkforceSystem.workers_of` pamięta załogi do najbliższej zmiany pracy: kto ustawia `workplace_id` poza tym
   systemem, musi wywołać `_forget_teams()`. Testy: `test_crowd`. Zostało: ok. 0,1 s o północy (ścieżki) i przy planowaniu rejsu kutra.
+- **Listy ze Starego Kontynentu (2026-12-25, pierwszy krok sekcji 9 wizji):** treści i liczby są w `data/letters/*.tres` (`LetterDef`, robi je `tools/make_data.gd`, złoto wylicza `_letter`),
+  liczby dla 50 osób, w grze skalowane do liczby mieszkańców. Zasady: `Letters` (src/sim/harbour). Kapitan oddaje do 2 listów przy każdej wizycie, na tablicy są najwyżej 3;
+  o towar, którego osada nie ma ani nie robi, nikt nie prosi. Przyjęty list zamienia nabrzeże w cel dla tragarzy: `Haul.building_id = Letters.QUAY` (−1), a wszystko, co zbędne, wraca do magazynu tą samą drogą.
+  Marynarze ładują po 10 sztuk; **liczy się dopiero `Letter.sent`**, reszta czeka na następny statek. Nagrodę wynoszą od razu, rodziny (`guests`) przypływają następnym statkiem.
+  Jedzenie na 3 dni zostaje w osadzie (`spare`), a przy głodzie wraca z nabrzeża. Gotowy ładunek przyspiesza statek, najwcześniej 2 dni po poprzednim.
+  Złoto to zwykły towar (`gold`) w magazynie; kupiec sprzedaje za nie jedną rzecz na wizytę. Bez `letter_defs` (stare testy) symulacja działa bez listów.
+  Widok: `CargoView` (stos odpowiada `letters.quay`, biurko z daszkiem), marynarze i pisarz w `ShipView`, tablica `LettersPanel`. Portrety i papier wycina `tools/cut_interface.py letters`. Testy: `test_letters`, `test_interface`.

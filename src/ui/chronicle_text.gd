@@ -37,6 +37,12 @@ static func line(entry: Dictionary) -> String:
 			return "Statek „%s” zacumował w porcie." % a
 		"settlers_landed":
 			return "Nowi osadnicy schodzą na ląd (rodzin: %s, osób: %s)." % [a, b]
+		"letter_came":
+			return "Statek „%s” przywiózł list ze Starego Kontynentu!" % a
+		"letters_came":
+			return "Statek „%s” przywiózł listy ze Starego Kontynentu!" % a
+		"letter_done":
+			return "Prośba spełniona! %s dziękuje i przysyła nagrodę." % LettersPanel.WRITERS.get(StringName(a), ["Ktoś"])[0]
 		"ship_left":
 			return "Statek „%s” odpłynął." % a
 		"ship_ordered":
@@ -146,6 +152,8 @@ static func symbol(kind: String) -> String:
 			return "cow"
 		"feast_today", "feast":
 			return "bell"
+		"letter_came", "letters_came", "letter_done":
+			return "letter"
 		"built", "extended":
 			return "hammer"
 	return "anchor" if kind.begins_with("ship") or kind in ["port_ready", "settlers_landed", "first_net"] else "book"

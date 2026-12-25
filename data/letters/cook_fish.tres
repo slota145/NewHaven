@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_ve3jr"]
+
+[resource]
+script = ExtResource("1_ve3jr")
+id = &"cook_fish"
+writer = &"cook"
+text = "Podobno u Was ryby same wskakują do łódek. Przyślijcie kilka koszy, zrobię z nich zupę, o której będą śpiewać. Oby ładnie."
+thanks = "Śpiewają! Trochę fałszywie, ale z pełnymi ustami inaczej się nie da."
+wants = Dictionary[StringName, int]({
+&"fish": 40
+})
+reward = Dictionary[StringName, int]({
+&"bread": 10,
+&"gold": 16
+})

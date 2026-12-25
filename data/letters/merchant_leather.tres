@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_y53lf"]
+
+[resource]
+script = ExtResource("1_y53lf")
+id = &"merchant_leather"
+writer = &"merchant"
+text = "Potrzebuję skóry na sakiewki. Sakiewki są mi potrzebne na złoto, a złoto dam Wam. Interes się kręci!"
+thanks = "Sakiewki rozeszły się od ręki. Mam teraz za dużo złota i za mało sakiewek."
+wants = Dictionary[StringName, int]({
+&"leather": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 16
+})

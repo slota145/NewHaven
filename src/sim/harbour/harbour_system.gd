@@ -2,7 +2,7 @@ class_name HarbourSystem
 extends RefCounted
 ## Ships that visit the settlement. A brig needs a high pier or quay with deep water beside it and a clear way
 ## from the open sea. Once there is such a berth, the first ship comes the next day and others every few days: it
-## moors, settlers go ashore, the merchant barters goods for goods (no money), and it sails away.
+## moors, settlers go ashore, the merchant barters goods for goods and sells something fine for gold, and it sails away.
 ## While a ship is here nothing can be built in its way (reserved).
 
 ## The brig: half of its length and width, its draught with some water to spare (m).
@@ -30,6 +30,8 @@ const NAMES: Array[String] = ["Nadzieja", "Złote Słońce", "Jaskółka", "Kró
 ## What comes with the first ship: a gift of the Old Kingdom.
 const GIFT: Dictionary[StringName, int] = {&"stone": 40, &"planks": 20}
 const BREAD_PER_SETTLER := 6
+## What the merchant sells for gold.
+const FOR_GOLD: Array[StringName] = [&"cheese", &"leather", &"shoes", &"coat", &"wool", &"nuts"]
 ## With so much wool in store the merchant asks for it.
 const WOOL_NOTICED := 8
 
@@ -95,6 +97,8 @@ func _arrange() -> void:
 		keep = _cells_for(berth())
 	keep.merge(_sim.fleet.occupied)
 	layout = PortLayout.new(_sim, keep)
+	for cell: int in _sim.letters.blocked():
+		layout.blocked[cell] = true
 	var changed := PackedInt32Array()
 	for cell: int in before:
 		if not layout.blocked.has(cell):
@@ -155,7 +159,7 @@ func _sail() -> void:
 			while not ship.unloading.is_empty() and tick >= ship.unloading[0]["at"]:
 				var lot: Dictionary = ship.unloading.pop_front()
 				_sim.stockpile.add(lot["good"], lot["n"])
-			if tick >= ship.leave_tick and ship.unloading.is_empty():
+			if tick >= ship.leave_tick and ship.unloading.is_empty() and not _sim.letters.busy():
 				_leave()
 		Ship.Phase.LEAVING:
 			if tick >= ship.end_tick():
@@ -176,6 +180,8 @@ func _arrive() -> void:
 	var rng := _sim.rng
 	ship.families = 2 if visits == 1 else rng.randi_range(1, 3)
 	ship.children = rng.randi_range(0, ship.families * 2)
+	ship.invited = _sim.letters.guests
+	ship.families += ship.invited
 	_make_offers()
 	_plan_arrival(1.0 if rng.randf() < 0.5 else -1.0)
 	_reserve()
@@ -202,6 +208,8 @@ func _land_settlers() -> void:
 	_unload(&"bread", people * BREAD_PER_SETTLER)
 	_sim.chronicle.add(&"settlers_landed", [str(ship.families), str(people)])
 	ship.families = 0
+	_sim.letters.guests -= ship.invited
+	ship.invited = 0
 	ship.children = 0
 	_sim.events.harbour_changed.emit()
 
@@ -241,6 +249,13 @@ func _make_offers() -> void:
 		var n := ceili(worth / float(values.get(give, 1)))
 		var m := maxi(1, floori(worth * _sim.balance.trade_rate / values.get(get_good, 1)))
 		ship.offers.append({"give": give, "n": n, "get": get_good, "m": m, "left": rng.randi_range(2, 4)})
+
+	if not _sim.letter_defs.is_empty():
+		# something fine for gold, best of all what nobody here makes yet
+		var fine := FOR_GOLD.filter(func(good: StringName) -> bool: return _sim.stockpile.amount(good) == 0)
+		var good: StringName = (FOR_GOLD if fine.is_empty() else fine)[rng.randi_range(0, (FOR_GOLD if fine.is_empty() else fine).size() - 1)]
+		var price := rng.randi_range(4, 7)
+		ship.offers.append({"give": Letters.GOLD, "n": price, "get": good, "m": maxi(1, floori(price * values[Letters.GOLD] / float(values[good]))), "left": 2})
 
 
 ## The player takes an offer once. False when it is not possible (the player is told why).

@@ -14,7 +14,9 @@ var road_tool: RoadTool
 var field_tool: FieldTool
 var roads_view: RoadsView
 var ship_view: ShipView
+var cargo: CargoView
 var port_panel: PortPanel
+var letters_panel: LettersPanel
 var port_life: PortLifeView
 var fleet_view: FleetView
 var felling: FellingView
@@ -68,7 +70,7 @@ func _ready() -> void:
 		saved = {}
 	var setup := GameLaunch.take() if saved.is_empty() else GameSetup.from_dict((saved["sim"] as Dictionary).get("setup", {}))
 	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
-		DefDatabase.names)
+		DefDatabase.names, DefDatabase.letters)
 	var sim := runner.simulation
 	if not saved.is_empty():
 		sim.from_dict(saved["sim"])  # before the views: they show the state they find
@@ -102,6 +104,11 @@ func _ready() -> void:
 	world.add_child(ship_view)
 	ship_view.setup(sim, runner.clock, region_view.ground_material)
 	citizens_view.ships = ship_view
+	cargo = CargoView.new()
+	cargo.name = "Cargo"
+	world.add_child(cargo)
+	cargo.setup(sim, region_view.ground_material)
+	ship_view.waiting = cargo
 	fleet_view = FleetView.new()
 	fleet_view.name = "Fleet"
 	world.add_child(fleet_view)
@@ -301,6 +308,18 @@ func _ready() -> void:
 	ui.add_child(port_panel)
 	port_panel.setup(sim, DefDatabase.goods)
 	port_panel.ship_wanted.connect(show_ship)
+	letters_panel = LettersPanel.new()
+	ui.add_child(letters_panel)
+	letters_panel.setup(sim, DefDatabase.goods)
+	goods.letters_pressed.connect(func() -> void:
+		panel.show_building(0)
+		port_panel.hide()
+		letters_panel.toggle())
+	letters_panel.visibility_changed.connect(func() -> void:
+		goods.alerts.visible = not letters_panel.visible
+		if letters_panel.visible:
+			for other: Control in [population_panel, stock_panel, port_panel]:
+				other.hide())
 	goods.feast_pressed.connect(show_feast)
 	goods.port_pressed.connect(func() -> void:
 		panel.show_building(0)
@@ -327,13 +346,15 @@ func _ready() -> void:
 	# one thing at a time: an open chest puts the panels away and a panel closes the chest
 	build_bar.opened.connect(func() -> void:
 		panel.show_building(0)
-		for other: Control in [population_panel, stock_panel, port_panel]:
+		for other: Control in [population_panel, stock_panel, port_panel, letters_panel]:
 			other.hide())
 	population_panel.visibility_changed.connect(func() -> void: goods.alerts.visible = not population_panel.visible)
-	for other: Control in [panel, population_panel, stock_panel, port_panel]:
+	for other: Control in [panel, population_panel, stock_panel, port_panel, letters_panel]:
 		other.visibility_changed.connect(func() -> void:
 			if other.visible:
-				build_bar.close())
+				build_bar.close()
+				if other != letters_panel:
+					letters_panel.hide())
 	_message = UiStyle.label("", 22)
 	_message.add_theme_color_override("font_color", UiStyle.BAD)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -404,8 +425,11 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "ship_ready", "ship_launched", "first_harvest", "first_vegetables", "grain_reserve", "first_rain", "feast_today", "feast"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "first_harvest", "first_vegetables", "grain_reserve", "first_rain", "feast_today", "feast"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
+	elif entry.get("k", "") == &"letter_done":
+		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
+		_message_left = 9.0  # there is more to read
 
 
 func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
@@ -423,7 +447,7 @@ func _process(delta: float) -> void:
 		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:
 		_message_left -= delta
-		_message.visible = _message_left > 0.0
+		_message.visible = _message_left > 0.0 and not letters_panel.visible  # the board has buttons there
 		_message.offset_bottom = -build_bar.height() - 12.0
 	if _debug.visible:
 		var sim := runner.simulation

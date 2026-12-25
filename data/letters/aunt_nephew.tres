@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_d8pid"]
+
+[resource]
+script = ExtResource("1_d8pid")
+id = &"aunt_nephew"
+writer = &"aunt"
+text = "Mój siostrzeniec z żoną marzą o wyjeździe do Was. Przyślijcie im coś na drogę, bo on bez kanapki nie wsiądzie na żaden statek."
+thanks = "Zjedli połowę jeszcze przed portem. Są już w drodze, zaopiekujcie się nimi!"
+wants = Dictionary[StringName, int]({
+&"berries": 15,
+&"bread": 25
+})
+reward = Dictionary[StringName, int]({
+&"gold": 14
+})
+families = 1

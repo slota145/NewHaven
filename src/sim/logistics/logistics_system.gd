@@ -53,6 +53,7 @@ var _places_version := -1
 ## Buildings that may still have something to carry in this tick (-1 = look at all of them again).
 var _open: Array[int] = []
 var _open_tick := -1
+var _quay_score := INF
 
 
 func _init(sim: Simulation) -> void:
@@ -227,6 +228,10 @@ func take_job(c: Citizen, only := 0, cart := false, food_only := false) -> bool:
 ## to next, or -1 when the trip is over.
 func next_cell(c: Citizen) -> int:
 	var h: Haul = hauls[c.id]
+	if h.building_id == Letters.QUAY:
+		var cell := _next_at_quay(c, h)
+		if cell != -2:
+			return cell
 	var b: Building = _sim.buildings.buildings.get(h.building_id)
 	if not h.loaded:
 		if b == null:
@@ -253,6 +258,76 @@ func next_cell(c: Citizen) -> int:
 		_sim.stockpile.add(h.good, h.count)
 	_end(c.id)
 	return -1
+
+
+
+## The same for goods that go to a ship, or back from the quay. -2 = from here on it is a trip to a store.
+func _next_at_quay(c: Citizen, h: Haul) -> int:
+	var letters := _sim.letters
+	var quay := letters.porter_cell()
+	if not h.loaded:
+		if quay < 0 or (letters.short(h.good) <= 0 if h.deliver else letters.short(h.good) >= 0):
+			_end(c.id)
+			return -1
+		var source := store_near(quay, h.good) if h.deliver else quay
+		if c.cell != source:
+			return source
+		_count(h, -1)
+		h.count = mini(h.count, letters.spare(h.good) if h.deliver else -letters.short(h.good))
+		h.loaded = h.count > 0
+		if h.loaded and h.deliver:
+			_sim.stockpile.add(h.good, -h.count)
+		elif h.loaded:
+			letters._take(h.good, h.count)
+			h.building_id = 0
+		_count(h, 1)
+		if not h.loaded:
+			_end(c.id)
+			return -1
+		if not h.deliver:
+			return -2
+	if quay < 0 or letters.short(h.good) <= 0:
+		_count(h, -1)
+		h.deliver = false  # nobody waits for it any more
+		h.building_id = 0
+		_count(h, 1)
+		return -2
+	if c.cell != quay:
+		return quay
+	letters.put(h.good, h.count)
+	_end(c.id)
+	return -1
+
+
+## The best trip between the stores and the quay, or null; its score is in _quay_score.
+func _for_the_ship(from: int) -> Haul:
+	var letters := _sim.letters
+	if letters.list.is_empty() and letters.quay.is_empty():
+		return null
+	var quay := letters.porter_cell()
+	if quay < 0:
+		return null
+	var best: Haul = null
+	_quay_score = INF
+	for good: StringName in letters.goods():
+		var short := letters.short(good)
+		var deliver := short > 0
+		var left := absi(short) - _promised(Letters.QUAY, good, deliver)
+		var count := mini(left, _sim.balance.carry_capacity)
+		if deliver:
+			count = mini(count, letters.spare(good) - _booked.get(good, 0))
+		if count <= 0 or count < mini(left, MIN_LOAD):
+			continue
+		var store := store_near(quay, good)
+		var score := metres(from, store if deliver else quay) + metres(store, quay)
+		if score < _quay_score:
+			_quay_score = score
+			best = Haul.new()
+			best.good = good
+			best.count = count
+			best.building_id = Letters.QUAY
+			best.deliver = deliver
+	return best
 
 
 ## The trip is over: what was promised is free again.
@@ -400,6 +475,9 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 	if not only and not cart and not food_only:
 		_open = left
 		_open_tick = _sim.tick
+		var ship := _for_the_ship(from)
+		if ship and _quay_score < best_score:
+			return ship
 	return best
 
 

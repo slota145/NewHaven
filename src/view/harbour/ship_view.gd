@@ -8,7 +8,8 @@ const SHADER := preload("res://assets/shaders/ship.gdshader")
 const PLANK_WALK := 9.0
 ## A sailor's way with a load from the hatch to the quay and back (ticks).
 const ROUND := 26.0
-const CREW := 6
+## The last one is the captain's clerk at the desk on the quay.
+const CREW := 7
 
 var _sim: Simulation
 var _clock: SimClock
@@ -29,6 +30,8 @@ var _plank := MeshInstance3D.new()
 var _plank_gate := Vector3.ZERO
 var _plank_rest := Vector3.UP
 var _cargo := MeshInstance3D.new()
+## Goods for the Old Continent on the quay.
+var waiting: CargoView
 var _light := OmniLight3D.new()
 var _crew: MultiMesh
 var _loads: Dictionary[StringName, MeshInstance3D] = {}
@@ -141,7 +144,7 @@ func _process(_delta: float) -> void:
 	var tied := moored or (ship.phase == Ship.Phase.LEAVING and time < ship.leave_tick + 2.0)
 	_ties.visible = tied
 	_plank.visible = tied
-	_cargo.visible = moored
+	_cargo.visible = moored and _sim.letters.desk_cell() < 0
 	if tied and _ties_for != ship:
 		_ties_for = ship
 		_tie(ship)
@@ -282,7 +285,8 @@ static func walking(c: Citizen, time: float) -> bool:
 func _show_crew(ship: Ship, time: float, moored: bool) -> void:
 	for good: StringName in _loads:
 		_loads[good].visible = false
-	var busy := moored and not ship.unloading.is_empty() and time > ship.moor_tick + HarbourSystem.PLANK_TICKS
+	var loading := moored and ship.unloading.is_empty() and not _sim.letters.loading.is_empty()
+	var busy := loading or moored and not ship.unloading.is_empty() and time > ship.moor_tick + HarbourSystem.PLANK_TICKS
 	var breath := Time.get_ticks_msec() / 1000.0
 	for i: int in CREW:
 		# the captain and the helmsman behind, sailors on the main deck
@@ -290,6 +294,9 @@ func _show_crew(ship: Ship, time: float, moored: bool) -> void:
 		var angle := 0.0
 		var pose := 0.0
 		var look := Color(1, 2 + 16, 1, 0)
+		if i == CREW - 1:
+			_show_clerk(moored, breath)
+			continue
 		if i == 0:
 			look = Color(6, 2, 4, 0)
 			if moored:
@@ -307,23 +314,33 @@ func _show_crew(ship: Ship, time: float, moored: bool) -> void:
 			var hauling := ship.phase != Ship.Phase.MOORED and absf(time - ship.sails_tick - 6.0) < 12.0
 			pose = 9.0 + fmod(breath * 0.9 + i * 0.3, 1.0) if hauling else 0.0
 			if busy and i < 5:
-				_carry(ship, time, i, look)
+				_carry(ship, time, i, look, loading)
 				continue
 		look.a = pose
 		_crew.set_instance_transform(i, Transform3D(_ship.basis * Basis(Vector3.UP, angle), _ship.transform * local))
 		_crew.set_instance_custom_data(i, look)
 
 
-## A sailor goes round between the hatch and the quay with what is being unloaded.
-func _carry(ship: Ship, time: float, i: int, look: Color) -> void:
+## While the ship is in, somebody at the desk on the quay writes everything down.
+func _show_clerk(moored: bool, breath: float) -> void:
+	var at := waiting.clerk() if waiting and moored else Transform3D(Basis(), Vector3(0, -100, 0))
+	_crew.set_instance_transform(CREW - 1, at)
+	_crew.set_instance_custom_data(CREW - 1, Color(1, 1 + 16, 2, 9.0 + fmod(breath * 0.35, 1.0)))
+
+
+## A sailor goes round between the hatch and the quay with what is being unloaded, or with what goes aboard.
+func _carry(ship: Ship, time: float, i: int, look: Color, aboard: bool) -> void:
 	var b := ship.berth
 	var side := wall_side(ship)
 	var t := fmod(time / ROUND + (i - 2) / 3.0, 1.0)
-	var loaded := t < 0.5
-	var k := t * 2.0 if loaded else 2.0 - t * 2.0
+	var ashore := t < 0.5
+	var loaded := ashore != aboard
+	var k := t * 2.0 if ashore else 2.0 - t * 2.0
 	var across := Vector3(absi(b.out.y), 0, absi(b.out.x))
 	var foot := _foot(b) + Vector3(0, 0.02, 0)
 	var pile := foot - Vector3(b.out.x, 0, b.out.y) * 1.3 + across * 0.9
+	if aboard and waiting:
+		pile = waiting.beside()
 	var points: Array[Vector3] = [_ship.transform * Vector3(side * 0.6, ShipMesh.DECK, 0.75), _ship.transform * Vector3(side * 2.3, ShipMesh.DECK, 0.0) + Vector3(0, 0.12, 0), foot + Vector3(0, 0.12, 0), pile]
 	var lengths := PackedFloat32Array([0.0])
 	for j: int in range(1, points.size()):
@@ -334,14 +351,14 @@ func _carry(ship: Ship, time: float, i: int, look: Color) -> void:
 		j += 1
 	var pos := points[j - 1].lerp(points[j], (at - lengths[j - 1]) / maxf(lengths[j] - lengths[j - 1], 0.01))
 	# to the right of the ones coming back
-	pos += across * (0.22 if loaded else -0.22)
-	var way := points[j] - points[j - 1] if loaded else points[j - 1] - points[j]
+	pos += across * (0.22 if ashore else -0.22)
+	var way := points[j] - points[j - 1] if ashore else points[j - 1] - points[j]
 	var basis := Basis(Vector3.UP, atan2(way.x, way.z))
 	look.a = (15.0 if loaded else 1.0) + fmod(at / CitizensView.STEP_LENGTH, 1.0)
 	_crew.set_instance_transform(i, Transform3D(basis, pos))
 	_crew.set_instance_custom_data(i, look)
 	if loaded:
-		var good: StringName = ship.unloading[0]["good"]
+		var good: StringName = _sim.letters.loading["good"] if aboard else ship.unloading[0]["good"]
 		var key := StringName("%s%d" % [good, i])
 		if not _loads.has(key):
 			var node := MeshInstance3D.new()

@@ -25,6 +25,8 @@ var paths: PathGrid
 var roads: RoadSystem
 var routine: RoutineSystem
 var harbour: HarbourSystem
+## Requests of the Old Continent.
+var letters: Letters
 ## Shipyards and our own ships.
 var fleet: FleetSystem
 var food: FoodSystem
@@ -49,6 +51,8 @@ var chronicle: Chronicle
 var rng := RandomNumberGenerator.new()
 var building_defs: Dictionary[StringName, BuildingDef] = {}
 var terrain_defs: Dictionary[StringName, TerrainDef] = {}
+## Without them no letters come.
+var letter_defs: Dictionary[StringName, LetterDef] = {}
 ## The common balance before the setup's speeds.
 var _base_balance: BalanceConfig
 var _commands: Array[SimCommand] = []
@@ -57,12 +61,14 @@ var _handlers: Dictionary[StringName, Callable] = {}
 
 func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 		p_building_defs: Dictionary[StringName, BuildingDef] = {},
-		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}, p_names: NameList = null) -> void:
+		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}, p_names: NameList = null,
+		p_letter_defs: Dictionary[StringName, LetterDef] = {}) -> void:
 	_base_balance = p_balance if p_balance != null else BalanceConfig.new()
 	setup = p_setup if p_setup != null else GameSetup.new()
 	balance = setup.apply_to(_base_balance)
 	building_defs = p_building_defs
 	terrain_defs = p_terrain_defs
+	letter_defs = p_letter_defs
 	calendar = GameCalendar.new(balance.days_per_season)
 	tick = balance.start_minute_of_day
 	world_seed = setup.world_seed
@@ -72,6 +78,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	paths = PathGrid.new(self)
 	routine = RoutineSystem.new(self)
 	fleet = FleetSystem.new(self)
+	letters = Letters.new(self)
 	harbour = HarbourSystem.new(self)
 	production = ProductionSystem.new(self)
 	logistics = LogisticsSystem.new(self)
@@ -142,6 +149,7 @@ func step() -> void:
 	food.step()
 	population.step()
 	harbour.step()
+	letters.step()
 	fleet.step()
 	wildlife.step()
 	hunting.step()
@@ -183,6 +191,7 @@ func to_dict() -> Dictionary:
 		"routine": routine.to_dict(),
 		"roads": roads.to_dict(),
 		"harbour": harbour.to_dict(),
+		"letters": letters.to_dict(),
 		"fleet": fleet.to_dict(),
 		"wildlife": wildlife.to_dict(),
 		"hunting": hunting.to_dict(),
@@ -255,6 +264,7 @@ func from_dict(d: Dictionary) -> void:
 	coats.from_dict(d.get("coats", {}))
 	routine.from_dict(d.get("routine", {}))
 	fleet.from_dict(d.get("fleet", {}))
+	letters.from_dict(d.get("letters", {}))
 	harbour.from_dict(d.get("harbour", {}))
 	gardens.from_dict(d.get("gardens", []))
 	paths.from_dict(d.get("wear", []), d.get("new_trees", []))

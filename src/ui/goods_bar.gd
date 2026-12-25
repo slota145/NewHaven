@@ -8,6 +8,7 @@ signal population_pressed
 signal port_pressed
 signal feast_pressed
 signal stock_pressed
+signal letters_pressed
 
 const ALWAYS: Array[StringName] = [&"wood", &"planks", &"stone"]
 ## Warn when the food lasts for fewer days.
@@ -24,6 +25,7 @@ var _camp: Button
 ## News of the harbour, once there is one.
 var _port: Button
 var _port_timer := 0.0
+var _letters: Button
 ## The evening of the harvest festival: a tap shows the place.
 var _feast: Button
 
@@ -67,6 +69,8 @@ func _ready() -> void:
 	_camp = _alert("house", population_pressed)
 	_port = _alert("anchor", port_pressed)
 	_port.tooltip_text = "Port: statki, wymiana towarów, osadnicy"
+	_letters = _alert("letter_new", letters_pressed)
+	_letters.tooltip_text = "Listy ze Starego Kontynentu"
 	_feast = _alert("bell", feast_pressed)
 
 
@@ -115,6 +119,8 @@ func _process(delta: float) -> void:
 	_port.visible = _sim.harbour.ship != null or _sim.roads.has_harbour()
 	if _port.visible:
 		_port.text = PortPanel.short_text(_sim)
+	_letters.text = LettersPanel.short_text(_sim)
+	_letters.visible = _letters.text != ""
 
 
 func _refresh() -> void:

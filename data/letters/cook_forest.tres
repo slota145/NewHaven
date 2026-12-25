@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_0t5bv"]
+
+[resource]
+script = ExtResource("1_0t5bv")
+id = &"cook_forest"
+writer = &"cook"
+text = "Szukam smaku lasu. Próbowałem ugotować szyszkę i nie polecam. Macie może grzyby i zioła?"
+thanks = "To jest to! Szyszkę oddałem wiewiórce, też nie chciała."
+wants = Dictionary[StringName, int]({
+&"herbs": 15,
+&"mushrooms": 25
+})
+reward = Dictionary[StringName, int]({
+&"cheese": 6,
+&"gold": 12
+})

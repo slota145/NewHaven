@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_up52n"]
+
+[resource]
+script = ExtResource("1_up52n")
+id = &"cook_eggs"
+writer = &"cook"
+text = "Ratunku! Obiecałem królowi omlet na sto jaj, a królewska kura poszła na urlop. Uratujcie moją czapkę i mój honor!"
+thanks = "Omlet zajął cały stół! Kura wróciła, spojrzała i znowu poszła na urlop."
+wants = Dictionary[StringName, int]({
+&"eggs": 30
+})
+reward = Dictionary[StringName, int]({
+&"flour": 15,
+&"gold": 9
+})

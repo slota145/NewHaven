@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_lb6gs"]
+
+[resource]
+script = ExtResource("1_lb6gs")
+id = &"admiral_milk"
+writer = &"admiral"
+text = "Mój kot odmawia wejścia na pokład bez mleka i świeżej ryby. Bez kota nie wypływam ja, a beze mnie flota. Sprawa jest więc państwowa."
+thanks = "Kot na pokładzie, flota na morzu. Rozkazy wydaje teraz głównie on."
+wants = Dictionary[StringName, int]({
+&"fish": 15,
+&"milk": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 16
+})

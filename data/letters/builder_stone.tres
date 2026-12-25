@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_lihyl"]
+
+[resource]
+script = ExtResource("1_lihyl")
+id = &"builder_stone"
+writer = &"builder"
+text = "Buduję wieżę. Narysowałem ją trochę krzywo, więc potrzebuję kamienia, żeby podeprzeć rysunek. To znaczy wieżę."
+thanks = "Wieża stoi prosto! To rysunek był krzywy."
+wants = Dictionary[StringName, int]({
+&"stone": 50
+})
+reward = Dictionary[StringName, int]({
+&"gold": 19,
+&"planks": 20
+})

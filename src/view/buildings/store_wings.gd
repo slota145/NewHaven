@@ -182,6 +182,8 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 		if stock.get(good, 0) > 0:
 			out.append([good, on_rack(RACK.size() * 2)])
 			break
+	if stock.get(Letters.GOLD, 0) > 0:
+		out.append([Letters.GOLD, on_rack(RACK.size() * 2 + 1)])  # the chest in the corner
 	for i: int in bundles(stock, &"grain", SACK, SACKS_MOST):
 		out.append([&"grain_sack", _sack(i, 4.95, 0.3)])
 	for i: int in bundles(stock, &"flour", SACK, SACKS_MOST):

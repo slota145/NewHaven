@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_vgayd"]
+
+[resource]
+script = ExtResource("1_vgayd")
+id = &"scholar_herbs"
+writer = &"scholar"
+text = "Piszę księgę o roślinach nowego świata. Na razie ma tytuł i plamę z atramentu. Poproszę o zioła i jagody do badań."
+thanks = "Zioła opisane, jagody… też opisane. Z pamięci, bo zjadłem próbki."
+wants = Dictionary[StringName, int]({
+&"berries": 15,
+&"herbs": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 14
+})

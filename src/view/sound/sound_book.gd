@@ -51,6 +51,7 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"song": [["song_a", "song_b"], -16.0, SoundSettings.NATURE],
 	&"bell": [["bell_a"], -10.0, SoundSettings.INTERFACE],
 	&"tap": [["tap_a", "tap_b"], -16.0, SoundSettings.INTERFACE],
+	&"seal": [["rustle_a", "rustle_b"], -7.0, SoundSettings.INTERFACE],
 	&"place": [["place_a"], -9.0, SoundSettings.INTERFACE],
 	&"done": [["done_b", "done_c"], -11.0, SoundSettings.INTERFACE],
 }

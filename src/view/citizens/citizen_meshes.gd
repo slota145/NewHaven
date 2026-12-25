@@ -309,6 +309,16 @@ static func load_of(good: StringName) -> ArrayMesh:
 			CowModels.thing(b, good)
 		&"cheese", &"cheese_wheel", &"cheese_raw", &"cheese_cut", &"cheese_mould", &"curd", &"kettle_milk", &"press_board":
 			DairyWork.thing(b, good)
+		&"gold":
+			# a small chest with iron bands, its lid not quite shut
+			b.box(Vector3(-0.27, -0.17, -0.18), Vector3(0.27, 0.05, 0.18), Color("#7a4e2c", 0.0), true)
+			b.box(Vector3(-0.23, 0.05, -0.14), Vector3(0.23, 0.085, 0.14), Color("#f2c342", 0.0))
+			b.box(Vector3(-0.28, 0.08, -0.19), Vector3(0.28, 0.15, 0.19), Color("#8f5e36", 0.0), true)
+			b.box(Vector3(-0.24, 0.15, -0.14), Vector3(0.24, 0.2, 0.14), Color("#9a673c", 0.0))
+			for x: float in [-0.19, 0.19]:
+				b.box(Vector3(x - 0.03, -0.175, -0.195), Vector3(x + 0.03, 0.05, 0.195), Color("#5f636b", 0.0), true)
+				b.box(Vector3(x - 0.03, 0.08, -0.2), Vector3(x + 0.03, 0.21, 0.2), Color("#5f636b", 0.0), true)
+			b.box(Vector3(-0.045, -0.02, 0.18), Vector3(0.045, 0.1, 0.21), Color("#e0a92e", 0.0), true)
 		&"billet", &"split_wood":
 			HutModels.thing(b, good)
 		&"half_log":

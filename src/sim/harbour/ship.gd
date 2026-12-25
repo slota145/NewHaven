@@ -17,6 +17,8 @@ var leave_tick := 0
 ## Settlers still on board: families and children among them.
 var families := 0
 var children := 0
+## Families among them that a letter has promised.
+var invited := 0
 ## What the merchant offers: {give, n, get, m, left} = for n of `give` you get m of `get`, `left` more times.
 var offers: Array[Dictionary] = []
 ## Goods being carried ashore: {good, n, at} (tick when they are in the stock).
@@ -65,7 +67,7 @@ func sails(time: float) -> float:
 
 func to_dict() -> Dictionary:
 	return {"name": name, "phase": phase, "berth": berth.to_dict(), "track": Array(track), "sails": sails_tick,
-		"moor": moor_tick, "leave": leave_tick, "families": families, "children": children,
+		"moor": moor_tick, "leave": leave_tick, "families": families, "children": children, "invited": invited,
 		"offers": offers.duplicate(true), "unloading": unloading.duplicate(true)}
 
 
@@ -81,6 +83,7 @@ static func from_dict(d: Dictionary) -> Ship:
 	s.leave_tick = int(d["leave"])
 	s.families = int(d["families"])
 	s.children = int(d["children"])
+	s.invited = int(d.get("invited", 0))
 	for o: Dictionary in d["offers"]:
 		s.offers.append({"give": StringName(o["give"]), "n": int(o["n"]), "get": StringName(o["get"]), "m": int(o["m"]), "left": int(o["left"])})
 	for o: Dictionary in d["unloading"]:

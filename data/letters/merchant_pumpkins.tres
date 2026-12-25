@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_ekk17"]
+
+[resource]
+script = ExtResource("1_ekk17")
+id = &"merchant_pumpkins"
+writer = &"merchant"
+text = "Zapanowała moda na dynie. Nikt nie wie po co, ale każdy musi mieć jedną. Przyślijcie, zanim im przejdzie!"
+thanks = "Moda właśnie minęła, ale zdążyłam. Teraz modna jest rzepa, proszę się nie śmiać."
+wants = Dictionary[StringName, int]({
+&"pumpkins": 25
+})
+reward = Dictionary[StringName, int]({
+&"gold": 17
+})

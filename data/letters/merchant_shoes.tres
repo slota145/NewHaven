@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_kpk0n"]
+
+[resource]
+script = ExtResource("1_kpk0n")
+id = &"merchant_shoes"
+writer = &"merchant"
+text = "Damy w stolicy chcą nosić „prawdziwe buty z dzikiego kontynentu”. Nie mówię im, że szyje je bardzo spokojny szewc. Biorę każdą parę!"
+thanks = "Sprzedane w jeden poranek! Jedna dama kupiła trzy lewe i jest zachwycona."
+wants = Dictionary[StringName, int]({
+&"shoes": 10
+})
+reward = Dictionary[StringName, int]({
+&"gold": 19
+})

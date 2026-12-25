@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_hscq8"]
+
+[resource]
+script = ExtResource("1_hscq8")
+id = &"aunt_apples"
+writer = &"aunt"
+text = "Śniły mi się jabłka z Waszego lasu. Sąsiadka mówi, że to znak. Ja mówię, że to ochota na szarlotkę."
+thanks = "Szarlotka wyszła tak dobra, że sąsiadka przyznała mi rację. Pierwszy raz od lat!"
+wants = Dictionary[StringName, int]({
+&"apples": 25
+})
+reward = Dictionary[StringName, int]({
+&"gold": 3,
+&"pancakes": 12
+})

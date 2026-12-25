@@ -146,6 +146,36 @@ func _on_screen() -> void:
 	check(not bar.is_open(), "a panel closes the chest")
 	game.population_panel.toggle()
 
+	# the board of letters: the longest ones fit, sealed, opened and accepted, also on a wide phone
+	var letters: LettersPanel = game.letters_panel
+	var ids: Array = _defs().letters.keys()
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return _defs().letters[a].text.length() > _defs().letters[b].text.length())
+	letters.toggle()
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		for part: int in ceili(ids.size() / 3.0):
+			sim.letters.list.clear()
+			for id: StringName in ids.slice(part * 3, part * 3 + 3):
+				sim.letters._write(sim.letter_defs[id])
+			for state: int in Letter.State.values():
+				for l: Letter in sim.letters.list:
+					l.state = state as Letter.State
+				await _frames(2)
+				_inside(letters, root.get_visible_rect(), "letters %d, %d, %d" % [part, state, wide])
+				for place: Control in letters._places:
+					check(place.get_child(0).get_combined_minimum_size().y <= LettersPanel.PLACE.y + 0.5, "the letter fits its place (%s %s %d)" % [letters._shown, place.get_child(0).get_combined_minimum_size(), state])
+	check(not game.stock_panel.visible and letters.visible, "the board is alone")
+	for l: Letter in sim.letters.list.duplicate():
+		sim.letters.drop(l.id)
+	sim.letters.thanked = &"king_first"
+	await _frames(2)
+	_inside(letters, root.get_visible_rect(), "an empty board")
+	bar.open(1)
+	check(not letters.visible, "the chest puts the board away")
+	bar.close()
+	root.size = Vector2i(1280, 720)
+	await _frames(2)
+
 	# the panels of all buildings stay between the top row and the edge, whatever they have to say
 	var spot := 0
 	for id: StringName in _defs().buildings:
