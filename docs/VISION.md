@@ -182,6 +182,14 @@ Stolica może wysyłać **zamówienia królewskie** — opcjonalne, bez presji, 
 → 3. sprzedaż nadwyżek i kolejne przywileje → później rzeczy prestiżowe za złoto. Etapy osady (sekcja 4) mogą otwierać kolejne strony Księgi.
 Prompty do Gemini: `assets/concepts/ui/letters.md`.
 
+### Flota i dwie stocznie (zamówienie autora 2026-12-25; role statków to propozycja, do potwierdzenia)
+
+- **Mała stocznia** (jest): kuter rybacki, a do tego dwa nowe małe statki, ok. 12 m: **koga** (wozi niewielkie ładunki na kontynent, pierwszy własny handel)
+  i **karawelka pocztowa** (szybka; częstsze listy, później zwiad wzdłuż wybrzeża).
+- **Duża stocznia** (nowa, kamienna, ok. 28 × 38 m, przy głębokiej wodzie): **brygi** (20 m), **galeony** (30 m) i kolejne wielkie okręty.
+- Własne statki handlowe sprzedają nadwyżki za złoto. Gracz nadaje im nazwy; później kolory kadłuba i żagli.
+- Prompty: `assets/concepts/ships/big_shipyard.md`.
+
 ## 10. Aspekt militarny
 
 Obecny, ale nie dominuje. Wojsko służy do: ochrony osad i szlaków handlowych, zabezpieczania ekspedycji, ochrony przed bandytami, eksploracji niebezpiecznych ruin, zabezpieczania nowych terenów.
