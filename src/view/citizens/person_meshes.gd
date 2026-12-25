@@ -17,13 +17,13 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -293,7 +293,7 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.coat = Color("#3f6141")
 			c.gloves = Color("#5b4030")
 			c.hat = &"felt"
-		&"shipyard":
+		&"shipyard", &"big_shipyard":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#e3d6b8")
 			c.lower = Tint.FIXED
@@ -1137,6 +1137,12 @@ func _tool(what: StringName) -> void:
 		&"mallet":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -2.0, X + 0.4, Y + 0.4, 7.0)
 			_b(t, f, LEATHER_LIGHT, X - 1.3, Y - 2.6, 5.8, X + 1.3, Y + 2.6, 8.4)
+		&"smith_hammer":
+			# a heavy hammer in the right hand, tongs with glowing iron in the left
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -1.5, X + 0.4, Y + 0.4, 6.4)
+			_b(t, f, IRON, X - 1.2, Y - 2.4, 5.2, X + 1.2, Y + 2.0, 7.6)
+			_b(Bone.FOREARM_L, f, IRON, -X - 0.4, Y - 7.5, -0.4, -X + 0.4, Y + 1.0, 0.4)
+			_b(Bone.FOREARM_L, f, Color("#ff9a3c"), -X - 0.6, Y - 10.5, -0.6, -X + 0.6, Y - 7.0, 0.6)
 		&"caulking":
 			# a mallet in the right hand, the iron with a strand of oakum in the left
 			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -1.5, X + 0.35, Y + 0.35, 5.6)

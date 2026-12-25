@@ -29,7 +29,7 @@ func foot(boat: Boat) -> int:
 	var version := hash([_sim.roads.version, _sim.buildings.version, boat.place])
 	var known: Array = _feet.get(boat.id, [])
 	if known.is_empty() or known[0] != version:
-		var cells := _fleet.fishing.beside(Vector2(boat.place.x, boat.place.y) / 100.0, boat.out, _fleet.base_of(boat), _fleet.half_width(boat), true)
+		var cells := _fleet.fishing.beside(Vector2(boat.place.x, boat.place.y) / 100.0, boat.out, _fleet.base_of(boat), _fleet.half_width(boat), true, maxi(_fleet.def_of(boat.kind).half_long - 4, 2))
 		known = [version, -1 if cells.is_empty() else cells[0]]
 		_feet[boat.id] = known
 	return known[1]
@@ -60,7 +60,7 @@ func sail(boat: Boat) -> bool:
 	var avoid := _fleet.others(boat)
 	for aside: float in [0.0, 40.0, -40.0, 90.0, -90.0]:
 		var x := clampf(start.x + aside, 30.0, size - 30.0)
-		var way := _fleet.chart().way(start, Vector2(x, size + OFFING), avoid)
+		var way := _fleet.chart_for(boat).way(start, Vector2(x, size + OFFING), avoid)
 		if way.size() < 2:
 			continue
 		way.append(Vector2(x, size + HORIZON))

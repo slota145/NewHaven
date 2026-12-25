@@ -186,8 +186,8 @@ Prompty do Gemini: `assets/concepts/ui/letters.md`.
 
 - **Mała stocznia** (jest): kuter rybacki, a do tego dwa nowe małe statki, ok. 12 m: **koga** (wozi niewielkie ładunki na kontynent, pierwszy własny handel)
   i **karawelka pocztowa** (szybka; częstsze listy, później zwiad wzdłuż wybrzeża).
-- **Duża stocznia** (nowa, kamienna, ok. 28 × 38 m, przy głębokiej wodzie): **brygi** (20 m), **galeony** (30 m) i kolejne wielkie okręty.
-- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → 3. duża stocznia i brygi → 4. galeon jako finał, otwierany w Księdze Przywilejów.
+- **Duża stocznia** (jest, kamienna, 28 × 36 m, przy głębokiej wodzie): **brygi** (20 m), **galeony** (30 m) i kolejne wielkie okręty.
+- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig → 4. obce statki po prowiant i na handel → 5. galeon jako finał, otwierany w Księdze Przywilejów.
 - Własne statki handlowe sprzedają nadwyżki za złoto. Gracz nadaje im nazwy; później kolory kadłuba i żagli.
 - Prompty: `assets/concepts/ships/big_shipyard.md`.
 
@@ -199,8 +199,15 @@ Cel: port z dużym ruchem, w którym naraz dzieje się wiele różnych rzeczy.
 - **Magazyn portowy:** towary wyładowane ze statków i czekające na załadunek.
 - **Dźwig załadunkowy:** przyspiesza załadunek i ładnie pracuje (przywilej „Dźwig portowy” już czeka w Księdze).
 
-Propozycje Claude'a (do potwierdzenia):
-- Kolejność: magazyn i dźwig **razem z brygami, przed galeonem**, bo duże ładownie noszone w rękach napełniałyby się wieki. Karczma z trunkami po galeonie, jako osobny krok.
+- **Obce statki po prowiant i na handel** (pomysł autora 2026-12-25, robimy zaraz po magazynie i dźwigu): kupcy pod obcymi banderami zawijają na dzień lub dwa,
+  kupują prowiant (chleb, ryby, ser, warzywa, woda) za złoto i mają na pokładzie coś na wymianę.
+  Zdanie Claude'a: dobry pomysł, bo żywność dostaje drugie zastosowanie, a w porcie rośnie ruch.
+  Trzy zasady, żeby się nie znudziło ani nie bolało: statek bierze tylko to, na co gracz się zgodzi i co zostaje ponad zapas osady; każdy kupiec ma swój charakter
+  (inna bandera, inne potrzeby, inny towar), a dobra okazja trafia się od czasu do czasu, nie co dzień; odmowa nic nie kosztuje, statek po prostu płynie dalej.
+  Na wymianę dają rzeczy, których osada nie robi (przyprawy, szkło, sadzonki, ozdoby), a nie zwykłe drewno czy kamień.
+
+Propozycje Claude'a:
+- Kolejność (potwierdzona 2026-12-25): magazyn i dźwig **razem z brygami, przed galeonem**, bo duże ładownie noszone w rękach napełniałyby się wieki. Karczma z trunkami po galeonie, jako osobny krok.
 - Trunki: cydr z jabłek i piwo ze zboża (krótkie łańcuchy), a zanim powstaną, karczma podaje rybę i ser. Złotem płacą tylko przyjezdni marynarze, osadnicy nigdy.
 - Dokerzy: nowy zawód z własnym strojem. Noszą, toczą beczki po deskach i odbierają ładunek spod dźwigu.
 - Ruch na wodzie: obce statki kupieckie wpadające na dzień lub dwa, łódź pilota wypływająca po duży okręt, szalupy między statkiem na kotwicy a pomostem.

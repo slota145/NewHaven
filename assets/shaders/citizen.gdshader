@@ -18,7 +18,7 @@
 //   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat,
 //   138..139 = planting on both knees, 140..141 = with a watering can, 142..143 = pulling up a vegetable,
 //   144..145 = the same with a fall and a very small carrot, 146..147 = turning grain with a shovel, 148..149 = drawing a rope down,
-//   156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
+//   162..163 = at an anvil, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
 render_mode cull_back;
@@ -472,6 +472,19 @@ void vertex() {
 		knee = kneels ? vec2(1.5, 1.5) : vec2(0.12, 0.1);
 		bend = 0.22 * (1.0 - raise);
 		nod = 0.05;
+	} else if (pose > 161.5) {
+		// the left hand holds the iron on the anvil with tongs, the right one lets the hammer fall on it
+		float t = pose - 162.0;
+		float lift = t < 0.55 ? smoothstep(0.0, 0.55, t) : 1.0 - smoothstep(0.56, 0.7, t);
+		arm = vec2(-0.72, -0.62 - 1.25 * lift);
+		elbow = vec2(-0.72, -0.55 - 1.0 * lift);
+		wrist = 1.2 - 0.75 * lift;
+		swing = 0.16;
+		bend = 0.3 - 0.16 * lift;
+		nod = 0.12;
+		twist = -0.12 * lift;
+		hip = vec2(-0.35, 0.22);
+		knee = vec2(0.36, 0.1);
 	} else if (pose > 159.5) {
 		// braced against the rope: pulls, pulls harder, nothing moves
 		float t = pose - 160.0;

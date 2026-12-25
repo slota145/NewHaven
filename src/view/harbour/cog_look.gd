@@ -285,7 +285,7 @@ static func pennant() -> ArrayMesh:
 
 
 ## What lies in the hold, piece by piece: exactly what is on board. pieces: goods, a load of a porter each.
-static func cargo(pieces: Array[StringName]) -> ArrayMesh:
+static func stowed(pieces: Array[StringName]) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	const ROWS := 4
 	if pieces.size() == 1 and pieces[0] == Letters.GOLD:

@@ -14,6 +14,10 @@ var bow_hand := CutterMesh.FOREDECK
 var lantern := Vector3(0.55, 2.7, -2.4)
 ## Ropes to the shore are tied to the rail here.
 var rail := 1.7
+## Where along the ship they are tied (z).
+var tie_ends := Vector2(4.2, -4.6)
+## More of its crew on deck, on a big ship.
+var more_hands: Array[Vector3] = []
 ## Size of the wake (across, along) compared with the brig's.
 var wake := Vector2(0.55, 0.5)
 ## How much higher its mast is than a cutter's (m), for the gulls.
@@ -25,7 +29,7 @@ var _meshes: Dictionary[StringName, ArrayMesh] = {}
 
 static func of(kind: StringName) -> ShipLook:
 	if not _known.has(kind):
-		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else ShipLook.new()
+		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else BrigLook.new() if kind == &"brig" else ShipLook.new()
 	return _known[kind]
 
 
@@ -59,6 +63,11 @@ func name_board(s: int) -> Transform3D:
 
 func foam() -> ArrayMesh:
 	return CutterMesh.foam()
+
+
+## The goods on board, piece by piece: a load of a porter each.
+func cargo(pieces: Array[StringName]) -> ArrayMesh:
+	return CogLook.stowed(pieces)
 
 
 ## Parts of the finished ship, made once for all ships of the kind.

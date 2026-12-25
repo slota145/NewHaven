@@ -455,7 +455,7 @@ func _fly(delta: float, now: float, night: float) -> void:
 			goal = Vector3(pose.x, 0.0, pose.y)  # there is fish on board!
 	for b: Building in _sim.fleet.yards():
 		if b.order and b.order.stage > 0:
-			var at := ShoreFace.at(b, 0.0, ShoreFace.STOCKS)
+			var at := ShoreFace.at(b, 0.0, ShoreFace.yard(b).stocks)
 			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 14.5 + ShipLook.of(b.order.kind).tall))
 			if b == feast:
 				goal = Vector3(at.x, 0.0, at.y)

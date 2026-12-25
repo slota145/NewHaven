@@ -241,6 +241,13 @@ const LINES: Dictionary[StringName, Array] = {
 		"Smoła pachnie przygodą. I trochę moim płaszczem.",
 		"Deska po desce i nagle: okręt! Za każdym razem mnie to dziwi.",
 	],
+	&"big_shipyard": [
+		"Chodzę w kole od rana. Widoki się nie zmieniają.",
+		"Ten okręt jest większy od mojego domu. I ma lepszy taras.",
+		"Tnij prosto, mówili. Drzewo miało inne zdanie.",
+		"Kowal mówi, że gwoździ starczy. Zawsze tak mówi.",
+		"Jak to zwodujemy, morze się podniesie!",
+	],
 	&"no_trade": [
 		"Mam dziś wolne ręce. I wolną głowę.",
 		"Chętnie coś zrobię. Tylko niech ktoś powie co!",
@@ -531,7 +538,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
 	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"dairy": ["serowar", "serowarka"], &"cart_shed": ["woźnica", "woźniczka"],
-	&"shipyard": ["szkutnik", "szkutniczka"],
+	&"shipyard": ["szkutnik", "szkutniczka"], &"big_shipyard": ["okrętmistrz", "okrętmistrzyni"],
 }
 
 

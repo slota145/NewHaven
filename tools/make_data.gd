@@ -55,6 +55,12 @@ func _initialize() -> void:
 		{"workers": 4, "inputs": {&"wood": 4, &"planks": 6}, "time": 240, "jobs": ["szkutnik", "szkutniczka"]}, [],
 		{"slip": true, "spots": [Vector3(-2.6, 0, 90), Vector3(2.6, -2, 270), Vector3(-2.6, -3, 90), Vector3(2.6, 2, 270)],
 		"poses": ["ship", "ship", "ship", "ship"]})
+	_building(&"big_shipyard", "Duża stocznia", &"production", Vector2i(28, 36), {&"wood": 90, &"planks": 90, &"stone": 120}, 1200,
+		"Kamienna stocznia na wielkie okręty. Potrzebuje dużo miejsca: tyłem na lądzie, przodem w morzu, a dalej naprawdę głęboka woda. Traczom, kowalowi i cieślom pomaga dźwig z wielkim kołem, w którym ktoś cały dzień chodzi i nigdzie nie dochodzi.",
+		Color(0.72, 0.55, 0.38), Color(0.6, 0.45, 0.25), 5.6, true,
+		{"workers": 6, "inputs": {&"wood": 14, &"planks": 26}, "time": 480, "jobs": ["okrętmistrz", "okrętmistrzyni"]}, [],
+		{"slip": true, "spots": [Vector3(-6.2, -3, 90), Vector3(6.3, -7.5, 0), Vector3(9.3, -11.0, 0), Vector3(8.6, 5, 0), Vector3(8.6, 7, 180), Vector3(-6.2, 3, 90)],
+		"poses": ["ship", "ship", "ship", "ship", "ship", "ship"]})
 	_building(&"net_house", "Sieciarnia", &"food", Vector2i(8, 10), {&"wood": 14, &"planks": 12}, 300,
 		"Dom rybaków morskich. Załoga wypływa kutrem na głęboką wodę, zarzuca sieć, a potem nosi ryby w koszach na brzeg. Potrzebny jest kuter ze stoczni i pomost przy głębokiej wodzie, do którego da się dojść. Postaw ją blisko pomostu.",
 		Color(0.62, 0.3, 0.22), Color(0.36, 0.41, 0.47), 2.8, true,
@@ -175,6 +181,9 @@ func _initialize() -> void:
 	_ship(&"caravel", "Karawelka pocztowa", "Zamów karawelkę", "Szybka jak plotka. Co dwa dni przywozi list, zwykle o to, czego mamy pod dostatkiem, i wieści, co będzie szukane w następnej porze roku.",
 		{&"wood": 4, &"planks": 8}, 0, 2.2, &"mail",
 		["Jaskółka", "Poczta Pantoflowa", "Znaczek", "Polecona", "Zwrot do Nadawcy", "Pieczątka", "Szybki Liścik", "Gołąbek", "Bardzo Pilne", "Plotkara", "Dobra Nowina", "Ptasia Poczta"], 1.5)
+	_ship(&"brig", "Bryg handlowy", "Zamów bryg", "Dwa maszty i ładownia jak stodoła: 240 sztuk towarów w jednym rejsie na Stary Kontynent. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
+		{&"wood": 14, &"planks": 26}, 240, 3.4, &"goods",
+		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true)
 	_letter(&"king_first", &"king", "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem.",
 		"Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!", {&"wood": 30}, {&"planks": 10}, 0, true)
 	_letter(&"king_feast", &"king", "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła.",
@@ -229,7 +238,7 @@ func _initialize() -> void:
 
 
 ## A ship our yards can build.
-func _ship(id: StringName, name: String, ordered: String, text: String, stage_cost: Dictionary, hold: int, half_width: float, trade: StringName, names: Array, speed := 1.0) -> void:
+func _ship(id: StringName, name: String, ordered: String, text: String, stage_cost: Dictionary, hold: int, half_width: float, trade: StringName, names: Array, speed := 1.0, big := false) -> void:
 	var def := ShipDef.new()
 	def.id = id
 	def.display_name = name
@@ -242,6 +251,10 @@ func _ship(id: StringName, name: String, ordered: String, text: String, stage_co
 	def.mails = trade == &"mail"
 	def.fishes = trade == &"fish"
 	def.speed = speed
+	if big:
+		def.big = true
+		def.half_long = 11
+		def.depth = 3.0
 	def.names.assign(names)
 	DirAccess.make_dir_recursive_absolute("res://data/ships")
 	ResourceSaver.save(def, "res://data/ships/%s.tres" % id)

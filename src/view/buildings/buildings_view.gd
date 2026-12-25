@@ -238,7 +238,7 @@ func _refresh(id: int) -> void:
 	if def.pit and b.done and not _cranes.has(id):
 		_add_crane(b, def)
 	if def.slip and b.done and not _stocks.has(id):
-		var stocks := ShipOnStocks.new()
+		var stocks := BigShipOnStocks.new() if ShoreFace.yard(b).big else ShipOnStocks.new()
 		add_child(stocks)
 		stocks.transform = node.transform
 		stocks.setup(_sim, b, def, material)

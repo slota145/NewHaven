@@ -110,12 +110,12 @@ func _make(boat: Boat) -> Ship3D:
 	s.crew.transform_format = MultiMesh.TRANSFORM_3D
 	s.crew.use_custom_data = true
 	s.crew.mesh = PersonMeshes.whole(&"shipyard", false, true)
-	s.crew.instance_count = 2
+	s.crew.instance_count = 2 + s.look.more_hands.size()
 	s.crew_node.multimesh = s.crew
 	var look := ShaderMaterial.new()
 	look.shader = CitizensView.SHADER
 	s.crew_node.material_override = look
-	s.crew_node.custom_aabb = AABB(Vector3(-7, -3, -7), Vector3(14, 14, 14))
+	s.crew_node.custom_aabb = AABB(Vector3(-11, -3, -11), Vector3(22, 16, 22))
 	s.hull.add_child(s.crew_node)
 	s.fish.material_override = s.wood
 	s.hull.add_child(s.fish)
@@ -180,11 +180,12 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	if boat.phase == Boat.Phase.SLIDE and yard:
 		# how far down the slipway it is; its bow looks at the land
 		var room := _room(yard)
+		var big := ShoreFace.yard(yard).big
 		var z := (room.affine_inverse() * Vector3(pose.x, 0, pose.y)).z
-		var at := room * ShipyardModels.on_slip(ShipyardModels.high_of(yard), z, s.look.foot)
-		afloat = smoothstep(9.0, 13.0, z)
+		var at := room * (BigYardModels.on_slip(ShipyardModels.high_of(yard), z, s.look.foot) if big else ShipyardModels.on_slip(ShipyardModels.high_of(yard), z, s.look.foot))
+		afloat = smoothstep(20.0, 28.0, z) if big else smoothstep(9.0, 13.0, z)
 		s.hull.transform = at * Transform3D(Basis.IDENTITY.slerp(rocking.basis.orthonormalized(), afloat), rocking.origin * afloat)
-		_throw(at, pose, smoothstep(2.5, 6.0, z) * clampf(speed * 1.6, 0.0, 1.0), now)
+		_throw(at, pose, (smoothstep(4.0, 9.0, z) if big else smoothstep(2.5, 6.0, z)) * clampf(speed * 1.6, 0.0, 1.0), now, 1.75 if big else 1.0)
 	else:
 		# it swings for a while after the launch
 		var since := time - boat.end_tick() if boat.phase == Boat.Phase.REST else 99.0
@@ -275,7 +276,7 @@ func _stow(boat: Boat, s: Ship3D) -> void:
 	for good: StringName in boat.cargo:
 		for i: int in 1 if good == Letters.GOLD else ceili(boat.cargo[good] / float(CargoView.PER_LOAD)):
 			pieces.append(good)
-	s.fish.mesh = null if pieces.is_empty() else CogLook.cargo(pieces)
+	s.fish.mesh = null if pieces.is_empty() else s.look.cargo(pieces)
 
 
 ## The mailbag lies on deck as long as it is full.
@@ -291,18 +292,18 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float) -> void:
 	var launched := boat.phase <= Boat.Phase.REST
 	var hauling := sails > 0.0 and sails < 1.0
 	var moored := boat.phase == Boat.Phase.MOORED
-	for i: int in 2:
+	for i: int in s.crew.instance_count:
 		var look := Color(3, 1, i, 0) if i else Color(1, 2 + 16, 2, 0)
 		look.a = 17.0 + fmod(now / 0.7 + i * 0.4, 1.0) if launched and (i == 1 or fmod(now, 6.0) > 3.0) else 9.0 + fmod(now * (0.8 if i else 0.2), 1.0) if hauling or i == 0 and not moored else 0.0
 		var angle := 0.0 if i == 0 else PI * 0.5 if launched else 0.4
 		if moored:
 			angle = sin(now * 0.13 + i * 2.0 + boat.id) * 1.5
-		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), s.look.helm if i == 0 else s.look.bow_hand))
+		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), s.look.helm if i == 0 else s.look.bow_hand if i == 1 else s.look.more_hands[i - 2]))
 		s.crew.set_instance_custom_data(i, look)
 
 
 ## Water flies up on both sides of the stern and falls back.
-func _throw(at: Transform3D, pose: Vector3, strength: float, now: float) -> void:
+func _throw(at: Transform3D, pose: Vector3, strength: float, now: float, size := 1.0) -> void:
 	if strength <= 0.02:
 		return
 	_splash = strength
@@ -313,7 +314,7 @@ func _throw(at: Transform3D, pose: Vector3, strength: float, now: float) -> void
 		var side := 1.0 if i % 2 else -1.0
 		var back := (own >> 10 & 63) / 63.0
 		var local := Vector3(side * (1.7 - 0.9 * back * back), 0, -5.5 + 5.0 * (1.0 - back))
-		var from := at * local
+		var from := at * (local * size)
 		from.y = _water()
 		var out := Basis(Vector3.UP, pose.z) * Vector3(side * (0.6 + (own >> 16 & 31) / 16.0), 0, -1.6 * back)
 		var up := (2.2 + (own >> 21 & 31) / 9.0) * (0.45 + 0.55 * strength)
@@ -330,7 +331,7 @@ func _tie(boat: Boat, s: Ship3D, level: Transform3D) -> void:
 	else:
 		var out := Vector3(boat.out.x, 0, boat.out.y)
 		var side := 1.0 if (level.basis * Vector3.RIGHT).dot(out) < 0.0 else -1.0
-		for z: float in [4.2, -4.6]:
+		for z: float in [s.look.tie_ends.x, s.look.tie_ends.y]:
 			var from := level * Vector3(side * s.look.side(1.3, z), s.look.rail, z)
 			var foot := level * Vector3(side * (_sim.fleet.half_width(boat) + 0.3), 0, z * 0.68)
 			foot.y = _sim.roads.height_m(floori(foot.x), floori(foot.z)) + 0.12

@@ -14,6 +14,11 @@ extends Resource
 @export var hold: int = 0
 ## Half of the hull's width with the fenders (m).
 @export var half_width: float = 2.1
+## Half of its length (cells) and the water it needs (m).
+@export var half_long: int = 6
+@export var depth: float = 1.5
+## Built in the big yard only; it moors at high decks.
+@export var big := false
 ## Crews of net houses sail it, or it carries surplus goods to the Old Continent, or it fetches letters from there.
 @export var fishes := false
 @export var trades := false

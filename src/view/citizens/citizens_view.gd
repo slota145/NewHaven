@@ -30,6 +30,8 @@ const ROD_HANDS := Vector3(0.0, 0.84, 0.38)
 ## Poses of citizen.gdshader for the keeper of cows.
 const MILKING := 158.0
 const TUGGING := 160.0
+## At an anvil with a hammer and tongs.
+const ANVIL := 162.0
 const LOAD := Vector3(0.0, 1.08, 0.42)
 ## Height of the underside of somebody sitting (without the clothes) over the place of the feet, and of the hips.
 const SITTING := 0.545
@@ -1765,7 +1767,10 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		var job := _ship_job(c, b, def)
 		var high := ShipyardModels.high_of(b)
 		local = Vector3(job.at.x, job.at.y, deg_to_rad(job.look))
-		up = lerpf(ShipyardModels.floor_y(high, b.paved, job.at.x, job.at.y), ShipyardModels.board_y(high, job.at.y), job.boards) - BuildingModels.FLOOR_Y
+		if ShoreFace.yard(b).big:
+			up = lerpf(BigYardModels.floor_y(high, job.at.x, job.at.y), BigYardModels.board_y(high, job.at.y, job.level), job.boards) + job.up - BuildingModels.FLOOR_Y
+		else:
+			up = lerpf(ShipyardModels.floor_y(high, b.paved, job.at.x, job.at.y), ShipyardModels.board_y(high, job.at.y), job.boards) - BuildingModels.FLOOR_Y
 	elif def.pasture and buildings and buildings.field(b.id):
 		return (buildings.field(b.id) as PastureNode).shepherd(b.herd, _sim.tick + _part_of_tick()).at
 	elif def.sown() and buildings and buildings.field(b.id):
@@ -1821,13 +1826,15 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 ## What a shipwright does and where. Without anything to do they stand by the shed.
 func _ship_job(c: Citizen, b: Building, def: BuildingDef) -> ShipWork.Job:
 	var spot := _spot_of(c, def)
+	var big := ShoreFace.yard(b).big
 	if b.status == ProductionSystem.Status.WORKING:
-		return ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
+		return BigYardWork.job(spot, ShipOrder.built(b, def, _part_of_tick())) if big else ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
 	if b.order and b.order.launch_tick >= 0:
-		return ShipWork.launch(spot, b.order.launch_tick - _sim.tick - _part_of_tick())
+		var left := b.order.launch_tick - _sim.tick - _part_of_tick()
+		return BigYardWork.launch(spot, left) if big else ShipWork.launch(spot, left)
 	for boat: Boat in _sim.fleet.boats.values():
 		if boat.yard == b.id and boat.phase <= Boat.Phase.REST:
-			return ShipWork.launch(spot, -1.0)
+			return BigYardWork.launch(spot, -1.0) if big else ShipWork.launch(spot, -1.0)
 	var job := ShipWork.Job.new()
 	job.at = Vector2(def.work_spots[spot].x, def.work_spots[spot].y)
 	job.look = def.work_spots[spot].z
@@ -1856,6 +1863,11 @@ func _ship_pose(c: Citizen, b: Building, def: BuildingDef, chop: float, at: Tran
 			return 50.0 + phase
 		&"stir":
 			return 52.0 + phase * 0.99
+		&"anvil":
+			return ANVIL + phase
+		&"saw", &"saw_end":
+			# both hold the same saw, so both pull in time
+			return (5.0 if job.does == &"saw" else 7.0) + fmod(_seconds / 1.5, 1.0)
 		&"plank":
 			# one plank for both, along the slipway, on their right shoulders
 			var turn := Basis(Vector3.UP, b.rotation * PI * 0.5)
@@ -2283,7 +2295,7 @@ func position_of(c: Citizen, time: float) -> Vector4:
 func _look_from(c: Citizen, at: Vector2) -> float:
 	var yard: Building = _sim.buildings.buildings.get(c.building_id)
 	if yard and (_sim.building_defs[yard.def_id] as BuildingDef).slip:
-		var there := ShoreFace.at(yard, 0.0, ShoreFace.STOCKS)
+		var there := ShoreFace.at(yard, 0.0, ShoreFace.yard(yard).stocks)
 		for boat: Boat in _sim.fleet.boats.values():
 			if boat.yard == yard.id and boat.phase <= Boat.Phase.REST:
 				var pose := boat.pose(_sim.tick)
@@ -2500,6 +2512,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= ANVIL:
+		return &"smith_hammer"
 	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:
 		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit in [PastureModels.PASTURE, StyModels.PEN, CowModels.PASTURE] else &"grain_shovel"
 	if outfit == DairyModels.DAIRY and pose >= 140.0 and pose < 142.0:

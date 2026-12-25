@@ -20,6 +20,9 @@ class Job:
 	## hammer, caulk, tar, adze, winch, plank (carried), walk, take, stand, sledge
 	var does := &"stand"
 	var step := 0.0
+	## In the big yard: which floor of the scaffold, and how high above the ground.
+	var level := 0
+	var up := 0.0
 
 
 static func _job(at: Vector2, look: float, does: StringName, step := 0.0, boards := 0.0) -> Job:

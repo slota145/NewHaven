@@ -156,7 +156,7 @@ static func hearth(def: BuildingDef) -> Vector3:
 ## Where smoke comes out.
 static func chimney_top(def: BuildingDef) -> Vector3:
 	if def.slip:
-		return ShipyardModels.chimney_top()
+		return BigYardModels.chimney_top() if ShoreFace.yard_of(def.footprint.y).big else ShipyardModels.chimney_top()
 	return HouseModels.chimney_top(def) if HouseModels.is_house(def) else WorkshopModels.chimney_top(def)
 
 

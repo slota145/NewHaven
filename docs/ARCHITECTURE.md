@@ -973,3 +973,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   co najmniej połowę towaru. Przywozi też wieści: `SeaTrade.known` = pora roku, której `wanted` pokazuje już `TradePanel`. Towarów nie wozi (listy nadal zabiera bryg).
   Wspólne dla kogi i karawelki pływanie na kontynent jest w `SeaVoyage` (`sail`, `vanish`, `come_back`, `foot`). `FleetSystem.has_sailors` = statek bez załogi z sieciarni.
   Widok: `CaravelLook` (na liniach kogi, węższa), `CaravelRig` (skośne reje; żagiel podciąga się do rei pochyleniem siatki). Marynarze, gołębie, mapa i luneta są ozdobą. Testy: `test_sea_mail`, `test_interface`.
+- **Duża stocznia i brygi (2026-12-25, trzeci krok planu floty):** ten sam mechanizm co mała stocznia, inne wymiary: `ShoreFace.Yard` (`yard(b)`, `yard_of(deep)`) trzyma tor, pochylnię, miejsce statku i wodę do spływania.
+  Duża jest zawsze brukowana, a jej pochylnia schodzi pod wodę (`step_at` może być ujemny, `carve` pogłębia dno). `ShipDef.big` mówi, w której stoczni statek powstaje (`ShoreFace.builds`), `half_long` i `depth` jak długi i głęboki jest.
+  `SeaChart` ma drugą mapę dla dużych statków (`FleetSystem.chart_for`): 3 m wody i więcej miejsca. Bryg (240 sztuk) cumuje tylko przy wysokich nabrzeżach i pomostach.
+  Widok: `BigYardModels` (z części `YardParts`: dachy, ściany, koło), `BigShipOnStocks`, `BigYardWork` (ludzie na rusztowaniach, w kole dźwigu, przy kowadle i długiej pile), `BrigLook` i `BrigRig` na liniach `ShipMesh`, zielone zamiast niebieskich.
+  Koło, hak i człowiek w kole ruszają się z jednej liczby (`BigYardWork.rope`). Kuźnia, staw na maszty, parnik i żaglownia są ozdobą. Test: `test_big_shipyard`.

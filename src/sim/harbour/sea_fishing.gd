@@ -136,11 +136,14 @@ func gangway(boat: Boat, b: Building) -> PackedInt32Array:
 
 ## The same for any place at a deck, for people who come from the cell `door` to a ship so wide.
 ## wade: porters may go through a ford, as everywhere; fishers in their boots of course do not.
-func beside(at: Vector2, out: Vector2i, door: int, half := FleetSystem.HALF_WIDTH, wade := false) -> PackedInt32Array:
+func beside(at: Vector2, out: Vector2i, door: int, half := FleetSystem.HALF_WIDTH, wade := false, reach := 2) -> PackedInt32Array:
 	var cells := PackedInt32Array()
 	var foot := Vector2i((at - Vector2(out) * (0.5 + half)).floor())
 	var along := Vector2i(absi(out.y), absi(out.x))
-	for k: int in [0, -1, 1, -2, 2]:
+	for i: int in reach * 2 + 1:
+		# 0, -1, 1, -2, 2, …
+		@warning_ignore("integer_division")
+		var k := (i + 1) / 2 * (-1 if i % 2 else 1)
 		var p := foot + along * k
 		if not _sim.region.in_bounds(p.x, p.y):
 			continue

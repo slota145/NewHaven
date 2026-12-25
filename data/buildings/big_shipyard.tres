@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_5ouuq"]
+
+[resource]
+script = ExtResource("1_5ouuq")
+id = &"big_shipyard"
+display_name = "Duża stocznia"
+description = "Kamienna stocznia na wielkie okręty. Potrzebuje dużo miejsca: tyłem na lądzie, przodem w morzu, a dalej naprawdę głęboka woda. Traczom, kowalowi i cieślom pomaga dźwig z wielkim kołem, w którym ktoś cały dzień chodzi i nigdzie nie dochodzi."
+category = &"production"
+footprint = Vector2i(28, 36)
+build_cost = Dictionary[StringName, int]({
+&"planks": 90,
+&"stone": 120,
+&"wood": 90
+})
+build_time = 1200
+workers = 6
+job_male = "okrętmistrz"
+job_female = "okrętmistrzyni"
+recipe_inputs = Dictionary[StringName, int]({
+&"planks": 26,
+&"wood": 14
+})
+recipe_time = 480
+wall_color = Color(0.72, 0.55, 0.38, 1)
+roof_color = Color(0.6, 0.45, 0.25, 1)
+wall_height = 5.6
+chimney = true
+slip = true
+work_spots = Array[Vector3]([Vector3(-6.2, -3, 90), Vector3(6.3, -7.5, 0), Vector3(9.3, -11, 0), Vector3(8.6, 5, 0), Vector3(8.6, 7, 180), Vector3(-6.2, 3, 90)])
+work_poses = Array[String](["ship", "ship", "ship", "ship", "ship", "ship"])

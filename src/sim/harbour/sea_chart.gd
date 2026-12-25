@@ -1,6 +1,6 @@
 class_name SeaChart
 extends RefCounted
-## Where a cutter can sail: points of the sea with room around them, joined with the open sea, and the ways between.
+## Where a ship can sail (one chart for small ships, one for big ones): points of the sea with room around them, joined with the open sea, and the ways between.
 ## Worked out from the ground, the decks and the buildings, so it is not saved (FleetSystem.chart()).
 
 const STEP := 3.0
@@ -9,11 +9,22 @@ const ROOM := 3.0
 const OPEN_SEA := 60
 ## Ships keep so far from others that lie at anchor (m).
 const APART := 9.0
+## The same for ships from the big yard, and the water they need (m).
+const BIG_ROOM := 5.0
+const BIG_APART := 14.0
+const BIG_DEPTH := 3.0
 
 var _grid := AStarGrid2D.new()
+var _room := ROOM
+var _apart := APART
+var _depth := ShoreFace.DEPTH
 
 
-func _init(sim: Simulation) -> void:
+func _init(sim: Simulation, big := false) -> void:
+	if big:
+		_room = BIG_ROOM
+		_apart = BIG_APART
+		_depth = BIG_DEPTH
 	var size := sim.region.size
 	_grid.region = Rect2i(1, 1, floori(size / STEP) - 2, floori((size + OPEN_SEA) / STEP))
 	_grid.cell_size = Vector2.ONE * STEP
@@ -37,23 +48,23 @@ func _init(sim: Simulation) -> void:
 					queue.append(q)
 
 
-static func _clear(sim: Simulation, at: Vector2) -> bool:
-	if at.y - ROOM >= sim.region.size:
+func _clear(sim: Simulation, at: Vector2) -> bool:
+	if at.y - _room >= sim.region.size:
 		return true
-	if not free_water(sim, Vector2i(at.floor())):
+	if not free_water(sim, Vector2i(at.floor()), _depth):
 		return false
 	for dz: int in range(-2, 3):
 		for dx: int in range(-2, 3):
-			if not free_water(sim, Vector2i((at + Vector2(dx, dz) * ROOM * 0.5).floor())):
+			if not free_water(sim, Vector2i((at + Vector2(dx, dz) * _room * 0.5).floor()), _depth):
 				return false
 	return true
 
 
-## Deep enough for a cutter, with nothing built there.
-static func free_water(sim: Simulation, p: Vector2i) -> bool:
+## Deep enough, with nothing built there.
+static func free_water(sim: Simulation, p: Vector2i, depth := ShoreFace.DEPTH) -> bool:
 	if p.y >= sim.region.size:
 		return true
-	if ShoreFace.depth_m(sim, p) < ShoreFace.DEPTH:
+	if ShoreFace.depth_m(sim, p) < depth:
 		return false
 	var cell := sim.region.index(p.x, p.y)
 	return not sim.roads.has(cell) and sim.buildings.occupancy[cell] == 0
@@ -84,10 +95,10 @@ func way(from: Vector2, to: Vector2, avoid: Array[Vector2] = []) -> PackedVector
 	var closed: Array[Vector2i] = []
 	for other: Vector2 in avoid:
 		var middle := Vector2i((other / STEP).round())
-		for dz: int in range(-4, 5):
-			for dx: int in range(-4, 5):
+		for dz: int in range(-5, 6):
+			for dx: int in range(-5, 6):
 				var p := middle + Vector2i(dx, dz)
-				if is_free(p) and (Vector2(p) * STEP).distance_to(other) < APART:
+				if is_free(p) and (Vector2(p) * STEP).distance_to(other) < _apart:
 					_grid.set_point_solid(p)
 					closed.append(p)
 	var out := _way(from, to)

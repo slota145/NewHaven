@@ -45,24 +45,46 @@ func setup(sim: Simulation, b: Building, def: BuildingDef, material: Material) -
 	for part: MeshInstance3D in [_hull, _rigging]:
 		part.material_override = _wood
 		_ship.add_child(part)
-	_change(&"cutter")
-	_arm.mesh = ShipyardModels.arm_mesh()
-	_drum.mesh = ShipyardModels.drum_mesh()
-	_rope.mesh = ShipyardModels.rope_mesh()
-	_hook.mesh = ShipyardModels.hook_mesh()
-	_load.mesh = ShipyardModels.sling_mesh()
+	_change(_first())
+	_make_crane(material)
 	for part: MeshInstance3D in [_staging, _arm, _drum, _rope, _hook, _load, _poles]:
 		part.material_override = material
 		add_child(part)
 	for part: MeshInstance3D in [_arm, _drum, _rope, _hook, _load]:
 		part.visibility_range_end = BuildingsView.FAR
 		part.visibility_range_end_margin = 3.0
-	var festive := ShipyardModels.bunting(_high, b.paved)
+	var festive := _bunting()
 	_poles.mesh = festive[0]
 	_cloth.mesh = festive[1]
 	_cloth.material_override = flags
 	add_child(_cloth)
 	advance(0.0)
+
+
+# --- what the big yard has in other sizes (BigShipOnStocks)
+
+func _first() -> StringName:
+	return &"cutter"
+
+
+func _make_crane(_material: Material) -> void:
+	_arm.mesh = ShipyardModels.arm_mesh()
+	_drum.mesh = ShipyardModels.drum_mesh()
+	_rope.mesh = ShipyardModels.rope_mesh()
+	_hook.mesh = ShipyardModels.hook_mesh()
+	_load.mesh = ShipyardModels.sling_mesh()
+
+
+func _bunting() -> Array[ArrayMesh]:
+	return ShipyardModels.bunting(_high, _b.paved)
+
+
+func _stocks() -> Transform3D:
+	return ShipyardModels.stocks(_high, _model.foot)
+
+
+func _scaffold(built: float) -> ArrayMesh:
+	return ShipyardModels.staging(built, _high, _b.paved, _model)
 
 
 ## Another kind of ship was ordered.
@@ -72,7 +94,7 @@ func _change(kind: StringName) -> void:
 	_kind = kind
 	_model = ShipLook.of(kind)
 	_look = -1
-	_ship.transform = ShipyardModels.stocks(_high, _model.foot)
+	_ship.transform = _stocks()
 	if _sails:
 		_sails.queue_free()
 	_sails = _model.rig()
@@ -101,7 +123,7 @@ func _show(built: float) -> void:
 	if built <= 0.0:
 		return
 	_hull.mesh = _model.hull(built)
-	_staging.mesh = ShipyardModels.staging(built, _high, _b.paved, _model)
+	_staging.mesh = _scaffold(built)
 	_rigging.mesh = _model.rigging(built - 6.0) if built > 6.0 else null
 	_sails.pose(0.0, 0.0)
 

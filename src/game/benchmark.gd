@@ -19,7 +19,7 @@ const MORE: Array[Array] = [
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"garden"],
 	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"house_large", &"granary"]]
-const PORT: Array[StringName] = [&"shipyard", &"net_house"]
+const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
@@ -180,6 +180,10 @@ func _build_port() -> void:
 			sim.roads.build(foot, end, RoadSystem.Kind.PIER_LOW)
 			_place(&"net_house", foot - Vector2i(4, 12))
 			break
+	await get_tree().process_frame
+	var big := ShoreFace.nearest(sim, sim.building_defs[&"big_shipyard"], _port - Vector2i(60, 0), 90)
+	if big.z >= 0:
+		sim.buildings.place(&"big_shipyard", Vector2i(big.x, big.y), big.z)
 	await get_tree().process_frame
 	if yard == null:
 		return

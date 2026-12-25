@@ -36,6 +36,7 @@ var _crops: CropPicker
 ## Ordering a ship in a yard.
 var _order_row: HBoxContainer
 var _kinds: HBoxContainer
+var _ship_cards: Dictionary[StringName, Button] = {}
 var _kind: StringName = &"cutter"
 var _order: Button
 ## The name that was offered, as long as the player has not written another one.
@@ -55,9 +56,11 @@ var _flip := false
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
-	for id: StringName in [&"cutter", &"cog", &"caravel"]:
+	for id: StringName in [&"cutter", &"cog", &"caravel", &"brig"]:
 		if sim.ship_defs.has(id):
-			_kinds.add_child(_ship_card(sim.ship_defs[id]))
+			var card := _ship_card(sim.ship_defs[id])
+			_kinds.add_child(card)
+			_ship_cards[id] = card
 	sim.events.building_removed.connect(func(id: int) -> void:
 		if id == _id:
 			show_building(0))
@@ -269,6 +272,17 @@ func _ship_card(def: ShipDef) -> Button:
 	return b
 
 
+## Only the ships this yard builds.
+func _show_kinds(yard: BuildingDef) -> void:
+	for id: StringName in _ship_cards:
+		_ship_cards[id].visible = ShoreFace.builds(yard, _sim.ship_defs[id])
+	if _ship_cards.has(_kind) and not _ship_cards[_kind].visible:
+		for id: StringName in _ship_cards:
+			if _ship_cards[id].visible:
+				_choose_ship(_sim.ship_defs[id], _ship_cards[id])
+				return
+
+
 func _choose_ship(def: ShipDef, card: Button) -> void:
 	_kind = def.id
 	for other: Node in _kinds.get_children():
@@ -330,9 +344,11 @@ func _refresh() -> void:
 	var producer := def != null and def.works()
 	_order_row.visible = b.done and def != null and def.slip and b.order == null
 	_cancel_ship.visible = b.done and b.order != null and b.order.launch_tick < 0
+	if _order_row.visible:
+		_show_kinds(def)
 	if _order_row.visible and _ship_name.text == "" and not _ship_name.has_focus():
 		_offer_name()
-	_kinds.visible = _order_row.visible and _kinds.get_child_count() > 1
+	_kinds.visible = _order_row.visible
 	_pause.visible = b.done and producer
 	_crops.visible = b.done and def != null and def.garden
 	if _crops.visible and b.crop != _crops.current and b.crop != &"":

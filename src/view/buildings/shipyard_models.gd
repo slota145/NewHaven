@@ -49,6 +49,8 @@ static func rail_y(high: float, z: float) -> float:
 
 
 static func finished(b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
+	if ShoreFace.yard(b).big:
+		return BigYardModels.finished(b, detail, alpha)
 	var m := MeshBuilder.new()
 	var high := high_of(b)
 	_ground(m, b, high, detail)
@@ -71,6 +73,8 @@ static func finished(b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
 
 ## The building site: first stakes and ropes, then the slipway from the land to the water, then the shed.
 static func site(b: Building, progress: float) -> ArrayMesh:
+	if ShoreFace.yard(b).big:
+		return BigYardModels.site(b, progress)
 	var m := MeshBuilder.new()
 	var high := high_of(b)
 	_ground(m, b, high, true)
@@ -558,6 +562,11 @@ static func bunting(high: float, paved: bool) -> Array[ArrayMesh]:
 		var y := floor_y(high, paved, posts[i].x, posts[i].z)
 		posts[i].y = BuildingModels.FLOOR_Y + 4.3
 		poles.box(Vector3(posts[i].x - 0.07, y - 1.5, posts[i].z - 0.07), Vector3(posts[i].x + 0.07, posts[i].y + 0.1, posts[i].z + 0.07), LIGHT)
+	pennants(poles, cloth, posts)
+	return [poles.build(), cloth.build()]
+
+
+static func pennants(poles: MeshBuilder, cloth: MeshBuilder, posts: Array[Vector3]) -> void:
 	var colors: Array[Color] = [Color("#2f55a4", 1.0), Color("#f1ead6", 1.0), Color("#c23b30", 1.0), Color("#e0b23c", 1.0)]
 	var n := 0
 	for i: int in posts.size() - 1:
@@ -573,4 +582,3 @@ static func bunting(high: float, paved: bool) -> Array[ArrayMesh]:
 			cloth.quad(middle - along, middle + along, middle + along * 0.15 - Vector3(0, 0.46, 0), middle - along * 0.15 - Vector3(0, 0.46, 0), side, colors[n % 4])
 			last = p
 			n += 1
-	return [poles.build(), cloth.build()]

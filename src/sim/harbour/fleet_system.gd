@@ -22,6 +22,7 @@ const SLIDE := 0.055
 const HALF_WIDTH := 2.1
 ## Straight wall on both sides of the middle of a mooring (cells), and how far from the yard anchors are dropped.
 const WALL := 3
+const BIG_WALL := 6
 const ANCHOR_FROM := 12
 const ANCHOR_TO := 60
 
@@ -40,7 +41,8 @@ var voyage: SeaVoyage
 var _sim: Simulation
 var _next_id := 1
 var _plain_cutter: ShipDef
-var _chart: SeaChart
+## Charts for small and for big ships, and for which state of the harbour they are.
+var _charts: Array[SeaChart] = [null, null]
 var _chart_of := -1
 ## Where people stand at a launch, by yard.
 var _stands: Dictionary[int, PackedInt32Array] = {}
@@ -100,6 +102,9 @@ func order(building_id: int, name: String, kind: StringName = &"cutter") -> bool
 		_sim.events.command_failed.emit("Na pochylni stoi już statek „%s”" % b.order.name)
 		return false
 	var def := def_of(kind)
+	if not ShoreFace.builds(_def(b), def):
+		_sim.events.command_failed.emit("Taki statek powstaje w dużej stoczni" if def.big else "Mniejsze statki powstają w małej stoczni")
+		return false
 	b.order = ShipOrder.new()
 	b.order.kind = def.id
 	b.order.cost = def.stage_cost.duplicate()
@@ -176,12 +181,18 @@ func _wake(b: Building) -> void:
 
 # --- water --------------------------------------------------------------------------------------------------
 
-func chart() -> SeaChart:
+func chart(big := false) -> SeaChart:
 	var version := _sim.buildings.version * 100003 + _sim.roads.version
-	if _chart == null or _chart_of != version:
-		_chart = SeaChart.new(_sim)
+	if _chart_of != version:
+		_charts = [null, null]
 		_chart_of = version
-	return _chart
+	if _charts[int(big)] == null:
+		_charts[int(big)] = SeaChart.new(_sim, big)
+	return _charts[int(big)]
+
+
+func chart_for(boat: Boat) -> SeaChart:
+	return chart(def_of(boat.kind).big)
 
 
 ## Something was built or a ship found its place: works out again which water is taken.
@@ -206,21 +217,23 @@ func _note_occupied() -> void:
 			occupied[cell] = true
 	for boat: Boat in boats.values():
 		if boat.has_place:
-			for cell: int in _cells_at(Vector2(boat.place.x, boat.place.y) / 100.0, boat.place.z):
+			for cell: int in _cells_at(boat, Vector2(boat.place.x, boat.place.y) / 100.0, boat.place.z):
 				occupied[cell] = true
 
 
 ## Where ships of the yard come to rest (z).
 func afloat(b: Building) -> int:
-	return maxi(ShoreFace.float_place(_sim, b.rect(), b.rotation), ShoreFace.FLOAT_FROM)
+	return maxi(ShoreFace.float_place(_sim, b.rect(), b.rotation), ShoreFace.yard(b).float_from)
 
 
-func _cells_at(at: Vector2, degrees: float) -> PackedInt32Array:
+func _cells_at(boat: Boat, at: Vector2, degrees: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
+	var def := def_of(boat.kind)
+	var wide := 3 if def.big else 2
 	var ahead := Berth.direction(degrees)
 	var side := Vector2(ahead.y, -ahead.x)
-	for k: int in range(-ShoreFace.HALF_LONG - 1, ShoreFace.HALF_LONG + 2):
-		for j: int in range(-2, 3):
+	for k: int in range(-def.half_long - 1, def.half_long + 2):
+		for j: int in range(-wide, wide + 1):
 			var p := Vector2i((at + ahead * k + side * j).floor())
 			if _sim.region.in_bounds(p.x, p.y):
 				var cell := _sim.region.index(p.x, p.y)
@@ -234,7 +247,7 @@ func _lane_clear(b: Building) -> bool:
 	var rest := ShoreFace.at(b, 0.0, afloat(b))
 	for boat: Boat in boats.values():
 		var at := boat.pose(_sim.tick)
-		if Vector2(at.x, at.y).distance_to(rest) < 22.0:
+		if Vector2(at.x, at.y).distance_to(rest) < (32.0 if ShoreFace.yard(b).big else 22.0):
 			return false
 	if not _sim.harbour.reserved.is_empty():
 		for cell: int in ShoreFace.lane(b, afloat(b), _sim.region):
@@ -304,7 +317,7 @@ func _launch(b: Building) -> void:
 	# faster and faster down the slipway, then the water stops it. The stern goes first.
 	var angle := b.rotation * 90.0 + 180.0
 	var end := float(afloat(b))
-	var z := ShoreFace.STOCKS
+	var z := ShoreFace.yard(b).stocks
 	var speed := 0.0
 	var time := float(_sim.tick)
 	boat.add_key(time, ShoreFace.at(b, 0.0, z), angle)
@@ -381,7 +394,7 @@ func _in_the_way(boat: Boat) -> bool:
 	var keep := _sim.harbour.lane()
 	if keep.is_empty():
 		return false
-	for cell: int in _cells_at(Vector2(boat.place.x, boat.place.y) / 100.0, boat.place.z):
+	for cell: int in _cells_at(boat, Vector2(boat.place.x, boat.place.y) / 100.0, boat.place.z):
 		if keep.has(cell):
 			return true
 	return false
@@ -409,7 +422,7 @@ func sail_to_place(boat: Boat) -> void:
 			if bow.size() >= 2:
 				_plan(boat, from, bow, at, out, true)
 				break
-		var way := chart().way(start, at + Vector2(out) * 4.0, avoid)
+		var way := chart_for(boat).way(start, at + Vector2(out) * 4.0, avoid)
 		if way.size() < 2:
 			continue
 		if far:
@@ -430,6 +443,9 @@ func others(boat: Boat) -> Array[Vector2]:
 		if other != boat:
 			var at := other.pose(_sim.tick)
 			out.append(Vector2(at.x, at.y))
+			if def_of(other.kind).big:
+				for along: float in [-6.0, 6.0]:
+					out.append(Vector2(at.x, at.y) + Vector2(sin(at.z), cos(at.z)) * along)
 			if other.has_place:
 				out.append(Vector2(other.place.x, other.place.y) / 100.0)
 			if other.phase == Boat.Phase.OUT:
@@ -457,7 +473,7 @@ func _bow_home(boat: Boat, from: Vector2, to: Vector2, avoid: Array[Vector2]) ->
 		var p := SeaFishing.ring_point(from, heading, boat.side, a)
 		if k:
 			path.append(p)
-		var way := chart().way(p, to, avoid) if k % 2 == 0 else PackedVector2Array()
+		var way := chart_for(boat).way(p, to, avoid) if k % 2 == 0 else PackedVector2Array()
 		if way.size() < 2:
 			continue
 		var ahead := way[1] - way[0]
@@ -472,21 +488,22 @@ func _bow_home(boat: Boat, from: Vector2, to: Vector2, avoid: Array[Vector2]) ->
 func _places(from: Vector2, avoid: Array[Vector2], boat: Boat) -> Array[Array]:
 	var out := _piers(from, boat)
 	var keep := _sim.harbour.lane()
+	var def := def_of(boat.kind)
 	var anchor: Array[Array] = []
 	for z: int in range(-ANCHOR_TO, ANCHOR_TO + 1, 4):
 		for x: int in range(-ANCHOR_TO, ANCHOR_TO + 1, 4):
 			var far := Vector2(x, z).length()
 			var at := from + Vector2(x, z)
-			if far < ANCHOR_FROM or far > ANCHOR_TO or at.y > _sim.region.size - 4 or not chart().is_free(Vector2i((at / SeaChart.STEP).round())):
+			if far < ANCHOR_FROM or far > ANCHOR_TO or at.y > _sim.region.size - 4 or not chart_for(boat).is_free(Vector2i((at / SeaChart.STEP).round())):
 				continue
 			var good := true
 			for angle: int in 8:
-				var p := Vector2i((at + Berth.direction(angle * 45.0) * 7.0).floor())
-				good = good and SeaChart.free_water(_sim, p)
+				var p := Vector2i((at + Berth.direction(angle * 45.0) * (def.half_long + 1.0)).floor())
+				good = good and SeaChart.free_water(_sim, p, def.depth)
 				if good and _sim.region.in_bounds(p.x, p.y):
 					good = not occupied.has(_sim.region.index(p.x, p.y)) and not keep.has(_sim.region.index(p.x, p.y))
 			for other: Vector2 in avoid:
-				good = good and other.distance_to(at) > 15.0
+				good = good and other.distance_to(at) > def.half_long + 9.0
 			if good:
 				anchor.append([far, at, Vector2i.ZERO])
 	anchor.sort()
@@ -500,16 +517,17 @@ func _places(from: Vector2, avoid: Array[Vector2], boat: Boat) -> Array[Array]:
 func _piers(from: Vector2, boat: Boat) -> Array[Array]:
 	var out: Array[Array] = []
 	var keep := _sim.harbour.lane()
+	var def := def_of(boat.kind)
 	var home: Building = _sim.buildings.buildings.get(boat.home)
 	var base := base_of(boat)
 	var near := ProductionSystem.centre(home) if home else Walk.centre(base, _sim.region.size) if base >= 0 else from
 	for cell: int in _sim.roads.decks:
 		var kind: int = _sim.roads.kinds[cell]
-		if not RoadSystem.is_harbour(kind) or _sim.roads.decks[cell] != _sim.roads.level_of(kind):
+		if not RoadSystem.is_harbour(kind) or _sim.roads.decks[cell] != _sim.roads.level_of(kind) or def.big and RoadSystem.is_low(kind):
 			continue
 		var at := Vector2i(cell % _sim.region.size, floori(cell / float(_sim.region.size)))
 		for d: Vector2i in PathGrid.NEIGHBOURS:
-			if _alongside(at, d, kind, keep):
+			if _alongside(def, at, d, kind, keep):
 				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + half_width(boat))
 				out.append([middle.distance_to(near) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0, middle, d])
 	out.sort()
@@ -517,7 +535,7 @@ func _piers(from: Vector2, boat: Boat) -> Array[Array]:
 		# only those its crew can walk to, unless there are none
 		var good: Array[Array] = []
 		for i: int in range(0, mini(out.size(), 160), 4):
-			if good.size() < 8 and not fishing.beside(out[i][1], out[i][2], base, half_width(boat), home == null).is_empty():
+			if good.size() < 8 and not fishing.beside(out[i][1], out[i][2], base, half_width(boat), home == null, maxi(def.half_long - 4, 2)).is_empty():
 				good.append(out[i])
 		return good
 	if out.size() > 8:
@@ -526,19 +544,19 @@ func _piers(from: Vector2, boat: Boat) -> Array[Array]:
 
 
 ## A straight wall with free deep water, long enough for the ship.
-func _alongside(at: Vector2i, out: Vector2i, kind: int, keep: Dictionary[int, bool]) -> bool:
-	if not SeaChart.free_water(_sim, at + out):
+func _alongside(def: ShipDef, at: Vector2i, out: Vector2i, kind: int, keep: Dictionary[int, bool]) -> bool:
+	if not SeaChart.free_water(_sim, at + out, def.depth):
 		return false
 	var map := _sim.region
 	var along := Vector2i(absi(out.y), absi(out.x))
-	for k: int in range(-WALL, WALL + 1):
+	for k: int in range(-BIG_WALL, BIG_WALL + 1) if def.big else range(-WALL, WALL + 1):
 		var p := at + along * k
 		if not map.in_bounds(p.x, p.y) or not _sim.roads.has_deck(map.index(p.x, p.y)) or _sim.roads.decks[map.index(p.x, p.y)] != _sim.roads.level_of(kind):
 			return false
-	for k: int in range(-ShoreFace.HALF_LONG - 1, ShoreFace.HALF_LONG + 2):
-		for far: int in range(1, 7):
+	for k: int in range(-def.half_long - 1, def.half_long + 2):
+		for far: int in range(1, ceili(def.half_width * 2.0) + 2):
 			var p := at + along * k + out * far
-			if not SeaChart.free_water(_sim, p):
+			if not SeaChart.free_water(_sim, p, def.depth):
 				return false
 			if map.in_bounds(p.x, p.y) and (occupied.has(map.index(p.x, p.y)) or keep.has(map.index(p.x, p.y))):
 				return false
@@ -638,7 +656,7 @@ func to_dict() -> Dictionary:
 func from_dict(d: Dictionary) -> void:
 	boats.clear()
 	_stands.clear()
-	_chart = null
+	_charts = [null, null]
 	_next_id = int(d.get("next", 1))
 	fishing.from_dict(d.get("fishing", {}))
 	trade.from_dict(d.get("trade", {}))

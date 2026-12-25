@@ -196,6 +196,10 @@ func _run() -> void:
 		await _hunt(game, out, part)
 		quit()
 		return
+	if part in ["big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui"]:
+		await _big(game, out, part)
+		quit()
+		return
 	if part in ["cog", "cog_sea", "cog_gold", "cog_yard", "cog_load", "cog_ui", "mail", "mail_sea", "mail_yard"]:
 		await _cog(game, out, part)
 		quit()
@@ -3514,6 +3518,143 @@ func _shipyard(game: Node, out: String, part: String) -> void:
 		game.rig.target = Vector3(at.x, 0, at.y)
 		await _frames(40)
 		_save(out, "launch_" + str(goal[0]))
+
+
+## The big shipyard and its brig: empty and as a building site, at work, the launch, at the quay and at sea.
+func _big(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.population.add_settlers(10, 6)
+	sim.stockpile.add_all({&"bread": 1900, &"wood": 700, &"planks": 700, &"stone": 700, &"fish": 60, &"wool": 40, &"cheese": 90, &"shoes": 60} as Dictionary[StringName, int])
+	var def: BuildingDef = sim.building_defs[&"big_shipyard"]
+	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(map.size * 0.5), map.size - 40), 90)
+	map.remove_trees_in(Rect2i(spot.x, spot.y, 40, 40).grow(12))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	if part == "big_ui":
+		_hour(sim, 10)
+		game.build_tool.start(&"big_shipyard")
+		game.build_tool.rotation_q = spot.z
+		game.build_tool._set_origin(Vector2i(spot.x, spot.y))
+		_look(game, map.index(spot.x + 14, spot.y + 18), 40.0, 60.0)
+		await _frames(30)
+		_save(out, "place")
+		game.build_tool.cancel()
+	var yard: Building = sim.buildings.buildings[sim.buildings.place(&"big_shipyard", Vector2i(spot.x, spot.y), spot.z)]
+	var middle := ShoreFace.at(yard, 0.0, -1.0)
+	var c := map.index(int(middle.x), int(middle.y))
+	var yaw := yard.rotation * 90.0
+	_hour(sim, 10)
+	if part == "big_site":
+		for k: float in [0.4, 0.75]:
+			yard.started_tick = sim.tick - roundi(def.build_time * k)
+			yard.finish_tick = yard.started_tick + def.build_time
+			_look(game, c, yaw + 38.0, 52.0)
+			await _frames(30)
+			_save(out, "site_%d" % roundi(k * 100))
+		return
+	_done_at_once(sim, yard)
+	if part == "big_yard":
+		for view: Array in [["left", 38.0, 50.0], ["right", -38.0, 50.0], ["back", 160.0, 50.0], ["top", 0.0, 62.0]]:
+			_look(game, c, yaw + view[1], view[2])
+			await _frames(30)
+			_save(out, str(view[0]))
+		return
+	yard.wanted_workers = 6
+	sim.workforce.mark_changed()
+	if part == "big_ui":
+		game.build_tool.selected.emit(yard.id)
+		await _frames(30)
+		_save(out, "order")
+	sim.fleet.order(yard.id, "Gruba Wanda", &"brig")
+	if part == "big_ui":
+		await _frames(30)
+		_save(out, "ordered")
+		return
+	var goals: Array = {"big_work": [[1, 0.5], [2, 0.5]], "big_work2": [[3, 0.55], [4, 0.12]], "big_late": [[5, 0.9], [6, 0.15]]}.get(part, [])
+	yard.input[&"wood"] = 40
+	yard.input[&"planks"] = 60
+	_hour(sim, 6)
+	_hour(sim, 10)
+	for k: int in 400 if not goals.is_empty() else 0:
+		if sim.workforce.workers_of(yard.id).all(func(w: Citizen) -> bool: return w.walk == null and w.act == Citizen.Act.WORK):
+			break
+		sim.step()
+	game.citizens_view.frozen = Vector2(0.2, 0.78)
+	for goal: Array in goals:
+		yard.order.stage = goal[0]
+		yard.cycle_active = true
+		yard.work = roundi(ProductionSystem.cycle_work(yard, def) * float(goal[1]))
+		yard.status = ProductionSystem.Status.WORKING
+		_arrive(game)
+		_look(game, c, yaw + 38.0, 34.0)
+		await _frames(40)
+		_save(out, "stage_%d" % goal[0])
+		var near := ShoreFace.at(yard, 7.5, -2.0)
+		_look(game, map.index(int(near.x), int(near.y)), yaw + (-28.0 if goal[0] % 2 else 60.0), 17.0)
+		await _frames(30)
+		_save(out, "stage_%d_near" % goal[0])
+	if not goals.is_empty():
+		return
+	yard.order.stage = ShipOrder.STAGES
+	if part == "big_launch":
+		while sim.fleet.boats.is_empty():
+			sim.step()
+		var boat: Boat = sim.fleet.boats.values()[0]
+		for z: float in [3.0, 15.0, 24.0]:
+			while Vector2(boat.pose(sim.tick).x, boat.pose(sim.tick).y).distance_to(ShoreFace.at(yard, 0.0, -1.5)) < z + 1.5:
+				sim.step()
+			_look(game, map.index(int(ShoreFace.at(yard, 0.0, 10.0).x), int(ShoreFace.at(yard, 0.0, 10.0).y)), yaw + 50.0, 38.0)
+			await _frames(30)
+			_save(out, "launch_%d" % int(z))
+		return
+	_big_quay(sim, yard)
+	while sim.fleet.boats.is_empty() or sim.fleet.boats.values()[0].phase != Boat.Phase.MOORED:
+		sim.step()
+	var boat: Boat = sim.fleet.boats.values()[0]
+	_hour(sim, 9)
+	if part == "brig":
+		for good: StringName in [&"stone", &"wool", &"cheese", &"shoes", &"planks"]:
+			sim.fleet.trade.set_sale(good, true, 10)
+		while sim.fleet.trade.loaded(boat) < 60:
+			sim.step()
+		for view: Array in [["side", 80.0, 32.0], ["back", 215.0, 24.0], ["deck", 120.0, 17.0]]:
+			_sail_look(game, boat, view[1], view[2])
+			await _frames(40)
+			_save(out, str(view[0]))
+		return
+	boat.cargo[&"stone"] = 140
+	boat.leaving = true
+	while boat.phase != Boat.Phase.VOYAGE or sim.tick < boat.set_tick + 16:
+		sim.step()
+	for view: Array in [["side", 80.0, 34.0], ["bow", 35.0, 28.0], ["back", 205.0, 28.0]]:
+		_sail_look(game, boat, view[1], view[2])
+		await _frames(40)
+		_save(out, str(view[0]))
+
+
+## A high quay in deep water, not far from the yard. Returns its area.
+func _big_quay(sim: Simulation, yard: Building) -> Rect2i:
+	var map := sim.region
+	var guest := Boat.new()
+	guest.kind = &"brig"
+	guest.add_key(0.0, Vector2.ZERO, 0.0)
+	for dx: int in [yard.size.x + 4, yard.size.x + 10, -36, -42, 50, -50]:
+		var x := yard.origin.x + dx
+		if x < 4 or x + 32 > map.size:
+			continue
+		var z := map.size - 1
+		while z > 0 and map.is_water(x + 15, z):
+			z -= 1
+		for out: int in [8, 12, 16, 20, 24, 28]:
+			var plan := sim.roads.plan(Vector2i(x, z), Vector2i(x + 30, mini(z + out, map.size - 2)), RoadSystem.Kind.QUAY_HIGH)
+			if plan.problem != RoadSystem.Problem.NONE:
+				break
+			sim.roads.build(plan.from, plan.to, RoadSystem.Kind.QUAY_HIGH)
+			if sim.fleet.has_pier(guest):
+				return Rect2i(x, z, 31, out)
+	print("no quay for the brig")
+	return Rect2i()
 
 
 ## The merchant cog. cog: at the pier and at sea; cog_yard: growing on the slipway; cog_load: porters and the hold;

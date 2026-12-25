@@ -4,6 +4,8 @@ extends RefCounted
 ## middle into the sea. On a beach the ground itself is levelled and slopes to the water; beside a stone quay the yard is
 ## paved on the level of that quay (Building.paved) and may stand over the water.
 ## Rows and u as in RockFace. z = metres from the middle of the yard towards the water.
+## The big yard, for ships of 20 m and more, is the same thing in other sizes (Yard), always paved, and its slipway goes on
+## under the water. The constants here are those of the small one.
 
 ## Rows from the back that must be land on a beach.
 const LAND := 9
@@ -27,6 +29,67 @@ const HALF_LONG := 6
 const HALF_WIDE := 3
 
 
+## Sizes of a yard: how many rows it has says which one it is.
+class Yard:
+	extends RefCounted
+	var deep := DEEP
+	var land := LAND
+	var lane := LANE
+	var lane_wide := LANE_WIDE
+	var max_cut := MAX_CUT
+	var max_deep := MAX_DEEP
+	var stocks := STOCKS
+	## The slipway begins at this z, is so long, and ends so high over the water.
+	var top := -6.5
+	var run := 13.5
+	var low := 0.1
+	var float_from := FLOAT_FROM
+	var float_to := FLOAT_TO
+	var depth := DEPTH
+	var half_long := HALF_LONG
+	var big := false
+
+
+## Rows of the big yard, and the levels it may have without a quay beside it (steps over the water).
+const BIG_DEEP := 36
+const BIG_LEVELS := Vector2i(5, 9)
+static var _small_yard := Yard.new()
+static var _big_yard: Yard
+
+
+static func yard_of(deep: int) -> Yard:
+	if deep < BIG_DEEP:
+		return _small_yard
+	if _big_yard == null:
+		var y := Yard.new()
+		y.deep = BIG_DEEP
+		y.land = 12
+		y.lane = 9
+		y.lane_wide = 10
+		y.max_cut = 14
+		y.max_deep = 28
+		y.stocks = -4.0
+		y.top = -16.5
+		y.run = 34.5
+		y.low = -2.4
+		y.float_from = 30
+		y.float_to = 56
+		y.depth = 3.0
+		y.half_long = 11
+		y.big = true
+		_big_yard = y
+	return _big_yard
+
+
+static func yard(b: Building) -> Yard:
+	return yard_of(RockFace._depth(b.rect(), b.rotation))
+
+
+## The yard builds such ships: big ones need the big yard, small ones the small one.
+static func builds(def: BuildingDef, ship: ShipDef) -> bool:
+	return def.slip and ship.big == yard_of(def.footprint.y).big
+
+
 ## What a yard at a place would be like.
 class Site:
 	extends RefCounted
@@ -45,8 +108,9 @@ static func cell_at(rect: Rect2i, rotation: int, u: int, row: int) -> Vector2i:
 
 
 ## Height of the slipway over the water at z, for a yard so high above the water (m).
-static func slip_y(high: float, z: float) -> float:
-	return lerpf(high + 0.3, 0.1, (z + 6.5) / 13.5)
+static func slip_y(high: float, z: float, deep := DEEP) -> float:
+	var y := yard_of(deep)
+	return lerpf(high + 0.3, y.low, (z - y.top) / y.run)
 
 
 ## A place in the yard (x across, z towards the water, from its middle) in metres on the map.
@@ -59,6 +123,7 @@ static func survey(sim: Simulation, rect: Rect2i, rotation: int) -> Site:
 	var map := sim.region
 	var wide := RockFace._width(rect, rotation)
 	var deep := RockFace._depth(rect, rotation)
+	var kind := yard_of(deep)
 	@warning_ignore("integer_division")
 	var mid := wide / 2
 	# the quick answers first: water before the front, a way in at the back
@@ -67,6 +132,8 @@ static func survey(sim: Simulation, rect: Rect2i, rotation: int) -> Site:
 			or not map.in_bounds(door.x, door.y) or not sim.paths.can_stand(door.x, door.y):
 		return s
 	var quay := _quay_beside(sim, rect)
+	if kind.big:
+		quay = quay if quay >= map.water_level + BIG_LEVELS.x else clampi(map.height(door.x, door.y), map.water_level + BIG_LEVELS.x, map.water_level + BIG_LEVELS.y)
 	s.paved = quay > 0
 	var heights: Array[int] = []
 	for row: int in deep:
@@ -77,9 +144,11 @@ static func survey(sim: Simulation, rect: Rect2i, rotation: int) -> Site:
 			if map.is_water(p.x, p.y):
 				s.wet.resize(deep)
 				s.wet[row] |= 1 << u
-				if (not s.paved and row < LAND) or map.water_level - map.height(p.x, p.y) > MAX_DEEP:
+				if (not s.paved and row < kind.land) or map.water_level - map.height(p.x, p.y) > kind.max_deep:
 					return s
-			elif row < LAND:
+			elif kind.big and step_at(quay - map.water_level, true, u, row, deep) < 0:
+				return s  # the slipway runs under water here
+			elif row < kind.land:
 				heights.append(map.height(p.x, p.y))
 	if s.paved:
 		s.ground = quay
@@ -95,7 +164,7 @@ static func survey(sim: Simulation, rect: Rect2i, rotation: int) -> Site:
 	for row: int in deep:
 		for u: int in wide:
 			var p := cell_at(rect, rotation, u, row)
-			if not map.is_water(p.x, p.y) and map.height(p.x, p.y) - s.ground > MAX_CUT:
+			if not map.is_water(p.x, p.y) and map.height(p.x, p.y) - s.ground > kind.max_cut:
 				s.problem = BuildingSystem.Problem.STEEP
 				return s
 	s.afloat = float_place(sim, rect, rotation)
@@ -123,7 +192,7 @@ static func _quay_beside(sim: Simulation, rect: Rect2i) -> int:
 ## From there the ship can sail out to the open sea.
 static func _reaches_sea(sim: Simulation, rect: Rect2i, rotation: int, afloat: int) -> bool:
 	var p := Vector2(rect.position) + Vector2(rect.size) * 0.5 + Vector2(0, afloat).rotated(-rotation * PI * 0.5)
-	return sim.fleet.chart().point_near(p).x >= 0
+	return sim.fleet.chart(yard_of(RockFace._depth(rect, rotation)).big).point_near(p).x >= 0
 
 
 ## The nearest z where the whole ship floats, with free water all the way there (0 = none).
@@ -131,19 +200,20 @@ static func float_place(sim: Simulation, rect: Rect2i, rotation: int) -> int:
 	var deep := RockFace._depth(rect, rotation)
 	@warning_ignore("integer_division")
 	var half := deep / 2
+	var kind := yard_of(deep)
 	var good := 0
-	for z: int in range(half, FLOAT_TO + HALF_LONG + 1):
+	for z: int in range(half, kind.float_to + kind.half_long + 1):
 		var wet := true
 		var float_here := true
-		for u: int in range(LANE, LANE + LANE_WIDE):
+		for u: int in range(kind.lane, kind.lane + kind.lane_wide):
 			var p := cell_at(rect, rotation, u, z + half)
 			wet = wet and _open_water(sim, p)
-			float_here = float_here and depth_m(sim, p) >= DEPTH
+			float_here = float_here and depth_m(sim, p) >= kind.depth
 		if not wet:
 			return 0
 		good = good + 1 if float_here else 0
-		if good >= HALF_LONG * 2 + 1 and z - HALF_LONG >= FLOAT_FROM:
-			return z - HALF_LONG
+		if good >= kind.half_long * 2 + 1 and z - kind.half_long >= kind.float_from:
+			return z - kind.half_long
 	return 0
 
 
@@ -170,19 +240,22 @@ static func carve(map: RegionMap, rect: Rect2i, rotation: int, site: Site) -> vo
 	for row: int in deep:
 		for u: int in RockFace._width(rect, rotation):
 			var p := cell_at(rect, rotation, u, row)
-			if map.is_water(p.x, p.y):
+			var step := step_at(site.ground - map.water_level, site.paved, u, row, deep)
+			if map.is_water(p.x, p.y) and step >= 0:
 				continue
-			var to := map.water_level + step_at(site.ground - map.water_level, site.paved, u, row)
+			var to := map.water_level + step
 			map.set_height(p.x, p.y, mini(to - 1, map.height(p.x, p.y)) if site.paved else to)
 
 
 ## Height of the yard's floor in steps over the water, for a yard so many steps high.
-static func step_at(high: int, paved: bool, u: int, row: int) -> int:
+static func step_at(high: int, paved: bool, u: int, row: int, deep := DEEP) -> int:
 	var to := high
+	var kind := yard_of(deep)
 	if not paved and row > LAND:
 		to = roundi(lerpf(high, 1.0, (row - LAND) / float(DEEP - 1 - LAND)))
-	if u >= LANE and u < LANE + LANE_WIDE:
-		to = mini(to, maxi(floori((slip_y(high * RegionMap.HEIGHT_STEP, row + 0.5 - DEEP * 0.5) - 0.2) / RegionMap.HEIGHT_STEP), 0))
+	if u >= kind.lane and u < kind.lane + kind.lane_wide:
+		var step := floori((slip_y(high * RegionMap.HEIGHT_STEP, row + 0.5 - deep * 0.5, deep) - 0.2) / RegionMap.HEIGHT_STEP)
+		to = mini(to, step if kind.big else maxi(step, 0))
 	return to
 
 
@@ -191,8 +264,9 @@ static func lane(b: Building, afloat: int, map: RegionMap) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	@warning_ignore("integer_division")
 	var half := RockFace._depth(b.rect(), b.rotation) / 2
-	for row: int in range(half * 2, afloat + HALF_LONG + half + 1):
-		for u: int in range(LANE - 1, LANE + LANE_WIDE + 1):
+	var kind := yard(b)
+	for row: int in range(half * 2, afloat + kind.half_long + half + 1):
+		for u: int in range(kind.lane - 1, kind.lane + kind.lane_wide + 1):
 			var p := cell_at(b.rect(), b.rotation, u, row)
 			if map.in_bounds(p.x, p.y):
 				out.append(map.index(p.x, p.y))
@@ -229,11 +303,12 @@ static func _promising(sim: Simulation, rect: Rect2i, rotation: int) -> bool:
 	var map := sim.region
 	var wide := RockFace._width(rect, rotation)
 	var deep := RockFace._depth(rect, rotation)
-	for ahead: int in [0, 6, 12]:
-		for u: int in [LANE, LANE + LANE_WIDE - 1]:
+	var kind := yard_of(deep)
+	for ahead: int in [-9, 0, 6, 12, 24] if kind.big else [0, 6, 12]:
+		for u: int in [kind.lane, kind.lane + kind.lane_wide - 1]:
 			if not _open_water(sim, cell_at(rect, rotation, u, deep + ahead)):
 				return false
-	if sim.roads.decks.is_empty():  # so it can only be a beach
+	if sim.roads.decks.is_empty() and not kind.big:  # so it can only be a beach
 		var high := -1
 		for row: int in [0, 4, LAND - 1]:
 			for u: int in [0, 4, 8, 12, wide - 1]:
@@ -243,7 +318,7 @@ static func _promising(sim: Simulation, rect: Rect2i, rotation: int) -> bool:
 				high = maxi(high, map.height(p.x, p.y))
 		if high > map.water_level + 5 + MAX_CUT:
 			return false
-	for row: int in [0, 4, LAND - 1]:
+	for row: int in [0, 12, 24, deep - 1] if kind.big else [0, 4, LAND - 1]:
 		for u: int in [0, 4, 8, 12, wide - 1]:
 			var p := cell_at(rect, rotation, u, row)
 			if map.in_bounds(p.x, p.y) and sim.buildings.occupancy[map.index(p.x, p.y)] != 0:
