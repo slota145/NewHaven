@@ -403,6 +403,16 @@ const LINES: Dictionary[StringName, Array] = {
 		"Płynie! Płynie! Idę zająć dobre miejsce.",
 		"Widzisz? Tam! Nie, bardziej tam!",
 	],
+	&"trade_left": [
+		"Popłynęła! Oby nie pomyliła kontynentów.",
+		"Nasze towary jadą w świat. Ja był[em|am] najdalej za stodołą.",
+		"Za to złoto kupimy… no, na pewno coś mądrego.",
+	],
+	&"trade_back": [
+		"Wrócili! I nawet nie zjedli całego zysku!",
+		"Słyszycie? Tak brzęczy dobry interes.",
+		"Złoto przypłynęło. Nagle każdy ma czas pomóc przy rozładunku.",
+	],
 	&"launch": [
 		"Tylko żeby mnie nie ochlapało. Nowe ubranie!",
 		"Oby pływał! Bo jak nie, to mamy bardzo drogą ławkę.",

@@ -1,5 +1,5 @@
 class_name Letters
-extends RefCounted
+extends Quayside
 ## Letters from the Old Continent: ships bring requests, the player chooses which to accept. Nothing has a time limit
 ## and nothing is lost by saying no. For accepted letters people carry goods from the stores to the quay
 ## (LogisticsSystem, building_id = QUAY), and sailors load them when a ship is in. Only what a ship has taken counts;
@@ -284,13 +284,13 @@ func _next_lot() -> void:
 		for good: StringName in l.wants:
 			var n := mini(mini(LOT, quay.get(good, 0)), l.missing(good))
 			if n > 0:
-				_take(good, n)
+				take(good, n)
 				loading = {"good": good, "n": n, "at": _sim.tick + LOAD_TICKS, "letter": l.id}
 				return
 
 
 ## Goods leave the quay.
-func _take(good: StringName, n: int) -> void:
+func take(good: StringName, n: int) -> void:
 	quay[good] = quay.get(good, 0) - n
 	if quay[good] <= 0:
 		quay.erase(good)

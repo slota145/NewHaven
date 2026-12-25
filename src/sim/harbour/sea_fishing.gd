@@ -108,7 +108,7 @@ func _give_boats() -> void:
 		for boat: Boat in _fleet.boats.values():
 			var at := boat.pose(_sim.tick)
 			var d := Vector2(at.x, at.y).distance_to(ProductionSystem.centre(b))
-			if boat.home == 0 and boat.phase == Boat.Phase.MOORED and d < best_d:
+			if boat.home == 0 and _fleet.def_of(boat.kind).fishes and boat.phase == Boat.Phase.MOORED and d < best_d:
 				best = boat
 				best_d = d
 		if best:
@@ -130,16 +130,16 @@ func _look_for_pier(boat: Boat) -> void:
 func gangway(boat: Boat, b: Building) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	if boat.has_place and boat.out != Vector2i.ZERO:
-		out = beside(Vector2(boat.place.x, boat.place.y) / 100.0, boat.out, b)
+		out = beside(Vector2(boat.place.x, boat.place.y) / 100.0, boat.out, _sim.routine.door_cell(b))
 	return out
 
 
-## The same for any place at a deck.
-func beside(at: Vector2, out: Vector2i, b: Building) -> PackedInt32Array:
+## The same for any place at a deck, for people who come from the cell `door` to a ship so wide.
+## wade: porters may go through a ford, as everywhere; fishers in their boots of course do not.
+func beside(at: Vector2, out: Vector2i, door: int, half := FleetSystem.HALF_WIDTH, wade := false) -> PackedInt32Array:
 	var cells := PackedInt32Array()
-	var foot := Vector2i((at - Vector2(out) * (0.5 + FleetSystem.HALF_WIDTH)).floor())
+	var foot := Vector2i((at - Vector2(out) * (0.5 + half)).floor())
 	var along := Vector2i(absi(out.y), absi(out.x))
-	var door := _sim.routine.door_cell(b)
 	for k: int in [0, -1, 1, -2, 2]:
 		var p := foot + along * k
 		if not _sim.region.in_bounds(p.x, p.y):
@@ -147,7 +147,7 @@ func beside(at: Vector2, out: Vector2i, b: Building) -> PackedInt32Array:
 		var cell := _sim.region.index(p.x, p.y)
 		if not _sim.roads.has_deck(cell) or not _sim.paths.can_stand(p.x, p.y):
 			continue
-		if cells.is_empty() and not dry_way(door, cell):
+		if cells.is_empty() and not (dry_way(door, cell) or wade and not _sim.paths.route(door, cell).is_empty()):
 			break  # the others are no better
 		cells.append(cell)
 	return cells

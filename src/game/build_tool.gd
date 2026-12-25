@@ -13,6 +13,8 @@ signal changed
 signal selected(building_id: int)
 ## Somebody tapped the ship.
 signal ship_tapped
+## Somebody tapped one of our merchant ships.
+signal boat_tapped(id: int)
 ## The tap was on one of the people.
 signal person_tapped(id: int)
 
@@ -240,15 +242,25 @@ func _unhandled_input(event: InputEvent) -> void:
 ## The tap is on the ship: near the line from its bow to its stern, up to its yards.
 func _on_ship(screen_pos: Vector2) -> bool:
 	var ship := runner.simulation.harbour.ship
-	if ship == null or camera == null:
+	return ship != null and _near_ship(screen_pos, ship.pose(runner.simulation.tick), 9, [3.0, 6.0, 10.0])
+
+
+func _boat_at(screen_pos: Vector2) -> int:
+	for boat: Boat in runner.simulation.fleet.trade.ships():
+		if boat.phase != Boat.Phase.AWAY and _near_ship(screen_pos, boat.pose(runner.simulation.tick), 5, [2.0, 5.0, 8.0]):
+			return boat.id
+	return 0
+
+
+func _near_ship(screen_pos: Vector2, at: Vector3, half: int, heights: Array[float]) -> bool:
+	if camera == null:
 		return false
-	var at := ship.pose(runner.simulation.tick)
 	var ahead := Vector3(sin(at.z), 0.0, cos(at.z))
-	for y: float in [3.0, 6.0, 10.0]:
-		for k: int in range(-9, 10, 3):
-			var p := Vector3(at.x, y, at.y) + ahead * k * (1.0 if y < 5.0 else 0.5)
+	for y: float in heights:
+		for k: int in range(-half, half + 1, 3 if half > 5 else 2):
+			var p := Vector3(at.x, y, at.y) + ahead * k * (1.0 if y == heights[0] else 0.5)
 			if not camera.is_position_behind(p) and camera.unproject_position(p).distance_to(screen_pos) \
-					< camera.unproject_position(p).distance_to(camera.unproject_position(p + Vector3(0, 2.4, 0))):
+					< camera.unproject_position(p).distance_to(camera.unproject_position(p + Vector3(0, 2.4 if half > 5 else 1.5, 0))):
 				return true
 	return false
 
@@ -265,6 +277,8 @@ func _tap(screen_pos: Vector2) -> void:
 	if not active():
 		if _on_ship(screen_pos):
 			ship_tapped.emit()
+		elif _boat_at(screen_pos):
+			boat_tapped.emit(_boat_at(screen_pos))
 		else:
 			selected.emit(runner.simulation.buildings.at(cell))
 		return
@@ -410,7 +424,7 @@ func _refresh() -> void:
 		var near := sim.hunting.game_near(centre, def.work_radius)
 		hint = "zwierzyna w zasięgu: %d" % near.x
 	elif SeaFishing.fishes(def):
-		var free := sim.fleet.boats.values().filter(func(boat: Boat) -> bool: return boat.home == 0).size()
+		var free := sim.fleet.boats.values().filter(func(boat: Boat) -> bool: return boat.home == 0 and not sim.fleet.trade.trades(boat)).size()
 		hint = "wolne kutry: %d" % free
 	if def.employs():
 		hint += "%smiejsca pracy: %d (wolne ręce: %d)" % [" · " if hint != "" else "", def.workers,

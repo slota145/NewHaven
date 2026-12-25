@@ -50,7 +50,7 @@ func _initialize() -> void:
 			Vector2i(7, 7), Vector2i(8, 7), Vector2i(9, 7), Vector2i(9, 6), Vector2i(9, 5)],
 		"annex": ["pomost z suszarnią", {&"wood": 4, &"planks": 4}, 150]})
 	_building(&"shipyard", "Stocznia", &"production", Vector2i(16, 14), {&"wood": 30, &"planks": 24}, 480,
-		"Tu powstają nasze statki, na razie kutry rybackie. Postaw ją nad morzem, a sama ustawi się pochylnią do wody: na plaży albo tuż przy kamiennym nabrzeżu. Potem dotknij jej, zamów kuter i nadaj mu imię.",
+		"Tu powstają nasze statki, kutry rybackie i kogi kupieckie. Postaw ją nad morzem, a sama ustawi się pochylnią do wody: na plaży albo tuż przy kamiennym nabrzeżu. Potem dotknij jej, wybierz statek i nadaj mu imię.",
 		Color(0.72, 0.55, 0.38), Color(0.6, 0.45, 0.25), 3.4, true,
 		{"workers": 4, "inputs": {&"wood": 4, &"planks": 6}, "time": 240, "jobs": ["szkutnik", "szkutniczka"]}, [],
 		{"slip": true, "spots": [Vector3(-2.6, 0, 90), Vector3(2.6, -2, 270), Vector3(-2.6, -3, 90), Vector3(2.6, 2, 270)],
@@ -169,6 +169,9 @@ func _initialize() -> void:
 			[&"town_houses", &"town", Vector2i(0, 1), "Domy miejskie", []], [&"town_hall", &"town", Vector2i(1, 1), "Ratusz", [&"town_houses"]], [&"great_works", &"town", Vector2i(2, 1), "Wielkie budowle", [&"town_hall"]],
 			[&"parks", &"beauty", Vector2i(0, 1), "Parki", []], [&"fountains", &"beauty", Vector2i(1, 0), "Fontanny", [&"parks"]], [&"statues", &"beauty", Vector2i(1, 2), "Posągi", [&"parks"]]]:
 		_privilege(page[0], page[1], page[2], page[3], "", "", "", page[4])
+	_ship(&"cutter", "Kuter rybacki", "Zamów kuter", "Pływa z załogą sieciarni na głęboką wodę po ryby.", {&"wood": 4, &"planks": 6}, 48, 2.1, false, FleetSystem.NAMES)
+	_ship(&"cog", "Koga kupiecka", "Zamów kogę", "Mała, pękata i dzielna. Zabiera do 60 sztuk towarów na Stary Kontynent i wraca ze złotem.", {&"wood": 5, &"planks": 9}, 60, 2.4, true,
+		["Łupinka", "Pękata Berta", "Złota Rybka", "Grosik", "Dukat", "Orzeszek", "Dobry Interes", "Baryłka", "Pani Kasztelanowa", "Bułeczka", "Zielony Groszek", "Kaczuszka", "Reszta Się Należy", "Trzy Dukaty"])
 	_letter(&"king_first", &"king", "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem.",
 		"Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!", {&"wood": 30}, {&"planks": 10}, 0, true)
 	_letter(&"king_feast", &"king", "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła.",
@@ -220,6 +223,23 @@ func _initialize() -> void:
 	_setup("sandbox", "Piaskownica", "Budowanie bez kosztów i bardzo szybko — do swobodnego tworzenia.",
 		{&"wood": 999, &"planks": 999, &"bread": 999}, 0.1, true, 6, 4)
 	quit()
+
+
+## A ship our yards can build.
+func _ship(id: StringName, name: String, ordered: String, text: String, stage_cost: Dictionary, hold: int, half_width: float, trades: bool, names: Array) -> void:
+	var def := ShipDef.new()
+	def.id = id
+	def.display_name = name
+	def.ordered = ordered
+	def.description = text
+	def.stage_cost.assign(stage_cost)
+	def.hold = hold
+	def.half_width = half_width
+	def.trades = trades
+	def.fishes = not trades
+	def.names.assign(names)
+	DirAccess.make_dir_recursive_absolute("res://data/ships")
+	ResourceSaver.save(def, "res://data/ships/%s.tres" % id)
 
 
 ## A page of the Book of Privileges; without a price it is only a promise.

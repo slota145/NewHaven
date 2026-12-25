@@ -1,0 +1,71 @@
+class_name ShipLook
+extends RefCounted
+## What a kind of ship looks like, whole or half built: the views of the fleet and of the shipyard ask here and need not
+## know which ship it is. All ships look towards +z; y = 0 is the waterline.
+
+static var _known: Dictionary[StringName, ShipLook] = {}
+
+## Underside of the keel, on which it stands on the slipway.
+var foot := CutterMesh.FOOT
+## Where people stand on deck: the helm, and a hand at the ropes.
+var helm := CutterMesh.HELM
+var bow_hand := CutterMesh.FOREDECK
+## The biggest lantern.
+var lantern := Vector3(0.55, 2.7, -2.4)
+## Ropes to the shore are tied to the rail here.
+var rail := 1.7
+## Size of the wake (across, along) compared with the brig's.
+var wake := Vector2(0.55, 0.5)
+## Room for the name on the bow (m).
+var name_width := 1.75
+var _meshes: Dictionary[StringName, ArrayMesh] = {}
+
+
+static func of(kind: StringName) -> ShipLook:
+	if not _known.has(kind):
+		_known[kind] = CogLook.new() if kind == &"cog" else ShipLook.new()
+	return _known[kind]
+
+
+## The hull as far as it is built: 0 = nothing, 7 = ready (ShipOrder.STAGES).
+func hull(built: float) -> ArrayMesh:
+	return CutterMesh.hull(built)
+
+
+## The mast and the ropes, k: 0..1 how much of it stands.
+func rigging(k: float) -> ArrayMesh:
+	return CutterMesh.rigging(k)
+
+
+func rig() -> ShipRig:
+	return CutterRig.new()
+
+
+## Half of the hull's width at a place (0 = outside of the hull).
+func side(y: float, z: float) -> float:
+	return CutterMesh.side(y, z)
+
+
+func boards() -> ArrayMesh:
+	return CutterMesh.boards()
+
+
+## Where the name is written on one side of the bow (1 or -1), in the ship's space.
+func name_board(s: int) -> Transform3D:
+	return CutterMesh.name_board(s)
+
+
+func foam() -> ArrayMesh:
+	return CutterMesh.foam()
+
+
+## Parts of the finished ship, made once for all ships of the kind.
+func ready_parts() -> Array[ArrayMesh]:
+	if _meshes.is_empty():
+		_meshes = {&"hull": hull(7.0), &"rigging": rigging(1.0), &"boards": boards(), &"foam": foam()}
+	return [_meshes[&"hull"], _meshes[&"rigging"], _meshes[&"boards"]]
+
+
+func foam_part() -> ArrayMesh:
+	ready_parts()
+	return _meshes[&"foam"]

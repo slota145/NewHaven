@@ -1,0 +1,271 @@
+class_name TradePanel
+extends PanelContainer
+## Selling to the Old Continent with our own ships: every good on its card (what lies in the stores, what it is worth, what
+## is wanted this season); a tapped one is put up for sale and says how much of it stays. Below: where our ships are.
+
+signal boat_wanted(id: int)
+
+const CARD := Vector2(84, 88)
+const COLUMNS := 7
+const SIDE := 320.0
+## How much stays when a good is first put up for sale.
+const KEEP := 30
+const GREEN := Color("#3f6b34")
+
+var chosen: StringName
+
+var _sim: Simulation
+var _goods: Dictionary[StringName, GoodDef]
+var _cards: Dictionary[StringName, Button] = {}
+var _picture: TextureRect
+var _name: Label
+var _text: RichTextLabel
+var _toggle: Button
+var _keep: Stepper
+var _ships: VBoxContainer
+var _state := ""
+
+
+func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
+	_sim = sim
+	_goods = goods
+	var ids: Array[StringName] = []
+	for id: StringName in goods:
+		if sim.fleet.trade.sellable(id):
+			ids.append(id)
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool:
+		var p := _group(a)
+		var q := _group(b)
+		return p < q if p != q else goods[a].display_name.naturalnocasecmp_to(goods[b].display_name) < 0)
+	var grid := get_node("%Cards") as GridContainer
+	for id: StringName in ids:
+		var card := _card(id)
+		grid.add_child(card)
+		_cards[id] = card
+	chosen = ids[0]
+
+
+## 0 = for building and for the workshops, 1 = food, 2 = finished goods.
+func _group(id: StringName) -> int:
+	return 1 if id in _sim.balance.foods else 2 if _goods[id].category == &"goods" else 0
+
+
+func _ready() -> void:
+	add_theme_stylebox_override("panel", UiTheme.parchment(Vector2(24, 18)))
+	_settle()
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 6)
+	add_child(stack)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	stack.add_child(head)
+	head.add_child(UiTheme.title("Handel ze Starym Kontynentem", 28))
+	var hint := UiTheme.ink("Dotknij towaru i wystaw nadwyżkę na sprzedaż", 17)
+	hint.add_theme_color_override("font_color", UiTheme.SOFT_INK)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.size_flags_vertical = Control.SIZE_FILL
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(hint)
+	head.add_child(UiTheme.seal_close(hide))
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 20)
+	stack.add_child(body)
+	var grid := GridContainer.new()
+	grid.name = "Cards"
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 5)
+	grid.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	body.add_child(grid)
+	grid.owner = self
+	grid.unique_name_in_owner = true
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = SIDE
+	side.add_theme_constant_override("separation", 6)
+	body.add_child(side)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	side.add_child(top)
+	_picture = UiTheme.picture(null, 60)
+	top.add_child(_picture)
+	_name = UiTheme.title("", 27)
+	_name.size_flags_vertical = Control.SIZE_FILL
+	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top.add_child(_name)
+	_text = UiTheme.lines(SIDE, 18)
+	side.add_child(_text)
+	_toggle = UiStyle.button("", Vector2(SIDE, 50), 19)
+	_toggle.pressed.connect(func() -> void:
+		var on := _sim.fleet.trade.sale.has(chosen)
+		_sim.submit(SetSaleCommand.new(chosen, not on, KEEP)))
+	side.add_child(_toggle)
+	_keep = Stepper.new("Zostaw", 0, SeaTrade.MOST_KEPT, 10)
+	_keep.set_value_width(76)
+	_keep.changed.connect(func(v: int) -> void: _sim.submit(SetSaleCommand.new(chosen, true, v)))
+	UiTheme.to_ink(_keep)
+	side.add_child(_keep)
+	side.add_child(HSeparator.new())
+	_ships = VBoxContainer.new()
+	_ships.add_theme_constant_override("separation", 6)
+	side.add_child(_ships)
+	visible = false
+
+
+## In the middle, as small as what is inside.
+func _settle() -> void:
+	set_anchors_preset(Control.PRESET_CENTER_TOP)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	offset_left = 0.0
+	offset_right = 0.0
+	offset_top = TimeBar.HEIGHT + 12.0
+	offset_bottom = offset_top
+
+
+func open() -> void:
+	visible = true
+	_state = ""
+	_refresh()
+
+
+func choose(good: StringName) -> void:
+	chosen = good
+	_refresh()
+
+
+func _card(id: StringName) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = UiTheme.CARD
+	b.custom_minimum_size = CARD
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = _goods[id].display_name
+	b.pressed.connect(func() -> void:
+		UiSound.tap()
+		choose(id))
+	var picture := UiTheme.picture(UiTheme.icon("good_" + id), 44)
+	picture.position = Vector2(20, 8)
+	b.add_child(picture)
+	# in stock, the price, on sale and wanted this season
+	var amount := UiTheme.ink("", 17)
+	amount.position = Vector2(8, 52)
+	amount.size = Vector2(CARD.x - 16, 24)
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_child(amount)
+	var coin := UiTheme.picture(UiTheme.symbol("gold"), 26)
+	coin.position = Vector2(CARD.x - 32, 6)
+	b.add_child(coin)
+	var heart := UiTheme.picture(UiTheme.symbol("heart"), 24)
+	heart.position = Vector2(7, 7)
+	b.add_child(heart)
+	return b
+
+
+func _process(_delta: float) -> void:
+	if visible and _sim:
+		_refresh()
+
+
+func _refresh() -> void:
+	var trade := _sim.fleet.trade
+	var wanted := trade.wanted()
+	var ships: PackedStringArray = []
+	for boat: Boat in trade.ships():
+		ships.append(boat.name + ship_text(_sim, boat, _goods) + str(boat.leaving))
+	var state := "%s %s %s %s %s %d" % [chosen, _sim.stockpile.amounts, trade.sale, wanted, ships, trade.surplus(chosen)]
+	if state == _state:
+		return
+	_state = state
+	for id: StringName in _cards:
+		var card := _cards[id]
+		var amount := _sim.stockpile.amount(id)
+		card.set_pressed_no_signal(id == chosen)
+		(card.get_child(0) as Control).modulate.a = 1.0 if amount or trade.sale.has(id) else 0.45
+		(card.get_child(1) as Label).text = str(amount)
+		(card.get_child(1) as Label).add_theme_color_override("font_color", UiTheme.INK if amount else UiTheme.SOFT_INK)
+		(card.get_child(2) as Control).visible = trade.sale.has(id)
+		(card.get_child(3) as Control).visible = id in wanted
+	_picture.texture = UiTheme.icon("good_" + chosen)
+	_name.text = _goods[chosen].display_name
+	var lines: PackedStringArray = ["Za 10 sztuk: %s %s złota" % [UiTheme.inline("symbols/gold"), number(trade.price(chosen) * 10.0)]]
+	if chosen in wanted:
+		lines.append(UiTheme.inline("symbols/heart") + UiTheme.colored(" Tej pory roku szukany: płacą więcej!", GREEN))
+	lines.append("W magazynach: %d" % _sim.stockpile.amount(chosen))
+	var on := trade.sale.has(chosen)
+	if on:
+		lines.append("Do sprzedania teraz: %d" % trade.surplus(chosen))
+	if chosen in _sim.balance.foods:
+		lines.append(UiTheme.colored("Zapas jedzenia na %d dni zawsze zostaje" % Letters.KEEP_FOOD_DAYS, UiTheme.SOFT_INK))
+	_text.text = "\n".join(lines)
+	_toggle.text = "Nie sprzedawaj" if on else "Wystaw na sprzedaż"
+	_keep.modulate.a = 1.0 if on else 0.0
+	_keep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for one: Node in _keep.get_children():
+		if one is Button:
+			(one as Button).disabled = not on
+	if on:
+		_keep.set_value(trade.sale[chosen])
+	_list_ships(trade)
+	_settle.call_deferred()
+
+
+func _list_ships(trade: SeaTrade) -> void:
+	for old: Node in _ships.get_children():
+		_ships.remove_child(old)
+		old.queue_free()
+	var fleet := trade.ships()
+	if fleet.is_empty():
+		var none := UiTheme.lines(SIDE, 18)
+		none.text = "Nie mamy jeszcze własnego statku. Zamów kogę w stoczni. Potrzebuje pomostu na głębokiej wodzie, a drogę na kontynent zna na pamięć."
+		_ships.add_child(none)
+	# two of them with their buttons, the others in short
+	for i: int in mini(fleet.size(), 3):
+		var boat := fleet[i]
+		var line := UiTheme.lines(SIDE, 17)
+		line.text = "„%s” %s" % [UiTheme.plain(boat.name), ship_text(_sim, boat, _goods)]
+		_ships.add_child(line)
+		if i > 0 and fleet.size() > 2:
+			continue
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		_ships.add_child(row)
+		if boat.phase != Boat.Phase.AWAY:
+			var show := UiStyle.button("Pokaż", Vector2(110, 48), 18)
+			show.pressed.connect(func() -> void: boat_wanted.emit(boat.id))
+			row.add_child(show)
+		if boat.phase == Boat.Phase.MOORED and trade.loaded(boat) > 0:
+			var go := UiStyle.button("Wypłyń teraz", Vector2(160, 48), 18)
+			go.disabled = boat.leaving
+			go.pressed.connect(func() -> void: _sim.submit(SendShipCommand.new(boat.id)))
+			row.add_child(go)
+	if fleet.size() > 3:
+		_ships.add_child(UiTheme.ink("…i jeszcze %d na morzu lub w porcie" % (fleet.size() - 3), 17))
+	if trade.income:
+		_ships.add_child(UiTheme.ink("Zarobione dotąd złoto: %d" % trade.income, 17))
+
+
+## 3.6 -> "3,6"
+static func number(x: float) -> String:
+	return ("%.1f" % x).trim_suffix(".0").replace(".", ",")
+
+
+## What one of our merchant ships is doing.
+static func ship_text(sim: Simulation, boat: Boat, goods: Dictionary[StringName, GoodDef]) -> String:
+	var trade := sim.fleet.trade
+	match boat.phase:
+		Boat.Phase.SLIDE, Boat.Phase.REST:
+			return "właśnie zeszła na wodę"
+		Boat.Phase.SAIL:
+			return "wraca ze złotem: %d" % boat.cargo[Letters.GOLD] if boat.cargo.has(Letters.GOLD) else "płynie na swoje miejsce"
+		Boat.Phase.VOYAGE:
+			return "płynie na kontynent. Przywiezie złoto: %d" % boat.earned
+		Boat.Phase.AWAY:
+			return "jest na kontynencie. Wróci %s ze złotem: %d" % [PortPanel.days_text(sim, maxi(boat.back_tick, sim.tick)), boat.earned]
+	if trade.foot(boat) < 0:
+		return "stoi na kotwicy. " + UiTheme.colored("Potrzebuje wolnego pomostu, do którego tragarze dojdą z magazynu", UiTheme.RED)
+	if boat.cargo.has(Letters.GOLD):
+		return "stoi przy pomoście. Tragarze znoszą złoto: %d" % boat.cargo[Letters.GOLD]
+	var n := trade.loaded(boat)
+	if n == 0:
+		return "czeka na towar" if not trade.sale.is_empty() else "czeka. Wybierz, co sprzedajemy!"
+	return "%s\nŁadownia: %d z %d (%s), warte %s %d" % ["zaraz wypłynie, a w nocy poczeka do rana" if boat.leaving else "zabiera towar", n, trade.hold_of(boat),
+		UiStyle.goods_text(boat.cargo, goods), UiTheme.inline("symbols/gold"), trade.worth(boat.cargo)]

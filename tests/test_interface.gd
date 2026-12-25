@@ -215,6 +215,45 @@ func _on_screen() -> void:
 	root.size = Vector2i(1280, 720)
 	await _frames(2)
 
+	# selling overseas: with no ship, with ships in every state, with every good
+	var trade: TradePanel = game.trade_panel
+	game.port_panel.trade_wanted.emit()
+	check(trade.visible and not game.port_panel.visible, "the harbour opens the trade")
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		sim.fleet.boats.clear()
+		await _frames(3)
+		_inside(trade, root.get_visible_rect(), "trade without a ship %d" % wide)
+		for id: StringName in trade._cards:
+			trade.choose(id)
+			trade._toggle.pressed.emit()
+			sim.apply_commands()
+			await _frames(1)
+			check(sim.fleet.trade.sale.has(id), "%s goes up for sale" % id)
+			_inside(trade, root.get_visible_rect(), "trade in %s" % id)
+		for n: int in 4:
+			var boat := Boat.new()
+			boat.id = 900 + n
+			boat.kind = &"cog"
+			boat.name = "Pani Kasztelanowa %d" % n
+			boat.track = PackedInt32Array([0, 6000, 6000, 0, 100, 6000, 6000, 0])
+			sim.fleet.boats[boat.id] = boat
+			for phase: int in [Boat.Phase.SAIL, Boat.Phase.MOORED, Boat.Phase.VOYAGE, Boat.Phase.AWAY]:
+				for cargo: Dictionary[StringName, int] in [{} as Dictionary[StringName, int], {&"gold": 30} as Dictionary[StringName, int],
+						{&"bread": 8, &"fish": 8, &"wool": 8, &"shoes": 8, &"stone": 8, &"planks": 8} as Dictionary[StringName, int]]:
+					boat.phase = phase as Boat.Phase
+					boat.cargo = cargo
+					await _frames(2)
+					_inside(trade, root.get_visible_rect(), "trade with %d ships %d %s" % [n + 1, phase, cargo])
+		for id: StringName in trade._cards:
+			sim.fleet.trade.set_sale(id, false, 0)
+	sim.fleet.boats.clear()
+	bar.open(1)
+	check(not trade.visible, "the chest puts the trade away")
+	bar.close()
+	root.size = Vector2i(1280, 720)
+	await _frames(2)
+
 	# the panels of all buildings stay between the top row and the edge, whatever they have to say
 	var spot := 0
 	for id: StringName in _defs().buildings:

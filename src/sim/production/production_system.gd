@@ -131,15 +131,17 @@ static func buffer_limit(def: BuildingDef, recipe: Dictionary[StringName, int], 
 
 ## What a building wants brought to it now, for one cycle.
 static func needs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
-	if def.slip and _stages_to_begin(b) == 0:
-		return {}
+	if def.slip:
+		if _stages_to_begin(b) == 0:
+			return {}
+		return ShipOrder.stage_cost(b, def)
 	return def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs)
 
 
 ## How much of a good it keeps ready: a shipyard only what the ordered ship still needs.
 static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 	if def.slip:
-		return def.recipe_inputs.get(good, 0) * mini(_stages_to_begin(b), maxi(def.buffer_cycles, 1))
+		return ShipOrder.stage_cost(b, def).get(good, 0) * mini(_stages_to_begin(b), maxi(def.buffer_cycles, 1))
 	if Poultry.keeps(def):
 		return Poultry.GRAIN_KEPT
 	if not def.recipe_inputs.has(good):
@@ -165,11 +167,11 @@ func _build_ship(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if b.workers <= 0:
 		return Status.NO_WORKERS
 	if not b.cycle_active:
-		for good: StringName in def.recipe_inputs:
-			if b.input.get(good, 0) < def.recipe_inputs[good]:
-				return Status.NO_INPUT
-		for good: StringName in def.recipe_inputs:
-			b.input[good] -= def.recipe_inputs[good]
+		var cost := ShipOrder.stage_cost(b, def)
+		if not _enough(b, cost):
+			return Status.NO_INPUT
+		for good: StringName in cost:
+			b.input[good] -= cost[good]
 		b.cycle_active = true
 		b.work = 0
 	if not working_hours:

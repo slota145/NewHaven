@@ -11,6 +11,7 @@ const NEEDS := """Bryg ma 20 m długości i potrzebuje:
 Najłatwiej: w zatoce wysuń nabrzeże ok. 15 m od brzegu."""
 
 signal ship_wanted
+signal trade_wanted
 
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
@@ -60,7 +61,7 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 8)
 	stack.add_child(row)
 	_welcome = CheckBox.new()
-	_welcome.text = "Przyjmuj osadników"
+	_welcome.text = "Osadnicy"
 	_welcome.tooltip_text = "Czy rodziny ze statków mogą zejść na ląd i zamieszkać w osadzie"
 	_welcome.focus_mode = Control.FOCUS_NONE
 	_welcome.custom_minimum_size.y = 48
@@ -69,7 +70,11 @@ func _ready() -> void:
 	UiTheme.to_ink(_welcome)
 	_welcome.toggled.connect(func(on: bool) -> void: _sim.submit(WelcomeCommand.new(on)))
 	row.add_child(_welcome)
-	_show = UiStyle.button("Pokaż statek", Vector2(150, 48), 18)
+	var trade := UiStyle.button("Nasz handel", Vector2(140, 48), 18)
+	trade.tooltip_text = "Sprzedaż nadwyżek na Starym Kontynencie własnymi statkami"
+	trade.pressed.connect(trade_wanted.emit)
+	row.add_child(trade)
+	_show = UiStyle.button("Pokaż", Vector2(84, 48), 18)
 	_show.pressed.connect(ship_wanted.emit)
 	row.add_child(_show)
 	visible = false

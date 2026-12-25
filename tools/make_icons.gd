@@ -98,6 +98,17 @@ func _run() -> void:
 		brig.append(sail[0])
 		_offsets.append(sail[1])
 	await _take(brig, out.path_join("build_ship.png"), 118.0, 16.0)
+	# the ships of our own yards
+	for id: StringName in defs.ships:
+		var look := ShipLook.of(id)
+		var rig := look.rig()
+		root.add_child(rig)
+		rig.setup(ShaderMaterial.new(), 0.0)
+		rig.pose(1.0, 0.15)
+		var ship: Array[ArrayMesh] = [look.hull(7.0), look.rigging(1.0), _whole(rig)]
+		_offsets = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		rig.queue_free()
+		await _take(ship, out.path_join("build_%s.png" % id), 118.0, 16.0)
 	_offsets = []
 	for turn: int in GULL_TURNS:
 		for flap: int in GULL_FLAPS:
@@ -107,6 +118,16 @@ func _run() -> void:
 			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
 		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
 	quit()
+
+
+## Everything visible under a node in one mesh.
+func _whole(node: Node3D) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var m := part as MeshInstance3D
+		if m.is_visible_in_tree():
+			st.append_from(m.mesh, 0, node.global_transform.affine_inverse() * m.global_transform)
+	return st.commit()
 
 
 ## The fish on the racks.

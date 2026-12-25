@@ -1,0 +1,21 @@
+class_name ShipDef
+extends Resource
+## A kind of ship a shipyard can build for the settlement. Instances live in res://data/ships/*.tres (made by
+## tools/make_data.gd); how it looks is a matter of the view.
+
+@export var id: StringName
+@export var display_name: String
+## "Zamów …"
+@export var ordered: String
+@export_multiline var description: String
+## Goods for each of the stages it is built in.
+@export var stage_cost: Dictionary[StringName, int] = {}
+## Goods it takes on board.
+@export var hold: int = 0
+## Half of the hull's width with the fenders (m).
+@export var half_width: float = 2.1
+## Crews of net houses sail it, or it carries surplus goods to the Old Continent.
+@export var fishes := false
+@export var trades := false
+## Names offered to the player.
+@export var names: Array[String] = []

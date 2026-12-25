@@ -1,5 +1,5 @@
 class_name CutterRig
-extends Node3D
+extends ShipRig
 ## Boom, gaff, sails and pennant of a cutter; they are set and taken in together (used at sea and in the shipyard).
 
 static var _meshes: Array[ArrayMesh] = []
@@ -13,22 +13,16 @@ var _pennant := MeshInstance3D.new()
 var _roll := MeshInstance3D.new()
 
 
-## wood: the material of the hull; the sails get their own.
 func setup(wood: Material, water_y: float) -> void:
 	if _meshes.is_empty():
 		_meshes = [CutterMesh.boom(), CutterMesh.gaff(), CutterMesh.mainsail(), CutterMesh.headsail(CutterMesh.STAYSAIL),
 			CutterMesh.headsail(CutterMesh.JIB), CutterMesh.pennant(), CutterMesh.rolled_main()]
-	var cloth := ShaderMaterial.new()
-	var flag := ShaderMaterial.new()
-	for m: ShaderMaterial in [cloth, flag]:
-		m.shader = ShipView.SHADER
-		m.set_shader_parameter("water_y", water_y)
-	cloth.set_shader_parameter("swell", 0.05)
-	flag.set_shader_parameter("wave", 0.09)
+	var sails := cloth(water_y, &"swell", 0.05)
+	var flag := cloth(water_y, &"wave", 0.09)
 	var parts: Array[MeshInstance3D] = [_boom, _gaff, _main, _staysail, _jib, _pennant]
 	for i: int in parts.size():
 		parts[i].mesh = _meshes[i]
-		parts[i].material_override = wood if i < 2 else cloth if i < 5 else flag
+		parts[i].material_override = wood if i < 2 else sails if i < 5 else flag
 	_roll.mesh = _meshes[6]
 	_roll.material_override = wood
 	_boom.add_child(_roll)
@@ -42,7 +36,6 @@ func setup(wood: Material, water_y: float) -> void:
 		_boom.add_child(part)
 
 
-## k: 0 = furled, 1 = set. out: how far the boom swings to the side (radians).
 func pose(k: float, out: float) -> void:
 	_boom.rotation.y = out
 	_main.basis = _between(CutterMesh.furled_main(), smoothstep(0.0, 0.75, k))

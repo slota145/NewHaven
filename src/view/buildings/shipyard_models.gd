@@ -496,16 +496,16 @@ static func plank_mesh() -> ArrayMesh:
 # --- around the ship on the stocks --------------------------------------------------------------------------
 
 ## Props that keep it upright, blocks under the keel, and boards on both sides to stand on.
-static func staging(built: float, high: float, paved: bool) -> ArrayMesh:
+static func staging(built: float, high: float, paved: bool, look: ShipLook = ShipLook.of(&"cutter")) -> ArrayMesh:
 	var m := MeshBuilder.new()
-	var ship := stocks(high)
+	var ship := stocks(high, look.foot)
 	if built > 0.0 and built < 7.0:
 		for z: float in [-5.0, -3.3, -1.6, 0.1, 1.8, 3.5]:
 			m.box(Vector3(-0.35, rail_y(high, z), z - 0.14), Vector3(0.35, rail_y(high, z) + 0.2, z + 0.14), WOOD, true)
 	if built > 0.45 and built < 7.0:
 		for z: float in [-3.95, 0.0, 3.0]:
 			for s: int in [-1, 1]:
-				var w := maxf(CutterMesh.side(0.1, z), 0.25) if built > 1.6 else 0.3
+				var w := maxf(look.side(0.1, z), 0.25) if built > 1.6 else 0.3
 				var hull := ship * Vector3(-s * w, 0.0 if built > 1.6 else -0.7, z)
 				var foot := Vector3(s * 2.0, floor_y(high, paved, s * 2.0, hull.z), hull.z)
 				m.beam(foot, hull, 0.14, LIGHT)
@@ -534,14 +534,14 @@ static func board_y(high: float, z: float) -> float:
 
 
 ## Where the ship stands while it is built, in the building's space: with the stern to the water.
-static func stocks(high: float) -> Transform3D:
-	return on_slip(high, ShoreFace.STOCKS)
+static func stocks(high: float, foot := CutterMesh.FOOT) -> Transform3D:
+	return on_slip(high, ShoreFace.STOCKS, foot)
 
 
 ## The ship with its middle at z on the slipway, or beyond its end already in the water.
-static func on_slip(high: float, z: float) -> Transform3D:
+static func on_slip(high: float, z: float, foot := CutterMesh.FOOT) -> Transform3D:
 	var tilt := atan((high + 0.2) / 13.5)
-	var up := rail_y(high, z) + 0.2 - CutterMesh.FOOT
+	var up := rail_y(high, z) + 0.2 - foot
 	var water := BuildingModels.FLOOR_Y - high - 0.1
 	var gone := smoothstep(7.0, 12.5, z)
 	# the stern floats already while the bow still leaves the slipway: it dips and comes up again

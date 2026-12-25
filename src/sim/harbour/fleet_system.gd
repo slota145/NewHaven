@@ -1,6 +1,6 @@
 class_name FleetSystem
 extends RefCounted
-## Shipyards and the settlement's own ships. The player orders a cutter and names it; the shipwrights build it in stages
+## Shipyards and the settlement's own ships. The player orders a ship and names it; the shipwrights build it in stages
 ## (ProductionSystem), and once it is ready it is launched in daylight, with some people looking on. Then it sails to a
 ## free place at a pier or a quay, or drops its anchor not far away.
 
@@ -18,7 +18,7 @@ const REST_TICKS := 25
 ## Metres per tick, and per tick² down the slipway.
 const SPEED := 1.0
 const SLIDE := 0.055
-## Half of the hull's width with the fenders (m).
+## Half of a cutter's width with the fenders (m).
 const HALF_WIDTH := 2.1
 ## Straight wall on both sides of the middle of a mooring (cells), and how far from the yard anchors are dropped.
 const WALL := 3
@@ -31,9 +31,12 @@ var occupied: Dictionary[int, bool] = {}
 
 ## Trips of the sea fishers.
 var fishing: SeaFishing
+## Voyages of the merchant ships.
+var trade: SeaTrade
 
 var _sim: Simulation
 var _next_id := 1
+var _plain_cutter: ShipDef
 var _chart: SeaChart
 var _chart_of := -1
 ## Where people stand at a launch, by yard.
@@ -43,23 +46,56 @@ var _stands: Dictionary[int, PackedInt32Array] = {}
 func _init(sim: Simulation) -> void:
 	_sim = sim
 	fishing = SeaFishing.new(sim, self)
+	trade = SeaTrade.new(sim, self)
+
+
+## What such a ship is like; a cutter, when nobody has said.
+func def_of(kind: StringName) -> ShipDef:
+	var def: ShipDef = _sim.ship_defs.get(kind)
+	if def == null:
+		if _plain_cutter == null:
+			_plain_cutter = ShipDef.new()
+			_plain_cutter.id = &"cutter"
+			_plain_cutter.fishes = true
+			_plain_cutter.half_width = HALF_WIDTH
+		def = _plain_cutter
+	return def
+
+
+func half_width(boat: Boat) -> float:
+	return def_of(boat.kind).half_width
+
+
+## Where those who come to the ship set out from: its net house, or for a merchant ship the nearest store (-1 = nobody comes).
+func base_of(boat: Boat) -> int:
+	var home: Building = _sim.buildings.buildings.get(boat.home)
+	if home:
+		return _sim.routine.door_cell(home)
+	if not def_of(boat.kind).trades:
+		return -1
+	var at := boat.pose(_sim.tick)
+	var size := _sim.region.size
+	return _sim.logistics.store_near(_sim.region.index(clampi(floori(at.x), 0, size - 1), clampi(floori(at.y), 0, size - 1)))
 
 
 # --- orders -------------------------------------------------------------------------------------------------
 
-## The player orders a cutter; an empty name is chosen for them.
-func order(building_id: int, name: String) -> bool:
+## The player orders a ship; an empty name is chosen for them.
+func order(building_id: int, name: String, kind: StringName = &"cutter") -> bool:
 	var b: Building = _sim.buildings.buildings.get(building_id)
 	if b == null or not b.done or not _def(b).slip:
-		_sim.events.command_failed.emit("Kuter można zamówić tylko w gotowej stoczni")
+		_sim.events.command_failed.emit("Statek można zamówić tylko w gotowej stoczni")
 		return false
 	if b.order:
-		_sim.events.command_failed.emit("Na pochylni stoi już kuter „%s”" % b.order.name)
+		_sim.events.command_failed.emit("Na pochylni stoi już statek „%s”" % b.order.name)
 		return false
+	var def := def_of(kind)
 	b.order = ShipOrder.new()
+	b.order.kind = def.id
+	b.order.cost = def.stage_cost.duplicate()
 	b.order.name = name.strip_edges().left(ShipOrder.LONGEST_NAME)
 	if b.order.name == "":
-		b.order.name = free_name()
+		b.order.name = free_name(def.id)
 	b.cycle_active = false
 	b.work = 0
 	_sim.chronicle.add(&"ship_ordered", [b.order.name])
@@ -85,13 +121,15 @@ func _give_back(b: Building) -> void:
 	var stages := b.order.stage + (1 if b.cycle_active else 0)
 	if _sim.setup.free_building:
 		return
-	for good: StringName in _def(b).recipe_inputs:
+	var cost := ShipOrder.stage_cost(b, _def(b))
+	for good: StringName in cost:
 		@warning_ignore("integer_division")
-		_sim.stockpile.add(good, _def(b).recipe_inputs[good] * stages / 2)
+		_sim.stockpile.add(good, cost[good] * stages / 2)
 
 
 ## A name no ship of the settlement has, another one every day.
-func free_name() -> String:
+func free_name(kind: StringName = &"cutter") -> String:
+	var list := NAMES if def_of(kind).names.is_empty() else def_of(kind).names
 	var used: Dictionary[String, bool] = {}
 	for boat: Boat in boats.values():
 		used[boat.name] = true
@@ -100,11 +138,11 @@ func free_name() -> String:
 			used[b.order.name] = true
 	@warning_ignore("integer_division")
 	var from := absi(hash(_sim.world_seed)) + _sim.tick / GameCalendar.MINUTES_PER_DAY + used.size()
-	for i: int in NAMES.size():
-		var name := NAMES[(from + i) % NAMES.size()]
+	for i: int in list.size():
+		var name := list[(from + i) % list.size()]
 		if not used.has(name):
 			return name
-	return "%s %d" % [NAMES[from % NAMES.size()], used.size() + 1]
+	return "%s %d" % [list[from % list.size()], used.size() + 1]
 
 
 func yards() -> Array[Building]:
@@ -227,6 +265,7 @@ func step() -> void:
 				if boat.crew.is_empty() and tick % 60 == boat.id % 60 and _in_the_way(boat):
 					sail_to_place(boat)
 	fishing.step()
+	trade.step()
 
 
 ## People want to see it, so not at night and not without a word.
@@ -248,6 +287,7 @@ func _launch(b: Building) -> void:
 	boat.id = _next_id
 	_next_id += 1
 	boat.name = b.order.name
+	boat.kind = b.order.kind
 	boat.yard = b.id
 	b.order = null
 	# faster and faster down the slipway, then the water stops it. The stern goes first.
@@ -344,7 +384,8 @@ func sail_to_place(boat: Boat) -> void:
 	var here := boat.pose(_sim.tick)
 	var from := Vector2(here.x, here.y)
 	var at_sea := boat.phase == Boat.Phase.OUT
-	var start := from if at_sea else from + Vector2(boat.out) * 4.0
+	var far := boat.phase == Boat.Phase.AWAY
+	var start := Vector2(from.x, _sim.region.size + SeaTrade.OFFING) if far else from if at_sea else from + Vector2(boat.out) * 4.0
 	boat.has_place = false
 	_note_occupied()
 	var avoid := others(boat)
@@ -360,7 +401,13 @@ func sail_to_place(boat: Boat) -> void:
 		var way := chart().way(start, at + Vector2(out) * 4.0, avoid)
 		if way.size() < 2:
 			continue
-		_plan(boat, from, way, at, out)
+		if far:
+			# from the horizon, its bow towards us
+			way.insert(0, from)
+			boat.track[-1] = 18000
+			_plan(boat, from, SeaChart.rounded(way), at, out, true)
+		else:
+			_plan(boat, from, way, at, out)
 		break
 	refresh()
 
@@ -376,6 +423,11 @@ func others(boat: Boat) -> Array[Vector2]:
 				out.append(Vector2(other.place.x, other.place.y) / 100.0)
 			if other.phase == Boat.Phase.OUT:
 				out.append(Vector2(other.track[-3], other.track[-2]) / 100.0)
+	var visitor := _sim.harbour.ship
+	if visitor and visitor.phase == Ship.Phase.MOORED:
+		var at := visitor.pose(_sim.tick)
+		for along: float in [-7.0, 0.0, 7.0]:
+			out.append(Vector2(at.x, at.y) + Vector2(sin(at.z), cos(at.z)) * along)
 	return out
 
 
@@ -433,12 +485,13 @@ func _places(from: Vector2, avoid: Array[Vector2], boat: Boat) -> Array[Array]:
 	return out
 
 
-## The same for decks alone: for a boat with a crew, those near its net house that can be reached on foot.
+## The same for decks alone: for a boat with a crew, those near its net house (or a store) that can be reached on foot.
 func _piers(from: Vector2, boat: Boat) -> Array[Array]:
 	var out: Array[Array] = []
 	var keep := _sim.harbour.lane()
 	var home: Building = _sim.buildings.buildings.get(boat.home)
-	var near := ProductionSystem.centre(home) if home else from
+	var base := base_of(boat)
+	var near := ProductionSystem.centre(home) if home else Walk.centre(base, _sim.region.size) if base >= 0 else from
 	for cell: int in _sim.roads.decks:
 		var kind: int = _sim.roads.kinds[cell]
 		if not RoadSystem.is_harbour(kind) or _sim.roads.decks[cell] != _sim.roads.level_of(kind):
@@ -446,14 +499,14 @@ func _piers(from: Vector2, boat: Boat) -> Array[Array]:
 		var at := Vector2i(cell % _sim.region.size, floori(cell / float(_sim.region.size)))
 		for d: Vector2i in PathGrid.NEIGHBOURS:
 			if _alongside(at, d, kind, keep):
-				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + HALF_WIDTH)
+				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + half_width(boat))
 				out.append([middle.distance_to(near) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0, middle, d])
 	out.sort()
-	if home:
+	if base >= 0:
 		# only those its crew can walk to, unless there are none
 		var good: Array[Array] = []
 		for i: int in range(0, mini(out.size(), 160), 4):
-			if good.size() < 8 and not fishing.beside(out[i][1], out[i][2], home).is_empty():
+			if good.size() < 8 and not fishing.beside(out[i][1], out[i][2], base, half_width(boat), home == null).is_empty():
 				good.append(out[i])
 		return good
 	if out.size() > 8:
@@ -568,7 +621,7 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for boat: Boat in boats.values():
 		list.append(boat.to_dict())
-	return {"next": _next_id, "boats": list, "fishing": fishing.to_dict()}
+	return {"next": _next_id, "boats": list, "fishing": fishing.to_dict(), "trade": trade.to_dict()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -577,6 +630,7 @@ func from_dict(d: Dictionary) -> void:
 	_chart = null
 	_next_id = int(d.get("next", 1))
 	fishing.from_dict(d.get("fishing", {}))
+	trade.from_dict(d.get("trade", {}))
 	for e: Dictionary in d.get("boats", []):
 		var boat := Boat.from_dict(e)
 		boats[boat.id] = boat

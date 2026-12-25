@@ -20,6 +20,8 @@ const HELP_EVERY := 10
 ## Metres of walking a load is worth more: by the building's priority, and when it stands.
 const PRIORITY_METRES := 20.0
 const URGENT_METRES := 60.0
+## Goods for sale wait until the settlement has what it needs.
+const SALE_METRES := 40.0
 
 ## Kept in a granary though nobody eats it as it is.
 const RAW_FOOD: Array[StringName] = [&"grain", &"flour"]
@@ -228,7 +230,7 @@ func take_job(c: Citizen, only := 0, cart := false, food_only := false) -> bool:
 ## to next, or -1 when the trip is over.
 func next_cell(c: Citizen) -> int:
 	var h: Haul = hauls[c.id]
-	if h.building_id == Letters.QUAY:
+	if h.building_id < 0:
 		var cell := _next_at_quay(c, h)
 		if cell != -2:
 			return cell
@@ -263,22 +265,22 @@ func next_cell(c: Citizen) -> int:
 
 ## The same for goods that go to a ship, or back from the quay. -2 = from here on it is a trip to a store.
 func _next_at_quay(c: Citizen, h: Haul) -> int:
-	var letters := _sim.letters
-	var quay := letters.porter_cell()
+	var place := _quayside(h.building_id)
+	var quay := place.porter_cell() if place else -1
 	if not h.loaded:
-		if quay < 0 or (letters.short(h.good) <= 0 if h.deliver else letters.short(h.good) >= 0):
+		if quay < 0 or (place.short(h.good) <= 0 if h.deliver else place.short(h.good) >= 0):
 			_end(c.id)
 			return -1
 		var source := store_near(quay, h.good) if h.deliver else quay
 		if c.cell != source:
 			return source
 		_count(h, -1)
-		h.count = mini(h.count, letters.spare(h.good) if h.deliver else -letters.short(h.good))
+		h.count = mini(h.count, place.spare(h.good) if h.deliver else -place.short(h.good))
 		h.loaded = h.count > 0
 		if h.loaded and h.deliver:
 			_sim.stockpile.add(h.good, -h.count)
 		elif h.loaded:
-			letters._take(h.good, h.count)
+			place.take(h.good, h.count)
 			h.building_id = 0
 		_count(h, 1)
 		if not h.loaded:
@@ -286,7 +288,7 @@ func _next_at_quay(c: Citizen, h: Haul) -> int:
 			return -1
 		if not h.deliver:
 			return -2
-	if quay < 0 or letters.short(h.good) <= 0:
+	if quay < 0 or not place.accepts(h.good):
 		_count(h, -1)
 		h.deliver = false  # nobody waits for it any more
 		h.building_id = 0
@@ -294,38 +296,62 @@ func _next_at_quay(c: Citizen, h: Haul) -> int:
 		return -2
 	if c.cell != quay:
 		return quay
-	letters.put(h.good, h.count)
+	place.put(h.good, h.count)
 	_end(c.id)
 	return -1
 
 
-## The best trip between the stores and the quay, or null; its score is in _quay_score.
-func _for_the_ship(from: int) -> Haul:
-	var letters := _sim.letters
-	if letters.list.is_empty() and letters.quay.is_empty() and _sim.privileges.order() == null:
-		return null
-	var quay := letters.porter_cell()
-	if quay < 0:
-		return null
-	var best: Haul = null
+## The quay, or the hold of one of our ships; null when it has sailed.
+func _quayside(id: int) -> Quayside:
+	return _sim.letters if id == Letters.QUAY else _sim.fleet.trade.dock(id)
+
+
+## Somebody is on the way to such a place with goods.
+func expected(id: int) -> bool:
+	return _coming.has(id) and _coming[id].values().any(func(n: int) -> bool: return n > 0)
+
+
+## The best trip between the stores and the ships, or null; its score is in _quay_score.
+func _for_the_ships(from: int) -> Haul:
 	_quay_score = INF
-	for good: StringName in letters.goods():
-		var short := letters.short(good)
+	var best: Haul = null
+	if not (_sim.letters.list.is_empty() and _sim.letters.quay.is_empty() and _sim.privileges.order() == null):
+		best = _for_the_ship(from, Letters.QUAY, null, 0.0)
+	for boat: Boat in _sim.fleet.boats.values():
+		if boat.phase == Boat.Phase.MOORED and _sim.fleet.trade.trades(boat):
+			best = _for_the_ship(from, SeaTrade.place_id(boat.id), best, SALE_METRES)
+	return best
+
+
+## The best trip between the stores and one place at the water, if it is better than the best so far.
+func _for_the_ship(from: int, id: int, so_far: Haul, extra: float) -> Haul:
+	var best := so_far
+	var place := _quayside(id)
+	var quay := place.porter_cell() if place else -1
+	if quay < 0:
+		return best
+	var room := place.room()
+	if room < Quayside.ANY and _coming.has(id):
+		for good: StringName in _coming[id]:
+			room -= _coming[id][good]
+	for good: StringName in place.goods():
+		var short := place.short(good)
 		var deliver := short > 0
-		var left := absi(short) - _promised(Letters.QUAY, good, deliver)
+		var left := absi(short) - _promised(id, good, deliver)
 		var count := mini(left, _sim.balance.carry_capacity)
 		if deliver:
-			count = mini(count, letters.spare(good) - _booked.get(good, 0))
+			left = mini(left, room)
+			count = mini(mini(count, room), place.spare(good) - _booked.get(good, 0))
 		if count <= 0 or count < mini(left, MIN_LOAD):
 			continue
 		var store := store_near(quay, good)
-		var score := metres(from, store if deliver else quay) + metres(store, quay)
+		var score := metres(from, store if deliver else quay) + metres(store, quay) + extra
 		if score < _quay_score:
 			_quay_score = score
 			best = Haul.new()
 			best.good = good
 			best.count = count
-			best.building_id = Letters.QUAY
+			best.building_id = id
 			best.deliver = deliver
 	return best
 
@@ -475,7 +501,7 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 	if not only and not cart and not food_only:
 		_open = left
 		_open_tick = _sim.tick
-		var ship := _for_the_ship(from)
+		var ship := _for_the_ships(from)
 		if ship and _quay_score < best_score:
 			return ship
 	return best

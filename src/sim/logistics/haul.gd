@@ -4,7 +4,7 @@ extends RefCounted
 
 var good: StringName
 var count := 0
-## The building the goods come from or go to (0 = gone meanwhile: the load goes to a store; Letters.QUAY = the quay).
+## The building the goods come from or go to (0 = gone meanwhile: the load goes to a store; less than 0: a Quayside, Letters.QUAY = the quay).
 var building_id := 0
 ## True: from a store into the building's input. False: from the building's output to a store.
 var deliver := false

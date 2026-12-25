@@ -1,12 +1,14 @@
 class_name Boat
 extends RefCounted
-## One of the settlement's own ships (data only; for now fishing cutters, sent out by SeaFishing). Moves along a planned track like Ship.
+## One of the settlement's own ships (data only): fishing cutters, sent out by SeaFishing, and merchant ships (SeaTrade). Moves along a planned track like Ship.
 
 ## SLIDE: down the slipway. REST: afloat, before its way is planned. SAIL: under way. MOORED: at a deck or at anchor.
-## OUT: on a fishing trip, until it turns for home.
-enum Phase { SLIDE, REST, SAIL, MOORED, OUT }
+## OUT: on a fishing trip, until it turns for home. VOYAGE: outward bound for the Old Continent. AWAY: out of sight.
+enum Phase { SLIDE, REST, SAIL, MOORED, OUT, VOYAGE, AWAY }
 
 var id := 0
+## ShipDef.
+var kind: StringName = &"cutter"
 var name := ""
 var phase := Phase.SLIDE
 ## The shipyard it was built in.
@@ -34,6 +36,13 @@ var hold := 0
 var casts := PackedInt32Array()
 var hauled := 0
 var side := 1
+## A merchant ship: goods (or gold) on board, what it will bring back, when the last load came, when it is due, and
+## whether the player has told it to leave.
+var cargo: Dictionary[StringName, int] = {}
+var earned := 0
+var load_tick := 0
+var back_tick := 0
+var leaving := false
 
 
 func pose(time: float) -> Vector3:
@@ -56,6 +65,8 @@ func sails(time: float) -> float:
 			# taken in when the circle is closed, set again for the next one (after the last: for the way home)
 			k *= 1.0 - smoothstep(-10.0, 0.0, time - casts[i * 4 + 1]) * (1.0 - smoothstep(-6.0, 3.0, time - casts[i * 4 + 3]) * (0.0 if i == casts_planned() - 1 else 1.0))
 		return k
+	if phase == Phase.VOYAGE:
+		return smoothstep(0.0, 12.0, time - set_tick)
 	if phase != Phase.SAIL:
 		return 0.0
 	return smoothstep(0.0, 12.0, time - set_tick) * (1.0 - smoothstep(0.0, 12.0, time - furl_tick))
@@ -76,11 +87,13 @@ func net_at(time: float) -> int:
 
 
 func to_dict() -> Dictionary:
-	var d := {"id": id, "name": name, "phase": phase, "yard": yard, "track": Array(track), "set": set_tick, "furl": furl_tick,
+	var d := {"id": id, "name": name, "kind": kind, "phase": phase, "yard": yard, "track": Array(track), "set": set_tick, "furl": furl_tick,
 		"place": [place.x, place.y, place.z], "out": [out.x, out.y], "has": has_place}
 	if home or hold or not crew.is_empty():
 		d["fishing"] = {"home": home, "crew": crew.duplicate(), "wait": wait_tick, "idle": idle_until, "hold": hold,
 			"casts": Array(casts), "hauled": hauled, "side": side}
+	if earned or not cargo.is_empty():
+		d["trade"] = {"cargo": cargo.duplicate(), "earned": earned, "load": load_tick, "back": back_tick, "leaving": leaving}
 	return d
 
 
@@ -88,6 +101,7 @@ static func from_dict(d: Dictionary) -> Boat:
 	var b := Boat.new()
 	b.id = int(d["id"])
 	b.name = str(d["name"])
+	b.kind = StringName(d.get("kind", "cutter"))
 	b.phase = int(d["phase"]) as Phase
 	b.yard = int(d["yard"])
 	for v: Variant in d["track"]:
@@ -108,4 +122,11 @@ static func from_dict(d: Dictionary) -> Boat:
 		b.casts.append(int(v))
 	b.hauled = int(f.get("hauled", 0))
 	b.side = int(f.get("side", 1))
+	var t: Dictionary = d.get("trade", {})
+	for good: Variant in t.get("cargo", {}):
+		b.cargo[StringName(good)] = int(t["cargo"][good])
+	b.earned = int(t.get("earned", 0))
+	b.load_tick = int(t.get("load", 0))
+	b.back_tick = int(t.get("back", 0))
+	b.leaving = bool(t.get("leaving", false))
 	return b

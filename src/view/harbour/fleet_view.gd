@@ -1,6 +1,6 @@
 class_name FleetView
 extends Node3D
-## The settlement's own cutters: down the slipway with a splash, rocking, under sail with a wake, and moored at a
+## The settlement's own ships: down the slipway with a splash, rocking, under sail with a wake, and moored at a
 ## deck or at anchor. Their names are on both bows.
 
 const DROPS := 90
@@ -22,7 +22,8 @@ var _heaps: Dictionary[int, ArrayMesh] = {}
 class Ship3D:
 	extends Node3D
 	var hull := Node3D.new()
-	var rig := CutterRig.new()
+	var look: ShipLook
+	var rig: ShipRig
 	var foam := MeshInstance3D.new()
 	var wake := MeshInstance3D.new()
 	var ties := MeshInstance3D.new()
@@ -66,10 +67,12 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 func _make(boat: Boat) -> Ship3D:
 	var s := Ship3D.new()
 	add_child(s)
+	s.look = ShipLook.of(boat.kind)
+	s.rig = s.look.rig()
 	s.wood.shader = ShipView.SHADER
 	s.wood.set_shader_parameter("water_y", _water())
 	s.add_child(s.hull)
-	for mesh: ArrayMesh in [CutterMesh.hull(), CutterMesh.rigging(), CutterMesh.boards()] if _nodes.is_empty() else _shared():
+	for mesh: ArrayMesh in s.look.ready_parts():
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		part.material_override = s.wood
@@ -86,17 +89,17 @@ func _make(boat: Boat) -> Ship3D:
 		text.modulate = Color("#f3e3b4")
 		text.double_sided = false
 		text.shaded = true
-		text.transform = CutterMesh.name_board(side) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012))
+		text.transform = s.look.name_board(side) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012))
 		# long names are written smaller
 		var long := ThemeDB.fallback_font.get_string_size(boat.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * text.pixel_size
-		text.pixel_size *= minf(1.0, 1.75 / maxf(long, 0.1))
+		text.pixel_size *= minf(1.0, s.look.name_width / maxf(long, 0.1))
 		text.visibility_range_end = 60.0
 		s.hull.add_child(text)
 	s.light.light_color = Color("#ffb84a")
 	s.light.omni_range = 6.0
-	s.light.position = Vector3(0.55, 2.7, -2.4)
+	s.light.position = s.look.lantern
 	s.hull.add_child(s.light)
-	for flat: Array in [[s.foam, CutterMesh.foam()], [s.wake, ShipMesh.wake()]]:
+	for flat: Array in [[s.foam, s.look.foam_part()], [s.wake, ShipMesh.wake()]]:
 		var node: MeshInstance3D = flat[0]
 		node.mesh = flat[1]
 		node.material_override = _white
@@ -119,21 +122,12 @@ func _make(boat: Boat) -> Ship3D:
 	return s
 
 
-## Meshes of a ship that is here already.
-func _shared() -> Array[ArrayMesh]:
-	var out: Array[ArrayMesh] = []
-	var other: Ship3D = _nodes.values()[0]
-	for i: int in 3:
-		out.append((other.hull.get_child(i) as MeshInstance3D).mesh)
-	return out
-
-
 ## Ships afloat, by number.
 func hulls() -> Dictionary[int, Vector3]:
 	var out: Dictionary[int, Vector3] = {}
 	for id: int in _nodes:
 		var boat: Boat = _sim.fleet.boats.get(id)
-		if boat and boat.phase in [Boat.Phase.REST, Boat.Phase.SAIL, Boat.Phase.MOORED]:
+		if boat and boat.phase in [Boat.Phase.REST, Boat.Phase.SAIL, Boat.Phase.MOORED, Boat.Phase.VOYAGE]:
 			var pose := boat.pose(_sim.tick)
 			out[id] = Vector3(pose.x, _water() + 1.5, pose.y)
 	return out
@@ -171,6 +165,9 @@ static func _room(yard: Building) -> Transform3D:
 
 
 func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void:
+	s.visible = boat.phase != Boat.Phase.AWAY
+	if not s.visible:
+		return
 	var pose := boat.pose(time)
 	var before := boat.pose(time - 0.5)
 	var speed := Vector2(pose.x - before.x, pose.y - before.y).length() * 2.0
@@ -184,7 +181,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		# how far down the slipway it is; its bow looks at the land
 		var room := _room(yard)
 		var z := (room.affine_inverse() * Vector3(pose.x, 0, pose.y)).z
-		var at := room * ShipyardModels.on_slip(ShipyardModels.high_of(yard), z)
+		var at := room * ShipyardModels.on_slip(ShipyardModels.high_of(yard), z, s.look.foot)
 		afloat = smoothstep(9.0, 13.0, z)
 		s.hull.transform = at * Transform3D(Basis.IDENTITY.slerp(rocking.basis.orthonormalized(), afloat), rocking.origin * afloat)
 		_throw(at, pose, smoothstep(2.5, 6.0, z) * clampf(speed * 1.6, 0.0, 1.0), now)
@@ -196,8 +193,8 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	var flat := level.translated(Vector3(0, 0.09, 0))
 	s.foam.visible = afloat > 0.5
 	s.foam.transform = flat.scaled_local(Vector3(1.0 + 0.05 * sin(now * 1.7 + boat.id), 1.0, 1.0))
-	s.wake.visible = speed > 0.3 and afloat > 0.5 and boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT]
-	s.wake.transform = flat.scaled_local(Vector3(0.55, 1.0, 0.5 * clampf(fast, 0.2, 1.0)))
+	s.wake.visible = speed > 0.3 and afloat > 0.5 and boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT, Boat.Phase.VOYAGE]
+	s.wake.transform = flat.scaled_local(Vector3(s.look.wake.x, 1.0, s.look.wake.y * clampf(fast, 0.2, 1.0)))
 	s.wake.transparency = 1.0 - fast
 	# the boom is swung away from the net that hangs over the hold
 	var part := SeaWork.stage(boat, time)
@@ -206,7 +203,10 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	s.rig.pose(sails, boom)
 	if boat.home:
 		_nets.show_net(boat, s.hull.transform, time, now)
-	_fill(boat, s, part)
+	if _sim.fleet.trade.trades(boat):
+		_stow(boat, s)
+	else:
+		_fill(boat, s, part)
 	s.wood.set_shader_parameter("night", night)
 	s.light.visible = night > 0.05
 	s.light.light_energy = 1.2 * night
@@ -215,7 +215,9 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	if tied and s.tied_to != boat.place:
 		s.tied_to = boat.place
 		_tie(boat, s, level)
-	s.crew_node.visible = boat.phase != Boat.Phase.MOORED and boat.crew.is_empty()
+	# the sailors of a merchant ship live on it and go below at night
+	var home := boat.phase == Boat.Phase.MOORED and _sim.fleet.trade.trades(boat) and night < 0.5
+	s.crew_node.visible = home or boat.phase != Boat.Phase.MOORED and boat.crew.is_empty()
 	if s.crew_node.visible:
 		_crew(boat, s, sails, now)
 
@@ -261,15 +263,31 @@ func _fill(boat: Boat, s: Ship3D, part: Vector2) -> void:
 	s.fish.mesh = _heaps[level] if level else null
 
 
+## The goods on board can be counted: a piece for every load.
+func _stow(boat: Boat, s: Ship3D) -> void:
+	var state := hash(boat.cargo)
+	if state == s.level:
+		return
+	s.level = state
+	var pieces: Array[StringName] = []
+	for good: StringName in boat.cargo:
+		for i: int in 1 if good == Letters.GOLD else ceili(boat.cargo[good] / float(CargoView.PER_LOAD)):
+			pieces.append(good)
+	s.fish.mesh = null if pieces.is_empty() else CogLook.cargo(pieces)
+
+
 ## One at the tiller, one on the foredeck: at the launch they wave, then they work the ropes.
 func _crew(boat: Boat, s: Ship3D, sails: float, now: float) -> void:
 	var launched := boat.phase <= Boat.Phase.REST
 	var hauling := sails > 0.0 and sails < 1.0
+	var moored := boat.phase == Boat.Phase.MOORED
 	for i: int in 2:
 		var look := Color(3, 1, i, 0) if i else Color(1, 2 + 16, 2, 0)
-		look.a = 17.0 + fmod(now / 0.7 + i * 0.4, 1.0) if launched and (i == 1 or fmod(now, 6.0) > 3.0) else 9.0 + fmod(now * (0.8 if i else 0.2), 1.0) if hauling or i == 0 else 0.0
+		look.a = 17.0 + fmod(now / 0.7 + i * 0.4, 1.0) if launched and (i == 1 or fmod(now, 6.0) > 3.0) else 9.0 + fmod(now * (0.8 if i else 0.2), 1.0) if hauling or i == 0 and not moored else 0.0
 		var angle := 0.0 if i == 0 else PI * 0.5 if launched else 0.4
-		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), CutterMesh.HELM if i == 0 else CutterMesh.FOREDECK))
+		if moored:
+			angle = sin(now * 0.13 + i * 2.0 + boat.id) * 1.5
+		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), s.look.helm if i == 0 else s.look.bow_hand))
 		s.crew.set_instance_custom_data(i, look)
 
 
@@ -303,8 +321,8 @@ func _tie(boat: Boat, s: Ship3D, level: Transform3D) -> void:
 		var out := Vector3(boat.out.x, 0, boat.out.y)
 		var side := 1.0 if (level.basis * Vector3.RIGHT).dot(out) < 0.0 else -1.0
 		for z: float in [4.2, -4.6]:
-			var from := level * Vector3(side * CutterMesh.side(1.3, z), 1.7, z)
-			var foot := level * Vector3(side * (FleetSystem.HALF_WIDTH + 0.3), 0, z * 0.68)
+			var from := level * Vector3(side * s.look.side(1.3, z), s.look.rail, z)
+			var foot := level * Vector3(side * (_sim.fleet.half_width(boat) + 0.3), 0, z * 0.68)
 			foot.y = _sim.roads.height_m(floori(foot.x), floori(foot.z)) + 0.12
 			ShipView._rope(m, from, foot, 0.22)
 			m.box(foot - Vector3(0.14, 0.12, 0.14), foot + Vector3(0.14, 0.1, 0.14), ShipyardModels.IRON)

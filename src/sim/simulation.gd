@@ -56,6 +56,8 @@ var terrain_defs: Dictionary[StringName, TerrainDef] = {}
 var letter_defs: Dictionary[StringName, LetterDef] = {}
 ## Pages of the Book of Privileges.
 var privilege_defs: Dictionary[StringName, PrivilegeDef] = {}
+## Ships our yards can build (without them: cutters).
+var ship_defs: Dictionary[StringName, ShipDef] = {}
 ## The common balance before the setup's speeds.
 var _base_balance: BalanceConfig
 var _commands: Array[SimCommand] = []
@@ -66,7 +68,8 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 		p_building_defs: Dictionary[StringName, BuildingDef] = {},
 		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}, p_names: NameList = null,
 		p_letter_defs: Dictionary[StringName, LetterDef] = {},
-		p_privilege_defs: Dictionary[StringName, PrivilegeDef] = {}) -> void:
+		p_privilege_defs: Dictionary[StringName, PrivilegeDef] = {},
+		p_ship_defs: Dictionary[StringName, ShipDef] = {}) -> void:
 	_base_balance = p_balance if p_balance != null else BalanceConfig.new()
 	setup = p_setup if p_setup != null else GameSetup.new()
 	balance = setup.apply_to(_base_balance)
@@ -74,6 +77,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	terrain_defs = p_terrain_defs
 	letter_defs = p_letter_defs
 	privilege_defs = p_privilege_defs
+	ship_defs = p_ship_defs
 	privileges = Privileges.new(self)  # the others ask it for their limits
 	calendar = GameCalendar.new(balance.days_per_season)
 	tick = balance.start_minute_of_day

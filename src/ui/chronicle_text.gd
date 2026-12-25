@@ -48,11 +48,15 @@ static func line(entry: Dictionary) -> String:
 		"ship_left":
 			return "Statek „%s” odpłynął." % a
 		"ship_ordered":
-			return "W stoczni zamówiono kuter „%s”." % a
+			return "W stoczni zamówiono statek „%s”." % a
 		"ship_ready":
-			return "Kuter „%s” jest gotowy! Zaraz będzie wodowanie." % a
+			return "Statek „%s” jest gotowy! Zaraz będzie wodowanie." % a
 		"ship_launched":
-			return "Kuter „%s” zjechał na wodę!" % a
+			return "Statek „%s” zjechał na wodę!" % a
+		"trade_left":
+			return "„%s” wypływa z towarem na Stary Kontynent. Pomyślnych wiatrów!" % a
+		"trade_back":
+			return "„%s” wraca z kontynentu! W skrzyni brzęczy złoto: %s." % [a, b]
 		"first_harvest":
 			return "Pierwsze żniwa za nami! Tego zboża nikt nam nie przywiózł, sami je wyhodowaliśmy."
 		"first_vegetables":
@@ -158,4 +162,6 @@ static func symbol(kind: String) -> String:
 			return "letter"
 		"built", "extended":
 			return "hammer"
-	return "anchor" if kind.begins_with("ship") or kind in ["port_ready", "settlers_landed", "first_net"] else "book"
+	if kind == "trade_back":
+		return "gold"
+	return "anchor" if kind.begins_with("ship") or kind == "trade_left" or kind in ["port_ready", "settlers_landed", "first_net"] else "book"

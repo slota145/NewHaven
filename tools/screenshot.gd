@@ -196,6 +196,10 @@ func _run() -> void:
 		await _hunt(game, out, part)
 		quit()
 		return
+	if part in ["cog", "cog_sea", "cog_gold", "cog_yard", "cog_load", "cog_ui"]:
+		await _cog(game, out, part)
+		quit()
+		return
 	if part in ["shipyard", "shipyard_late", "launch", "shipyard_quay", "shipyard_ui"]:
 		await _shipyard(game, out, part)
 		quit()
@@ -3510,6 +3514,111 @@ func _shipyard(game: Node, out: String, part: String) -> void:
 		game.rig.target = Vector3(at.x, 0, at.y)
 		await _frames(40)
 		_save(out, "launch_" + str(goal[0]))
+
+
+## The merchant cog. cog: at the pier and at sea; cog_yard: growing on the slipway; cog_load: porters and the hold;
+## cog_ui: ordering it and the trade panel.
+func _cog(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 8)
+	sim.stockpile.add_all({&"bread": 900, &"wood": 700, &"planks": 700, &"stone": 200, &"fish": 60, &"wool": 40, &"cheese": 30, &"shoes": 12} as Dictionary[StringName, int])
+	var yard_def: BuildingDef = sim.building_defs[&"shipyard"]
+	var spot := ShoreFace.nearest(sim, yard_def, Vector2i(roundi(map.size * 0.5), map.size - 40), 70)
+	var yard: Building = sim.buildings.buildings[sim.buildings.place(&"shipyard", Vector2i(spot.x, spot.y), spot.z)]
+	_done_at_once(sim, yard)
+	map.remove_trees_in(yard.rect().grow(12))
+	var c := map.index(int(ShoreFace.at(yard, 0.0, 1.0).x), int(ShoreFace.at(yard, 0.0, 1.0).y))
+	var yaw := yard.rotation * 90.0
+	if part == "cog_ui":
+		_hour(sim, 10)
+		game.build_tool.selected.emit(yard.id)
+		_look(game, c, yaw + 38.0, 24.0)
+		await _frames(30)
+		_save(out, "cog_order")
+		game.build_tool.selected.emit(0)
+	sim.fleet.order(yard.id, "Pękata Berta", &"cog")
+	if part == "cog_yard":
+		game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+		_hour(sim, 10)
+		for goal: Array in [[1, 0.95], [2, 0.95], [4, 0.5], [6, 0.9]]:
+			yard.order.stage = goal[0]
+			yard.cycle_active = true
+			yard.work = roundi(ProductionSystem.cycle_work(yard, yard_def) * goal[1])
+			yard.status = ProductionSystem.Status.WORKING
+			_arrive(game)
+			_look(game, c, yaw + 38.0, 15.0)
+			await _frames(40)
+			_save(out, "cog_stage_%d" % goal[0])
+		return
+	var shore := Vector2i.ZERO
+	for dx: int in [-24, -30, 28, 34, 40]:
+		var x := yard.origin.x + dx
+		var z := map.size - 1
+		while z > 0 and map.is_water(x, z):
+			z -= 1
+		var plan := sim.roads.plan(Vector2i(x, z), Vector2i(x + 2, mini(z + 22, map.size - 2)), RoadSystem.Kind.PIER_LOW)
+		if plan.problem == RoadSystem.Problem.NONE:
+			sim.roads.build(plan.from, plan.to, RoadSystem.Kind.PIER_LOW)
+			shore = Vector2i(x, z)
+			break
+	map.remove_trees_in(Rect2i(shore - Vector2i(14, 16), Vector2i(28, 24)))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	yard.order.stage = ShipOrder.STAGES
+	while sim.fleet.boats.is_empty() or sim.fleet.boats.values()[0].phase != Boat.Phase.MOORED:
+		sim.step()
+	yard.wanted_workers = 0
+	sim.workforce.mark_changed()
+	var boat: Boat = sim.fleet.boats.values()[0]
+	var trade := sim.fleet.trade
+	_hour(sim, 8)
+	if part == "cog_load" or part == "cog_ui":
+		for good: StringName in [&"stone", &"wool", &"cheese", &"shoes", &"planks"]:
+			trade.set_sale(good, true, 10)
+		while trade.loaded(boat) < 34:
+			sim.step()
+		if part == "cog_ui":
+			game.trade_panel.open()
+			await _frames(20)
+			_save(out, "cog_trade")
+			game.trade_panel.choose(&"stone")
+			await _frames(20)
+			_save(out, "cog_trade_good")
+			return
+	for view: Array in [["side", 80.0, 27.0], ["back", 215.0, 15.0]] if part == "cog" else [["deck", 200.0, 11.0], ["bow", 35.0, 13.0]] if part == "cog_load" else []:
+		_sail_look(game, boat, view[1], view[2])
+		await _frames(40)
+		_save(out, "cog_" + str(view[0]))
+	if part in ["cog", "cog_load"]:
+		return
+	if part == "cog_gold":
+		boat.cargo[&"stone"] = 40
+		trade.send(boat.id)
+		while boat.phase != Boat.Phase.AWAY:
+			sim.step()
+		while boat.phase != Boat.Phase.MOORED:
+			sim.step()
+		_sail_look(game, boat, 50.0, 11.0)
+		await _frames(40)
+		_save(out, "cog_gold")
+		return
+	boat.cargo[&"stone"] = 40
+	boat.leaving = true
+	while boat.phase != Boat.Phase.VOYAGE or sim.tick < boat.set_tick + 14:
+		sim.step()
+	for view: Array in [["sea_side", 80.0, 27.0], ["sea_bow", 35.0, 24.0], ["sea_back", 205.0, 24.0]]:
+		_sail_look(game, boat, view[1], view[2])
+		await _frames(40)
+		_save(out, "cog_" + str(view[0]))
+
+
+func _sail_look(game: Node, boat: Boat, turn: float, far: float) -> void:
+	var sim: Simulation = game.runner.simulation
+	_arrive(game)
+	var at := boat.pose(sim.tick)
+	_look(game, sim.region.index(clampi(int(at.x), 0, sim.region.size - 1), clampi(int(at.y), 0, sim.region.size - 1)), rad_to_deg(at.z) + turn, far)
+	game.rig.target = Vector3(at.x, 2.0, at.y)
 
 
 ## Sea fishers. trip_shore: the net house, going on board, carrying the catch; trip_net: laying the net and winding it

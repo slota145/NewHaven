@@ -35,6 +35,11 @@ var _flock: Stepper
 var _crops: CropPicker
 ## Ordering a ship in a yard.
 var _order_row: HBoxContainer
+var _kinds: HBoxContainer
+var _kind: StringName = &"cutter"
+var _order: Button
+## The name that was offered, as long as the player has not written another one.
+var _offered := ""
 var _ship_name: LineEdit
 var _cancel_ship: Button
 ## Adding a wing, tower, … to an older building: the question, its price, and the choice of the side.
@@ -50,6 +55,9 @@ var _flip := false
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
+	for id: StringName in [&"cutter", &"cog"]:
+		if sim.ship_defs.has(id):
+			_kinds.add_child(_ship_card(sim.ship_defs[id]))
 	sim.events.building_removed.connect(func(id: int) -> void:
 		if id == _id:
 			show_building(0))
@@ -102,6 +110,9 @@ func _ready() -> void:
 	_crops = CropPicker.new(45.0, 4)
 	_crops.picked.connect(func(crop: StringName) -> void: _sim.submit(SetCropCommand.new(_id, crop)))
 	stack.add_child(_crops)
+	_kinds = HBoxContainer.new()
+	_kinds.add_theme_constant_override("separation", 8)
+	stack.add_child(_kinds)
 	_order_row = HBoxContainer.new()
 	_order_row.add_theme_constant_override("separation", 8)
 	stack.add_child(_order_row)
@@ -109,13 +120,13 @@ func _ready() -> void:
 	_ship_name.custom_minimum_size = Vector2(156, 48)
 	_ship_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ship_name.max_length = ShipOrder.LONGEST_NAME
-	_ship_name.placeholder_text = "Nazwa kutra"
+	_ship_name.placeholder_text = "Nazwa statku"
 	_ship_name.add_theme_font_size_override("font_size", 18)
 	_ship_name.text_submitted.connect(func(_t: String) -> void: _order_ship())
 	_order_row.add_child(_ship_name)
-	var build := UiStyle.button("Zamów kuter", Vector2(132, 48), 18)
-	build.pressed.connect(_order_ship)
-	_order_row.add_child(build)
+	_order = UiStyle.button("Zamów kuter", Vector2(132, 48), 18)
+	_order.pressed.connect(_order_ship)
+	_order_row.add_child(_order)
 	_cancel_ship = UiStyle.button("Anuluj zamówienie", Vector2(0, 44), 17)
 	_cancel_ship.pressed.connect(func() -> void: _sim.submit(OrderShipCommand.new(_id, "", true)))
 	stack.add_child(_cancel_ship)
@@ -149,7 +160,9 @@ func show_building(id: int) -> void:
 	if changed:
 		if _ship_name.has_focus():
 			_ship_name.release_focus()
-		_ship_name.text = _sim.fleet.free_name() if id and _sim else ""
+		_ship_name.text = ""
+		if id and _sim:
+			_offer_name()
 		shown.emit(id)
 
 
@@ -225,9 +238,50 @@ func _refresh_annex(b: Building, def: BuildingDef) -> void:
 		_annex_text.text = text
 
 
+func _offer_name() -> void:
+	_offered = _sim.fleet.free_name(_kind)
+	_ship_name.text = _offered
+
+
+## A kind of ship to choose from: its picture and its name.
+func _ship_card(def: ShipDef) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = UiTheme.CARD
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 118)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.set_pressed_no_signal(def.id == _kind)
+	var picture := UiTheme.picture(UiTheme.icon("build_" + def.id), 78)
+	b.add_child(picture)
+	picture.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	picture.offset_top = 8
+	picture.offset_bottom = 86
+	var name_of := UiTheme.ink(def.display_name, 18)
+	name_of.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_child(name_of)
+	name_of.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	name_of.offset_top = -36
+	name_of.offset_bottom = -10
+	b.pressed.connect(func() -> void:
+		UiSound.tap()
+		_choose_ship(def, b))
+	return b
+
+
+func _choose_ship(def: ShipDef, card: Button) -> void:
+	_kind = def.id
+	for other: Node in _kinds.get_children():
+		(other as Button).set_pressed_no_signal(other == card)
+	_order.text = def.ordered
+	if _ship_name.text == _offered:
+		_offer_name()
+	_refresh()
+
+
 func _order_ship() -> void:
 	_ship_name.release_focus()
-	_sim.submit(OrderShipCommand.new(_id, _ship_name.text))
+	_sim.submit(OrderShipCommand.new(_id, _ship_name.text, false, _kind))
 	_ship_name.text = ""
 
 
@@ -277,7 +331,8 @@ func _refresh() -> void:
 	_order_row.visible = b.done and def != null and def.slip and b.order == null
 	_cancel_ship.visible = b.done and b.order != null and b.order.launch_tick < 0
 	if _order_row.visible and _ship_name.text == "" and not _ship_name.has_focus():
-		_ship_name.text = _sim.fleet.free_name()
+		_offer_name()
+	_kinds.visible = _order_row.visible and _kinds.get_child_count() > 1
 	_pause.visible = b.done and producer
 	_crops.visible = b.done and def != null and def.garden
 	if _crops.visible and b.crop != _crops.current and b.crop != &"":
@@ -613,10 +668,14 @@ func _show_yard(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 	var status := b.status as ProductionSystem.Status
 	var built := ShipOrder.built(b, def)
 	if b.order == null:
-		lines.append("Kuter rybacki: %d etapów, na każdy %s." % [ShipOrder.STAGES, UiStyle.goods_text(def.recipe_inputs, _goods)])
-		lines.append("Nadaj mu imię i zamów — szkutnicy zbudują go na pochylni.")
+		var ship := _sim.fleet.def_of(_kind)
+		if ship.description != "":
+			lines.append(ship.description)
+		var cost := def.recipe_inputs if ship.stage_cost.is_empty() else ship.stage_cost
+		lines.append("%d etapów budowy, na każdy %s." % [ShipOrder.STAGES, UiStyle.goods_text(cost, _goods)])
 	else:
-		lines.append("Kuter „%s”" % UiTheme.plain(b.order.name))
+		var ship := _sim.fleet.def_of(b.order.kind)
+		lines.append("%s „%s”" % [ship.display_name if ship.display_name != "" else "Kuter", UiTheme.plain(b.order.name)])
 		if b.order.ready():
 			var left := maxi(b.order.launch_tick - _sim.tick, 0) if b.order.launch_tick >= 0 else 0
 			@warning_ignore("integer_division")
