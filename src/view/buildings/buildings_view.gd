@@ -197,7 +197,7 @@ func _refresh(id: int) -> void:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	var node: MeshInstance3D = _nodes.get(id)
 	if node == null:
-		node = GardenNode.new() if def.garden else PigPenNode.new() if PigKeeping.pigs(def) else PastureNode.new() if def.pasture else FieldNode.new() if def.field else MeshInstance3D.new()
+		node = GardenNode.new() if def.garden else PigPenNode.new() if PigKeeping.pigs(def) else CowPastureNode.new() if CowKeeping.cows(def) else PastureNode.new() if def.pasture else FieldNode.new() if def.field else MeshInstance3D.new()
 		if def.field:
 			(node as FieldNode).setup(_sim, b)
 		node.material_override = material

@@ -31,7 +31,15 @@ func run() -> void:
 			rows.append(line.split("\t"))
 	check(rows.size() == 3 and rows[1].size() == rows[0].size(), "a row for each stage")
 	check(int(rows[1][0]) >= 40 and int(rows[2][0]) >= 80, "with more people each time (%s, %s)" % [rows[1][0], rows[2][0]])
-	check(int(rows[1][1]) == 19 and int(rows[2][1]) == 38, "every building found its place")
+	var unit: int = bench.UNIT.size()
+	var first: int = unit + bench.PORT.size() + bench.MORE[0].size()
+	check(int(rows[1][1]) == first and int(rows[2][1]) == first + unit + bench.MORE[1].size(), "every building found its place (%s, %s)" % [rows[1][1], rows[2][1]])
+	check(int(rows[1][2]) > 15 and int(rows[2][2]) > int(rows[1][2]), "with their animals (%s, %s)" % [rows[1][2], rows[2][2]])
+	var all: Array = bench.UNIT + bench.PORT
+	for more: Array in bench.MORE:
+		all.append_array(more)
+	var missing: Array = root.get_node("DefDatabase").buildings.keys().filter(func(id: StringName) -> bool: return id not in all)
+	check(missing.is_empty(), "every kind of building is in it %s" % str(missing))
 	await wait_frames(6)
 	check(current_scene.get("_screen") != null and current_scene._screen.report == reports[0], "the menu shows the report")
 	current_scene._close_screen()

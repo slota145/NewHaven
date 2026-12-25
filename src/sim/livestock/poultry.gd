@@ -64,6 +64,16 @@ func flock(b: Building) -> Flock:
 	return b.flock
 
 
+## As many hens as wanted, with a rooster and three chicks, at once (the performance test).
+func settle(b: Building) -> void:
+	var f := flock(b)
+	while f.hens.size() < f.limit:
+		f.add(f.hens.size() % 3, f.hens.is_empty(), _sim.tick - GROW_TICKS * 2)
+	for i: int in 3:
+		f.add(i, false, _sim.tick)
+	f.crate = Flock.Crate.NONE
+
+
 ## Too many eggs wait at the coop.
 static func full(b: Building) -> bool:
 	return b.output.get(EGGS, 0) >= ProductionSystem.MIN_BUFFER * 2

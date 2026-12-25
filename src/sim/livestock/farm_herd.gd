@@ -1,10 +1,12 @@
 class_name FarmHerd
 extends RefCounted
-## The sheep of one pasture, or the pigs of a pen, and how things stand there (data only; what happens: Shepherding, PigKeeping).
+## The sheep or cows of one pasture, or the pigs of a pen, and how things stand there (data only; what happens:
+## Shepherding, PigKeeping, CowKeeping).
 
 ## What the shepherd is doing on the pasture. RAKE: dung for the fields; CLOSE: counting the sheep in the evening.
-## With pigs: emptying the pail into their trough, water for the mud, scratching a back.
-enum Chore { NONE, WATER, HAY, MOW, SHEAR, WATCH, RAKE, CLOSE, FEED, WET, SCRATCH }
+## With pigs: emptying the pail into their trough, water for the mud, scratching a back. With cows: milking one,
+## and tugging at one that does not want to go.
+enum Chore { NONE, WATER, HAY, MOW, SHEAR, WATCH, RAKE, CLOSE, FEED, WET, SCRATCH, MILK, TUG }
 ## The first sheep: ordered with the next ship, walking down the gangway, waiting in a cell, behind the shepherd, here.
 enum Coming { NONE, AT_SEA, LANDING, WAITING, LED, HOME }
 
@@ -14,7 +16,7 @@ class Sheep:
 	var id := 0
 	var ram := false
 	var born := 0
-	## Ticks since it was shorn (or born).
+	## Ticks since it was shorn (or born); a cow: since she was milked.
 	var wool := 0
 	## It was hungry since then: there is less wool.
 	var thin := false

@@ -91,6 +91,16 @@ func _initialize() -> void:
 		Color(0.45, 0.33, 0.22), Color(0.4, 0.46, 0.28), 2.2, false,
 		{"workers": 1, "outputs": {&"meat": 14, &"hide": 1}, "time": 60, "harvest": &"pigs", "jobs": ["świniarz", "świniarka"]}, [],
 		{"field": true, "pasture": true, "least": 60, "cut": 4, "fill": 4, "spots": [Vector3(0, 0, 0)], "poses": ["stand"]})
+	_building(&"cow_pasture", "Pastwisko krów", &"food", Vector2i(14, 12), {&"wood": 16, &"stone": 4, &"planks": 10}, 320,
+		"Obrysuj duży kawałek łąki, a płot, obora, paśnik i poidło powstaną same. Krowy potrzebują dużo miejsca i rosną powoli, ale dają mleko codziennie, także zimą, byle miały siano. Mleko można pić albo oddać do serowarni. Pierwsze krowy i byk przypłyną statkiem. Na mięso i skóry idzie tylko nadwyżka stada.",
+		Color(0.47, 0.6, 0.3), Color(0.82, 0.66, 0.36), 2.4, false,
+		{"workers": 1, "outputs": {&"milk": 2, &"meat": 1, &"hide": 1}, "time": 60, "harvest": &"cows", "jobs": ["krowiarz", "krowiarka"]}, [],
+		{"field": true, "pasture": true, "least": 100, "cut": 4, "fill": 4, "spots": [Vector3(0, 0, 0)], "poses": ["stand"]})
+	_building(&"dairy", "Serowarnia", &"food", Vector2i(9, 9), {&"wood": 10, &"stone": 10, &"planks": 10}, 380,
+		"Serowar grzeje mleko w miedzianym kotle, wlewa je do form, wyciska prasą i układa żółte kręgi na półkach. Ser syci bardziej niż mleko, z którego powstał, nie boi się zimy, a kupiec chętnie za niego płaci.",
+		Color(0.94, 0.9, 0.82), Color(0.42, 0.33, 0.22), 2.6, true,
+		{"workers": 1, "inputs": {&"milk": 4}, "outputs": {&"cheese": 5}, "time": 60, "buffer": 6, "jobs": ["serowar", "serowarka"]}, [],
+		{"spots": [Vector3(-2.6, 1.0, 0)], "poses": ["bench"], "gaps": [Rect2i(0, 7, 5, 2)], "door": Vector2i(2, 7)})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej zboża. Sieje się latem i jesienią, a żniwa są raz w roku, na początku lata: wtedy pomaga każdy, kto ma wolne ręce. Jeden zbiór starcza na długo, więc do pierwszych żniw osadę muszą wyżywić rybacy, myśliwi i zbieracze.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 576}, "time": 1680, "jobs": ["rolnik", "rolniczka"]}, [],

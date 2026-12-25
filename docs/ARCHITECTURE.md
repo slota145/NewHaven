@@ -920,3 +920,12 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Świniarz raz dziennie idzie z wiadrem do składu: bierze warzywa tylko ponad jedno na mieszkańca, inaczej same obierki (mniejszy miot i 12 mięsa); bez wiadra nie ma prosiąt.
   Widok: `PigPenNode` (chlew `StyModels` na planie L, błotko zależne od pory roku: jesienią największe, latem schnie i jest podlewane, zimą zamarza), `PigsView` na bazie `SheepView`.
   **Pogody (deszczu) w grze nie ma**, błotko zna tylko porę roku. Błoto i drapanie niczego nie zmieniają w zasadach. Testy: `test_pigs`, `test_pigs_view`.
+- **Krowy, mleko i ser (2026-12-25):** `CowKeeping` dziedziczy po `Shepherding`: 26 m² na krowę (3–10 sztuk), cielę rośnie 12 dni, dojenie rano i po południu
+  (2 mleka od krowy, głodna 1), siana zjada więcej niż owca, z nadwyżki stada mięso i skóry. `Sheep.wool` liczy u krów ticki od dojenia. Serowarnia: 4 mleka → 5 serów.
+  Widok: `CowPastureNode` (obora `CowModels` na planie L), `CowsView` na bazie `SheepView`. Krowa jest dojona tam, gdzie stoi: `CowsView` podaje węzłowi jej miejsce
+  (`cow`, `flank`, `lead`), a węzeł stawia przy niej krowiarza. Raz dziennie jedna nie chce iść na linie (`Chore.TUG`, tylko żart, nic nie daje).
+  `DairyModels` + `DairyWork` (przez `LeatherWork`, jak krawiec): kocioł, forma i prasa stoją na dziedzińcu, więc pracę widać bez otwierania budynku.
+- **Test wydajności nr 2 (2026-12-25):** etapy po 1, 2, 4, 7 i 10 jednostek (ok. 40–400 osób). Do `UNIT` dochodzi po kolei jeden zestaw z `MORE`, a na początku port
+  (nabrzeże, pomost, stocznia z gotowym kutrem, dom sieci), drogi i pomosty. Stada są od razu pełne (`Shepherding.settle`, `Poultry.settle`). Nowe kolumny:
+  zwierzęta i FPS w porcie. **Nowy rodzaj budynku trzeba dopisać do `MORE` albo `PORT`**: pilnuje tego `tests/test_benchmark.gd`. Gdy test zacznie mierzyć coś
+  nowego, podbij `Benchmark.TEST`, bo wyników o różnych numerach nie wolno porównywać.

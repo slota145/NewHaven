@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_pxfau"]
+
+[resource]
+script = ExtResource("1_pxfau")
+id = &"cow_pasture"
+display_name = "Pastwisko krów"
+description = "Obrysuj duży kawałek łąki, a płot, obora, paśnik i poidło powstaną same. Krowy potrzebują dużo miejsca i rosną powoli, ale dają mleko codziennie, także zimą, byle miały siano. Mleko można pić albo oddać do serowarni. Pierwsze krowy i byk przypłyną statkiem. Na mięso i skóry idzie tylko nadwyżka stada."
+category = &"food"
+footprint = Vector2i(14, 12)
+build_cost = Dictionary[StringName, int]({
+&"planks": 10,
+&"stone": 4,
+&"wood": 16
+})
+build_time = 320
+max_cut = 4
+max_fill = 4
+workers = 1
+job_male = "krowiarz"
+job_female = "krowiarka"
+recipe_outputs = Dictionary[StringName, int]({
+&"hide": 1,
+&"meat": 1,
+&"milk": 2
+})
+recipe_time = 60
+harvest = &"cows"
+wall_color = Color(0.47, 0.6, 0.3, 1)
+roof_color = Color(0.82, 0.66, 0.36, 1)
+wall_height = 2.4
+field = true
+pasture = true
+least_cells = 100
+work_spots = Array[Vector3]([Vector3(0, 0, 0)])
+work_poses = Array[String](["stand"])

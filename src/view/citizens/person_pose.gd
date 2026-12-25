@@ -80,6 +80,17 @@ static func forked(t: float) -> Vector3:
 	return Vector3(-0.1 + 0.35 * toss, 0.62 - 0.35 * dig + 0.5 * toss, 1.25 - 0.1 * toss)
 
 
+## Both hands on a rope, leaning back.
+static func tug(t: float) -> Angles:
+	var s := smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.62, 0.95, t))
+	var a := Angles.new()
+	a.arm = Vector2.ONE * -1.2
+	a.elbow = Vector2.ONE * (-0.2 - 0.4 * s)
+	a.grip = 0.6
+	a.bend = -0.26 - 0.16 * s
+	return a
+
+
 static func pull(t: float) -> Angles:
 	var down := smoothstep(0.25, 0.85, t) * (1.0 - smoothstep(0.9, 1.0, t))
 	var a := Angles.new()

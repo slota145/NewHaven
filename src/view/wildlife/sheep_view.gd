@@ -31,6 +31,10 @@ var buildings: BuildingsView
 var ships: ShipView
 var ears: SoundView
 var shown := 0
+## Metres between two behind the shepherd; how near two may stand (squared); up to which throw of the dice one lies down.
+var gap := GAP
+var space := 0.9
+var lazy := 0.58
 var _sim: Simulation
 var _clock: SimClock
 var _meshes: Array[MultiMesh] = []
@@ -100,7 +104,11 @@ func _models() -> Array[AnimalMeshes.Model]:
 
 ## Whether this view shows the herd that lives there.
 func _mine(node: PastureNode) -> bool:
-	return not node is PigPenNode
+	return not node is PigPenNode and not node is CowPastureNode
+
+
+func _voice(lamb: bool) -> StringName:
+	return &"lamb" if lamb else &"sheep"
 
 
 func _process(delta: float) -> void:
@@ -198,7 +206,7 @@ func _on_the_way(b: Building, node: PastureNode, time: float, passed: float) -> 
 				continue
 		if ahead != Vector2.INF:
 			if one.at == Vector2.INF:
-				one.at = ahead - Vector2.from_angle(i) * GAP * (i + 1)
+				one.at = ahead - Vector2.from_angle(i) * gap * (i + 1)
 			_follow(one, ahead, passed)
 			ahead = one.at
 		else:
@@ -214,25 +222,25 @@ func _on_the_way(b: Building, node: PastureNode, time: float, passed: float) -> 
 
 
 func _follow(one: Beast, ahead: Vector2, passed: float) -> void:
-	var gap := ahead - one.at
-	var far := gap.length()
+	var way := ahead - one.at
+	var far := way.length()
 	if far > 14.0:
-		one.at = ahead - gap / far * GAP
+		one.at = ahead - way / far * gap
 		return
-	if far > GAP:
-		_towards(one, ahead, clampf((far - GAP) * 3.0, 0.4, 5.0), passed, far - GAP)
+	if far > gap:
+		_towards(one, ahead, clampf((far - gap) * 3.0, 0.4, 5.0), passed, far - gap)
 	one.head = move_toward(one.head, 0.0, passed * 2.0)
 
 
 func _towards(one: Beast, goal: Vector2, speed: float, passed: float, most := INF) -> void:
-	var gap := goal - one.at
-	var step_ := minf(speed * passed, minf(gap.length(), most))
+	var way := goal - one.at
+	var step_ := minf(speed * passed, minf(way.length(), most))
 	if step_ <= 0.0:
 		return
-	one.at += gap.normalized() * step_
+	one.at += way.normalized() * step_
 	one.phase += step_
 	one.moves = true
-	one.yaw = lerp_angle(one.yaw, atan2(gap.x, gap.y), minf(passed * 5.0, 1.0))
+	one.yaw = lerp_angle(one.yaw, atan2(way.x, way.y), minf(passed * 5.0, 1.0))
 
 
 static func _smooth(from: float, to: float, passed: float) -> float:
@@ -267,7 +275,7 @@ func _graze(b: Building, node: PastureNode, time: float, passed: float) -> void:
 			node.gate_wanted = true
 		one.moves = false
 		if passed > 0.0:
-			if h.chore in [FarmHerd.Chore.SHEAR, FarmHerd.Chore.SCRATCH] and h.target == s.id:
+			if h.chore in [FarmHerd.Chore.SHEAR, FarmHerd.Chore.SCRATCH, FarmHerd.Chore.MILK, FarmHerd.Chore.TUG] and h.target == s.id:
 				_shorn(node, h, one, time, passed)
 			elif bed:
 				_to_bed(b, node, one, i)
@@ -363,16 +371,16 @@ func _live(b: Building, node: PastureNode, h: FarmHerd, s: FarmHerd.Sheep, one: 
 			return
 	if dice < 0.5:
 		one.does = Does.GRAZE
-	elif dice < 0.58 and _sim.calendar.season(_sim.tick) != 3:
+	elif dice < lazy and _sim.calendar.season(_sim.tick) != 3:
 		one.does = Does.REST
 		one.wait += 12.0
-	elif dice < 0.66:
+	elif dice < lazy + 0.08:
 		one.does = Does.STAND
 		one.wait *= 0.5
 	else:
 		_go(node, one, _near_middle(b, node), WALK * _rng.randf_range(0.8, 1.15), Does.GRAZE)
 	if _rng.randf() < 0.1:
-		_call(&"lamb" if lamb else &"sheep", one)
+		_call(_voice(lamb), one)
 
 
 func _shorn(node: PastureNode, h: FarmHerd, one: Beast, time: float, passed: float) -> void:
@@ -400,8 +408,10 @@ func _to_bed(_b: Building, node: PastureNode, one: Beast, i: int) -> void:
 		return
 	one.in_bed = true
 	if not _go(node, one, _bed(node, i), WALK * 1.5, Does.REST):
-		one.at = _bed(node, i)
-		one.way.clear()
+		one.way = [_bed(node, i)]
+		one.does = Does.STAND
+		one.then = Does.REST
+		one.speed = WALK
 
 
 ## Side by side under the roof, looking out over the nook; when it is full, before it.
@@ -423,6 +433,25 @@ func _bed(node: PastureNode, i: int) -> Vector2:
 func _bed_yaw(node: PastureNode, i: int) -> float:
 	var base := atan2(node.shed.basis.z.x, node.shed.basis.z.z)
 	return base + (PI * 0.5 if i >= 6 and i < 10 else 0.0) + 0.12 * (i % 3 - 1)
+
+
+## The bed of a grown one (x: which), or the place of a little one beside its mother (y: 1, 2...).
+func own_bed(node: PastureNode, i: int) -> Vector2i:
+	var h := node.herd()
+	var one := h.sheep[i]
+	var bed := 0
+	var place := 0
+	var mother := 0 if h.grown(one, _sim.tick) else one.mother
+	for s: FarmHerd.Sheep in h.sheep:
+		if s.id == (mother if mother else one.id) and h.grown(s, _sim.tick):
+			break
+		bed += 1 if h.grown(s, _sim.tick) else 0
+	if not h.grown(one, _sim.tick):
+		for s: FarmHerd.Sheep in h.sheep:
+			place += 1 if s.mother == one.mother and not h.grown(s, _sim.tick) else 0
+			if s == one:
+				break
+	return Vector2i(bed, place)
 
 
 # --- ways ---------------------------------------------------------------------------------------------------
@@ -514,7 +543,7 @@ func _apart(b: Building, node: PastureNode, passed: float) -> void:
 			if other == null or other == one:
 				continue
 			var d := one.at - other.at
-			if d.length_squared() > 0.9:
+			if d.length_squared() > space:
 				continue
 			var way := d.normalized() if d.length_squared() > 0.0001 else Vector2.from_angle(s.id * 2.4)
 			var next := one.at + way * minf(0.6 * passed, 0.06)

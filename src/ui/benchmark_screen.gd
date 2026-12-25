@@ -34,7 +34,7 @@ func _ready() -> void:
 	back.pressed.connect(back_pressed.emit)
 	top.add_child(back)
 	if report == "":
-		var about := UiStyle.label("Gra zbuduje coraz większe wioski i zmierzy, jak płynnie działają. Trwa to kilka minut. "
+		var about := UiStyle.label("Gra zbuduje coraz większe wioski, z portem, warsztatami i zwierzętami, i zmierzy, jak płynnie działają. Trwa to kilka minut. "
 			+ "Nie wychodź wtedy z gry i nie wygaszaj ekranu. Twoje zapisy pozostaną nietknięte. "
 			+ "Na końcu zobaczysz tabelę, którą możesz sfotografować albo skopiować.", 22)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -54,7 +54,7 @@ func _ready() -> void:
 		if head:
 			table = GridContainer.new()
 			table.columns = cells.size()
-			table.add_theme_constant_override("h_separation", 14)
+			table.add_theme_constant_override("h_separation", 10)
 			table.add_theme_constant_override("v_separation", 12)
 			column.add_child(table)
 		for cell: String in cells:
@@ -63,6 +63,6 @@ func _ready() -> void:
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if head:
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD
-				l.custom_minimum_size = Vector2(84, 0)
+				l.custom_minimum_size = Vector2(72, 0)
 				l.add_theme_color_override("font_color", UiStyle.GOLD)
 			table.add_child(l)

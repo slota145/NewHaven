@@ -210,6 +210,24 @@ const LINES: Dictionary[StringName, Array] = {
 		"Mył[em|am] buty rano. Nie wiem po co.",
 		"One leżą w błocie, a ja pracuję. Kto tu jest mądrzejszy?",
 	],
+	&"cow_pasture": [
+		"No chodź. No proszę. No… to może ja poczekam.",
+		"Ciągnął[em|am] ją godzinę. Potem pokazał[em|am] siano.",
+		"Ona żuje, ja myślę. Razem dajemy radę.",
+		"Dzień dobry, zimne ręce, przepraszam bardzo.",
+		"Łaciata patrzy na mnie z wyrzutem. Spóźnił[em|am] się dwie minuty.",
+		"Mleko prosto od krowy. Bliżej się nie da.",
+		"Cielę zjadło mi wstążkę od fartucha. Smakowała.",
+	],
+	&"dairy": [
+		"Mieszam w lewo. W prawo wychodzi kwaśny.",
+		"Dziury w serze? U nas pełny ser. Dziury są w drodze.",
+		"Ten krąg jest gotowy. Ten też. Ten jeszcze się zastanawia.",
+		"Próbuję tylko dla jakości. Trzeci raz dla pewności.",
+		"Ser lubi ciszę, chłód i komplementy.",
+		"Z mleka robię ser. Z czasu robię dobry ser.",
+		"Prasa skrzypi, ser milczy. Tak ma być.",
+	],
 	&"cart_shed": [
 		"Koło skrzypi, bo lubi śpiewać.",
 		"Kto pcha, ten jedzie. No, prawie.",
@@ -469,7 +487,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
-	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"dairy": ["serowar", "serowarka"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"shipyard": ["szkutnik", "szkutniczka"],
 }
 

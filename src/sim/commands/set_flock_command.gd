@@ -1,6 +1,6 @@
 class_name SetFlockCommand
 extends SimCommand
-## The player sets how many grown birds a coop keeps, or sheep a pasture, or pigs a pen.
+## The player sets how many grown birds a coop keeps, or sheep or cows a pasture, or pigs a pen.
 
 var building_id: int
 var limit: int

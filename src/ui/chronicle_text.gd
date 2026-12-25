@@ -97,6 +97,16 @@ static func line(entry: Dictionary) -> String:
 			return "Świnie zamieszkały w zagrodzie. Błotko sprawdzone, ocena: wyśmienite."
 		"first_piglets":
 			return "Urodziły się pierwsze prosięta! Są wszędzie. Głównie pod nogami."
+		"cows_landed":
+			return "Ze statku „%s” zeszły po trapie krowy. Powoli. Bardzo powoli. Kapitan zdążył zjeść obiad." % a
+		"cows_left":
+			return "Wędrowny handlarz zostawił nam krowy. Podobno to one zdecydowały, że dalej nie idą."
+		"first_cows":
+			return "Krowy zamieszkały na pastwisku. Rozejrzały się, pomyślały i zaczęły żuć."
+		"first_milk":
+			return "Pierwsze wiadro mleka! Krowa patrzyła, jakby to był jej pomysł."
+		"first_calf":
+			return "Urodziło się pierwsze cielę! Nogi ma na razie dłuższe niż plany."
 		"first_dung":
 			return "Pasterz zaniósł nawóz na pole. Pachnie wsią, a plony będą większe."
 		"first_net":
@@ -130,6 +140,8 @@ static func symbol(kind: String) -> String:
 			return "sheep"
 		"pigs_landed", "pigs_left", "first_pigs", "first_piglets":
 			return "pig"
+		"cows_landed", "cows_left", "first_cows", "first_milk", "first_calf":
+			return "cow"
 		"feast_today", "feast":
 			return "bell"
 		"built", "extended":

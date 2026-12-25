@@ -23,6 +23,7 @@ var wildlife: WildlifeView
 var hens: HensView
 var sheep: SheepView
 var pigs: PigsView
+var cows: CowsView
 var forage: ForageView
 var feast: FeastView
 var sounds: SoundView
@@ -152,6 +153,14 @@ func _ready() -> void:
 	pigs.buildings = buildings_view
 	pigs.ships = ship_view
 	pigs.process_priority = 1
+	cows = CowsView.new()
+	cows.name = "Cows"
+	world.add_child(cows)
+	cows.setup(sim, runner.clock)
+	cows.citizens = citizens_view
+	cows.buildings = buildings_view
+	cows.ships = ship_view
+	cows.process_priority = 1
 	forage = ForageView.new()
 	forage.name = "Forage"
 	world.add_child(forage)
@@ -181,6 +190,7 @@ func _ready() -> void:
 	hens.rig = rig
 	sheep.rig = rig
 	pigs.rig = rig
+	cows.rig = rig
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
 	sounds = SoundView.new()
@@ -201,6 +211,7 @@ func _ready() -> void:
 	hens.ears = sounds
 	sheep.ears = sounds
 	pigs.ears = sounds
+	cows.ears = sounds
 	buildings_view.clock = runner.clock
 	saver = GameSaver.new()
 	saver.runner = runner

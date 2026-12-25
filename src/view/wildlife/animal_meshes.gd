@@ -1,9 +1,9 @@
 class_name AnimalMeshes
 extends RefCounted
 ## Animals after assets/concepts/nature/wildlife_v01.jpg, made of boxes measured in cubes of 5 cm, looking towards +z.
-## The hens of the coop, the sheep and the pigs after livestock_v01.jpg. COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
+## The hens of the coop, the sheep, the pigs and the cows after livestock_v01.jpg. COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
 
-enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK, SHEEP, SHEEP_SHORN, RAM, RAM_SHORN, LAMB, PIG, PIG_MUDDY, HOG, HOG_MUDDY, PINK_PIGLET, PINK_PIGLET_MUDDY }
+enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK, SHEEP, SHEEP_SHORN, RAM, RAM_SHORN, LAMB, PIG, PIG_MUDDY, HOG, HOG_MUDDY, PINK_PIGLET, PINK_PIGLET_MUDDY, COW, COW_BLACK, BULL, CALF, CALF_BLACK }
 enum Bone { BODY, NECK, HEAD, FORE_L, FORE_R, HIND_L, HIND_R, TAIL, WING, WING_TIP }
 
 const CUBE := 0.05
@@ -48,6 +48,10 @@ static func material(model: Model) -> ShaderMaterial:
 			j = [Vector3(6, 5.4, 2.8), Vector3(6.4, -6.2, 3.2), Vector2(10.6, 6.6), Vector2(10.4, 8.6), Vector2(0.55, 0.05), 0.0, 4.4, 0.12]
 		Model.PIGLET, Model.PINK_PIGLET, Model.PINK_PIGLET_MUDDY:
 			j = [Vector3(3.8, 2.8, 1.8), Vector3(4, -3.4, 2), Vector2(5.6, 3.6), Vector2(5.4, 5), Vector2(0.55, 0.1), 0.0, 2.0, 0.08]
+		Model.COW, Model.COW_BLACK, Model.BULL:
+			j = [Vector3(12, 8.4, 5.4), Vector3(12.4, -10.6, 5.8), Vector2(18, 10), Vector2(22.6, 16.2), Vector2(1.18, 0.05), 0.0, 5.0, 0.2]
+		Model.CALF, Model.CALF_BLACK:
+			j = [Vector3(8.4, 4.6, 4), Vector3(8.6, -5.6, 4.2), Vector2(12.2, 5.4), Vector2(15.2, 8.6), Vector2(1.3, -0.35), 0.0, 2.9, 0.35]
 		Model.HARE:
 			j = [Vector3(2.8, 2.6, 1.2), Vector3(3.2, -2.6, 1.0), Vector2(4.6, 3), Vector2(5.4, 4), Vector2(0.55, 0.1), 0.75, 1.6, 0.2]
 		Model.FOX:
@@ -84,6 +88,7 @@ static func material(model: Model) -> ShaderMaterial:
 	s.set_shader_parameter("sits", j[5])
 	s.set_shader_parameter("side_width", float(j[6]) * CUBE)
 	s.set_shader_parameter("leap", j[7])
+	s.set_shader_parameter("chews", 1.0 if model >= Model.COW else 0.0)
 	_materials[model] = s
 	return s
 
@@ -146,6 +151,16 @@ func _make(model: Model) -> void:
 			_pig(true, model == Model.HOG_MUDDY)
 		Model.PINK_PIGLET, Model.PINK_PIGLET_MUDDY:
 			_pink_piglet(model == Model.PINK_PIGLET_MUDDY)
+		Model.COW:
+			_cow(COW_RED, COW_WHITE, false)
+		Model.COW_BLACK:
+			_cow(COW_DARK, COW_WHITE, false)
+		Model.BULL:
+			_cow(Color("#8a3f22"), Color("#7a361d"), true)
+		Model.CALF:
+			_calf(Color("#c4794a"))
+		Model.CALF_BLACK:
+			_calf(Color("#3a3230"))
 
 
 # --- pieces ------------------------------------------------------------------------------------------------
@@ -503,6 +518,115 @@ func _pink_piglet(muddy: bool) -> void:
 		var z := 2.8 if front else -3.4
 		_legs(front, MUD if muddy else c, 0.5, 1.6, z - 0.8, 1.8, 3.9, z + 0.8)
 		_legs(front, _dark(c, 0.8), 0.6, 0, z - 0.6, 1.7, 1.7, z + 0.7)
+
+
+# --- cattle ------------------------------------------------------------------------------------------------
+
+const COW_RED := Color("#b0592c")
+const COW_DARK := Color("#332c2a")
+const COW_WHITE := Color("#f0e6d6")
+const COW_PINK := Color("#e0a08e")
+const HORN := Color("#e6d9b4")
+
+
+## Seen from the side a long box on thin legs, with patches no two of which are alike; a bull has more neck than manners.
+func _cow(c: Color, patch: Color, bull: bool) -> void:
+	var w := 5.2 if bull else 4.9
+	_b(Bone.BODY, c, -w, 11.6, -13, w, 23.2, -4)
+	_b(Bone.BODY, c, -w - 0.2, 10.8, -4, w + 0.2, 23.0, 4.4)
+	_b(Bone.BODY, c, -w, 11.2, 4.4, w, 24.6 if bull else 23.4, 11)
+	_b(Bone.BODY, c, -w + 0.8, 12.6, -14, w - 0.8, 22.6, -13)
+	_b(Bone.BODY, c, -w + 0.9, 12.4, 11, w - 0.9, 21.8, 12.4)
+	_b(Bone.BODY, _dark(c, 0.94), -w + 1.4, 23.2, -12.6, w - 1.4, 24.0, 4)
+	_b(Bone.BODY, patch if not bull else _dark(c), -w + 1.0, 10.0, -5, w - 1.0, 11.0, 8)
+	if bull:
+		_b(Bone.BODY, c, -w + 0.6, 24.4, 5, w - 0.6, 25.8, 10.6)
+	else:
+		# large flecks with crooked rims, several boxes each: [side, z, y, to z, to y]
+		for f: Array in [[1, -12, 15, -6.5, 20], [1, -13.0, 17.4, -8.5, 23.2], [1, -9.6, 12.6, -5.4, 16.6], [1, -0.6, 17.4, 3.6, 23.0], [1, -2.4, 20.2, 2.0, 23.0], [1, 1.2, 15.0, 3.0, 18.4],
+				[1, 6.4, 11.2, 9.6, 15.8], [1, 7.6, 13.6, 11.0, 18.6], [-1, -9.6, 17.6, -3.4, 23.0], [-1, -7.6, 14.4, -2.2, 18.8], [-1, -11.4, 20.2, -8.8, 23.2],
+				[-1, 1.4, 10.8, 5.6, 16.4], [-1, 3.0, 14.4, 8.4, 19.4], [-1, 5.4, 18.4, 8.0, 21.4], [-1, 9.4, 11.2, 11.0, 14.0]]:
+			var side: float = f[0]
+			_b(Bone.BODY, patch, minf(side * (w - 0.3), side * (w + 0.26)), f[2], f[1], maxf(side * (w - 0.3), side * (w + 0.26)), f[4], f[3])
+		_b(Bone.BODY, patch, 0.6, 23.9, -12.4, 3.52, 24.12, -8.8)
+		_b(Bone.BODY, patch, -3.52, 23.9, -9.6, -0.4, 24.12, -3.6)
+		_b(Bone.BODY, patch, -0.8, 23.9, -7.2, 1.0, 24.12, -4.4)
+		_b(Bone.BODY, patch, 0.4, 23.9, -1.8, 3.52, 24.12, 3.2)
+		_b(Bone.BODY, patch, -3.3, 14.4, -14.1, 1.6, 20.5, -13.9)
+		_b(Bone.BODY, patch, -1.0, 13.0, -14.1, 3.3, 17.5, -13.9)
+		# the udder
+		_b(Bone.BODY, COW_PINK, -2.6, 8.9, -8.6, 2.6, 11.6, -3.8)
+		for x: float in [-1.7, 0.9]:
+			for z: float in [-7.7, -5.4]:
+				_b(Bone.BODY, _dark(COW_PINK, 0.86), x, 7.9, z, x + 0.8, 9.0, z + 0.8)
+	# tail with a tuft
+	_b(Bone.TAIL, c, -0.5, 14.5, -14.9, 0.5, 22.6, -14)
+	_b(Bone.TAIL, _dark(c) if bull else patch, -0.8, 11.0, -15.2, 0.8, 14.6, -13.8)
+	# neck
+	for i: int in 3:
+		var half := (4.1 if bull else 2.9) - i * 0.4
+		_b(Bone.NECK, c, -half, 14.6 + i * 1.6, 9.5 + i * 2.2, half, (24.6 if bull else 22.8) + i * 0.7, 13.6 + i * 2.2)
+	_b(Bone.NECK, patch if not bull else _dark(c), -1.2, 13.4, 10.8, 1.2, 16.2, 14.2)
+	if not bull:
+		# a collar with a bell
+		_b(Bone.NECK, Color("#6d3b22"), -2.8, 16.9, 13.4, 2.8, 24.2, 14.4)
+		_b(Bone.NECK, Color("#d9a63a"), -0.95, 14.6, 13.6, 0.95, 16.9, 15.4)
+		_b(Bone.NECK, Color("#a87a22"), -1.15, 14.2, 13.4, 1.15, 14.8, 15.6)
+	# head
+	_b(Bone.HEAD, c, -2.6, 20.4, 15.6, 2.6, 26.4, 20.4)
+	_b(Bone.HEAD, c, -2.0, 20.0, 20.4, 2.0, 24.4, 23.6)
+	_b(Bone.HEAD, patch if not bull else _dark(c, 0.9), -0.9, 21.4, 20.3, 0.9, 26.5, 20.55)
+	_b(Bone.HEAD, patch if not bull else _dark(c, 0.9), -0.8, 24.3, 20.4, 0.8, 24.5, 23.0)
+	_b(Bone.HEAD, COW_PINK if not bull else Color("#b98474"), -2.2, 19.7, 23.4, 2.2, 23.4, 25.2)
+	_pair(Bone.HEAD, _dark(COW_PINK, 0.5), 0.7, 21.7, 25.2, 1.4, 22.5, 25.27)
+	_b(Bone.HEAD, _dark(COW_PINK, 0.68), -1.5, 20.3, 25.2, 1.5, 20.6, 25.26)
+	_pair(Bone.HEAD, EYE, 2.6, 23.4, 18.6, 2.72, 24.7, 19.8)
+	_pair(Bone.HEAD, Color("#ffffff"), 2.68, 24.3, 19.3, 2.76, 24.6, 19.6)
+	_pair(Bone.HEAD, _dark(c, 0.9), 2.5, 23.6, 16.2, 5.2, 25.3, 17.2)
+	_pair(Bone.HEAD, COW_PINK, 2.9, 23.8, 17.2, 4.7, 24.8, 17.26)
+	if bull:
+		_pair(Bone.HEAD, HORN, 2.2, 25.8, 17.0, 5.0, 27.0, 18.2)
+		_pair(Bone.HEAD, HORN, 4.4, 26.8, 17.2, 5.5, 28.4, 18.3)
+		_pair(Bone.HEAD, _dark(HORN, 0.6), 4.7, 28.4, 17.6, 5.4, 29.4, 18.5)
+		_b(Bone.HEAD, _dark(c, 0.8), -1.8, 26.2, 16.4, 1.8, 27.4, 20.7)
+		# a ring in the nose
+		_b(Bone.HEAD, Color("#d9a63a"), -0.7, 20.0, 25.3, 0.7, 20.3, 25.6)
+		_pair(Bone.HEAD, Color("#d9a63a"), 0.5, 20.2, 25.3, 0.8, 21.3, 25.6)
+	else:
+		_pair(Bone.HEAD, HORN, 1.7, 26.2, 17.0, 2.9, 27.3, 18.0)
+		_pair(Bone.HEAD, HORN, 2.5, 27.1, 17.2, 3.4, 28.5, 18.1)
+		_b(Bone.HEAD, patch, -1.5, 26.3, 16.8, 1.5, 27.0, 20.0)
+	for front: bool in [true, false]:
+		var z := 8.4 if front else -10.8
+		_legs(front, c, 1.6, 5.2, z - 1.7, w - 0.1, 12.6, z + (1.9 if front else 2.4))
+		_legs(front, patch if not bull else c, 1.9, 1.6, z - 1.2, 4.3, 5.8, z + 1.3)
+		_legs(front, HOOF, 1.8, 0, z - 1.3, 4.4, 1.7, z + 1.6)
+
+
+func _calf(c: Color) -> void:
+	var white := COW_WHITE
+	_b(Bone.BODY, c, -2.7, 8.4, -6.4, 2.7, 14.4, 5.4)
+	_b(Bone.BODY, c, -2.2, 8.9, -7.1, 2.2, 14.0, 6.2)
+	_b(Bone.BODY, white, -2.0, 8.0, -4, 2.0, 8.6, 4)
+	_b(Bone.BODY, white, 2.4, 10.4, -4.6, 2.8, 13.6, -1.4)
+	_b(Bone.BODY, white, -2.8, 9.6, 0.4, -2.4, 13.2, 3.6)
+	_b(Bone.BODY, white, -1.4, 14.2, -1.6, 1.8, 14.55, 1.2)
+	_b(Bone.TAIL, c, -0.35, 9.6, -7.8, 0.35, 13.8, -7.1)
+	_b(Bone.TAIL, white, -0.5, 8.2, -7.9, 0.5, 9.8, -7.0)
+	_b(Bone.NECK, c, -1.7, 10.4, 4.6, 1.7, 15.6, 8.0)
+	_b(Bone.HEAD, c, -1.9, 13.6, 7.6, 1.9, 17.6, 11.0)
+	_b(Bone.HEAD, c, -1.4, 13.5, 11.0, 1.4, 16.2, 12.6)
+	_b(Bone.HEAD, white, -0.6, 14.8, 10.9, 0.6, 17.7, 11.12)
+	_b(Bone.HEAD, COW_PINK, -1.5, 13.3, 12.6, 1.5, 15.5, 13.5)
+	_pair(Bone.HEAD, _dark(COW_PINK, 0.5), 0.4, 14.5, 13.5, 0.9, 15.0, 13.56)
+	_pair(Bone.HEAD, EYE, 1.9, 15.2, 9.5, 2.0, 16.4, 10.5)
+	_pair(Bone.HEAD, Color("#ffffff"), 1.97, 16.0, 10.0, 2.04, 16.3, 10.3)
+	_pair(Bone.HEAD, _dark(c, 0.9), 1.8, 15.6, 7.9, 4.0, 17.0, 8.7)
+	for front: bool in [true, false]:
+		var z := 4.4 if front else -5.6
+		_legs(front, c, 0.8, 4.0, z - 1.0, 2.5, 9.0, z + 1.1)
+		_legs(front, white, 0.9, 1.0, z - 0.75, 2.2, 4.4, z + 0.8)
+		_legs(front, HOOF, 0.85, 0, z - 0.8, 2.25, 1.1, z + 1.0)
 
 
 # --- small ones -------------------------------------------------------------------------------------------

@@ -200,7 +200,8 @@ static func inside(stock: Dictionary[StringName, int]) -> Array[Array]:
 			out.append([StringName("heap_" + FORAGED[i]), at])
 	# crates under the table
 	for k: int in 2:
-		var kept: StringName = [&"eggs", &"pancakes"][k]
+		# two of these that there are
+		var kept := _kept(stock, k)
 		for i: int in mini(ceili(stock.get(kept, 0) / float(CRATE)), 2):
 			out.append([kept, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-1.72, BuildingModels.FLOOR_Y + 0.17, 1.95 + (k * 2 + i) * 0.7))])
 	for i: int in mini(ceili(stock.get(&"bread", 0) / 4.0), 12):
@@ -212,6 +213,15 @@ static func inside(stock: Dictionary[StringName, int]) -> Array[Array]:
 static func _hang(out: Array[Array], what: StringName, n: int, each: int, most: int, x: float, z: float, step: float) -> void:
 	for i: int in mini(ceili(float(n) / each), most):
 		out.append([what, Transform3D(Basis(Vector3.UP, 0.3 * (i % 3 - 1)), Vector3(x, POLE - 0.16, z + i * step))])
+
+
+## What stands under the table: the first two of these goods that there are.
+static func _kept(stock: Dictionary[StringName, int], k: int) -> StringName:
+	var there: Array[StringName] = []
+	for good: StringName in [&"cheese", &"milk", &"eggs", &"pancakes"]:
+		if stock.get(good, 0) > 0:
+			there.append(good)
+	return there[k] if k < there.size() else &""
 
 
 # --- cats --------------------------------------------------------------------------------------------------

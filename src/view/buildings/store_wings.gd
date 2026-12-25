@@ -177,8 +177,8 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 	for k: int in RACK.size():
 		for i: int in bundles(stock, RACK[k], CRATE, 2):
 			out.append([RACK[k], on_rack(k * 2 + i)])
-	# one place is left for eggs, pancakes and what was gathered: the first of them that there is
-	for good: StringName in [&"eggs", &"pancakes"] + FORAGED:
+	# one place is left for cheese, milk, eggs, pancakes and what was gathered: the first of them that there is
+	for good: StringName in [&"cheese", &"milk", &"eggs", &"pancakes"] + FORAGED:
 		if stock.get(good, 0) > 0:
 			out.append([good, on_rack(RACK.size() * 2)])
 			break

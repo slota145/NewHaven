@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_5jt5k"]
+
+[resource]
+script = ExtResource("1_5jt5k")
+id = &"dairy"
+display_name = "Serowarnia"
+description = "Serowar grzeje mleko w miedzianym kotle, wlewa je do form, wyciska prasą i układa żółte kręgi na półkach. Ser syci bardziej niż mleko, z którego powstał, nie boi się zimy, a kupiec chętnie za niego płaci."
+category = &"food"
+footprint = Vector2i(9, 9)
+gaps = Array[Rect2i]([Rect2i(0, 7, 5, 2)])
+door = Vector2i(2, 7)
+build_cost = Dictionary[StringName, int]({
+&"planks": 10,
+&"stone": 10,
+&"wood": 10
+})
+build_time = 380
+workers = 1
+job_male = "serowar"
+job_female = "serowarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"milk": 4
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"cheese": 5
+})
+recipe_time = 60
+buffer_cycles = 6
+wall_color = Color(0.94, 0.9, 0.82, 1)
+roof_color = Color(0.42, 0.33, 0.22, 1)
+wall_height = 2.6
+chimney = true
+work_spots = Array[Vector3]([Vector3(-2.6, 1, 0)])
+work_poses = Array[String](["bench"])

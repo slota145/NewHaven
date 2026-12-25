@@ -27,6 +27,9 @@ const GROWN_CHILD_SIZE := 0.85
 const DETAIL_DISTANCE := 42.0
 ## Where the hands of somebody with a rod are, and the middle of a load in the arms, from the feet.
 const ROD_HANDS := Vector3(0.0, 0.84, 0.38)
+## Poses of citizen.gdshader for the keeper of cows.
+const MILKING := 158.0
+const TUGGING := 160.0
 const LOAD := Vector3(0.0, 1.08, 0.42)
 ## Height of the underside of somebody sitting (without the clothes) over the place of the feet, and of the hips.
 const SITTING := 0.545
@@ -302,7 +305,9 @@ func _process(delta: float) -> void:
 				_sharpening[c.building_id] = [Transform3D(basis, pos), pose]
 			elif inside == Indoors.WORK:
 				pose = _work_pose(c, beat, chop, Transform3D(basis, pos), yaw)
-				if LeatherWork.sits(pose):
+				if pose >= MILKING and pose < MILKING + 2.0:
+					pos.y += LeatherModels.STOOL - SITTING * tall
+				elif LeatherWork.sits(pose):
 					pos.y += LeatherWork.seat(pose) - SITTING * tall
 					_show_craft(c, pose, Transform3D(basis, pos))
 				if pose >= 3.0 and pose < 4.0:
@@ -1139,6 +1144,10 @@ func _pastures(time: float) -> void:
 			if u > 0.16:
 				var at := node.shearing + Vector2(-0.95, -0.35)
 				_show_load(&"wool_heap", Transform3D(Basis.from_scale(Vector3.ONE * lerpf(0.35, 1.0, smoothstep(0.16, 0.85, u))), Vector3(at.x, _ground(at) + 0.01, at.y)))
+		if node is CowPastureNode:
+			for i: int in mini(ceili(b.output.get(CowKeeping.MILK, 0) / 8.0), CowModels.CANS):
+				_show_load(&"milk_can", node.bale(i))
+			continue
 		for i: int in mini(ceili(b.output.get(Shepherding.WOOL, 0) / 4.0), 6):
 			_show_load(&"wool", node.bale(i))
 
@@ -1471,7 +1480,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or GranaryWork.in_open(_keeps(c, b)) else Indoors.UNSEEN
 		if _tidies(c, b) != StoreWork.Job.INSIDE:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -1773,7 +1782,41 @@ func _shepherd_pose(c: Citizen, b: Building, beat: float, chop: float, at: Trans
 			return 140.25 if job.step >= 0.85 else 0.0
 		&"scratch":
 			return 138.5 + 0.12 * sin(_seconds * 9.0)
+		&"milk":
+			_milks(at)
+			return MILKING + fposmod(_seconds * 1.3, 1.0) * 0.998
+		&"tug":
+			var t := fposmod(_seconds / 1.9, 1.0)
+			_show_rope(node, at, t)
+			return TUGGING + t * 0.998
+		&"think":
+			return 84.0 + clampf((job.step - CowPastureNode.GIVES_UP) / (CowPastureNode.LURES - CowPastureNode.GIVES_UP), 0.0, 0.998)
+		&"lure":
+			_show_load(&"hay_wisp", Transform3D(at.basis * Basis(Vector3.UP, PI), at * (LOAD + Vector3(0, -0.12, -0.02))))
+			return 15.0 + fposmod(job.step / STEP_LENGTH, 1.0) * 0.998
 	return 0.0
+
+
+## The stool below, the pail before it, and by turns two streams of milk.
+func _milks(at: Transform3D) -> void:
+	_show_load(&"milk_stool", Transform3D(at.basis, at * Vector3(0, 0.0, -0.06)))
+	var pail := Vector3(0, 0.0, 0.62)
+	_show_load(&"milk_pail", Transform3D(at.basis, at * pail))
+	var left := fposmod(_seconds * 1.3, 1.0) < 0.5
+	var from := at * Vector3(-0.07 if left else 0.07, 0.42, 0.68)
+	if fposmod(_seconds * 2.6, 1.0) < 0.7:
+		_show_load(&"milk_stream", GranaryWork.between(from, at * (pail + Vector3(0.0, 0.2, 0.0))))
+
+
+## From the hands of somebody who pulls to the head of her who does not want to.
+func _show_rope(node: PastureNode, at: Transform3D, t: float) -> void:
+	var on := node as CowPastureNode
+	if on == null or on.cow.x == INF:
+		return
+	var a := PersonPose.tug(t)
+	var hands := at * ((PersonPose.hand(0, a) + PersonPose.hand(1, a)) * 0.5)
+	var ahead := Vector2(sin(on.cow.z), cos(on.cow.z)) * 1.15
+	_show_load(&"rope", GranaryWork.between(hands, Vector3(on.cow.x + ahead.x, at.origin.y + 1.03, on.cow.y + ahead.y)))
 
 
 ## Scraps tumble out of the pail.
@@ -1930,7 +1973,7 @@ func _number_workers() -> void:
 		elif house.def_id == CoopModels.COOP:
 			_coop_ids.append(house.id)
 			_crafts[house.id] = []
-		elif house.def_id in [PastureModels.PASTURE, StyModels.PEN]:
+		elif house.def_id in [PastureModels.PASTURE, StyModels.PEN, CowModels.PASTURE]:
 			_pasture_ids.append(house.id)
 		elif house.def_id == SawmillModels.MILL:
 			_sawmills.append(house.id)
@@ -2256,7 +2299,9 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
 	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:
-		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit in [PastureModels.PASTURE, StyModels.PEN] else &"grain_shovel"
+		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit in [PastureModels.PASTURE, StyModels.PEN, CowModels.PASTURE] else &"grain_shovel"
+	if outfit == DairyModels.DAIRY and pose >= 140.0 and pose < 142.0:
+		return &"pail_pour"
 	if outfit == StyModels.PEN and pose >= 138.0:
 		return &"pail_pour" if pose >= 140.0 and pose < 142.0 else &""
 	if outfit == PastureModels.PASTURE and pose >= 138.0 and pose < 140.0:
@@ -2294,6 +2339,8 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 			return &"arm_basket" if pose >= 9.0 and pose < 11.0 else &""
 		PastureModels.PASTURE:
 			return &"crook" if pose < 3.0 or pose >= 17.0 and pose < 19.0 and c.act == Citizen.Act.WORK else &""
+		CowModels.PASTURE:
+			return &"stool" if pose < 3.0 and c.basket == 0 else &""
 		StyModels.PEN:
 			if c.basket and c.basket_good == PigKeeping.SCRAPS:
 				return &"pail_full" if c.basket > PigKeeping.FULL else &"pail"

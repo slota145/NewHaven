@@ -12,7 +12,7 @@ signal shown(building_id: int)
 signal annex_wanted(building_id: int, flip: bool)
 
 ## What people of these bring has no fixed pace.
-const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST, Shepherding.HARVEST, PigKeeping.PIGS]
+const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST, Shepherding.HARVEST, PigKeeping.PIGS, CowKeeping.COWS]
 ## By Animal.Kind.
 const GAME_NAMES: Array[String] = ["jeleń", "dzik", "zając", "bażant"]
 
@@ -29,7 +29,7 @@ var _bar: ProgressBar
 var _pause: Button
 var _places: Stepper
 var _priority: Stepper
-## How many hens, sheep or pigs to keep.
+## How many hens, sheep, pigs or cows to keep.
 var _flock: Stepper
 ## What grows in a vegetable garden.
 var _crops: CropPicker
@@ -318,6 +318,8 @@ func _refresh() -> void:
 		recipe = "Jajka, a czasem trochę mięsa. Zboże mile widziane: najedzone kury niosą dwa razy więcej."
 	elif PigKeeping.pigs(def):
 		recipe = "Dużo mięsa i trochę skór z nadwyżki stada. Świniarz karmi raz dziennie: warzywami, gdy jest ich w osadzie z zapasem, a inaczej obierkami."
+	elif CowKeeping.cows(def):
+		recipe = "Mleko przez cały rok, a z nadwyżki stada mięso i skóry. Krowiarz doi rano i po południu; latem kosi siano na zimę."
 	elif Shepherding.keeps(def):
 		recipe = "Wełna ze strzyżenia wiosną i jesienią, a z nadwyżki stada trochę mięsa. Latem pasterz kosi siano na zimę."
 	elif not def.second_outputs.is_empty():
@@ -371,6 +373,8 @@ func _refresh() -> void:
 		lines.append("Dojrzałe rośliny w zasięgu %d m: %d z %d" % [def.work_radius, near.y, near.x])
 	elif Poultry.keeps(def):
 		_add_hens(lines, b)
+	elif CowKeeping.cows(def):
+		_add_cows(lines, b)
 	elif Shepherding.keeps(def):
 		_add_sheep(lines, b)
 	elif PigKeeping.pigs(def):
@@ -480,6 +484,39 @@ func _add_pigs(lines: PackedStringArray, b: Building) -> void:
 	var spare := keeping.surplus(h).size()
 	if spare:
 		lines.append("Ponad stado: %d. Wieczorem świniarz zostawi z nich mięso." % spare)
+
+
+## Who lives on a cow pasture, how the milking goes and whether there is hay.
+func _add_cows(lines: PackedStringArray, b: Building) -> void:
+	var keeping := _sim.cow_keeping
+	var h := keeping.herd(b)
+	_flock.set_value(h.limit)
+	match h.coming:
+		FarmHerd.Coming.NONE:
+			lines.append("Pierwsze krowy się zapowiedziały. Zaraz ktoś je przyprowadzi.")
+		FarmHerd.Coming.AT_SEA:
+			lines.append("Pierwsze krowy płyną statkiem. Zejdą po trapie zaraz za osadnikami.")
+		FarmHerd.Coming.LANDING:
+			lines.append("Krowy schodzą po trapie!")
+		FarmHerd.Coming.WAITING:
+			lines.append("Pierwsze krowy czekają. Krowiarz musi po nie pójść!")
+		FarmHerd.Coming.LED:
+			lines.append("Krowiarz prowadzi krowy do domu.")
+	if h.coming != FarmHerd.Coming.HOME:
+		return
+	var n := h.count(_sim.tick)
+	lines.append("Krowy: %d · byki: %d · cielęta: %d" % [n.x, n.y, n.z])
+	if keeping.stuffed(b):
+		lines.append(UiTheme.colored("Bańki pełne! Dojenie czeka, aż ktoś odbierze mleko", UiTheme.RED))
+	else:
+		var full := h.sheep.filter(func(s: FarmHerd.Sheep) -> bool: return not s.ram and h.grown(s, _sim.tick) and s.wool >= CowKeeping.UDDER).size()
+		lines.append("Czekają na dojenie: %d" % full if full else "Wszystkie wydojone, następne dojenie za kilka godzin")
+	lines.append("Siano na zimę: %d z %d" % [h.hay, Shepherding.hay_wanted(h)])
+	if keeping.hungry(h):
+		lines.append(UiTheme.colored("Brakuje siana: krowy są głodne i dają połowę mleka", UiTheme.RED))
+	var spare := keeping.surplus(h).size()
+	if spare:
+		lines.append("Ponad stado: %d. Wieczorem krowiarz zostawi z nich mięso i skóry." % spare)
 
 
 ## "1 dzień", "5 dni".

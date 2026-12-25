@@ -305,6 +305,10 @@ static func load_of(good: StringName) -> ArrayMesh:
 			PastureModels.thing(b, good)
 		&"swill", &"peelings", &"scrap_0", &"scrap_1", &"scrap_2", &"mud_drop":
 			StyModels.thing(b, good)
+		&"milk", &"milk_can", &"milk_stool", &"milk_pail", &"milk_stream", &"milk_drop", &"hay_wisp":
+			CowModels.thing(b, good)
+		&"cheese", &"cheese_wheel", &"cheese_raw", &"cheese_cut", &"cheese_mould", &"curd", &"kettle_milk", &"press_board":
+			DairyWork.thing(b, good)
 		&"billet", &"split_wood":
 			HutModels.thing(b, good)
 		&"half_log":

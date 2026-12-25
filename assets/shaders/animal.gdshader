@@ -18,6 +18,8 @@ uniform float sits = 0.0;
 // half of the width of the body, for lying on the side
 uniform float side_width = 0.17;
 uniform float leap = 0.22;
+// whether it chews the cud while it stands or lies
+uniform float chews = 0.0;
 // height of the body's middle in flight
 uniform float swing = 1.0;
 
@@ -86,6 +88,7 @@ void vertex() {
 		turn_head = 0.5 * sin(t * 0.31) * smoothstep(0.35, 0.8, sin(t * 0.23)) * (1.0 - down) * alive;
 		// chews and pulls at the grass
 		nod += 0.07 * down * sin(t * 5.0) * alive * step(0.0, sin(t * 0.8));
+		nod += 0.035 * chews * (1.0 - down) * sin(t * 6.5) * step(-0.3, sin(t * 0.35));
 	}
 
 	if (bone >= 3 && bone <= 6) {

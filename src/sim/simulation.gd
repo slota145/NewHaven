@@ -42,6 +42,7 @@ var gardens: HomeGardens
 var poultry: Poultry
 var shepherding: Shepherding
 var pig_keeping: PigKeeping
+var cow_keeping: CowKeeping
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -89,6 +90,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	poultry = Poultry.new(self)
 	shepherding = Shepherding.new(self)
 	pig_keeping = PigKeeping.new(self)
+	cow_keeping = CowKeeping.new(self)
 	stockpile.add_all(setup.starting_goods)
 	population.add_settlers(setup.starting_families, setup.starting_children)
 	wildlife.populate()
@@ -145,6 +147,7 @@ func step() -> void:
 	poultry.step()
 	shepherding.step()
 	pig_keeping.step()
+	cow_keeping.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -187,6 +190,7 @@ func to_dict() -> Dictionary:
 		"poultry": poultry.to_dict(),
 		"shepherding": shepherding.to_dict(),
 		"pig_keeping": pig_keeping.to_dict(),
+		"cow_keeping": cow_keeping.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
 		"new_trees": paths.new_trees.keys(),
@@ -260,6 +264,7 @@ func from_dict(d: Dictionary) -> void:
 	poultry.from_dict(d.get("poultry", {}))
 	shepherding.from_dict(d.get("shepherding", {}))
 	pig_keeping.from_dict(d.get("pig_keeping", {}))
+	cow_keeping.from_dict(d.get("cow_keeping", {}))
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if not d.has("farming"):
@@ -270,4 +275,4 @@ func from_dict(d: Dictionary) -> void:
 
 ## Whoever looks after the herd of such a building (null = there is none).
 func herder(def: BuildingDef) -> Shepherding:
-	return pig_keeping if PigKeeping.pigs(def) else shepherding if Shepherding.keeps(def) else null
+	return pig_keeping if PigKeeping.pigs(def) else cow_keeping if CowKeeping.cows(def) else shepherding if Shepherding.keeps(def) else null

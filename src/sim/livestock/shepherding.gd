@@ -48,6 +48,8 @@ const SPREAD_TICKS := 14
 ## What this one keeps, and what the chronicle says when they step off the ship, are left here by somebody, are at home.
 var kind := HARVEST
 var tells: Array[StringName] = [&"sheep_landed", &"sheep_left", &"first_sheep"]
+## The status of the building until they are at home.
+var awaited := ProductionSystem.Status.NO_SHEEP
 ## What the chronicle has told already.
 var _told: Dictionary[StringName, bool] = {}
 var _sim: Simulation
@@ -95,6 +97,16 @@ func herd(b: Building) -> FarmHerd:
 
 static func full(b: Building) -> bool:
 	return b.output.get(WOOL, 0) >= ProductionSystem.MIN_BUFFER * 2
+
+
+## So much waits to be fetched that the work stops.
+func stuffed(b: Building) -> bool:
+	return full(b)
+
+
+## Portions of hay from one mowing.
+func _mown() -> int:
+	return HAY_PER_MOWING
 
 
 func set_limit(building_id: int, limit: int) -> void:
@@ -253,6 +265,21 @@ func _buy(h: FarmHerd) -> void:
 	h.hay = 4 * HAY_DAYS  # for the first winter, in case it is near
 
 
+## The whole herd is here at once, grown and with two young ones (the performance test and the screenshots).
+func settle(b: Building) -> void:
+	var h := herd(b)
+	if h.sheep.is_empty():
+		_buy(h)
+	var old := _sim.tick - h.grow * 2
+	while h.count(_sim.tick).x + h.count(_sim.tick).y < h.limit:
+		h.add(false, old, FLEECE)
+	for i: int in SPARE:
+		h.add(i == 0, _sim.tick, 0, h.sheep[mini(1 + i, h.sheep.size() - 1)].id)
+	h.next_lamb = _sim.tick + h.grow
+	h.hay = maxi(h.hay, hay_wanted(h))
+	h.coming = FarmHerd.Coming.HOME
+
+
 # --- the shepherd -------------------------------------------------------------------------------------------
 
 ## The next thing the shepherd does. False when there is nothing to do for the sheep now.
@@ -364,7 +391,7 @@ func _done(b: Building, h: FarmHerd) -> void:
 			h.fed_slot = _slot()
 			h.fed_until = _sim.tick + 22 * 60
 		FarmHerd.Chore.MOW:
-			h.hay = mini(h.hay + HAY_PER_MOWING, hay_wanted(h))
+			h.hay = mini(h.hay + _mown(), hay_wanted(h))
 		FarmHerd.Chore.SHEAR:
 			var s := h.find(h.target)
 			if s:

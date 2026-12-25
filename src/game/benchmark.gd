@@ -1,8 +1,9 @@
 class_name Benchmark
 extends CanvasLayer
 ## The performance test from the main menu: the game screen with a village that grows in stages. For each
-## stage it measures the simulation (a whole day as fast as it goes) and drawing at 8×, seen from above and
-## from near. The report is text (tabs between columns), shown and kept by the menu, easy to send on.
+## stage it measures the simulation (a whole day as fast as it goes) and drawing at 8×, seen from above, from
+## near and in the port. From the fourth unit on there is everything one can build: every workshop, all animals with
+## full herds, roads and carts, a port with a ship, a shipyard and a cutter. The report is text (tabs between columns), shown and kept by the menu, easy to send on.
 ## The same seed every time, so devices and versions can be compared. Nothing of it is saved as a game.
 
 const FILE := "user://benchmark.txt"
@@ -11,21 +12,34 @@ const SEED := 4242
 const UNIT: Array[StringName] = [&"storehouse", &"field", &"field", &"mill", &"bakery", &"woodcutter", &"woodcutter",
 	&"sawmill", &"sawmill", &"house_medium", &"house_medium", &"house_medium", &"house_medium", &"house_medium",
 	&"house_medium", &"house_medium", &"house_medium", &"house_medium", &"house_medium"]
-const UNIT_FAMILIES := 10
-const UNIT_CHILDREN := 20
+## With each unit one of these as well, by turns: together with UNIT and PORT every kind of building there is
+## (tests/test_benchmark.gd watches over that).
+const MORE: Array[Array] = [
+	[&"granary", &"coop", &"garden", &"sheep_pasture", &"hunter_lodge", &"tannery"],
+	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
+	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"garden"],
+	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"house_large", &"granary"]]
+const PORT: Array[StringName] = [&"shipyard", &"net_house"]
+## 40 people as before; more of them are grown, because there is more to do.
+const UNIT_FAMILIES := 13
+const UNIT_CHILDREN := 14
+## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
+const TEST := 2
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
+## What lies ready in each workshop.
+const FULL_LOAD := 24
 ## Time of a frame spent on the simulation while preparing, and the longest preparation of a stage.
 const STEP_BUDGET_USEC := 25000
 const PREPARE_LIMIT_SECONDS := 60.0
-const COLUMNS: Array[String] = ["Ludzie", "Budynki", "FPS z góry", "najgorszy 1%", "FPS z bliska", "najgorszy 1%",
+const COLUMNS: Array[String] = ["Ludzie", "Budynki", "Zwierzęta", "FPS z góry", "najgorszy 1%", "FPS z bliska", "najgorszy 1%", "FPS w porcie",
 	"Symulacja ms/tick", "Tempo ×8", "CPU ms", "GPU ms", "Rysowania", "Trójkąty tys."]
 
 signal finished(report: String)
 
 ## Units at each stage and seconds of measuring one view (tests use less).
-static var stages: Array[int] = [1, 2, 4, 8, 12]
+static var stages: Array[int] = [1, 2, 4, 7, 10]
 static var seconds := 5.0
 
 var runner: SimRunner
@@ -33,6 +47,7 @@ var rig: CameraRig
 var _units := 0
 var _radius: Dictionary[StringName, int] = {}
 var _centre := Vector2i.ZERO
+var _port := Vector2i(-1, -1)
 var _rows: Array[PackedStringArray] = []
 var _smooth_people := 0
 var _stopped := ""
@@ -104,11 +119,12 @@ func run() -> void:
 		runner.clock.set_speed_index(SimClock.SPEEDS.size() - 1)
 		var far := await _measure(FAR)
 		var near := await _measure(NEAR)
+		var port := await _measure(NEAR * 1.6, _port + Vector2i(0, 8)) if _port.x >= 0 else near
 		runner.clock.set_paused(true)
 		if _stopped != "":
 			break
-		_add_row(tick_ms, far, near)
-		if minf(far["fps"], near["fps"]) < 6.0:
+		_add_row(tick_ms, far, near, port)
+		if minf(far["fps"], minf(near["fps"], port["fps"])) < 6.0:
 			_stopped = "zakończony wcześniej: za wolno na większą wioskę"
 			break
 	RenderingServer.viewport_set_measure_render_time(view, false)
@@ -126,7 +142,10 @@ func _grow(units: int) -> void:
 	var sim := runner.simulation
 	runner.clock.set_paused(true)
 	while _units < units and _stopped == "":
-		for id: StringName in UNIT:
+		if _units == 0:
+			await _build_port()
+			_build_roads()
+		for id: StringName in UNIT + MORE[_units % MORE.size()]:
 			_place(id)
 			await get_tree().process_frame
 		sim.population.add_settlers(UNIT_FAMILIES, UNIT_CHILDREN)
@@ -134,21 +153,127 @@ func _grow(units: int) -> void:
 		_units += 1
 
 
-## The nearest free spot to the camp, 2 m from other buildings. Each kind goes on from where it last found one.
-func _place(id: StringName) -> void:
+## A quay for ships at the coast nearest to the camp, a pier for the cutter, a shipyard that has just finished it and the
+## house of its crew.
+func _build_port() -> void:
+	var sim := runner.simulation
+	var map := sim.region
+	var shape := RegionShape.new(sim.world_seed, map.size, map.version)
+	var x := roundi(shape.bay_x)
+	_port = Vector2i(x, _coast(x))
+	sim.roads.build(_port + Vector2i(-7, -1), _port + Vector2i(7, 15), RoadSystem.Kind.QUAY_HIGH)
+	await get_tree().process_frame
+	var yard: Building = null
+	var spot := ShoreFace.nearest(sim, sim.building_defs[&"shipyard"], _port + Vector2i(34, 0), 60)
+	if spot.z >= 0:
+		yard = sim.buildings.buildings.get(sim.buildings.place(&"shipyard", Vector2i(spot.x, spot.y), spot.z))
+	await get_tree().process_frame
+	for dx: int in [-22, -28, -34, 22, 28, 62, 70]:
+		var foot := Vector2i(clampi(x + dx, 4, map.size - 5), 0)
+		foot.y = _coast(foot.x)
+		var end := Vector2i(foot.x + 2, mini(foot.y + 22, map.size - 2))
+		if sim.roads.plan(foot, end, RoadSystem.Kind.PIER_LOW).problem == RoadSystem.Problem.NONE:
+			sim.roads.build(foot, end, RoadSystem.Kind.PIER_LOW)
+			_place(&"net_house", foot - Vector2i(4, 12))
+			break
+	await get_tree().process_frame
+	if yard == null:
+		return
+	_run_ticks(func() -> bool: return yard.done, 600)
+	if sim.fleet.order(yard.id, "Próbny"):
+		yard.order.stage = ShipOrder.STAGES
+
+
+## The last dry row before the sea.
+func _coast(x: int) -> int:
+	var map := runner.simulation.region
+	var z := map.size - 1
+	while z > 0 and map.is_water(x, z):
+		z -= 1
+	return z
+
+
+## Two cart roads that cross near the camp, and a square of planks around it.
+func _build_roads() -> void:
+	var roads := runner.simulation.roads
+	var c := _centre + Vector2i(4, 4)
+	for line: Array in [[Vector2i(-70, 0), Vector2i(0, 0), RoadSystem.Kind.DIRT], [Vector2i(0, 0), Vector2i(70, 0), RoadSystem.Kind.DIRT],
+			[Vector2i(0, -70), Vector2i(0, 0), RoadSystem.Kind.DIRT], [Vector2i(0, 0), Vector2i(0, 60), RoadSystem.Kind.DIRT],
+			[Vector2i(-20, -20), Vector2i(20, -20), RoadSystem.Kind.PLANKS], [Vector2i(20, -20), Vector2i(20, 20), RoadSystem.Kind.PLANKS],
+			[Vector2i(20, 20), Vector2i(-20, 20), RoadSystem.Kind.PLANKS], [Vector2i(-20, 20), Vector2i(-20, -20), RoadSystem.Kind.PLANKS]]:
+		if roads.plan(c + line[0], c + line[1], line[2]).problem == RoadSystem.Problem.NONE:
+			roads.build(c + line[0], c + line[1], line[2])
+
+
+func _run_ticks(until: Callable, most: int) -> void:
+	for i: int in most:
+		if until.call():
+			return
+		runner.simulation.step()
+
+
+## Every coop and pasture gets all its animals at once.
+func _settle_animals() -> void:
+	var sim := runner.simulation
+	for b: Building in sim.buildings.buildings.values():
+		var def: BuildingDef = sim.building_defs[b.def_id]
+		if not b.done:
+			continue
+		if def.pasture and (b.herd == null or b.herd.coming != FarmHerd.Coming.HOME):
+			sim.herder(def).settle(b)
+		elif Poultry.keeps(def) and (b.flock == null or b.flock.hens.is_empty()):
+			sim.poultry.settle(b)
+
+
+## Birds and beasts of the coops and pastures.
+func _animals() -> int:
+	var n := 0
+	for b: Building in runner.simulation.buildings.buildings.values():
+		n += b.herd.sheep.size() if b.herd else 0
+		n += b.flock.hens.size() if b.flock else 0
+	return n
+
+
+## Something to work on in every workshop, so that all of them are at it.
+func _supply() -> void:
+	var sim := runner.simulation
+	for b: Building in sim.buildings.buildings.values():
+		for good: StringName in sim.building_defs[b.def_id].recipe_inputs:
+			b.input[good] = maxi(b.input.get(good, 0), FULL_LOAD)
+
+
+## The nearest free spot to the camp (or to `near`), 2 m from other buildings. Each kind goes on from where it last found one.
+func _place(id: StringName, near := Vector2i(-1, -1)) -> void:
 	var sim := runner.simulation
 	var def: BuildingDef = sim.building_defs[id]
+	var middle := _centre if near.x < 0 else near
+	if def.rock_cells > 0:
+		var rock := RockFace.nearest(sim, def, middle, 110)
+		if rock.z >= 0:
+			sim.buildings.place(id, Vector2i(rock.x, rock.y), rock.z)
+		return
 	@warning_ignore("integer_division")
-	for r: int in range(_radius.get(id, 6), sim.region.size / 2, 2):
-		for z: int in range(_centre.y - r, _centre.y + r + 1, 2):
-			var edge := absi(z - _centre.y) == r
-			for x: int in range(_centre.x - r, _centre.x + r + 1, 2 if edge else r * 2):
+	for r: int in range(_radius.get(id, 6 if near.x < 0 else 0), sim.region.size / 2, 2):
+		for z: int in range(middle.y - r, middle.y + r + 1, 2):
+			var edge := absi(z - middle.y) == r
+			for x: int in range(middle.x - r, middle.x + r + 1, 2 if edge else maxi(r * 2, 1)):
 				var turn := (x + z) / 2 % 2
 				var around := Rect2i(Vector2i(x, z), BuildingSystem.rotated_size(def, turn)).grow(2)
-				if _free(sim, around) and sim.buildings.check(id, Vector2i(x, z), turn) == BuildingSystem.Problem.NONE:
+				if not _free(sim, around) or def.harvest == &"fish" and not _by_water(sim, around):
+					continue
+				if def.pasture:
+					var cells := FieldPlan.rect_cells(Rect2i(Vector2i(x, z), def.footprint), sim.region.size)
+					var plan := sim.buildings.plan_field(id, cells)
+					if plan.problem == BuildingSystem.Problem.NONE and plan.cells.size() == cells.size():
+						sim.buildings.place_field(id, cells)
+						_radius[id] = r
+						return
+				elif sim.buildings.check(id, Vector2i(x, z), turn) == BuildingSystem.Problem.NONE:
 					sim.buildings.place(id, Vector2i(x, z), turn)
 					_radius[id] = r
 					return
+	# no room for another one: do not look again
+	_radius[id] = sim.region.size
 
 
 func _free(sim: Simulation, rect: Rect2i) -> bool:
@@ -159,6 +284,13 @@ func _free(sim: Simulation, rect: Rect2i) -> bool:
 	return true
 
 
+func _by_water(sim: Simulation, rect: Rect2i) -> bool:
+	for at: Vector2i in [rect.position, rect.end, Vector2i(rect.position.x, rect.end.y), Vector2i(rect.end.x, rect.position.y)] as Array[Vector2i]:
+		if at.x >= 0 and at.y >= 0 and at.x < sim.region.size and at.y < sim.region.size and sim.region.is_water(at.x, at.y):
+			return true
+	return false
+
+
 ## Runs the simulation to the next day's morning. Returns the average milliseconds of a tick.
 func _pass_day() -> float:
 	var sim := runner.simulation
@@ -166,6 +298,10 @@ func _pass_day() -> float:
 	# always at harvest time: the most people and the most to draw on the fields
 	for b: Building in sim.farming.fields():
 		Farming.put(b, sim.building_defs[b.def_id], Farming.MOW_FROM + 0.01, sim.tick)
+	_run_ticks(func() -> bool: return sim.buildings.buildings.values().all(func(b: Building) -> bool: return b.done), 30)
+	_settle_animals()
+	_supply()
+	sim.harbour.hurry()
 	var start := Time.get_ticks_msec()
 	var used := 0
 	var ticks := 0
@@ -179,14 +315,15 @@ func _pass_day() -> float:
 		if Time.get_ticks_msec() - start > PREPARE_LIMIT_SECONDS * 1000.0:
 			break
 		await get_tree().process_frame
+	_supply()
 	return used / 1000.0 / maxi(ticks, 1)
 
 
 ## Watches the village from a distance while the camera turns slowly around it.
-func _measure(distance: float) -> Dictionary[String, float]:
+func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 	var view := get_viewport().get_viewport_rid()
 	rig.distance = distance
-	rig.target = Vector3(_centre.x, 0.0, _centre.y)
+	rig.target = Vector3(at.x, 0.0, at.y)
 	rig.snap()
 	# new shaders and shadows settle first
 	var settle := Time.get_ticks_msec()
@@ -226,17 +363,17 @@ func _measure(distance: float) -> Dictionary[String, float]:
 	return out
 
 
-func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[String, float]) -> void:
+func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[String, float], port: Dictionary[String, float]) -> void:
 	var sim := runner.simulation
 	var people := sim.population.count()
-	if minf(far["fps"], near["fps"]) >= 30.0:
+	if minf(far["fps"], minf(near["fps"], port["fps"])) >= 30.0:
 		_smooth_people = maxi(_smooth_people, people)
-	var gpu := maxf(far["gpu"], near["gpu"])
-	_rows.append(PackedStringArray([str(people), str(sim.buildings.buildings.size()),
-		"%.0f" % far["fps"], "%.0f" % far["low"], "%.0f" % near["fps"], "%.0f" % near["low"],
+	var gpu := maxf(far["gpu"], maxf(near["gpu"], port["gpu"]))
+	_rows.append(PackedStringArray([str(people), str(sim.buildings.buildings.size()), str(_animals()),
+		"%.0f" % far["fps"], "%.0f" % far["low"], "%.0f" % near["fps"], "%.0f" % near["low"], "%.0f" % port["fps"],
 		"%.2f" % tick_ms, "%d%%" % roundi(minf(far["pace"], near["pace"]) * 100.0),
-		"%.1f" % maxf(far["cpu"], near["cpu"]), "%.1f" % gpu if gpu > 0.0 else "?",
-		"%.0f" % maxf(far["calls"], near["calls"]), "%.0f" % (maxf(far["triangles"], near["triangles"]) / 1000.0)]))
+		"%.1f" % maxf(far["cpu"], maxf(near["cpu"], port["cpu"])), "%.1f" % gpu if gpu > 0.0 else "?",
+		"%.0f" % maxf(far["calls"], maxf(near["calls"], port["calls"])), "%.0f" % (maxf(far["triangles"], maxf(near["triangles"], port["triangles"])) / 1000.0)]))
 
 
 ## Lines about the device, then the table: a line of column names and one line for each stage.
@@ -250,6 +387,7 @@ func _report() -> String:
 			DisplayServer.screen_get_refresh_rate(), roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)],
 		"Płynnie (co najmniej 30 FPS): do %d osób" % _smooth_people if _smooth_people else "Płynnie (co najmniej 30 FPS): na żadnym etapie",
 	]
+	lines.append("Test nr %d: z portem, warsztatami i zwierzętami. Mierzy więcej niż dawny, więc wyników nie porównuj z tamtymi." % TEST)
 	if _stopped != "":
 		lines.append("Test %s." % _stopped)
 	lines.append("\t".join(PackedStringArray(COLUMNS)))

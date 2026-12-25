@@ -174,7 +174,7 @@ func _shorn(node: PastureNode, h: FarmHerd, one: Beast, time: float, passed: flo
 
 ## Side by side in the straw, the piglets snug by their mother; when it is full, before the sty, close together.
 func _bed(node: PastureNode, i: int) -> Vector2:
-	var at := _own_bed(node, i)
+	var at := own_bed(node, i)
 	var n := at.x
 	if node.has_shed and n < BEDS:
 		var p := Vector3(-1.75 + n * 0.6, 0, -1.4) if n < 7 else Vector3(-1.4, 0, -0.1 + (n - 7) * 0.62)
@@ -192,27 +192,8 @@ func _bed(node: PastureNode, i: int) -> Vector2:
 	return node.shearing
 
 
-## The bed of a grown pig (x: which), or the place of a piglet beside its mother (y: 1, 2...).
-func _own_bed(node: PastureNode, i: int) -> Vector2i:
-	var h := node.herd()
-	var one := h.sheep[i]
-	var bed := 0
-	var place := 0
-	var mother := 0 if h.grown(one, _sim.tick) else one.mother
-	for s: FarmHerd.Sheep in h.sheep:
-		if s.id == (mother if mother else one.id) and h.grown(s, _sim.tick):
-			break
-		bed += 1 if h.grown(s, _sim.tick) else 0
-	if not h.grown(one, _sim.tick):
-		for s: FarmHerd.Sheep in h.sheep:
-			place += 1 if s.mother == one.mother and not h.grown(s, _sim.tick) else 0
-			if s == one:
-				break
-	return Vector2i(bed, place)
-
-
 func _bed_yaw(node: PastureNode, i: int) -> float:
-	var n := _own_bed(node, i).x
+	var n := own_bed(node, i).x
 	return atan2(node.shed.basis.z.x, node.shed.basis.z.z) + (PI * 0.5 if n >= 7 and n < BEDS else 0.0) + 0.12 * (i % 3 - 1)
 
 

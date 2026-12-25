@@ -33,6 +33,7 @@ func _init(sim: Simulation) -> void:
 	super(sim)
 	kind = PIGS
 	tells = [&"pigs_landed", &"pigs_left", &"first_pigs"]
+	awaited = ProductionSystem.Status.NO_PIGS
 
 
 static func pigs(def: BuildingDef) -> bool:
@@ -55,6 +56,10 @@ func grow_ticks() -> int:
 
 static func meat_full(b: Building) -> bool:
 	return b.output.get(MEAT, 0) >= MEAT_FULL
+
+
+func stuffed(b: Building) -> bool:
+	return meat_full(b)
 
 
 ## Nobody brought a pail.
