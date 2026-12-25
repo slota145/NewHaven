@@ -157,6 +157,31 @@ Gracz pozostaje ekonomicznie i technologicznie powiązany ze stolicą. Eksport t
 
 Stolica może wysyłać **zamówienia królewskie** — opcjonalne, bez presji, jako dodatkowa ścieżka progresji.
 
+### Listy i Księga Przywilejów (plan przyjęty przez autora 2026-12-25)
+
+**Listy: prośby z kontynentu**
+- Statek przywozi list od kogoś konkretnego (król, ciotka osadnika, kapitan, kucharz). Żartobliwie, ale bez parodii.
+- Gracz wybiera, co przyjmuje; najwyżej 3 listy naraz, **bez terminów i kar**.
+- Nagrody: ludzie, złoto albo towary, także takie, których osada jeszcze nie robi.
+
+**Księga Przywilejów: drzewko postępu**
+- Król nadaje osadzie przywileje, każdy jako dokument z pieczęcią. Za przywilej wysyła się różne towary i złoto.
+- Pięć zakładek: **Port i okręty** (głębsza woda, dźwigi, latarnia morska, plany statków), **Pola i zwierzęta** (większe pola, uprawy, stada),
+  **Rzemiosło** (warsztaty, rozbudowy), **Osada** (domy miejskie, ratusz, wielkie budowle), **Ozdoby** (parki, fontanny, posągi).
+- Większość ceny jest w towarach, żeby liczyła się cała osada, a nie jeden towar sprzedawany w kółko.
+- Większe dostawy można wysyłać na raty, w kilku rejsach.
+
+**Wspólne zasady**
+- Liczy się dopiero to, co tragarze zaniosą na nabrzeże i statek naprawdę zabierze.
+- **Nic, co gracz już ma, nie zostaje zamknięte**: obecne budynki są dostępne od startu, przywileje dają nowe i lepsze. Stare zapisy nic nie tracą.
+- **Złoto** (zmienia dawną zasadę „bez monet”): zdobywane z listów i sprzedaży nadwyżek na kontynent. Wydawane na przywileje, sprowadzane towary
+  i **rzeczy prestiżowe: wspaniałe okręty, wojsko** i podobne (pomysł autora). Osadnicy nie płacą nim za jedzenie ani mieszkanie.
+  Bez złota da się spokojnie żyć i rozwijać osadę. Widać je w świecie jako skrzynię noszoną z portu.
+
+**Kolejność:** 1. listy, ładowanie na statek i złoto → 2. Księga z zakładkami i pierwszymi przywilejami (większe pola, głębszy port, nowy statek)
+→ 3. sprzedaż nadwyżek i kolejne przywileje → później rzeczy prestiżowe za złoto. Etapy osady (sekcja 4) mogą otwierać kolejne strony Księgi.
+Prompty do Gemini: `assets/concepts/ui/letters.md`.
+
 ## 10. Aspekt militarny
 
 Obecny, ale nie dominuje. Wojsko służy do: ochrony osad i szlaków handlowych, zabezpieczania ekspedycji, ochrony przed bandytami, eksploracji niebezpiecznych ruin, zabezpieczania nowych terenów.
