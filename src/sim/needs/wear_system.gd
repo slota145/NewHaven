@@ -22,6 +22,10 @@ var all_told := false
 var _sim: Simulation
 var _makers: Array[Building] = []
 var _version := -1
+## People on their way to each workshop (0 = the store), and all of them, counted once in a tick.
+var _coming: Dictionary[int, int] = {}
+var _all := 0
+var _counted_at := -1
 
 
 # --- what the systems say ---
@@ -83,23 +87,34 @@ func _free(c: Citizen) -> bool:
 	return not (_sim.logistics.carts.has(c.id) or c.fish or c.fish_since >= 0 or c.basket or c.plant >= 0 or _sim.paths.is_water(c.cell))
 
 
+## One lies in a workshop or in the store.
+func _any_ready() -> bool:
+	if _sim.stockpile.amount(good) > 0:
+		return true
+	for b: Building in makers():
+		if b.output.get(good, 0) > 0:
+			return true
+	return false
+
+
 ## Sends somebody for a new one if they need it and there is one for them.
 func fetch(c: Citizen, minute: int) -> bool:
-	if not wants(c) or minute < FROM or minute >= UNTIL or (makers().is_empty() and _sim.stockpile.amount(good) <= 0) or not _free(c):
+	if not wants(c) or minute < FROM or minute >= UNTIL or not _any_ready() or not _free(c):
 		return false
-	var coming: Dictionary[int, int] = {}
-	var all := 0
-	for o: Citizen in _sim.population.citizens.values():
-		if o.act == act and o.walk:
-			coming[o.building_id] = coming.get(o.building_id, 0) + 1
-			all += 1
-	if all >= AT_ONCE:
+	if _counted_at != _sim.tick:
+		_counted_at = _sim.tick
+		_coming.clear()
+		_all = 0
+		for o: Citizen in _sim.population.citizens.values():
+			if o.act == act and o.walk:
+				_count(o)
+	if _all >= AT_ONCE:
 		return false
 	var goal := -1
 	var place := 0
 	var near := INF
 	for b: Building in makers():
-		if b.output.get(good, 0) - _sim.logistics.claimed(b.id, good) - (coming.get(b.id, 0) as int) <= 0:
+		if b.output.get(good, 0) - _sim.logistics.claimed(b.id, good) - _coming.get(b.id, 0) <= 0:
 			continue
 		var door := _sim.routine.door_cell(b)
 		var far := _sim.logistics.metres(c.cell, door)
@@ -107,14 +122,21 @@ func fetch(c: Citizen, minute: int) -> bool:
 			near = far
 			goal = door
 			place = b.id
-	if goal < 0 and _sim.stockpile.amount(good) > (coming.get(0, 0) as int):
+	if goal < 0 and _sim.stockpile.amount(good) > _coming.get(0, 0):
 		var store := _sim.logistics.store_near(c.cell)
 		if c.cell == store or _sim.routine.dry_way(c.cell, store):
 			goal = store
 	if goal < 0:
 		return false
 	_sim.routine.stay(c, act, goal, try_on, place)
+	if c.walk:
+		_count(c)
 	return c.walk != null or put_on(c)
+
+
+func _count(c: Citizen) -> void:
+	_coming[c.building_id] = _coming.get(c.building_id, 0) + 1
+	_all += 1
 
 
 ## Somebody has come for theirs. False when it is gone meanwhile.

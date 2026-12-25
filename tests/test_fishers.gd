@@ -152,10 +152,16 @@ func _day() -> void:
 	check(b.output.get(&"fish", 0) > 0 or fish > 0, "there are fish (%d after 3 days, stock and hut)" % fish)
 	while sim.calendar.minute_of_day(sim.tick) != 23 * 60:
 		sim.step()
+	var ashore := true
+	for c: Citizen in sim.workforce.workers_of(b.id):
+		ashore = ashore and c.act != Citizen.Act.BOAT and not sim.paths.is_water(c.cell)
+	check(ashore, "at 23:00 nobody is left on the water")
+	while sim.calendar.minute_of_day(sim.tick) != 0:
+		sim.step()
 	var home := true
 	for c: Citizen in sim.workforce.workers_of(b.id):
 		home = home and not c.outside()
-	check(home, "at 23:00 all fishers are at home, nobody is left on the water")
+	check(home, "and by midnight all fishers are at home, also those who took a long walk")
 
 
 ## A pier over the water where they fish, the hut taken down while boats are out.

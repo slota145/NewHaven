@@ -40,6 +40,10 @@ var _claimed: Dictionary[int, Dictionary] = {}
 var _booked: Dictionary[StringName, int] = {}
 ## Finished stores, and each building's door and the store nearest to it (_way_key), for the buildings' version.
 var _stores: Array[Building] = []
+## Numbers of the buildings that make something, finished or not.
+var _workshops: Array[int] = []
+## Which goods are food (is_food).
+var _edible: Dictionary[StringName, bool] = {}
 var _sheds: Array[Building] = []
 ## Buildings carts serve, for this tick.
 var _served: Dictionary[int, bool] = {}
@@ -81,6 +85,7 @@ func _update_places() -> void:
 	_ways.clear()
 	_stores = []
 	_sheds = []
+	_workshops = []
 	_served_tick = -1
 	for id: int in _sim.buildings.buildings:
 		var b: Building = _sim.buildings.buildings[id]
@@ -89,6 +94,8 @@ func _update_places() -> void:
 			_stores.append(b)
 		if b.done and def and def.carts:
 			_sheds.append(b)
+		if def and def.works():
+			_workshops.append(id)
 
 
 ## The cell in front of the building's door (x) and the one of the nearest store (y) that takes food, or other goods.
@@ -106,7 +113,9 @@ static func _way_key(b: Building, food: bool) -> int:
 
 
 func is_food(good: StringName) -> bool:
-	return good in _sim.balance.foods or good in RAW_FOOD
+	if not _edible.has(good):
+		_edible[good] = good in _sim.balance.foods or good in RAW_FOOD
+	return _edible[good]
 
 
 ## What the building makes goes to a granary (if any of it can be eaten).
@@ -329,7 +338,8 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 	if only:
 		ids.append(only)
 	elif fresh or cart or food_only:
-		ids.assign(_sim.buildings.buildings.keys())
+		_update_places()
+		ids = _workshops
 	else:
 		ids = _open
 	for id: int in ids:
@@ -339,14 +349,13 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 			continue
 		var seen := false
 		for deliver: bool in [false, true]:
-			if deliver and (b.paused or b.wanted_workers <= 0):
+			if deliver and (b.paused or b.wanted_workers <= 0) or not deliver and not _holds(b):
 				continue
 			var recipe := ProductionSystem.needs(b, def) if deliver else ProductionSystem.made(b, def)
 			for good: StringName in recipe:
 				var food := is_food(good)
 				if food_only and not food:
 					continue
-				var served := not cart and not only and _is_served(b, food)
 				var count := 0
 				var urgent := false
 				if deliver:
@@ -361,12 +370,16 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 							count -= _sim.shoes.kept_back(b)
 						elif good == CoatSystem.COATS:
 							count -= _sim.coats.kept_back(b)
+				if count <= 0:
+					continue
+				var served := not cart and not only and _is_served(b, food)
+				if not deliver:
 					urgent = b.status == ProductionSystem.Status.OUTPUT_FULL \
 						or (served and b.output.get(good, 0) >= ProductionSystem.buffer_limit(def, recipe, good) * CROWDED)
 				count = mini(count, capacity)
 				if served and not urgent and not b.paused:
 					continue
-				if count <= 0 or (count < least and not urgent and not (late and not deliver) and not b.paused):
+				if count < least and not urgent and not (late and not deliver) and not b.paused:
 					continue
 				var way := _way_of(b, food)
 				if not seen:
@@ -388,6 +401,14 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 		_open = left
 		_open_tick = _sim.tick
 	return best
+
+
+## Anything lies ready there.
+static func _holds(b: Building) -> bool:
+	for good: StringName in b.output:
+		if b.output[good] > 0:
+			return true
+	return false
 
 
 ## Goods others are already coming for (or bringing) in this building.

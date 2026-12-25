@@ -939,3 +939,12 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Pranie jest zdejmowane, kury idą do kurnika, w oknach pali się światło. `Weather.forced` ustala pogodę na stałe (testy, zdjęcia, test wydajności).
   Ozdobą są: kaptury, kałuże, pranie, kury i skakanie. Test wydajności ma teraz nr 3 i kolumnę „FPS w deszczu”; wszystko inne mierzy przy suchej pogodzie.
   Testy: `test_rain`; testy liczące dni upraw mają `weather.forced = 0`.
+- **Tańsi osadnicy (2026-12-25, po teście kompilacji 94 na telefonie autora):** zasady gry i wygląd się nie zmieniły, tylko koszt.
+  Widok (`CitizensView`): kto jest poza kadrem, tego wcale się nie liczy (`_out_of_picture`; zapas 7 m dla idących z powodu cieni, 18 m dla pracujących, bo ich słychać
+  i poruszają rzeczami w warsztatach). Idący dalej niż 55 m i stojący dalej niż 80 m od kamery są liczeni co trzecią klatkę, a pomiędzy przesuwani dalej (`Drawn`, `_again`).
+  Kto robi coś poza swoim polem mapy (pokład, polowanie, święto), jest liczony zawsze: nowa taka czynność **nie może** trafić do `AT_THEIR_CELL`.
+  Rzeczy przy warsztatach rysuj tylko po sprawdzeniu `_unseen(b, zasięg)`. Wysokości gruntu są zapamiętane na czas rysowania (`_hold_levels`).
+  Symulacja: droga powrotna to ta sama droga odwrócona (`PathGrid.route`, zawsze szukana od niższego numeru pola, więc wynik nie zależy od kolejności pytań);
+  drogi dom–praca są szukane z wyprzedzeniem, po jednej na tick (`RoutineSystem._think_ahead`), a nie wszystkie rano naraz; rodziny, które dostają domy
+  w tej samej chwili, ruszają w ciągu `MOVE_SPREAD` ticków. `WorkforceSystem.workers_of` pamięta załogi do najbliższej zmiany pracy: kto ustawia `workplace_id` poza tym
+  systemem, musi wywołać `_forget_teams()`. Testy: `test_crowd`. Zostało: ok. 0,1 s o północy (ścieżki) i przy planowaniu rejsu kutra.

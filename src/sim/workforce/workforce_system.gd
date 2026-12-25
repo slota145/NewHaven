@@ -11,6 +11,11 @@ enum Priority { LOW, NORMAL, HIGH }
 
 var _sim: Simulation
 var _dirty := true
+## The people of each building, until somebody changes their work (or dies).
+var _teams: Dictionary[int, Array] = {}
+var _teams_known := false
+## How many people there were then.
+var _teams_of := 0
 
 
 func _init(sim: Simulation) -> void:
@@ -20,6 +25,7 @@ func _init(sim: Simulation) -> void:
 ## Something that matters for work changed (a building, a setting, someone grew up).
 func mark_changed() -> void:
 	_dirty = true
+	_teams_known = false
 
 
 func update() -> void:
@@ -62,11 +68,24 @@ func places(b: Building) -> int:
 
 
 func workers_of(building_id: int) -> Array[Citizen]:
+	var citizens := _sim.population.citizens
+	if not _teams_known or _teams_of != citizens.size():
+		_teams_known = true
+		_teams_of = citizens.size()
+		_teams.clear()
+		for id: int in citizens:
+			var c := citizens[id]
+			if c.workplace_id:
+				if not _teams.has(c.workplace_id):
+					_teams[c.workplace_id] = []
+				_teams[c.workplace_id].append(c)
 	var out: Array[Citizen] = []
-	for id: int in _sim.population.citizens:
-		if _sim.population.citizens[id].workplace_id == building_id:
-			out.append(_sim.population.citizens[id])
+	out.assign(_teams.get(building_id, []))
 	return out
+
+
+func _forget_teams() -> void:
+	_teams_known = false
 
 
 ## The building is gone: its people are free at once.
@@ -113,10 +132,12 @@ func _assign() -> void:
 			hired.workplace_id = id
 			team.append(hired)
 		all[id].workers = team.size()
+	_forget_teams()
 	for id: int in before:
 		var c: Citizen = _sim.population.citizens[id]
 		if c.workplace_id != before[id]:
 			_sim.routine.replan(c)
+	_forget_teams()
 	_sim.events.workforce_changed.emit()
 
 

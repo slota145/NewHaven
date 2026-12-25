@@ -195,12 +195,9 @@ func _look_around() -> void:
 			continue  # indoors, or a hunter who is careful
 		var p := c.walk.point(c.walk.progress(_sim.tick), _sim.region.size) if c.walk else Walk.centre(c.cell, _sim.region.size)
 		var key := Vector2i((p / SQUARE).floor())
-		for dz: int in range(-1, 2):
-			for dx: int in range(-1, 2):
-				var k := key + Vector2i(dx, dz)
-				if not people.has(k):
-					people[k] = PackedVector2Array()
-				people[k].append(p)
+		if not people.has(key):
+			people[key] = PackedVector2Array()
+		people[key].append(p)
 	if people.is_empty():
 		return
 	for id: int in animals:
@@ -208,10 +205,23 @@ func _look_around() -> void:
 		if a.act == Animal.Act.DEAD or a.act == Animal.Act.FLEE:
 			continue
 		var here := a.at(_sim.tick)
-		for p: Vector2 in people.get(Vector2i((here / SQUARE).floor()), PackedVector2Array()):
-			if p.distance_to(here) < SHY[a.kind]:
-				frighten(a, p)
-				break
+		var near := _somebody_near(people, here, SHY[a.kind])
+		if near != Vector2.INF:
+			frighten(a, near)
+
+
+## The first of the people closer than that (INF = nobody).
+static func _somebody_near(people: Dictionary[Vector2i, PackedVector2Array], here: Vector2, reach: float) -> Vector2:
+	var from := Vector2i(((here - Vector2(reach, reach)) / SQUARE).floor())
+	var to := Vector2i(((here + Vector2(reach, reach)) / SQUARE).floor())
+	for z: int in range(from.y, to.y + 1):
+		for x: int in range(from.x, to.x + 1):
+			var key := Vector2i(x, z)
+			if people.has(key):
+				for p: Vector2 in people[key]:
+					if p.distance_to(here) < reach:
+						return p
+	return Vector2.INF
 
 
 ## Runs away from the place.

@@ -33,6 +33,40 @@ const TUGGING := 160.0
 const LOAD := Vector3(0.0, 1.08, 0.42)
 ## Height of the underside of somebody sitting (without the clothes) over the place of the feet, and of the hips.
 const SITTING := 0.545
+## People out of the picture are not worked out at all. Room around its edges (m): for the shadows of those who walk, and for
+## those at work, who can be heard and move things in their workshops.
+const EDGE_WALK := 7.0
+const EDGE_WORK := 18.0
+## From this far away the walkers, and from FAR_STILL everybody outside, are worked out in every third frame only and
+## moved on in between.
+const FAR_WALK := 55.0
+const FAR_STILL := 80.0
+const FAR_EVERY := 3
+const LEVELS_FRAMES := 120
+## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
+const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
+	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND]
+
+
+## What was drawn of somebody far away, to be drawn again a little further on.
+class Drawn:
+	var walk: Walk
+	var act: Citizen.Act
+	var time := 0.0
+	var frame := 0
+	var at := Vector3.ZERO
+	var head := Vector3.ZERO
+	## Metres in a tick; known from the second time on.
+	var speed := Vector3.ZERO
+	var steady := false
+	var pieces: Array[int] = []
+	var places: Array[Transform3D] = []
+	var looks: Array[Color] = []
+	var goods: Array[StringName] = []
+	var arms: Array[Transform3D] = []
+
+
 ## The first key of every kind of piece in _pieces.
 enum Piece { BODY = 0, FAR = 100, HAIR = 200, BEARD = 300, TOOL = 400, WINTER = 500, WINTER_FAR = 600 }
 
@@ -83,6 +117,16 @@ var _piece_counts: Dictionary[int, int] = {}
 var _looks: Dictionary[int, Look] = {}
 var _eye := Vector3.ZERO
 var _near_all := true
+## The four sides of the picture; empty = everything is seen.
+var _sides: Array[Plane] = []
+var _drawn: Dictionary[int, Drawn] = {}
+## Writes down what is drawn of the person now, when they are far away.
+var _tape: Drawn
+var _frame := 0
+## Height of the ground people walk on in each cell (NAN = not needed yet); only used while a frame is drawn.
+var _levels := PackedFloat32Array()
+var _levels_of := Vector2i.ZERO
+var _levels_hold := false
 var _winter := false
 ## It rains: hoods up.
 var _rainy := false
@@ -124,6 +168,8 @@ var _pasture_ids: Array[int] = []
 ## The woodcutters of each hut, in the order of their numbers.
 var _huts: Dictionary[int, Array] = {}
 var _fisheries: Array[int] = []
+## Every hut of fishers with boats.
+var _moorings: Array[int] = []
 ## Where the one at each frame saw stands in this frame.
 var _cranking: Dictionary[int, Transform3D] = {}
 ## And where the one at the grindstone sits: [place, pose].
@@ -215,6 +261,9 @@ func _process(delta: float) -> void:
 		var camera := get_viewport().get_camera_3d() if rig else null
 		_near_all = camera == null
 		_eye = camera.global_position if camera else Vector3.ZERO
+		_sides = camera.get_frustum().slice(2, 6) if camera else ([] as Array[Plane])
+		_frame += 1
+		_hold_levels()
 		_winter = _sim.calendar.season(_sim.tick) == 3
 		_rainy = _sim.weather.raining()
 		_hour = _sim.calendar.hour(_sim.tick)
@@ -227,13 +276,23 @@ func _process(delta: float) -> void:
 		var citizens := _sim.population.citizens
 		for id: int in citizens:
 			var c: Citizen = citizens[id]
+			_tape = null
+			if not _near_all and c.act in AT_THEIR_CELL and not _sim.logistics.carts.has(id):
+				var there := _roughly(c, time)
+				if _out_of_picture(there, EDGE_WALK if c.walk else EDGE_WORK):
+					_forget(id)
+					continue
+				if c.outside():
+					var far := there.distance_squared_to(_eye)
+					if far > FAR_STILL * FAR_STILL or c.walk and far > FAR_WALK * FAR_WALK:
+						if _again(c, time):
+							continue
+						_tape = Drawn.new()
 			var inside := Indoors.NO
 			if not c.outside():
 				inside = _indoors(c)
 				if inside == Indoors.UNSEEN:
-					_yaw.erase(id)
-					_places.erase(id)
-					_behind.erase(id)
+					_forget(id)
 					continue
 			elif c.act == Citizen.Act.REST and c.walk == null and _benches(c):
 				inside = Indoors.BENCH
@@ -283,10 +342,14 @@ func _process(delta: float) -> void:
 				_places.erase(id)
 				_behind.erase(id)
 			var target := Vector3(place.x, place.y, place.z)
-			var behind := _follow(id, target, passed)
+			# somebody far away was worked out some frames ago
+			var before: Drawn = _drawn.get(id)
+			var frames := _frame - before.frame if before else 1
+			var turning := turn if frames == 1 else 1.0 - pow(1.0 - turn, frames)
+			var behind := _follow(id, target, passed if frames == 1 else clampf(time - before.time, 0.0, 30.0))
 			var yaw := place.w if behind.length_squared() < 0.01 else atan2(-behind.x, -behind.z)
 			if _yaw.has(id):
-				yaw = lerp_angle(_yaw[id], yaw, turn)
+				yaw = lerp_angle(_yaw[id], yaw, turning)
 			_yaw[id] = yaw
 			var pos := target + behind
 			var tall := size_of(c, time)
@@ -340,6 +403,7 @@ func _process(delta: float) -> void:
 				if _on_water(pos):
 					_grow(_boats, boats + 1)
 					_boats.set_instance_transform(boats, Transform3D(Basis(Vector3.UP, yaw), pos))
+					_tape = null
 					boats += 1
 				else:
 					pose = 1.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
@@ -473,6 +537,11 @@ func _process(delta: float) -> void:
 			else:
 				_still.erase(id)
 			_show_person(c, Transform3D(basis, pos), pose, inside)
+			if _tape:
+				_keep_drawn(c, time, pos, before)
+			elif before:
+				_drawn.erase(id)
+		_tape = null
 		_park()
 		_moor()
 		_bakeries(time)
@@ -491,6 +560,7 @@ func _process(delta: float) -> void:
 			_show_cat(cat[0], cat[1], cat[2])
 		_show_lodges()
 		_show_trays()
+	_levels_hold = false
 	_carts.visible_instance_count = carts_shown
 	for key: int in _pieces:
 		_pieces[key].visible_instance_count = _piece_counts.get(key, 0)
@@ -498,6 +568,81 @@ func _process(delta: float) -> void:
 	_boats.visible_instance_count = boats
 	for good: StringName in _loads:
 		_loads[good].visible_instance_count = _load_counts.get(good, 0)
+
+
+# --- who has to be worked out ---------------------------------------------------------------------------------
+
+## Where somebody is, to about a metre.
+func _roughly(c: Citizen, time: float) -> Vector3:
+	var size := _sim.region.size
+	if c.act <= Citizen.Act.WORK and c.walk == null:
+		var b: Building = _sim.buildings.buildings.get(c.building_id)
+		if b:
+			var middle := b.middle()
+			return Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y)
+	var cell := c.walk.cells[floori(c.walk.progress(time))] if c.walk else c.cell
+	if cell < 0:
+		return _eye
+	@warning_ignore("integer_division")
+	return Vector3(cell % size + 0.5, _sim.region.heights[cell] * RegionMap.HEIGHT_STEP + 0.9, cell / size + 0.5)
+
+
+func _out_of_picture(at: Vector3, edge: float) -> bool:
+	return _sides.size() == 4 and (_sides[0].distance_to(at) > edge or _sides[1].distance_to(at) > edge
+		or _sides[2].distance_to(at) > edge or _sides[3].distance_to(at) > edge)
+
+
+## Nothing of the building's work can be seen from here.
+func _unseen(b: Building, reach: float) -> bool:
+	if _near_all:
+		return false
+	var middle := b.middle()
+	return Vector2(_eye.x, _eye.z).distance_to(middle) > reach \
+		or _out_of_picture(Vector3(middle.x, b.base_height * RegionMap.HEIGHT_STEP, middle.y), EDGE_WORK)
+
+
+func _forget(id: int) -> void:
+	_yaw.erase(id)
+	_places.erase(id)
+	_behind.erase(id)
+	_bow.erase(id)
+	_drawn.erase(id)
+
+
+## Draws somebody far away once more, a little further on. False when it is time to look again.
+func _again(c: Citizen, time: float) -> bool:
+	var d: Drawn = _drawn.get(c.id)
+	if d == null or not d.steady or d.walk != c.walk or d.act != c.act or (_frame + c.id) % FAR_EVERY == 0 \
+			or _frame - d.frame >= FAR_EVERY or c.walk and time >= c.walk.arrive_tick:
+		return false
+	var on := d.speed * (time - d.time)
+	for i: int in d.pieces.size():
+		var at := d.places[i]
+		at.origin += on
+		_put(d.pieces[i], at, d.looks[i])
+	for i: int in d.goods.size():
+		var at := d.arms[i]
+		at.origin += on
+		_show_load(d.goods[i], at)
+	heads[c.id] = d.head + on
+	shown += 1
+	return true
+
+
+func _keep_drawn(c: Citizen, time: float, at: Vector3, before: Drawn) -> void:
+	var d := _tape
+	d.walk = c.walk
+	d.act = c.act
+	d.time = time
+	d.frame = _frame
+	d.at = at
+	d.head = heads[c.id]
+	if before and before.walk == c.walk and before.act == c.act:
+		d.steady = true
+		var passed := time - before.time
+		if c.walk and passed > 0.0:
+			d.speed = (at - before.at) / passed
+	_drawn[c.id] = d
 
 
 # --- standing about -----------------------------------------------------------------------------------------
@@ -772,9 +917,9 @@ func _boat(c: Citizen, time: float, turn: float) -> Vector4:
 ## Rowing boats that are not out lie at the landing of their hut.
 func _moor() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	for id: int in _sim.buildings.buildings:
-		var b: Building = _sim.buildings.buildings[id]
-		if not b.done or (_sim.building_defs[b.def_id] as BuildingDef).harvest != &"fish":
+	for id: int in _moorings:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done or _unseen(b, 200.0):
 			continue
 		var g := _sim.routine.grounds(b)
 		for i: int in g.boats:
@@ -1025,7 +1170,7 @@ func _bakes(c: Citizen, b: Building) -> int:
 func _bakeries(time: float) -> void:
 	for id: int in _net_houses:
 		var b: Building = _sim.buildings.buildings.get(id)
-		if b and b.done and b.output.get(&"fish", 0) > 0:
+		if b and b.done and b.output.get(&"fish", 0) > 0 and not _unseen(b, 200.0):
 			var middle := ProductionSystem.centre(b)
 			var i := 0
 			for at: Transform3D in WorkshopModels.fish_in_crates(b.output[&"fish"]):
@@ -1084,7 +1229,7 @@ func _leather() -> void:
 		if b == null or not b.done or not LeatherWork.does(b.def_id):
 			continue
 		var middle := ProductionSystem.centre(b)
-		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(middle) > 110.0:
+		if _unseen(b, 110.0):
 			continue
 		var walking := false
 		for who: int in _crafts[id]:
@@ -1116,7 +1261,7 @@ func _granaries(time: float) -> void:
 			all.append(b)
 	for b: Building in all:
 		var middle := ProductionSystem.centre(b)
-		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(middle) > 110.0:
+		if _unseen(b, 110.0):
 			continue
 		var stock: Dictionary[StringName, int] = {}
 		for good: StringName in _sim.stockpile.amounts:
@@ -1150,7 +1295,7 @@ func _coops(time: float) -> void:
 		if f.crate == Flock.Crate.WAITING and f.crate_cell >= 0:
 			var at := Walk.centre(f.crate_cell, _sim.region.size)
 			_show_load(Poultry.CRATE, Transform3D(Basis(Vector3.UP, 0.4), Vector3(at.x, _ground(at) + 0.21 + 0.012 * maxf(sin(_seconds * 7.0) * sin(_seconds * 1.3), 0.0), at.y)))
-		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(b.middle()) > 90.0:
+		if _unseen(b, 90.0):
 			continue
 		var here := false
 		for who: int in _crafts.get(id, []):
@@ -1165,7 +1310,7 @@ func _pastures(time: float) -> void:
 	for id: int in _pasture_ids:
 		var b: Building = _sim.buildings.buildings.get(id)
 		var node := buildings.field(id) as PastureNode if b and buildings else null
-		if node == null or not b.done or b.herd == null or not _near_all and Vector2(_eye.x, _eye.z).distance_to(b.middle()) > 90.0:
+		if node == null or not b.done or b.herd == null or _unseen(b, 90.0):
 			continue
 		if b.herd.chore == FarmHerd.Chore.SHEAR:
 			var u := (time - b.herd.chore_from) / maxf(b.herd.chore_until - b.herd.chore_from, 1.0)
@@ -1197,7 +1342,7 @@ func _saws() -> void:
 		var b: Building = _sim.buildings.buildings.get(id)
 		if b == null or not b.done:
 			continue
-		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(ProductionSystem.centre(b)) > 110.0:
+		if _unseen(b, 110.0):
 			continue
 		var annex := AnnexModels.has(_sim.building_defs[b.def_id], b)
 		var p := _progress(b)
@@ -1267,7 +1412,7 @@ func _racks() -> void:
 		var b: Building = _sim.buildings.buildings.get(id)
 		if b == null or not b.done or not AnnexModels.has(_sim.building_defs[b.def_id], b):
 			continue
-		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(ProductionSystem.centre(b)) > 110.0:
+		if _unseen(b, 110.0):
 			continue
 		var busy := _splitting(id, FisherModels.HUT)
 		var hangs: int = busy.reduce(func(n: int, c: Citizen) -> int: return n + c.splits, 0)
@@ -1294,7 +1439,7 @@ func _stacks() -> void:
 		var b: Building = _sim.buildings.buildings.get(id)
 		if b == null or not b.done or not AnnexModels.has(_sim.building_defs[b.def_id], b):
 			continue
-		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(ProductionSystem.centre(b)) > 110.0:
+		if _unseen(b, 110.0):
 			continue
 		var busy := _splitting(id)
 		var high := HutWork.stack(b.output.get(&"wood", 0) as int, busy.size())
@@ -1341,7 +1486,7 @@ func _storehouses(time: float) -> void:
 		var b: Building = _sim.buildings.buildings.get(id)
 		if b == null or not b.done or not AnnexModels.has(_sim.building_defs[b.def_id], b):
 			continue
-		if not _near_all and Vector2(_eye.x, _eye.z).distance_to(ProductionSystem.centre(b)) > 110.0:
+		if _unseen(b, 110.0):
 			continue
 		var stock := _store_stock()
 		var things := StoreWings.goods(stock)
@@ -1420,7 +1565,7 @@ func _pick_pose(c: Citizen, time: float, pos: Vector3) -> Array:
 func _show_trays() -> void:
 	for id: int in _gatherers:
 		var b: Building = _sim.buildings.buildings.get(id)
-		if b == null or not b.done:
+		if b == null or not b.done or _unseen(b, 200.0):
 			continue
 		var middle := ProductionSystem.centre(b)
 		var n := 0
@@ -1434,7 +1579,7 @@ func _show_trays() -> void:
 func _show_lodges() -> void:
 	for id: int in _lodges:
 		var b: Building = _sim.buildings.buildings.get(id)
-		if b == null or not b.done:
+		if b == null or not b.done or _unseen(b, 200.0):
 			continue
 		var middle := ProductionSystem.centre(b)
 		if b.output.get(Hunting.HIDE, 0) > 0:
@@ -1494,6 +1639,9 @@ func _show_load(good: StringName, at: Transform3D) -> void:
 	_grow(_loads[good], n + 1)
 	_loads[good].set_instance_transform(n, at)
 	_load_counts[good] = n + 1
+	if _tape:
+		_tape.goods.append(good)
+		_tape.arms.append(at)
 
 
 ## How someone who is indoors is shown.
@@ -1991,10 +2139,13 @@ func _number_workers() -> void:
 	_pasture_ids.clear()
 	_huts.clear()
 	_fisheries.clear()
+	_moorings.clear()
 	_net_houses.clear()
 	_lodges.clear()
 	_gatherers.clear()
 	for house: Building in _sim.buildings.buildings.values():
+		if (_sim.building_defs[house.def_id] as BuildingDef).harvest == &"fish":
+			_moorings.append(house.id)
 		if house.def_id == &"net_house":
 			_net_houses.append(house.id)
 		elif house.def_id == &"hunter_lodge":
@@ -2108,21 +2259,24 @@ func position_of(c: Citizen, time: float) -> Vector4:
 		return Vector4(at.x + aside.x, _ground(at), at.y + aside.y, look)
 	var p := c.walk.progress(time)
 	# two points a step apart: rounds the corners and gives the direction
-	var last := c.walk.cells.size() - 1.0
+	var cells := c.walk.cells
+	var last := cells.size() - 1
 	var back := c.walk.point(maxf(p - 0.45, 0.0), size)
 	var front := c.walk.point(minf(p + 0.45, last), size)
 	var pos := (back + front) * 0.5
-	var i := clampi(floori(p), 0, c.walk.cells.size() - 1)
-	var y0 := _ground(Walk.centre(c.walk.cells[i], size))
-	var y1 := _ground(Walk.centre(c.walk.cells[mini(i + 1, c.walk.cells.size() - 1)], size))
 	var dir := front - back
-	var y := lerpf(y0, y1, smoothstep(0.3, 0.7, p - i))
-	var next := c.walk.cells[mini(i + 1, c.walk.cells.size() - 1)]
-	if absf(y1 - y0) > 0.1 and _sim.buildings.decks.has(next) and _sim.buildings.decks.has(c.walk.cells[i]):
-		# on the steps between a deck and its landing stage, not through them
-		y = lerpf(y0, y1, clampf((p - i - (0.42 if y1 < y0 else 0.0)) / 0.58, 0.0, 1.0))
 	var road := roads.surface(pos + aside) if roads else -INF
-	return Vector4(pos.x + aside.x, road if road > -INF else y, pos.y + aside.y, atan2(dir.x, dir.y))
+	var y := road
+	if road == -INF:
+		var i := clampi(floori(p), 0, last)
+		var next := cells[mini(i + 1, last)]
+		var y0 := _ground(Walk.centre(cells[i], size))
+		var y1 := _ground(Walk.centre(next, size))
+		y = lerpf(y0, y1, smoothstep(0.3, 0.7, p - i))
+		if absf(y1 - y0) > 0.1 and _sim.buildings.decks.has(next) and _sim.buildings.decks.has(cells[i]):
+			# on the steps between a deck and its landing stage, not through them
+			y = lerpf(y0, y1, clampf((p - i - (0.42 if y1 < y0 else 0.0)) / 0.58, 0.0, 1.0))
+	return Vector4(pos.x + aside.x, y, pos.y + aside.y, atan2(dir.x, dir.y))
 
 
 ## At the harbour people look at the ship, or out to the sea.
@@ -2300,6 +2454,10 @@ func _put(key: int, at: Transform3D, look: Color) -> void:
 	mm.set_instance_transform(n, at)
 	mm.set_instance_custom_data(n, look)
 	_piece_counts[key] = n + 1
+	if _tape:
+		_tape.pieces.append(key)
+		_tape.places.append(at)
+		_tape.looks.append(look)
 
 
 static func _piece(key: int) -> ArrayMesh:
@@ -2407,6 +2565,29 @@ static func look_of(c: Citizen, pose: float) -> Color:
 
 
 func _ground(at: Vector2) -> float:
+	var x := floori(at.x)
+	var z := floori(at.y)
+	if not _levels_hold or not _sim.region.in_bounds(x, z):
+		return _find_ground(at)
+	var cell := z * _sim.region.size + x
+	var y := _levels[cell]
+	if is_nan(y):
+		y = _find_ground(at)
+		_levels[cell] = y
+	return y
+
+
+## The heights of the ground are kept for a few seconds, as long as nothing is built.
+func _hold_levels() -> void:
+	_levels_hold = true
+	var now := Vector2i(_sim.buildings.version, _sim.roads.version)
+	if _levels.is_empty() or now != _levels_of or _frame % LEVELS_FRAMES == 0:
+		_levels_of = now
+		_levels.resize(_sim.region.size * _sim.region.size)
+		_levels.fill(NAN)
+
+
+func _find_ground(at: Vector2) -> float:
 	if not _sim.gardens.cells.is_empty() and _sim.region.in_bounds(floori(at.x), floori(at.y)):
 		var house: int = _sim.gardens.cells.get(_sim.region.index(floori(at.x), floori(at.y)), 0)
 		if house:

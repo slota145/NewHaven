@@ -37,6 +37,9 @@ var levels: Dictionary[int, int] = {}
 ## Goes up with every change of the wear, so the view knows when to redraw.
 var wear_version := 0
 
+## Goes up when all known ways are forgotten because the ground has changed.
+var forgotten := 0
+
 ## Cells walked on since midnight.
 var walked: Dictionary[int, bool] = {}
 
@@ -83,18 +86,21 @@ func _read(area: Rect2i) -> void:
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
 			_update_cell(x, z)
+	_forget()
+
+
+func _forget() -> void:
 	_routes.clear()
 	_times.clear()
 	_cart_ways.clear()
+	forgotten += 1
 
 
 func update_cells(cells: PackedInt32Array) -> void:
 	for cell: int in cells:
 		var p := _pos(cell)
 		_update_cell(p.x, p.y)
-	_routes.clear()
-	_times.clear()
-	_cart_ways.clear()
+	_forget()
 
 
 ## Things on the decks of the harbour were put elsewhere.
@@ -168,16 +174,48 @@ func nearest_free(x: int, z: int, radius: int = 12) -> int:
 	return -1
 
 
-## The cheapest way as cell indices, both ends included; empty when there is none.
+## The cheapest way as cell indices, both ends included; empty when there is none. The way back is the same one:
+## the search is the slowest thing in the whole simulation.
 func route(from: int, to: int) -> PackedInt32Array:
 	if from == to or is_blocked(to) or is_blocked(from):
 		return PackedInt32Array()
-	var key := from * _map.size * _map.size + to
+	var key := _key(from, to)
 	if _routes.has(key):
 		return _routes[key]
+	if _is_garden(from) or _is_garden(to):
+		return _over_fence(from, to)
+	# always searched from the lower number, so it does not matter who asks first
+	var way := _search(mini(from, to), maxi(from, to))
+	var back := way.duplicate()
+	back.reverse()
+	_routes[_key(mini(from, to), maxi(from, to))] = way
+	_routes[_key(maxi(from, to), mini(from, to))] = back
+	return _routes[key]
+
+
+## Whether the way needs no search.
+func knows(from: int, to: int) -> bool:
+	return from == to or _routes.has(_key(from, to)) or is_blocked(from) or is_blocked(to)
+
+
+func _key(from: int, to: int) -> int:
+	return from * _map.size * _map.size + to
+
+
+func _search(from: int, to: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for p: Vector2i in _grid.get_id_path(_pos(from), _pos(to)):
+		out.append(_map.index(p.x, p.y))
+	if out.size() == 1:
+		out.clear()
+	return out
+
+
+## The fence of a garden was put up around somebody: over it, once.
+func _over_fence(from: int, to: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var start := from
-	if _is_garden(from):  # the fence was put up around somebody: over it, once
+	if _is_garden(from):
 		start = nearest_free(_pos(from).x, _pos(from).y, 4)
 		if start < 0:
 			return out
@@ -185,11 +223,10 @@ func route(from: int, to: int) -> PackedInt32Array:
 		if start == to:
 			out.append(to)
 			return out
-	for p: Vector2i in _grid.get_id_path(_pos(start), _pos(to)):
-		out.append(_map.index(p.x, p.y))
+	out.append_array(_search(start, to))
 	if out.size() == 1:
 		out.clear()
-	_routes[key] = out
+	_routes[_key(from, to)] = out
 	return out
 
 
@@ -282,6 +319,14 @@ func walk(way: PackedInt32Array, tick: int, pace := 1.0) -> Walk:
 	return w
 
 
+## How many ticks such a walk takes.
+func walk_ticks(way: PackedInt32Array, pace := 1.0) -> int:
+	var key := _key(way[0], way[-1])
+	if not _times.has(key):
+		return walk(way, 0, pace).arrive_tick
+	return maxi(1, ceili(float(roundi(_times[key][-1] / pace)) / Walk.UNITS))
+
+
 func _times_of(way: PackedInt32Array) -> PackedInt32Array:
 	var out := PackedInt32Array([0])
 	var time := 0.0
@@ -305,9 +350,12 @@ func cell_time(cell: int) -> float:
 
 ## Someone walked there: the ground wears.
 func tread(cells: PackedInt32Array) -> void:
+	var occupied := _sim.buildings.occupancy
+	var roads := _sim.roads.kinds
+	var more := _sim.balance.wear_per_walk
 	for cell: int in cells:
-		if not is_water(cell) and _sim.buildings.occupancy[cell] == 0 and not _sim.roads.has(cell):
-			wear[cell] = mini(wear.get(cell, 0) + _sim.balance.wear_per_walk, MAX_WEAR)
+		if occupied[cell] == 0 and not roads.has(cell) and _map.terrain[cell] != RegionMap.WATER:
+			wear[cell] = mini(wear.get(cell, 0) + more, MAX_WEAR)
 			walked[cell] = true
 	wear_version += 1
 
@@ -316,16 +364,15 @@ func tread(cells: PackedInt32Array) -> void:
 func on_midnight() -> void:
 	var changed := PackedInt32Array(new_trees.keys())
 	new_trees.clear()
+	var little := _sim.balance.wear_regrow_per_day
+	var much := _sim.balance.wear_regrow_unused
 	for cell: int in wear.keys():
-		var left := wear[cell] - (_sim.balance.wear_regrow_per_day if walked.has(cell) else _sim.balance.wear_regrow_unused)
+		var left := wear[cell] - (little if walked.has(cell) else much)
 		if left > 0:
 			wear[cell] = left
 		else:
 			wear.erase(cell)
-		var level := 0
-		for limit: int in LEVELS:
-			if left >= limit:
-				level += 1
+		var level := 0 if left < LEVELS[0] else 1 if left < LEVELS[1] else 2
 		if level != levels.get(cell, 0):
 			if level:
 				levels[cell] = level

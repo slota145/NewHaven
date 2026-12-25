@@ -103,6 +103,7 @@ func _cold() -> void:
 			c.warm_until = 0
 			if c.stage != Citizen.Stage.CHILD and s.workforce.workers_of(b.id).size() < 2:
 				c.workplace_id = b.id
+				s.workforce._forget_teams()
 		for i: int in 400:
 			s.tick += 1
 			s.coats.step()

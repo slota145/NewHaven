@@ -50,12 +50,17 @@ const IN_THE_SUN: Array[Citizen.Act] = [Citizen.Act.STROLL, Citizen.Act.BREAK, C
 ## People hurry home through the rain. Of so many children one stays out: there are puddles.
 const RAIN_PACE := 1.35
 const PUDDLES := 3
+## Families that get their homes at the same time set out within so many ticks.
+const MOVE_SPREAD := 20
 
 ## Campfire cell (-1 = no camp) and the tent spot of each family living there.
 var campfire := -1
 var tents: Dictionary[int, int] = {}
 ## Fishing grounds of each fisher's hut, worked out when first needed and again after something was built.
 var _grounds: Dictionary[int, FishingGrounds] = {}
+## People whose way to work has not been looked at yet, since the ways were forgotten the last time.
+var _ahead: Array[int] = []
+var _ahead_for := -1
 
 var _sim: Simulation
 
@@ -67,6 +72,7 @@ func _init(sim: Simulation) -> void:
 func step() -> void:
 	if _sim.calendar.minute_of_day(_sim.tick) == 0:
 		_sim.paths.on_midnight()
+	_think_ahead()
 	var citizens := _sim.population.citizens
 	for id: int in citizens:
 		var c: Citizen = citizens[id]
@@ -76,6 +82,28 @@ func step() -> void:
 			_arrive(c)
 		else:
 			_decide(c)
+
+
+## Finds the ways between homes and work before they are needed, one in a tick: in the morning everybody leaves at
+## once, and all the searches together would stop the game for a moment. Changes nothing but the time of searching.
+func _think_ahead() -> void:
+	var citizens := _sim.population.citizens
+	if _ahead_for != _sim.paths.forgotten:
+		_ahead_for = _sim.paths.forgotten
+		_ahead = citizens.keys()
+	for i: int in 20:
+		if _ahead.is_empty():
+			return
+		var c: Citizen = citizens.get(_ahead.pop_back())
+		var work: Building = _sim.buildings.buildings.get(c.workplace_id) if c else null
+		var home := _sim.population.home_of(c) if work else null
+		if home == null:
+			continue
+		var from := door_cell(home)
+		var to := door_cell(work)
+		if not _sim.paths.knows(from, to):
+			_sim.paths.route(from, to)
+			return
 
 
 ## It begins to rain: whoever only passes the time outside goes home, a few at a time.
@@ -102,7 +130,10 @@ func on_household_moved(h: Household) -> void:
 	if h.dwelling_id:
 		tents.erase(h.id)
 	for id: int in h.members():
-		replan(_sim.population.citizens[id])
+		var c: Citizen = _sim.population.citizens[id]
+		replan(c)
+		if c.until_tick == 0:
+			c.until_tick = _sim.tick + h.id % MOVE_SPREAD  # not the whole camp in the same minute
 
 
 ## Something was built: whoever has a way through it finds another one, tents move away.
@@ -278,7 +309,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	var way := _sim.paths.route(home_cell(c), door)
 	var lead := _pick(c, 2, 8, true)
 	if not way.is_empty():
-		lead += _sim.paths.walk(way, 0, pace(c)).arrive_tick
+		lead += _sim.paths.walk_ticks(way, pace(c))
 	var leave := maxi(b.work_start_minute - lead, 0)
 	var end := b.work_end_minute + _pick(c, 3, 12, true)
 	if minute < leave or minute >= end:

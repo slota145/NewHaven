@@ -42,6 +42,8 @@ const FELL_AT := 0.55
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
+## Kinds of buildings that simply make something from something.
+var _plain: Dictionary[StringName, bool] = {}
 ## Trees chosen by a woodcutter (cell -> building id), so two do not cut the same one.
 var _reserved: Dictionary[int, int] = {}
 ## Workers out carrying goods, per building, in this tick.
@@ -194,6 +196,11 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.CLOSED
 	if b.workers <= 0:
 		return Status.NO_WORKERS
+	if not _plain.has(def.id):
+		_plain[def.id] = not (SeaFishing.fishes(def) or def.harvest == &"fish" or Hunting.hunts_here(def) or ForageSystem.gathers(def)
+			or Poultry.keeps(def) or _sim.herder(def) != null)
+	if _plain[def.id]:
+		return _make(b, def, working_hours)
 	if SeaFishing.fishes(def):
 		b.cycle_active = false
 		if fish_full(b, def):
@@ -234,6 +241,11 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		if b.herd == null or b.herd.coming != FarmHerd.Coming.HOME:
 			return herder.awaited
 		return Status.WORKING if working_hours else Status.OFF_HOURS
+	return Status.OFF_HOURS
+
+
+## A workshop that turns goods (or trees) into others.
+func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if not b.cycle_active:
 		var recipe := def.recipe_inputs
 		if not def.second_inputs.is_empty():
