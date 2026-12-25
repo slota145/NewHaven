@@ -77,3 +77,7 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | med_tavern_2 | 5bf32abc-3b59-4816-9e29-5ddbfd19b89c |
 | med_fantasy_2 | 563dd52d-e68f-4eb9-b432-f42770247d3e |
 | med_harbour_2 | 94e6956c-eb4d-4b37-a00c-2c049afe12c4 |
+| sheep_a | a8ec5caf-6451-4e28-b803-131d9611fff8 |
+| sheep_b | b03d4284-8405-4aed-a293-8623a7b790b7 |
+| lamb_a | 83f4a0a7-9618-43b0-8db4-5273450b92e8 |
+| shears_a | d2ad92ff-864a-4056-9493-7b1529a1973d |

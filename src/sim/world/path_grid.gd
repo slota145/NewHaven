@@ -26,6 +26,8 @@ const LADDER_COST := 10.0
 const CLUTTER_COST := 8.0
 ## Walking through the crops: only when the way around is long.
 const FIELD_COST := 6.0
+## Climbing over the fence of a pasture: only when there is no other way.
+const FENCE_COST := 40.0
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 ## Wear per cell (only cells that have any).
@@ -367,7 +369,7 @@ func _update_cell(x: int, z: int) -> void:
 	if is_cluttered(cell):
 		cost += CLUTTER_COST
 	if _sim.buildings.fields[cell]:
-		cost += FIELD_COST
+		cost += FIELD_COST if _sim.buildings.fields[cell] == 1 else FENCE_COST
 	# at least 1 everywhere, or the search would not find the best way
 	_grid.set_point_weight_scale(p, maxf(cost / FASTEST, 1.0))
 

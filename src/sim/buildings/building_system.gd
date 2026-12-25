@@ -436,7 +436,7 @@ func plan_field(def_id: StringName, wanted: PackedInt32Array, crop := Crops.MIXE
 	if not p.cells.is_empty():
 		p.workers = ProductionSystem.staff(b, def)
 		p.harvest = ProductionSystem.outputs(b, def)
-	if p.cells.size() < FieldPlan.MIN_CELLS:
+	if p.cells.size() < def.least_cells:
 		p.problem = Problem.TOO_SMALL
 		for why: int in reasons:
 			if reasons[why] > p.cells.size() and reasons[why] >= reasons.get(p.problem, 0):
@@ -667,9 +667,11 @@ func _dig(b: Building) -> void:
 
 
 func _fill(b: Building, value: int) -> void:
+	var def: BuildingDef = _sim.building_defs.get(b.def_id)
+	var land := 2 if def and def.pasture else 1
 	for cell: int in cells_of(b):
 		occupancy[cell] = value
-		fields[cell] = 1 if value and not b.cells.is_empty() else 0
+		fields[cell] = land if value and not b.cells.is_empty() else 0
 		if value and b.pier and not b.body.has_point(Vector2i(cell % _sim.region.size, floori(float(cell) / _sim.region.size))):
 			decks[cell] = value
 		else:

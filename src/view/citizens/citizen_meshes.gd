@@ -301,6 +301,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			SawmillModels.thing(b, good)
 		&"egg", &"eggs", &"heap_eggs", &"hen_crate", &"coop_door", &"pancakes", &"cake", &"cake_raw":
 			CoopWork.thing(b, good)
+		&"wool", &"wool_heap", &"wool_tuft", &"hay_load", &"rack_hay", &"dung", &"heap_dung":
+			PastureModels.thing(b, good)
 		&"billet", &"split_wood":
 			HutModels.thing(b, good)
 		&"half_log":

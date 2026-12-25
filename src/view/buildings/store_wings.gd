@@ -21,14 +21,14 @@ const POSTS: Array[float] = [4.55, 6.93]
 const LEVELS: Array[float] = [0.42, 1.02, 1.62]
 const RACK_X := 5.55
 const RACK_Z := 0.45
-const RACK_STEP := 0.7
-const COLUMNS := 9
+const RACK_STEP := 0.63
+const COLUMNS := 10
 ## How much of a good one bundle, crate or sack stands for.
 const BUNDLE := 4
 const CRATE := 10
 const SACK := 12
 ## What lies on the rack, two places each.
-const RACK: Array[StringName] = [&"hide", &"leather", &"shoes", &"coat", &"fish", &"meat", &"bread", &"cabbages", &"carrots", &"onions", &"turnips", &"beans", &"pumpkins"]
+const RACK: Array[StringName] = [&"hide", &"leather", &"shoes", &"coat", &"wool", &"fish", &"meat", &"bread", &"cabbages", &"carrots", &"onions", &"turnips", &"beans", &"pumpkins"]
 const FORAGED: Array[StringName] = [&"berries", &"mushrooms", &"herbs", &"nuts", &"apples"]
 ## Bundles that find room.
 const WOOD_MOST := 24

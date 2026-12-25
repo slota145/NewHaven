@@ -58,14 +58,14 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.buildings[id]
 		if def.field:
-			await _take([_garden() if def.garden else _field()], out.path_join("build_%s.png" % id))
+			await _take([_garden() if def.garden else _pasture() if def.pasture else _field()], out.path_join("build_%s.png" % id))
 			continue
 		var b := Building.new()
 		b.id = 3
@@ -88,6 +88,7 @@ func _run() -> void:
 			_offsets = []
 			looks.append(_split_wood())
 		await _take(looks, out.path_join("build_%s.png" % id))
+	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.SHEEP))], out.path_join("symbol_sheep.png"), -62.0, 12.0)
 	# the brig of the harbour panel
 	var brig: Array[ArrayMesh] = [ShipMesh.hull(), ShipMesh.rigging()]
 	_offsets = [Vector3.ZERO]
@@ -271,6 +272,14 @@ static func _good(id: StringName) -> ArrayMesh:
 			m.box(Vector3(-0.22, 1.05, -0.2), Vector3(0.22, 1.2, 0.2), Color("#a9743f"))
 			m.box(Vector3(-0.32, 1.2, -0.28), Vector3(0.32, 1.42, 0.28), Color("#f2e6c8"))
 			m.box(Vector3(-0.2, 0.4, 0.46), Vector3(0.2, 0.75, 0.48), Color("#c98d45"))
+		&"wool":
+			# a skein and a tuft of fleece
+			for i: int in 7:
+				var a := i * TAU / 6.0
+				var r := 0.42 if i < 6 else 0.0
+				_lump(m, Vector3(cos(a) * r, 0.5 + (0.12 if i == 6 else 0.0), sin(a) * r), Vector3(0.4, 0.42, 0.4), a, [Color("#efe3c4"), Color("#dfd0a8"), Color("#f6eed8")][i % 3])
+			_lump(m, Vector3(-0.1, 1.0, 0.0), Vector3(0.42, 0.28, 0.38), 0.4, Color("#f6eed8"))
+			m.box(Vector3(-0.1, 0.02, 0.62), Vector3(0.08, 1.1, 0.84), Color("#a87a4c"))
 		&"bread":
 			_lump(m, Vector3(0, 0.3, 0), Vector3(0.95, 0.32, 0.42), 0.0, Color("#c57b35"))
 			for i: int in 4:
@@ -430,6 +439,41 @@ static func _garden() -> ArrayMesh:
 	for i: int in m.colors.size():
 		m.colors[i].a = 1.0
 	return m.build()
+
+
+## A corner of a pasture with its shed and three sheep.
+static func _pasture() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.3, 0), Vector3(9, 0.0, 8), Color("#7fa848"))
+	var one := MeshBuilder.new()
+	PastureModels.shed(one, 0.0, 1.0)
+	m.append(one, Transform3D(Basis(), Vector3(2.9, 0, 2.9)))
+	for x: int in 9:
+		PastureModels.fence(m, Vector3(x, 0, 7.9), Vector3.RIGHT, x)
+	for z: int in 8:
+		PastureModels.fence(m, Vector3(8.9, 0, z), Vector3.BACK, z + 1)
+	for s: Array in [[AnimalMeshes.Model.SHEEP, Vector3(6.6, 0, 6.3), 1.0], [AnimalMeshes.Model.LAMB, Vector3(5.1, 0, 7.0), 0.4], [AnimalMeshes.Model.SHEEP, Vector3(4.6, 0, 5.4), -1.9]]:
+		var a := AnimalMeshes.mesh(s[0]).surface_get_arrays(0)
+		var part := MeshBuilder.new()
+		part.vertices = a[Mesh.ARRAY_VERTEX]
+		part.normals = a[Mesh.ARRAY_NORMAL]
+		part.colors = a[Mesh.ARRAY_COLOR]
+		part.indices = a[Mesh.ARRAY_INDEX]
+		m.append(part, Transform3D(Basis(Vector3.UP, s[2]).scaled(Vector3.ONE * 1.35), s[1]))
+	for i: int in m.colors.size():
+		m.colors[i].a = 1.0
+	return m.build()
+
+
+static func _opaque(mesh: ArrayMesh) -> ArrayMesh:
+	var a := mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	for i: int in colors.size():
+		colors[i].a = 1.0
+	a[Mesh.ARRAY_COLOR] = colors
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
 
 
 static func _field() -> ArrayMesh:

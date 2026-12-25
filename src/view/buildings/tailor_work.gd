@@ -54,6 +54,8 @@ static func things(b: Building, p: float) -> Array[Array]:
 		out.append([&"leather_sheet", Transform3D(Basis(Vector3.UP, 0.07 * (i % 3 - 1)).scaled(Vector3(0.6, 1.0, 0.8)), Vector3(-2.92, TABLE + i * 0.045, 2.52))])
 	for i: int in mini(b.input.get(Hunting.HIDE, 0), 4):
 		out.append([&"hide_roll", Transform3D(Basis(Vector3.UP, 0.1 * i) * Basis(Vector3.BACK, 0.0), Vector3(-0.85 + (i % 2) * 0.05, 0.34 + i * 0.17, 1.55))])
+	for i: int in mini(ceili(b.input.get(Shepherding.WOOL, 0) / 2.0), 3):
+		out.append([&"wool", Transform3D(Basis(Vector3.UP, 0.2 * i), Vector3(-0.75 + 0.62 * (i % 2), 0.45 + 0.4 * floori(i / 2.0), 2.35))])
 	if b.cycle_active:
 		out.append([&"hide_cut", Transform3D(Basis(Vector3.UP, 0.12), Vector3(-2.2, TABLE, 2.52))])
 	return out

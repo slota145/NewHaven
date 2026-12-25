@@ -11,6 +11,7 @@ const GROUPS: Array[Array] = [
 	["road", "Drogi", [], []],
 	["house", "Domy", [&"housing"], []],
 	["bread", "Jedzenie", [&"food"], []],
+	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
 	["anchor", "Port", [], [&"shipyard", &"net_house"]]]
@@ -24,11 +25,11 @@ const BOARD_COST: Dictionary[StringName, int] = {&"planks": 1}
 const ROADS: Array[Array] = [
 	[RoadSystem.Kind.DIRT, "Droga", "road_dirt", FREE, "za darmo", "Droga gruntowa: ludzie idą szybciej, mogą nią jechać wozy. Nad wodą powstaje most (na metr: 2 deski i 1 drewno).", [0]],
 	[RoadSystem.Kind.PLANKS, "Droga z desek", "road_planks", BOARD_COST, "na metr", "Jeszcze szybsza. Nad wodą powstaje most.", [0]],
-	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "road_pier_low", PIER_COST, "", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna.", [5]],
-	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "road_pier_high", PIER_COST, "", "Dla średnich statków: 2 m nad wodą, na grubych palach. Przy 3 m wody zacznie tu przypływać statek.", [5]],
-	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "road_quay_low", QUAY_COST, "", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów.", [5]],
-	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "road_quay_high", QUAY_COST, "", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam.", [5]],
-	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 5]]]
+	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "road_pier_low", PIER_COST, "", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna.", [6]],
+	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "road_pier_high", PIER_COST, "", "Dla średnich statków: 2 m nad wodą, na grubych palach. Przy 3 m wody zacznie tu przypływać statek.", [6]],
+	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "road_quay_low", QUAY_COST, "", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów.", [6]],
+	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "road_quay_high", QUAY_COST, "", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam.", [6]],
+	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 6]]]
 
 ## By RoadSystem.Stairs.
 const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]
@@ -353,7 +354,7 @@ func _write() -> void:
 func _refresh_field() -> void:
 	var def: BuildingDef = _sim.building_defs[_fields.def_id]
 	var p := _fields.plan
-	_place.text = "Zasadź" if def.garden else "Zasiej"
+	_place.text = "Zasadź" if def.garden else "Ogrodź" if def.pasture else "Zasiej"
 	_place.disabled = p == null or p.problem != BuildingSystem.Problem.NONE
 	_info.add_theme_color_override("font_color", UiTheme.INK)
 	if def.garden:
@@ -361,19 +362,24 @@ func _refresh_field() -> void:
 	if p == null and def.garden:
 		_info.text = "%s: %s — obrysuj grządki palcem albo przeciągnij na skos" % [def.display_name, CropPicker.name_of(_fields.crop).to_lower()]
 		return
+	if p == null and def.pasture:
+		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, wiata i koryto powstaną same" % def.display_name
+		return
 	if p == null:
 		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
 		return
 	var parts: PackedStringArray = ["%s — %d m²" % [def.display_name, p.cells.size()]]
 	if p.problem == BuildingSystem.Problem.NONE or p.problem == BuildingSystem.Problem.COST:
-		parts.append(("ogrodnicy: %d (wolne ręce: %d)" if def.garden else "rolnicy: %d (wolne ręce: %d)") % [p.workers, _sim.workforce.unemployed()])
-		parts.append(("plon latem i jesienią: " if def.garden else "plon raz w roku: ") + UiStyle.cost_text(p.harvest, _goods))
+		if def.pasture:
+			parts.append("owce: do %d · pasterz: 1 (wolne ręce: %d)" % [Shepherding.room(p.cells.size()), _sim.workforce.unemployed()])
+		else:
+			_farm_parts(parts, p, def)
 		if not _sim.setup.free_building:
 			parts.append("koszt: " + UiStyle.cost_text(p.cost, _goods))
 	if p.problem != BuildingSystem.Problem.NONE:
 		var text: String = BuildingSystem.PROBLEM_TEXT[p.problem]
 		if p.problem == BuildingSystem.Problem.TOO_SMALL:
-			text += " (najmniej %d m²)" % FieldPlan.MIN_CELLS
+			text += " (najmniej %d m²)" % def.least_cells
 		elif p.problem == BuildingSystem.Problem.TOO_BIG:
 			text += " (najwyżej %d m²)" % FieldPlan.MAX_CELLS
 		elif p.problem == BuildingSystem.Problem.COST:
@@ -381,8 +387,14 @@ func _refresh_field() -> void:
 		parts.append(text)
 		_info.add_theme_color_override("font_color", GoodsBar.RED)
 	elif not def.garden:
-		parts.append("dotknij pola, by zasiać, albo rysuj dalej od jego środka, by je powiększyć")
+		parts.append("dotknij łąki, by ją ogrodzić, albo rysuj dalej od środka, by ją powiększyć" if def.pasture else "dotknij pola, by zasiać, albo rysuj dalej od jego środka, by je powiększyć")
 	_info.text = " · ".join(parts)
+
+
+## Hands and harvest of a field or garden.
+func _farm_parts(parts: PackedStringArray, p: FieldPlan, def: BuildingDef) -> void:
+	parts.append(("ogrodnicy: %d (wolne ręce: %d)" if def.garden else "rolnicy: %d (wolne ręce: %d)") % [p.workers, _sim.workforce.unemployed()])
+	parts.append(("plon latem i jesienią: " if def.garden else "plon raz w roku: ") + UiStyle.cost_text(p.harvest, _goods))
 
 
 func _refresh_road() -> void:

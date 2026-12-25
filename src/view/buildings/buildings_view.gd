@@ -97,7 +97,7 @@ func _process(delta: float) -> void:
 		if b == null:
 			continue
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
-		if b.done and def.field:
+		if b.done and def.sown():
 			var field := _nodes[id] as FieldNode
 			field.share_out(b.workers)
 			field.grow(ProductionSystem.smooth_progress(b, def, clock.alpha() if clock else 0.0), _waiting(b, def))
@@ -197,7 +197,7 @@ func _refresh(id: int) -> void:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	var node: MeshInstance3D = _nodes.get(id)
 	if node == null:
-		node = GardenNode.new() if def.garden else FieldNode.new() if def.field else MeshInstance3D.new()
+		node = GardenNode.new() if def.garden else PastureNode.new() if def.pasture else FieldNode.new() if def.field else MeshInstance3D.new()
 		if def.field:
 			(node as FieldNode).setup(_sim, b)
 		node.material_override = material

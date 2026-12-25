@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -28,6 +28,7 @@ const STATUS_TEXT := {
 	Status.GROWING: "Rośnie",
 	Status.FALLOW: "Czeka na siew",
 	Status.NO_HENS: "Czeka na pierwsze kury",
+	Status.NO_SHEEP: "Czeka na pierwsze owce",
 }
 ## Statuses that need the player's attention (the view marks the building).
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS, Status.NO_CUTTER, Status.NO_PIER, Status.SMALL_CREW, Status.NO_GAME]
@@ -71,9 +72,9 @@ static func cycle_work(b: Building, def: BuildingDef) -> int:
 	return roundi(def.recipe_time * def.workers * share(b, def))
 
 
-## How large a field is against the one its definition describes (1 for buildings).
+## How large a field is against the one its definition describes (1 for buildings and pastures).
 static func share(b: Building, def: BuildingDef) -> float:
-	return 1.0 if b.cells.is_empty() else float(b.cells.size()) / (def.footprint.x * def.footprint.y)
+	return 1.0 if b.cells.is_empty() or def.pasture else float(b.cells.size()) / (def.footprint.x * def.footprint.y)
 
 
 ## Work places at full staff: a field has them by its area.
@@ -83,7 +84,7 @@ static func staff(b: Building, def: BuildingDef) -> int:
 
 ## Goods one cycle gives.
 static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
-	if b.cells.is_empty():
+	if b.cells.is_empty() or def.pasture:
 		return def.second_outputs if b.second else def.recipe_outputs
 	if def.garden:
 		return Crops.harvest(b)
@@ -104,7 +105,7 @@ static func made(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 static func progress(b: Building, def: BuildingDef) -> float:
 	if not b.cycle_active or def == null or cycle_work(b, def) == 0:
 		return 0.0
-	if def.field:
+	if def.sown():
 		return Farming.progress(b, def)
 	return clampf(float(b.work) / cycle_work(b, def), 0.0, 1.0)
 
@@ -114,7 +115,7 @@ static func smooth_progress(b: Building, def: BuildingDef, alpha: float) -> floa
 	if not b.cycle_active or def == null or cycle_work(b, def) == 0:
 		return 0.0
 	var steady := alpha * b.workers if b.status == Status.WORKING else 0.0
-	if def.field:
+	if def.sown():
 		return minf(Farming.progress(b, def, steady), 0.9999)
 	return clampf((b.work + steady) / cycle_work(b, def), 0.0, 0.9999)
 
@@ -183,7 +184,7 @@ func _hands(b: Building, def: BuildingDef) -> int:
 
 
 func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
-	if def.field:
+	if def.sown():
 		return _sim.farming.work(b, def, working_hours, _hands(b, def))
 	if b.paused:
 		return Status.PAUSED
@@ -222,6 +223,13 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 			return Status.OUTPUT_FULL
 		if b.flock == null or b.flock.hens.is_empty():
 			return Status.NO_HENS
+		return Status.WORKING if working_hours else Status.OFF_HOURS
+	if Shepherding.keeps(def):
+		b.cycle_active = false
+		if Shepherding.full(b):
+			return Status.OUTPUT_FULL
+		if b.herd == null or b.herd.coming != FarmHerd.Coming.HOME:
+			return Status.NO_SHEEP
 		return Status.WORKING if working_hours else Status.OFF_HOURS
 	if not b.cycle_active:
 		var recipe := def.recipe_inputs

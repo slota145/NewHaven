@@ -30,6 +30,8 @@ const NAMES: Array[String] = ["Nadzieja", "Złote Słońce", "Jaskółka", "Kró
 ## What comes with the first ship: a gift of the Old Kingdom.
 const GIFT: Dictionary[StringName, int] = {&"stone": 40, &"planks": 20}
 const BREAD_PER_SETTLER := 6
+## With so much wool in store the merchant asks for it.
+const WOOL_NOTICED := 8
 
 var ship: Ship
 ## Do we take settlers in?
@@ -224,6 +226,8 @@ func _make_offers() -> void:
 	var rng := _sim.rng
 	var values := _sim.balance.trade_values
 	var wants: Array[StringName] = [&"wood", &"planks", &"grain", &"stone"]
+	if _sim.stockpile.amount(Shepherding.WOOL) >= WOOL_NOTICED:
+		wants.append(Shepherding.WOOL)
 	var brings: Array[StringName] = [&"stone", &"bread", &"flour", &"planks"]
 	var used: Dictionary[StringName, bool] = {}
 	for i: int in brings.size():

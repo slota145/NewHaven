@@ -36,11 +36,11 @@
 | `../people/work_poses_v01.jpg` | klatki ruchu: chód, noszenie, siekiera, kosa, ciasto, dłuto, wiosła — wzór dla animacji pracy |
 | `../people/settlers_scene_v01.jpg` | cała osada przy pracy: nastrój, do którego dążymy |
 | `../nature/wildlife_v01.jpg`, `wildlife_poses_v01.jpg` | **dzika zwierzyna**: jelenie, dziki, zające, bażanty, a dla klimatu lis, wiewiórka, jeż, sowa i kaczki; klatki ruchu (w grze: `AnimalMeshes`, `WildlifeView`) |
-| `../nature/livestock_v01.jpg`, `livestock_poses_v01.jpg` | **zwierzęta hodowlane**: kury i kogut, owce, krowy, świnie z młodymi; klatki ruchu (w grze na razie kury: `AnimalMeshes`, `HensView`) |
-| `../nature/livestock_arrival_v01.jpg` | **zwierzęta schodzą ze statku** po trapie (kury w skrzynce już przypływają, reszta przy pastwiskach) |
-| `../buildings/livestock_buildings_v01.jpg` | **kurnik i pastwiska** (w grze: `CoopModels`; pastwiska później) |
+| `../nature/livestock_v01.jpg`, `livestock_poses_v01.jpg` | **zwierzęta hodowlane**: kury i kogut, owce, krowy, świnie z młodymi; klatki ruchu (w grze kury i owce: `AnimalMeshes`, `HensView`, `SheepView`) |
+| `../nature/livestock_arrival_v01.jpg` | **zwierzęta schodzą ze statku** po trapie (kury w skrzynce i owce już przypływają) |
+| `../buildings/livestock_buildings_v01.jpg` | **kurnik i pastwiska** (w grze: `CoopModels`, `PastureModels`; chlew i obora później) |
 | `../buildings/livestock_goods_v01.jpg` | **towary od zwierząt**: jajka, placki, mleko, ser, wełna, siano |
-| `../people/livestock_work_poses_v01.jpg` | **praca przy zwierzętach**: karmienie, zbieranie jajek, strzyżenie, dojenie (w grze: `CoopWork`) |
+| `../people/livestock_work_poses_v01.jpg` | **praca przy zwierzętach**: karmienie, zbieranie jajek, strzyżenie, dojenie (w grze: `CoopWork`, `PastureNode.shepherd`) |
 | `../nature/forage_v01.jpg` | **dary lasu**: krzaki, grzyby, zioła, leszczyna i dzika jabłoń w pięciu stanach (w grze: `ForageMeshes`) |
 | `../nature/forest_scene_v01.jpg` | las z myśliwymi i zbieraczami: nastrój, do którego dążymy |
 | `../buildings/hunter_gatherer_v01.jpg` | **chata myśliwych** i **chata zbieraczy** (w grze: `WorkshopModels`) |

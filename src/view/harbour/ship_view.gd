@@ -248,12 +248,16 @@ static func _rope(m: MeshBuilder, a: Vector3, b: Vector3, sag: float) -> void:
 
 ## Where a settler still on board is and looks (x, y, z, angle), and whether they walk (w of the second).
 func passenger(c: Citizen, time: float) -> Vector4:
+	return boarding(c.until_tick - time)
+
+
+## The same for whoever is on the ground in so many ticks, a sheep for example.
+func boarding(left: float) -> Vector4:
 	var ship := _sim.harbour.ship
 	if ship == null:
 		return Vector4(0, -100, 0, 0)
 	var b := ship.berth
 	var side := wall_side(ship)
-	var left := c.until_tick - time
 	# on deck in the open space by the gate, further back who goes later
 	var row := clampf(left - PLANK_WALK, 0.0, 60.0) / HarbourSystem.PERSON_TICKS
 	var i := floori(row)

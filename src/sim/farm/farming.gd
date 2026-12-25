@@ -33,6 +33,8 @@ const BEFORE_WINTER := 0.16
 const SPROUT_DAYS := 4
 ## Helpers for each farmer at harvest time, if there are people without work.
 const HELPERS := 2
+## How much more a field gives when the shepherd brought dung (Shepherding).
+const DUNG_GIVES := 1.15
 ## Grain a field of 80 m² gave every day before the harvest came once a year (for old saves).
 const OLD_DAILY := 24
 
@@ -64,7 +66,7 @@ func stage(b: Building, def: BuildingDef) -> Stage:
 
 ## All hands are needed on the field now.
 func busy(b: Building, def: BuildingDef) -> bool:
-	return def.field and stage(b, def) not in [Stage.FALLOW, Stage.GROW]
+	return def.sown() and stage(b, def) not in [Stage.FALLOW, Stage.GROW]
 
 
 ## The first midnight of a summer after the sowing (or after now, when it is not sown).
@@ -123,7 +125,7 @@ func fields() -> Array[Building]:
 	var out: Array[Building] = []
 	for b: Building in _sim.buildings.buildings.values():
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
-		if b.done and def and def.field and not def.garden:
+		if b.done and def and def.sown() and not def.garden:
 			out.append(b)
 	return out
 
@@ -208,7 +210,7 @@ func needs_farmers(b: Building, def: BuildingDef) -> bool:
 
 ## Places only for people who have nothing else to do: helpers at the harvest, and somebody with a hoe in spring.
 func extra_places(b: Building, def: BuildingDef) -> int:
-	if not def.field or not b.done or b.paused or b.wanted_workers <= 0:
+	if not def.sown() or not b.done or b.paused or b.wanted_workers <= 0:
 		return 0
 	match stage(b, def):
 		Stage.MOW, Stage.GATHER:
@@ -261,7 +263,10 @@ func _gather(b: Building, def: BuildingDef) -> void:
 	var here := clampi(floori((progress(b, def) - GATHER_FROM) / (1.0 - GATHER_FROM) * n + 0.001), 0, n)
 	if here <= b.gathered:
 		return
-	var made := ProductionSystem.outputs(b, def)
+	var made := ProductionSystem.outputs(b, def).duplicate()
+	if b.manured:
+		for good: StringName in made:
+			made[good] = roundi(made[good] * DUNG_GIVES)
 	for good: StringName in made:
 		@warning_ignore("integer_division")
 		b.output[good] = b.output.get(good, 0) + made[good] * here / n - made[good] * b.gathered / n
@@ -275,6 +280,7 @@ func _finish(b: Building, def: BuildingDef) -> void:
 	b.sown_tick = -1
 	b.grown = 0.0
 	b.harvested = true
+	b.manured = false
 	if def.garden:
 		b.previous = b.planted
 		b.planted = &""
@@ -302,7 +308,7 @@ func from_dict(d: Dictionary) -> void:
 	picked = bool(d.get("picked", false))
 	for b: Building in _sim.buildings.buildings.values():
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
-		if b.done and def and def.field:
+		if b.done and def and def.sown():
 			b.grown = _growth(b, def)
 
 

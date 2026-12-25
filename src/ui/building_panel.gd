@@ -12,7 +12,7 @@ signal shown(building_id: int)
 signal annex_wanted(building_id: int, flip: bool)
 
 ## What people of these bring has no fixed pace.
-const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST]
+const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST, Shepherding.HARVEST]
 ## By Animal.Kind.
 const GAME_NAMES: Array[String] = ["jeleń", "dzik", "zając", "bażant"]
 
@@ -29,7 +29,7 @@ var _bar: ProgressBar
 var _pause: Button
 var _places: Stepper
 var _priority: Stepper
-## How many hens to keep.
+## How many hens or sheep to keep.
 var _flock: Stepper
 ## What grows in a vegetable garden.
 var _crops: CropPicker
@@ -283,7 +283,10 @@ func _refresh() -> void:
 	if _crops.visible and b.crop != _crops.current and b.crop != &"":
 		_crops.choose(b.crop)
 	_places.visible = b.done and def != null and def.employs()
-	_flock.visible = b.done and Poultry.keeps(def)
+	_flock.visible = b.done and (Poultry.keeps(def) or Shepherding.keeps(def))
+	if _flock.visible:
+		_flock.min_value = Poultry.LEAST if Poultry.keeps(def) else Shepherding.LEAST
+		_flock.max_value = Poultry.MOST if Poultry.keeps(def) else Shepherding.room(b.cells.size())
 	_priority.visible = _places.visible
 	_bar.visible = not b.done or producer
 	if not b.done:
@@ -313,6 +316,8 @@ func _refresh() -> void:
 	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods)
 	if Poultry.keeps(def):
 		recipe = "Jajka, a czasem trochę mięsa. Zboże mile widziane: najedzone kury niosą dwa razy więcej."
+	elif Shepherding.keeps(def):
+		recipe = "Wełna ze strzyżenia wiosną i jesienią, a z nadwyżki stada trochę mięsa. Latem pasterz kosi siano na zimę."
 	elif not def.second_outputs.is_empty():
 		recipe = "%s  →  %s\nalbo  %s  →  %s" % [UiStyle.goods_text(def.recipe_inputs, _goods), UiStyle.goods_text(def.recipe_outputs, _goods),
 			UiStyle.goods_text(def.second_inputs, _goods), UiStyle.goods_text(def.second_outputs, _goods)]
@@ -330,7 +335,7 @@ func _refresh() -> void:
 		recipe = "Załoga kutra przynosi to, co złowi w sieć"
 	var time := roundi(float(ProductionSystem.cycle_work(b, def)) / ProductionSystem.staff(b, def))
 	@warning_ignore("integer_division")
-	if def.field:
+	if def.sown():
 		_add_field(lines, b, def)
 	else:
 		lines.append(recipe if def.harvest in OWN_PACE else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
@@ -341,7 +346,7 @@ func _refresh() -> void:
 	var team: PackedStringArray = []
 	for c: Citizen in _sim.workforce.workers_of(b.id):
 		team.append(c.given_name)
-	if not team.is_empty() or not def.field or _sim.farming.busy(b, def):
+	if not team.is_empty() or not def.sown() or _sim.farming.busy(b, def):
 		lines.append(UiTheme.inline("symbols/people") + " Pracują tu: %s" % (", ".join(team) if not team.is_empty() else "nikt"))
 	var away := _sim.logistics.away_from(b.id)
 	if away:
@@ -364,6 +369,8 @@ func _refresh() -> void:
 		lines.append("Dojrzałe rośliny w zasięgu %d m: %d z %d" % [def.work_radius, near.y, near.x])
 	elif Poultry.keeps(def):
 		_add_hens(lines, b)
+	elif Shepherding.keeps(def):
+		_add_sheep(lines, b)
 	elif Hunting.hunts_here(def):
 		_add_hunt(lines, b, def)
 	if not def.recipe_inputs.is_empty():
@@ -406,6 +413,40 @@ func _add_hens(lines: PackedStringArray, b: Building) -> void:
 		lines.append("Ponad stado: %d. Wieczorem opiekun zostawi z nich mięso." % spare)
 
 
+## Who lives on a pasture, the shearing, the hay and what else there is.
+func _add_sheep(lines: PackedStringArray, b: Building) -> void:
+	var h := _sim.shepherding.herd(b)
+	_flock.set_value(h.limit)
+	match h.coming:
+		FarmHerd.Coming.NONE:
+			lines.append("Pierwsze owce się zapowiedziały. Zaraz ktoś je przyprowadzi.")
+		FarmHerd.Coming.AT_SEA:
+			lines.append("Pierwsze owce płyną statkiem. Zejdą po trapie zaraz za osadnikami.")
+		FarmHerd.Coming.LANDING:
+			lines.append("Owce schodzą po trapie!")
+		FarmHerd.Coming.WAITING:
+			lines.append("Pierwsze owce czekają. Pasterz musi po nie pójść!")
+		FarmHerd.Coming.LED:
+			lines.append("Pasterz prowadzi owce do domu.")
+	if h.coming != FarmHerd.Coming.HOME:
+		return
+	var n := h.count(_sim.tick)
+	lines.append("Owce: %d · barany: %d · jagnięta: %d" % [n.x, n.y, n.z])
+	var season := _sim.calendar.season(_sim.tick)
+	if season in [0, 2]:
+		var ready := h.sheep.filter(func(s: FarmHerd.Sheep) -> bool: return h.grown(s, _sim.tick) and s.wool >= Shepherding.FLEECE).size()
+		lines.append("Czas strzyżenia! Gotowe do strzyżenia: %d" % ready)
+	else:
+		var left := _sim.calendar.days_per_season - _sim.calendar.day_of_season(_sim.tick)
+		lines.append("Następne strzyżenie: %s, za %s" % ["jesienią" if season == 1 else "wiosną", _days(left)])
+	lines.append("Siano na zimę: %d z %d" % [h.hay, Shepherding.hay_wanted(h)])
+	if _sim.shepherding.hungry(h):
+		lines.append(UiTheme.colored("Brakuje siana: owce są głodne i dadzą mniej wełny", UiTheme.RED))
+	var spare := _sim.shepherding.surplus(h).size()
+	if spare:
+		lines.append("Ponad stado: %d. Wieczorem pasterz zostawi z nich mięso." % spare)
+
+
 ## "1 dzień", "5 dni".
 static func _days(n: int) -> String:
 	return "1 dzień" if n == 1 else "%d dni" % maxi(n, 0)
@@ -413,6 +454,8 @@ static func _days(n: int) -> String:
 
 ## The year of a field: what it gives and what comes next.
 func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
+	if b.manured:
+		lines.append(UiTheme.colored("Nawiezione przez pasterza: plon większy o %d%%" % roundi((Farming.DUNG_GIVES - 1.0) * 100.0), Color("#3f7a2c")))
 	if def.garden:
 		_add_garden(lines, b, def)
 		return

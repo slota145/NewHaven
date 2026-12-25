@@ -39,7 +39,7 @@ extends Resource
 ## Days between two visits of ships.
 @export var ship_gap_days: int = 6
 ## Worth of goods when bartering, and what part of it the merchant gives back in goods.
-@export var trade_values: Dictionary[StringName, int] = {&"wood": 2, &"grain": 3, &"planks": 4, &"stone": 4, &"flour": 5, &"bread": 6, &"fish": 4, &"meat": 5, &"hide": 8, &"leather": 6, &"shoes": 14, &"coat": 26, &"berries": 3, &"mushrooms": 3, &"herbs": 3, &"nuts": 4, &"apples": 3, &"carrots": 3, &"onions": 4, &"beans": 4, &"pumpkins": 5, &"cabbages": 3, &"turnips": 2, &"eggs": 4, &"pancakes": 6}
+@export var trade_values: Dictionary[StringName, int] = {&"wood": 2, &"grain": 3, &"planks": 4, &"stone": 4, &"flour": 5, &"bread": 6, &"fish": 4, &"meat": 5, &"hide": 8, &"leather": 6, &"shoes": 14, &"coat": 26, &"berries": 3, &"mushrooms": 3, &"herbs": 3, &"nuts": 4, &"apples": 3, &"carrots": 3, &"onions": 4, &"beans": 4, &"pumpkins": 5, &"cabbages": 3, &"turnips": 2, &"eggs": 4, &"wool": 6, &"pancakes": 6}
 @export var trade_rate: float = 0.85
 
 @export_group("Food")

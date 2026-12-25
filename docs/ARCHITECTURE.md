@@ -909,3 +909,9 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   jajka liczą się dopiero, gdy je zbierze. **Gdzie kura stoi i co robi, wie tylko widok** (`HensView`), więc nie ma tego w zapisie gry.
   `CoopWork` ustawia opiekuna i rzeczy przy kurniku, `CoopModels` to budynek. Piekarnia ma drugi przepis (`second_inputs`/`second_outputs`
   w `BuildingDef`): placki z mąki i jajek, gdy są jajka. Testy: `test_hens` (zasady), `test_hens_view` (chodzenie, rampa, gniazda).
+- **Pastwisko i owce (2026-12-25):** pastwisko rysuje się jak pole (`BuildingDef.pasture`, najmniejsze `least_cells`), ale nic na nim nie rośnie: to, co dotyczy
+  uprawy, pyta o `def.sown()`, nie o `def.field`. Stado (`FarmHerd` w budynku) prowadzi `Shepherding`: 12 m² na owcę (3–20), strzyżenie wiosną i jesienią,
+  siano koszone latem i jesienią tylko na własną zimę (**siano nie jest towarem**, leży na pastwisku), jagnięta, mięso z nadwyżki, nawóz na pobliskie pole (+15% raz).
+  Pierwsze owce schodzą po trapie za osadnikami, a bez portu zostawia je wędrowny pasterz; pasterz sam je przyprowadza.
+  `PastureNode` sam znajduje miejsce na wiatę (5 × 5 m na planie L, gdy się zmieści), koryto, paśnik i stóg; `SheepView` wie, gdzie stoi każda owca (tego nie ma w zapisie).
+  Wędrówki ludzi omijają pastwiska (`PathGrid.FENCE_COST`). Krawiec ma drugi przepis: 3 wełny → płaszcz. Testy: `test_sheep`, `test_sheep_view`.

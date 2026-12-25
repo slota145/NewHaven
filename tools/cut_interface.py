@@ -208,7 +208,8 @@ def pictures(folder):
         if n.startswith('gull_'):
             continue
         good = n.startswith('good_')
-        size, line = (80, 3) if good else (208, 0)
+        symbol = n.startswith('symbol_')
+        size, line = (80, 3) if good else (96, 3) if symbol else (208, 0)
         im = Image.open(f).convert('RGBA')
         im = im.crop(im.getbbox())
         im = ImageEnhance.Color(ImageEnhance.Brightness(im).enhance(1.22)).enhance(1.12)
@@ -216,7 +217,7 @@ def pictures(folder):
         im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
         o = Image.new('RGBA', (size, size))
         o.paste(im, ((size - im.width) // 2, (size - im.height) // 2))
-        if good:  # a dark outline like that of the symbols
+        if good or symbol:  # a dark outline like that of the symbols
             edge = o.getchannel('A').filter(ImageFilter.MaxFilter(2 * line - 1)).filter(ImageFilter.GaussianBlur(.6))
             back = Image.new('RGBA', o.size, (74, 44, 26, 0))
             back.putalpha(edge)
@@ -228,7 +229,7 @@ def pictures(folder):
                 for a, b in (((250, 250), (582, 582)), ((582, 250), (250, 582))):
                     d.line((a, b), fill=c, width=w)
             o = Image.alpha_composite(o, big.resize(o.size, Image.LANCZOS))
-        o.save(D + 'icons/' + n)
+        o.save(D + ('symbols/' + n[7:] if symbol else 'icons/' + n))
 
 
 for sub in ('symbols', 'icons'):

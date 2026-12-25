@@ -74,6 +74,12 @@ static func pulled(t: float, fell: bool) -> Vector3:
 
 
 ## Hand over hand on a rope that comes from above: both reach up, then draw it down.
+static func forked(t: float) -> Vector3:
+	var dig := smoothstep(0.02, 0.22, t) * (1.0 - smoothstep(0.32, 0.5, t))
+	var toss := smoothstep(0.38, 0.56, t) * (1.0 - smoothstep(0.76, 0.98, t))
+	return Vector3(-0.1 + 0.35 * toss, 0.62 - 0.35 * dig + 0.5 * toss, 1.25 - 0.1 * toss)
+
+
 static func pull(t: float) -> Angles:
 	var down := smoothstep(0.25, 0.85, t) * (1.0 - smoothstep(0.9, 1.0, t))
 	var a := Angles.new()

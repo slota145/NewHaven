@@ -60,7 +60,7 @@ extends Resource
 @export var second_outputs: Dictionary[StringName, int] = {}
 ## What each cycle takes from the land: &"tree" = cuts the nearest tree within work_radius; &"fish" = its people fish
 ## at the water within work_radius; &"game" = its people hunt; &"forage" = they gather what ripens;
-## &"hens" = they keep hens.
+## &"hens" = they keep hens; &"sheep" = they keep sheep on a pasture.
 @export var harvest: StringName = &""
 ## Metres from the building's centre.
 @export var work_radius: int = 0
@@ -105,6 +105,10 @@ func produces() -> bool:
 @export var field := false
 ## A field for vegetables: the player chooses the plants, and there are two harvests a year.
 @export var garden := false
+## Drawn like a field, but with a fence around grass, for animals.
+@export var pasture := false
+## The least land that can be drawn (m²).
+@export var least_cells: int = 20
 ## An open quarry: ledges cut into the rock, no walls and no inside.
 @export var pit := false
 ## A windmill's sails above the door, turning while it works.
@@ -116,6 +120,11 @@ func produces() -> bool:
 ## mine or hoe (walks around the field).
 @export var work_spots: Array[Vector3] = []
 @export var work_poses: Array[String] = []
+
+
+## A field or a garden: something is sown there and harvested.
+func sown() -> bool:
+	return field and not pasture
 
 
 ## Size of the building itself, without what was added.

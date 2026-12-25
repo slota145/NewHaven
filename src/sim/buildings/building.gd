@@ -75,6 +75,10 @@ var planted: StringName = &""
 var previous: StringName = &""
 ## A chicken coop: its birds (Poultry).
 var flock: Flock
+## A pasture: its sheep (Shepherding).
+var herd: FarmHerd
+## Fields: the shepherd brought dung, the next harvest is larger.
+var manured := false
 ## The cycle going on (or the last one) is of the other recipe (BuildingDef.second_inputs).
 var second := false
 ## ProductionSystem.Status, for the UI.
@@ -139,6 +143,10 @@ func to_dict() -> Dictionary:
 		d["crop"] = [crop, planted, previous]
 	if flock:
 		d["flock"] = flock.to_dict()
+	if herd:
+		d["herd"] = herd.to_dict()
+	if manured:
+		d["manured"] = true
 	if second:
 		d["second"] = true
 	if face:
@@ -221,5 +229,8 @@ static func from_dict(d: Dictionary) -> Building:
 	b.previous = StringName(crops[2])
 	if d.has("flock"):
 		b.flock = Flock.from_dict(d["flock"])
+	if d.has("herd"):
+		b.herd = FarmHerd.from_dict(d["herd"])
+	b.manured = bool(d.get("manured", false))
 	b.second = bool(d.get("second", false))
 	return b

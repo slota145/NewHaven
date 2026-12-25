@@ -56,7 +56,7 @@ func places(b: Building) -> int:
 	var def: BuildingDef = _sim.building_defs.get(b.def_id)
 	if not b.done or b.paused or def == null or not def.employs():
 		return 0
-	if def.field and not _sim.farming.needs_farmers(b, def):
+	if def.sown() and not _sim.farming.needs_farmers(b, def):
 		return 0  # between the sowing and the harvest there is other work for them
 	return clampi(b.wanted_workers, 0, ProductionSystem.staff(b, def))
 

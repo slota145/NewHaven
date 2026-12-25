@@ -304,7 +304,7 @@ func _to_field(b: Bird, radius: float) -> bool:
 		if not f.done or f.cells.is_empty():
 			continue
 		var p := ProductionSystem.progress(f, _sim.building_defs[f.def_id])
-		if p > Farming.SOWN + 0.05 and p < Farming.GATHER_FROM - 0.06:
+		if _sim.building_defs[f.def_id].sown() and p > Farming.SOWN + 0.05 and p < Farming.GATHER_FROM - 0.06:
 			continue  # the grain stands too high
 		if ProductionSystem.centre(f).distance_to(Vector2(b.at.x, b.at.z)) > radius:
 			continue

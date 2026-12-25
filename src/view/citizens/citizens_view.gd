@@ -108,6 +108,7 @@ var _crafts: Dictionary[int, Array] = {}
 var _stores: Array[int] = []
 var _sawmills: Array[int] = []
 var _coop_ids: Array[int] = []
+var _pasture_ids: Array[int] = []
 ## The woodcutters of each hut, in the order of their numbers.
 var _huts: Dictionary[int, Array] = {}
 var _fisheries: Array[int] = []
@@ -418,7 +419,7 @@ func _process(delta: float) -> void:
 				# from the door to the table, still with the basket
 				pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
 				_show_catch(c, Transform3D(basis, pos + basis * LOAD))
-			elif c.basket and c.walk and not _on_water(pos):
+			elif c.basket and c.walk and c.basket_good != Shepherding.LEADS and not _on_water(pos):
 				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 				var arms := Transform3D(basis, pos + basis * LOAD)
 				if c.basket_good == Poultry.CRATE:
@@ -428,6 +429,11 @@ func _process(delta: float) -> void:
 					_show_load(StringName("heap_" + c.basket_good), arms)
 			elif c.basket and c.walk and c.basket_good == Poultry.CRATE:
 				_show_load(Poultry.CRATE, Transform3D(basis, pos + basis * Vector3(0, 0.3, 0.72)))  # in the boat
+			elif c.basket_good == Shepherding.DUNG and c.basket == Shepherding.SPREADS and behind.length_squared() < 0.01:
+				# out of the basket on the arm, over the field
+				var throw := fposmod(_seconds * 0.55, 1.0)
+				pose = 32.0 + throw * 0.999
+				_scatter(id, throw, pos, yaw, &"dung")
 			elif inside == Indoors.WORK and behind.length_squared() >= 0.01 and _crafts.has(c.building_id):
 				var what := _craft_load(c)
 				if what != &"":
@@ -459,6 +465,7 @@ func _process(delta: float) -> void:
 		_granaries(time)
 		_storehouses(time)
 		_coops(time)
+		_pastures(time)
 		_saws()
 		_stacks()
 		_racks()
@@ -1120,6 +1127,22 @@ func _coops(time: float) -> void:
 			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 
 
+## The wool of the sheep that is being shorn, and the bales that wait in the shed.
+func _pastures(time: float) -> void:
+	for id: int in _pasture_ids:
+		var b: Building = _sim.buildings.buildings.get(id)
+		var node := buildings.field(id) as PastureNode if b and buildings else null
+		if node == null or not b.done or b.herd == null or not _near_all and Vector2(_eye.x, _eye.z).distance_to(b.middle()) > 90.0:
+			continue
+		if b.herd.chore == FarmHerd.Chore.SHEAR:
+			var u := (time - b.herd.chore_from) / maxf(b.herd.chore_until - b.herd.chore_from, 1.0)
+			if u > 0.16:
+				var at := node.shearing + Vector2(-0.95, -0.35)
+				_show_load(&"wool_heap", Transform3D(Basis.from_scale(Vector3.ONE * lerpf(0.35, 1.0, smoothstep(0.16, 0.85, u))), Vector3(at.x, _ground(at) + 0.01, at.y)))
+		for i: int in mini(ceili(b.output.get(Shepherding.WOOL, 0) / 4.0), 6):
+			_show_load(&"wool", node.bale(i))
+
+
 ## The third sawyer, while there is work.
 func _cranks(c: Citizen, b: Building) -> bool:
 	return b.def_id == SawmillModels.MILL and _station.get(c.id, 0) == SawWork.STATION and b.status == ProductionSystem.Status.WORKING
@@ -1555,7 +1578,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		var high := ShipyardModels.high_of(b)
 		local = Vector3(job.at.x, job.at.y, deg_to_rad(job.look))
 		up = lerpf(ShipyardModels.floor_y(high, b.paved, job.at.x, job.at.y), ShipyardModels.board_y(high, job.at.y), job.boards) - BuildingModels.FLOOR_Y
-	elif def.field and buildings and buildings.field(b.id):
+	elif def.pasture and buildings and buildings.field(b.id):
+		return (buildings.field(b.id) as PastureNode).shepherd(b.herd, _sim.tick + _part_of_tick()).at
+	elif def.sown() and buildings and buildings.field(b.id):
 		return _farms(c, b, def).at
 	elif def.pit and how == Indoors.WORK and b.status == ProductionSystem.Status.WORKING:
 		local = StoneWork.job(_spot_of(c, def), ProductionSystem.smooth_progress(b, def, _part_of_tick()))[0]
@@ -1713,6 +1738,34 @@ func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: fl
 	return 13.0 + beat
 
 
+## Pose of a shepherd, with the hay on the fork.
+func _shepherd_pose(c: Citizen, b: Building, beat: float, chop: float, at: Transform3D, yaw: float) -> float:
+	var node := buildings.field(b.id) as PastureNode
+	if node == null or b.herd == null:
+		return 0.0
+	var job := node.shepherd(b.herd, _sim.tick + _part_of_tick())
+	match job.does:
+		&"water":
+			_sprinkle(c.id, at, 0.0)
+			return 140.25
+		&"fork":
+			var t := fposmod(_seconds / 2.2, 1.0)
+			if b.herd.chore == FarmHerd.Chore.HAY and t > 0.2 and t < 0.75:
+				_show_load(&"hay_load", Transform3D(at.basis, at * PersonPose.forked(t)))
+			return GranaryWork.SHOVEL + t * 0.998
+		&"mow":
+			var phase := fmod(chop + (c.id % 7) / 7.0, 1.0)
+			var out := phase - 0.45
+			_chips(c.id, phase, at.origin + Vector3(sin(yaw) * 1.1 - cos(yaw) * out, 0.2, cos(yaw) * 1.1 + sin(yaw) * out), yaw + PI * 0.5, &"straw")
+			return 30.0 + phase
+		&"shear":
+			# two snips of the kneeling pose, over and over
+			return 138.0 + fposmod(_seconds * 0.7, 1.0) * PI * 4.0 / 60.0
+		&"count":
+			return 17.0 + beat * 0.999
+	return 0.0
+
+
 ## Water from the can, over the plants ahead.
 func _sprinkle(who: int, at: Transform3D, side: float) -> void:
 	for i: int in 14:
@@ -1724,7 +1777,7 @@ func _sprinkle(who: int, at: Transform3D, side: float) -> void:
 
 
 ## Seed flies from the hand in a wide bow and falls on the soil.
-func _scatter(who: int, phase: float, at: Vector3, yaw: float) -> void:
+func _scatter(who: int, phase: float, at: Vector3, yaw: float, what := &"seed") -> void:
 	var t := fposmod(phase - 0.56, 1.0) * 1.1
 	if t > 0.62:
 		return
@@ -1739,7 +1792,7 @@ func _scatter(who: int, phase: float, at: Vector3, yaw: float) -> void:
 		var speed := 1.6 + (h & 63) / 63.0 * 1.5
 		var p := at + Vector3(sin(way) * (0.45 + speed * s), 1.0 + 0.7 * s - 4.9 * s * s, cos(way) * (0.45 + speed * s))
 		p.y = maxf(p.y, at.y + 0.02)
-		_show_load(&"seed", Transform3D(Basis.IDENTITY, p))
+		_show_load(what, Transform3D(Basis.IDENTITY, p))
 
 
 ## Pose of a stonecutter, with what is in the hands and the chips.
@@ -1803,10 +1856,12 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return _ship_pose(c, b, def, chop, at, yaw)
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
 		return _lodge_pose(b, spot, beat, at)
-	var tends := def.field and b.status == ProductionSystem.Status.GROWING
+	if def.pasture:
+		return _shepherd_pose(c, b, beat, chop, at, yaw)
+	var tends := def.sown() and b.status == ProductionSystem.Status.GROWING
 	if not tends and b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
 		return 0.0
-	if def.field and buildings and buildings.field(b.id):
+	if def.sown() and buildings and buildings.field(b.id):
 		return _farm_pose(c, b, def, beat, chop, at, yaw)
 	if def.pit:
 		return _quarry_pose(c, b, def, chop, at, yaw)
@@ -1840,6 +1895,7 @@ func _number_workers() -> void:
 	_stores.clear()
 	_sawmills.clear()
 	_coop_ids.clear()
+	_pasture_ids.clear()
 	_huts.clear()
 	_fisheries.clear()
 	_net_houses.clear()
@@ -1855,6 +1911,8 @@ func _number_workers() -> void:
 		elif house.def_id == CoopModels.COOP:
 			_coop_ids.append(house.id)
 			_crafts[house.id] = []
+		elif house.def_id == PastureModels.PASTURE:
+			_pasture_ids.append(house.id)
 		elif house.def_id == SawmillModels.MILL:
 			_sawmills.append(house.id)
 		elif house.def_id == HutModels.HUT:
@@ -1941,6 +1999,13 @@ func position_of(c: Citizen, time: float) -> Vector4:
 			@warning_ignore("integer_division")
 			var bed := garden.basis.x * (1.0 if (_sim.tick / 16 + c.id) % 2 else -1.0)
 			return Vector4(spot.x, spot.y + 0.03, spot.z, atan2(bed.x, bed.z))
+		if c.act == Citizen.Act.GATHER and c.basket_good == Shepherding.DUNG and c.basket == Shepherding.SPREADS:
+			# a few steps into the field
+			var field := _sim.shepherding.field_at(c.cell)
+			if field:
+				var into := field.middle() - at
+				at += into.normalized() * minf(2.4, into.length())
+				return Vector4(at.x, _ground(at), at.y, atan2(into.x, into.y))
 		if c.act == Citizen.Act.WATCH:
 			look = _look_from(c, at)
 		elif c.act == Citizen.Act.FISH:
@@ -2172,7 +2237,9 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
 	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:
-		return &"grain_shovel" if pose < GranaryWork.PULL else &""
+		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit == PastureModels.PASTURE else &"grain_shovel"
+	if outfit == PastureModels.PASTURE and pose >= 138.0 and pose < 140.0:
+		return &"shears"
 	if pose >= 138.34 and pose < 140.0:
 		return &""  # the trowel lies beside
 	if pose >= 138.0:
@@ -2204,6 +2271,8 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 			return &"frame"
 		&"coop":
 			return &"arm_basket" if pose >= 9.0 and pose < 11.0 else &""
+		PastureModels.PASTURE:
+			return &"crook" if pose < 3.0 or pose >= 17.0 and pose < 19.0 and c.act == Citizen.Act.WORK else &""
 		&"net_house":
 			return &"net" if pose >= 1.0 and pose < 3.0 and c.act == Citizen.Act.CREW and c.id % 2 == 0 else &""
 		&"fisher_hut":

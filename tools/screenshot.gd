@@ -136,6 +136,10 @@ func _run() -> void:
 		await _coop(game, out, part)
 		quit()
 		return
+	if part.begins_with("sheep_"):
+		await _sheep(game, out, part)
+		quit()
+		return
 	if part.begins_with("granary_"):
 		await _granary(game, out, part)
 		quit()
@@ -1963,7 +1967,7 @@ func _coop(game: Node, out: String, part: String) -> void:
 		await _frames(40)
 		_save(out, "panel")
 		game.build_tool.selected.emit(0)
-		game.build_bar.open(2)
+		game.build_bar.open(3)
 		await _frames(20)
 		_save(out, "cards")
 		return
@@ -2034,6 +2038,229 @@ func _coop(game: Node, out: String, part: String) -> void:
 		_save(out, "work_%d_b" % chore)
 
 
+## So many seconds of the game for the sheep, without drawing them.
+func _run_sheep(game: Node, seconds: float) -> void:
+	var sim: Simulation = game.runner.simulation
+	for i: int in roundi(seconds * 10.0):
+		if i % 3 == 0:
+			sim.step()
+			game.citizens_view._process(0.0)
+		game.sheep.step(0.1, sim.tick + (i % 3) / 3.0, 1.0, Vector2(game.rig.target.x, game.rig.target.z), 10.0)
+
+
+## A pasture: looks and stages (sheep_look), a day of the herd (sheep_day), what the shepherd does (sheep_work), the night
+## (sheep_night), the way home (sheep_led), dung for a field (sheep_dung), the cards and the panel (sheep_ui).
+func _sheep(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(4, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	var o := Vector2i.ZERO
+	var plot := Vector2i(16, 12)
+	for x: int in range(20, size - 40, 3):
+		for z: int in range(20, size - 40, 3):
+			var rect := Rect2i(x - 2, z - 2, plot.x + 4, plot.y + 4)
+			if o == Vector2i.ZERO and _free(sim, rect) and sim.buildings.plan_field(&"sheep_pasture", FieldPlan.rect_cells(Rect2i(Vector2i(x, z), plot), size)).cells.size() == plot.x * plot.y:
+				o = Vector2i(x, z)
+	var wanted := PackedInt32Array()
+	for cell: int in FieldPlan.rect_cells(Rect2i(o, plot), size):
+		# not a plain rectangle
+		@warning_ignore("integer_division")
+		var c := Vector2i(cell % size, cell / size) - o
+		if c.x + c.y > 2 and (plot.x - 1 - c.x) + c.y > 3 and c.x + (plot.y - 1 - c.y) > 1:
+			wanted.append(cell)
+	var b: Building = sim.buildings.buildings[sim.buildings.place_field(&"sheep_pasture", wanted)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * (o.y + (plot.y >> 1)) + o.x + (plot.x >> 1)
+	_clear_around(game, middle, 20.0)
+	if part == "sheep_look":
+		_hour(sim, 10)
+		for p: float in [0.3, 0.7, 0.9]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 30.0, 24.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	var h := sim.shepherding.herd(b)
+	if part not in ["sheep_led", "sheep_ship"]:
+		sim.shepherding._buy(h)
+		h.coming = FarmHerd.Coming.HOME
+		for i: int in 4:
+			var s := h.add(false, sim.tick - Shepherding.GROW_TICKS * 2, [Shepherding.FLEECE, 0, 8000, Shepherding.FLEECE][i])
+			s.mother = 0
+		for i: int in 3:
+			h.add(false, sim.tick - [300, 4000, 8500][i], 0).mother = h.sheep[1 + i].id
+	_look(game, middle, 30.0, 20.0)
+	await _frames(3)
+	var node: PastureNode = game.buildings_view.field(b.id)
+	var cell_of := func(p: Vector2) -> int: return sim.region.index(floori(p.x), floori(p.y))
+	if part == "sheep_look":
+		b.output[&"wool"] = 14
+		_run_sheep(game, 8.0)
+		for yaw: float in [30.0, 120.0, 210.0]:
+			_look(game, middle, yaw, 22.0)
+			await _frames(10)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, cell_of.call(Vector2(node.shed.origin.x, node.shed.origin.z)), 30.0, 9.0)
+		await _frames(10)
+		_save(out, "shed")
+		_look(game, cell_of.call(node.inside), 30.0, 7.0)
+		await _frames(10)
+		_save(out, "gate")
+		_look(game, middle, 30.0, 85.0)
+		await _frames(10)
+		_save(out, "far")
+	elif part == "sheep_day":
+		_hour(sim, 11)
+		h.sheep[0].wool = 0
+		for i: int in 6:
+			_run_sheep(game, 9.0)
+			var at: Vector3 = game.sheep.places(b.id)[[0, 5, 9, 4, 8, 10][i]]
+			_look(game, cell_of.call(Vector2(at.x, at.z)), 150.0 + 25.0 * i, 7.0 if i % 2 == 0 else 11.0)
+			await _frames(6)
+			_save(out, "day_%d" % i)
+	elif part == "sheep_night":
+		_hour(sim, 18)
+		for i: int in 4:
+			_run_sheep(game, 12.0)
+			_look(game, cell_of.call(Vector2(node.shed.origin.x, node.shed.origin.z)), rad_to_deg(node.shed.basis.get_euler().y) + 45.0, 12.0)
+			await _frames(6)
+			_save(out, "night_%d %d" % [i, sim.calendar.minute_of_day(sim.tick)])
+	elif part == "sheep_ship":
+		var shape := RegionShape.new(sim.world_seed, size, sim.region.version)
+		var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+		while not sim.region.is_water(at.x, at.y + 1):
+			at.y += 1
+		sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
+		var foot := at
+		while sim.roads.has_deck(sim.region.index(foot.x, foot.y - 1)):
+			foot.y -= 1
+		sim.roads.build(foot + Vector2i(0, -1), foot + Vector2i(0, -14), RoadSystem.Kind.DIRT)
+		for i: int in 20000:
+			if h.coming == FarmHerd.Coming.LANDING and sim.tick > h.land_tick - 4:
+				break
+			sim.step()
+		var cell: int = cell_of.call((Vector2(sim.harbour.ship.berth.foot) + Vector2(sim.harbour.ship.berth.place)) * 0.5)
+		for i: int in 5:
+			_look(game, cell, -135.0, 9.0)
+			_run_sheep(game, 1.8)
+			await _frames(6)
+			_save(out, "ship_%d" % i)
+		_look(game, cell, -135.0, 20.0)
+		await _frames(6)
+		_save(out, "ship_wide")
+	elif part == "sheep_winter":
+		var tick := 18 * GameCalendar.MINUTES_PER_DAY + 9 * 60 + 40
+		sim.tick = tick
+		h.hay = 60
+		h.fed_until = tick + 21 * 60
+		h.watered_day = 18
+		await _frames(30)
+		_run_sheep(game, 14.0)
+		for i: int in 2:
+			_look(game, cell_of.call(Vector2(node.rack.origin.x, node.rack.origin.z)), 30.0 + 90.0 * i, 10.0)
+			await _frames(20)
+			_save(out, "winter_%d" % i)
+	elif part == "sheep_dung":
+		var field: Building = null
+		for r: int in range(10, 40, 3):
+			for i: int in 12:
+				var q := Vector2i((b.middle() + Vector2.from_angle(i * TAU / 12.0) * r).floor())
+				var cells := FieldPlan.rect_cells(Rect2i(q, Vector2i(9, 7)), size)
+				if field == null and sim.buildings.plan_field(&"field", cells).cells.size() == 63:
+					field = sim.buildings.buildings[sim.buildings.place_field(&"field", cells)]
+					sim.scheduler.cancel(field.finish_event)
+					sim.buildings._on_finished({"data": {"id": field.id}})
+		_hour(sim, 9)
+		h.dung = Shepherding.DUNG_LOAD
+		var saved := false
+		for i: int in 1500:
+			sim.step()
+			game.citizens_view._process(0.0)
+			var c: Citizen = sim.workforce.workers_of(b.id)[0]
+			if c.basket_good == Shepherding.DUNG and c.act == Citizen.Act.GATHER and (not saved and c.walk and c.walk.progress(sim.tick) > 4.0 or saved and c.basket == Shepherding.SPREADS and sim.tick % 4 == 0):
+				var p: Vector4 = game.citizens_view.position_of(c, sim.tick)
+				_look(game, cell_of.call(Vector2(p.x, p.z)), 30.0, 6.0)
+				game.citizens_view._process(1.0)
+				await _frames(25)
+				_save(out, "dung_%d" % i)
+				if saved:
+					break
+				saved = true
+	elif part == "sheep_ui":
+		_hour(sim, 11)
+		game.build_tool.selected.emit(b.id)
+		await _frames(40)
+		_save(out, "panel")
+		game.build_tool.selected.emit(0)
+		game.build_bar.open(3)
+		await _frames(20)
+		_save(out, "cards")
+		game.build_bar.open(-1)
+		game.field_tool.start(&"sheep_pasture")
+		await _frames(10)
+		_save(out, "draw")
+	elif part == "sheep_led":
+		_hour(sim, 9)
+		var from := node.outside + (node.outside - node.inside) * 14.0
+		for i: int in 200:
+			var cell: int = cell_of.call(from + Vector2.from_angle(i) * i * 0.1)
+			if sim.region.is_walkable(cell) if sim.region.has_method("is_walkable") else true:
+				h.cell = cell
+				break
+		sim.shepherding._buy(h)
+		h.coming = FarmHerd.Coming.WAITING
+		_look(game, h.cell, 30.0, 8.0)
+		await _frames(6)
+		_save(out, "waits")
+		var last := -1
+		for i: int in 900:
+			_run_sheep(game, 0.3)
+			if h.coming == FarmHerd.Coming.LED:
+				last += 1
+				if last % 22 == 14:
+					var at: Vector3 = game.sheep.places(b.id)[0]
+					_look(game, cell_of.call(Vector2(at.x, at.z)), 30.0, 9.0)
+					await _frames(6)
+					_save(out, "led_%03d" % last)
+			elif h.coming == FarmHerd.Coming.HOME:
+				for k: int in 3:
+					_look(game, cell_of.call(node.inside), 30.0, 11.0)
+					await _frames(6)
+					_save(out, "home_%d" % k)
+					_run_sheep(game, 2.5)
+				break
+	else:
+		_hour(sim, 7)
+		h.hay = 40
+		for chore: int in [FarmHerd.Chore.WATER, FarmHerd.Chore.SHEAR, FarmHerd.Chore.MOW, FarmHerd.Chore.HAY, FarmHerd.Chore.WATCH, FarmHerd.Chore.RAKE]:
+			var c: Citizen = sim.workforce.workers_of(b.id)[0]
+			for i: int in 900:
+				if c.act == Citizen.Act.WORK and c.walk == null and h.coming == FarmHerd.Coming.HOME:
+					break
+				sim.step()
+			h.chore = chore as FarmHerd.Chore
+			h.chore_from = sim.tick
+			h.chore_until = sim.tick + 60
+			c.until_tick = sim.tick + 60
+			if chore == FarmHerd.Chore.HAY:
+				h.fed_until = sim.tick + 22 * 60
+			if chore == FarmHerd.Chore.SHEAR:
+				h.target = h.sheep[2].id
+			_run_sheep(game, 7.0)
+			var at := node.shepherd(h, sim.tick).at
+			_look(game, cell_of.call(Vector2(at.x, at.z)), 30.0 if chore != FarmHerd.Chore.SHEAR else 60.0, 6.0)
+			for k: int in 2:
+				await _frames(8)
+				_save(out, "work_%d_%d" % [chore, k])
+				_run_sheep(game, 0.8 if chore != FarmHerd.Chore.SHEAR else 6.5)
+			h.chore = FarmHerd.Chore.NONE
+
+
 func _granary(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
@@ -2083,7 +2310,7 @@ func _granary(game: Node, out: String, part: String) -> void:
 			_save(out, "site_%d" % roundi(p * 100.0))
 		return
 	if part == "granary_ui":
-		game.build_bar.open(3)
+		game.build_bar.open(4)
 		_look(game, middle, 30.0, 26.0)
 		await _frames(20)
 		_save(out, "cards")
@@ -2869,7 +3096,7 @@ func _leather(game: Node, out: String, part: String) -> void:
 						_look(game, sim.region.index(b.rect().get_center().x, b.rect().get_center().y - 1), [20.0, 200.0][i], 11.0)
 						await _frames(40)
 						_save(out, "%s_open_%d" % [id, i])
-		game.build_bar.open(4)
+		game.build_bar.open(5)
 		await _frames(20)
 		_save(out, "cards")
 		return
@@ -2975,7 +3202,7 @@ func _winter_people(game: Node, out: String, part: String) -> void:
 		await _frames(10)
 		_save(out, "town_panel")
 		game.population_panel.hide()
-		game.build_bar.open(4)
+		game.build_bar.open(5)
 		await _frames(20)
 		_save(out, "town_cards")
 		return
