@@ -63,6 +63,7 @@ var _dance_no := -1
 ## The songs at the tavern: which one, how loud, and the quiet until the next (s).
 var _shanty := AudioStreamPlayer3D.new()
 var _shanty_no := 0
+var _songs: Array[Array] = SoundBook.SHANTIES
 var _shanty_level := 0.0
 var _next_shanty := 0.0
 var _dance_level := 0.0
@@ -418,7 +419,14 @@ func _play_dance(delta: float) -> void:
 
 ## As long as somebody plays at the tavern: one song after the other with a breath in between.
 func _play_shanty(delta: float) -> void:
-	var at := tavern.music_at() if tavern else Vector3.INF
+	var at := tavern.music_at(_ear.global_position) if tavern else Vector3.INF
+	var songs := SoundBook.INN_SONGS if tavern and tavern.at_inn else SoundBook.SHANTIES
+	if songs != _songs:
+		# another house is nearer now
+		_songs = songs
+		_shanty.stop()
+		_shanty_no = 0
+		_next_shanty = 0.3
 	var stopped := _clock != null and _clock.paused
 	_shanty.stream_paused = stopped
 	if stopped:
@@ -433,7 +441,7 @@ func _play_shanty(delta: float) -> void:
 	if on:
 		_shanty.global_position = at
 	_shanty.volume_db = linear_to_db(_shanty_level)
-	var song := SoundBook.SHANTIES[_shanty_no]
+	var song := _songs[_shanty_no]
 	if _shanty.playing:
 		var heard := _shanty.get_playback_position() + AudioServer.get_time_since_last_mix()
 		tavern.song = maxf((heard - float(song[1])) / float(song[2]), 0.0)
@@ -441,8 +449,8 @@ func _play_shanty(delta: float) -> void:
 		return
 	_next_shanty -= delta
 	if _next_shanty <= 0.0 and on:
-		_shanty_no = (_shanty_no + 1) % SoundBook.SHANTIES.size()
-		_shanty.stream = SoundBook.stream(SoundBook.SHANTIES[_shanty_no][0])
+		_shanty_no = (_shanty_no + 1) % _songs.size()
+		_shanty.stream = SoundBook.stream(_songs[_shanty_no][0])
 		_shanty.play()
 
 

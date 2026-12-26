@@ -2,10 +2,11 @@ class_name TavernView
 extends Node3D
 ## Life at the harbour taverns (TavernLife): the sailors on their way from the ships and on the terrace, mugs and plates on
 ## the tables, the light of the lanterns and the parrot. Also says where settlers of the evening are and what they do there:
-## CitizensView asks for it. The terrace is always seen; whoever sits inside only while one looks into the house.
+## CitizensView asks for it. The inn of the settlement (InnWork) is shown here as well, with its skittles, draughts and the
+## tower of mugs. The terrace is always seen; whoever sits inside only while one looks into the house.
 
 const FAR := 170.0
-const MOST := 40
+const MOST := 60
 
 var buildings: BuildingsView
 var citizens: CitizensView
@@ -13,6 +14,8 @@ var ears: SoundView
 var rig: CameraRig
 ## Beats of the music since it began, as it is heard (SoundView; -1 = silent).
 var song := -1.0
+## Whether the music of music_at() is that of the inn.
+var at_inn := false
 var _sim: Simulation
 var _clock: SimClock
 var _wood: Material
@@ -29,6 +32,8 @@ class House:
 	extends RefCounted
 	var parrot: Parrot
 	var light: OmniLight3D
+	## Over the skittle alley of an inn.
+	var alley: OmniLight3D
 
 
 func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
@@ -40,6 +45,13 @@ func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
 	for what: StringName in [&"table_mug", &"plate_fish", &"plate_cheese", &"bread_basket"]:
 		var m := MeshBuilder.new()
 		TavernWork.thing(m, what)
+		WorkshopModels._mark(m, 0)  # nobody eats out in the snow
+		_things[what] = _many(m.build(), _wood, false)
+	for what: StringName in [&"pin", &"skittle_ball", &"piece_white", &"piece_black", &"juice_mug", &"plate_pie", &"pie_whole"]:
+		var m := MeshBuilder.new()
+		InnWork.thing(m, what)
+		if what != &"pin" and what != &"skittle_ball":
+			WorkshopModels._mark(m, 0)
 		_things[what] = _many(m.build(), _wood, false)
 
 
@@ -79,8 +91,11 @@ func update(delta: float) -> void:
 		_house(b, delta, inside, minute)
 	for id: int in _houses.keys():
 		if not there.has(id):
-			_houses[id].parrot.queue_free()
+			if _houses[id].parrot:
+				_houses[id].parrot.queue_free()
 			_houses[id].light.queue_free()
+			if _houses[id].alley:
+				_houses[id].alley.queue_free()
 			_houses.erase(id)
 	for id: int in _since.keys():
 		if not tavern.evening.has(id):
@@ -91,7 +106,7 @@ func update(delta: float) -> void:
 		var c: Citizen = _sim.population.citizens.get(id)
 		if tavern.is_here(c) and shows(c) and _sim.buildings.buildings.has(tavern.evening[id][0]):
 			var how := look(c)
-			if TavernWork.sits(how[1]):
+			if InnWork.sits(how[1]) or InnWork.lifts(how[1]) or tavern.evening[id][1] >= TavernLife.CHILDREN:
 				_serve(_sim.buildings.buildings[tavern.evening[id][0]], tavern.evening[id][1], _good_of(c), how[1], inside)
 	for what: StringName in _things:
 		_things[what].visible_instance_count = _counts.get(what, 0)
@@ -121,25 +136,39 @@ func _world(b: Building, at: Vector4) -> Transform3D:
 
 func _house(b: Building, delta: float, inside: bool, minute: int) -> void:
 	var h: House = _houses.get(b.id)
+	var inn := _sim.tavern.is_inn(b)
 	var middle := _world(b, Vector4(-1.0, 0, 2.5, 0)).origin
 	var near := _near(middle)
 	if h == null:
 		h = House.new()
-		h.parrot = Parrot.new()
-		add_child(h.parrot)
-		var perch := _world(b, Vector4(TavernModels.PERCH.x - 0.08, TavernModels.FLOOR + TavernModels.PERCH_HIGH, TavernModels.PERCH.y, 0.35))
-		h.parrot.setup(_wood, perch.origin, perch.basis.get_euler().y, b.id)
+		if not inn:
+			h.parrot = Parrot.new()
+			add_child(h.parrot)
+			var perch := _world(b, Vector4(TavernModels.PERCH.x - 0.08, TavernModels.FLOOR + TavernModels.PERCH_HIGH, TavernModels.PERCH.y, 0.35))
+			h.parrot.setup(_wood, perch.origin, perch.basis.get_euler().y, b.id)
 		h.light = OmniLight3D.new()
 		h.light.light_color = Color("#ffbe62")
 		h.light.omni_range = 9.0
-		h.light.position = _world(b, Vector4(-1.05, 2.75, 3.4, 0)).origin
+		h.light.position = _world(b, Vector4(-1.05, 2.75, 3.4, 0) if not inn else Vector4(-1.4, 2.5, 3.5, 0)).origin
 		add_child(h.light)
+		if inn:
+			h.alley = OmniLight3D.new()
+			h.alley.light_color = Color("#ffbe62")
+			h.alley.omni_range = 7.5
+			h.alley.position = _world(b, Vector4(2.6, 2.4, -5.9, 0)).origin
+			add_child(h.alley)
 		_houses[b.id] = h
-	h.parrot.ears = ears
 	var night := PortLifeView.night_of(_sim)
 	var lit := TavernLife.hours(minute) and b.workers > 0 and near and night > 0.05
 	h.light.visible = lit
 	h.light.light_energy = 1.9 * night
+	if inn:
+		h.alley.visible = lit and not inside and (_settled(b, TavernLife.SKITTLES) or _settled(b, TavernLife.SKITTLES + 1))
+		h.alley.light_energy = 1.6 * night
+		if near and (not inside or _seen_inside(b.id)):
+			_inn(b, inside, minute)
+		return
+	h.parrot.ears = ears
 	h.parrot.visible = near and (not inside or _seen_inside(b.id))
 	if not near:
 		return
@@ -166,6 +195,41 @@ func _house(b: Building, delta: float, inside: bool, minute: int) -> void:
 	h.parrot.live(delta, bread, minute >= TavernLife.CLOSE or minute < 6 * 60)
 
 
+## What moves at the inn: pins and ball, the pieces on the board, a pie on the table and the child's tower.
+func _inn(b: Building, inside: bool, minute: int) -> void:
+	var tavern := _sim.tavern
+	var there := func(at: Vector3, turn := Basis.IDENTITY) -> Transform3D: return BuildingModels.within(b, Transform3D(turn, at))
+	var plays := not inside and (_settled(b, TavernLife.SKITTLES) or _settled(b, TavernLife.SKITTLES + 1))
+	for at: Transform3D in InnWork.pins(_seconds, plays):
+		_put(&"pin", there.call(at.origin, at.basis))
+	var ball := InnWork.ball_at(_seconds if plays else 0.0)
+	_put(&"skittle_ball", there.call(ball.origin, ball.basis))
+	var level := InnModels.FLOOR if inside else BuildingModels.FLOOR_Y
+	var board := InnModels.DRAUGHTS_IN if inside else InnModels.DRAUGHTS
+	if TavernLife.hours(minute):
+		for piece: Array in InnWork.pieces(_seconds if _settled(b, 4) and _settled(b, 5) else 0.0):
+			_put(&"piece_white" if piece[0] else &"piece_black", there.call(Vector3(board.x, level + InnModels.BOARD_TOP, board.y) + (piece[1] as Vector3)))
+	var table := InnModels.TABLE_IN if inside else InnModels.TABLE
+	for place: int in TavernLife.INN_SEATS:
+		if _settled(b, place):
+			_put(&"pie_whole", there.call(Vector3(table.x, level + TavernModels.TABLE_TOP, table.y)))
+			break
+	if _settled(b, TavernLife.CHILDREN):
+		var foot := InnWork.TOWER_IN if inside else InnWork.TOWER_AT
+		for at: Transform3D in InnWork.tower(_seconds):
+			_put(&"juice_mug", there.call(Vector3(foot.x, level, foot.y) + at.origin, at.basis))
+
+
+## Whether somebody is at a place and no longer on the way to it.
+func _settled(b: Building, place: int) -> bool:
+	var who := _sim.tavern.at_place(b.id, place)
+	if who is Citizen:
+		var id: int = (who as Citizen).id
+		var time := _sim.tick + (_clock.alpha() if _clock else 0.0)
+		return _since.has(id) and time - _since[id] >= InnWork.steps(place, _sim.tavern.indoors())
+	return who != null
+
+
 func _put(what: StringName, at: Transform3D) -> void:
 	var n: int = _counts.get(what, 0)
 	if n < MOST:
@@ -175,10 +239,19 @@ func _put(what: StringName, at: Transform3D) -> void:
 
 ## The mug or the plate before somebody, unless they hold it up.
 func _serve(b: Building, place: int, good: StringName, pose: float, inside: bool) -> void:
-	if place >= TavernLife.SEATS or good == &"":
+	var inn := _sim.tavern.is_inn(b)
+	if good == &"" or not inn and place >= TavernLife.SEATS:
 		return
-	var at := TavernWork.setting(place, inside)
+	var at := InnWork.setting(place, inside) if inn else TavernWork.setting(place, inside)
+	if at == Vector3.INF:
+		return
 	var there := _world(b, Vector4(at.x, at.y, at.z, 0.3 * place))
+	if inn and good == TavernLife.JUICE:
+		if place < TavernLife.CHILDREN:
+			_put(&"plate_pie", there)
+		elif not InnWork.lifts(pose):
+			_put(&"juice_mug", there)
+		return
 	if good in TavernLife.DRINKS:
 		if not TavernWork.lifts(pose):
 			_put(&"table_mug", there)
@@ -196,8 +269,10 @@ func _good_of(who: RefCounted) -> StringName:
 
 func _pose(b: Building, place: int, good: StringName) -> float:
 	var opposite := _good_of(_sim.tavern.at_place(b.id, place ^ 1)) if place < TavernLife.SEATS else &""
+	if _sim.tavern.is_inn(b):
+		return InnWork.guest_pose(place, good, opposite != &"", _sim.tavern.indoors(), _seconds, song * 0.5 if song >= 0.0 else _seconds / 1.07)
 	var h: House = _houses.get(b.id)
-	var robbed := h != null and h.parrot.fuss > 0.0 and h.parrot.victim == place
+	var robbed := h != null and h.parrot != null and h.parrot.fuss > 0.0 and h.parrot.victim == place
 	return TavernWork.guest_pose(place, good, opposite != &"", robbed, _seconds, song * 0.5 if song >= 0.0 else _seconds / 1.07)
 
 
@@ -212,16 +287,16 @@ func _sailor(g: TavernLife.Guest, time: float, inside: bool) -> void:
 	if b and (g.phase == TavernLife.Phase.SITTING or g.phase == TavernLife.Phase.GOING and g.walk and time < g.walk.depart_tick):
 		var share := clampf((time - g.since) / steps + 1.0, 0.0, 1.0) if g.phase == TavernLife.Phase.SITTING else clampf((g.walk.depart_tick - time) / steps, 0.0, 1.0)
 		if share < 1.0:
-			var way := TavernWork.way(g.seat, inside)
+			var way := _way(b, g.seat, inside)
 			var p := TavernWork.along(way, share)
 			if p.y < 0.1 and not _seen_inside(b.id):
 				return
-			at = Vector4(p.x, TavernWork.height(p.y, _below(b)), p.y, p.z + (PI if g.phase == TavernLife.Phase.GOING else 0.0))
+			at = Vector4(p.x, _height(b, p), p.y, p.z + (PI if g.phase == TavernLife.Phase.GOING else 0.0))
 			pose = 1.0 + fposmod(share * TavernWork.length(way) / CitizensView.STEP_LENGTH, 1.0) * 0.998
 		else:
 			if inside and not _seen_inside(b.id):
 				return
-			at = TavernWork.seat(g.seat, inside)
+			at = _seat(b, g.seat, inside)
 			pose = _pose(b, g.seat, _good_of(g))
 			up = -CitizensView.SITTING
 			_serve(b, g.seat, _good_of(g), pose, inside)
@@ -239,6 +314,18 @@ func _sailor(g: TavernLife.Guest, time: float, inside: bool) -> void:
 		p += beside
 		pose = 1.0 + fposmod(way / CitizensView.STEP_LENGTH, 1.0) * 0.998
 		_person(g, Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, _ground(p), p.y)), pose)
+
+
+func _seat(b: Building, place: int, inside: bool) -> Vector4:
+	return InnWork.seat(place, inside) if _sim.tavern.is_inn(b) else TavernWork.seat(place, inside)
+
+
+func _way(b: Building, place: int, inside: bool) -> PackedVector2Array:
+	return InnWork.way(place, inside) if _sim.tavern.is_inn(b) else TavernWork.way(place, inside)
+
+
+func _height(b: Building, p: Vector3) -> float:
+	return InnWork.height(Vector2(p.x, p.y), _below(b)) if _sim.tavern.is_inn(b) else TavernWork.height(p.y, _below(b))
 
 
 func _ground(p: Vector2) -> float:
@@ -290,21 +377,28 @@ func look(c: Citizen) -> Array:
 	var time := _sim.tick + (_clock.alpha() if _clock else 0.0)
 	if not _since.has(c.id):
 		_since[c.id] = time
-	var share := (time - _since[c.id]) / TavernLife.STEPS
-	var at := TavernWork.seat(place, inside)
+	var inn := _sim.tavern.is_inn(b)
+	var share := (time - _since[c.id]) / (InnWork.steps(place, inside) if inn else float(TavernLife.STEPS))
+	var at := _seat(b, place, inside)
 	var pose := 0.0
 	if share < 1.0 and share >= 0.0:
-		var way := TavernWork.way(place, inside)
+		var way := _way(b, place, inside)
 		var p := TavernWork.along(way, share)
-		at = Vector4(p.x, TavernWork.height(p.y, _below(b)), p.y, p.z)
+		at = Vector4(p.x, _height(b, p), p.y, p.z)
 		pose = 1.0 + fposmod(share * TavernWork.length(way) / CitizensView.STEP_LENGTH, 1.0) * 0.998
 	else:
 		var good := _good_of(c)
 		pose = _pose(b, place, good)
-		if place > TavernLife.STOOL:
+		if inn and not inside and (place == TavernLife.SKITTLES or place == TavernLife.SKITTLES + 1):
+			var how := InnWork.bowler(place, _settled(b, TavernLife.SKITTLES * 2 + 1 - place), _seconds)
+			at = how[0]
+			pose = how[1]
+		if place == TavernLife.DANCE or place == TavernLife.DANCE + 1:
 			# round and round, and the other way after a while
 			var turn := _seconds * 0.9 * (1.0 if fposmod(_seconds, 34.0) < 17.0 else -1.0)
 			var middle := TavernWork.DANCE_AT if not inside else Vector2(-1.1, -3.05)
+			if inn:
+				middle = InnWork.DANCE_IN if inside else InnWork.DANCE_AT
 			var out := Vector2(at.x - middle.x, at.z - middle.y).rotated(-turn)
 			at = Vector4(middle.x + out.x, at.y + 0.05 * absf(sin(fposmod(pose, 1.0) * TAU)), middle.y + out.y, atan2(-out.x, -out.y))
 	var there := _world(b, at)
@@ -326,9 +420,13 @@ func murmur() -> Dictionary[int, Vector3]:
 	return out
 
 
-## Where somebody plays now (Vector3.INF = nowhere).
-func music_at() -> Vector3:
+## Where somebody plays now, the nearest place (Vector3.INF = nowhere); at_inn says of which house.
+func music_at(from := Vector3.INF) -> Vector3:
+	var best := Vector3.INF
 	for b: Building in _sim.tavern.houses():
 		if _sim.tavern.music(b.id):
-			return _terrace(b)
-	return Vector3.INF
+			var at := _terrace(b)
+			if best == Vector3.INF or from != Vector3.INF and at.distance_squared_to(from) < best.distance_squared_to(from):
+				best = at
+				at_inn = _sim.tavern.is_inn(b)
+	return best

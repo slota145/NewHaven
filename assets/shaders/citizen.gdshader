@@ -23,6 +23,8 @@
 //   178..179 = rolling a barrel, 180..181 = tasting from a ladle, 182..183 = walking and pushing a bar, 184..185 = standing and pushing it,
 //   186..187 = on a stool with the fiddle, 188..189 = sitting, telling a story with both hands, 190..191 = sitting, clinking mugs and drinking,
 //   192..193 = a couple dancing, 194..195 = drawing beer at a tap (TavernWork),
+//   196..197 = thinking over a game of draughts, 198..199 = throwing a ball at skittles, 200 = jumping for joy, 201 = sorry about the last pin,
+//   202..203 = asleep in an armchair, 204..205 = on the ground, piling up mugs, 206..207 = standing, drinking juice (InnWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -120,7 +122,7 @@ void vertex() {
 		}
 	} else if (slot >= 5) {
 		// eyes: they blink now and then, and are shut in bed
-		bool shut = lying || fract(TIME * 0.23 + seed) < 0.035;
+		bool shut = lying || (pose > 201.999 && pose < 203.5) || fract(TIME * 0.23 + seed) < 0.035;
 		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
 	}
 	local_pos = VERTEX;
@@ -159,6 +161,94 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 195.5) {
+		// at the inn
+		float t = fract(pose);
+		if (pose < 197.0) {
+			// a move, then the chin in the hand, then the head is scratched
+			feet_down = false;
+			hip = vec2(-1.47);
+			knee = vec2(1.3);
+			float reach = smoothstep(0.04, 0.1, t) * (1.0 - smoothstep(0.17, 0.24, t));
+			float think = smoothstep(0.26, 0.34, t) * (1.0 - smoothstep(0.62, 0.68, t));
+			float scratch = smoothstep(0.7, 0.76, t) * (1.0 - smoothstep(0.92, 0.98, t));
+			arm = vec2(-0.75, -0.7 - 0.6 * reach - 0.35 * think - 1.75 * scratch);
+			elbow = vec2(-0.75, -0.8 + 0.55 * reach - 1.35 * think - 1.25 * scratch);
+			swing = 0.25 * reach + 0.5 * think + 0.3 * scratch;
+			spread = vec2(0.08, 0.08 + 0.25 * scratch);
+			elbow.y += 0.16 * sin(TIME * 13.0) * scratch;
+			grip = 0.25 * (1.0 - scratch);
+			bend = 0.06 + 0.16 * reach + 0.06 * think;
+			nod = 0.16 + 0.04 * sin(TIME * 0.8 + seed * 40.0) - 0.1 * scratch;
+			turned = 0.12 * scratch * sin(TIME * 1.7);
+		} else if (pose < 199.0) {
+			// back with the ball, a long step, and it rolls
+			float back = smoothstep(0.0, 0.22, t) * (1.0 - smoothstep(0.26, 0.38, t));
+			float go = smoothstep(0.26, 0.4, t);
+			float stand = smoothstep(0.62, 0.9, t);
+			float low = go * (1.0 - stand);
+			arm = vec2(0.35 * low - 0.3 * back, 1.1 * back - 1.45 * go * (1.0 - 0.55 * stand));
+			elbow = vec2(-0.3, -0.12);
+			spread = vec2(0.12 + 0.75 * low, 0.05);
+			hip = vec2(-1.05, 0.55) * low;
+			knee = vec2(1.15, 0.6) * low;
+			bend = 0.25 * back + 0.62 * low + 0.12 * stand;
+			nod = -0.3 * low - 0.05;
+		} else if (pose < 200.995) {
+			// all nine!
+			float up = sin(t * PI);
+			jump = 0.24 * up;
+			arm = vec2(-2.6, -2.8) + 0.25 * sin(t * TAU);
+			elbow = vec2(-0.3);
+			spread = vec2(0.35);
+			hip = vec2(-0.45, 0.1) * up;
+			knee = vec2(0.8, 0.5) * up;
+			nod = -0.2;
+		} else if (pose < 201.998) {
+			// one pin still stands: both hands to the head, then they fall
+			t = clamp(pose - 201.0, 0.0, 1.0);
+			float head_ = smoothstep(0.02, 0.12, t) * (1.0 - smoothstep(0.5, 0.62, t));
+			float sad = smoothstep(0.5, 0.65, t) * (1.0 - smoothstep(0.93, 1.0, t));
+			arm = vec2(-2.35 * head_ + 0.05 * sad);
+			elbow = vec2(-0.15 - 1.75 * head_);
+			grip = 0.35 * head_;
+			spread = vec2(0.06 + 0.2 * head_);
+			bend = 0.05 * head_ + 0.22 * sad;
+			nod = -0.12 * head_ + 0.42 * sad;
+			turned = 0.25 * sad * sin(t * 26.0);
+		} else if (pose < 203.5) {
+			// asleep: the head sinks aside, the belly goes up and down under the hands
+			feet_down = false;
+			float breath = 0.5 - 0.5 * cos(t * TAU);
+			hip = vec2(-1.35, -1.42);
+			knee = vec2(0.95, 1.05);
+			arm = vec2(-0.5 - 0.06 * breath);
+			elbow = vec2(-1.05);
+			grip = 0.75;
+			bend = -0.14 - 0.03 * breath;
+			nod = 0.38 - 0.1 * breath;
+			lean = 0.07;
+		} else if (pose < 205.5) {
+			// on both knees; one more mug goes on top, very slowly
+			float put = smoothstep(0.1, 0.45, t) * (1.0 - smoothstep(0.8, 1.0, t));
+			hip = vec2(-0.55);
+			knee = vec2(2.1);
+			arm = vec2(-0.75, -0.7 - 0.55 * put);
+			elbow = vec2(-0.7, -0.75 + 0.35 * put);
+			grip = 0.3 + 0.25 * put;
+			bend = 0.1 + 0.12 * put;
+			nod = 0.12 - 0.16 * put;
+		} else {
+			// a clay mug, nearly as big as the head
+			float lift = smoothstep(0.1, 0.3, t) * (1.0 - smoothstep(0.6, 0.8, t));
+			arm = vec2(-0.7, -0.7 - 0.35 * lift);
+			elbow = vec2(-0.9, -0.85 - 1.05 * lift);
+			swing = 0.55 * lift;
+			wrist = 1.5 + 0.5 * lift;
+			grip = 0.3;
+			nod = -0.22 * lift;
+			lean = 0.03 * sin(TIME * 1.1 + seed * 40.0);
+		}
 	} else if (pose > 185.5) {
 		// at the tavern
 		float t = fract(pose);

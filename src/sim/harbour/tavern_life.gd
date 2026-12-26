@@ -4,6 +4,9 @@ extends RefCounted
 ## come too, one plays and two dance (never more than EVENING of them, so that the settlement does not flock together).
 ## Drinks are what the settlement can spare; without them there is fish and cheese. Everything served was carried in before,
 ## and the gold waits in the house until a porter fetches it. Settlers and the crews of our own ships pay nothing.
+## The inn in the middle of the settlement (BuildingDef.inn) works the same way, but it is for the settlers: old neighbours over
+## a game of draughts in the afternoon, and in the evening skittles or a dance, a family, somebody asleep by the fire. Children
+## get apple juice. Everybody goes to one house in an evening, or to none, and most stay at home.
 ## Here is who sits where and what they got; how it looks is worked out from this elsewhere.
 
 const OPEN := 10 * 60
@@ -11,6 +14,9 @@ const LAST_CALL := 22 * 60
 const CLOSE := 23 * 60
 const DRINKS: Array[StringName] = [&"beer", &"cider"]
 const FOOD: Array[StringName] = [&"cheese", &"fish"]
+## At the inn: bread and cheese, and apples as pie (as juice for children).
+const JUICE := &"apples"
+const INN_FOOD: Array[StringName] = [&"cheese", JUICE]
 ## How much of each it keeps ready.
 const KEEP_DRINKS := 12
 const KEEP_FOOD := 8
@@ -19,17 +25,35 @@ const SEATS := 8
 const STOOL := 8
 const DANCE := 9
 const PLACES := 11
+## At the inn: 0-3 at the long table, then two at the draughts board, two on the bench around the linden tree, the stool and
+## the two who dance (as above), two who play skittles, the armchair, and two children.
+const INN_SEATS := 4
+const DRAUGHTS := 4
+const LINDEN := 6
+const SKITTLES := 11
+const ARMCHAIR := 13
+const CHILDREN := 14
+const INN_PLACES := 16
 ## Most sailors at a time, and from one ship: the king's, a merchant's, our own.
 const SAILORS := 6
 const FROM_KING := 3
 const FROM_GUEST := 2
 const FROM_OURS := 1
+## Most of them at the inn, which every third one visits.
+const SAILORS_INN := 2
 ## Pause between two sailors of the same ship, and how far they walk (cells).
 const REST := 45
 const FAR := 260
 ## Settlers of one evening, from when, and how far away they live at most (m).
 const EVENING := 5
 const EVENING_FROM := 20 * 60
+const EVENING_INN := 9
+## No more than one of so many people is out in one house.
+const SHARE := 4
+## The old ones who play draughts in the afternoon, and when children have to go home.
+const AFTERNOON_FROM := 14 * 60
+const AFTERNOON_TO := 18 * 60
+const BEDTIME := 21 * 60 + 30
 const WALK := 100.0
 ## Ticks between the door and the seat; from sitting down to the first and the second round; the whole stay (and up to
 ## as many more); after so long without anything they go again.
@@ -80,7 +104,7 @@ class Guest:
 
 
 var sailors: Array[Guest] = []
-## Settlers of this evening: citizen -> [building, place]; and what they have been given.
+## Settlers of this evening (or afternoon): citizen -> [building, place, from, until (minutes of the day)]; and what they have been given.
 var evening: Dictionary[int, Array] = {}
 var treated: Dictionary[int, StringName] = {}
 ## Money that is not a whole coin yet (hundredths), by building; coins and guests so far.
@@ -109,6 +133,10 @@ func houses() -> Array[Building]:
 	return out
 
 
+func is_inn(b: Building) -> bool:
+	return b != null and (_sim.building_defs[b.def_id] as BuildingDef).inn
+
+
 static func hours(minute: int) -> bool:
 	return minute >= OPEN and minute < CLOSE
 
@@ -127,7 +155,7 @@ func attended(b: Building) -> bool:
 
 
 static func anything(b: Building) -> bool:
-	for good: StringName in DRINKS + FOOD:
+	for good: StringName in DRINKS + FOOD + INN_FOOD:
 		if b.input.get(good, 0) > 0:
 			return true
 	return false
@@ -163,7 +191,7 @@ func at_place(building: int, place: int) -> RefCounted:
 ## Everybody who is in the house or before it.
 func company(building: int) -> int:
 	var n := 0
-	for place: int in PLACES:
+	for place: int in INN_PLACES if is_inn(_sim.buildings.buildings.get(building)) else PLACES:
 		n += 1 if at_place(building, place) else 0
 	return n
 
@@ -182,6 +210,8 @@ func step() -> void:
 			sailors.remove_at(i)
 	if minute == EVENING_FROM:
 		_invite()
+	elif minute == AFTERNOON_FROM:
+		_invite_old()
 	elif minute == 0:
 		evening.clear()
 		treated.clear()
@@ -242,9 +272,16 @@ func _serve(g: Guest, b: Building) -> void:
 			_sim.chronicle.add(&"tavern_gold", [])
 
 
-## Takes one thing from what stands ready: a drink, by turns, or something to eat.
-func _pour(b: Building, turn: int) -> StringName:
-	for list: Array[StringName] in [DRINKS, FOOD]:
+## Takes one thing from what stands ready: a drink, by turns, or something to eat. Children get juice.
+func _pour(b: Building, turn: int, child := false) -> StringName:
+	if child:
+		if b.input.get(JUICE, 0) <= 0:
+			return &""
+		b.input[JUICE] -= 1
+		served += 1
+		return JUICE
+	var lists: Array[Array] = [DRINKS, INN_FOOD if is_inn(b) else FOOD]
+	for list: Array in lists:
 		for i: int in 2:
 			var good: StringName = list[(turn + i) % 2]
 			if b.input.get(good, 0) > 0:
@@ -297,7 +334,12 @@ func _call_sailors() -> void:
 		var from: int = ships[ship][0]
 		var best: Building = null
 		var way := PackedInt32Array()
-		for b: Building in places:
+		# now and then somebody wants to see the settlement and walks on to the inn
+		var inland := _count % 3 == 2
+		var some := places.filter(func(b: Building) -> bool: return is_inn(b) == inland)
+		for b: Building in some if not some.is_empty() else places:
+			if is_inn(b) and sailors.filter(func(g: Guest) -> bool: return g.building == b.id).size() >= SAILORS_INN:
+				continue
 			var there := _sim.paths.route(from, _sim.routine.door_cell(b))
 			if not there.is_empty() and there.size() <= FAR and (best == null or there.size() < way.size()):
 				best = b
@@ -315,7 +357,7 @@ func _call_sailors() -> void:
 		g.walk = _sim.paths.walk(way, _sim.tick, 1.0)
 		sailors.append(g)
 		var day := _sim.calendar.day(_sim.tick)
-		if _told_day != day and not _ours(ship):
+		if _told_day != day and not _ours(ship) and not is_inn(best):
 			_told_day = day
 			_sim.chronicle.add(&"tavern_sailors", [ships[ship][2]])
 
@@ -330,7 +372,7 @@ func _free_seat(b: Building) -> int:
 		if evening[id][0] == b.id:
 			taken[evening[id][1]] = true
 	var any := -1
-	for seat: int in SEATS:
+	for seat: int in INN_SEATS if is_inn(b) else SEATS:
 		if taken.has(seat):
 			continue
 		if taken.has(seat ^ 1):
@@ -381,37 +423,155 @@ func _invite() -> void:
 	for b: Building in houses():
 		if b.workers <= 0 or b.paused or not anything(b):
 			continue
-		var some: Array[Citizen] = []
-		for id: int in _sim.population.citizens:
-			var c: Citizen = _sim.population.citizens[id]
-			if c.stage == Citizen.Stage.CHILD or c.workplace_id == b.id or evening.has(id) or c.act == Citizen.Act.ABOARD:
-				continue
-			if Walk.centre(_sim.routine.home_cell(c), _sim.region.size).distance_to(b.middle()) <= WALK:
-				some.append(c)
-		some.sort_custom(func(x: Citizen, y: Citizen) -> bool: return _mood(x, day) < _mood(y, day))
-		var door := _sim.routine.door_cell(b)
-		var come: Array[Citizen] = []
+		var some := _neighbours(b)
+		if is_inn(b):
+			_fill_inn(b, some, day)
+			continue
+		var come := _couple(b, some)
+		var pair := not come.is_empty()
 		for c: Citizen in some:
-			var partner: Citizen = _sim.population.citizens.get(c.partner_id)
-			if partner and c.stage == Citizen.Stage.ADULT and partner in some and _sim.routine.dry_way(_sim.routine.home_cell(c), door):
-				come = [c, partner]
+			if come.size() >= _most(EVENING):
 				break
-		var pair := come.size() == 2
-		for c: Citizen in some:
-			if come.size() >= EVENING:
-				break
-			if c not in come and _sim.routine.dry_way(_sim.routine.home_cell(c), door):
+			if c not in come and _reaches(c, b):
 				come.append(c)
 		var places: Array[int] = [STOOL]
 		if pair:
 			places = [DANCE, DANCE + 1, STOOL]
 		for c: Citizen in come:
-			var place: int = places.pop_front() if not places.is_empty() else _free_seat(b)
-			if place < 0:
-				break
-			evening[c.id] = [b.id, place]
-			if c.act == Citizen.Act.HOME:
-				_sim.routine.replan(c)
+			_seat(c, b, places.pop_front() if not places.is_empty() else _free_seat(b))
+
+
+## A small settlement sends fewer.
+func _most(limit: int) -> int:
+	@warning_ignore("integer_division")
+	return clampi(_sim.population.citizens.size() / SHARE, mini(3, limit), limit)
+
+
+func _seat(c: Citizen, b: Building, place: int, from := EVENING_FROM, until := CLOSE) -> void:
+	if place < 0:
+		return
+	evening[c.id] = [b.id, place, from, until]
+	if c.act == Citizen.Act.HOME:
+		_sim.routine.replan(c)
+
+
+## Grown-ups who live near and have nothing else to do, in the order of who feels like it today.
+func _neighbours(b: Building) -> Array[Citizen]:
+	var day := _sim.calendar.day(_sim.tick)
+	var some: Array[Citizen] = []
+	for id: int in _sim.population.citizens:
+		var c: Citizen = _sim.population.citizens[id]
+		if c.stage == Citizen.Stage.CHILD or c.workplace_id == b.id or evening.has(id) or c.act == Citizen.Act.ABOARD:
+			continue
+		if Walk.centre(_sim.routine.home_cell(c), _sim.region.size).distance_to(b.middle()) <= WALK:
+			some.append(c)
+	some.sort_custom(func(x: Citizen, y: Citizen) -> bool: return _mood(x, day) < _mood(y, day))
+	return some
+
+
+func _reaches(c: Citizen, b: Building) -> bool:
+	return _sim.routine.dry_way(_sim.routine.home_cell(c), _sim.routine.door_cell(b))
+
+
+## The first two of them who live together, or nobody.
+func _couple(b: Building, some: Array[Citizen]) -> Array[Citizen]:
+	for c: Citizen in some:
+		var partner: Citizen = _sim.population.citizens.get(c.partner_id)
+		if partner and c.stage == Citizen.Stage.ADULT and partner in some and _reaches(c, b):
+			return [c, partner]
+	return []
+
+
+## Whether there is a dance at the inn this evening; otherwise they play skittles (not in the winter).
+func dances(day: int) -> bool:
+	return day % 2 == 0 or _sim.calendar.season(_sim.tick) == 3
+
+
+## An evening at the inn: first what everybody comes to see, then old people and children, and the rest at the tables.
+func _fill_inn(b: Building, some: Array[Citizen], day: int) -> void:
+	var most := _most(EVENING_INN)
+	var come := 0
+	var dance := dances(day)
+	if dance:
+		var pair := _couple(b, some)
+		for i: int in pair.size():
+			_seat(pair[i], b, DANCE + i)
+			some.erase(pair[i])
+			come += 1
+	# one to play, or two at the skittles; then somebody old for the armchair, and a family
+	var wanted: Array[int] = [STOOL]
+	if not dance:
+		wanted = [SKITTLES, SKITTLES + 1]
+	for place: int in wanted:
+		var who := _first(b, some, func(c: Citizen) -> bool: return c.stage == Citizen.Stage.ADULT)
+		if who and come < most:
+			_seat(who, b, place)
+			some.erase(who)
+			come += 1
+	var old := _first(b, some, func(c: Citizen) -> bool: return c.stage == Citizen.Stage.ELDER)
+	if old and come < most:
+		_seat(old, b, ARMCHAIR)
+		some.erase(old)
+		come += 1
+	var parent := _first(b, some, func(c: Citizen) -> bool: return not _children(c).is_empty())
+	if parent and come + 1 < most:
+		_seat(parent, b, 0)
+		some.erase(parent)
+		come += 1
+		var children := _children(parent)
+		for i: int in mini(children.size(), 2):
+			if come < most:
+				_seat(children[i], b, CHILDREN + i, EVENING_FROM, BEDTIME)
+				come += 1
+	for place: int in [DRAUGHTS, DRAUGHTS + 1, LINDEN, LINDEN + 1, 1, 2, 3]:
+		if come >= most:
+			return
+		# the board is for the old ones, if there are any left
+		var who := _first(b, some, func(c: Citizen) -> bool: return place > DRAUGHTS + 1 or c.stage == Citizen.Stage.ELDER)
+		if who == null:
+			who = _first(b, some, func(_c: Citizen) -> bool: return true)
+		if who == null:
+			return
+		_seat(who, b, place)
+		some.erase(who)
+		come += 1
+
+
+func _first(b: Building, some: Array[Citizen], fits: Callable) -> Citizen:
+	for c: Citizen in some:
+		if fits.call(c) and _reaches(c, b):
+			return c
+	return null
+
+
+## Children of somebody who are big enough to come along.
+func _children(c: Citizen) -> Array[Citizen]:
+	var out: Array[Citizen] = []
+	var home: Household = _sim.population.households.get(c.household_id)
+	if home == null or c.id not in [home.man_id, home.woman_id]:
+		return out
+	for id: int in home.members():
+		var child: Citizen = _sim.population.citizens.get(id)
+		if child and child.stage == Citizen.Stage.CHILD and child.age_days(_sim.tick) >= 1.5 and not evening.has(id):
+			out.append(child)
+	return out
+
+
+## Two old neighbours without work and their game; a single one sits under the linden tree.
+func _invite_old() -> void:
+	evening.clear()
+	treated.clear()
+	if _sim.feast.soon() or _sim.weather.raining():
+		return
+	for b: Building in houses():
+		if not is_inn(b) or b.workers <= 0 or b.paused:
+			continue
+		var come: Array[Citizen] = []
+		for c: Citizen in _neighbours(b):
+			if c.stage == Citizen.Stage.ELDER and c.workplace_id == 0 and come.size() < 2 and _reaches(c, b):
+				come.append(c)
+		for i: int in come.size():
+			_seat(come[i], b, DRAUGHTS + i if come.size() == 2 else LINDEN, AFTERNOON_FROM, AFTERNOON_TO)
 
 
 static func _mood(c: Citizen, day: int) -> int:
@@ -423,15 +583,15 @@ func calls(c: Citizen) -> bool:
 	if not evening.has(c.id) or not _sim.buildings.buildings.has(evening[c.id][0]):
 		return false
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
-	return minute >= EVENING_FROM and minute < CLOSE
+	return minute >= int(evening[c.id][2]) and minute < int(evening[c.id][3])
 
 
 func house_of(c: Citizen) -> Building:
 	return _sim.buildings.buildings.get(evening[c.id][0]) if evening.has(c.id) else null
 
 
-func left() -> int:
-	return maxi(CLOSE - _sim.calendar.minute_of_day(_sim.tick), 1)
+func left(c: Citizen) -> int:
+	return maxi(int(evening[c.id][3]) - _sim.calendar.minute_of_day(_sim.tick), 1)
 
 
 func is_here(c: Citizen) -> bool:
@@ -444,7 +604,7 @@ func _treat() -> void:
 		var c: Citizen = _sim.population.citizens.get(id)
 		var b: Building = _sim.buildings.buildings.get(evening[id][0])
 		if not treated.has(id) and b and is_here(c) and attended(b):
-			var good := _pour(b, id)
+			var good := _pour(b, id, c.stage == Citizen.Stage.CHILD)
 			if good != &"":
 				treated[id] = good
 
@@ -466,7 +626,8 @@ func from_dict(d: Dictionary) -> void:
 	evening.clear()
 	var there: Dictionary = d.get("evening", {})
 	for id: Variant in there:
-		evening[int(id)] = [int(there[id][0]), int(there[id][1])]
+		var how: Array = there[id]
+		evening[int(id)] = [int(how[0]), int(how[1]), int(how[2]) if how.size() > 2 else EVENING_FROM, int(how[3]) if how.size() > 3 else CLOSE]
 	treated.clear()
 	var given: Dictionary = d.get("treated", {})
 	for id: Variant in given:

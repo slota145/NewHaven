@@ -44,13 +44,14 @@ func _model(def: BuildingDef) -> void:
 		for wall: ArrayMesh in parts["walls"]:
 			ok = ok and _triangles(wall) > 10
 	# two wings and a tower, of which a settlement has one or two
-	check(ok and most < (18000 if TavernModels.has(def) else 14000 if BreweryModels.has(def) else 11000 if GranaryModels.has(def) else 7500), "%s: on its plot, simple from far away (at most %d triangles)" % [def.id, most])
+	check(ok and most < (22500 if InnModels.has(def) else 18000 if TavernModels.has(def) else 14000 if BreweryModels.has(def) else 11000 if GranaryModels.has(def) else 7500), "%s: on its plot, simple from far away (at most %d triangles)" % [def.id, most])
 	var b := by_look[0]
 	b.done = false
 	var heights: Array[float] = []
 	for progress: float in [0.0, 0.2, 0.5, 0.7, 0.9]:
 		heights.append(snappedf(BuildingModels.build(def, b, progress).get_aabb().end.y, 0.1))
-	check(heights[0] < 1.4 and heights[1] < 2.6 and heights[2] > 4.0 and heights[4] > heights[1], "%s: built in stages %s" % [def.id, heights])
+	# the linden tree of the inn was there before the house
+	check((InnModels.has(def) or heights[0] < 1.4 and heights[1] < 2.6) and heights[2] > 4.0 and heights[4] > heights[1], "%s: built in stages %s" % [def.id, heights])
 	b.done = true
 	# nobody works inside a thing: around the chest of everyone at a station there is only air
 	var faces := (WorkshopModels.parts(def, b)["base"] as ArrayMesh).get_faces()

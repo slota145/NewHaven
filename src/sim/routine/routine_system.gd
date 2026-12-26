@@ -254,7 +254,7 @@ func _decide(c: Citizen) -> void:
 			return
 		_go(c, Citizen.Act.FEAST, _sim.feast.cell_of(c), _sim.feast.left(), 0)
 	elif _sim.tavern.calls(c):
-		_go(c, Citizen.Act.TAVERN, door_cell(_sim.tavern.house_of(c)), _sim.tavern.left(), _sim.tavern.house_of(c).id)
+		_go(c, Citizen.Act.TAVERN, door_cell(_sim.tavern.house_of(c)), _sim.tavern.left(c), _sim.tavern.house_of(c).id)
 	elif _sim.shoes.fetch(c, minute) or _sim.coats.fetch(c, minute) or _sim.coats.warm_up(c, minute) or _sim.comforts.fetch(c, minute):
 		return
 	elif work:

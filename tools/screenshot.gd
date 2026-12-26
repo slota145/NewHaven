@@ -148,7 +148,11 @@ func _run() -> void:
 		await _tavern_people(game, out, part)
 		quit()
 		return
-	if part.begins_with("tavern_"):
+	if part in ["inn_day", "inn_evening", "inn_play", "inn_inside", "inn_close"]:
+		await _inn_people(game, out, part)
+		quit()
+		return
+	if part.begins_with("tavern_") or part.begins_with("inn_"):
 		await _tavern(game, out, part)
 		quit()
 		return
@@ -2780,7 +2784,7 @@ func _tavern_people(game: Node, out: String, part: String) -> void:
 		for c: Citizen in sim.population.citizens.values():
 			if place.is_empty() or c.workplace_id == b.id:
 				continue
-			sim.tavern.evening[c.id] = [b.id, place.pop_front()]
+			sim.tavern.evening[c.id] = [b.id, place.pop_front(), 0, 1440]
 			sim.tavern.treated[c.id] = &"cider"
 			c.walk = null
 			c.act = Citizen.Act.TAVERN
@@ -2840,9 +2844,11 @@ func _look_at(game: Node, b: Building, at: Vector3, yaw: float, distance: float)
 	game.rig._place()
 
 
-## The harbour tavern: its looks (tavern_look), how it is built (tavern_site), looking in (tavern_open).
+## The harbour tavern: its looks (tavern_look), how it is built (tavern_site), looking in (tavern_open); the same of the inn (inn_look, ...).
 func _tavern(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
+	var what := StringName(part.get_slice("_", 0))
+	part = part.trim_prefix(what + "_")
 	sim.setup.free_building = true
 	sim.population.add_settlers(4, 0)
 	sim.stockpile.add(&"bread", 90)
@@ -2850,14 +2856,14 @@ func _tavern(game: Node, out: String, part: String) -> void:
 	var o := Vector2i.ZERO
 	for x: int in range(20, size - 40, 3):
 		for z: int in range(20, size - 40, 3):
-			if o == Vector2i.ZERO and _free(sim, Rect2i(x - 3, z - 3, 21, 19)) and sim.buildings.check(&"tavern", Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+			if o == Vector2i.ZERO and _free(sim, Rect2i(x - 3, z - 3, 21, 19)) and sim.buildings.check(what, Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
 				o = Vector2i(x, z)
-	var b: Building = sim.buildings.buildings[sim.buildings.place(&"tavern", o, 0)]
+	var b: Building = sim.buildings.buildings[sim.buildings.place(what, o, 0)]
 	sim.scheduler.cancel(b.finish_event)
 	var middle := size * (o.y + 6) + o.x + 7
 	_clear_around(game, middle, 26.0)
 	_hour(sim, 10)
-	if part == "tavern_site":
+	if part == "site":
 		for p: float in [0.08, 0.25, 0.5, 0.65, 0.8, 0.95]:
 			b.started_tick = sim.tick - roundi(p * 1000.0)
 			b.finish_tick = b.started_tick + 1000
@@ -2868,7 +2874,7 @@ func _tavern(game: Node, out: String, part: String) -> void:
 		return
 	sim.buildings._on_finished({"data": {"id": b.id}})
 	game.citizens_view._stations_old = true
-	if part == "tavern_look":
+	if part == "look":
 		for yaw: float in [20.0, 330.0, 65.0, 155.0, 250.0]:
 			_look(game, middle, yaw, 19.0)
 			await _frames(10)
@@ -2876,8 +2882,20 @@ func _tavern(game: Node, out: String, part: String) -> void:
 		_look(game, middle, 20.0, 75.0)
 		await _frames(10)
 		_save(out, "far")
+		game.build_bar.open(1)
+		await _frames(10)
+		_save(out, "cards")
 		return
-	if part == "tavern_open":
+	if part == "roof":
+		game._ui.visible = false
+		_look_at(game, b, Vector3(3.0, 4.2, -2.0), 60.0, 11.0)
+		await _frames(10)
+		_save(out, "roof_a")
+		_look_at(game, b, Vector3(3.0, 4.2, -2.0), 10.0, 11.0)
+		await _frames(10)
+		_save(out, "roof_b")
+		return
+	if part == "open":
 		game.build_tool.selected.emit(b.id)
 		for yaw: float in [20.0, 330.0, 200.0]:
 			_look(game, middle, yaw, 14.0)
@@ -5292,3 +5310,89 @@ func _panels(game: Node, out: String) -> void:
 	game.show_ship()
 	await _frames(10)
 	_save(out, "panel_port")
+
+
+## The inn: an afternoon with draughts (inn_day), a dance (inn_evening), skittles (inn_play), a winter evening inside
+## (inn_inside), everybody from close by (inn_close).
+func _inn_people(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var size := sim.region.size
+	sim.setup.free_building = true
+	sim.population.add_settlers(9, 0)
+	sim.stockpile.add_all({&"bread": 600, &"beer": 60, &"cider": 40, &"apples": 90, &"cheese": 60} as Dictionary[StringName, int])
+	var o := Vector2i.ZERO
+	for x: int in range(20, size - 40, 3):
+		for z: int in range(20, size - 40, 3):
+			if o == Vector2i.ZERO and _free(sim, Rect2i(x - 3, z - 3, 21, 19)) and sim.buildings.check(&"inn", Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+				o = Vector2i(x, z)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"inn", o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * (o.y + 7) + o.x + 7
+	_clear_around(game, middle, 26.0)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	b.input.assign({&"beer": 9, &"cider": 9, &"apples": 7, &"cheese": 5})
+	if part == "inn_inside":
+		sim.tick += 18 * GameCalendar.MINUTES_PER_DAY
+	_hour(sim, 15 if part == "inn_day" else 20)
+	var old: Array[int] = [4, 5, 13, 6]
+	var young: Array[int] = [14, 15]
+	var others: Array[int] = [9, 10, 8, 0, 1, 7]
+	if part == "inn_play":
+		others = [11, 12, 0, 1, 7]
+	if part == "inn_day":
+		others = []
+		young = []
+		old = [4, 5]
+	var goods: Dictionary[int, StringName] = {0: &"beer", 1: &"apples", 4: &"cider", 5: &"beer", 6: &"cider", 7: &"beer", 14: &"apples", 15: &"apples"}
+	sim.tavern.evening.clear()
+	var n := 0
+	for c: Citizen in sim.population.citizens.values():
+		if c.workplace_id == b.id or c.stage == Citizen.Stage.CHILD:
+			continue
+		var place := -1
+		if not old.is_empty():
+			place = old.pop_front()
+			c.stage = Citizen.Stage.ELDER
+		elif not young.is_empty():
+			place = young.pop_front()
+			c.stage = Citizen.Stage.CHILD
+			c.birth_tick = sim.tick - 1440 * 3
+		elif not others.is_empty():
+			place = others.pop_front()
+		if place < 0:
+			break
+		n += 1
+		sim.tavern.evening[c.id] = [b.id, place, 0, 1440]
+		sim.tavern.treated[c.id] = goods.get(place, &"cider")
+		c.walk = null
+		c.act = Citizen.Act.TAVERN
+		c.until_tick = sim.tick + 9999
+		c.building_id = b.id
+		c.cell = sim.routine.door_cell(b)
+		game.tavern._since[c.id] = sim.tick - 50.0
+	print("guests ", n, " indoors ", sim.tavern.indoors())
+	_arrive(game)
+	game._ui.visible = false
+	game.citizens_view._stations_old = true
+	var views: Array = [[Vector3(0, 1.4, 3.0), 20.0, 22.0, 1.0], [Vector3(-1.0, 1.0, 4.5), 15.0, 10.0, 10.0], [Vector3(1.5, 1.0, 3.5), 330.0, 10.0, 3.0]]
+	if part == "inn_play":
+		views = []
+		for t: float in [2.2, 2.9, 4.0, 4.9, 6.5, 9.0]:
+			views.append([Vector3(1.6, 0.8, -5.6), 160.0, 10.0, t])
+	elif part == "inn_close":
+		views = [[Vector3(-2.1, 0.9, 5.7), 20.0, 5.0, 2.0], [Vector3(2.75, 0.8, 2.9), 10.0, 5.0, 2.0], [Vector3(2.2, 0.8, 4.4), -60.0, 5.5, 14.0], [Vector3(-4.4, 0.9, 5.3), 25.0, 5.5, 3.0], [Vector3(-1.5, 1.2, 3.0), 15.0, 7.0, 3.0]]
+	elif part == "inn_inside":
+		game.build_tool.selected.emit(b.id)
+		views = [[Vector3(-0.5, 1.0, -1.5), 20.0, 13.0, 1.0], [Vector3(-0.5, 1.0, -2.0), 330.0, 9.0, 12.0], [Vector3(0.5, 1.0, -2.0), 25.0, 7.0, 6.0]]
+	var i := 0
+	var was := 0.0
+	game.tavern._seconds = 0.0
+	for v: Array in views:
+		_look_at(game, b, v[0], v[1], v[2])
+		var more: float = v[3] - was if part == "inn_play" else v[3]
+		was = v[3]
+		game.citizens_view._seconds += more
+		game.tavern._seconds += more
+		await _frames(30 if part == "inn_inside" and i == 0 else 8)
+		_save(out, "%s_%d" % [part.trim_prefix("inn_"), i])
+		i += 1

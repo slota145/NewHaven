@@ -18,13 +18,13 @@ const MORE: Array[Array] = [
 	[&"granary", &"coop", &"garden", &"sheep_pasture", &"hunter_lodge", &"tannery"],
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
-	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern"]]
+	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn"]]
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 6
+const TEST := 7
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0

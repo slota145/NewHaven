@@ -179,6 +179,12 @@ func _initialize() -> void:
 		{"workers": 2, "inputs": {&"beer": 1, &"cider": 1, &"cheese": 1, &"fish": 1}, "outputs": {&"gold": 1}, "time": 60, "tavern": true, "on_quay": true, "jobs": ["karczmarz", "karczmarka"]}, [],
 		{"luxury": true, "spots": [Vector3(2.15, 1.6, 180), Vector3(-1.0, 1.0, 0)], "poses": ["bench", "stand"],
 		"gaps": [Rect2i(11, 8, 4, 5)], "door": Vector2i(6, 13)})
+	_building(&"inn", "Gospoda", &"housing", Vector2i(15, 14), {&"wood": 30, &"planks": 44, &"stone": 40}, 760,
+		"Duży pokój całej osady, z lipą na podwórku. Wieczorem jest potańcówka albo kręgle, starsi grają w warcaby, a dziadek zasypia w fotelu. Zagląda kilkoro sąsiadów, codziennie kto inny, i nikt nie płaci. Dorośli piją piwo i cydr, dzieci sok z jabłek, a do tego jest ser i szarlotka, wszystko tylko z nadwyżek. Czasem trafi tu marynarz i ten akurat płaci.",
+		Color(0.93, 0.83, 0.6), Color(0.42, 0.29, 0.17), 5.4, true,
+		{"workers": 2, "inputs": {&"beer": 1, &"cider": 1, &"cheese": 1, &"apples": 1}, "outputs": {&"gold": 1}, "time": 60, "tavern": true, "inn": true, "jobs": ["gospodarz", "gospodyni"]}, [],
+		{"luxury": true, "spots": [Vector3(0.0, 3.2, 180), Vector3(5.3, 0.78, 180)], "poses": ["stand", "bench"],
+		"gaps": [Rect2i(0, 0, 3, 2), Rect2i(13, 11, 2, 3)], "door": Vector2i(7, 14)})
 	_building(&"harbour_crane", "Dźwig portowy", &"storage", Vector2i(5, 5), {&"wood": 24, &"planks": 20, &"stone": 24}, 480,
 		"Stawia się go na skraju kamiennego nabrzeża, przodem do wody. Dwie osoby chodzą w kołach i ładunek jedzie w górę. Przy statku pod dźwigiem każdy przynosi podwójnie, bo nikt nie dźwiga po trapie, a królewski statek rozładowuje się dwa razy szybciej. Nasze statki handlowe chętnie cumują właśnie pod nim, a królewski trzyma się swojego miejsca.",
 		Color(0.7, 0.7, 0.7), Color(0.54, 0.31, 0.19), 5.0, false,
@@ -477,6 +483,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.crane = production.get("crane", false)
 		def.on_quay = production.get("on_quay", false)
 		def.tavern = production.get("tavern", false)
+		def.inn = production.get("inn", false)
 		def.work_radius = production.get("radius", 0)
 	_save(def, "res://data/buildings/%s.tres" % id)
 

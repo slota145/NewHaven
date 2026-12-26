@@ -80,6 +80,8 @@ extends Resource
 @export var crane := false
 ## A tavern: sailors and settlers sit there, what is brought to it is served, and it is open until late.
 @export var tavern := false
+## A tavern for the settlers themselves, in the middle of the settlement: draughts, skittles, dances, and children come too.
+@export var inn := false
 ## Its workers drive carts (one each), which go only on roads.
 @export var carts := false
 

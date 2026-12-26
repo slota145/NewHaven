@@ -418,7 +418,7 @@ func _process(delta: float) -> void:
 					_show_rod(c, time, Transform3D(basis, pos), _water_y(), _hull * PortMeshes.BOAT_FISH)
 			elif unload_pose >= 0.0:
 				pose = unload_pose
-				if parties and pose >= 76.0 and pose < 78.0 or drinks and TavernWork.sits(pose):
+				if parties and pose >= 76.0 and pose < 78.0 or drinks and InnWork.sits(pose):
 					pos.y -= SITTING * tall
 			elif c.walk:
 				if _on_water(pos):
@@ -1253,7 +1253,7 @@ func _progress(b: Building) -> float:
 ## What a tanner brings from one place to the next.
 func _craft_load(c: Citizen) -> StringName:
 	var b: Building = _sim.buildings.buildings[c.building_id]
-	if b.def_id == TavernModels.TAVERN:
+	if b.def_id == TavernModels.TAVERN or b.def_id == InnModels.INN:
 		return TavernWork.carries(_sim, b, _turn_of(c, b.id), _seconds)
 	if b.status != ProductionSystem.Status.WORKING or not b.cycle_active:
 		return &""
@@ -1868,7 +1868,7 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and def.tavern:
 		local = TavernWork.place(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 		local.z = deg_to_rad(local.z)
-		up = TavernModels.FLOOR - BuildingModels.FLOOR_Y
+		up = InnWork.floor_at(local) if def.inn else TavernModels.FLOOR - BuildingModels.FLOOR_Y
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
 		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second)
 		local.z = deg_to_rad(local.z)
@@ -2679,6 +2679,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= InnWork.PONDER:
+		return &"mug" if InnWork.lifts(pose) else &""
 	if pose >= TavernWork.FIDDLE:
 		return &"fiddle" if pose < TavernWork.STORY else &"mug" if TavernWork.lifts(pose) else &""
 	if pose >= BreweryWork.ROLL:

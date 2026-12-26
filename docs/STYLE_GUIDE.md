@@ -57,7 +57,7 @@
 | `../people/tavern_orchard_poses_v01.jpg` | **stroje i praca**: sadownicy, chmielarze i piwowarzy (w grze); karczmarze i marynarze przy piwie też (`TavernWork`) |
 | `../buildings/brewery_v01.jpg` | **wytwórnia trunków** (w grze) |
 | `../port/tavern_v01.jpg`, `tavern_details_v01.jpg`, `tavern_evening_v01.jpg` | **karczma portowa**: bryła, wnętrze, sprzęty i wieczorny nastrój (w grze: `TavernModels`, `TavernView`, `Parrot`; prompty: `tavern.md`) |
-| `../buildings/inn_v01.jpg`, `inn_details_v01.jpg`, `inn_evening_v01.jpg` | **gospoda dla osadników**: bryła, sprzęty, karczmarze i jesienny wieczór pod lipą (następny krok; prompty: `inn.md`) |
+| `../buildings/inn_v01.jpg`, `inn_details_v01.jpg`, `inn_evening_v01.jpg` | **gospoda dla osadników**: bryła, sprzęty, karczmarze i jesienny wieczór pod lipą (w grze: `InnModels`, `InnWork`; prompty: `inn.md`) |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |
 | `palette_v01.png` | paleta poniżej |
 

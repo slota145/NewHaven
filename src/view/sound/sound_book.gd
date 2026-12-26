@@ -93,6 +93,9 @@ const DANCES: Array[Array] = [
 ## Songs of the tavern: [recording, its first beat (s), seconds of one beat].
 const SHANTIES: Array[Array] = [["music_shanty", 0.46, 60.0 / 112.25], ["music_shanty_2", 0.01, 60.0 / 113.9]]
 
+## Songs for the dances at the inn, the same way.
+const INN_SONGS: Array[Array] = [["music_feast", 0.45, 60.0 / 116.25], ["music_feast_2", 0.17, 60.0 / 117.95]]
+
 ## What is heard at which moment of a pose: [phases, sound]. The poses are those of citizen.gdshader.
 const STRIKES: Dictionary[int, Array] = {
 	3: [[0.79], &"split"],
@@ -120,6 +123,7 @@ const STRIKES: Dictionary[int, Array] = {
 	142: [[0.2, 0.68], &"rustle"],
 	144: [[0.2, 0.3, 0.4, 0.5], &"rustle"],
 	146: [[0.15, 0.62], &"rustle"],
+	198: [[0.87], &"split"],  # the ball among the pins
 	148: [[0.3], &"scrape"],
 	152: [[0.45, 0.6, 0.72], &"rustle"],
 	156: [[0.2, 0.7], &"scrape"],

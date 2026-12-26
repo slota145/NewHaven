@@ -129,6 +129,8 @@ static func _table(sim: Simulation, b: Building, time: float) -> int:
 
 ## Where the innkeeper of a turn stands: x, z, degrees.
 static func place(sim: Simulation, b: Building, turn: int, time: float) -> Vector3:
+	if sim.tavern.is_inn(b):
+		return InnWork.place(sim, b, turn, time)
 	if sim.tavern.indoors():
 		return BEHIND_BAR if turn == 0 else AT_KITCHEN
 	var t := fposmod(time, TURN)
@@ -148,6 +150,8 @@ static func _wipes(table: int) -> Vector3:
 
 
 static func pose(sim: Simulation, b: Building, turn: int, time: float) -> float:
+	if sim.tavern.is_inn(b):
+		return InnWork.pose(sim, b, turn, time)
 	var at := place(sim, b, turn, time)
 	if at == AT_TAP:
 		return DRAW + fposmod(time / 4.5, 1.0) * 0.998
@@ -161,6 +165,8 @@ static func pose(sim: Simulation, b: Building, turn: int, time: float) -> float:
 
 
 static func carries(sim: Simulation, b: Building, turn: int, time: float) -> StringName:
+	if sim.tavern.is_inn(b):
+		return InnWork.carries(sim, b, turn, time)
 	return &"tray" if turn == 0 and not sim.tavern.indoors() and fposmod(time, TURN) >= DRAWS and _table(sim, b, time) >= 0 else &""
 
 

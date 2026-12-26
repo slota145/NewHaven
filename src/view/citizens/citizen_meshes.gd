@@ -371,6 +371,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			BreweryWork.thing(b, good)
 		&"tray":
 			TavernWork.thing(b, good)
+		&"pie":
+			InnWork.thing(b, good)
 		&"gold":
 			# a small chest with iron bands, its lid not quite shut
 			b.box(Vector3(-0.27, -0.17, -0.18), Vector3(0.27, 0.05, 0.18), Color("#7a4e2c", 0.0), true)
