@@ -217,7 +217,7 @@ func _shell(m: MeshBuilder, share: float, painted: float) -> void:
 				var narrow := maxf(minf(w, under), wide - V if under > w and w == 0.0 else 0.0)
 				for s: int in [-1, 1]:
 					m.quad(Vector3(s * narrow, y, z), Vector3(s * wide, y, z), Vector3(s * wide, y, z + V), Vector3(s * narrow, y, z + V),
-						Vector3.UP if under > w else Vector3.DOWN, (RAIL if painted > 0.6 else FRESH[1]) if over else color)
+						Vector3.UP if under > w else Vector3.DOWN, (RAIL if painted > 0.6 else FRESH[1]) if over and w == 0.0 else color)
 		below = here
 
 

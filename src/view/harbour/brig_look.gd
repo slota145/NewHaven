@@ -6,7 +6,7 @@ extends HullLook
 const GREEN := Color("#2f6650", 0.0)
 const SAIL_GREEN := Color("#8fae97", 1.0)
 ## Room for goods on deck: x and z of the middles of the piles.
-const PILES: Array[Vector2] = [Vector2(-1.75, 1.7), Vector2(-1.75, 2.6), Vector2(-1.75, 0.9), Vector2(-0.55, 0.2), Vector2(0.55, 0.2), Vector2(-0.6, 4.0), Vector2(0.6, 4.0), Vector2(1.8, -0.9), Vector2(-1.8, -0.9)]
+const PLACES: Array[Vector2] = [Vector2(-1.75, 1.7), Vector2(-1.75, 2.6), Vector2(-1.75, 0.9), Vector2(-0.55, 0.2), Vector2(0.55, 0.2), Vector2(-0.6, 4.0), Vector2(0.6, 4.0), Vector2(1.8, -0.9), Vector2(-1.8, -0.9)]
 
 
 func _init() -> void:
@@ -88,19 +88,27 @@ func name_board(s: int) -> Transform3D:
 
 
 func cargo(pieces: Array[StringName]) -> ArrayMesh:
+	var piles: Array[Vector3] = []
+	for p: Vector2 in PLACES:
+		piles.append(Vector3(p.x, ShipMesh.DECK, p.y))
+	return stacked(pieces, piles, Vector3(0, ShipMesh.DECK + 0.4, 0.2))
+
+
+## Goods in piles, each on its place; gold in its chest at a place of its own.
+static func stacked(pieces: Array[StringName], piles: Array[Vector3], chest: Vector3) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	if pieces.size() == 1 and pieces[0] == Letters.GOLD:
-		st.append_from(CitizenMeshes.load_of(Letters.GOLD), 0, Transform3D(Basis.from_scale(Vector3.ONE * 2.0), Vector3(0, ShipMesh.DECK + 0.4, 0.2)))
+		st.append_from(CitizenMeshes.load_of(Letters.GOLD), 0, Transform3D(Basis.from_scale(Vector3.ONE * 2.0), chest))
 		return st.commit()
 	var high: Array[float] = []
-	high.resize(PILES.size())
-	high.fill(ShipMesh.DECK)
+	for p: Vector3 in piles:
+		high.append(p.y)
 	for i: int in pieces.size():
 		var mesh := CitizenMeshes.load_of(pieces[i])
 		var box := mesh.get_aabb()
-		var p := i % PILES.size()
+		var p := i % piles.size()
 		var fit := minf(1.0, 0.95 / maxf(box.size.x, box.size.z))
-		st.append_from(mesh, 0, Transform3D(Basis.from_scale(Vector3.ONE * fit), Vector3(PILES[p].x, high[p] - box.position.y * fit, PILES[p].y)))
+		st.append_from(mesh, 0, Transform3D(Basis.from_scale(Vector3.ONE * fit), Vector3(piles[p].x, high[p] - box.position.y * fit, piles[p].z)))
 		high[p] += box.size.y * fit
 	return st.commit()
 

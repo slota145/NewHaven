@@ -39,7 +39,7 @@ func _bunting() -> Array[ArrayMesh]:
 
 
 func _stocks() -> Transform3D:
-	return BigYardModels.stocks(_high, _model.foot)
+	return BigYardModels.stocks(_high, _model.foot, _model.seaward)
 
 
 func _scaffold(built: float) -> ArrayMesh:

@@ -77,7 +77,7 @@ func _views(sim: Simulation, b: Building) -> void:
 		BigYardModels.staging(k * 0.5, high, look)
 	for z: int in range(-8, 9):
 		var p := stocks * Vector3(look.side(1.2, z), 1.2, z)
-		boards = boards and absf(p.x) < BigYardModels.BOARDS.x + 0.1
+		boards = boards and absf(p.x) < look.boards_at.x + 0.1
 	for i: int in 60:
 		var at := BigYardModels.on_slip(high, lerpf(-1.5, 40.0, i / 59.0), look.foot)
 		for z: float in [-8.0, 0.0, 6.5]:

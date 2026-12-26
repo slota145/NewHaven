@@ -174,9 +174,9 @@ func _initialize() -> void:
 	_privilege(&"deep_harbour", &"port", Vector2i(0, 1), "Port na głębokiej wodzie",
 		"Król przysyła mistrza od długich pali i jeszcze dłuższych opowieści. Nabrzeża i pomosty staną nawet tam, gdzie dna nie widać.",
 		"icons/road_quay_high", "deep_harbour", [], {&"planks": 80, &"stone": 120, &"fish": 30, &"gold": 25}, {&"harbour_depth": 12.0})
-	_privilege(&"ship_plan", &"port", Vector2i(1, 0), "Plan nowego statku",
-		"Rysunki większego statku, z podpisem króla i śladem po kubku. Sam statek zbudujemy w jednej z następnych aktualizacji gry.",
-		"symbols/ship", "ship_plan", [&"deep_harbour"], {&"planks": 150, &"leather": 20, &"wool": 30, &"gold": 45})
+	_privilege(&"ship_plan", &"port", Vector2i(1, 0), "Plan galeonu",
+		"Rysunki największego statku świata, z podpisem króla i śladem po kubku. Duża stocznia zbuduje według nich galeon.",
+		"icons/build_galleon", "ship_plan", [&"deep_harbour"], {&"planks": 150, &"leather": 20, &"wool": 30, &"gold": 45})
 	_privilege(&"crane", &"port", Vector2i(1, 2), "Mocniejsze dźwigi",
 		"Królewski mistrz od lin i bloczków poprawi każdy dźwig w porcie. Udźwignie trzy razy tyle, co człowiek, a skrzypieć będzie na jedną nutę.",
 		"icons/build_harbour_crane", "deep_harbour", [&"deep_harbour"], {&"planks": 100, &"wood": 60, &"leather": 15, &"gold": 30}, {&"crane_loads": 3.0})
@@ -198,6 +198,10 @@ func _initialize() -> void:
 	_ship(&"brig", "Bryg handlowy", "Zamów bryg", "Dwa maszty i ładownia jak stodoła: 240 sztuk towarów w jednym rejsie na Stary Kontynent. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
 		{&"wood": 14, &"planks": 26}, 240, 3.4, &"goods",
 		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true)
+	_ship(&"galleon", "Galeon królewski", "Zamów galeon", "Duma floty: 420 sztuk towarów, a kupcy na jego widok płacą o 1/5 więcej. Cumuje przy wysokim nabrzeżu z 33 m głębokiej wody.",
+		{&"wood": 24, &"planks": 44, &"wool": 5, &"gold": 7}, 420, 4.2, &"goods",
+		["Złoty Konik", "Królowa Mórz", "Jego Wielkość", "Słońce Osady", "Nie Ma Mocnych", "Pani Admirałowa", "Wielka Ciotka", "Szczyt Skromności", "Trzy Maszty Radości", "Złota Korona", "Duma Króla", "Morski Pałac"], 1.0, true,
+		{"half_long": 15, "seaward": 7.2, "privilege": &"ship_plan", "renown": 1.2})
 	_letter(&"king_first", &"king", "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem.",
 		"Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!", {&"wood": 30}, {&"planks": 10}, 0, true)
 	_letter(&"king_feast", &"king", "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła.",
@@ -310,7 +314,7 @@ func _merchant(id: StringName, name: String, home: String, ship_name: String, gi
 
 
 ## A ship our yards can build.
-func _ship(id: StringName, name: String, ordered: String, text: String, stage_cost: Dictionary, hold: int, half_width: float, trade: StringName, names: Array, speed := 1.0, big := false) -> void:
+func _ship(id: StringName, name: String, ordered: String, text: String, stage_cost: Dictionary, hold: int, half_width: float, trade: StringName, names: Array, speed := 1.0, big := false, more: Dictionary = {}) -> void:
 	var def := ShipDef.new()
 	def.id = id
 	def.display_name = name
@@ -327,6 +331,8 @@ func _ship(id: StringName, name: String, ordered: String, text: String, stage_co
 		def.big = true
 		def.half_long = 11
 		def.depth = 3.0
+	for what: String in more:
+		def.set(what, more[what])
 	def.names.assign(names)
 	DirAccess.make_dir_recursive_absolute("res://data/ships")
 	ResourceSaver.save(def, "res://data/ships/%s.tres" % id)

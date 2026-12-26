@@ -55,7 +55,7 @@ func may_sail() -> bool:
 func sail(boat: Boat) -> bool:
 	var here := boat.pose(_sim.tick)
 	var from := Vector2(here.x, here.y)
-	var start := from + Vector2(boat.out) * 4.0
+	var start := _fleet.clear_of(boat, from, boat.out)
 	var size := _sim.region.size
 	var avoid := _fleet.others(boat)
 	for aside: float in [0.0, 40.0, -40.0, 90.0, -90.0]:

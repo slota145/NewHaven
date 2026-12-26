@@ -72,10 +72,10 @@ class Hull:
 		return Vector2(flat.dot(Vector2(front.y, -front.x)) / wide, (flat.dot(front) - ahead) / long).length()
 
 
-static func _cutter(pose: Vector3, top: float) -> Hull:
+static func _cutter(pose: Vector3, top: float, def: ShipDef = null) -> Hull:
 	var h := Hull.new(pose)
-	h.wide = 2.9
-	h.long = 8.0
+	h.wide = def.half_width + 3.2 if def and def.big else 2.9
+	h.long = def.half_long + 4.0 if def and def.big else 8.0
 	h.ahead = 0.8
 	h.top = top
 	return h
@@ -448,15 +448,15 @@ func _fly(delta: float, now: float, night: float) -> void:
 	var feast := _sim.fleet.festive()
 	for boat: Boat in _sim.fleet.boats.values():
 		var pose := boat.pose(_sim.tick)
-		_hulls.append(_cutter(pose, (14.5 if boat.phase == Boat.Phase.SLIDE else 11.5) + ShipLook.of(boat.kind).tall))
+		_hulls.append(_cutter(pose, (14.5 if boat.phase == Boat.Phase.SLIDE else 11.5) + ShipLook.of(boat.kind).tall, _sim.fleet.def_of(boat.kind)))
 		if feast and boat.yard == feast.id and boat.phase <= Boat.Phase.REST:
 			goal = Vector3(pose.x, 0.0, pose.y)
 		elif goal == _home and pose.y < _sim.region.size + 40 and (boat.hold > 0 or SeaWork.stage(boat, _sim.tick).x > 0.0):
 			goal = Vector3(pose.x, 0.0, pose.y)  # there is fish on board!
 	for b: Building in _sim.fleet.yards():
 		if b.order and b.order.stage > 0:
-			var at := ShoreFace.at(b, 0.0, ShoreFace.yard(b).stocks)
-			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 14.5 + ShipLook.of(b.order.kind).tall))
+			var at := ShoreFace.at(b, 0.0, ShoreFace.stocks(b, _sim.fleet.def_of(b.order.kind)))
+			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 14.5 + ShipLook.of(b.order.kind).tall, _sim.fleet.def_of(b.order.kind)))
 			if b == feast:
 				goal = Vector3(at.x, 0.0, at.y)
 	_centre = _centre.move_toward(goal, delta * 7.0)

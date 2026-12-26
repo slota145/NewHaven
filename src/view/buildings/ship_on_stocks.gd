@@ -28,6 +28,8 @@ var _poles := MeshInstance3D.new()
 var _cloth := MeshInstance3D.new()
 var _wood := ShaderMaterial.new()
 var _look := -1
+## Pennants from mast to mast, for the launch of a big ship.
+var _dressing: Array[MeshInstance3D] = []
 
 
 func setup(sim: Simulation, b: Building, def: BuildingDef, material: Material) -> void:
@@ -100,6 +102,16 @@ func _change(kind: StringName) -> void:
 	_sails = _model.rig()
 	_ship.add_child(_sails)
 	_sails.setup(_wood, _sim.region.water_level_m() - 0.1)
+	for old: MeshInstance3D in _dressing:
+		old.queue_free()
+	_dressing.clear()
+	var lines := _model.dressing()
+	for i: int in lines.size():
+		var line := MeshInstance3D.new()
+		line.mesh = lines[i]
+		line.material_override = ShipRig.cloth(-100.0, &"wave", 0.05) if i else _wood
+		_ship.add_child(line)
+		_dressing.append(line)
 
 
 func advance(alpha: float) -> void:
@@ -113,6 +125,8 @@ func advance(alpha: float) -> void:
 	var festive := _sim.fleet.festive() == _b
 	_poles.visible = festive
 	_cloth.visible = festive
+	for line: MeshInstance3D in _dressing:
+		line.visible = festive and built >= ShipOrder.STAGES
 	_swing(built)
 
 

@@ -9,13 +9,13 @@ const ROUNDS := 3
 const TURNS := 11.0
 
 
-## built: ShipOrder.built().
-static func job(spot: int, built: float) -> ShipWork.Job:
+## built: ShipOrder.built(); boards: how far from the middle the scaffolds are.
+static func job(spot: int, built: float, boards := 4.0) -> ShipWork.Job:
 	var stage := clampi(floori(built), 0, ShipOrder.STAGES - 1)
 	var part := built - stage
 	match spot % 6:
 		0:
-			return _hull(stage, part, -1, 0.0)
+			return _hull(stage, part, -1, 0.0, boards)
 		1:
 			return walker(part)
 		2:
@@ -24,11 +24,11 @@ static func job(spot: int, built: float) -> ShipWork.Job:
 			return ShipWork._job(Vector2(BigYardModels.PIT.x, BigYardModels.PIT.z - 0.72), 0.0, &"saw")
 		4:
 			return ShipWork._job(Vector2(BigYardModels.PIT.x, BigYardModels.PIT.z + 0.72), 180.0, &"saw_end")
-	return _hull(stage, part, 1, 5.0)
+	return _hull(stage, part, 1, 5.0, boards)
 
 
 ## Along the scaffold, a new place every now and then: walks there and works.
-static func _hull(stage: int, part: float, side: int, offset: float) -> ShipWork.Job:
+static func _hull(stage: int, part: float, side: int, offset: float, boards: float) -> ShipWork.Job:
 	var rounds := 10
 	var turn := mini(floori(part * rounds), rounds - 1)
 	var t := part * rounds - turn
@@ -36,7 +36,7 @@ static func _hull(stage: int, part: float, side: int, offset: float) -> ShipWork
 	var here: float = place.call(turn)
 	var before: float = place.call(turn - 1) if turn else here
 	var level := 1 if stage >= 4 and (stage + turn / 5 + (1 if side > 0 else 0)) % 2 == 0 else 0
-	var x := 4.0 * side
+	var x := boards * side
 	var j: ShipWork.Job
 	if stage == 0:
 		# the keel, from the slipway itself

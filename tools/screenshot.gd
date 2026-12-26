@@ -196,7 +196,7 @@ func _run() -> void:
 		await _hunt(game, out, part)
 		quit()
 		return
-	if part in ["big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui"]:
+	if part in ["big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
 		await _big(game, out, part)
 		quit()
 		return
@@ -3537,6 +3537,9 @@ func _big(game: Node, out: String, part: String) -> void:
 	sim.stockpile.add_all({&"bread": 1900, &"wood": 700, &"planks": 700, &"stone": 700, &"fish": 60, &"wool": 40, &"cheese": 90, &"shoes": 60} as Dictionary[StringName, int])
 	var def: BuildingDef = sim.building_defs[&"big_shipyard"]
 	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(map.size * 0.5), map.size - 40), 90)
+	var galleon := part.begins_with("gal_")
+	var night := part == "gal_night"
+	part = {"gal_port": "brig", "gal_night": "brig", "gal_sea": "brig_sea"}.get(part, part.replace("gal_", "big_"))
 	map.remove_trees_in(Rect2i(spot.x, spot.y, 40, 40).grow(12))
 	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
 	if part == "big_ui":
@@ -3574,7 +3577,18 @@ func _big(game: Node, out: String, part: String) -> void:
 		game.build_tool.selected.emit(yard.id)
 		await _frames(30)
 		_save(out, "order")
-	sim.fleet.order(yard.id, "Gruba Wanda", &"brig")
+	if galleon and part == "big_ui":
+		var panel: Control = game.find_children("*", "BuildingPanel", true, false)[0]
+		panel._choose_ship(sim.ship_defs[&"galleon"], panel._ship_cards[&"galleon"])
+		await _frames(20)
+		_save(out, "locked")
+		sim.privileges.granted.append(&"ship_plan")
+		await _frames(20)
+		_save(out, "open")
+	if galleon:
+		sim.privileges.granted.append(&"ship_plan")
+		sim.stockpile.add_all({&"gold": 300, &"wool": 200} as Dictionary[StringName, int])
+	sim.fleet.order(yard.id, "Złoty Konik" if galleon else "Gruba Wanda", &"galleon" if galleon else &"brig")
 	if part == "big_ui":
 		await _frames(30)
 		_save(out, "ordered")
@@ -3616,7 +3630,7 @@ func _big(game: Node, out: String, part: String) -> void:
 			await _frames(30)
 			_save(out, "launch_%d" % int(z))
 		return
-	_big_quay(sim, yard)
+	_big_quay(sim, yard, &"galleon" if galleon else &"brig")
 	while sim.fleet.boats.is_empty() or sim.fleet.boats.values()[0].phase != Boat.Phase.MOORED:
 		sim.step()
 	var boat: Boat = sim.fleet.boats.values()[0]
@@ -3626,26 +3640,44 @@ func _big(game: Node, out: String, part: String) -> void:
 			sim.fleet.trade.set_sale(good, true, 10)
 		while sim.fleet.trade.loaded(boat) < 60:
 			sim.step()
-		for view: Array in [["side", 80.0, 32.0], ["back", 215.0, 24.0], ["deck", 120.0, 17.0]]:
+		if night:
+			_hour(sim, 22)
+		for view: Array in [["stern", 150.0, 34.0], ["nest", 40.0, 40.0]] if night else [["side", 80.0, 32.0], ["back", 215.0, 24.0], ["deck", 120.0, 17.0]]:
 			_sail_look(game, boat, view[1], view[2])
 			await _frames(40)
 			_save(out, str(view[0]))
 		return
 	boat.cargo[&"stone"] = 140
 	boat.leaving = true
+	if galleon:
+		_sail_look(game, boat, 70.0, 62.0)
+		await _frames(40)
+		_save(out, "moored")
+		while boat.phase != Boat.Phase.VOYAGE:
+			sim.step()
+		while sim.tick < boat.set_tick - 8:
+			sim.step()
+		_sail_look(game, boat, 130.0, 20.0)
+		await _frames(40)
+		_save(out, "capstan")
 	while boat.phase != Boat.Phase.VOYAGE or sim.tick < boat.set_tick + 16:
 		sim.step()
-	for view: Array in [["side", 80.0, 34.0], ["bow", 35.0, 28.0], ["back", 205.0, 28.0]]:
+	if galleon:
+		_sail_look(game, boat, 125.0, 8.0)
+		game.rig.target.y = 14.6
+		await _frames(40)
+		_save(out, "lookout")
+	for view: Array in [["side", 80.0, 56.0], ["bow", 35.0, 50.0], ["back", 205.0, 46.0]] if galleon else [["side", 80.0, 34.0], ["bow", 35.0, 28.0], ["back", 205.0, 28.0]]:
 		_sail_look(game, boat, view[1], view[2])
 		await _frames(40)
 		_save(out, str(view[0]))
 
 
 ## A high quay in deep water, not far from the yard. Returns its area.
-func _big_quay(sim: Simulation, yard: Building) -> Rect2i:
+func _big_quay(sim: Simulation, yard: Building, kind: StringName = &"brig") -> Rect2i:
 	var map := sim.region
 	var guest := Boat.new()
-	guest.kind = &"brig"
+	guest.kind = kind
 	guest.add_key(0.0, Vector2.ZERO, 0.0)
 	for dx: int in [yard.size.x + 4, yard.size.x + 10, -36, -42, 50, -50]:
 		var x := yard.origin.x + dx

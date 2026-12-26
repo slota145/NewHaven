@@ -129,10 +129,10 @@ func price(good: StringName) -> float:
 	return values.get(good, 0) * (WANTED_RATE if good in wanted() else RATE) / values[Letters.GOLD]
 
 
-func worth(cargo: Dictionary[StringName, int]) -> int:
+func worth(cargo: Dictionary[StringName, int], renown := 1.0) -> int:
 	var sum := 0.0
 	for good: StringName in cargo:
-		sum += 0.0 if good == Letters.GOLD else cargo[good] * price(good)
+		sum += 0.0 if good == Letters.GOLD else cargo[good] * price(good) * renown
 	return maxi(roundi(sum), 1) if sum > 0.0 else 0
 
 
@@ -208,7 +208,7 @@ func step() -> void:
 			continue
 		if boat.phase == Boat.Phase.MOORED:
 			if voyage.at_pier(boat) and _ready_to_go(boat) and voyage.sail(boat):
-				boat.earned = worth(boat.cargo)
+				boat.earned = worth(boat.cargo, _fleet.def_of(boat.kind).renown)
 				_sim.chronicle.add(&"trade_left", [boat.name])
 		elif boat.phase == Boat.Phase.AWAY and voyage.come_back(boat):
 			# gold where the goods were

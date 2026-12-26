@@ -277,4 +277,4 @@ static func ship_text(sim: Simulation, boat: Boat, goods: Dictionary[StringName,
 	if n == 0:
 		return "czeka na towar" if not trade.sale.is_empty() else "czeka. Wybierz, co sprzedajemy!"
 	return "%s\nŁadownia: %d z %d (%s), warte %s %d" % ["zaraz wypłynie, a w nocy poczeka do rana" if boat.leaving else "zabiera towar", n, trade.hold_of(boat),
-		UiStyle.goods_text(boat.cargo, goods), UiTheme.inline("symbols/gold"), trade.worth(boat.cargo)]
+		UiStyle.goods_text(boat.cargo, goods), UiTheme.inline("symbols/gold"), trade.worth(boat.cargo, sim.fleet.def_of(boat.kind).renown)]

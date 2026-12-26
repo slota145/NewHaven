@@ -18,6 +18,17 @@ var rail := 1.7
 var tie_ends := Vector2(4.2, -4.6)
 ## More of its crew on deck, on a big ship.
 var more_hands: Array[Vector3] = []
+## Where a lookout with a spyglass stands, and where the anchor capstan is on deck (INF = none).
+var nest := Vector3.INF
+var capstan := Vector3.INF
+## The scaffold beside it in the big yard: boards from x to x, and their ends (z of the yard).
+var boards_at := Vector2(3.35, 4.75)
+var board_ends := Vector2(-10.5, 7.0)
+## Between these the hull is propped up in the big yard (z of the ship).
+var keel_from := -5.6
+var keel_to := 7.0
+## Where its bow and stern are when it stands in the yard: how much nearer to the water than a brig (ShipDef.seaward).
+var seaward := 0.0
 ## Size of the wake (across, along) compared with the brig's.
 var wake := Vector2(0.55, 0.5)
 ## How much higher its mast is than a cutter's (m), for the gulls.
@@ -33,7 +44,7 @@ static func of(kind: StringName) -> ShipLook:
 		if guest:
 			_known[kind] = GuestCaravelLook.new(guest) if guest.three_masts else GuestCogLook.new(guest)
 			return _known[kind]
-		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else BrigLook.new() if kind == &"brig" else ShipLook.new()
+		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else BrigLook.new() if kind == &"brig" else GalleonLook.new() if kind == &"galleon" else ShipLook.new()
 	return _known[kind]
 
 
@@ -72,6 +83,11 @@ func foam() -> ArrayMesh:
 ## The goods on board, piece by piece: a load of a porter each.
 func cargo(pieces: Array[StringName]) -> ArrayMesh:
 	return CogLook.stowed(pieces)
+
+
+## Lines of pennants from bow to stern for the launch: ropes and cloth (none for small ships).
+func dressing() -> Array[ArrayMesh]:
+	return []
 
 
 ## Parts of the finished ship, made once for all ships of the kind.

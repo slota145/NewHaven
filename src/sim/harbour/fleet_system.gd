@@ -110,6 +110,12 @@ func order(building_id: int, name: String, kind: StringName = &"cutter") -> bool
 	if not ShoreFace.builds(_def(b), def):
 		_sim.events.command_failed.emit("Taki statek powstaje w dużej stoczni" if def.big else "Mniejsze statki powstają w małej stoczni")
 		return false
+	if not may_order(def.id):
+		_sim.events.command_failed.emit("Najpierw przywilej „%s” z Księgi Przywilejów" % _sim.privileges.def(def.privilege).title)
+		return false
+	if ShoreFace.float_place(_sim, b.rect(), b.rotation, def.half_long) == 0:
+		_sim.events.command_failed.emit("Przed tą stocznią jest za mało miejsca na głębokiej wodzie na tak długi statek")
+		return false
 	b.order = ShipOrder.new()
 	b.order.kind = def.id
 	b.order.cost = def.stage_cost.duplicate()
@@ -120,8 +126,14 @@ func order(building_id: int, name: String, kind: StringName = &"cutter") -> bool
 	b.work = 0
 	_sim.chronicle.add(&"ship_ordered", [b.order.name])
 	_wake(b)
-	_sim.events.fleet_changed.emit()
+	refresh()
 	return true
+
+
+## The king has given the plans, or none are needed.
+func may_order(kind: StringName) -> bool:
+	var privilege := def_of(kind).privilege
+	return privilege == &"" or privilege in _sim.privileges.granted or _sim.privileges.def(privilege) == null
 
 
 ## The ship is taken apart: half of what went into it comes back.
@@ -134,7 +146,7 @@ func cancel(building_id: int) -> void:
 	b.cycle_active = false
 	b.work = 0
 	_wake(b)
-	_sim.events.fleet_changed.emit()
+	refresh()
 
 
 func _give_back(b: Building) -> void:
@@ -218,7 +230,7 @@ func on_roads_changed() -> void:
 func _note_occupied() -> void:
 	occupied = {}
 	for b: Building in yards():
-		for cell: int in ShoreFace.lane(b, afloat(b), _sim.region):
+		for cell: int in ShoreFace.lane(b, afloat(b), _sim.region, _long(b)):
 			occupied[cell] = true
 	for boat: Boat in boats.values():
 		if boat.has_place:
@@ -226,15 +238,20 @@ func _note_occupied() -> void:
 				occupied[cell] = true
 
 
-## Where ships of the yard come to rest (z).
+## Where the ship on the stocks (or any other of the yard) comes to rest (z).
 func afloat(b: Building) -> int:
-	return maxi(ShoreFace.float_place(_sim, b.rect(), b.rotation), ShoreFace.yard(b).float_from)
+	return maxi(ShoreFace.float_place(_sim, b.rect(), b.rotation, _long(b)), ShoreFace.yard(b).float_from + maxi(_long(b) - ShoreFace.yard(b).half_long, 0))
+
+
+## Half the length of the ship on the stocks (0 = none).
+func _long(b: Building) -> int:
+	return def_of(b.order.kind).half_long if b.order else 0
 
 
 func _cells_at(boat: Boat, at: Vector2, degrees: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var def := def_of(boat.kind)
-	var wide := 3 if def.big else 2
+	var wide := roundi(def.half_width)
 	var ahead := Berth.direction(degrees)
 	var side := Vector2(ahead.y, -ahead.x)
 	for k: int in range(-def.half_long - 1, def.half_long + 2):
@@ -252,10 +269,10 @@ func _lane_clear(b: Building) -> bool:
 	var rest := ShoreFace.at(b, 0.0, afloat(b))
 	for boat: Boat in boats.values():
 		var at := boat.pose(_sim.tick)
-		if Vector2(at.x, at.y).distance_to(rest) < (32.0 if ShoreFace.yard(b).big else 22.0):
+		if Vector2(at.x, at.y).distance_to(rest) < ((21.0 if ShoreFace.yard(b).big else 16.0) + maxi(_long(b), ShoreFace.yard(b).half_long)):
 			return false
 	if not _sim.harbour.reserved.is_empty():
-		for cell: int in ShoreFace.lane(b, afloat(b), _sim.region):
+		for cell: int in ShoreFace.lane(b, afloat(b), _sim.region, _long(b)):
 			if _sim.harbour.reserved.has(cell):
 				return false
 	return true
@@ -319,11 +336,11 @@ func _launch(b: Building) -> void:
 	boat.name = b.order.name
 	boat.kind = b.order.kind
 	boat.yard = b.id
-	b.order = null
 	# faster and faster down the slipway, then the water stops it. The stern goes first.
 	var angle := b.rotation * 90.0 + 180.0
 	var end := float(afloat(b))
-	var z := ShoreFace.yard(b).stocks
+	var z := ShoreFace.stocks(b, def_of(boat.kind))
+	b.order = null
 	var speed := 0.0
 	var time := float(_sim.tick)
 	boat.add_key(time, ShoreFace.at(b, 0.0, z), angle)
@@ -415,7 +432,7 @@ func sail_to_place(boat: Boat) -> void:
 	var from := Vector2(here.x, here.y)
 	var at_sea := boat.phase == Boat.Phase.OUT
 	var far := boat.phase == Boat.Phase.AWAY
-	var start := Vector2(from.x, _sim.region.size + SeaVoyage.OFFING) if far else from if at_sea else from + Vector2(boat.out) * 4.0
+	var start := Vector2(from.x, _sim.region.size + SeaVoyage.OFFING) if far else from if at_sea else clear_of(boat, from, boat.out)
 	boat.has_place = false
 	_note_occupied()
 	var avoid := others(boat)
@@ -424,11 +441,11 @@ func sail_to_place(boat: Boat) -> void:
 		var out: Vector2i = spot[2]
 		if at_sea:
 			# turns towards home in a bow over the water where its net was
-			var bow := _bow_home(boat, from, at + Vector2(out) * 4.0, avoid)
+			var bow := _bow_home(boat, from, clear_of(boat, at, out), avoid)
 			if bow.size() >= 2:
 				_plan(boat, from, bow, at, out, true)
 				break
-		var way := chart_for(boat).way(start, at + Vector2(out) * 4.0, avoid)
+		var way := chart_for(boat).way(start, clear_of(boat, at, out), avoid)
 		if way.size() < 2:
 			continue
 		if far:
@@ -442,6 +459,19 @@ func sail_to_place(boat: Boat) -> void:
 	refresh()
 
 
+## The place off a wall where a ship turns before it is hauled in and after it is hauled out. A big one needs water for its whole
+## length there, or its bow would go through the quay; in a narrow basin it has to do with less.
+func clear_of(boat: Boat, at: Vector2, out: Vector2i) -> Vector2:
+	var def := def_of(boat.kind)
+	var far := at + Vector2(out) * maxf(def.half_long + 1.5 - def.half_width, 4.0)
+	if not def.big or out == Vector2i.ZERO:
+		return at + Vector2(out) * 4.0
+	for other: Vector2 in others(boat):
+		if other.distance_to(far) < def.half_long + 4.0:
+			return at + Vector2(out) * 4.0
+	return far if chart_for(boat).point_near(far, 1).x >= 0 else at + Vector2(out) * 4.0
+
+
 ## Where the others are and where they will lie.
 func others(boat: Boat) -> Array[Vector2]:
 	var out: Array[Vector2] = []
@@ -450,7 +480,7 @@ func others(boat: Boat) -> Array[Vector2]:
 			var at := other.pose(_sim.tick)
 			out.append(Vector2(at.x, at.y))
 			if def_of(other.kind).big:
-				for along: float in [-6.0, 6.0]:
+				for along: float in [5.0 - def_of(other.kind).half_long, def_of(other.kind).half_long - 5.0]:
 					out.append(Vector2(at.x, at.y) + Vector2(sin(at.z), cos(at.z)) * along)
 			if other.has_place:
 				out.append(Vector2(other.place.x, other.place.y) / 100.0)

@@ -18,6 +18,7 @@
 //   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat,
 //   138..139 = planting on both knees, 140..141 = with a watering can, 142..143 = pulling up a vegetable,
 //   144..145 = the same with a fall and a very small carrot, 146..147 = turning grain with a shovel, 148..149 = drawing a rope down,
+//   168..169 = looking through a spyglass,
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -148,6 +149,12 @@ void vertex() {
 		lean = 0.018 * sin(t * 0.37);
 		arm = vec2(0.03 * sin(t * 1.3), -0.03 * sin(t * 1.3));
 		nod = 0.05 * sin(t * 0.6);
+	} else if (pose > 167.5 && pose < 169.5) {
+		// both hands at a spyglass before the eye
+		arm = vec2(-1.55, -1.25);
+		elbow = vec2(-0.75, -1.35);
+		grip = 0.62;
+		bend = 0.03 * sin(TIME * 0.7);
 	} else if (pose < 2.5) {
 		float a = (pose - 1.0) * TAU;
 		float s = sin(a);

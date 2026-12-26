@@ -38,10 +38,8 @@ const PICK := Vector3(6.9, 0, 1.2)
 const PIT := Vector3(8.0, 0, 7.4)
 const POND := Rect2(10.6, -8.6, 2.8, 15.6)
 const STEAM := Vector3(7.2, 0, 12.2)
-## Boards beside the ship to stand on: from x to x, over the rails, and their ends.
-const BOARDS := Vector2(3.35, 4.75)
+## Boards beside the ship to stand on, over the rails (where they are: ShipLook.boards_at).
 const LEVELS: Array[float] = [2.7, 4.8]
-const BOARD_ENDS := Vector2(-10.5, 7.0)
 
 static var _wheel: ArrayMesh
 
@@ -509,49 +507,51 @@ static func _yard(m: MeshBuilder, high: float, detail: bool) -> void:
 ## Props, and scaffolds with two floors and ladders on both sides.
 static func staging(built: float, high: float, look: ShipLook) -> ArrayMesh:
 	var m := MeshBuilder.new()
-	var ship := stocks(high, look.foot)
+	var ship := stocks(high, look.foot, look.seaward)
+	var ends := look.board_ends
 	var floor_at := func(x: float, z: float) -> float: return maxf(floor_y(high, x, z), BuildingModels.FLOOR_Y - high - 1.5)
 	if built > 0.45 and built < 7.0:
-		for z: float in [-7.0, -4.4, -1.8, 0.8, 3.4, 5.6]:
+		for i: int in 6:
 			for s: int in [-1, 1]:
-				var hull_z := -z
+				var hull_z := lerpf(look.keel_from, look.keel_to, i / 5.0)
 				var w := maxf(look.side(-1.0, hull_z), 0.3) if built > 1.6 else 0.3
 				var hull := ship * Vector3(-s * w, -1.0 if built > 1.6 else -2.3, hull_z)
-				var out := s * minf(absf(hull.x) + 1.1, 3.3)
+				var out := s * minf(absf(hull.x) + 1.1, look.boards_at.x - 0.05)
 				m.beam(Vector3(out, floor_at.call(out, hull.z), hull.z), hull, 0.2, LIGHT)
 	if built <= 1.0 or built >= 7.0:
 		return m.build()
+	var b_ := look.boards_at.y
 	var floors := 1 if built < 2.4 else 2
 	for s: int in [-1, 1]:
-		var a := BOARDS.x * s
-		var b := BOARDS.y * s
+		var a := look.boards_at.x * s
+		var b := look.boards_at.y * s
 		var n := 7
 		for i: int in n + 1:
-			var z := lerpf(BOARD_ENDS.x + 0.2, BOARD_ENDS.y - 0.2, i / float(n))
+			var z := lerpf(ends.x + 0.2, ends.y - 0.2, i / float(n))
 			var top := board_y(high, z, floors - 1)
 			for x: float in [a + 0.1 * s, b - 0.1 * s]:
 				m.box(Vector3(x - 0.09, floor_at.call(x, z), z - 0.09), Vector3(x + 0.09, top + (0.95 if x == b - 0.1 * s else 0.0), z + 0.09), WOOD)
 			if i < n and i % 2 == 0:
-				var next := lerpf(BOARD_ENDS.x + 0.2, BOARD_ENDS.y - 0.2, (i + 1) / float(n))
+				var next := lerpf(ends.x + 0.2, ends.y - 0.2, (i + 1) / float(n))
 				m.beam(Vector3(b - 0.1 * s, floor_at.call(b, z) + 0.3, z), Vector3(b - 0.1 * s, board_y(high, next) - 0.1, next), 0.1, LIGHT)
 		for level: int in floors:
-			var y0 := board_y(high, BOARD_ENDS.x, level)
-			var y1 := board_y(high, BOARD_ENDS.y, level)
+			var y0 := board_y(high, ends.x, level)
+			var y1 := board_y(high, ends.y, level)
 			for i: int in 3:
 				var x := lerpf(minf(a, b), maxf(a, b), i / 3.0) + 0.23
-				m.beam(Vector3(x, y0 - 0.05, BOARD_ENDS.x), Vector3(x, y1 - 0.05, BOARD_ENDS.y), 0.1, YardParts.tint(LIGHT, 0.95 + 0.06 * i))
-				m.quad(Vector3(x - 0.22, y0, BOARD_ENDS.x), Vector3(x + 0.22, y0, BOARD_ENDS.x), Vector3(x + 0.22, y1, BOARD_ENDS.y), Vector3(x - 0.22, y1, BOARD_ENDS.y), Vector3.UP, YardParts.tint(LIGHT, 0.97 + 0.08 * (i % 2)))
-				m.quad(Vector3(x - 0.22, y0 - 0.1, BOARD_ENDS.x), Vector3(x + 0.22, y0 - 0.1, BOARD_ENDS.x), Vector3(x + 0.22, y1 - 0.1, BOARD_ENDS.y), Vector3(x - 0.22, y1 - 0.1, BOARD_ENDS.y), Vector3.DOWN, YardParts.tint(LIGHT, 0.7))
-			m.beam(Vector3(b - 0.1 * s, y0 + 0.9, BOARD_ENDS.x), Vector3(b - 0.1 * s, y1 + 0.9, BOARD_ENDS.y), 0.09, LIGHT)
+				m.beam(Vector3(x, y0 - 0.05, ends.x), Vector3(x, y1 - 0.05, ends.y), 0.1, YardParts.tint(LIGHT, 0.95 + 0.06 * i))
+				m.quad(Vector3(x - 0.22, y0, ends.x), Vector3(x + 0.22, y0, ends.x), Vector3(x + 0.22, y1, ends.y), Vector3(x - 0.22, y1, ends.y), Vector3.UP, YardParts.tint(LIGHT, 0.97 + 0.08 * (i % 2)))
+				m.quad(Vector3(x - 0.22, y0 - 0.1, ends.x), Vector3(x + 0.22, y0 - 0.1, ends.x), Vector3(x + 0.22, y1 - 0.1, ends.y), Vector3(x - 0.22, y1 - 0.1, ends.y), Vector3.DOWN, YardParts.tint(LIGHT, 0.7))
+			m.beam(Vector3(b - 0.1 * s, y0 + 0.9, ends.x), Vector3(b - 0.1 * s, y1 + 0.9, ends.y), 0.09, LIGHT)
 		# ladders: from the yard to the first floor, and on to the second
-		YardParts.ladder(m, Vector3(5.6 * s, BuildingModels.FLOOR_Y, -1.0), Vector3(4.7 * s, board_y(high, -1.0) + 0.5, -1.0), Vector3.BACK)
+		YardParts.ladder(m, Vector3((b_ + 0.85) * s, BuildingModels.FLOOR_Y, -1.0), Vector3((b_ - 0.05) * s, board_y(high, -1.0) + 0.5, -1.0), Vector3.BACK)
 		if floors > 1:
-			YardParts.ladder(m, Vector3(4.3 * s, board_y(high, 4.8), 4.8), Vector3(4.3 * s, board_y(high, 3.6, 1) + 0.5, 3.6), Vector3.RIGHT)
+			YardParts.ladder(m, Vector3((b_ - 0.45) * s, board_y(high, 4.8), 4.8), Vector3((b_ - 0.45) * s, board_y(high, 3.6, 1) + 0.5, 3.6), Vector3.RIGHT)
 	return m.build()
 
 
-static func stocks(high: float, foot: float) -> Transform3D:
-	return on_slip(high, ShoreFace.yard_of(DEEP).stocks, foot)
+static func stocks(high: float, foot: float, seaward := 0.0) -> Transform3D:
+	return on_slip(high, ShoreFace.yard_of(DEEP).stocks + seaward, foot)
 
 
 ## As ShipyardModels.on_slip: on the rails, and further out afloat.

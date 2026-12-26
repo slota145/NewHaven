@@ -33,6 +33,10 @@ class Ship3D:
 	var crew_node := MultiMeshInstance3D.new()
 	var wood := ShaderMaterial.new()
 	var fish := MeshInstance3D.new()
+	## On big ships: the capstan and the lookout's spyglass; pennants for the launch.
+	var capstan := MeshInstance3D.new()
+	var glass := MeshInstance3D.new()
+	var dressing: Array[MeshInstance3D] = []
 	var level := -1
 
 
@@ -110,17 +114,41 @@ func _make(boat: Boat) -> Ship3D:
 	s.crew.transform_format = MultiMesh.TRANSFORM_3D
 	s.crew.use_custom_data = true
 	var guest := GuestStyle.of(boat.kind)
-	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else &"shipyard", guest != null and guest.female, true)
-	s.crew.instance_count = 2 + s.look.more_hands.size()
+	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else PersonMeshes.SAILOR if s.look.nest != Vector3.INF else &"shipyard", guest != null and guest.female, true)
+	s.crew.instance_count = 2 + s.look.more_hands.size() + (1 if s.look.nest != Vector3.INF else 0)
 	s.crew_node.multimesh = s.crew
 	var look := ShaderMaterial.new()
 	look.shader = CitizensView.SHADER
 	s.crew_node.material_override = look
-	s.crew_node.custom_aabb = AABB(Vector3(-11, -3, -11), Vector3(22, 16, 22))
+	s.crew_node.custom_aabb = AABB(Vector3(-15, -3, -15), Vector3(30, 24, 30))
 	s.hull.add_child(s.crew_node)
 	s.fish.material_override = s.wood
 	s.hull.add_child(s.fish)
+	if s.look.capstan != Vector3.INF:
+		s.capstan.mesh = GalleonLook.capstan_mesh()
+		s.capstan.position = s.look.capstan
+	if s.look.nest != Vector3.INF:
+		s.glass.mesh = _spyglass()
+	for extra: MeshInstance3D in [s.capstan, s.glass]:
+		extra.material_override = s.wood
+		s.hull.add_child(extra)
+	var lines := s.look.dressing()
+	for i: int in lines.size():
+		var line := MeshInstance3D.new()
+		line.mesh = lines[i]
+		line.material_override = ShipRig.cloth(_water(), &"wave", 0.05) if i else s.wood
+		s.hull.add_child(line)
+		s.dressing.append(line)
 	return s
+
+
+## Three brass tubes, looking along +z from the eye.
+static func _spyglass() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	for i: int in 3:
+		var r := 0.035 + 0.017 * i
+		m.box(Vector3(-r, -r, i * 0.17), Vector3(r, r, (i + 1) * 0.17), ShipMesh.GOLD if i % 2 else ShipMesh.GOLD_LIGHT, true)
+	return m.build()
 
 
 ## Ships afloat, by number.
@@ -186,7 +214,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		var at := room * (BigYardModels.on_slip(ShipyardModels.high_of(yard), z, s.look.foot) if big else ShipyardModels.on_slip(ShipyardModels.high_of(yard), z, s.look.foot))
 		afloat = smoothstep(20.0, 28.0, z) if big else smoothstep(9.0, 13.0, z)
 		s.hull.transform = at * Transform3D(Basis.IDENTITY.slerp(rocking.basis.orthonormalized(), afloat), rocking.origin * afloat)
-		_throw(at, pose, (smoothstep(4.0, 9.0, z) if big else smoothstep(2.5, 6.0, z)) * clampf(speed * 1.6, 0.0, 1.0), now, 1.75 if big else 1.0)
+		_throw(at, pose, (smoothstep(4.0, 9.0, z + s.look.seaward * 0.6) if big else smoothstep(2.5, 6.0, z)) * clampf(speed * 1.6, 0.0, 1.0), now, 1.75 + s.look.seaward * 0.1 if big else 1.0)
 	else:
 		# it swings for a while after the launch
 		var since := time - boat.end_tick() if boat.phase == Boat.Phase.REST else 99.0
@@ -221,9 +249,12 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		_tie(boat, s, level)
 	# ships with sailors of their own: these live on board and go below at night
 	var home := boat.phase == Boat.Phase.MOORED and _sim.fleet.has_sailors(boat) and night < 0.5
+	for line: MeshInstance3D in s.dressing:
+		line.visible = boat.phase <= Boat.Phase.REST
+	s.glass.visible = false
 	s.crew_node.visible = home or boat.phase != Boat.Phase.MOORED and boat.crew.is_empty()
 	if s.crew_node.visible:
-		_crew(boat, s, sails, now)
+		_crew(boat, s, sails, now, boat.set_tick - time if boat.phase in [Boat.Phase.SAIL, Boat.Phase.VOYAGE] else -1.0)
 
 
 ## Where somebody of its crew is and what they do: [place in the world, direction (radians), what].
@@ -289,16 +320,38 @@ func _stow_mail(boat: Boat, s: Ship3D) -> void:
 
 
 ## One at the tiller, one on the foredeck: at the launch they wave, then they work the ropes.
-func _crew(boat: Boat, s: Ship3D, sails: float, now: float) -> void:
+## weighing: ticks until the sails are set, as long as the anchor or the ropes come in: four go round the capstan.
+func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) -> void:
 	var launched := boat.phase <= Boat.Phase.REST
 	var hauling := sails > 0.0 and sails < 1.0
 	var moored := boat.phase == Boat.Phase.MOORED
+	var round_ := now * 0.75
+	if weighing > 0.0 and s.look.capstan != Vector3.INF:
+		s.capstan.rotation.y = -round_
 	for i: int in s.crew.instance_count:
 		var look := Color(3, 1, i, 0) if i else Color(1, 2 + 16, 2, 0)
 		look.a = 17.0 + fmod(now / 0.7 + i * 0.4, 1.0) if launched and (i == 1 or fmod(now, 6.0) > 3.0) else 9.0 + fmod(now * (0.8 if i else 0.2), 1.0) if hauling or i == 0 and not moored else 0.0
 		var angle := 0.0 if i == 0 else PI * 0.5 if launched else 0.4
 		if moored:
 			angle = sin(now * 0.13 + i * 2.0 + boat.id) * 1.5
+		if weighing > 0.0 and s.look.capstan != Vector3.INF and i in range(2, 6):
+			var a := round_ + (i - 2) * PI * 0.5
+			# behind the bar, pushing it on
+			var from := s.look.capstan + Vector3(cos(a), 0, sin(a)) * 1.1 - Vector3(-sin(a), 0, cos(a)) * 0.5
+			look.a = 164.0 + fmod(now * 0.9 + i * 0.25, 1.0)
+			s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(-sin(a), cos(a))), from))
+			s.crew.set_instance_custom_data(i, look)
+			continue
+		if s.look.nest != Vector3.INF and i == s.crew.instance_count - 1:
+			# to the side, where no sail is in the way
+			angle = PI * 0.5 + sin(now * 0.16 + boat.id) * 0.9
+			var up := Transform3D(Basis(Vector3.UP, angle), s.look.nest)
+			look.a = 168.5 if not launched else 17.0 + fmod(now / 0.7, 1.0)
+			s.glass.visible = not launched
+			s.glass.transform = up * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.47, 0.2))
+			s.crew.set_instance_transform(i, up)
+			s.crew.set_instance_custom_data(i, look)
+			continue
 		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), s.look.helm if i == 0 else s.look.bow_hand if i == 1 else s.look.more_hands[i - 2]))
 		s.crew.set_instance_custom_data(i, look)
 
@@ -334,7 +387,7 @@ func _tie(boat: Boat, s: Ship3D, level: Transform3D) -> void:
 		var side := 1.0 if (level.basis * Vector3.RIGHT).dot(out) < 0.0 else -1.0
 		for z: float in [s.look.tie_ends.x, s.look.tie_ends.y]:
 			var from := level * Vector3(side * s.look.side(1.3, z), s.look.rail, z)
-			var foot := level * Vector3(side * (_sim.fleet.half_width(boat) + 0.3), 0, z * 0.68)
+			var foot := level * Vector3(side * (_sim.fleet.half_width(boat) + 0.3), 0, clampf(z * 0.68, -6.0, 6.0))
 			foot.y = _sim.roads.height_m(floori(foot.x), floori(foot.z)) + 0.12
 			ShipView._rope(m, from, foot, 0.22)
 			m.box(foot - Vector3(0.14, 0.12, 0.14), foot + Vector3(0.14, 0.1, 0.14), ShipyardModels.IRON)

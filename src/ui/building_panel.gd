@@ -56,7 +56,7 @@ var _flip := false
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
-	for id: StringName in [&"cutter", &"cog", &"caravel", &"brig"]:
+	for id: StringName in [&"cutter", &"cog", &"caravel", &"brig", &"galleon"]:
 		if sim.ship_defs.has(id):
 			var card := _ship_card(sim.ship_defs[id])
 			_kinds.add_child(card)
@@ -685,6 +685,10 @@ func _show_yard(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 	var built := ShipOrder.built(b, def)
 	if b.order == null:
 		var ship := _sim.fleet.def_of(_kind)
+		var allowed := _sim.fleet.may_order(_kind)
+		_order.disabled = not allowed
+		if not allowed:
+			lines.append("Najpierw przywilej „%s” z Księgi Przywilejów." % _sim.privileges.def(ship.privilege).title)
 		if ship.description != "":
 			lines.append(ship.description)
 		var cost := def.recipe_inputs if ship.stage_cost.is_empty() else ship.stage_cost

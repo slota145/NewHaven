@@ -187,7 +187,7 @@ Prompty do Gemini: `assets/concepts/ui/letters.md`.
 - **Mała stocznia** (jest): kuter rybacki, a do tego dwa nowe małe statki, ok. 12 m: **koga** (wozi niewielkie ładunki na kontynent, pierwszy własny handel)
   i **karawelka pocztowa** (szybka; częstsze listy, później zwiad wzdłuż wybrzeża).
 - **Duża stocznia** (jest, kamienna, 28 × 36 m, przy głębokiej wodzie): **brygi** (20 m), **galeony** (30 m) i kolejne wielkie okręty.
-- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig **(zrobione)** → **4. obce statki po prowiant i na handel (zrobione)** → 5. galeon jako finał, otwierany w Księdze Przywilejów.
+- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig **(zrobione)** → **4. obce statki po prowiant i na handel (zrobione)** → **5. galeon jako finał, otwierany w Księdze Przywilejów (zrobione)** → 6. karczma portowa z trunkami.
 - Własne statki handlowe sprzedają nadwyżki za złoto. Gracz nadaje im nazwy; później kolory kadłuba i żagli.
 - Prompty: `assets/concepts/ships/big_shipyard.md`.
 

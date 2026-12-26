@@ -1887,7 +1887,7 @@ func _ship_job(c: Citizen, b: Building, def: BuildingDef) -> ShipWork.Job:
 	var spot := _spot_of(c, def)
 	var big := ShoreFace.yard(b).big
 	if b.status == ProductionSystem.Status.WORKING:
-		return BigYardWork.job(spot, ShipOrder.built(b, def, _part_of_tick())) if big else ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
+		return BigYardWork.job(spot, ShipOrder.built(b, def, _part_of_tick()), ShipLook.of(b.order.kind).boards_at.x + 0.65 if b.order else 4.0) if big else ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
 	if b.order and b.order.launch_tick >= 0:
 		var left := b.order.launch_tick - _sim.tick - _part_of_tick()
 		return BigYardWork.launch(spot, left) if big else ShipWork.launch(spot, left)
@@ -2362,7 +2362,7 @@ func position_of(c: Citizen, time: float) -> Vector4:
 func _look_from(c: Citizen, at: Vector2) -> float:
 	var yard: Building = _sim.buildings.buildings.get(c.building_id)
 	if yard and (_sim.building_defs[yard.def_id] as BuildingDef).slip:
-		var there := ShoreFace.at(yard, 0.0, ShoreFace.yard(yard).stocks)
+		var there := ShoreFace.at(yard, 0.0, ShoreFace.stocks(yard, _sim.fleet.def_of(yard.order.kind)) if yard.order else ShoreFace.yard(yard).stocks)
 		for boat: Boat in _sim.fleet.boats.values():
 			if boat.yard == yard.id and boat.phase <= Boat.Phase.REST:
 				var pose := boat.pose(_sim.tick)

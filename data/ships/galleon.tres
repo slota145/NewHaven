@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ShipDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/ship_def.gd" id="1_c75gs"]
+
+[resource]
+script = ExtResource("1_c75gs")
+id = &"galleon"
+display_name = "Galeon królewski"
+ordered = "Zamów galeon"
+description = "Duma floty: 420 sztuk towarów, a kupcy na jego widok płacą o 1/5 więcej. Cumuje przy wysokim nabrzeżu z 33 m głębokiej wody."
+stage_cost = Dictionary[StringName, int]({
+&"gold": 7,
+&"planks": 44,
+&"wood": 24,
+&"wool": 5
+})
+hold = 420
+half_width = 4.2
+half_long = 15
+depth = 3.0
+big = true
+seaward = 7.2
+privilege = &"ship_plan"
+renown = 1.2
+trades = true
+names = Array[String](["Złoty Konik", "Królowa Mórz", "Jego Wielkość", "Słońce Osady", "Nie Ma Mocnych", "Pani Admirałowa", "Wielka Ciotka", "Szczyt Skromności", "Trzy Maszty Radości", "Złota Korona", "Duma Króla", "Morski Pałac"])

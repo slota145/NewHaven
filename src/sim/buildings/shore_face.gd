@@ -90,6 +90,11 @@ static func builds(def: BuildingDef, ship: ShipDef) -> bool:
 	return def.slip and ship.big == yard_of(def.footprint.y).big
 
 
+## Where the middle of such a ship stands in the yard (z).
+static func stocks(b: Building, ship: ShipDef) -> float:
+	return yard(b).stocks + ship.seaward
+
+
 ## What a yard at a place would be like.
 class Site:
 	extends RefCounted
@@ -195,14 +200,17 @@ static func _reaches_sea(sim: Simulation, rect: Rect2i, rotation: int, afloat: i
 	return sim.fleet.chart(yard_of(RockFace._depth(rect, rotation)).big).point_near(p).x >= 0
 
 
-## The nearest z where the whole ship floats, with free water all the way there (0 = none).
-static func float_place(sim: Simulation, rect: Rect2i, rotation: int) -> int:
+## The nearest z where the whole ship floats, with free water all the way there (0 = none). long: half the length of a ship
+## bigger than those every such yard has room for.
+static func float_place(sim: Simulation, rect: Rect2i, rotation: int, long := 0) -> int:
 	var deep := RockFace._depth(rect, rotation)
 	@warning_ignore("integer_division")
 	var half := deep / 2
 	var kind := yard_of(deep)
 	var good := 0
-	for z: int in range(half, kind.float_to + kind.half_long + 1):
+	var half_long := maxi(long, kind.half_long)
+	var more := half_long - kind.half_long
+	for z: int in range(half, kind.float_to + more + half_long + 1):
 		var wet := true
 		var float_here := true
 		for u: int in range(kind.lane, kind.lane + kind.lane_wide):
@@ -212,8 +220,8 @@ static func float_place(sim: Simulation, rect: Rect2i, rotation: int) -> int:
 		if not wet:
 			return 0
 		good = good + 1 if float_here else 0
-		if good >= kind.half_long * 2 + 1 and z - kind.half_long >= kind.float_from:
-			return z - kind.half_long
+		if good >= half_long * 2 + 1 and z - half_long >= kind.float_from + more:
+			return z - half_long
 	return 0
 
 
@@ -260,12 +268,12 @@ static func step_at(high: int, paved: bool, u: int, row: int, deep := DEEP) -> i
 
 
 ## Water a yard keeps free for its launches.
-static func lane(b: Building, afloat: int, map: RegionMap) -> PackedInt32Array:
+static func lane(b: Building, afloat: int, map: RegionMap, long := 0) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	@warning_ignore("integer_division")
 	var half := RockFace._depth(b.rect(), b.rotation) / 2
 	var kind := yard(b)
-	for row: int in range(half * 2, afloat + kind.half_long + half + 1):
+	for row: int in range(half * 2, afloat + maxi(long, kind.half_long) + half + 1):
 		for u: int in range(kind.lane - 1, kind.lane + kind.lane_wide + 1):
 			var p := cell_at(b.rect(), b.rotation, u, row)
 			if map.in_bounds(p.x, p.y):

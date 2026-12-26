@@ -19,6 +19,12 @@ extends Resource
 @export var depth: float = 1.5
 ## Built in the big yard only; it moors at high decks.
 @export var big := false
+## On the stocks its middle is so much nearer to the water than that of other ships of its yard (m).
+@export var seaward := 0.0
+## The privilege without which nobody can order it (empty = none).
+@export var privilege: StringName
+## What merchants pay for goods from such a ship, against the usual price.
+@export var renown := 1.0
 ## Crews of net houses sail it, or it carries surplus goods to the Old Continent, or it fetches letters from there.
 @export var fishes := false
 @export var trades := false
