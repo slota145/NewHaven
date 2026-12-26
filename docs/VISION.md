@@ -213,6 +213,8 @@ Cel: port z dużym ruchem, w którym naraz dzieje się wiele różnych rzeczy.
 Propozycje Claude'a:
 - Kolejność (potwierdzona 2026-12-25): magazyn i dźwig **razem z brygami, przed galeonem**, bo duże ładownie noszone w rękach napełniałyby się wieki. Karczma z trunkami po galeonie, jako osobny krok.
 - Trunki: cydr z jabłek i piwo ze zboża (krótkie łańcuchy), a zanim powstaną, karczma podaje rybę i ser. Złotem płacą tylko przyjezdni marynarze, osadnicy nigdy.
+- Sad i chmielnik (pomysł autora 2026-12-26), rysowane przeciąganiem jak pola. Propozycja: **sad** jabłoni rośnie kilka pór roku do pierwszych zbiorów, potem rodzi co jesień (do tego czasu jabłka noszą zbieracze z dzikich jabłoni);
+  **chmielnik** to wysokie tyczki z pnączem, zbiory pod koniec lata. Jedna **wytwórnia trunków**: jabłka → cydr, zboże i chmiel → piwo. Trunki idą do karczmy, na Święto Plonów i na sprzedaż. Tylko dla dorosłych, na wesoło, bez kar za ich brak.
 - Dokerzy: nowy zawód z własnym strojem. Noszą, toczą beczki po deskach i odbierają ładunek spod dźwigu.
 - Ruch na wodzie: obce statki kupieckie wpadające na dzień lub dwa, łódź pilota wypływająca po duży okręt, szalupy między statkiem na kotwicy a pomostem.
 - Targ rybny przy nabrzeżu, powroźnia i żaglownia (len, wełna), kapitanat z tablicą „kto i kiedy przypływa”, latarnik zapalający światła o zmierzchu.
