@@ -81,6 +81,10 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwsze jabłka z własnego sadu! Czekaliśmy na nie od zeszłego roku, a zniknęły do wieczora."
 		"first_hops":
 			return "Pierwszy chmiel zebrany! Chmielarze zeszli ze szczudeł i mówią, że świat jest teraz bardzo niski."
+		"tavern_gold":
+			return "Pierwsza złota moneta od marynarza! Karczmarz ugryzł ją dla pewności. Prawdziwa. Ząb też."
+		"tavern_sailors":
+			return "Załoga „%s” zeszła na taras karczmy. Papuga już liczy bułki." % a
 		"grain_reserve":
 			return "Od teraz żniwa są raz w roku. Do najbliższych mamy w składzie zapas zboża: %s." % a
 		"first_rain":

@@ -16,9 +16,10 @@ enum Stage { CHILD, ADULT, ELDER }
 ## COAT: the same with a winter coat; WARM: at the campfire, for the cold (CoatSystem).
 ## TEND: in the garden of the own house, or on the way to it (HomeGardens).
 ## ERRAND: something for the own house, from the store or to it (HomeComforts).
+## TAVERN: in the harbour tavern in the evening, or on the way to it (TavernLife).
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
 ## hens on the way to their crate and back with it (Poultry).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN }
 
 var id: int
 var given_name: String

@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, BreweryModels.BREWERY]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, BreweryModels.BREWERY, TavernModels.TAVERN]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -102,6 +102,8 @@ static func carries(id: StringName, turn: int, p: float, second := false) -> Str
 ## Hides, leather and shoes in the yard: [name of CitizenMeshes.load_of, place]. walking: the first worker is on the way
 ## with what is being worked on.
 static func things(b: Building, p: float, walking: bool, time: float) -> Array[Array]:
+	if b.def_id == TavernModels.TAVERN:
+		return []
 	if b.def_id == DairyModels.DAIRY:
 		return DairyWork.things(b, p, walking, time)
 	if b.def_id == BreweryModels.BREWERY:

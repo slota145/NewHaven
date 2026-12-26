@@ -78,6 +78,8 @@ extends Resource
 @export var on_quay := false
 ## A crane: stands only at the edge of a quay, its front to the water, and lifts goods into ships.
 @export var crane := false
+## A tavern: sailors and settlers sit there, what is brought to it is served, and it is open until late.
+@export var tavern := false
 ## Its workers drive carts (one each), which go only on roads.
 @export var carts := false
 

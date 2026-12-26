@@ -362,7 +362,7 @@ func _update_life() -> void:
 			continue
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
 		var home := homes.has(id)
-		var shines := lit_material != null and (home and (home_lit(id, minute) or gloomy and id % 3 > 0) or b.workers > 0 and minute >= 17 * 60 + 30 and minute < 20 * 60)
+		var shines := lit_material != null and (home and (home_lit(id, minute) or gloomy and id % 3 > 0) or b.workers > 0 and minute >= 17 * 60 + 30 and minute < (TavernLife.CLOSE if def.tavern else 20 * 60))
 		var look := lit_material if shines else material
 		if _nodes[id].material_override != look:
 			_nodes[id].material_override = look

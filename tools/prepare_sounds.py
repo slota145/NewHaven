@@ -21,7 +21,7 @@ ONE=dict(axe_a=(.24,1.0),axe_b=(.026,.29),axe_c=(.07,.9),split_a=(.04,1.1),split
  hammer_b=(.24,.7),hoe_a=(.05,.6),hoe_b=(.02,.6),oar_a=(.03,1.4),oar_b=(.03,1.15),oar_c=(0,1.25),fish_a=(.05,1.15),bow_a=(.09,.7),
  rustle_a=(.1,.95),rustle_b=(0,.95),wings_a=(.1,1.6),wings_b=(.03,1.0),gull_a=(0,2),gull_b=(.1,2.95),gull_c=(.05,1.15),gull_d=(0,3),crow_a=(.08,1.5),
  song_a=(0,2.2),song_b=(.3,1.5),bell_a=(0,3),cheer_a=(0,3),done_b=(0,1.6),done_c=(0,1.6),tap_a=(0,.4),tap_b=(0,.4),place_a=(.28,.9),purr_a=(0,3),purr_b=(0,3),rooster_a=(0,2.3),hens_a=(0,1.35),hens_b=(.2,1.2),
- sheep_a=(.17,1.15),sheep_b=(.02,1.2),lamb_a=(.12,1.0),shears_a=(.23,.85),pig_a=(.1,1.5),pig_b=(.1,1.05),piglet_a=(.6,1.2),mud_a=(.08,1.1),cow_a=(.15,1.9),cow_b=(.1,1.55),calf_a=(0,1.3),milking_a=(.28,1.5),cowbell_a=(0,1.4),splash_a=(.09,1.0),splash_b=(.14,1.1),load_down_a=(.53,1.02))
+ sheep_a=(.17,1.15),sheep_b=(.02,1.2),lamb_a=(.12,1.0),shears_a=(.23,.85),pig_a=(.1,1.5),pig_b=(.1,1.05),piglet_a=(.6,1.2),mud_a=(.08,1.1),cow_a=(.15,1.9),cow_b=(.1,1.55),calf_a=(0,1.3),milking_a=(.28,1.5),cowbell_a=(0,1.4),splash_a=(.09,1.0),splash_b=(.14,1.1),load_down_a=(.53,1.02),parrot_a=(.03,1.35),parrot_b=(.85,1.35),mugs_a=(0,.5))
 def one(n):
     a=rd(n); s,e=ONE[n]; a=a[int(s*R):int(e*R)].copy()
     # exact start: just before the first real sound
@@ -29,7 +29,7 @@ def one(n):
     a[:fi]*=np.linspace(0,1,fi); a[-fo:]*=np.cos(np.linspace(0,np.pi/2,fo))**2
     a*=.25/loud(a); wr(n,limit(a),3); return n,len(a)/R
 LOOP=dict(amb_sea_a=(0,20),amb_sea_b=(0,20),amb_harbour_a=(0,16),amb_forest_a=(.2,20),amb_forest_b=(3.5,13),amb_meadow_a=(0,16),amb_night_a=(.6,19.8),amb_night_b=(.3,14),amb_winter_a=(0,16),
- amb_rain_a=(0,23.9),amb_rain_b=(.3,18.9),amb_river_a=(0,12),amb_village_a=(0,16),loop_fire_a=(0,12),loop_mill_a=(0,12),loop_ship_a=(0,10),loop_cart_a=(.2,8),loop_crane_a=(0,7.9))
+ amb_rain_a=(0,23.9),amb_rain_b=(.3,18.9),amb_river_a=(0,12),amb_village_a=(0,16),loop_fire_a=(0,12),loop_mill_a=(0,12),loop_ship_a=(0,10),loop_cart_a=(.2,8),loop_crane_a=(0,7.9),loop_tavern_a=(.2,12))
 def lufs(p):
     t=subprocess.run(['ffmpeg','-hide_banner','-i',p,'-af','ebur128','-f','null','-'],capture_output=True,text=True).stderr; return float(re.findall(r'I:\s+(-?[\d.]+) LUFS',t)[-1])
 def loop(n):
@@ -40,9 +40,9 @@ def loop(n):
     w=wave.open(p,'w'); w.setparams((1,2,R,0,'NONE','')); w.writeframes((np.clip(a*g,-1,1)*32767).astype('<i2').tobytes()); w.close()
     a=a*g*10**((-24-lufs(p))/20); wr(n,limit(a),1 if n.startswith('amb') else 2,32000 if n.startswith('amb') else R)
     return n,len(a)/R,abs(a[0]-a[-1])/np.abs(np.diff(a)).max()
-MUS=['music_feast','music_feast_2','med_meadow','med_tavern','med_fantasy','med_harbour','med_meadow_2','med_tavern_2','med_fantasy_2','med_harbour_2']
+MUS=['music_feast','music_feast_2','med_meadow','med_tavern','med_fantasy','med_harbour','med_meadow_2','med_tavern_2','med_fantasy_2','med_harbour_2','music_shanty','music_shanty_2']
 def mus(n):
-    subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'raw/{n}.mp3','-af',f'volume={-18-lufs(f"raw/{n}.mp3"):.2f}dB','-ar','44100','-map_metadata','-1','-map','0:a','-c:a','libvorbis','-q:a','0',f'{OUT}/{n}.ogg'],check=True); return n
+    subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'raw/{n}.mp3','-af',f'volume={-18-lufs(f"raw/{n}.mp3"):.2f}dB','-ar','44100',*(['-ac','1'] if 'shanty' in n else []),'-map_metadata','-1','-map','0:a','-c:a','libvorbis','-q:a','0',f'{OUT}/{n}.ogg'],check=True); return n
 if __name__=='__main__':
     with ThreadPoolExecutor(4) as x:
         r=[*x.map(one,ONE)],[*x.map(loop,LOOP)],[*x.map(mus,MUS)]

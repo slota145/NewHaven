@@ -44,7 +44,7 @@ func _model(def: BuildingDef) -> void:
 		for wall: ArrayMesh in parts["walls"]:
 			ok = ok and _triangles(wall) > 10
 	# two wings and a tower, of which a settlement has one or two
-	check(ok and most < (14000 if BreweryModels.has(def) else 11000 if GranaryModels.has(def) else 7500), "%s: on its plot, simple from far away (at most %d triangles)" % [def.id, most])
+	check(ok and most < (18000 if TavernModels.has(def) else 14000 if BreweryModels.has(def) else 11000 if GranaryModels.has(def) else 7500), "%s: on its plot, simple from far away (at most %d triangles)" % [def.id, most])
 	var b := by_look[0]
 	b.done = false
 	var heights: Array[float] = []

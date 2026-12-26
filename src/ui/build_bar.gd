@@ -16,7 +16,7 @@ const GROUPS: Array[Array] = [
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
 	["anchor", "Nabrzeża i pomosty", [], []],
-	["ship", "Port", [], [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane"]]]
+	["ship", "Port", [], [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"tavern"]]]
 
 const FREE: Dictionary[StringName, int] = {}
 const PIER_COST: Dictionary[StringName, int] = {&"wood": 0, &"planks": 0}

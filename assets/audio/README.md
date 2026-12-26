@@ -96,3 +96,9 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | cowbell_a | ed672359-ab7f-4aaa-914d-2ccbbe57e98d |
 | loop_crane_a | e12dbbd5-83c9-44a4-861c-5e69a7f8f5e3 |
 | load_down_a | a009c914-8415-423e-9f0c-1d1be0e3eb48 |
+| parrot_a | 15e09164-d7a1-4d03-81e2-ea79b0e97e53 |
+| parrot_b | e6b8fb76-6d4c-483c-b5df-3809c673ff57 |
+| mugs_a | 8fbb4acd-9ec6-4b57-bb4a-c6dbb037ea73 |
+| loop_tavern_a | 2ad91888-0e83-4132-b55b-70c42fdea5e7 |
+| music_shanty | 01f48293-36a7-4250-8ae1-319f05266d90 |
+| music_shanty_2 | e65c4eef-1496-436d-b1e9-4f943cf341f0 |

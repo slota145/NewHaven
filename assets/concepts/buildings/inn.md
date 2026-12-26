@@ -1,5 +1,7 @@
 # Gospoda dla osadników: prompty do Gemini (2026-12-26)
 
+**Obrazy:** `inn_v01.jpg` (budynek), `inn_details_v01.jpg` (sprzęty i ludzie), `inn_evening_v01.jpg` (jesienny wieczór).
+
 Zwykła karczma w środku osady, osobna od karczmy portowej (`../port/tavern.md`). Załącz: `houses_v01`, `brewery_v01`, a do 2 i 3 także gotowy obraz z promptu 1.
 
 ## 1. Budynek

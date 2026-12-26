@@ -17,10 +17,10 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
 	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle"]
@@ -249,6 +249,14 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.bib = true
 			c.boots = Color("#54371f")
 			c.hat = &"blue_scarf" if female else &"white_cap"
+		&"tavern":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#f1e6cc")
+			c.vest = Color("#3f5c3a")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#5c4330") if female else Color("#4a3a2d")
+			c.apron = WHITE
+			c.boots = Color("#43301f")
 		&"brewery":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#efe5cd")
@@ -619,6 +627,12 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 	elif outfit != &"fisher_hut":
 		_b(t, Tint.FIXED, LEATHER_DARK, -wide - 0.3, 13.8, -3.0, wide + 0.3, 14.8, 3.05, false)
 		_b(t, Tint.FIXED, GOLD, -0.9, 13.7, 3.0, 0.9, 14.9, 3.2)
+	if outfit == &"tavern":
+		# a towel over the left shoulder
+		_b(t, Tint.FIXED, WHITE, -4.6, 23.0, -2.9, -2.4, 23.7, 3.0)
+		_b(t, Tint.FIXED, WHITE, -4.6, 18.6, 2.9, -2.4, 23.4, 3.5)
+		_b(t, Tint.FIXED, WHITE, -4.6, 19.4, -3.4, -2.4, 23.4, -2.8)
+		_b(t, Tint.FIXED, Color("#7fa3c4"), -4.62, 19.2, 3.48, -2.38, 19.8, 3.56)
 	if c.coat.a > 0.0:
 		_b(t, Tint.FIXED, c.coat, -5.3, 11.6, -3.05, 5.3, 23.1, 1.9, false)
 		var hem := 12.4 if outfit == SAILOR else 9.4

@@ -107,6 +107,7 @@ var ships: ShipView
 var fleet: FleetView
 ## Draws the game hunters carry (optional).
 var feast: FeastView
+var tavern: TavernView
 var wildlife: WildlifeView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
 var frozen := Vector2(0.2, 0.3)
@@ -342,6 +343,14 @@ func _process(delta: float) -> void:
 				var how := feast.look(c, time)
 				place = how[0]
 				unload_pose = how[1]
+			var drinks := tavern != null and _sim.tavern.is_here(c)
+			if drinks:
+				if not tavern.shows(c):
+					_forget(id)
+					continue
+				var how := tavern.look(c)
+				place = how[0]
+				unload_pose = how[1]
 			var hunt := _sim.hunting.hunt_of(c)
 			if hunt and not (c.walk and _on_water(Vector3(place.x, 0, place.z))):
 				var how := HunterWork.look(self, _sim, c, hunt, time)
@@ -409,7 +418,7 @@ func _process(delta: float) -> void:
 					_show_rod(c, time, Transform3D(basis, pos), _water_y(), _hull * PortMeshes.BOAT_FISH)
 			elif unload_pose >= 0.0:
 				pose = unload_pose
-				if parties and pose >= 76.0 and pose < 78.0:
+				if parties and pose >= 76.0 and pose < 78.0 or drinks and TavernWork.sits(pose):
 					pos.y -= SITTING * tall
 			elif c.walk:
 				if _on_water(pos):
@@ -1244,6 +1253,8 @@ func _progress(b: Building) -> float:
 ## What a tanner brings from one place to the next.
 func _craft_load(c: Citizen) -> StringName:
 	var b: Building = _sim.buildings.buildings[c.building_id]
+	if b.def_id == TavernModels.TAVERN:
+		return TavernWork.carries(_sim, b, _turn_of(c, b.id), _seconds)
 	if b.status != ProductionSystem.Status.WORKING or not b.cycle_active:
 		return &""
 	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b), b.second)
@@ -1715,6 +1726,8 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or GranaryWork.in_open(_keeps(c, b)) else Indoors.UNSEEN
 		if _tidies(c, b) != StoreWork.Job.INSIDE:
 			return Indoors.WORK
+		if def.tavern:
+			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
@@ -1852,6 +1865,10 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		var job := _bakes(c, b)
 		local = Bakery.place(b, def, job) if job >= 0 else def.work_spots[0]
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and def.tavern:
+		local = TavernWork.place(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
+		local.z = deg_to_rad(local.z)
+		up = TavernModels.FLOOR - BuildingModels.FLOOR_Y
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
 		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second)
 		local.z = deg_to_rad(local.z)
@@ -2265,6 +2282,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 	if b.def_id == &"bakery":
 		var job := _bakes(c, b)
 		return Bakery.pose(b, def, _part_of_tick(), beat) if job >= 0 else 9.0 + beat * 0.5
+	if def.tavern:
+		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
 		# at the brewery two push the same bar
 		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id == BreweryModels.BREWERY else c.id * 1.7), b.second)
@@ -2497,7 +2516,7 @@ class Look:
 
 func _look(c: Citizen, inside: Indoors) -> Look:
 	# the feast is no place for working clothes
-	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or inside >= Indoors.BENCH or c.act == Citizen.Act.FEAST
+	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or inside >= Indoors.BENCH or c.act == Citizen.Act.FEAST or c.act == Citizen.Act.TAVERN
 	if at_home and inside == Indoors.NO:
 		inside = Indoors.TABLE
 	var l: Look = _looks.get(c.id)
@@ -2561,7 +2580,7 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 ## Outside, or at work in a yard or a shed.
 func _in_open(c: Citizen, inside: Indoors) -> bool:
 	if inside == Indoors.NO:
-		return true
+		return not (_sim.tavern.indoors() and _sim.tavern.is_here(c))
 	if inside != Indoors.WORK:
 		return false
 	var b: Building = _sim.buildings.buildings.get(c.building_id)
@@ -2660,6 +2679,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= TavernWork.FIDDLE:
+		return &"fiddle" if pose < TavernWork.STORY else &"mug" if TavernWork.lifts(pose) else &""
 	if pose >= BreweryWork.ROLL:
 		if c.act == Citizen.Act.FEAST:
 			return &"mug"

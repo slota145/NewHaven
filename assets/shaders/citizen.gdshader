@@ -21,6 +21,8 @@
 //   168..169 = looking through a spyglass, 170..171 = on stilts, tying something overhead, 172..173 = walking on stilts,
 //   174..175 = with shears at a branch, 176..177 = on a ladder, picking,
 //   178..179 = rolling a barrel, 180..181 = tasting from a ladle, 182..183 = walking and pushing a bar, 184..185 = standing and pushing it,
+//   186..187 = on a stool with the fiddle, 188..189 = sitting, telling a story with both hands, 190..191 = sitting, clinking mugs and drinking,
+//   192..193 = a couple dancing, 194..195 = drawing beer at a tap (TavernWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -157,6 +159,71 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 185.5) {
+		// at the tavern
+		float t = fract(pose);
+		if (pose < 191.0) {
+			feet_down = false;
+			hip = vec2(-1.47);
+			knee = vec2(1.3);
+		}
+		if (pose < 187.0) {
+			// the fiddle, on a stool; one foot beats time
+			float s = sin(t * TAU);
+			arm = vec2(-1.5, -1.0);
+			elbow = vec2(-0.15, -1.15 + 0.35 * s);
+			swing = 0.75 + 0.3 * s;
+			wrist = 1.2;
+			spread = vec2(0.12, 0.35);
+			lean = 0.06 * s;
+			nod = 0.1 + 0.05 * s;
+			knee.y = 1.3 - 0.22 * max(cos(t * 2.0 * TAU), 0.0);
+		} else if (pose < 189.0) {
+			// a story: the fish was this big. No, this big!
+			float first = smoothstep(0.05, 0.18, t);
+			float wide = smoothstep(0.45, 0.6, t) * (1.0 - smoothstep(0.92, 1.0, t));
+			arm = vec2(-1.05 * first - 0.2 * wide + 0.06 * sin(t * 40.0) * first);
+			elbow = vec2(-0.85 + 0.6 * wide);
+			spread = vec2(0.08 + 0.12 * first + 0.95 * wide);
+			grip = 0.25 * first * (1.0 - wide);
+			bend = 0.1 * first - 0.14 * wide;
+			nod = 0.08 * sin(t * 31.0) - 0.1 * wide;
+			turned = 0.3 * sin(t * TAU);
+		} else if (pose < 191.0) {
+			// the mug out to the middle, a clink, and a long sip
+			float out_ = smoothstep(0.04, 0.2, t) * (1.0 - smoothstep(0.42, 0.52, t));
+			float hit = exp(-abs(t - 0.3) * 40.0);
+			float sip = smoothstep(0.46, 0.6, t) * (1.0 - smoothstep(0.86, 1.0, t));
+			arm = vec2(-0.7, -0.7 - 0.85 * out_ - 0.35 * sip);
+			elbow = vec2(-0.8, -0.85 + 0.7 * out_ - 1.05 * sip);
+			swing = 0.12 * out_ + 0.55 * sip;
+			wrist = 1.5 + 0.1 * out_ + 0.5 * sip;
+			grip = 0.3 * (1.0 - out_);
+			bend = 0.06 + 0.2 * out_ + 0.05 * hit;
+			nod = -0.12 * out_ - 0.22 * sip;
+		} else if (pose < 193.0) {
+			// two dance, their hands in each other's
+			float s = sin(t * TAU);
+			hip = vec2(-max(s, 0.0), -max(-s, 0.0)) * 0.6 + 0.05;
+			knee = vec2(max(s, 0.0), max(-s, 0.0)) * 0.9 + 0.05;
+			arm = vec2(-1.2) + vec2(0.18, -0.18) * s;
+			elbow = vec2(-0.45);
+			spread = vec2(0.3);
+			lean = 0.09 * s;
+			nod = -0.1;
+			turned = 0.12 * s;
+		} else {
+			// draws beer: one hand on the tap, the mug under it, then lifts it and looks how the foam stands
+			float up = smoothstep(0.66, 0.78, t) * (1.0 - smoothstep(0.93, 1.0, t));
+			bend = 0.5 - 0.42 * up;
+			hip = vec2(-0.5, -0.2) * (1.0 - up);
+			knee = vec2(0.6, 0.45) * (1.0 - up);
+			arm = vec2(-0.95 + 0.6 * up, -0.72 - 0.75 * up);
+			elbow = vec2(-0.55, -0.4 - 0.75 * up);
+			wrist = 1.0 + 1.1 * up;
+			grip = 0.3;
+			nod = 0.1 - 0.2 * up;
+		}
 	} else if (pose > 177.5) {
 		float t = fract(pose);
 		if (pose < 179.0) {

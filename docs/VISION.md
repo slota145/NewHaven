@@ -187,7 +187,7 @@ Prompty do Gemini: `assets/concepts/ui/letters.md`.
 - **Mała stocznia** (jest): kuter rybacki, a do tego dwa nowe małe statki, ok. 12 m: **koga** (wozi niewielkie ładunki na kontynent, pierwszy własny handel)
   i **karawelka pocztowa** (szybka; częstsze listy, później zwiad wzdłuż wybrzeża).
 - **Duża stocznia** (jest, kamienna, 28 × 36 m, przy głębokiej wodzie): **brygi** (20 m), **galeony** (30 m) i kolejne wielkie okręty.
-- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig **(zrobione)** → **4. obce statki po prowiant i na handel (zrobione)** → **5. galeon jako finał, otwierany w Księdze Przywilejów (zrobione)** → 6. karczma portowa z trunkami.
+- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig **(zrobione)** → **4. obce statki po prowiant i na handel (zrobione)** → **5. galeon jako finał, otwierany w Księdze Przywilejów (zrobione)** → **6. karczma portowa z trunkami (zrobione)**.
 - Własne statki handlowe sprzedają nadwyżki za złoto. Gracz nadaje im nazwy; później kolory kadłuba i żagli.
 - Prompty: `assets/concepts/ships/big_shipyard.md`.
 
@@ -195,7 +195,7 @@ Prompty do Gemini: `assets/concepts/ui/letters.md`.
 
 Cel: port z dużym ruchem, w którym naraz dzieje się wiele różnych rzeczy.
 
-- **Karczma portowa:** przesiadują w niej marynarze ze statków, a wieczorem też osadnicy (z limitem osób, żeby cała osada się nie schodziła). Zużywa trunki, gdy już będą.
+- **Karczma portowa (jest od 2026-12-26):** przesiadują w niej marynarze ze statków, a wieczorem też osadnicy (z limitem osób, żeby cała osada się nie schodziła). Zużywa trunki, a bez nich podaje rybę i ser. Złotem płacą tylko marynarze z przyjezdnych statków; nasze załogi, załoga królewskiego statku i osadnicy dostają wszystko za darmo. W deszcz i zimą wszyscy siedzą w środku. Wieczorem skrzypek gra szanty, jedna para tańczy, a papuga kradnie chleb (to tylko ozdoba, nic nie ubywa).
 - **Magazyn portowy (jest):** stoi na lądzie albo na nabrzeżu, dokerzy obsługują najpierw statki i wożą taczkami podwójnie, a na rampie widać towary na sprzedaż.
 - **Dźwig portowy (jest):** stoi na skraju nabrzeża, dwie osoby w kołach. Przy statku pod dźwigiem każdy przynosi podwójnie, królewski statek rozładowuje się dwa razy szybciej. Przywilej „Mocniejsze dźwigi” robi z tego trzy razy. Dostępny od razu, nic nie jest zamknięte.
 
@@ -213,7 +213,7 @@ Cel: port z dużym ruchem, w którym naraz dzieje się wiele różnych rzeczy.
 Propozycje Claude'a:
 - Kolejność (potwierdzona 2026-12-25): magazyn i dźwig **razem z brygami, przed galeonem**, bo duże ładownie noszone w rękach napełniałyby się wieki. Karczma z trunkami po galeonie, jako osobny krok.
 - Trunki: cydr z jabłek i piwo ze zboża (krótkie łańcuchy), a zanim powstaną, karczma podaje rybę i ser. Złotem płacą tylko przyjezdni marynarze, osadnicy nigdy.
-- Kolejność: **1. sad i chmielnik (zrobione)** → **2. wytwórnia trunków (zrobione)** → 3. karczma portowa → 4. gospoda dla osadników.
+- Kolejność: **1. sad i chmielnik (zrobione)** → **2. wytwórnia trunków (zrobione)** → **3. karczma portowa (zrobione)** → 4. gospoda dla osadników.
 - **Gospoda dla osadników** (życzenie autora 2026-12-26): zwykła karczma w środku osady, osobna od portowej; goście z portu też mogą do niej zajrzeć. Pod lipą, z gankiem, kręgielnią i tańcami. Limit osób, jak na święcie, żeby osada się nie schodziła. Osadnicy nie płacą, złoto zostawiają tylko marynarze. Trunki dla dorosłych, dzieci piją sok. Prompty: `assets/concepts/buildings/inn.md`.
 - Sad i chmielnik (pomysł autora 2026-12-26), rysowane przeciąganiem jak pola. Propozycja: **sad** jabłoni rośnie kilka pór roku do pierwszych zbiorów, potem rodzi co jesień (do tego czasu jabłka noszą zbieracze z dzikich jabłoni);
   **chmielnik** to wysokie tyczki z pnączem, zbiory pod koniec lata. Jedna **wytwórnia trunków**: jabłka → cydr, zboże i chmiel → piwo. Trunki idą do karczmy, na Święto Plonów i na sprzedaż. Tylko dla dorosłych, na wesoło, bez kar za ich brak.

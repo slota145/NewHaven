@@ -168,7 +168,7 @@ func _sail() -> void:
 			while not ship.unloading.is_empty() and tick >= ship.unloading[0]["at"]:
 				var lot: Dictionary = ship.unloading.pop_front()
 				_sim.stockpile.add(lot["good"], lot["n"])
-			if tick >= ship.leave_tick and ship.unloading.is_empty() and not _sim.letters.busy():
+			if tick >= ship.leave_tick and ship.unloading.is_empty() and not _sim.letters.busy() and not _sim.tavern.recall(0):
 				_leave()
 		Ship.Phase.LEAVING:
 			if tick >= ship.end_tick():

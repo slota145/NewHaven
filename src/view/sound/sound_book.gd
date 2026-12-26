@@ -50,6 +50,9 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"mud": [["mud_a"], -15.0, SoundSettings.NATURE],
 	&"shears": [["shears_a"], -15.0, SoundSettings.WORK],
 	&"song": [["song_a", "song_b"], -16.0, SoundSettings.NATURE],
+	&"parrot": [["parrot_a"], -12.0, SoundSettings.NATURE],
+	&"parrot_chat": [["parrot_b"], -17.0, SoundSettings.NATURE],
+	&"mugs": [["mugs_a"], -13.0, SoundSettings.WORK],
 	&"bell": [["bell_a"], -10.0, SoundSettings.INTERFACE],
 	&"tap": [["tap_a", "tap_b"], -16.0, SoundSettings.INTERFACE],
 	&"seal": [["rustle_a", "rustle_b"], -7.0, SoundSettings.INTERFACE],
@@ -73,6 +76,7 @@ const LOOPS: Dictionary[StringName, Array] = {
 	&"ship": [["loop_ship_a"], -7.0, SoundSettings.WORK],
 	&"cart": [["loop_cart_a"], -7.0, SoundSettings.WORK],
 	&"crane": [["loop_crane_a"], -9.0, SoundSettings.WORK],
+	&"tavern": [["loop_tavern_a"], -7.0, SoundSettings.WORK],
 }
 const CALM: Array[String] = ["med_meadow", "med_tavern", "med_fantasy", "med_harbour", "med_meadow_2", "med_tavern_2", "med_fantasy_2", "med_harbour_2"]
 const MENU := "med_fantasy"
@@ -85,6 +89,9 @@ const DANCES: Array[Array] = [
 	["music_feast_2", 0.0, 0.17, 60.0 / 117.95],
 	["music_feast", 41.74, 0.45, 60.0 / 116.25],
 ]
+
+## Songs of the tavern: [recording, its first beat (s), seconds of one beat].
+const SHANTIES: Array[Array] = [["music_shanty", 0.46, 60.0 / 112.25], ["music_shanty_2", 0.01, 60.0 / 113.9]]
 
 ## What is heard at which moment of a pose: [phases, sound]. The poses are those of citizen.gdshader.
 const STRIKES: Dictionary[int, Array] = {
@@ -116,6 +123,7 @@ const STRIKES: Dictionary[int, Array] = {
 	148: [[0.3], &"scrape"],
 	152: [[0.45, 0.6, 0.72], &"rustle"],
 	156: [[0.2, 0.7], &"scrape"],
+	190: [[0.3], &"mugs"],
 	132: [[0.1, 0.3, 0.5, 0.7], &"rustle"],
 }
 

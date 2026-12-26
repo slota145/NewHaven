@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_dppmr"]
+
+[resource]
+script = ExtResource("1_dppmr")
+id = &"tavern"
+display_name = "Karczma portowa"
+description = "Stoi przy nabrzeżu albo na nim. Marynarze ze statków schodzą tu na taras i płacą złotem za każdy kufel, a wieczorem zagląda kilkoro osadników: ktoś gra, ktoś tańczy, a im nikt nie liczy. Podaje się piwo i cydr, a gdy ich brak, rybę i ser, zawsze tylko z nadwyżek. Papuga jest gratis. Chleba lepiej pilnować."
+category = &"storage"
+footprint = Vector2i(15, 13)
+gaps = Array[Rect2i]([Rect2i(11, 8, 4, 5)])
+door = Vector2i(6, 13)
+build_cost = Dictionary[StringName, int]({
+&"planks": 40,
+&"stone": 36,
+&"wood": 26
+})
+build_time = 720
+workers = 2
+job_male = "karczmarz"
+job_female = "karczmarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"beer": 1,
+&"cheese": 1,
+&"cider": 1,
+&"fish": 1
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"gold": 1
+})
+recipe_time = 60
+on_quay = true
+tavern = true
+wall_color = Color(0.93, 0.87, 0.74, 1)
+roof_color = Color(0.66, 0.27, 0.18, 1)
+wall_height = 5.6
+chimney = true
+luxury = true
+work_spots = Array[Vector3]([Vector3(2.15, 1.6, 180), Vector3(-1, 1, 0)])
+work_poses = Array[String](["bench", "stand"])

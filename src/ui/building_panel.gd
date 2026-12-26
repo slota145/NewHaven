@@ -385,7 +385,9 @@ func _refresh() -> void:
 		_show_yard(lines, b, def)
 		return
 	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods)
-	if Poultry.keeps(def):
+	if def.tavern:
+		recipe = "Marynarze płacą złotem za piwo i cydr, a gdy ich brak, za rybę i ser. Dla naszych załóg i osadników wszystko jest za darmo."
+	elif Poultry.keeps(def):
 		recipe = "Jajka, a czasem trochę mięsa. Zboże mile widziane: najedzone kury niosą dwa razy więcej."
 	elif PigKeeping.pigs(def):
 		recipe = "Dużo mięsa i trochę skór z nadwyżki stada. Świniarz karmi raz dziennie: warzywami, gdy jest ich w osadzie z zapasem, a inaczej obierkami."
@@ -413,12 +415,14 @@ func _refresh() -> void:
 	if def.sown():
 		_add_field(lines, b, def)
 	else:
-		lines.append(recipe if def.harvest in OWN_PACE else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+		lines.append(recipe if def.harvest in OWN_PACE or def.tavern else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if not b.cells.is_empty():
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
 	lines.append(_status_line(status))
-	if def.luxury and status == ProductionSystem.Status.NO_INPUT:
+	if def.tavern:
+		_add_tavern(lines, b, status)
+	elif def.luxury and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Piwowarzy biorą tylko nadwyżki: jabłka, gdy jedzenia jest na ponad %d dni, a zboże, gdy zostaje go w składach na %d dni chleba." % [roundi(Letters.KEEP_FOOD_DAYS), LogisticsSystem.KEEP_GRAIN_DAYS])
 	var team: PackedStringArray = []
 	for c: Citizen in _sim.workforce.workers_of(b.id):
@@ -816,3 +820,16 @@ static func _any(goods: Dictionary[StringName, int]) -> bool:
 		if goods[good] > 0:
 			return true
 	return false
+
+
+## Who is there now, what the house has earned, and what it is short of.
+func _add_tavern(lines: PackedStringArray, b: Building, status: ProductionSystem.Status) -> void:
+	var tavern := _sim.tavern
+	var guests := 0
+	for g: TavernLife.Guest in tavern.sailors:
+		guests += 1 if g.building == b.id and g.phase == TavernLife.Phase.SITTING else 0
+	@warning_ignore("integer_division")
+	lines.append("Teraz: marynarze %d, nasi %d.  Czynne od %d do %d." % [guests, tavern.company(b.id) - guests, TavernLife.OPEN / 60, TavernLife.CLOSE / 60])
+	lines.append("Marynarze zostawili tu już: złoto %d." % tavern.earned)
+	if status == ProductionSystem.Status.NO_INPUT or not TavernLife.has_drinks(b):
+		lines.append("Brakuje piwa i cydru (wytwórnia trunków). Ryby i sera tragarze przyniosą, gdy jedzenia jest na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))

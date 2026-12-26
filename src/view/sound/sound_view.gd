@@ -20,6 +20,7 @@ const QUIET_MIN := 70.0
 const QUIET_MAX := 170.0
 ## The music of the feast is heard this far (m).
 const FEAST_REACH := 110.0
+const TAVERN_REACH := 70.0
 
 var rig: CameraRig
 var birds: BirdsView
@@ -29,6 +30,7 @@ var citizens: CitizensView
 var ships: ShipView
 var fleet: FleetView
 var feast: FeastView
+var tavern: TavernView
 ## What was played, newest last (for the tests).
 var heard: Array[StringName] = []
 var ambience := Ambience.new()
@@ -58,6 +60,11 @@ var _next_calm := 9.0
 var _calm_no := 0
 var _dance := AudioStreamPlayer3D.new()
 var _dance_no := -1
+## The songs at the tavern: which one, how loud, and the quiet until the next (s).
+var _shanty := AudioStreamPlayer3D.new()
+var _shanty_no := 0
+var _shanty_level := 0.0
+var _next_shanty := 0.0
 var _dance_level := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -78,7 +85,7 @@ func _ready() -> void:
 	add_child(ambience)
 	for i: int in VOICES:
 		_voices.append(_speaker())
-	for what: StringName in [&"mill", &"mill", &"fire", &"fire", &"ship", &"ship", &"cart", &"cart", &"crane", &"crane"]:
+	for what: StringName in [&"mill", &"mill", &"fire", &"fire", &"ship", &"ship", &"cart", &"cart", &"crane", &"crane", &"tavern"]:
 		var l := Loop.new()
 		l.what = what
 		_set_up(l.player)
@@ -94,6 +101,10 @@ func _ready() -> void:
 	_dance.bus = SoundSettings.MUSIC
 	_dance.max_distance = FEAST_REACH
 	_dance.unit_size = 24.0
+	_set_up(_shanty)
+	_shanty.bus = SoundSettings.MUSIC
+	_shanty.max_distance = TAVERN_REACH
+	_shanty.unit_size = 13.0
 
 
 func setup(sim: Simulation, clock: SimClock) -> void:
@@ -128,7 +139,7 @@ func _on_chronicle(entry: Dictionary) -> void:
 	match String(entry.get("k", "")):
 		"ship_sighted", "ship_moored", "ship_launched", "mail_back", "guest_moored":
 			UiSound.play(&"bell", 5000)
-		"first_harvest", "first_vegetables", "first_apples", "first_hops", "feast_today":
+		"first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "feast_today":
 			UiSound.play(&"done", 4000)
 
 
@@ -223,6 +234,7 @@ func _process(delta: float) -> void:
 	_go_on(delta)
 	_call(delta)
 	_play_dance(delta)
+	_play_shanty(delta)
 	_play_calm(delta)
 
 
@@ -257,6 +269,7 @@ func _look() -> void:
 	if citizens and citizens.has_campfire():
 		fires[2] = citizens.campfire_at()
 	_choose(&"fire", fires)
+	_choose(&"tavern", tavern.murmur() if tavern else ({} as Dictionary[int, Vector3]))
 	var hulls: Dictionary[int, Vector3] = {}
 	if ships and ships.visible:
 		hulls[1] = ships.hull_at()
@@ -403,9 +416,40 @@ func _play_dance(delta: float) -> void:
 		feast.song = maxf((at - float(song[2])) / float(song[3]), 0.0)
 
 
-## A quiet piece now and then, not while the feast is near.
+## As long as somebody plays at the tavern: one song after the other with a breath in between.
+func _play_shanty(delta: float) -> void:
+	var at := tavern.music_at() if tavern else Vector3.INF
+	var stopped := _clock != null and _clock.paused
+	_shanty.stream_paused = stopped
+	if stopped:
+		return
+	var on := at != Vector3.INF
+	if tavern:
+		tavern.song = -1.0
+	_shanty_level = move_toward(_shanty_level, 1.0 if on else 0.0, delta / 1.2)
+	if _shanty_level <= 0.0:
+		_shanty.stop()
+		return
+	if on:
+		_shanty.global_position = at
+	_shanty.volume_db = linear_to_db(_shanty_level)
+	var song := SoundBook.SHANTIES[_shanty_no]
+	if _shanty.playing:
+		var heard := _shanty.get_playback_position() + AudioServer.get_time_since_last_mix()
+		tavern.song = maxf((heard - float(song[1])) / float(song[2]), 0.0)
+		_next_shanty = 4.0
+		return
+	_next_shanty -= delta
+	if _next_shanty <= 0.0 and on:
+		_shanty_no = (_shanty_no + 1) % SoundBook.SHANTIES.size()
+		_shanty.stream = SoundBook.stream(SoundBook.SHANTIES[_shanty_no][0])
+		_shanty.play()
+
+
+## A quiet piece now and then, not while the feast or the music of the tavern is near.
 func _play_calm(delta: float) -> void:
 	var party := feast != null and _sim.feast.burning() and feast.fire_at().distance_to(_ear.global_position) < FEAST_REACH
+	party = party or _shanty.playing and _shanty.global_position.distance_to(_ear.global_position) < TAVERN_REACH
 	if party:
 		_next_calm = maxf(_next_calm, 40.0)
 		if _calm.playing:

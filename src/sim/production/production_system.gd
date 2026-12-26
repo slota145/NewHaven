@@ -144,6 +144,8 @@ static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 		return ShipOrder.stage_cost(b, def).get(good, 0) * mini(_stages_to_begin(b), maxi(def.buffer_cycles, 1))
 	if Poultry.keeps(def):
 		return Poultry.GRAIN_KEPT
+	if def.tavern:
+		return TavernLife.wanted(good)
 	if not def.recipe_inputs.has(good):
 		return def.second_inputs.get(good, 0) * 3
 	return buffer_limit(def, def.recipe_inputs, good)
@@ -198,6 +200,8 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.CLOSED
 	if b.workers <= 0:
 		return Status.NO_WORKERS
+	if def.tavern:
+		return _sim.tavern.status(b)
 	if not _plain.has(def.id):
 		_plain[def.id] = not (SeaFishing.fishes(def) or def.harvest == &"fish" or Hunting.hunts_here(def) or ForageSystem.gathers(def)
 			or Poultry.keeps(def) or _sim.herder(def) != null)
