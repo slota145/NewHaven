@@ -20,6 +20,7 @@
 //   144..145 = the same with a fall and a very small carrot, 146..147 = turning grain with a shovel, 148..149 = drawing a rope down,
 //   168..169 = looking through a spyglass, 170..171 = on stilts, tying something overhead, 172..173 = walking on stilts,
 //   174..175 = with shears at a branch, 176..177 = on a ladder, picking,
+//   178..179 = rolling a barrel, 180..181 = tasting from a ladle, 182..183 = walking and pushing a bar, 184..185 = standing and pushing it,
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -156,6 +157,54 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 177.5) {
+		float t = fract(pose);
+		if (pose < 179.0) {
+			// bent low over a barrel, short steps, one hand after the other
+			float s = sin(t * TAU);
+			hip = vec2(s, -s) * 0.38 - 0.42;
+			knee = 0.5 + 0.55 * vec2(max(-cos(t * TAU), 0.0), max(cos(t * TAU), 0.0));
+			bend = 0.72;
+			arm = vec2(-0.95) + vec2(0.24, -0.24) * s;
+			elbow = vec2(-0.12) + vec2(-0.2, 0.2) * s;
+			grip = 0.12;
+			nod = -0.42;
+		} else if (pose < 181.0) {
+			// dips the ladle, sips, thinks very hard, nods
+			float dip = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.14, 0.24, t));
+			float sip = smoothstep(0.22, 0.36, t) * (1.0 - smoothstep(0.52, 0.62, t));
+			float think = smoothstep(0.52, 0.62, t) * (1.0 - smoothstep(0.92, 1.0, t));
+			arm = vec2(0.42, -0.7 - 0.3 * sip - 0.12 * think);
+			elbow = vec2(-1.5, -0.75 - 0.6 * sip);
+			spread = vec2(1.96, 0.08);
+			grip = 0.75;
+			wrist = 1.35 - 1.05 * sip - 0.3 * dip;
+			bend = 0.05 + 0.32 * dip - 0.07 * sip;
+			nod = 0.1 * dip - 0.2 * sip + think * (0.1 + 0.16 * smoothstep(0.76, 0.8, t) * abs(sin((t - 0.76) * 26.0)));
+			lean = 0.06 * think;
+			turned = 0.16 * think * sin(t * 20.0) * (1.0 - smoothstep(0.7, 0.76, t));
+		} else if (pose < 183.0) {
+			// walks and pushes a bar before the chest
+			float s = sin(t * TAU);
+			float c = cos(t * TAU);
+			hip = vec2(s, -s) * 0.5 - 0.12;
+			knee = 0.18 + 0.75 * vec2(max(-c, 0.0), max(c, 0.0));
+			bend = 0.3;
+			arm = vec2(-1.55);
+			elbow = vec2(-0.12);
+			grip = 0.12;
+			nod = -0.2;
+		} else {
+			// stands and pushes a bar to and fro
+			float s = sin(t * TAU);
+			hip = vec2(-0.42 - 0.1 * s, 0.42 + 0.05 * s);
+			knee = vec2(0.42 + 0.1 * s, 0.1);
+			bend = 0.2 + 0.12 * s;
+			arm = vec2(-1.35 - 0.1 * s);
+			elbow = vec2(-0.5 + 0.42 * s);
+			grip = 0.12;
+			nod = -0.12;
+		}
 	} else if (pose > 175.5) {
 		// one foot a step higher; one hand picks, then puts it into the bag
 		float s = sin((pose - 176.0) * TAU);

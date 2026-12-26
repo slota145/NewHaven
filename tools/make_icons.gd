@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -323,6 +323,26 @@ static func _good(id: StringName) -> ArrayMesh:
 			_lump(m, Vector3(-0.05, 0.85, 0.05), Vector3(0.8, 0.27, 0.3), 0.0, Color("#b5672f"))
 			for x: float in [-0.4, 0.3]:
 				m.box(Vector3(x, 0.55, -0.28), Vector3(x + 0.12, 1.15, 0.38), Color("#f0e6cc"))
+		&"cider":
+			var one := MeshBuilder.new()
+			BreweryWork.thing(one, &"cask_cider")
+			m.append(one, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0, 0.3, 0)))
+			for x: float in [-0.13, 0.13]:
+				m.box(Vector3(x - 0.05, -0.02, -0.26), Vector3(x + 0.05, 0.12, 0.26), Color("#7a5232"))
+		&"beer":
+			# a wooden mug with a lot of foam
+			for i: int in 4:
+				var one := MeshBuilder.new()
+				var w := 0.3 * tan(PI / 8.0) + 0.004
+				one.box(Vector3(-w, 0.0, -0.3), Vector3(w, 0.62, 0.3), Color("#c08a4a") if i % 2 else Color("#a8743a"), true)
+				for y: float in [0.08, 0.44]:
+					one.box(Vector3(-w - 0.006, y, -0.312), Vector3(w + 0.006, y + 0.08, 0.312), Color("#8b9096"), true)
+				one.box(Vector3(-w * 1.1, 0.62, -0.33), Vector3(w * 1.1, 0.74 + 0.02 * i, 0.33), Color("#fffaf0"), true)
+				m.append(one, Transform3D(Basis(Vector3.UP, i * PI / 4.0), Vector3.ZERO))
+			m.box(Vector3(-0.16, 0.74, -0.16), Vector3(0.14, 0.88, 0.16), Color("#fffdf6"))
+			m.box(Vector3(0.12, 0.42, 0.2), Vector3(0.26, 0.66, 0.35), Color("#fffaf0"))
+			for part: Array in [[0.12, 0.2, 0.28, 0.42], [0.2, 0.44, 0.4, 0.5], [0.4, 0.5, 0.28, 0.42]]:
+				m.box(Vector3(0.28, part[0], -0.05), Vector3(part[3] + 0.06, part[1], 0.05), Color("#8f5e30")) if part[0] != 0.2 else m.box(Vector3(0.46, 0.12, -0.05), Vector3(0.56, 0.5, 0.05), Color("#8f5e30"))
 		&"milk":
 			CowModels.thing(m, &"milk_can")
 		&"cheese":

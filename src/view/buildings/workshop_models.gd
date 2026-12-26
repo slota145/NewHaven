@@ -5,7 +5,7 @@ extends RefCounted
 ## a simple form for the distance and stages of construction. The ground of the plot is level with the floor here,
 ## because people work in front of the building. Things around them match the work stations in the definitions.
 
-const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, GranaryModels.GRANARY, CoopModels.COOP, DairyModels.DAIRY]
+const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, GranaryModels.GRANARY, CoopModels.COOP, DairyModels.DAIRY, BreweryModels.BREWERY]
 const TIMBER := HouseModels.TIMBER
 const WOOD := HouseModels.WOOD
 const LIGHT := HouseModels.WOOD_LIGHT
@@ -120,6 +120,8 @@ static func look(def: BuildingDef, which: int) -> Look:
 		CoopModels.look(s, which)
 	elif DairyModels.has(def):
 		DairyModels.look(s, which)
+	elif BreweryModels.has(def):
+		BreweryModels.look(s, which)
 	match def.id:
 		&"woodcutter":
 			s.roof = moss if which == 0 else straw
@@ -188,7 +190,7 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 			_kept.clear()
 		var m := MeshBuilder.new()
 		var s := look(def, look_of(def, b))
-		var plain := not GranaryModels.has(def) and not CoopModels.has(def) and not DairyModels.has(def)
+		var plain := not GranaryModels.has(def) and not CoopModels.has(def) and not DairyModels.has(def) and not BreweryModels.has(def)
 		if plain:
 			_ground(m, def, b, detail)
 			if detail:
@@ -203,6 +205,8 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 			CoopModels.finished(m, s, b, detail)
 		elif DairyModels.has(def):
 			DairyModels.finished(m, s, b, detail)
+		elif BreweryModels.has(def):
+			BreweryModels.finished(m, s, b, detail)
 		elif not plain:
 			GranaryModels.finished(m, s, look_of(def, b), b, detail)
 		elif def.open_walls:
@@ -241,6 +245,8 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 		return CoopModels.parts(s, b)
 	if DairyModels.has(def):
 		return DairyModels.parts(s, b)
+	if BreweryModels.has(def):
+		return BreweryModels.parts(s, b)
 	var annex := AnnexModels.has(def, b)
 	var base := MeshBuilder.new()
 	_ground(base, def, b, true)
@@ -305,6 +311,9 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	if DairyModels.has(def):
 		DairyModels.site(m, s, b, progress)
 		return m.build()
+	if BreweryModels.has(def):
+		BreweryModels.site(m, s, b, progress)
+		return m.build()
 	var r := BuildingModels.covered(def)
 	_ground(m, def, b, true)
 	if AnnexModels.has(def, b):
@@ -351,6 +360,8 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 static func hearth(def: BuildingDef) -> Vector3:
 	if DairyModels.has(def):
 		return DairyModels.hearth()
+	if BreweryModels.has(def):
+		return BreweryModels.hearth()
 	if LeatherModels.has(def):
 		return LeatherModels.hearth(def)
 	var r := BuildingModels.covered(def)
@@ -362,6 +373,8 @@ static func hearth(def: BuildingDef) -> Vector3:
 static func chimney_top(def: BuildingDef) -> Vector3:
 	if DairyModels.has(def):
 		return DairyModels.chimney_top()
+	if BreweryModels.has(def):
+		return BreweryModels.chimney_top()
 	var at := hearth(def)
 	return Vector3(BuildingModels.covered(def).end.x + 0.05 if def.id == &"bakery" else at.x, _ridge(def, 1.0) + 0.75, at.z)
 

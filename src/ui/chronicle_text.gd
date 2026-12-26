@@ -89,6 +89,8 @@ static func line(entry: Dictionary) -> String:
 			return "Całe zboże zebrane! Dziś wieczorem święto plonów."
 		"feast":
 			return "Święto plonów trwa! Grają, tańczą i nikt nie myśli o spaniu."
+		"feast_barrel":
+			return "Na święto wtoczyła się beczka: %s. Orkiestra od razu gra weselej!" % ("cydr" if a == "cider" else "piwo")
 		"first_forage":
 			return "Zbieracze przynieśli pierwszy kosz z lasu. Pachnie cała chata!"
 		"first_game":
@@ -176,7 +178,7 @@ static func symbol(kind: String) -> String:
 			return "pig"
 		"cows_landed", "cows_left", "first_cows", "first_milk", "first_calf":
 			return "cow"
-		"feast_today", "feast":
+		"feast_today", "feast", "feast_barrel":
 			return "bell"
 		"letter_came", "letters_came", "letter_done", "privilege", "mail_back":
 			return "letter"

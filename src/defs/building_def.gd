@@ -120,6 +120,8 @@ func produces() -> bool:
 @export var least_cells: int = 20
 ## An open quarry: ledges cut into the rock, no walls and no inside.
 @export var pit := false
+## Makes something nobody needs for living: it gets only what is left of food and grain when there is enough for days.
+@export var luxury := false
 ## A windmill's sails above the door, turning while it works.
 @export var sails := false
 ## A shipyard at the shore with a slipway into the water; each of its work cycles is one stage of a ship.

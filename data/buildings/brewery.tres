@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_psy8p"]
+
+[resource]
+script = ExtResource("1_psy8p")
+id = &"brewery"
+display_name = "Wytwórnia trunków"
+description = "Na jednym dziedzińcu powstaje cydr z jabłek i piwo ze zboża i chmielu, na zmianę, zależnie od tego, co jest pod ręką. Piwowarzy biorą tylko nadwyżki, więc chleba nikomu nie zabraknie. Beczki idą na sprzedaż i na święto plonów. Każdą partię ktoś musi spróbować. Bardzo poważnie."
+category = &"food"
+footprint = Vector2i(13, 11)
+gaps = Array[Rect2i]([Rect2i(10, 8, 3, 3)])
+door = Vector2i(8, 11)
+build_cost = Dictionary[StringName, int]({
+&"planks": 22,
+&"stone": 40,
+&"wood": 22
+})
+build_time = 560
+workers = 2
+job_male = "piwowar"
+job_female = "piwowarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"apples": 4
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"cider": 2
+})
+recipe_time = 120
+second_inputs = Dictionary[StringName, int]({
+&"grain": 2,
+&"hops": 2
+})
+second_outputs = Dictionary[StringName, int]({
+&"beer": 2
+})
+buffer_cycles = 6
+wall_color = Color(0.62, 0.6, 0.56, 1)
+roof_color = Color(0.65, 0.26, 0.17, 1)
+wall_height = 2.9
+chimney = true
+luxury = true
+work_spots = Array[Vector3]([Vector3(-0.4, -0.12, 180), Vector3(3.3, 2, 0)])
+work_poses = Array[String](["bench", "bench"])

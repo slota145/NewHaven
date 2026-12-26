@@ -25,6 +25,9 @@ const SALE_METRES := 40.0
 ## Loads a docker takes at once to a ship (on a barrow).
 const DOCKER_LOADS := 2
 
+const GRAIN := &"grain"
+## Days of bread for everybody that a brewery leaves in the stores as grain.
+const KEEP_GRAIN_DAYS := 10
 ## Kept in a granary though nobody eats it as it is.
 const RAW_FOOD: Array[StringName] = [&"grain", &"flour"]
 
@@ -439,6 +442,15 @@ func _load(h: Haul, b: Building) -> void:
 	_count(h, 1)
 
 
+## How much of a good may be taken out of the stores for a building: for a brewery only what nobody will miss.
+func to_spare(def: BuildingDef, good: StringName) -> int:
+	if not def.luxury:
+		return _sim.stockpile.amount(good)
+	if good == GRAIN:
+		return maxi(_sim.stockpile.amount(good) - ceili(_sim.food.daily_need() * KEEP_GRAIN_DAYS), 0)
+	return _sim.letters.spare(good)
+
+
 func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 	var best: Haul = null
 	var best_score := INF
@@ -476,7 +488,7 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 					var coming: int = b.input.get(good, 0) + _promised(id, good, true)
 					urgent = coming < recipe[good] and def.recipe_inputs.has(good) and b.flock == null
 					count = mini(ProductionSystem.wanted(b, def, good) - coming,
-						_sim.stockpile.amount(good) - _booked.get(good, 0))
+						to_spare(def, good) - _booked.get(good, 0))
 				else:
 					count = b.output.get(good, 0) - _promised(id, good, false)
 					if b.status != ProductionSystem.Status.OUTPUT_FULL:

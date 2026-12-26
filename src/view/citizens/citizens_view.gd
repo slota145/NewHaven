@@ -509,6 +509,11 @@ func _process(delta: float) -> void:
 						* Transform3D(Basis(Vector3.BACK, 1.45), GranaryWork.ON_SHOULDER + (Vector3.ZERO if haul.good == &"grain" else Vector3(0.28, -0.03, 0))))
 				else:
 					_show_load(haul.good, Transform3D(basis, pos + basis * LOAD))
+			elif c.errand in HarvestFeast.DRINKS and c.walk and not _on_water(pos):
+				# a whole barrel for the feast
+				var gone := c.walk.progress(time)
+				pose = BreweryWork.ROLL + fmod(gone / BreweryWork.STEP, 1.0) * 0.998
+				_show_load(StringName("cask_" + c.errand), Transform3D(Basis(Vector3.UP, yaw), pos) * BreweryWork.before(Vector3.ZERO, gone, 1.35))
 			elif c.errand_n > 0 and c.walk:
 				# something for the own house, or apples from its tree
 				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
@@ -1241,7 +1246,7 @@ func _craft_load(c: Citizen) -> StringName:
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	if b.status != ProductionSystem.Status.WORKING or not b.cycle_active:
 		return &""
-	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b))
+	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b), b.second)
 
 
 ## The boot and the thread in the shoemaker's hands.
@@ -1710,7 +1715,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or GranaryWork.in_open(_keeps(c, b)) else Indoors.UNSEEN
 		if _tidies(c, b) != StoreWork.Job.INSIDE:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -1848,7 +1853,7 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		local = Bakery.place(b, def, job) if job >= 0 else def.work_spots[0]
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
-		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b))
+		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second)
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
 		local = GranaryWork.AT[_keeps(c, b)]
@@ -2261,7 +2266,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		var job := _bakes(c, b)
 		return Bakery.pose(b, def, _part_of_tick(), beat) if job >= 0 else 9.0 + beat * 0.5
 	if LeatherWork.does(b.def_id):
-		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + c.id * 1.7)
+		# at the brewery two push the same bar
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id == BreweryModels.BREWERY else c.id * 1.7), b.second)
 	if _cranks(c, b):
 		_cranking[b.id] = at
 		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)
@@ -2654,6 +2660,10 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= BreweryWork.ROLL:
+		if c.act == Citizen.Act.FEAST:
+			return &"mug"
+		return &"ladle" if pose >= BreweryWork.TASTE and pose < BreweryWork.WALK else &""
 	if pose >= PUSHING:
 		return &"shears" if pose >= PRUNING and pose < ON_LADDER else &""
 	if pose >= ANVIL:

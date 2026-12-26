@@ -107,6 +107,11 @@ func _initialize() -> void:
 		Color(0.94, 0.9, 0.82), Color(0.42, 0.33, 0.22), 2.6, true,
 		{"workers": 1, "inputs": {&"milk": 4}, "outputs": {&"cheese": 5}, "time": 60, "buffer": 6, "jobs": ["serowar", "serowarka"]}, [],
 		{"spots": [Vector3(-2.6, 1.0, 0)], "poses": ["bench"], "gaps": [Rect2i(0, 7, 5, 2)], "door": Vector2i(2, 7)})
+	_building(&"brewery", "Wytwórnia trunków", &"food", Vector2i(13, 11), {&"wood": 22, &"planks": 22, &"stone": 40}, 560,
+		"Na jednym dziedzińcu powstaje cydr z jabłek i piwo ze zboża i chmielu, na zmianę, zależnie od tego, co jest pod ręką. Piwowarzy biorą tylko nadwyżki, więc chleba nikomu nie zabraknie. Beczki idą na sprzedaż i na święto plonów. Każdą partię ktoś musi spróbować. Bardzo poważnie.",
+		Color(0.62, 0.6, 0.56), Color(0.65, 0.26, 0.17), 2.9, true,
+		{"workers": 2, "inputs": {&"apples": 4}, "outputs": {&"cider": 2}, "second": [{&"grain": 2, &"hops": 2}, {&"beer": 2}], "time": 120, "buffer": 6, "jobs": ["piwowar", "piwowarka"]}, [],
+		{"luxury": true, "spots": [Vector3(-0.4, -0.12, 180), Vector3(3.3, 2.0, 0)], "poses": ["bench", "bench"], "gaps": [Rect2i(10, 8, 3, 3)], "door": Vector2i(8, 11)})
 	_building(&"field", "Pole zboża", &"food", Vector2i(10, 8), {&"wood": 4}, 180,
 		"Obrysuj kawałek ziemi: im większe pole, tym więcej zboża. Sieje się latem i jesienią, a żniwa są raz w roku, na początku lata: wtedy pomaga każdy, kto ma wolne ręce. Jeden zbiór starcza na długo, więc do pierwszych żniw osadę muszą wyżywić rybacy, myśliwi i zbieracze.", Color(0.43, 0.29, 0.17), Color(0.88, 0.71, 0.31), 1.0, false,
 		{"workers": 2, "outputs": {&"grain": 576}, "time": 1680, "jobs": ["rolnik", "rolniczka"]}, [],
@@ -120,7 +125,7 @@ func _initialize() -> void:
 		{"workers": 2, "outputs": {&"apples": 240}, "time": 1200, "jobs": ["sadownik", "sadowniczka"]}, [],
 		{"field": true, "orchard": true, "least": 40, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
 	_building(&"hop_garden", "Chmielnik", &"food", Vector2i(12, 8), {&"wood": 16, &"stone": 8}, 260,
-		"Chmiel wspina się po linach na wysokie tyczki, więc chmielarze pracują na szczudłach. Sadzi się go raz, a szyszki zbiera co roku pod koniec lata. Na razie idą na sprzedaż do portu, a kiedyś będzie z nich piwo.", Color(0.4, 0.3, 0.18), Color(0.66, 0.74, 0.3), 1.0, false,
+		"Chmiel wspina się po linach na wysokie tyczki, więc chmielarze pracują na szczudłach. Sadzi się go raz, a szyszki zbiera co roku pod koniec lata. Bierze je wytwórnia trunków na piwo, a chętnie kupują je też statki.", Color(0.4, 0.3, 0.18), Color(0.66, 0.74, 0.3), 1.0, false,
 		{"workers": 2, "outputs": {&"hops": 120}, "time": 1200, "jobs": ["chmielarz", "chmielarka"]}, [],
 		{"field": true, "hops": true, "least": 40, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
 	_building(&"mill", "Młyn", &"food", Vector2i(6, 6), {&"wood": 14, &"planks": 14}, 480,
@@ -262,6 +267,10 @@ func _initialize() -> void:
 		"Konfitur jeszcze nie ma. Są za to liście i duże nadzieje.", {&"seedlings": 8})
 	_letter(&"admiral_hops", &"admiral", "Marynarze odmawiają picia wody, bo „w niej się pływa”. Kto ma chmiel, ten ma spokój na pokładzie. Przyślijcie parę koszy!",
 		"Załoga śpiewa, okręt płynie prosto. No, prawie prosto.", {&"hops": 20}, {&"planks": 10})
+	_letter(&"king_cider", &"king", "Nadworny medyk zalecił mi jabłka. Nie sprecyzował, w jakiej postaci, więc proszę o cydr. Zdrowie króla to poważna sprawa!",
+		"Medyk zapytał, skąd ten dobry humor. Powiedziałem, że z jabłek. Zapisał to w księgach.", {&"cider": 14})
+	_letter(&"admiral_beer", &"admiral", "Moja załoga policzyła, że do Waszego portu jest dokładnie osiem beczek drogi. Mapa podaje mile, ale marynarze mapie nie ufają.",
+		"Pomyłka w rachunkach: było dziewięć beczek drogi. Załoga prosi, żeby policzyć jeszcze raz.", {&"beer": 12}, {&"planks": 15})
 	_guests()
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
 		{&"wood": 60, &"planks": 30, &"bread": 40}, 1.0, false, 3, 2)
@@ -275,10 +284,12 @@ func _initialize() -> void:
 ## Merchants from far away, their goods and their ships.
 func _guests() -> void:
 	_good(&"hops", "Chmiel", &"raw", Color(0.68, 0.77, 0.32))
+	_good(&"cider", "Cydr", &"goods", Color(0.87, 0.6, 0.24))
+	_good(&"beer", "Piwo", &"goods", Color(0.8, 0.53, 0.2))
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
 	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"bread"], 0.8,
@@ -287,7 +298,7 @@ func _guests() -> void:
 	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 
@@ -431,6 +442,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.pit = look.get("pit", false)
 	def.slip = look.get("slip", false)
 	def.rock_cells = look.get("rock", 0)
+	def.luxury = look.get("luxury", false)
 	def.sails = look.get("sails", false)
 	def.max_cut = look.get("cut", def.max_cut)
 	def.max_fill = look.get("fill", def.max_fill)

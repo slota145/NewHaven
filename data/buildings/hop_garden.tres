@@ -6,7 +6,7 @@
 script = ExtResource("1_alivj")
 id = &"hop_garden"
 display_name = "Chmielnik"
-description = "Chmiel wspina się po linach na wysokie tyczki, więc chmielarze pracują na szczudłach. Sadzi się go raz, a szyszki zbiera co roku pod koniec lata. Na razie idą na sprzedaż do portu, a kiedyś będzie z nich piwo."
+description = "Chmiel wspina się po linach na wysokie tyczki, więc chmielarze pracują na szczudłach. Sadzi się go raz, a szyszki zbiera co roku pod koniec lata. Bierze je wytwórnia trunków na piwo, a chętnie kupują je też statki."
 category = &"food"
 footprint = Vector2i(12, 8)
 build_cost = Dictionary[StringName, int]({

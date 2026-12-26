@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_5ugf3"]
+
+[resource]
+script = ExtResource("1_5ugf3")
+id = &"king_cider"
+writer = &"king"
+text = "Nadworny medyk zalecił mi jabłka. Nie sprecyzował, w jakiej postaci, więc proszę o cydr. Zdrowie króla to poważna sprawa!"
+thanks = "Medyk zapytał, skąd ten dobry humor. Powiedziałem, że z jabłek. Zapisał to w księgach."
+wants = Dictionary[StringName, int]({
+&"cider": 14
+})
+reward = Dictionary[StringName, int]({
+&"gold": 17
+})

@@ -37,11 +37,14 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, BreweryModels.BREWERY]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
-static func place(id: StringName, turn: int, p: float) -> Vector3:
+## second: it works by its second recipe (Building.second).
+static func place(id: StringName, turn: int, p: float, second := false) -> Vector3:
+	if id == BreweryModels.BREWERY:
+		return BreweryWork.place(turn, p, second)
 	if id == DairyModels.DAIRY:
 		return DairyWork.place(p)
 	if id == TailorModels.TAILOR:
@@ -54,7 +57,9 @@ static func place(id: StringName, turn: int, p: float) -> Vector3:
 
 
 ## The pose; `time` in seconds (stands still while the game is paused).
-static func pose(id: StringName, turn: int, p: float, time: float) -> float:
+static func pose(id: StringName, turn: int, p: float, time: float, second := false) -> float:
+	if id == BreweryModels.BREWERY:
+		return BreweryWork.pose(turn, p, time, second)
 	if id == DairyModels.DAIRY:
 		return DairyWork.pose(p, time)
 	if id == TailorModels.TAILOR:
@@ -86,7 +91,9 @@ static func seat(pose_now: float) -> float:
 
 
 ## What a tanner has in the arms on the way from one place to the next.
-static func carries(id: StringName, turn: int, p: float) -> StringName:
+static func carries(id: StringName, turn: int, p: float, second := false) -> StringName:
+	if id == BreweryModels.BREWERY:
+		return BreweryWork.carries(turn, p, second)
 	if id == DairyModels.DAIRY:
 		return DairyWork.carries(p)
 	return &"" if id != LeatherModels.TANNERY or turn else &"hide" if p < SCRAPED else &"wet_hide"
@@ -97,6 +104,8 @@ static func carries(id: StringName, turn: int, p: float) -> StringName:
 static func things(b: Building, p: float, walking: bool, time: float) -> Array[Array]:
 	if b.def_id == DairyModels.DAIRY:
 		return DairyWork.things(b, p, walking, time)
+	if b.def_id == BreweryModels.BREWERY:
+		return BreweryWork.things(b, p, walking, time)
 	if b.def_id == TailorModels.TAILOR:
 		return TailorWork.things(b, p)
 	var out: Array[Array] = []

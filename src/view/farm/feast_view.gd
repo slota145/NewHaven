@@ -19,6 +19,8 @@ const STEP := 1.03
 ## Corners where the poles of the garlands stand.
 const POLES: Array[Vector2] = [Vector2(-3.6, -4.9), Vector2(3.6, -4.9), Vector2(3.6, 4.9), Vector2(-3.6, 4.9)]
 const FAR := 160.0
+## A barrel stands on either side of the band.
+const BARREL_AT := Vector2(2.45, -4.15)
 
 ## Beats since the song began, as it is heard (SoundView; -1 = silent: they keep time themselves).
 var song := -1.0
@@ -51,7 +53,7 @@ func _process(_delta: float) -> void:
 	if _sim == null:
 		return
 	var feast := _sim.feast
-	var key := Vector3i(feast.place, feast.day_tick, _foods().hash() if feast.place >= 0 else 0)
+	var key := Vector3i(feast.place, feast.day_tick, hash([_foods(), feast.barrels]) if feast.place >= 0 else 0)
 	if key != _shown:
 		_shown = key
 		_build()
@@ -163,6 +165,9 @@ func look(c: Citizen, time: float) -> Array:
 				pose = 70.0 + (own if c.id % 4 else beat) * 0.99
 			elif c.id % 4 == 0 and feast.begun:
 				pose = 17.0 + own
+			if feast.begun and c.id % 4 and c.stage != Citizen.Stage.CHILD and not feast.barrels.is_empty() and (c.id + floori(time / 26.0)) % 3 != 0:
+				# a sip now and then, between the claps
+				pose = BreweryWork.TASTE + fposmod(ms / 5.2 + c.id * 0.31, 1.0) * 0.99
 	var at := _centre + off
 	return [Vector4(at.x, _ground(at) + up, at.y, yaw), pose]
 
@@ -199,6 +204,11 @@ func _build() -> void:
 	_add(_wood_pile(), at)
 	_add(_poles(false), Vector3(_centre.x, 0, _centre.y))
 	_add(_wreath(), Vector3(_centre.x, _ground(_centre + Vector2(0, -5.2)), _centre.y - 5.2))
+	var side := -1.0
+	for good: StringName in _sim.feast.barrels:
+		var here := _centre + Vector2(side, 1.0) * BARREL_AT
+		_node(_barrel(good).build(), _wood, Vector3(here.x, _ground(here), here.y))
+		side = 1.0
 	_lamps = _node(_poles(true).build(), _glow, Vector3(_centre.x, 0, _centre.y))
 	for i: int in 8:
 		var d := Vector2.ZERO if i == 0 else Vector2.from_angle(i * TAU / 7.0) * (0.42 + 0.1 * (i % 2))
@@ -247,6 +257,27 @@ func _node(mesh: ArrayMesh, material: Material, at: Vector3) -> MeshInstance3D:
 	node.visibility_range_end = FAR
 	add_child(node)
 	return node
+
+
+## A barrel on its trestle with a tap, and mugs on a stump beside it.
+static func _barrel(good: StringName) -> MeshBuilder:
+	var m := MeshBuilder.new()
+	for z: float in [-0.24, 0.24]:
+		for x: float in [-1.0, 1.0]:
+			m.beam(Vector3(x * 0.3, -0.2, z), Vector3(x * 0.17, 0.5, z), 0.09, WOOD)
+		m.box(Vector3(-0.3, 0.42, z - 0.05), Vector3(0.3, 0.5, z + 0.05), PALE, true)
+	var cask := MeshBuilder.new()
+	BreweryWork.thing(cask, StringName("cask_" + good))
+	m.append(cask, Transform3D(Basis(Vector3.UP, -PI * 0.5) * Basis.from_scale(Vector3.ONE * 1.35), Vector3(0, 0.8, 0)))
+	m.beam(Vector3(0, 0.62, 0.44), Vector3(0, 0.62, 0.58), 0.05, PALE)
+	m.box(Vector3(-0.02, 0.64, 0.53), Vector3(0.02, 0.74, 0.57), WOOD, true)
+	m.box(Vector3(-0.09, 0.0, 0.46), Vector3(0.09, 0.16, 0.64), PALE)
+	m.box(Vector3(0.42, -0.2, -0.05), Vector3(0.78, 0.42, 0.3), WOOD)
+	for i: int in 3:
+		var at := Vector3(0.5 + 0.11 * i, 0.42, 0.04 + 0.1 * (i % 2))
+		m.box(at + Vector3(-0.04, 0, -0.04), at + Vector3(0.04, 0.1, 0.04), PALE)
+		m.box(at + Vector3(-0.036, 0.1, -0.036), at + Vector3(0.036, 0.125, 0.036), LINEN)
+	return m
 
 
 ## A long table with a cloth, benches on both sides, jugs, mugs and food.

@@ -37,14 +37,14 @@ func _model(def: BuildingDef) -> void:
 		ok = ok and box.position.x > -half.x - 0.1 and box.end.x < half.x + 0.1
 		ok = ok and box.position.z > -half.y - 0.1 and box.end.z < half.y + 0.35
 		ok = ok and absf(box.end.y - far.get_aabb().end.y) < 0.6
-		if def.chimney:
+		if def.chimney and not BreweryModels.has(def):  # the kettle there stands in the yard
 			ok = ok and absf(box.end.y - WorkshopModels.chimney_top(def).y) < 0.6
 		var parts := WorkshopModels.parts(def, by_look[which])
 		ok = ok and (parts["walls"] as Array).size() == (0 if def.open_walls else 4)
 		for wall: ArrayMesh in parts["walls"]:
 			ok = ok and _triangles(wall) > 10
 	# two wings and a tower, of which a settlement has one or two
-	check(ok and most < (11000 if GranaryModels.has(def) else 7500), "%s: on its plot, simple from far away (at most %d triangles)" % [def.id, most])
+	check(ok and most < (14000 if BreweryModels.has(def) else 11000 if GranaryModels.has(def) else 7500), "%s: on its plot, simple from far away (at most %d triangles)" % [def.id, most])
 	var b := by_look[0]
 	b.done = false
 	var heights: Array[float] = []

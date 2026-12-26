@@ -61,6 +61,8 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	var home: Household = _sim.population.households.get(c.household_id)
 	if _sim.feast.is_here(c) or c.act == Citizen.Act.FEAST:
 		out[&"feast"] = 6.0
+		if c.stage != Citizen.Stage.CHILD and not _sim.feast.barrels.is_empty():
+			out[&"feast_drinks"] = 4.0
 		if child:
 			out[&"child"] = 1.0
 		return out

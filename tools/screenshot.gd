@@ -144,6 +144,10 @@ func _run() -> void:
 		await _cows(game, out, part)
 		quit()
 		return
+	if part.begins_with("brewery_"):
+		await _brewery(game, out, part)
+		quit()
+		return
 	if part.begins_with("dairy_"):
 		await _dairy(game, out, part)
 		quit()
@@ -2718,6 +2722,115 @@ func _dairy(game: Node, out: String, part: String) -> void:
 			break
 
 
+## The house of cider and beer: its looks (brewery_look), how it is built (brewery_site), looking in (brewery_open), cider
+## (brewery_cider) and beer (brewery_beer) being made.
+func _brewery(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(3, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	var o := Vector2i.ZERO
+	for x: int in range(20, size - 40, 3):
+		for z: int in range(20, size - 40, 3):
+			if o == Vector2i.ZERO and _free(sim, Rect2i(x - 3, z - 3, 19, 17)) and sim.buildings.check(&"brewery", Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+				o = Vector2i(x, z)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"brewery", o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * (o.y + 5) + o.x + 6
+	_clear_around(game, middle, 24.0)
+	_hour(sim, 10)
+	if part == "brewery_site":
+		for p: float in [0.1, 0.3, 0.5, 0.65, 0.82, 0.93]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 25.0, 19.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	var stock := func() -> void:
+		b.output[&"cider"] = 11
+		b.output[&"beer"] = 9
+		b.input[&"apples"] = 20
+		b.input[&"grain"] = 6
+		b.input[&"hops"] = 6
+	stock.call()
+	if part == "brewery_look":
+		for yaw: float in [20.0, 330.0, 65.0, 155.0, 250.0]:
+			_look(game, middle, yaw, 18.0)
+			await _frames(10)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, 20.0, 70.0)
+		await _frames(10)
+		_save(out, "far")
+		game.build_bar.visible = false
+		_look(game, middle - 3 * size, 15.0, 21.0)
+		await _frames(10)
+		_save(out, "whole")
+		return
+	if part == "brewery_open":
+		game.build_tool.selected.emit(b.id)
+		for yaw: float in [20.0, 200.0]:
+			_look(game, middle, yaw, 15.0)
+			await _frames(30)
+			_save(out, "open_%d" % roundi(yaw))
+		return
+	var beer := part in ["brewery_beer", "brewery_stir", "brewery_taste"]
+	_hour(sim, 8)
+	var def: BuildingDef = sim.building_defs[&"brewery"]
+	var done: Dictionary[int, bool] = {}
+	var ats: Array[float] = [0.1, 0.3, 0.55, 0.72, 0.87, 0.94]
+	if beer:
+		ats = [0.15, 0.38, 0.52, 0.68, 0.86, 0.94]
+	if part in ["brewery_stir", "brewery_taste", "brewery_press", "brewery_mill"]:
+		# the same thing from close by, moment after moment
+		ats = [{"brewery_stir": 0.15, "brewery_taste": 0.9, "brewery_press": 0.6, "brewery_mill": 0.15}[part]]
+	for i: int in 900:
+		stock.call()
+		b.input.erase(&"apples" if beer else &"hops")
+		sim.step()
+		game.citizens_view._process(0.0)
+		var p := ProductionSystem.smooth_progress(b, def, 0.0)
+		var n := ats.find_custom(func(at: float) -> bool: return absf(p - at) < 0.014)
+		var there := sim.workforce.workers_of(b.id).filter(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null)
+		if b.cycle_active and b.second == beer and n >= 0 and not done.has(n) and there.size() == 2:
+			done[n] = true
+			var a := BreweryWork.place(0, p, beer)
+			var c := BreweryWork.place(1, p, beer)
+			var at := a if n % 2 == 0 else c
+			var w := BuildingModels.within(b, Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y))).origin
+			_arrive(game)
+			if ats.size() == 1:
+				for k: int in 9:
+					_look(game, sim.region.index(floori(w.x), floori(w.z)), 60.0 if part == "brewery_stir" else -40.0 if part == "brewery_press" else 25.0, 5.0)
+					if part == "brewery_taste":
+						var t := BreweryWork.place(1, p, beer)
+						var h := BuildingModels.within(b, Transform3D(Basis.IDENTITY, Vector3(t.x, 0, t.y))).origin
+						_look(game, sim.region.index(floori(h.x), floori(h.z)), 20.0, 6.0)
+					if part == "brewery_mill":
+						sim.step()
+					var away := Vector3(sin(game.rig.yaw), 0, cos(game.rig.yaw))
+					game.rig.target -= away * 1.7
+					game.rig.snap()
+					game.citizens_view._seconds += 0.55
+					game.citizens_view._process(0.0)
+					await _frames(3)
+					_save(out, "moment_%d" % k)
+				break
+			_look(game, sim.region.index(floori(w.x), floori(w.z)), 30.0 if n % 2 == 0 else -20.0, 7.0)
+			await _frames(6)
+			_save(out, "work_%d" % n)
+			stock.call()
+			_look(game, middle, 5.0, 13.0)
+			await _frames(4)
+			_save(out, "yard_%d" % n)
+		if done.size() == ats.size():
+			break
+
+
 ## So many seconds of the game for the sheep, without drawing them.
 func _run_sheep(game: Node, seconds: float) -> void:
 	var sim: Simulation = game.runner.simulation
@@ -4718,7 +4831,7 @@ func _feast(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
 	sim.population.add_settlers(16, 8)
-	for good: StringName in [&"bread", &"fish", &"meat", &"apples", &"berries"]:
+	for good: StringName in [&"bread", &"fish", &"meat", &"apples", &"berries", &"cider", &"beer"]:
 		sim.stockpile.add(good, 900)
 	_place_apart(sim, &"storehouse")
 	for i: int in 3:
@@ -4731,6 +4844,28 @@ func _feast(game: Node, out: String, part: String) -> void:
 	if feast.place < 0:
 		return
 	_clear_around(game, feast.place, 22.0)
+	if part == "feast_drinks":
+		# somebody on the way with a barrel, then the barrels and those who drink
+		for i: int in 200:
+			sim.step()
+			var with := sim.population.citizens.values().filter(func(c: Citizen) -> bool: return c.errand in HarvestFeast.DRINKS and c.errand_n > 0 and c.walk != null)
+			if not with.is_empty():
+				for k: int in 6:
+					for n: int in 11:
+						sim.step()
+					_look(game, sim.routine.cell_now(with[0]), 40.0, 11.0)
+					await _frames(6)
+					_save(out, "roll_%d" % k)
+				break
+		while not feast.begun or sim.calendar.minute_of_day(sim.tick) < 21 * 60:
+			sim.step()
+		print("barrels ", feast.barrels)
+		for yaw: float in [0.0, 40.0, 320.0]:
+			_look(game, feast.place - 3 * sim.region.size, yaw, 9.0)
+			await _arrive(game)
+			await _settle(game)
+			_save(out, "barrels_%d" % yaw)
+		return
 	if part == "feast":
 		while feast.ready < 90:
 			sim.step()

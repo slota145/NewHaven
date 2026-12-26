@@ -418,6 +418,8 @@ func _refresh() -> void:
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
 	lines.append(_status_line(status))
+	if def.luxury and status == ProductionSystem.Status.NO_INPUT:
+		lines.append("Piwowarzy biorą tylko nadwyżki: jabłka, gdy jedzenia jest na ponad %d dni, a zboże, gdy zostaje go w składach na %d dni chleba." % [roundi(Letters.KEEP_FOOD_DAYS), LogisticsSystem.KEEP_GRAIN_DAYS])
 	var team: PackedStringArray = []
 	for c: Citizen in _sim.workforce.workers_of(b.id):
 		team.append(c.given_name)

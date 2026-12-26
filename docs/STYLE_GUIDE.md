@@ -54,8 +54,8 @@
 | `../people/shipwright_poses_v01.jpg` | praca szkutników: młotek, uszczelnianie, smoła, cieślica, kołowrót, noszenie desek (`ShipWork`) |
 | `../buildings/orchard_v01.jpg` | **sad jabłoni**: drzewa od sadzonki do starej jabłoni w każdej porze roku, płot, drabina, skrzynki (w grze: `OrchardModels`, `OrchardNode`) |
 | `../buildings/hop_garden_v01.jpg` | **chmielnik**: tyczki, sznury, pnącza od pędów do szyszek, murki, szczudła i hak (w grze: `HopModels`, `HopNode`) |
-| `../people/tavern_orchard_poses_v01.jpg` | **stroje i praca**: sadownicy i chmielarze (w grze); karczmarz, piwowar i marynarze na później |
-| `../buildings/brewery_v01.jpg` | **wytwórnia trunków** (następny krok) |
+| `../people/tavern_orchard_poses_v01.jpg` | **stroje i praca**: sadownicy, chmielarze i piwowarzy (w grze); karczmarz i marynarze na później |
+| `../buildings/brewery_v01.jpg` | **wytwórnia trunków** (w grze) |
 | `../port/tavern_v01.jpg`, `tavern_details_v01.jpg`, `tavern_evening_v01.jpg` | **karczma portowa**: bryła, wnętrze, sprzęty i wieczorny nastrój (prompty: `tavern.md`) |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |
 | `palette_v01.png` | paleta poniżej |

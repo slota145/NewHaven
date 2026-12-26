@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_nlbvm"]
+
+[resource]
+script = ExtResource("1_nlbvm")
+id = &"admiral_beer"
+writer = &"admiral"
+text = "Moja załoga policzyła, że do Waszego portu jest dokładnie osiem beczek drogi. Mapa podaje mile, ale marynarze mapie nie ufają."
+thanks = "Pomyłka w rachunkach: było dziewięć beczek drogi. Załoga prosi, żeby policzyć jeszcze raz."
+wants = Dictionary[StringName, int]({
+&"beer": 12
+})
+reward = Dictionary[StringName, int]({
+&"gold": 15,
+&"planks": 15
+})

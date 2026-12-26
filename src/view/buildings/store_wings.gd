@@ -30,8 +30,8 @@ const SACK := 12
 ## What lies on the rack, two places each.
 const RACK: Array[StringName] = [&"hide", &"leather", &"shoes", &"coat", &"wool", &"fish", &"meat", &"bread", &"cabbages", &"carrots", &"onions", &"turnips", &"beans", &"pumpkins"]
 const FORAGED: Array[StringName] = [&"berries", &"mushrooms", &"herbs", &"nuts", &"apples"]
-## Rare things from far away (and fragrant hops) stand by themselves beside the stones, where everybody can admire them.
-const FROM_AFAR: Array[StringName] = [&"spices", &"glass", &"seedlings", &"hops"]
+## Rare things from far away (and fragrant hops, cider and beer) stand by themselves beside the stones, where everybody can admire them.
+const FROM_AFAR: Array[StringName] = [&"spices", &"glass", &"seedlings", &"hops", &"cider", &"beer"]
 ## Bundles that find room.
 const WOOD_MOST := 24
 const PLANKS_MOST := 18

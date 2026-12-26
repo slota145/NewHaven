@@ -367,6 +367,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			CowModels.thing(b, good)
 		&"cheese", &"cheese_wheel", &"cheese_raw", &"cheese_cut", &"cheese_mould", &"curd", &"kettle_milk", &"press_board":
 			DairyWork.thing(b, good)
+		&"cider", &"beer", &"cask_cider", &"cask_beer", &"apple_bar", &"apple_stone", &"mill_apples", &"mill_pulp", &"pulp_pail", &"tub_pulp", &"cider_press", &"juice_drop", &"wort_drop", &"mash", &"hop_bit":
+			BreweryWork.thing(b, good)
 		&"gold":
 			# a small chest with iron bands, its lid not quite shut
 			b.box(Vector3(-0.27, -0.17, -0.18), Vector3(0.27, 0.05, 0.18), Color("#7a4e2c", 0.0), true)

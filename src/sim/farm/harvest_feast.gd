@@ -27,6 +27,9 @@ const SEATS := 14
 const DANCERS := 10
 const MUSICIANS := 3
 const STANDING := GUESTS - SEATS - DANCERS - MUSICIANS
+## What grown-ups drink there if there is any, and how much of it one of them rolls to the place in a barrel.
+const DRINKS: Array[StringName] = [&"cider", &"beer"]
+const BARREL := 8
 
 ## The cell of the fire (-1 = no feast now), and the midnight its day began.
 var place := -1
@@ -38,6 +41,9 @@ var ready := 0
 var begun := false
 ## Citizen id -> slot.
 var guests: Dictionary[int, int] = {}
+## Guests who roll a barrel here on their way, and what is in it; and what has arrived.
+var rollers: Dictionary[int, StringName] = {}
+var barrels: Dictionary[StringName, int] = {}
 ## The year of the last feast.
 var last_year := -1
 var _sim: Simulation
@@ -106,6 +112,75 @@ func calls(c: Citizen) -> bool:
 ## Ticks until it is over.
 func left() -> int:
 	return maxi(day_tick + ENDS - _sim.tick, 1)
+
+
+# --- drinks --------------------------------------------------------------------------------------------------
+
+## One grown-up for each drink there is; those who play have their hands full.
+func _send_for_drinks() -> void:
+	rollers.clear()
+	barrels.clear()
+	var free: Array[int] = []
+	for id: int in guests:
+		if _sim.population.citizens[id].stage == Citizen.Stage.ADULT and role(guests[id]) != Role.MUSIC:
+			free.append(id)
+	# best somebody who has no work today and is not far from a store: they come last in the list
+	var far := {}
+	for id: int in free:
+		var c := _sim.population.citizens[id]
+		var here := _sim.routine.cell_now(c) if c.cell >= 0 else place
+		var store := _sim.logistics.store_near(here)
+		far[id] = Walk.centre(here, _sim.region.size).distance_to(Walk.centre(maxi(store, 0), _sim.region.size)) + (1000.0 if c.workplace_id else 0.0)
+	free.sort_custom(func(a: int, b: int) -> bool: return far[a] > far[b] if far[a] != far[b] else a < b)
+	for good: StringName in DRINKS:
+		if _sim.stockpile.amount(good) > 0 and not free.is_empty():
+			rollers[free.pop_back()] = good
+
+
+## Somebody on the way for a barrel, or with one: where they go next (they carry it through a brook rather than stay away).
+## False = there is nothing (more) to bring.
+func brings(c: Citizen) -> bool:
+	if c.errand != &"" and c.errand not in DRINKS:
+		return false  # first the window at home
+	if not rollers.has(c.id) or not calls(c):
+		if c.errand in DRINKS:
+			_put_back(c)
+		return false
+	var good := rollers[c.id]
+	if c.errand == &"":
+		var store := _sim.logistics.store_near(c.cell, good)
+		if c.cell != store:
+			if store < 0 or _sim.paths.route(c.cell, store).is_empty() or _sim.paths.route(store, cell_of(c)).is_empty():
+				rollers.erase(c.id)
+				return false
+			_sim.routine.stay(c, Citizen.Act.ERRAND, store, 1, 0)
+			return true
+		var n := mini(_sim.stockpile.amount(good), BARREL)
+		if n <= 0:
+			rollers.erase(c.id)
+			return false
+		_sim.stockpile.add(good, -n)
+		c.errand = good
+		c.errand_n = n
+	if c.cell != cell_of(c):
+		if _sim.paths.route(c.cell, cell_of(c)).is_empty():
+			rollers.erase(c.id)
+			_put_back(c)
+			return false
+		_sim.routine.stay(c, Citizen.Act.ERRAND, cell_of(c), 1, 0)
+		return true
+	barrels[good] = barrels.get(good, 0) + c.errand_n
+	c.errand = &""
+	c.errand_n = 0
+	rollers.erase(c.id)
+	_sim.chronicle.add(&"feast_barrel", [good])
+	return false
+
+
+func _put_back(c: Citizen) -> void:
+	_sim.stockpile.add(c.errand, c.errand_n)
+	c.errand = &""
+	c.errand_n = 0
 
 
 # --- the slots ----------------------------------------------------------------------------------------------
@@ -179,6 +254,7 @@ func _announce() -> void:
 		place = -1
 		return
 	last_year = _sim.calendar.year(_sim.tick)
+	_send_for_drinks()
 	_sim.chronicle.add(&"feast_today", [])
 
 
@@ -284,6 +360,9 @@ static func _ground() -> Array[Vector2i]:
 				var here := Vector2(x, z)
 				if here.length() < RING + 0.8 or (absf(absf(x) - TABLE_X) < 1.3 and absi(z) <= 2):
 					_cells.append(Vector2i(x, z))
+		for barrel: Vector2i in [Vector2i(-2, -4), Vector2i(2, -4)]:
+			if not _cells.has(barrel):
+				_cells.append(barrel)
 		for slot: int in GUESTS:
 			var c := Vector2i((spot(slot) + Vector2(0.5, 0.5)).floor())
 			if not _cells.has(c):
@@ -340,6 +419,8 @@ func _clear() -> void:
 	place = -1
 	var people := guests.keys()
 	guests.clear()
+	rollers.clear()
+	barrels.clear()
 	for id: int in people:
 		var c: Citizen = _sim.population.citizens.get(id)
 		if c and c.act == Citizen.Act.FEAST:
@@ -352,7 +433,13 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for id: int in guests:
 		list.append_array([id, guests[id]])
-	return {"place": place, "seek": seek, "day": day_tick, "ready": ready, "begun": begun, "guests": list, "year": last_year}
+	var rolled: Array = []
+	for id: int in rollers:
+		rolled.append_array([id, String(rollers[id])])
+	var there: Array = []
+	for good: StringName in barrels:
+		there.append_array([String(good), barrels[good]])
+	return {"rollers": rolled, "barrels": there, "place": place, "seek": seek, "day": day_tick, "ready": ready, "begun": begun, "guests": list, "year": last_year}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -366,3 +453,11 @@ func from_dict(d: Dictionary) -> void:
 	var list: Array = d.get("guests", [])
 	for i: int in range(0, list.size() - 1, 2):
 		guests[int(list[i])] = int(list[i + 1])
+	rollers.clear()
+	var rolled: Array = d.get("rollers", [])
+	for i: int in range(0, rolled.size() - 1, 2):
+		rollers[int(rolled[i])] = StringName(rolled[i + 1])
+	barrels.clear()
+	var there: Array = d.get("barrels", [])
+	for i: int in range(0, there.size() - 1, 2):
+		barrels[StringName(there[i])] = int(there[i + 1])

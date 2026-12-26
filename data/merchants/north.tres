@@ -11,6 +11,6 @@ ship = &"guest_north"
 ship_name = "Zimny Nos"
 greeting = "U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie."
 farewell = "Ładownia pełna, brody rozmrożone. Bywajcie!"
-wants = Array[StringName]([&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops"])
+wants = Array[StringName]([&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider"])
 gives = &"gold"
 rate = 0.72

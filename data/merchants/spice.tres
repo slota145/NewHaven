@@ -11,5 +11,5 @@ ship = &"guest_spice"
 ship_name = "Wonny Wiatr"
 greeting = "Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!"
 farewell = "Dziękujemy! Gdy usłyszycie na morzu kichanie, to my."
-wants = Array[StringName]([&"bread", &"cheese", &"pancakes", &"eggs", &"apples"])
+wants = Array[StringName]([&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider"])
 gives = &"spices"
