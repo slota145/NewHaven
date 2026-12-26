@@ -51,7 +51,7 @@ func old_cloaks() -> bool:
 
 ## Somebody is cold when outdoors.
 func cold(c: Citizen) -> bool:
-	return winter() and not old_cloaks() and wants(c) and c.warm_until <= _sim.tick
+	return winter() and not old_cloaks() and wants(c) and c.warm_until <= _sim.tick and not _sim.comforts.warm(c)
 
 
 func pace(c: Citizen) -> float:

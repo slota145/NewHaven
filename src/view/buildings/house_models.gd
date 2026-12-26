@@ -157,6 +157,10 @@ static func _look_with(def: BuildingDef, b: Building) -> Look:
 
 ## Whether it is winter: then no flowers grow at the windows (BuildingsView).
 static var winter := false
+## Houses with coloured glass in their windows (the same dictionary as HomeComforts.glazed).
+static var glazed: Dictionary[int, bool] = {}
+static var _coloured := false
+const PANES: Array[Color] = [Color("#5fb6b9", GLASS), Color("#e0a94a", GLASS), Color("#cf7a5e", GLASS), Color("#8fc4a4", GLASS)]
 
 
 ## The finished house as one mesh, shared by all that look the same.
@@ -164,6 +168,9 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 	var key := "%s %s %d %d %s %.1f" % [def.id, AnnexModels.has(def, b), look_of(b), b.base_height - b.ground_low, detail, alpha]
 	if winter:
 		key += " winter"
+	_coloured = glazed.has(b.id)
+	if _coloured:
+		key += " glass"
 	if not _kept.has(key):
 		if _kept.size() >= KEPT:
 			_kept.clear()
@@ -197,6 +204,7 @@ static func clear() -> void:
 
 ## Pieces for looking inside, like BuildingModels.parts().
 static func parts(def: BuildingDef, b: Building) -> Dictionary:
+	_coloured = glazed.has(b.id)
 	var s := _look_with(def, b)
 	var r := BuildingModels.covered(def)
 	var base := MeshBuilder.new()
@@ -491,7 +499,13 @@ static func _large_windows(m: MeshBuilder, s: Look, f: Face, up: Face, wall: int
 static func _window(m: MeshBuilder, f: Face, u: float, y: float, w: float, h: float, s: Look, flowers: bool, detail: bool) -> void:
 	var a := u - w * 0.5
 	var b := u + w * 0.5
-	_flat(m, f, a, b, y, y + h, 0.05 if not s.logs else 0.1, PANE)
+	var out := 0.05 if not s.logs else 0.1
+	if _coloured:
+		for i: int in 4:
+			@warning_ignore("integer_division")
+			_flat(m, f, u if i % 2 else a, b if i % 2 else u, y + h * 0.5 * (i / 2), y + h * 0.5 * (i / 2 + 1), out, PANES[(i + roundi(u * 2.0 + 20.0)) % 4])
+	else:
+		_flat(m, f, a, b, y, y + h, out, PANE)
 	var shutter := w * 0.36
 	var deep := 0.09 if not s.logs else 0.13
 	_plate(m, f, a - 0.06 - shutter, a - 0.06, y - 0.02, y + h + 0.02, 0.0, deep, s.shutter)

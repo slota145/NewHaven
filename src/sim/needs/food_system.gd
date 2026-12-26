@@ -4,6 +4,14 @@ extends RefCounted
 ## one. When there is not enough, the families that went hungry longest are served first. Nobody dies of
 ## hunger: hungry families only have no more children until they have eaten.
 
+const SPICES := &"spices"
+## A pinch seasons a pot for so many loaves, and saves this part of the food.
+const POT := 15.0
+const SAVED := 0.2
+
+## The last supper was seasoned, and whether the chronicle knows about it.
+var seasoned := false
+var told_spices := false
 ## Half loaves already cut from the last loaf (0 or 1).
 var leftover := 0
 var _sim: Simulation
@@ -84,12 +92,25 @@ func _meal() -> void:
 		else:
 			eaten = have  # they share what is left
 			h.hungry_days += 1
-	_take(eaten)
+	_take(eaten - _season(eaten))
 	var hungry := hungry_families()
 	if hungry > 0 and before == 0:
 		_sim.chronicle.add(&"hunger", [str(hungry)])
 	elif hungry == 0 and before > 0:
 		_sim.chronicle.add(&"fed", [])
+
+
+## Puts spices in the pots, when there are any; a tasty soup goes further. Returns the half loaves that are saved.
+func _season(halves: int) -> int:
+	var pots := ceili(halves * 0.5 / POT)
+	seasoned = pots > 0 and _sim.stockpile.amount(SPICES) >= pots
+	if not seasoned:
+		return 0
+	_sim.stockpile.add(SPICES, -pots)
+	if not told_spices:
+		told_spices = true
+		_sim.chronicle.add(&"first_spices", [])
+	return maxi(floori(halves * SAVED), 1)
 
 
 func _take(halves: int) -> void:

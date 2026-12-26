@@ -78,7 +78,7 @@ func _ready() -> void:
 	add_child(ambience)
 	for i: int in VOICES:
 		_voices.append(_speaker())
-	for what: StringName in [&"mill", &"mill", &"fire", &"fire", &"ship", &"ship", &"cart", &"cart"]:
+	for what: StringName in [&"mill", &"mill", &"fire", &"fire", &"ship", &"ship", &"cart", &"cart", &"crane", &"crane"]:
 		var l := Loop.new()
 		l.what = what
 		_set_up(l.player)
@@ -126,7 +126,7 @@ func _set_up(p: AudioStreamPlayer3D) -> void:
 
 func _on_chronicle(entry: Dictionary) -> void:
 	match String(entry.get("k", "")):
-		"ship_sighted", "ship_moored", "ship_launched", "mail_back":
+		"ship_sighted", "ship_moored", "ship_launched", "mail_back", "guest_moored":
 			UiSound.play(&"bell", 5000)
 		"first_harvest", "first_vegetables", "feast_today":
 			UiSound.play(&"done", 4000)
@@ -240,12 +240,17 @@ func _look() -> void:
 	var work := work_volume()
 	var mills: Dictionary[int, Vector3] = {}
 	var wheels: Dictionary[int, Vector3] = {}
+	var cranes: Dictionary[int, Vector3] = {}
 	if work > 0.0 and buildings:
 		mills = buildings.turning_mills()
+		cranes = buildings.turning_cranes()
+		for at_deck: Vector3 in buildings.loads_down():
+			play(&"load_down", at_deck, work)
 	if work > 0.0 and citizens:
 		wheels = citizens.rolling
 	_choose(&"mill", mills)
 	_choose(&"cart", wheels)
+	_choose(&"crane", cranes)
 	var fires: Dictionary[int, Vector3] = {}
 	if feast and _sim.feast.burning():
 		fires[1] = feast.fire_at()
@@ -292,7 +297,7 @@ func _choose(what: StringName, sources: Dictionary[int, Vector3]) -> void:
 func _go_on(delta: float) -> void:
 	for l: Loop in _loops:
 		var target := 1.0 if l.source else 0.0
-		if l.what in [&"mill", &"cart"]:
+		if l.what in [&"mill", &"cart", &"crane"]:
 			target *= work_volume()
 		l.level = move_toward(l.level, target, delta * 1.4)
 		if l.level <= 0.0:

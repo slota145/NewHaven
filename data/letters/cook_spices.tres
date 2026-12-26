@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_ft74t"]
+
+[resource]
+script = ExtResource("1_ft74t")
+id = &"cook_spices"
+writer = &"cook"
+text = "Podobno zawijają do Was statki z Wysp Korzennych! U nas pieprz liczy się na ziarnka i król dostaje dwa. Podzielicie się?"
+thanks = "Król kichnął dwanaście razy i poprosił o dokładkę. Dziękuję!"
+wants = Dictionary[StringName, int]({
+&"spices": 6
+})
+reward = Dictionary[StringName, int]({
+&"gold": 13
+})

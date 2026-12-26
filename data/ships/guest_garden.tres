@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShipDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/ship_def.gd" id="1_fj8wr"]
+
+[resource]
+script = ExtResource("1_fj8wr")
+id = &"guest_garden"
+display_name = "Statek z Zielonych Wysp"
+half_width = 2.4
+foreign = true
+names = Array[String](["Pływający Ogródek"])

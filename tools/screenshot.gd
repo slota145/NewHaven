@@ -204,6 +204,10 @@ func _run() -> void:
 		await _docks(game, out, part)
 		quit()
 		return
+	if part.begins_with("guest"):
+		await _guest(game, out, part)
+		quit()
+		return
 	if part in ["cog", "cog_sea", "cog_gold", "cog_yard", "cog_load", "cog_ui", "mail", "mail_sea", "mail_yard"]:
 		await _cog(game, out, part)
 		quit()
@@ -3659,6 +3663,110 @@ func _big_quay(sim: Simulation, yard: Building) -> Rect2i:
 				return Rect2i(x, z, 31, out)
 	print("no quay for the brig")
 	return Rect2i()
+
+
+## Merchants from far away. guest_<id>: the ship at sea and at the pier; guest_ui: the panel; guest_home: coloured glass
+## and the fruit tree; guest_work: porters bring provisions.
+func _guest(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 8)
+	sim.stockpile.add_all({&"bread": 900, &"wood": 300, &"planks": 300, &"fish": 160, &"meat": 90, &"wool": 60, &"cheese": 80, &"carrots": 90, &"shoes": 12} as Dictionary[StringName, int])
+	if part == "guest_home":
+		await _guest_home(game, out)
+		return
+	var shore := Vector2i.ZERO
+	for dx: int in range(-60, 60, 5):
+		var x := roundi(map.size * 0.5) + dx
+		var z := map.size - 1
+		while z > 0 and map.is_water(x, z):
+			z -= 1
+		if sim.roads.plan(Vector2i(x, z), Vector2i(x + 2, mini(z + 24, map.size - 2)), RoadSystem.Kind.PIER_LOW).problem == RoadSystem.Problem.NONE:
+			sim.roads.build(Vector2i(x, z), Vector2i(x + 2, mini(z + 24, map.size - 2)), RoadSystem.Kind.PIER_LOW)
+			shore = Vector2i(x, z)
+			break
+	map.remove_trees_in(Rect2i(shore - Vector2i(14, 16), Vector2i(28, 24)))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	var guests := sim.fleet.guests
+	var id := StringName(part.trim_prefix("guest_"))
+	for other: StringName in sim.merchant_defs:
+		if other != (id if sim.merchant_defs.has(id) else &"spice"):
+			guests._past.append(other)
+	while guests.boat() == null:
+		sim.step()
+	var boat := guests.boat()
+	if part in ["guest_ui", "guest_work"]:
+		for i: int in guests.offers.size():
+			guests.answer(SeaGuests.What.TAKE, i)
+			if part == "guest_ui":
+				break
+	else:
+		while boat.pose(sim.tick).y > map.size + 30:
+			sim.step()
+		_sail_look(game, boat, 60.0, 25.0)
+		await _frames(40)
+		_save(out, "sea")
+	while not guests.moored():
+		sim.step()
+	if part in ["guest_ui", "guest_work"]:
+		while guests.offers[0].loaded < 10:
+			sim.step()
+	elif sim.calendar.minute_of_day(sim.tick) > 15 * 60 or sim.calendar.minute_of_day(sim.tick) < 9 * 60:
+		_hour(sim, 10)
+	for view: Array in [["panel", 60.0, 24.0]] if part == "guest_ui" else [["work", 115.0, 15.0], ["work2", 230.0, 17.0]] if part == "guest_work" else [["side", 80.0, 25.0], ["deck", 130.0, 11.0], ["bow", 35.0, 13.0]]:
+		if part == "guest_ui":
+			game.guest_panel.show()
+		_sail_look(game, boat, view[1], view[2])
+		await _frames(40)
+		_save(out, view[0])
+
+
+func _guest_home(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var day := GameCalendar.MINUTES_PER_DAY
+	var list: Array[Building] = []
+	for i: int in 5:
+		list.append(sim.buildings.buildings[_place_apart(sim, [&"house_large", &"house_medium", &"house_small"][i % 3])])
+	_hour(sim, 9)
+	for i: int in 200:
+		sim.step()
+	for h: Household in sim.population.households.values():
+		h.settled_tick = sim.tick - 5 * day
+	for i: int in 200:
+		sim.step()
+	var houses := sim.gardens.plots.keys()
+	# somebody brings a tree
+	sim.stockpile.add_all({&"glass": 2, &"seedlings": 1} as Dictionary[StringName, int])
+	var who: Citizen = null
+	for i: int in 1500:
+		sim.step()
+		for c: Citizen in sim.population.citizens.values():
+			if c.errand == &"seedlings" and c.errand_n and c.walk and i % 7 == 0:
+				who = c
+		if who:
+			break
+	if who:
+		var at := floori(who.walk.progress(sim.tick))
+		_look(game, who.walk.cells[at], 40.0, 8.0)
+		await _frames(20)
+		_save(out, "carried")
+	for i: int in houses.size():
+		sim.comforts.glazed[houses[i]] = true
+		sim.comforts.trees[houses[i]] = sim.tick - [9, 0, 5][i % 3] * day
+	for part: Array in [["spring", 0, 0], ["autumn", 12 * day, 0], ["evening", 0, 1]]:
+		sim.tick += int(part[1])
+		if part[2]:
+			_hour(sim, 21)
+		for k: int in 12:
+			game.buildings_view._process(0.1)
+			game.buildings_view.homes.update()
+		for i: int in 2 if part[0] == "spring" else [1, 0] if part[0] == "evening" else [0]:
+			var p: Vector4i = sim.gardens.plots[houses[i]]
+			_clear_around(game, sim.gardens.inside(p), 14.0)
+			_look(game, sim.gardens.inside(p), rad_to_deg(atan2(p.z, p.w)) + 25.0, 10.0)
+			await _frames(25)
+			_save(out, "%s_%d" % [part[0], i])
 
 
 ## The merchant cog. cog: at the pier and at sea; cog_yard: growing on the slipway; cog_load: porters and the hold;

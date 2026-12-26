@@ -229,6 +229,8 @@ func _decide(c: Citizen) -> void:
 			_go(c, Citizen.Act.BRING, door_cell(hut), 1, hut.id)
 			return
 		_put_wood(c, hut)
+	if c.errand != &"" and _sim.comforts.go_on(c):
+		return
 	if _sim.logistics.hauls.has(c.id) and _carry(c):
 		return
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
@@ -247,7 +249,7 @@ func _decide(c: Citizen) -> void:
 		_sim.forage.drop(c)
 	if _sim.feast.calls(c):
 		_go(c, Citizen.Act.FEAST, _sim.feast.cell_of(c), _sim.feast.left(), 0)
-	elif _sim.shoes.fetch(c, minute) or _sim.coats.fetch(c, minute) or _sim.coats.warm_up(c, minute):
+	elif _sim.shoes.fetch(c, minute) or _sim.coats.fetch(c, minute) or _sim.coats.warm_up(c, minute) or _sim.comforts.fetch(c, minute):
 		return
 	elif work:
 		_worker(c, work, minute)
@@ -760,6 +762,9 @@ func _arrive(c: Citizen) -> void:
 			_decide(c)
 	elif c.act == Citizen.Act.WARM:
 		_sim.coats.at_fire(c)
+	elif c.act == Citizen.Act.ERRAND:
+		if not _sim.comforts.go_on(c):
+			_decide(c)
 	elif c.act == Citizen.Act.PICK:
 		_sim.forage.arrive(c)
 	elif c.act == Citizen.Act.BRING:

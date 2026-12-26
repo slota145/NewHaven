@@ -229,13 +229,38 @@ static func load_of(good: StringName) -> ArrayMesh:
 			for s: float in [-1.0, 1.0]:
 				b.box(Vector3(s * 0.045 - 0.035, 0.11, -0.025), Vector3(s * 0.045 + 0.035, 0.135, 0.025), Color("#7fbf4c", 0.0), true)
 		&"seedlings":
-			b.box(Vector3(-0.17, 0, -0.12), Vector3(0.17, 0.11, 0.12), Color("#a87846", 0.0))
+			b.box(Vector3(-0.17, 0, -0.12), Vector3(0.17, 0.11, 0.12), Color("#a87846", 0.0), true)
 			b.box(Vector3(-0.15, 0.1, -0.1), Vector3(0.15, 0.12, 0.1), Color("#5d3d25", 0.0))
 			for i: int in 6:
 				@warning_ignore("integer_division")
 				var at := Vector3(-0.1 + (i % 3) * 0.1, 0.12, -0.05 + (i / 3) * 0.1)
 				b.box(at + Vector3(-0.01, 0, -0.01), at + Vector3(0.01, 0.07, 0.01), Color("#7fbf4c", 0.0))
 				b.box(at + Vector3(-0.04, 0.07, -0.02), at + Vector3(0.04, 0.09, 0.02), Color("#8fcf58", 0.0), true)
+		&"spices":
+			# three open sacks in a crate, each of another colour
+			b.box(Vector3(-0.32, -0.15, -0.19), Vector3(0.32, -0.02, 0.19), Color("#8a6238", 0.0), true)
+			for i: int in 3:
+				var x := -0.2 + i * 0.2
+				b.box(Vector3(x - 0.095, -0.12, -0.13), Vector3(x + 0.095, 0.09, 0.13), Color("#d9c49a" if i % 2 else "#cbb283", 0.0))
+				b.box(Vector3(x - 0.105, 0.06, -0.14), Vector3(x + 0.105, 0.1, 0.14), Color("#e8d9b4", 0.0), true)
+				var heap := [Color("#c23b1e", 0.0), Color("#efb01f", 0.0), Color("#8a4a22", 0.0)][i] as Color
+				b.box(Vector3(x - 0.08, 0.09, -0.1), Vector3(x + 0.08, 0.13, 0.1), heap)
+				b.box(Vector3(x - 0.045, 0.13, -0.055), Vector3(x + 0.045, 0.17, 0.055), heap.lightened(0.12))
+		&"glass":
+			# panes and bottles standing in straw
+			b.box(Vector3(-0.32, -0.16, -0.19), Vector3(0.32, 0.0, 0.19), Color("#a87846", 0.0), true)
+			for y: float in [-0.15, -0.04]:
+				b.box(Vector3(-0.335, y, -0.205), Vector3(0.335, y + 0.04, 0.205), Color("#8a6238", 0.0), true)
+			b.box(Vector3(-0.29, 0.0, -0.17), Vector3(0.29, 0.03, 0.17), Color("#e3c063", 0.0))
+			for i: int in 4:
+				var x := -0.26 + i * 0.07
+				b.box(Vector3(x, 0.02, -0.15), Vector3(x + 0.025, 0.25, 0.15), Color("#8fd6da" if i % 2 else "#a9e3e0", 0.0))
+			for i: int in 3:
+				@warning_ignore("integer_division")
+				var at := Vector3(0.09 + (i % 2) * 0.13, 0.03, -0.08 + (i / 2) * 0.15)
+				var tint := [Color("#3f9c7a", 0.0), Color("#3e7fb8", 0.0), Color("#d58a2e", 0.0)][i] as Color
+				b.box(at + Vector3(-0.045, 0, -0.045), at + Vector3(0.045, 0.14, 0.045), tint)
+				b.box(at + Vector3(-0.018, 0.14, -0.018), at + Vector3(0.018, 0.21, 0.018), tint.lightened(0.15))
 		&"rope":
 			b.box(Vector3(-0.016, -0.016, 0.0), Vector3(0.016, 0.016, 1.0), HouseModels.ROPE, true)
 		&"hook":

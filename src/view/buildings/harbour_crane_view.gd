@@ -8,6 +8,8 @@ const FAR := 140.0
 const ROUND := 34.0
 const TURNS := 9.0
 const PIECES := 4
+## The part of the round when the load touches the deck.
+const DOWN := 0.61
 
 var _sim: Simulation
 var _b: Building
@@ -20,6 +22,7 @@ var _wheels: Array[MeshInstance3D] = []
 ## Part of the round (0..1), or less than 0 while it waits.
 var _t := -1.0
 var _was := -1.0
+var _down := false
 var _ashore := false
 var _deck_y := 0.0
 var _ship_turn := 0.0
@@ -65,6 +68,17 @@ func turning() -> bool:
 	return _t >= 0.0 and absf(rope(_t + 0.004) - rope(_t - 0.004)) > 0.0005
 
 
+## Whether a load has been put down since this was asked last.
+func put_down() -> bool:
+	var down := _down
+	_down = false
+	return down
+
+
+func load_at() -> Vector3:
+	return _board.global_position
+
+
 func busy() -> bool:
 	return _t >= 0.0
 
@@ -74,7 +88,10 @@ func advance(ticks: float) -> void:
 	if _t < 0.0:
 		_begin()
 	else:
+		var before := _t
 		_t += ticks / ROUND
+		if before < DOWN and _t >= DOWN:
+			_down = true
 		if _t >= 1.0:
 			_t = -1.0
 			_begin()

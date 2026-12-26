@@ -47,6 +47,8 @@ var poultry: Poultry
 var shepherding: Shepherding
 var pig_keeping: PigKeeping
 var cow_keeping: CowKeeping
+## What families have made of goods from far away.
+var comforts: HomeComforts
 var weather: Weather
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
@@ -59,6 +61,8 @@ var letter_defs: Dictionary[StringName, LetterDef] = {}
 var privilege_defs: Dictionary[StringName, PrivilegeDef] = {}
 ## Ships our yards can build (without them: cutters).
 var ship_defs: Dictionary[StringName, ShipDef] = {}
+## Merchants from far away (without them nobody comes).
+var merchant_defs: Dictionary[StringName, MerchantDef] = {}
 ## The common balance before the setup's speeds.
 var _base_balance: BalanceConfig
 var _commands: Array[SimCommand] = []
@@ -70,7 +74,8 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 		p_terrain_defs: Dictionary[StringName, TerrainDef] = {}, p_names: NameList = null,
 		p_letter_defs: Dictionary[StringName, LetterDef] = {},
 		p_privilege_defs: Dictionary[StringName, PrivilegeDef] = {},
-		p_ship_defs: Dictionary[StringName, ShipDef] = {}) -> void:
+		p_ship_defs: Dictionary[StringName, ShipDef] = {},
+		p_merchant_defs: Dictionary[StringName, MerchantDef] = {}) -> void:
 	_base_balance = p_balance if p_balance != null else BalanceConfig.new()
 	setup = p_setup if p_setup != null else GameSetup.new()
 	balance = setup.apply_to(_base_balance)
@@ -79,6 +84,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	letter_defs = p_letter_defs
 	privilege_defs = p_privilege_defs
 	ship_defs = p_ship_defs
+	merchant_defs = p_merchant_defs
 	privileges = Privileges.new(self)  # the others ask it for their limits
 	calendar = GameCalendar.new(balance.days_per_season)
 	tick = balance.start_minute_of_day
@@ -107,6 +113,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	farming = Farming.new(self)
 	feast = HarvestFeast.new(self)
 	gardens = HomeGardens.new(self)
+	comforts = HomeComforts.new(self)
 	poultry = Poultry.new(self)
 	shepherding = Shepherding.new(self)
 	pig_keeping = PigKeeping.new(self)
@@ -167,6 +174,7 @@ func step() -> void:
 	hunting.step()
 	feast.step()
 	gardens.step()
+	comforts.step()
 	poultry.step()
 	shepherding.step()
 	pig_keeping.step()
@@ -198,6 +206,7 @@ func to_dict() -> Dictionary:
 		"population": population.to_dict(),
 		"logistics": logistics.to_dict(),
 		"leftover": food.leftover,
+		"spiced": [food.seasoned, food.told_spices],
 		"shoes": shoes.to_dict(),
 		"coats": coats.to_dict(),
 		"routine": routine.to_dict(),
@@ -212,6 +221,7 @@ func to_dict() -> Dictionary:
 		"farming": farming.to_dict(),
 		"feast": feast.to_dict(),
 		"gardens": gardens.to_dict(),
+		"comforts": comforts.to_dict(),
 		"poultry": poultry.to_dict(),
 		"shepherding": shepherding.to_dict(),
 		"pig_keeping": pig_keeping.to_dict(),
@@ -273,6 +283,8 @@ func from_dict(d: Dictionary) -> void:
 		for b: Building in logistics.stores():
 			b.wanted_workers = (building_defs[b.def_id] as BuildingDef).workers
 	food.leftover = int(d.get("leftover", 0))
+	food.seasoned = bool(d.get("spiced", [false, false])[0])
+	food.told_spices = bool(d.get("spiced", [false, false])[1])
 	shoes.from_dict(d.get("shoes", {}))
 	coats.from_dict(d.get("coats", {}))
 	routine.from_dict(d.get("routine", {}))
@@ -281,6 +293,7 @@ func from_dict(d: Dictionary) -> void:
 	letters.from_dict(d.get("letters", {}))
 	harbour.from_dict(d.get("harbour", {}))
 	gardens.from_dict(d.get("gardens", []))
+	comforts.from_dict(d.get("comforts", {}))
 	paths.from_dict(d.get("wear", []), d.get("new_trees", []))
 	for cell: Variant in d.get("walked", []):
 		paths.walked[int(cell)] = true

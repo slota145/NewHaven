@@ -132,7 +132,10 @@ void fragment() {
 
 	ALBEDO = to_linear(col);
 	float lamp = step(0.05, COLOR.a) * step(COLOR.a, 0.15) * glow;
-	EMISSION = vec3(1.0, 0.55, 0.16) * (0.75 + 0.35 * h) * lamp;
+	// coloured panes shine in their own colour, plain ones and lanterns in that of the fire
+	float strong = max(COLOR.r, max(COLOR.g, COLOR.b));
+	vec3 fire = mix(vec3(1.0, 0.55, 0.16), COLOR.rgb * COLOR.rgb * 1.5, 0.75 * step(0.55, strong) * step(strong, 0.92));
+	EMISSION = fire * (0.75 + 0.35 * h) * lamp;
 	ROUGHNESS = mix(0.95, 0.55, shine);
 	SPECULAR = mix(0.2, 0.25, shine);
 }

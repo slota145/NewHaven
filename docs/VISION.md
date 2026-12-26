@@ -187,7 +187,7 @@ Prompty do Gemini: `assets/concepts/ui/letters.md`.
 - **Mała stocznia** (jest): kuter rybacki, a do tego dwa nowe małe statki, ok. 12 m: **koga** (wozi niewielkie ładunki na kontynent, pierwszy własny handel)
   i **karawelka pocztowa** (szybka; częstsze listy, później zwiad wzdłuż wybrzeża).
 - **Duża stocznia** (jest, kamienna, 28 × 36 m, przy głębokiej wodzie): **brygi** (20 m), **galeony** (30 m) i kolejne wielkie okręty.
-- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig **(zrobione)** → 4. obce statki po prowiant i na handel → 5. galeon jako finał, otwierany w Księdze Przywilejów.
+- Kolejność: **1. koga i sprzedaż nadwyżek (zrobione)** → **2. karawelka pocztowa (zrobione)** → **3. duża stocznia i brygi (zrobione)**, a zaraz po nich magazyn portowy i dźwig **(zrobione)** → **4. obce statki po prowiant i na handel (zrobione)** → 5. galeon jako finał, otwierany w Księdze Przywilejów.
 - Własne statki handlowe sprzedają nadwyżki za złoto. Gracz nadaje im nazwy; później kolory kadłuba i żagli.
 - Prompty: `assets/concepts/ships/big_shipyard.md`.
 
@@ -199,12 +199,16 @@ Cel: port z dużym ruchem, w którym naraz dzieje się wiele różnych rzeczy.
 - **Magazyn portowy (jest):** stoi na lądzie albo na nabrzeżu, dokerzy obsługują najpierw statki i wożą taczkami podwójnie, a na rampie widać towary na sprzedaż.
 - **Dźwig portowy (jest):** stoi na skraju nabrzeża, dwie osoby w kołach. Przy statku pod dźwigiem każdy przynosi podwójnie, królewski statek rozładowuje się dwa razy szybciej. Przywilej „Mocniejsze dźwigi” robi z tego trzy razy. Dostępny od razu, nic nie jest zamknięte.
 
-- **Obce statki po prowiant i na handel** (pomysł autora 2026-12-25, robimy zaraz po magazynie i dźwigu): kupcy pod obcymi banderami zawijają na dzień lub dwa,
+- **Obce statki po prowiant i na handel (są od 2026-12-26)** (pomysł autora 2026-12-25): kupcy pod obcymi banderami zawijają na dzień lub dwa,
   kupują prowiant (chleb, ryby, ser, warzywa, woda) za złoto i mają na pokładzie coś na wymianę.
   Zdanie Claude'a: dobry pomysł, bo żywność dostaje drugie zastosowanie, a w porcie rośnie ruch.
   Trzy zasady, żeby się nie znudziło ani nie bolało: statek bierze tylko to, na co gracz się zgodzi i co zostaje ponad zapas osady; każdy kupiec ma swój charakter
   (inna bandera, inne potrzeby, inny towar), a dobra okazja trafia się od czasu do czasu, nie co dzień; odmowa nic nie kosztuje, statek po prostu płynie dalej.
   Na wymianę dają rzeczy, których osada nie robi (przyprawy, szkło, sadzonki, ozdoby), a nie zwykłe drewno czy kamień.
+  **Jest czterech kupców:** Kapitan Szafran z Wysp Korzennych („Wonny Wiatr”, przyprawy), Mistrzyni Brzdęka z Lśniącej Zatoki („Nie Dotykać”, szkło),
+  Pani Konwalia z Zielonych Wysp („Pływający Ogródek”, sadzonki) i Kapitan Gruda z Mroźnych Fiordów („Zimny Nos”, płaci złotem). Przypływają co 4–7 dni i zostają do popołudnia następnego dnia.
+  Do czego są ich towary: przyprawy sprawiają, że kolacja syci na dłużej; ze szkła rodziny robią kolorowe szyby (zimowe poranki bez kożucha są wtedy znośne); z sadzonki wyrasta w ogródku drzewko, z którego co jesień są jabłka.
+  Każdy z nich można też sprzedać naszymi statkami i czasem ktoś prosi o niego w liście. **Ozdoby** odkładamy, aż będzie można swobodnie stawiać dekoracje, bo dziś nie miałyby gdzie stanąć.
 
 Propozycje Claude'a:
 - Kolejność (potwierdzona 2026-12-25): magazyn i dźwig **razem z brygami, przed galeonem**, bo duże ładownie noszone w rękach napełniałyby się wieki. Karczma z trunkami po galeonie, jako osobny krok.

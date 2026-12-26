@@ -29,6 +29,10 @@ var _meshes: Dictionary[StringName, ArrayMesh] = {}
 
 static func of(kind: StringName) -> ShipLook:
 	if not _known.has(kind):
+		var guest := GuestStyle.of(kind)
+		if guest:
+			_known[kind] = GuestCaravelLook.new(guest) if guest.three_masts else GuestCogLook.new(guest)
+			return _known[kind]
 		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else BrigLook.new() if kind == &"brig" else ShipLook.new()
 	return _known[kind]
 

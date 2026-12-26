@@ -16,7 +16,7 @@ const MOST_KEPT := 500
 const FASHIONS: Array[Array] = [
 	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide"],
 	[&"fish", &"meat", &"berries", &"mushrooms", &"nuts", &"apples", &"eggs", &"bread", &"carrots", &"beans", &"pumpkins"],
-	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes"]]
+	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"spices", &"glass", &"seedlings"]]
 
 ## Goods for sale -> how many always stay in the stores.
 var sale: Dictionary[StringName, int] = {}
@@ -138,9 +138,12 @@ func worth(cargo: Dictionary[StringName, int]) -> int:
 
 ## What the stores have too much of: not what the player keeps, nor food for the next days, nor what was promised in letters.
 func surplus(good: StringName) -> int:
-	if not sale.has(good):
-		return 0
-	var n := mini(_sim.stockpile.amount(good) - sale[good], _sim.letters.spare(good))
+	return above(good) if sale.has(good) else 0
+
+
+## The same for a good that may not be for sale.
+func above(good: StringName) -> int:
+	var n := mini(_sim.stockpile.amount(good) - sale.get(good, 0), _sim.letters.spare(good))
 	return maxi(n - maxi(_sim.letters.short(good), 0), 0)
 
 

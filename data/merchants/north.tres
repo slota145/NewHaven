@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MerchantDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/merchant_def.gd" id="1_y4nsb"]
+
+[resource]
+script = ExtResource("1_y4nsb")
+id = &"north"
+display_name = "Kapitan Gruda"
+home = "z Mroźnych Fiordów"
+ship = &"guest_north"
+ship_name = "Zimny Nos"
+greeting = "U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie."
+farewell = "Ładownia pełna, brody rozmrożone. Bywajcie!"
+wants = Array[StringName]([&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese"])
+gives = &"gold"
+rate = 0.72

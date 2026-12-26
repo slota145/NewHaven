@@ -19,7 +19,7 @@ func run() -> void:
 func _defs() -> void:
 	for id: StringName in defs.ships:
 		var d: ShipDef = defs.ships[id]
-		check(int(d.fishes) + int(d.trades) + int(d.mails) == 1 and d.half_width < (4.0 if d.big else 3.0) and (d.hold > 0 or d.mails), "%s has one trade and fits its mooring" % id)
+		check(int(d.fishes) + int(d.trades) + int(d.mails) + int(d.foreign) == 1 and d.half_width < (4.0 if d.big else 3.0) and (d.hold > 0 or d.mails or d.foreign), "%s has one trade and fits its mooring" % id)
 		for name: String in d.names:
 			check(name.length() <= ShipOrder.LONGEST_NAME, "the name %s fits" % name)
 	check(defs.ships[&"cutter"].stage_cost == defs.buildings[&"shipyard"].recipe_inputs, "a cutter costs what it did")

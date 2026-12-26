@@ -23,6 +23,8 @@ extends Resource
 @export var fishes := false
 @export var trades := false
 @export var mails := false
+## It belongs to a merchant from far away (MerchantDef): nobody builds it here.
+@export var foreign := false
 ## Compared with the others.
 @export var speed := 1.0
 ## Names offered to the player.

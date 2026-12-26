@@ -17,6 +17,7 @@ var ship_view: ShipView
 var cargo: CargoView
 var port_panel: PortPanel
 var letters_panel: LettersPanel
+var guest_panel: GuestPanel
 var book_panel: BookPanel
 var trade_panel: TradePanel
 var port_life: PortLifeView
@@ -72,7 +73,7 @@ func _ready() -> void:
 		saved = {}
 	var setup := GameLaunch.take() if saved.is_empty() else GameSetup.from_dict((saved["sim"] as Dictionary).get("setup", {}))
 	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
-		DefDatabase.names, DefDatabase.letters, DefDatabase.privileges, DefDatabase.ships)
+		DefDatabase.names, DefDatabase.letters, DefDatabase.privileges, DefDatabase.ships, DefDatabase.merchants)
 	var sim := runner.simulation
 	if not saved.is_empty():
 		sim.from_dict(saved["sim"])  # before the views: they show the state they find
@@ -310,6 +311,19 @@ func _ready() -> void:
 	ui.add_child(port_panel)
 	port_panel.setup(sim, DefDatabase.goods)
 	port_panel.ship_wanted.connect(show_ship)
+	guest_panel = GuestPanel.new()
+	ui.add_child(guest_panel)
+	guest_panel.setup(sim, DefDatabase.goods)
+	guest_panel.boat_wanted.connect(show_boat)
+	goods.guest_pressed.connect(func() -> void:
+		panel.show_building(0)
+		guest_panel.toggle())
+	guest_panel.visibility_changed.connect(func() -> void:
+		if guest_panel.visible:
+			port_panel.hide())
+	port_panel.visibility_changed.connect(func() -> void:
+		if port_panel.visible:
+			guest_panel.hide())
 	letters_panel = LettersPanel.new()
 	ui.add_child(letters_panel)
 	letters_panel.setup(sim, DefDatabase.goods)
@@ -334,7 +348,9 @@ func _ready() -> void:
 	port_panel.trade_wanted.connect(trade_panel.open)
 	build_tool.boat_tapped.connect(func(id: int) -> void:
 		panel.show_building(0)
-		if sim.fleet.mail.carries(sim.fleet.boats[id]):
+		if id == sim.fleet.guests.boat_id:
+			guest_panel.show()
+		elif sim.fleet.mail.carries(sim.fleet.boats[id]):
 			if not letters_panel.visible:
 				letters_panel.toggle()
 		else:
@@ -346,7 +362,7 @@ func _ready() -> void:
 			goods.alerts.visible = not wide.any(func(w: Control) -> bool: return w.visible)
 			if one.visible:
 				panel.show_building(0)
-				for other: Control in [population_panel, stock_panel, port_panel] + wide:
+				for other: Control in [population_panel, stock_panel, port_panel, guest_panel] + wide:
 					if other != one:
 						other.hide())
 	goods.feast_pressed.connect(show_feast)
@@ -355,7 +371,8 @@ func _ready() -> void:
 		port_panel.toggle())
 	panel.shown.connect(func(id: int) -> void:
 		if id:
-			port_panel.hide())
+			port_panel.hide()
+			guest_panel.hide())
 	build_tool.ship_tapped.connect(func() -> void:
 		panel.show_building(0)
 		port_panel.show())
@@ -363,22 +380,25 @@ func _ready() -> void:
 	build_tool.changed.connect(func() -> void:
 		if build_tool.active():
 			panel.show_building(0)
-			port_panel.hide())
+			port_panel.hide()
+			guest_panel.hide())
 	road_tool.changed.connect(func() -> void:
 		if road_tool.active():
 			panel.show_building(0)
-			port_panel.hide())
+			port_panel.hide()
+			guest_panel.hide())
 	field_tool.changed.connect(func() -> void:
 		if field_tool.active():
 			panel.show_building(0)
-			port_panel.hide())
+			port_panel.hide()
+			guest_panel.hide())
 	# one thing at a time: an open chest puts the panels away and a panel closes the chest
 	build_bar.opened.connect(func() -> void:
 		panel.show_building(0)
-		for other: Control in [population_panel, stock_panel, port_panel] + wide:
+		for other: Control in [population_panel, stock_panel, port_panel, guest_panel] + wide:
 			other.hide())
 	population_panel.visibility_changed.connect(func() -> void: goods.alerts.visible = not population_panel.visible)
-	for other: Control in [panel, population_panel, stock_panel, port_panel] + wide:
+	for other: Control in [panel, population_panel, stock_panel, port_panel, guest_panel] + wide:
 		other.visibility_changed.connect(func() -> void:
 			if other.visible:
 				build_bar.close()
@@ -466,7 +486,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "mail_left", "mail_back", "first_harvest", "first_vegetables", "grain_reserve", "first_rain", "feast_today", "feast"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "first_harvest", "first_vegetables", "grain_reserve", "first_rain", "feast_today", "feast"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)

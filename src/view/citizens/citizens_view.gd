@@ -51,7 +51,7 @@ const LEVELS_FRAMES := 120
 ## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
 const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
 	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
-	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND]
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND]
 
 
 ## What was drawn of somebody far away, to be drawn again a little further on.
@@ -460,6 +460,9 @@ func _process(delta: float) -> void:
 					_show_load(&"coat_open", Transform3D(basis, pos) * TailorWork.held(PersonPose.shake(0.9)))
 			elif c.act == Citizen.Act.WARM:
 				pose = Idling.AT_FIRE
+			elif c.act == Citizen.Act.ERRAND and c.walk == null:
+				# plants the tree on their knees, or fits the panes
+				pose = (138.0 if _sim.gardens.cells.has(c.cell) else 9.0) + fposmod(_seconds * 0.45, 0.999)
 			elif c.act == Citizen.Act.TEND and _sim.gardens.cells.has(c.cell):
 				# weeds, and gives water
 				@warning_ignore("integer_division")
@@ -500,6 +503,10 @@ func _process(delta: float) -> void:
 						* Transform3D(Basis(Vector3.BACK, 1.45), GranaryWork.ON_SHOULDER + (Vector3.ZERO if haul.good == &"grain" else Vector3(0.28, -0.03, 0))))
 				else:
 					_show_load(haul.good, Transform3D(basis, pos + basis * LOAD))
+			elif c.errand_n > 0 and c.walk:
+				# something for the own house, or apples from its tree
+				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
+				_show_load(c.errand, Transform3D(basis, pos + basis * LOAD))
 			elif c.wood and not (c.walk and _on_water(pos)):
 				pose = 15.0 + (fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) if c.walk else 0.0)
 				_show_load(&"wood", Transform3D(basis, pos + basis * LOAD))

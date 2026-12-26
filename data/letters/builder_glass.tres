@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_yqm2o"]
+
+[resource]
+script = ExtResource("1_yqm2o")
+id = &"builder_glass"
+writer = &"builder"
+text = "Moja wieża ma już czterdzieści okien i ani jednej szyby. Wiatr gra na niej jak na flecie. Pilnie potrzebuję szkła!"
+thanks = "Szyby wstawione, wieża zamilkła. Sąsiedzi pytają, kiedy następny koncert."
+wants = Dictionary[StringName, int]({
+&"glass": 8
+})
+reward = Dictionary[StringName, int]({
+&"gold": 7,
+&"stone": 15
+})

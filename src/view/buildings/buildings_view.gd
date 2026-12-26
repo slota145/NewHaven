@@ -29,6 +29,7 @@ var _marks: Dictionary[int, Label3D] = {}
 ## Whether houses look as in winter, and those that do not yet look as they should.
 var _winter := false
 var _old_look: Array[int] = []
+var _glazed: Dictionary[int, bool] = {}
 var _mark_timer := 0.0
 var _stuck_since: Dictionary[int, int] = {}
 ## Turning sails of the windmills.
@@ -58,6 +59,7 @@ func setup(sim: Simulation, p_material: Material) -> void:
 	add_child(homes)
 	_winter = sim.calendar.season(sim.tick) == 3
 	HouseModels.winter = _winter
+	HouseModels.glazed = sim.comforts.glazed
 	sim.events.building_placed.connect(_refresh)
 	sim.events.building_completed.connect(_refresh)
 	sim.events.building_changed.connect(_on_changed)
@@ -126,6 +128,10 @@ func _follow_season() -> void:
 			var b: Building = _sim.buildings.buildings.get(id)
 			if b and b.done and HouseModels.is_house(_sim.building_defs[b.def_id]):
 				_old_look.append(id)
+	for id: int in _sim.comforts.glazed:
+		if not _glazed.has(id):
+			_glazed[id] = true
+			_old_look.append(id)
 	for i: int in mini(2, _old_look.size()):
 		var id: int = _old_look.pop_back()
 		if _sim.buildings.buildings.has(id) and not _opened.has(id):
@@ -270,6 +276,24 @@ func field(id: int) -> FieldNode:
 
 func shows(id: int) -> bool:
 	return _nodes.has(id)
+
+
+## Harbour cranes whose wheels turn now: they creak.
+func turning_cranes() -> Dictionary[int, Vector3]:
+	var out: Dictionary[int, Vector3] = {}
+	for id: int in _lifts:
+		if _lifts[id].turning():
+			out[id] = _lifts[id].global_position + Vector3(0, 2.5, 0)
+	return out
+
+
+## Where cranes have put a load down since the last question.
+func loads_down() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for id: int in _lifts:
+		if _lifts[id].put_down():
+			out.append(_lifts[id].load_at())
+	return out
 
 
 ## Windmills at work, by building.

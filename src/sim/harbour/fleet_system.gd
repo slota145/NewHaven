@@ -39,6 +39,8 @@ var trade: SeaTrade
 ## The mail ships, and the way to the Old Continent for both.
 var mail: SeaMail
 var voyage: SeaVoyage
+## Merchants from far away.
+var guests: SeaGuests
 
 var _sim: Simulation
 var _next_id := 1
@@ -56,6 +58,7 @@ func _init(sim: Simulation) -> void:
 	voyage = SeaVoyage.new(sim, self)
 	trade = SeaTrade.new(sim, self)
 	mail = SeaMail.new(sim, self)
+	guests = SeaGuests.new(sim, self)
 
 
 ## What such a ship is like; a cutter, when nobody has said.
@@ -292,6 +295,7 @@ func step() -> void:
 	fishing.step()
 	trade.step()
 	mail.step()
+	guests.step()
 
 
 ## People want to see it, so not at night and not without a word.
@@ -465,6 +469,56 @@ func has_pier(boat: Boat) -> bool:
 	return not _piers(Vector2.ZERO, boat).is_empty()
 
 
+## How many ships such as this one still find a place beside each other at decks people can walk to, counted up to `most`.
+func free_piers(boat: Boat, most: int) -> int:
+	_note_occupied()
+	var n := 0
+	while n < most:
+		var places := _piers(Vector2.ZERO, boat)
+		if places.is_empty():
+			break
+		n += 1
+		var out: Vector2i = places[0][2]
+		for cell: int in _cells_at(boat, places[0][1], 90.0 if out.y else 0.0):
+			occupied[cell] = true
+	_note_occupied()
+	return n
+
+
+## A ship from far away appears on the horizon, straight out from the place where it could lie (null = there is none, or
+## it would take the last one from ours).
+func appear(kind: StringName, name: String) -> Boat:
+	var boat := Boat.new()
+	boat.id = _next_id
+	boat.kind = kind
+	boat.name = name
+	boat.phase = Boat.Phase.AWAY
+	var size := _sim.region.size
+	boat.add_key(_sim.tick, Vector2(size * 0.5, size - 1), 180.0)
+	var ours := 0
+	for other: Boat in boats.values():
+		ours += 1 if other.out == Vector2i.ZERO or not other.has_place or other.phase in [Boat.Phase.AWAY, Boat.Phase.VOYAGE, Boat.Phase.OUT] else 0
+	if free_piers(boat, ours + 1) <= ours:
+		return null
+	var x := clampf((_piers(Vector2.ZERO, boat)[0][1] as Vector2).x, 30.0, size - 30.0)
+	boat.track.clear()
+	boat.add_key(_sim.tick, Vector2(x, size + SeaVoyage.HORIZON), 180.0)
+	boats[boat.id] = boat
+	sail_to_place(boat)
+	if boat.phase == Boat.Phase.AWAY or boat.out == Vector2i.ZERO:
+		boats.erase(boat.id)  # no way in
+		refresh()
+		return null
+	_next_id += 1
+	return boat
+
+
+## It has sailed away for good.
+func forget(boat: Boat) -> void:
+	boats.erase(boat.id)
+	refresh()
+
+
 ## The way home from the open sea: round the circle until the bow points there, then straight on.
 func _bow_home(boat: Boat, from: Vector2, to: Vector2, avoid: Array[Vector2]) -> PackedVector2Array:
 	var degrees := boat.track[-1] / 100.0
@@ -532,7 +586,7 @@ func _piers(from: Vector2, boat: Boat) -> Array[Array]:
 			if _alongside(def, at, d, kind, keep):
 				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + half_width(boat))
 				out.append([middle.distance_to(near) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0 \
-					- (CRANE_WORTH if def.trades and _sim.cranes.is_near(middle, Vector2(d.y, d.x).abs(), def.half_long) else 0.0), middle, d])
+					- (CRANE_WORTH if (def.trades or def.foreign) and _sim.cranes.is_near(middle, Vector2(d.y, d.x).abs(), def.half_long) else 0.0), middle, d])
 	out.sort()
 	if base >= 0:
 		# only those its crew can walk to, unless there are none
@@ -653,7 +707,7 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for boat: Boat in boats.values():
 		list.append(boat.to_dict())
-	return {"next": _next_id, "boats": list, "fishing": fishing.to_dict(), "trade": trade.to_dict()}
+	return {"next": _next_id, "boats": list, "fishing": fishing.to_dict(), "trade": trade.to_dict(), "guests": guests.to_dict()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -667,4 +721,5 @@ func from_dict(d: Dictionary) -> void:
 	for e: Dictionary in d.get("boats", []):
 		var boat := Boat.from_dict(e)
 		boats[boat.id] = boat
+	guests.from_dict(d.get("guests", {}))
 	_note_occupied()

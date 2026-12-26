@@ -17,8 +17,9 @@ func start_new(balance: BalanceConfig, setup: GameSetup, building_defs: Dictiona
 		terrain_defs: Dictionary[StringName, TerrainDef], names: NameList = null,
 		letter_defs: Dictionary[StringName, LetterDef] = {},
 		privilege_defs: Dictionary[StringName, PrivilegeDef] = {},
-		ship_defs: Dictionary[StringName, ShipDef] = {}) -> void:
-	simulation = Simulation.new(balance, setup, building_defs, terrain_defs, names, letter_defs, privilege_defs, ship_defs)
+		ship_defs: Dictionary[StringName, ShipDef] = {},
+		merchant_defs: Dictionary[StringName, MerchantDef] = {}) -> void:
+	simulation = Simulation.new(balance, setup, building_defs, terrain_defs, names, letter_defs, privilege_defs, ship_defs, merchant_defs)
 	clock = SimClock.new(simulation.balance.day_real_seconds)
 
 

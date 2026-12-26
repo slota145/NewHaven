@@ -100,6 +100,8 @@ func _run() -> void:
 	await _take(brig, out.path_join("build_ship.png"), 118.0, 16.0)
 	# the ships of our own yards
 	for id: StringName in defs.ships:
+		if defs.ships[id].foreign:
+			continue
 		var look := ShipLook.of(id)
 		var rig := look.rig()
 		root.add_child(rig)

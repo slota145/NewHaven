@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MerchantDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/merchant_def.gd" id="1_w83xd"]
+
+[resource]
+script = ExtResource("1_w83xd")
+id = &"garden"
+display_name = "Pani Konwalia"
+home = "z Zielonych Wysp"
+ship = &"guest_garden"
+ship_name = "Pływający Ogródek"
+greeting = "Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?"
+farewell = "Sadzonki machają na pożegnanie. No dobrze, to wiatr."
+wants = Array[StringName]([&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese"])
+gives = &"seedlings"

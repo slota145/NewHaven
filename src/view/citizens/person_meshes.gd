@@ -320,6 +320,39 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.apron = Color("#8a6a42")
 			c.bare_arms = not female
 			c.hat = &"linen_scarf" if female else &"brown_cap"
+		&"guest_spice":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#f3e2b8")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#6d2743")
+			c.vest = Color("#d9822b")
+			c.boots = Color("#7a4a28")
+			c.hat = &"yellow_scarf"
+		&"guest_glass":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#f1f4ee")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4b5a5e")
+			c.vest = Color("#2d9a9c")
+			c.gloves = Color("#e9dcc0")
+			c.hat = &"white_cap"
+		&"guest_garden":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#efd9df")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#7b6a94")
+			c.apron = Color("#7fa66b")
+			c.bib = true
+			c.hat = &"straw_green"
+		&"guest_north":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#8ea4b5")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4a4038")
+			c.coat = Color("#5c5148")
+			c.gloves = Color("#e9dcc0")
+			c.boots = Color("#3d2f26")
+			c.hat = &"knitted"
 		&"net_house":
 			# yellow oilskins
 			c.shirt = Tint.FIXED

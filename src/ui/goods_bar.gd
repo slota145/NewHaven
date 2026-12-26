@@ -9,6 +9,7 @@ signal port_pressed
 signal feast_pressed
 signal stock_pressed
 signal letters_pressed
+signal guest_pressed
 signal book_pressed
 
 const ALWAYS: Array[StringName] = [&"wood", &"planks", &"stone"]
@@ -27,6 +28,8 @@ var _camp: Button
 var _port: Button
 var _port_timer := 0.0
 var _letters: Button
+var _guest: Button
+var _flag_of := &""
 var _book: Button
 ## The evening of the harvest festival: a tap shows the place.
 var _feast: Button
@@ -71,6 +74,9 @@ func _ready() -> void:
 	_camp = _alert("house", population_pressed)
 	_port = _alert("anchor", port_pressed)
 	_port.tooltip_text = "Port: statki, wymiana towarów, osadnicy"
+	_guest = _alert("ship", guest_pressed)
+	_guest.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_guest.tooltip_text = "Kupiec z dalekich stron"
 	_letters = _alert("letter_new", letters_pressed)
 	_letters.tooltip_text = "Listy ze Starego Kontynentu"
 	_book = _alert("book", book_pressed)
@@ -127,6 +133,11 @@ func _process(delta: float) -> void:
 	if _book.visible:
 		_book.text = BookPanel.short_text(_sim)
 	_letters.text = LettersPanel.short_text(_sim)
+	_guest.text = GuestPanel.short_text(_sim)
+	_guest.visible = _guest.text != ""
+	if _guest.visible and _flag_of != _sim.fleet.guests.merchant:
+		_flag_of = _sim.fleet.guests.merchant
+		_guest.icon = GuestStyle.of(_sim.fleet.guests.def().ship).picture()
 	_letters.visible = _letters.text != ""
 
 

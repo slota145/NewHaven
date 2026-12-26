@@ -190,6 +190,46 @@ func _on_screen() -> void:
 	root.size = Vector2i(1280, 720)
 	await _frames(2)
 
+	# merchants from far away: every one of them, with three offers in every state
+	var guests := sim.fleet.guests
+	var visit := Boat.new()
+	visit.id = 960
+	visit.name = "Obcy"
+	visit.track = PackedInt32Array([0, 6000, 6000, 0, 100, 6000, 6000, 0])
+	for id: StringName in sim.merchant_defs:
+		var who: MerchantDef = sim.merchant_defs[id]
+		visit.kind = who.ship
+		sim.fleet.boats[visit.id] = visit
+		guests.merchant = id
+		guests.boat_id = visit.id
+		guests.offers.clear()
+		for i: int in 3:
+			var o := SeaGuests.Offer.new()
+			o.give = who.wants[i]
+			o.n = 40
+			o.get_good = who.gives if i < 2 else Letters.GOLD
+			o.m = 12
+			o.bargain = i == 1
+			guests.offers.append(o)
+		if not game.guest_panel.visible:
+			game.build_tool.boat_tapped.emit(visit.id)
+		for state: int in 5:
+			visit.phase = Boat.Phase.SAIL if state == 0 else Boat.Phase.MOORED
+			guests.offers[0].taken = state >= 2
+			guests.offers[0].loaded = 40 if state >= 3 else 12
+			guests.leaving = state == 4
+			await _frames(3)
+			check(game.guest_panel.visible, "the merchant can be talked to")
+			_inside(game.guest_panel, root.get_visible_rect(), "%s %d" % [id, state])
+			check(game.guest_panel.get_global_rect().end.y <= 625.0, "above the building bar %s" % game.guest_panel.get_global_rect())
+	sim.fleet.boats.clear()
+	guests.merchant = &""
+	guests.boat_id = 0
+	guests.offers.clear()
+	guests.leaving = false
+	await _frames(3)
+	check(not game.guest_panel.visible, "no guest, no panel")
+
 	# the Book of Privileges: every page in every state fits
 	var book: BookPanel = game.book_panel
 	letters.toggle()

@@ -31,7 +31,62 @@ static func kind(house: int, calendar: GameCalendar, tick: int) -> StringName:
 	return StringName("plot_%d_%d_%d" % [h % FENCES, (h >> 4) % SETS, calendar.season(tick) * 2 + late])
 
 
+## The fruit tree of HomeComforts: how far it has grown (0..2), the season, and whether apples hang on it.
+static func tree_kind(sim: Simulation, house: int) -> StringName:
+	return StringName("plot_tree_%d_%d_%d" % [floori(sim.comforts.grown(house) * 2.0), sim.calendar.season(sim.tick), int(sim.comforts.ripe(house))])
+
+
+static func _tree(grown: int, season: int, ripe: bool) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var at := Vector3(2.42, 0.1, 1.3)
+	var tall: float = [0.7, 1.1, 1.45][grown]
+	var thick: float = [0.04, 0.06, 0.09][grown]
+	var wide: float = [0.24, 0.42, 0.66][grown]
+	m.box(at + Vector3(-thick, -0.05, -thick), at + Vector3(thick, tall, thick), HouseModels.WOOD)
+	if grown < 2:
+		# tied to a stake
+		m.box(at + Vector3(0.12, -0.05, -0.03), at + Vector3(0.18, tall * 0.9, 0.03), HouseModels.WOOD_LIGHT)
+		m.box(at + Vector3(-0.07, tall * 0.62, -0.05), at + Vector3(0.19, tall * 0.68, 0.05), STRAW, true)
+	var centre := at + Vector3(0, tall + wide * 0.55, 0)
+	for s: int in 5:
+		var d := Vector3(cos(s * TAU / 5.0 + 0.5), 0.5 + 0.25 * (s % 2), sin(s * TAU / 5.0 + 0.5)) * wide * 0.75
+		m.beam(at + Vector3(0, tall * 0.85, 0), at + Vector3(0, tall * 0.85, 0) + d, thick * 1.1, HouseModels.WOOD)
+	if season == 3:
+		return m.build()
+	var leaves: Array[Color] = [Color("#7fae5a", 0.0), Color("#8dbb66", 0.0), Color("#72a14f", 0.0)]
+	if season == 1:
+		leaves = [Color("#5c9447", 0.0), Color("#69a252", 0.0), Color("#50853d", 0.0)]
+	elif season == 2:
+		leaves = [Color("#8f9d3f", 0.0), Color("#a9a548", 0.0), Color("#7b9240", 0.0)]
+	# a round crown of little cubes; blossoms and apples sit between the leaves
+	var cube := wide / 3.2
+	var inside := func(c: Vector3i) -> bool:
+		return Vector3(c.x, c.y * 1.15, c.z).length() + 0.7 * (absi(hash(c)) % 100) / 100.0 < 3.75
+	for x: int in range(-4, 5):
+		for y: int in range(-4, 5):
+			for z: int in range(-4, 5):
+				var c := Vector3i(x, y, z)
+				if not inside.call(c):
+					continue
+				var open := false
+				for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+					open = open or not inside.call(c + d)
+				if not open:
+					continue
+				var p := centre + Vector3(c) * cube
+				var own := absi(hash(c + Vector3i(7, 3, 1)))
+				var half := Vector3.ONE * cube * 0.5
+				m.box(p - half, p + half, leaves[own % 3], true)
+				if own % (6 if ripe else 5) == 0 and (ripe or season == 0 and grown):
+					var out := Vector3(c).normalized() * cube * 0.55
+					m.box(p + out - half * 0.85, p + out + half * 0.85, Color("#d03a2c", 0.0) if ripe else Color("#f8dfe6", 0.0), true)
+	return m.build()
+
+
 static func model(what: StringName) -> ArrayMesh:
+	if what.begins_with("plot_tree"):
+		var look := String(what).split("_")
+		return _tree(int(look[2]), int(look[3]), look[4] == "1")
 	var m := MeshBuilder.new()
 	var parts := String(what).split("_")
 	var fence := int(parts[1])

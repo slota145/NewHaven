@@ -29,6 +29,7 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"rustle": [["rustle_a", "rustle_b"], -16.0, SoundSettings.WORK],
 	&"tree_falls": [["tree_a"], -3.0, SoundSettings.WORK],
 	&"tree_lands": [["tree_b"], 0.0, SoundSettings.WORK],
+	&"load_down": [["load_down_a"], -10.0, SoundSettings.WORK],
 	&"cheer": [["cheer_a"], -8.0, SoundSettings.WORK],
 	&"purr": [["purr_a", "purr_b"], -7.0, SoundSettings.NATURE],
 	&"flock": [["wings_a"], -9.0, SoundSettings.NATURE],
@@ -71,6 +72,7 @@ const LOOPS: Dictionary[StringName, Array] = {
 	&"fire": [["loop_fire_a"], -3.0, SoundSettings.WORK],
 	&"ship": [["loop_ship_a"], -7.0, SoundSettings.WORK],
 	&"cart": [["loop_cart_a"], -7.0, SoundSettings.WORK],
+	&"crane": [["loop_crane_a"], -9.0, SoundSettings.WORK],
 }
 const CALM: Array[String] = ["med_meadow", "med_tavern", "med_fantasy", "med_harbour", "med_meadow_2", "med_tavern_2", "med_fantasy_2", "med_harbour_2"]
 const MENU := "med_fantasy"

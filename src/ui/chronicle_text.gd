@@ -59,6 +59,18 @@ static func line(entry: Dictionary) -> String:
 			return "„%s” mknie po nowy list. Wróci, zanim wystygnie zupa. No, prawie." % a
 		"mail_back":
 			return "„%s” wraca z pocztą! Dzwonek słychać aż na rynku." % a
+		"guest_sighted":
+			return "Obca bandera na horyzoncie! Płynie do nas %s, statkiem „%s”." % [a, b]
+		"guest_moored":
+			return "%s cumuje w porcie i ma dla nas ofertę." % a
+		"guest_left":
+			return "„%s” odpływa w dalszą drogę." % b
+		"first_glass":
+			return "Rodzina %s wstawiła pierwsze szklane szyby. Sąsiedzi przychodzą się w nich przeglądać." % a
+		"first_tree":
+			return "Rodzina %s posadziła w ogródku drzewko z dalekich stron." % a
+		"first_spices":
+			return "Pierwsza kolacja z przyprawami! Kilka osób kichnęło, wszyscy poprosili o dokładkę."
 		"trade_back":
 			return "„%s” wraca z kontynentu! W skrzyni brzęczy złoto: %s." % [a, b]
 		"first_harvest":
@@ -168,4 +180,4 @@ static func symbol(kind: String) -> String:
 			return "hammer"
 	if kind == "trade_back":
 		return "gold"
-	return "anchor" if kind.begins_with("ship") or kind in ["trade_left", "mail_left"] or kind in ["port_ready", "settlers_landed", "first_net"] else "book"
+	return "anchor" if kind.begins_with("ship") or kind.begins_with("guest") or kind in ["trade_left", "mail_left"] or kind in ["port_ready", "settlers_landed", "first_net"] else "book"

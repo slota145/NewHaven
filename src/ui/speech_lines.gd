@@ -439,6 +439,18 @@ const LINES: Dictionary[StringName, Array] = {
 		"Ciekawe, kto pisze. Ja bym napisał[|a], ale nie mam do kogo.",
 		"Dzwonią! Albo listy, albo obiad. Jedno i drugie dobre.",
 	],
+	&"guest": [
+		"Obcy statek! Szybko, wszyscy udajemy, że tu zawsze jest tak ładnie.",
+		"Ciekawe, jak się u nich mówi „dzień dobry”. Spróbuję głośniej.",
+		"Widzieliście tę banderę? Nasza ładniejsza, ale nie mówcie im.",
+		"Podobno za bochenek dają cuda. To ja upiekę dwa cuda.",
+		"Kucharz z tego statku pytał o drogę. Do naszej kuchni.",
+	],
+	&"new_glass": [
+		"Szyby! Teraz widać, że trzeba posprzątać.",
+		"Pierwszy raz wyglądam przez okno i nie wieje mi w ucho.",
+		"Szkło jest świetne. Tylko ptaki mają inne zdanie.",
+	],
 	&"launch": [
 		"Tylko żeby mnie nie ochlapało. Nowe ubranie!",
 		"Oby pływał! Bo jak nie, to mamy bardzo drogą ławkę.",

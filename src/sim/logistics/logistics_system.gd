@@ -313,7 +313,9 @@ func _next_at_quay(c: Citizen, h: Haul) -> int:
 
 ## The quay, or the hold of one of our ships; null when it has sailed.
 func _quayside(id: int) -> Quayside:
-	return _sim.letters if id == Letters.QUAY else _sim.fleet.trade.dock(id)
+	if id == Letters.QUAY:
+		return _sim.letters
+	return _sim.fleet.guests.dock() if _sim.fleet.guests.is_place(id) else _sim.fleet.trade.dock(id)
 
 
 ## Somebody is on the way to such a place with goods.
@@ -328,7 +330,7 @@ func _for_the_ships(from: int, loads := 1) -> Haul:
 	if not (_sim.letters.list.is_empty() and _sim.letters.quay.is_empty() and _sim.privileges.order() == null):
 		best = _for_the_ship(from, Letters.QUAY, null, 0.0, loads)
 	for boat: Boat in _sim.fleet.boats.values():
-		if boat.phase == Boat.Phase.MOORED and _sim.fleet.trade.trades(boat):
+		if boat.phase == Boat.Phase.MOORED and (_sim.fleet.trade.trades(boat) or _sim.fleet.guests.here(boat)):
 			best = _for_the_ship(from, SeaTrade.place_id(boat.id), best, SALE_METRES, loads)
 	return best
 

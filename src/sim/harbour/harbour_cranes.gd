@@ -139,7 +139,7 @@ func job(b: Building) -> Dictionary:
 		var place := SeaTrade.place_id(boat.id)
 		var good := _recent(place)
 		if good != &"":
-			return {"good": good, "ashore": good == Letters.GOLD, "at": hook(b), "deck": water + (2.2 if _sim.fleet.def_of(boat.kind).big else 1.2)}
+			return {"good": good, "ashore": good == Letters.GOLD or _sim.fleet.guests.brings(boat, good), "at": hook(b), "deck": water + (2.2 if _sim.fleet.def_of(boat.kind).big else 1.2)}
 	return {}
 
 

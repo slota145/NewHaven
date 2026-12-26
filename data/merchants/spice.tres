@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MerchantDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/merchant_def.gd" id="1_rjhwe"]
+
+[resource]
+script = ExtResource("1_rjhwe")
+id = &"spice"
+display_name = "Kapitan Szafran"
+home = "z Wysp Korzennych"
+ship = &"guest_spice"
+ship_name = "Wonny Wiatr"
+greeting = "Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!"
+farewell = "Dziękujemy! Gdy usłyszycie na morzu kichanie, to my."
+wants = Array[StringName]([&"bread", &"cheese", &"pancakes", &"eggs"])
+gives = &"spices"

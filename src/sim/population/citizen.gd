@@ -15,9 +15,10 @@ enum Stage { CHILD, ADULT, ELDER }
 ## SHOES: on the way to a new pair of shoes, or putting it on (ShoeSystem).
 ## COAT: the same with a winter coat; WARM: at the campfire, for the cold (CoatSystem).
 ## TEND: in the garden of the own house, or on the way to it (HomeGardens).
+## ERRAND: something for the own house, from the store or to it (HomeComforts).
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
 ## hens on the way to their crate and back with it (Poultry).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND }
 
 var id: int
 var given_name: String
@@ -55,6 +56,9 @@ var shoes_until := 0
 ## The same for their winter coat, and until when the warmth of the fire lasts.
 var coat_until := 0
 var warm_until := 0
+## What they fetch for their house (&"" = nothing) and how many of it they have in their arms already.
+var errand := &""
+var errand_n := 0
 ## Woodcutters: wood in their arms, not in the hut yet.
 var wood := 0
 ## And the wood they have just brought (it counts already) and split at the hut until until_tick; for fishers the fish
@@ -96,6 +100,8 @@ func to_dict() -> Dictionary:
 		d["coat"] = coat_until
 	if warm_until:
 		d["warm"] = warm_until
+	if errand != &"":
+		d["errand"] = [errand, errand_n]
 	if plant >= 0 or basket:
 		d["forage"] = [plant, plant_since, basket, basket_good]
 	return d
@@ -120,6 +126,10 @@ static func from_dict(d: Dictionary) -> Citizen:
 	c.until_tick = int(d.get("until", 0))
 	c.cell = int(d.get("cell", -1))
 	c.building_id = int(d.get("at", 0))
+	var fetched: Array = d.get("errand", [])
+	if not fetched.is_empty():
+		c.errand = StringName(fetched[0])
+		c.errand_n = int(fetched[1])
 	var on_way: Dictionary = d.get("walk", {})
 	if not on_way.is_empty():
 		c.walk = Walk.from_dict(on_way)

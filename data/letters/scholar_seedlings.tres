@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_ydetn"]
+
+[resource]
+script = ExtResource("1_ydetn")
+id = &"scholar_seedlings"
+writer = &"scholar"
+text = "Chcę wyhodować drzewo, na którym rosną gotowe konfitury. Na początek wystarczą mi sadzonki z dalekich stron."
+thanks = "Konfitur jeszcze nie ma. Są za to liście i duże nadzieje."
+wants = Dictionary[StringName, int]({
+&"seedlings": 8
+})
+reward = Dictionary[StringName, int]({
+&"gold": 11
+})

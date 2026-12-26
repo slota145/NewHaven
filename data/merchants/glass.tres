@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MerchantDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/merchant_def.gd" id="1_vto6i"]
+
+[resource]
+script = ExtResource("1_vto6i")
+id = &"glass"
+display_name = "Mistrzyni Brzdęka"
+home = "z Lśniącej Zatoki"
+ship = &"guest_glass"
+ship_name = "Nie Dotykać"
+greeting = "Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?"
+farewell = "Odpływamy na palcach. Dziękujemy!"
+wants = Array[StringName]([&"fish", &"meat", &"nuts", &"mushrooms", &"bread"])
+gives = &"glass"

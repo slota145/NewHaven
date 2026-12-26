@@ -94,3 +94,5 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | splash_a | aef4bc34-5360-4dc4-9c6b-24ba5514bca7 |
 | splash_b | fda12c50-1662-4f9f-9413-a64666861901 |
 | cowbell_a | ed672359-ab7f-4aaa-914d-2ccbbe57e98d |
+| loop_crane_a | e12dbbd5-83c9-44a4-861c-5e69a7f8f5e3 |
+| load_down_a | a009c914-8415-423e-9f0c-1d1be0e3eb48 |

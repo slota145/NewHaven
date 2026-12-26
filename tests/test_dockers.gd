@@ -198,8 +198,12 @@ func _view(sim: Simulation, crane: Building) -> void:
 	var before := Vector3.INF
 	view.advance(0.0)
 	check(view.busy(), "the crane has something to do")
+	var turned := false
+	var downs := 0
 	for i: int in 300:
 		view.advance(0.1)
+		turned = turned or view.turning()
+		downs += int(view.put_down())
 		if before != Vector3.INF:
 			jump = maxf(jump, before.distance_to(view._hook.position))
 		before = view._hook.position
@@ -207,6 +211,7 @@ func _view(sim: Simulation, crane: Building) -> void:
 			check(crane.base_height * RegionMap.HEIGHT_STEP + view._hook.position.y > sim.region.water_level_m(), "the hook stays out of the water")
 	check(jump < 1.2, "the hook does not jump (%.2f)" % jump)
 	check(absf(HarbourCraneView.rope(0.0)) < 0.01 and absf(HarbourCraneView.rope(0.9999)) < 0.01, "a round ends where it began")
+	check(turned and downs >= 1 and downs <= ceili(300 * 0.1 / HarbourCraneView.ROUND) + 1, "it creaks, and every load is put down once (%d)" % downs)
 	view.free()
 
 

@@ -242,6 +242,13 @@ func _initialize() -> void:
 		"Zęby umilkły, werbel gra solo. Flota dziękuje.", {&"coat": 6})
 	_letter(&"admiral_milk", &"admiral", "Mój kot odmawia wejścia na pokład bez mleka i świeżej ryby. Bez kota nie wypływam ja, a beze mnie flota. Sprawa jest więc państwowa.",
 		"Kot na pokładzie, flota na morzu. Rozkazy wydaje teraz głównie on.", {&"milk": 20, &"fish": 15})
+	_letter(&"cook_spices", &"cook", "Podobno zawijają do Was statki z Wysp Korzennych! U nas pieprz liczy się na ziarnka i król dostaje dwa. Podzielicie się?",
+		"Król kichnął dwanaście razy i poprosił o dokładkę. Dziękuję!", {&"spices": 6})
+	_letter(&"builder_glass", &"builder", "Moja wieża ma już czterdzieści okien i ani jednej szyby. Wiatr gra na niej jak na flecie. Pilnie potrzebuję szkła!",
+		"Szyby wstawione, wieża zamilkła. Sąsiedzi pytają, kiedy następny koncert.", {&"glass": 8}, {&"stone": 15})
+	_letter(&"scholar_seedlings", &"scholar", "Chcę wyhodować drzewo, na którym rosną gotowe konfitury. Na początek wystarczą mi sadzonki z dalekich stron.",
+		"Konfitur jeszcze nie ma. Są za to liście i duże nadzieje.", {&"seedlings": 8})
+	_guests()
 	_setup("normal", "Normalna", "Kilka rodzin, trochę drewna i desek na pierwsze budynki.",
 		{&"wood": 60, &"planks": 30, &"bread": 40}, 1.0, false, 3, 2)
 	_setup("peaceful", "Spokojna", "Więcej zapasów i szybsza budowa — na spokojny start.",
@@ -249,6 +256,57 @@ func _initialize() -> void:
 	_setup("sandbox", "Piaskownica", "Budowanie bez kosztów i bardzo szybko — do swobodnego tworzenia.",
 		{&"wood": 999, &"planks": 999, &"bread": 999}, 0.1, true, 6, 4)
 	quit()
+
+
+## Merchants from far away, their goods and their ships.
+func _guests() -> void:
+	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
+	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
+	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs"], 0.8,
+		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
+		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
+	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"bread"], 0.8,
+		"Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?",
+		"Odpływamy na palcach. Dziękujemy!")
+	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese"], 0.8,
+		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
+		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese"], 0.72,
+		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
+		"Ładownia pełna, brody rozmrożone. Bywajcie!")
+
+
+func _good(id: StringName, name: String, category: StringName, color: Color) -> void:
+	var def := GoodDef.new()
+	def.id = id
+	def.display_name = name
+	def.category = category
+	def.color = color
+	ResourceSaver.save(def, "res://data/goods/%s.tres" % id)
+
+
+func _merchant(id: StringName, name: String, home: String, ship_name: String, gives: StringName, wants: Array, rate: float, greeting: String, farewell: String) -> void:
+	var ship := ShipDef.new()
+	ship.id = StringName("guest_" + id)
+	ship.display_name = "Statek " + home
+	ship.half_width = 2.4
+	ship.foreign = true
+	ship.names.assign([ship_name])
+	ResourceSaver.save(ship, "res://data/ships/%s.tres" % ship.id)
+	var def := MerchantDef.new()
+	def.id = id
+	def.display_name = name
+	def.home = home
+	def.ship = ship.id
+	def.ship_name = ship_name
+	def.greeting = greeting
+	def.farewell = farewell
+	def.wants.assign(wants)
+	def.gives = gives
+	def.rate = rate
+	DirAccess.make_dir_recursive_absolute("res://data/merchants")
+	ResourceSaver.save(def, "res://data/merchants/%s.tres" % id)
 
 
 ## A ship our yards can build.

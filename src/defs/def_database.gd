@@ -10,6 +10,7 @@ const SETUP_DIR := "res://data/setup"
 const LETTERS_DIR := "res://data/letters"
 const PRIVILEGES_DIR := "res://data/privileges"
 const SHIPS_DIR := "res://data/ships"
+const MERCHANTS_DIR := "res://data/merchants"
 const NAMES_PATH := "res://data/names/names_default.tres"
 const BALANCE_PATH := "res://data/balance/balance_default.tres"
 
@@ -26,6 +27,8 @@ var letters: Dictionary[StringName, LetterDef] = {}
 var privileges: Dictionary[StringName, PrivilegeDef] = {}
 ## Ships our own yards build.
 var ships: Dictionary[StringName, ShipDef] = {}
+## Merchants from far away who call at our harbour.
+var merchants: Dictionary[StringName, MerchantDef] = {}
 ## Problems found while loading (empty when all is fine).
 var errors: Array[String] = []
 
@@ -94,13 +97,23 @@ func load_all() -> void:
 	ships.clear()
 	for def: Resource in load_dir(SHIPS_DIR):
 		var s := def as ShipDef
-		if s == null or s.id == &"" or ships.has(s.id) or s.stage_cost.is_empty() or s.names.is_empty():
+		if s == null or s.id == &"" or ships.has(s.id) or s.stage_cost.is_empty() != s.foreign or s.names.is_empty():
 			errors.append("bad or duplicate ship in %s" % SHIPS_DIR)
 			continue
 		ships[s.id] = s
 		for good: StringName in s.stage_cost:
 			if not goods.has(good):
 				errors.append("ship %s is built from an unknown good %s" % [s.id, good])
+	merchants.clear()
+	for def: Resource in load_dir(MERCHANTS_DIR):
+		var m := def as MerchantDef
+		if m == null or m.id == &"" or merchants.has(m.id) or m.wants.is_empty() or not ships.has(m.ship) or not ships[m.ship].foreign:
+			errors.append("bad or duplicate merchant in %s" % MERCHANTS_DIR)
+			continue
+		merchants[m.id] = m
+		for good: StringName in m.wants + ([m.gives] as Array[StringName]):
+			if not goods.has(good):
+				errors.append("merchant %s trades in an unknown good %s" % [m.id, good])
 	names = load(NAMES_PATH) as NameList
 	if names == null or names.female.is_empty() or names.male.is_empty() or names.family.is_empty():
 		errors.append("no names in %s" % NAMES_PATH)

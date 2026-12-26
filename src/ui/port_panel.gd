@@ -197,7 +197,7 @@ static func short_text(sim: Simulation) -> String:
 	if h.ship:
 		return "„%s” %s" % [h.ship.name, ["płynie do portu", "stoi w porcie", "odpływa"][h.ship.phase]]
 	if h.berth() == null:
-		return "Port: brak miejsca dla statku"
+		return "Port: brak miejsca dla brygu"
 	if h.next_tick < 0 or h.next_tick <= sim.tick:
 		return "Port gotowy na statek"
 	return "Statek: %s" % days_text(sim, h.next_tick)

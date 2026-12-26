@@ -109,7 +109,8 @@ func _make(boat: Boat) -> Ship3D:
 	s.add_child(s.ties)
 	s.crew.transform_format = MultiMesh.TRANSFORM_3D
 	s.crew.use_custom_data = true
-	s.crew.mesh = PersonMeshes.whole(&"shipyard", false, true)
+	var guest := GuestStyle.of(boat.kind)
+	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else &"shipyard", guest != null and guest.female, true)
 	s.crew.instance_count = 2 + s.look.more_hands.size()
 	s.crew_node.multimesh = s.crew
 	var look := ShaderMaterial.new()
@@ -206,7 +207,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		_nets.show_net(boat, s.hull.transform, time, now)
 	if boat.kind == &"caravel":
 		_stow_mail(boat, s)
-	elif _sim.fleet.trade.trades(boat):
+	elif _sim.fleet.trade.trades(boat) or _sim.fleet.guests.boat_id == boat.id:
 		_stow(boat, s)
 	else:
 		_fill(boat, s, part)
