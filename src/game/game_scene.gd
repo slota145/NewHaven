@@ -486,7 +486,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "first_harvest", "first_vegetables", "grain_reserve", "first_rain", "feast_today", "feast"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "first_harvest", "first_vegetables", "first_apples", "first_hops", "grain_reserve", "first_rain", "feast_today", "feast"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)

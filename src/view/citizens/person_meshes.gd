@@ -17,10 +17,10 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
 	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer"]
@@ -204,6 +204,25 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.bib = true
 			c.boots = Color("#5b3b22")
 			c.hat = &"straw_green"
+		&"orchard":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#efe4c8")
+			c.vest = Color("#6f8238")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#7a4f35") if female else Color("#5f452f")
+			c.apron = Color("#d8c08f") if female else Color.TRANSPARENT
+			c.boots = Color("#6a3f24")
+			c.hat = &"straw_band"
+		&"hop_garden":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#efe4c8")
+			c.vest = Color("#6d4429")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#5a3d28") if female else Color("#56442f")
+			c.apron = Color("#d8c08f") if female else Color.TRANSPARENT
+			c.gloves = Color("#7a5530")
+			c.boots = Color("#6a4326")
+			c.hat = &"ochre_scarf" if female else &"ochre_cap"
 		&"coop":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#efe4cb")
@@ -651,6 +670,24 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				var ax := 3.0 + (i % 3) * 0.75
 				_b(t, Tint.FIXED, HANDLE, ax, 24.0, -5.9 + i * 0.3, ax + 0.35, 27.4 + (i % 2) * 0.8, -5.5 + i * 0.3)
 				_b(t, Tint.FIXED, WHITE, ax - 0.15, 26.4 + (i % 2) * 0.8, -6.0 + i * 0.3, ax + 0.5, 28.2 + (i % 2) * 0.8, -5.4 + i * 0.3)
+		&"orchard":
+			# the picking bag at the left hip, its strap across the chest and the back
+			var bag := Color("#c9a56a")
+			for i: int in 4:
+				var x := 2.4 - i * 2.2
+				var y := 20.6 - i * 2.05
+				_b(t, Tint.FIXED, _dark(bag, 0.72), x, y, 2.95, x + 2.3, y + 2.3, 3.2 if not female or i > 2 else 3.75)
+				_b(t, Tint.FIXED, _dark(bag, 0.72), x, y, -3.2, x + 2.3, y + 2.3, -2.9)
+			_b(t, Tint.FIXED, _dark(bag, 0.72), 2.6, 22.9, -3.0, 4.6, 23.8, 3.1)
+			_b(t, Tint.FIXED, bag, -7.6, 8.8, -0.6, -4.2, 14.2, 4.6, false)
+			_b(t, Tint.FIXED, _light(bag, 1.1), -7.9, 13.6, -0.9, -3.9, 14.8, 4.9)
+			for i: int in 3:
+				_b(t, Tint.FIXED, [RED, GOLD, RED][i] as Color, -7.4 + (i % 2) * 1.7, 14.4, -0.4 + floorf(i / 2.0) * 2.4, -6.0 + (i % 2) * 1.7, 15.7, 1.5 + floorf(i / 2.0) * 2.4)
+		&"hop_garden":
+			# the hooked knife at the belt
+			_b(t, Tint.FIXED, HANDLE, 4.6, 12.6, 1.8, 5.8, 15.4, 2.9)
+			_b(t, Tint.FIXED, IRON_LIGHT, 4.9, 9.4, 2.0, 5.5, 12.6, 2.8)
+			_b(t, Tint.FIXED, IRON_LIGHT, 4.9, 8.8, 2.8, 5.5, 9.8, 4.4)
 		&"sheep_pasture":
 			_cape(female)
 		&"gatherer_hut":
@@ -871,8 +908,8 @@ func _hat(hat: StringName) -> void:
 			_b(h, f, LINEN, -1.0, 30.6, -5.6, 1.0, 32.4, -4.8)
 			_b(h, f, _dark(LINEN, 0.92), 0.4, 28.2, -5.5, 1.5, 30.8, -5.0)
 			_b(h, f, _dark(LINEN, 0.92), -1.5, 28.8, -5.5, -0.4, 30.8, -5.0)
-		&"kerchief", &"white_scarf", &"linen_scarf", &"khaki_scarf", &"yellow_scarf", &"blue_scarf":
-			var c := Color("#e0a92f") if hat == &"yellow_scarf" else Color("#4274a6") if hat == &"blue_scarf" else Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#a3936c") if hat == &"khaki_scarf" else Color("#b3a488")
+		&"kerchief", &"white_scarf", &"linen_scarf", &"khaki_scarf", &"yellow_scarf", &"blue_scarf", &"ochre_scarf":
+			var c := Color("#e0a92f") if hat == &"yellow_scarf" else Color("#c98a35") if hat == &"ochre_scarf" else Color("#4274a6") if hat == &"blue_scarf" else Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#a3936c") if hat == &"khaki_scarf" else Color("#b3a488")
 			_round(f, c, 4.9, 31.0, 34.0, 0.7, -0.2, false)
 			_round(f, _light(c, 1.06), 4.2, 34.0, 35.2, 0.9, -0.2)
 			_b(h, f, _dark(c, 0.9), -4.9, 31.0, 4.4, 4.9, 31.8, 4.95)
@@ -885,10 +922,10 @@ func _hat(hat: StringName) -> void:
 				_b(h, f, _dark(c, 0.85), -1.1, 29.8, -5.9, 1.1, 31.6, -4.8)
 				for s: int in [-1, 1]:
 					_b(h, f, c, s * 1.2 - 0.7, 27.2, -5.8, s * 1.2 + 0.7, 30.2, -5.2)
-		&"straw", &"straw_green":
+		&"straw", &"straw_green", &"straw_band":
 			_round(f, STRAW, 8.0, 31.6, 32.3, 2.2, 0.0, false)
 			_round(f, STRAW_DARK, 7.0, 31.3, 31.6, 1.8)
-			_round(f, LEATHER if hat == &"straw" else Color("#587a3a"), 4.95, 32.3, 33.3, 0.8)
+			_round(f, LEATHER if hat == &"straw" else Color("#a8452f") if hat == &"straw_band" else Color("#587a3a"), 4.95, 32.3, 33.3, 0.8)
 			_round(f, STRAW, 4.75, 32.3, 35.2, 0.9, 0.0, false)
 			_round(f, _light(STRAW, 1.08), 3.8, 35.2, 35.9, 1.1)
 			for i: int in 6:
@@ -901,8 +938,8 @@ func _hat(hat: StringName) -> void:
 			_round(f, _light(c, 1.06), 4.95, 32.0, 34.2, 0.8, 0.0, false)
 			_round(f, c, 4.2, 34.2, 35.5, 1.0)
 			_b(h, f, _dark(c, 0.85), -0.3, 32.0, -5.05, 0.3, 35.6, 5.05)
-		&"flat", &"khaki_cap", &"brown_cap", &"red_cap", &"white_cap":
-			var c := Color("#b8472f") if hat == &"red_cap" else Color("#f1ece0") if hat == &"white_cap" else Color("#e2d6ba") if hat == &"flat" else Color("#6e4a2e") if hat == &"brown_cap" else Color("#9c8b66")
+		&"flat", &"khaki_cap", &"brown_cap", &"red_cap", &"white_cap", &"ochre_cap":
+			var c := Color("#b8472f") if hat == &"red_cap" else Color("#c98a35") if hat == &"ochre_cap" else Color("#f1ece0") if hat == &"white_cap" else Color("#e2d6ba") if hat == &"flat" else Color("#6e4a2e") if hat == &"brown_cap" else Color("#9c8b66")
 			_round(f, _dark(c, 0.88), 4.8, 31.4, 32.6, 0.7, 0.0)
 			_round(f, c, 5.6, 32.6, 34.4, 1.3, 0.2, false)
 			_round(f, _light(c, 1.05), 4.5, 34.4, 35.2, 1.4, 0.0)

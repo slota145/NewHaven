@@ -33,6 +33,13 @@ static func hand(side: int, a: Angles) -> Vector3:
 	return v.rotated(Vector3.RIGHT, a.bend) + Vector3(0, HIP, 0)
 
 
+## The foot of a side while somebody walks on stilts (172): where the step is and how it leans.
+static func stilt(side: int, t: float) -> Transform3D:
+	var s := side * 2.0 - 1.0
+	var turn := Basis(Vector3.RIGHT, (-s if side else 1.0) * sin(t * TAU) * 0.3)
+	return Transform3D(turn, Vector3(s * 0.13, HIP, 0) + turn * Vector3(0, -HIP, 0))
+
+
 static func proud(t: float) -> Angles:
 	var e := smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.85, 1.0, t))
 	var a := Angles.new()

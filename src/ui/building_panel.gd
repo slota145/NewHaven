@@ -614,6 +614,9 @@ func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 	if def.garden:
 		_add_garden(lines, b, def)
 		return
+	if def.perennial():
+		_add_perennial(lines, b, def)
+		return
 	lines.append("Zbiór raz w roku: %s" % UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods))
 	match _sim.farming.stage(b, def):
 		Farming.Stage.FALLOW:
@@ -629,6 +632,28 @@ func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 			lines.append("Żniwa! Kto ma wolne ręce, pomaga kosić")
 		Farming.Stage.GATHER:
 			lines.append("Żniwa! Snopki idą do bramy: %d z %d" % [b.gathered, Farming.sheaves(b, def)])
+
+
+## Apple trees or hops: planted once, then a harvest every year.
+func _add_perennial(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
+	lines.append(("Zbiór co jesień: %s" if def.orchard else "Zbiór co roku pod koniec lata: %s") % UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods))
+	match _sim.farming.stage(b, def):
+		Farming.Stage.FALLOW:
+			lines.append("Ziemia zmarzła. Sadzenie wiosną (za %s)" % _days(_sim.farming.days_to_planting()))
+		Farming.Stage.SOW:
+			lines.append("Sadzą młode jabłonki. Pierwsze jabłka jesienią przyszłego roku" if def.orchard else "Sadzą chmiel przy tyczkach. Wystarczy raz, potem odrasta sam")
+		Farming.Stage.GROW:
+			@warning_ignore("integer_division")
+			var days := _sim.farming.ripe_of(b, def) / GameCalendar.MINUTES_PER_DAY - _sim.calendar.day(_sim.tick)
+			if def.orchard and not b.harvested:
+				lines.append("Drzewka rosną (%d%%). Pierwsze jabłka %s" % [roundi(_sim.farming.grown_up(b, def) * 100.0), _in_days(days)])
+			else:
+				lines.append(("Jabłka %s" if def.orchard else "Zbiór chmielu %s") % _in_days(days))
+			_add_rain(lines, b)
+		Farming.Stage.MOW:
+			lines.append("Zbiory! Jabłka z ziemi i z drabin trafiają do skrzynek" if def.orchard else "Zbiory! Jedni tną ze szczudeł, drudzy ściągają hakiem")
+		Farming.Stage.GATHER:
+			lines.append(("Skrzynki idą do bramy: %d z %d" if def.orchard else "Skubią szyszki do koszy: %d z %d") % [b.gathered, Farming.sheaves(b, def)])
 
 
 ## A vegetable garden: what grows, when it is picked and what comes after it.

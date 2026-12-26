@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_aca0g"]
+
+[resource]
+script = ExtResource("1_aca0g")
+id = &"hops"
+display_name = "Chmiel"
+category = &"raw"
+color = Color(0.68, 0.77, 0.32, 1)

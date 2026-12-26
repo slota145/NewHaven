@@ -18,7 +18,8 @@
 //   128..129 = blowing into cold hands, 130..131 = shivering, 132..133 = stamping, 134..135 = at a fire, 136..137 = putting on a coat,
 //   138..139 = planting on both knees, 140..141 = with a watering can, 142..143 = pulling up a vegetable,
 //   144..145 = the same with a fall and a very small carrot, 146..147 = turning grain with a shovel, 148..149 = drawing a rope down,
-//   168..169 = looking through a spyglass,
+//   168..169 = looking through a spyglass, 170..171 = on stilts, tying something overhead, 172..173 = walking on stilts,
+//   174..175 = with shears at a branch, 176..177 = on a ladder, picking,
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -155,6 +156,52 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 175.5) {
+		// one foot a step higher; one hand picks, then puts it into the bag
+		float s = sin((pose - 176.0) * TAU);
+		float put = smoothstep(0.1, 0.8, s);
+		arm = vec2(-1.9, -2.45 + 1.75 * put);
+		elbow = vec2(-0.75, -0.35 - 0.95 * put);
+		spread = vec2(0.02, -0.12 * (1.0 - put));
+		swing = 0.55 * put;
+		hip = vec2(-0.85, -0.05);
+		knee = vec2(1.0, 0.05);
+		bend = 0.1;
+		nod = -0.34 + 0.45 * put;
+		turned = 0.15 * s;
+	} else if (pose > 173.5) {
+		// snip, snip, and a look at it
+		float t = pose - 174.0;
+		float work = 1.0 - smoothstep(0.62, 0.72, t) * (1.0 - smoothstep(0.9, 1.0, t));
+		arm = vec2(-1.75, -1.55) + vec2(0.55, 0.6) * (1.0 - work);
+		elbow = vec2(-0.45, -0.5 + 0.1 * sin(t * 50.0) * work);
+		grip = 0.25;
+		wrist = 1.45;
+		roll = 0.4 * sin(t * 50.0) * work;
+		bend = 0.06 - 0.1 * (1.0 - work);
+		nod = -0.22;
+		lean = 0.05 * (1.0 - work);
+		hip = vec2(-0.2, 0.15);
+		knee = vec2(0.2, 0.05);
+	} else if (pose > 171.5) {
+		// stiff legs, arms out for the balance; the same angle of the legs is in PersonPose.stilt
+		float s = sin((pose - 172.0) * TAU);
+		feet_down = false;
+		hip = vec2(s, -s) * 0.3;
+		arm = vec2(-0.25) + vec2(-s, s) * 0.25;
+		elbow = vec2(-0.5);
+		spread = vec2(0.75 + 0.2 * s, 0.75 - 0.2 * s);
+		lean = 0.06 * s;
+		nod = 0.15;
+	} else if (pose > 169.5) {
+		float s = sin((pose - 170.0) * TAU);
+		feet_down = false;
+		arm = vec2(-2.2) + vec2(0.18, -0.18) * s;
+		elbow = vec2(-0.5) + vec2(-0.3, 0.3) * s;
+		grip = 0.45;
+		bend = 0.04;
+		lean = 0.035 * sin(TIME * 1.7 + seed * 40.0);
+		nod = -0.3;
 	} else if (pose < 2.5) {
 		float a = (pose - 1.0) * TAU;
 		float s = sin(a);

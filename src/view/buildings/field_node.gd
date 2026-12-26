@@ -126,6 +126,8 @@ class Job:
 	var crop: StringName = &""
 	## Metres walked, or 0..1 of bending down and up.
 	var step := 0.0
+	## Place and direction of something of their own that stands there meanwhile: a ladder (w), a stool (zero = nothing).
+	var own := Vector4.ZERO
 
 
 ## How many farmers share the work: each has a strip of the field, sown and mown at the same time.
@@ -200,7 +202,7 @@ func _fetch(j: Job, rank: int, g: float) -> void:
 		return
 	var from := maxf((k + 1.0 - lanes) / n, 0.0)
 	var u := clampf((g - from) / ((k + 1.0) / n - from), 0.0, 1.0)
-	var sheaf := Vector2(_pos(crop[_sheaf_cell(k)])) + Vector2(0.5, 0.5)
+	var sheaf := _load_spot(k)
 	var way := (sheaf - gate).normalized() if sheaf.distance_to(gate) > 0.1 else Vector2.DOWN
 	var stop := sheaf - way * 0.55
 	var long := gate.distance_to(stop)
@@ -226,6 +228,11 @@ func _fetch(j: Job, rank: int, g: float) -> void:
 	j.at = Vector4(at.x, _y(floori(at.x), floori(at.y)), at.y, atan2(look.x, look.y))
 
 
+## Where the k-th sheaf lies.
+func _load_spot(k: int) -> Vector2:
+	return Vector2(_pos(crop[_sheaf_cell(k)])) + Vector2(0.5, 0.5)
+
+
 func _loads() -> int:
 	return Farming.sheaves(_b, _sim.building_defs[_b.def_id])
 
@@ -245,6 +252,15 @@ func _taken(k: int) -> float:
 func _strip(lane: int) -> int:
 	@warning_ignore("integer_division")
 	return mini(crop.size() * lane / lanes, crop.size() - 1) if lane < lanes else crop.size()
+
+
+## Which place of the strip it is, and how far the work there is (0..1).
+func _turn(rank: int, part: float) -> Vector2:
+	var lane := rank % lanes
+	var from := _strip(lane)
+	var last := maxi(_strip(lane + 1) - 1, from)
+	var s := clampf(from + part * (last + 1 - from), from, last + 0.9999)
+	return Vector2(floorf(s), s - floorf(s))
 
 
 ## When in the sowing and in the mowing the turn of this cell comes.

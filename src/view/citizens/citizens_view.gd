@@ -31,6 +31,12 @@ const ROD_HANDS := Vector3(0.0, 0.84, 0.38)
 const MILKING := 158.0
 const TUGGING := 160.0
 ## At an anvil with a hammer and tongs.
+## With apples and hops.
+const TYING := 170.0
+const ON_STILTS := 172.0
+const PRUNING := 174.0
+const ON_LADDER := 176.0
+const PULLING := 148.0
 const ANVIL := 162.0
 const PUSHING := 164.0
 ## Where the load lies on a barrow.
@@ -1946,7 +1952,12 @@ func _ship_pose(c: Citizen, b: Building, def: BuildingDef, chop: float, at: Tran
 func _farms(c: Citizen, b: Building, def: BuildingDef) -> FieldNode.Job:
 	@warning_ignore("integer_division")
 	var turn_no := (_sim.tick + c.id * 13) / FIELD_TURN
-	return buildings.field(b.id).job(_station.get(c.id, 0), ProductionSystem.smooth_progress(b, def, _part_of_tick()), hash(Vector2i(c.id, turn_no)) & 0xffffff)
+	var field := buildings.field(b.id)
+	if def.orchard:
+		(field as OrchardNode).now = _sim.tick + _part_of_tick() + b.id * 17
+	elif def.hops:
+		(field as HopNode).now = _sim.tick + _part_of_tick() + b.id * 17
+	return field.job(_station.get(c.id, 0), ProductionSystem.smooth_progress(b, def, _part_of_tick()), hash(Vector2i(c.id, turn_no)) & 0xffffff)
 
 
 ## Pose of a farmer, with the seed, straw or sheaf that goes with it.
@@ -1956,6 +1967,11 @@ func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: fl
 	var load_name := &"sheaf"
 	if def.garden:
 		load_name = StringName("crate_" + (buildings.field(b.id) as GardenNode).kind)
+	elif def.perennial():
+		load_name = &"crate_apples" if def.orchard else &"hops"
+		var special := _orchard_pose(c, job, beat, at)
+		if special > 0.0:
+			return special
 	match job.does:
 		&"plant":
 			var side := Vector3(-0.55, 0.0, 0.25)
@@ -1995,6 +2011,65 @@ func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: fl
 		&"stand":
 			return 0.0
 	return 13.0 + beat
+
+
+## What only those with trees and hops do (0 = as on any field), with ladders, stilts, hooks and what falls down.
+func _orchard_pose(c: Citizen, job: FieldNode.Job, beat: float, at: Transform3D) -> float:
+	var walked := fposmod(job.step / STEP_LENGTH, 1.0)
+	var phase := fposmod(beat * 0.5 + (c.id % 7) / 7.0, 0.999)
+	if job.own != Vector4.ZERO:
+		var place := Transform3D(Basis(Vector3.UP, job.own.w), Vector3(job.own.x, job.own.y, job.own.z))
+		_show_load(&"stool" if job.does == &"pluck" else &"ladder", place)
+	match job.does:
+		&"reach":
+			return 66.0 + phase
+		&"climb":
+			return ON_LADDER + phase
+		&"prune":
+			_fall_leaves(c.id, at * Vector3(0.1, 1.75, 0.75), &"leaf")
+			return PRUNING + phase
+		&"empty":
+			# from the bag into the crate
+			for i: int in 3:
+				var u := fposmod(job.step * 5.0 + i / 3.0, 1.0)
+				_show_load(&"apple", Transform3D(at.basis, at * Vector3(-0.08 + 0.08 * i, 0.72 - 0.45 * u * u, 0.4 + 0.18 * u)))
+			return 21.0 + fposmod(0.5 + 0.5 * sin(job.step * PI), 1.0) * 0.99
+		&"ladder_walk":
+			# on the right shoulder, the legs folded
+			_show_load(&"ladder_flat", at * Transform3D(Basis.IDENTITY, Vector3(-0.34, 1.32, 0.0)))
+			return 54.0 + walked * 0.99
+		&"tie", &"stilts":
+			var going := job.does == &"stilts"
+			for side: int in 2:
+				_show_load(&"stilt_right" if side else &"stilt_left", at * PersonPose.stilt(side, walked if going else 0.0))
+			if not going:
+				_fall_leaves(c.id, at * Vector3(0.0, 1.95, 0.5), &"hop_leaf")
+			return (ON_STILTS + walked * 0.99) if going else TYING + phase
+		&"hook", &"hook_walk":
+			if job.does == &"hook_walk":
+				_show_load(&"hop_hook", at * Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(-0.42, 1.2, 0.1)))
+				return 54.0 + walked * 0.99
+			var pull := clampf(0.2 + job.step * 0.7, 0.0, 0.89)
+			var hands := (PersonPose.hand(0, PersonPose.pull(pull)) + PersonPose.hand(1, PersonPose.pull(pull))) * 0.5
+			_show_load(&"hop_hook", at * Transform3D(Basis(Vector3.RIGHT, 0.24), hands))
+			return PULLING + pull
+		&"to_stool":
+			_show_load(&"basket", at * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.92, 0.42)))
+			return 15.002 + walked * 0.99
+		&"pluck":
+			_show_load(&"hop_lap", at * Transform3D(Basis.IDENTITY, Vector3(0, 0.62, 0.32)))
+			_show_load(&"basket" if job.step < 0.3 else &"hops_half" if job.step < 0.75 else &"hops", at * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.55, 0.17, 0.35)))
+			return 112.0 + phase
+	return 0.0
+
+
+## A few leaves on their way to the ground.
+func _fall_leaves(who: int, from: Vector3, what: StringName) -> void:
+	for i: int in 4:
+		var t := fposmod(_seconds * 0.45 + i / 4.0 + who * 0.13, 1.0)
+		var h := hash(Vector2i(who, i))
+		var p := from + Vector3(((h & 15) / 15.0 - 0.5) * 0.7 + 0.12 * sin(t * 9.0 + i), -t * (from.y - _ground(Vector2(from.x, from.z))), ((h >> 4 & 15) / 15.0 - 0.5) * 0.7)
+		_show_load(what, Transform3D(Basis(Vector3(1, 0.3, 0).normalized(), t * 8.0 + i), p))
 
 
 ## Pose of a shepherd, with the hay on the fork.
@@ -2580,7 +2655,7 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
 	if pose >= PUSHING:
-		return &""
+		return &"shears" if pose >= PRUNING and pose < ON_LADDER else &""
 	if pose >= ANVIL:
 		return &"smith_hammer"
 	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:

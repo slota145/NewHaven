@@ -77,6 +77,10 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwsze żniwa za nami! Tego zboża nikt nam nie przywiózł, sami je wyhodowaliśmy."
 		"first_vegetables":
 			return "Pierwsze warzywa z własnego ogrodu! Jedna marchewka była tak mała, że dostała imię."
+		"first_apples":
+			return "Pierwsze jabłka z własnego sadu! Czekaliśmy na nie od zeszłego roku, a zniknęły do wieczora."
+		"first_hops":
+			return "Pierwszy chmiel zebrany! Chmielarze zeszli ze szczudeł i mówią, że świat jest teraz bardzo niski."
 		"grain_reserve":
 			return "Od teraz żniwa są raz w roku. Do najbliższych mamy w składzie zapas zboża: %s." % a
 		"first_rain":
@@ -164,7 +168,7 @@ static func symbol(kind: String) -> String:
 			return "house"
 		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm":
 			return "people"
-		"hunger", "fed", "first_harvest", "first_vegetables", "grain_reserve", "first_forage", "first_game", "first_eggs", "hens_landed", "first_hens", "first_chicks", "first_dung":
+		"hunger", "fed", "first_harvest", "first_vegetables", "first_apples", "first_hops", "grain_reserve", "first_forage", "first_game", "first_eggs", "hens_landed", "first_hens", "first_chicks", "first_dung":
 			return "bread"
 		"sheep_landed", "sheep_left", "first_sheep", "first_wool", "first_lamb":
 			return "sheep"

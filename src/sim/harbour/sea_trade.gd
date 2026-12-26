@@ -14,7 +14,7 @@ const AWAY_DAYS := 2
 const MOST_KEPT := 500
 ## One of each of these is wanted, others every season.
 const FASHIONS: Array[Array] = [
-	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide"],
+	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide", &"hops"],
 	[&"fish", &"meat", &"berries", &"mushrooms", &"nuts", &"apples", &"eggs", &"bread", &"carrots", &"beans", &"pumpkins"],
 	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"spices", &"glass", &"seedlings"]]
 

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_cvvr3"]
+
+[resource]
+script = ExtResource("1_cvvr3")
+id = &"admiral_hops"
+writer = &"admiral"
+text = "Marynarze odmawiają picia wody, bo „w niej się pływa”. Kto ma chmiel, ten ma spokój na pokładzie. Przyślijcie parę koszy!"
+thanks = "Załoga śpiewa, okręt płynie prosto. No, prawie prosto."
+wants = Dictionary[StringName, int]({
+&"hops": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 12,
+&"planks": 10
+})

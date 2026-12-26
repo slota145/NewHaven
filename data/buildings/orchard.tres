@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_lnbiv"]
+
+[resource]
+script = ExtResource("1_lnbiv")
+id = &"orchard"
+display_name = "Sad jabłoni"
+description = "Obrysuj kawałek łąki, a jabłonki staną na nim w rzędach. Sadzi się je tylko raz. Pierwsze jabłka będą jesienią przyszłego roku, a potem co jesień. Do tego czasu jabłka przynoszą zbieracze z dzikich jabłoni."
+category = &"food"
+footprint = Vector2i(12, 8)
+build_cost = Dictionary[StringName, int]({
+&"wood": 8
+})
+build_time = 200
+max_cut = 4
+max_fill = 4
+workers = 2
+job_male = "sadownik"
+job_female = "sadowniczka"
+recipe_outputs = Dictionary[StringName, int]({
+&"apples": 240
+})
+recipe_time = 1200
+wall_color = Color(0.36, 0.5, 0.24, 1)
+roof_color = Color(0.8, 0.26, 0.18, 1)
+wall_height = 1.0
+field = true
+orchard = true
+least_cells = 40
+work_spots = Array[Vector3]([Vector3(-2, 0, 0), Vector3(2, 1, 180)])
+work_poses = Array[String](["hoe", "hoe"])

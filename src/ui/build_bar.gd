@@ -11,6 +11,7 @@ const GROUPS: Array[Array] = [
 	["road", "Drogi", [], []],
 	["house", "Domy", [&"housing"], []],
 	["bread", "Jedzenie", [&"food"], []],
+	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden"]],
 	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
@@ -355,7 +356,7 @@ func _write() -> void:
 func _refresh_field() -> void:
 	var def: BuildingDef = _sim.building_defs[_fields.def_id]
 	var p := _fields.plan
-	_place.text = "Zasadź" if def.garden else "Ogrodź" if def.pasture else "Zasiej"
+	_place.text = "Zasadź" if def.garden or def.perennial() else "Ogrodź" if def.pasture else "Zasiej"
 	_place.disabled = p == null or p.problem != BuildingSystem.Problem.NONE
 	_info.add_theme_color_override("font_color", UiTheme.INK)
 	if def.garden:
@@ -365,6 +366,9 @@ func _refresh_field() -> void:
 		return
 	if p == null and def.pasture:
 		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, %s i koryto powstaną same" % [def.display_name, "chlew, błotko" if PigKeeping.pigs(def) else "obora, paśnik" if CowKeeping.cows(def) else "wiata"]
+		return
+	if p == null and def.perennial():
+		_info.text = "%s — obrysuj palcem kawałek łąki. %s" % [def.display_name, "Drzewka rosną do jesieni przyszłego roku, potem owocują co roku" if def.orchard else "Sadzi się raz, a szyszki dojrzewają co roku pod koniec lata"]
 		return
 	if p == null:
 		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
@@ -387,6 +391,8 @@ func _refresh_field() -> void:
 			text += ": brakuje " + UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods)
 		parts.append(text)
 		_info.add_theme_color_override("font_color", GoodsBar.RED)
+	elif def.perennial():
+		parts.append("dotknij, by zasadzić, albo rysuj dalej od środka, by powiększyć")
 	elif not def.garden:
 		parts.append("dotknij łąki, by ją ogrodzić, albo rysuj dalej od środka, by ją powiększyć" if def.pasture else "dotknij pola, by zasiać, albo rysuj dalej od jego środka, by je powiększyć")
 	_info.text = " · ".join(parts)
@@ -394,6 +400,10 @@ func _refresh_field() -> void:
 
 ## Hands and harvest of a field or garden.
 func _farm_parts(parts: PackedStringArray, p: FieldPlan, def: BuildingDef) -> void:
+	if def.perennial():
+		parts.append("%s: %d (wolne ręce: %d)" % ["sadownicy" if def.orchard else "chmielarze", p.workers, _sim.workforce.unemployed()])
+		parts.append(("co jesień, od przyszłego roku: " if def.orchard else "co roku pod koniec lata: ") + UiStyle.cost_text(p.harvest, _goods))
+		return
 	parts.append(("ogrodnicy: %d (wolne ręce: %d)" if def.garden else "rolnicy: %d (wolne ręce: %d)") % [p.workers, _sim.workforce.unemployed()])
 	parts.append(("plon latem i jesienią: " if def.garden else "plon raz w roku: ") + UiStyle.cost_text(p.harvest, _goods))
 

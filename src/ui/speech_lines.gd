@@ -153,6 +153,22 @@ const LINES: Dictionary[StringName, Array] = {
 		"Wrona siedzi na strachu na wróble. Chyba się polubili.",
 		"Rzepa rośnie, jak chce. Mamy ze sobą wiele wspólnego.",
 	],
+	&"orchard": [
+		"Jedno jabłko do skrzynki, jedno do… też do skrzynki. No dobrze, nie zawsze.",
+		"Drabina stoi prosto. To jabłoń jest krzywa.",
+		"Posadził[em|am] patyk, a wyrosło drzewo. Magia!",
+		"Najlepsze jabłka wiszą zawsze o jeden szczebel wyżej.",
+		"Z robaczkiem? To znaczy, że smaczne.",
+		"Wiosną tu tak ładnie, że zapominam, po co tu przysz[edłem|łam].",
+	],
+	&"hop_garden": [
+		"Tu na górze jest zupełnie inna pogoda.",
+		"Na szczudłach nikt mi nie mówi, że jestem nisk[i|a].",
+		"Chmiel rośnie szybciej, niż ja go wiążę.",
+		"Schodzenie jest łatwe. Tylko lądowanie trzeba poćwiczyć.",
+		"Szyszka do kosza, szyszka do kosza, listek do… eee, kosza.",
+		"Pięknie pachnie. Aż się chce zdrzemnąć.",
+	],
 	&"mill": [
 		"Wszystko się kręci. I dobrze!",
 		"Nie posiwiał[em|am]. To mąka.",
@@ -561,7 +577,7 @@ const CAT_NAMES: Array[String] = ["Kapitan", "Śledzik", "Mąka", "Bosman", "Pan
 const TRADES: Dictionary[StringName, Array] = {
 	&"woodcutter": ["drwal", "drwalka"], &"sawmill": ["tracz", "traczka"], &"quarry": ["kamieniarz", "kamieniarka"],
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
-	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"mill": ["młynarz", "młynarka"],
+	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"orchard": ["sadownik", "sadowniczka"], &"hop_garden": ["chmielarz", "chmielarka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
 	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"dairy": ["serowar", "serowarka"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"harbour_store": ["doker", "dokerka"], &"harbour_crane": ["dźwigowy", "dźwigowa"],

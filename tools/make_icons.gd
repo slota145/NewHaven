@@ -52,9 +52,9 @@ func _run() -> void:
 	_box.add_child(_model)
 	var defs: Node = root.get_node("DefDatabase")
 	for id: StringName in defs.goods:
-		var good := {&"berries": &"heap_berries", &"mushrooms": &"heap_mushrooms", &"herbs": &"heap_herbs", &"nuts": &"heap_nuts", &"apples": &"heap_apples"}
+		var good := {&"berries": &"heap_berries", &"mushrooms": &"heap_mushrooms", &"herbs": &"heap_herbs", &"nuts": &"heap_nuts", &"apples": &"heap_apples", &"hops": &"hops"}
 		var parts: Array[ArrayMesh] = [CitizenMeshes.load_of(good.get(id, id))]
-		if good.has(id):
+		if good.has(id) and id != &"hops":
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
@@ -65,7 +65,7 @@ func _run() -> void:
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.buildings[id]
 		if def.field:
-			await _take([_garden() if def.garden else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
+			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
 			continue
 		var b := Building.new()
 		b.id = 3
@@ -88,6 +88,7 @@ func _run() -> void:
 			_offsets = []
 			looks.append(_split_wood())
 		await _take(looks, out.path_join("build_%s.png" % id))
+	await _take([_opaque(_symbol_tree())], out.path_join("symbol_apples.png"), 32.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.SHEEP))], out.path_join("symbol_sheep.png"), -62.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.PIG))], out.path_join("symbol_pig.png"), -62.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.COW))], out.path_join("symbol_cow.png"), -62.0, 12.0)
@@ -444,6 +445,61 @@ static func _quay(high: float) -> ArrayMesh:
 			m.box(Vector3(6.1, r * tall, i), Vector3(6.5, (r + 1) * tall - 0.03, i + 0.96), Color("#8f8a84").lerp(Color("#757078"), _dice(r * 5 + i + 70)))
 	for x: float in [1.4, 5.4]:
 		m.box(Vector3(x - 0.17, high, 2.3), Vector3(x + 0.17, high + 0.5, 2.64), Color("#4a4642"))
+	return m.build()
+
+
+## One small tree with large apples.
+static func _symbol_tree() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.16, 0, -0.16), Vector3(0.16, 1.2, 0.16), OrchardModels.BARK)
+	for lobe: Array in [[Vector3(0, 1.75, 0), Vector3(1.0, 0.72, 0.95)], [Vector3(0, 2.5, 0), Vector3(0.68, 0.3, 0.66)]]:
+		var c: Vector3 = lobe[0]
+		var h: Vector3 = lobe[1]
+		m.box(c - h, c + h, Color("#5fa03c"))
+		m.box(c - h * Vector3(1.12, 0.62, 0.8), c + h * Vector3(1.12, 0.62, 0.8), Color("#6fb246"))
+		m.box(c - h * Vector3(0.8, 0.62, 1.12), c + h * Vector3(0.8, 0.62, 1.12), Color("#6fb246"))
+	for p: Vector3 in [Vector3(-0.5, 1.55, 1.1), Vector3(0.45, 2.0, 1.1), Vector3(1.15, 1.5, 0.35), Vector3(1.12, 2.05, -0.4), Vector3(0.15, 1.25, 1.1)]:
+		m.box(p - Vector3.ONE * 0.19, p + Vector3.ONE * 0.19, OrchardModels.RED)
+	return m.build()
+
+
+static func _orchard() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.3, 0), Vector3(8, 0.0, 7), Color("#7fa848"))
+	for i: int in 4:
+		@warning_ignore("integer_division")
+		var at := Vector3(2.0 + 3.9 * (i % 2), 0, 1.8 + 3.4 * (i / 2))
+		m.append(OrchardModels.tree_shape(2, OrchardModels.Look.RIPE, i % 3), Transform3D(Basis(Vector3.UP, i * 1.3), at))
+	OrchardModels.crate(m, Vector3(4.0, 0, 5.9), true)
+	for x: int in 8:
+		GardenModels.fence(m, Vector3(x, 0, 6.95), Vector3.RIGHT, x % 2 == 0, 0.7)
+	for z: int in 7:
+		GardenModels.fence(m, Vector3(7.95, 0, z), Vector3.BACK, z % 2 == 0, 0.7)
+	for i: int in m.colors.size():
+		m.colors[i].a = 1.0
+	return m.build()
+
+
+static func _hop_garden() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.3, 0), Vector3(7, 0.0, 7), Color("#7fa848"))
+	for r: int in 2:
+		var z := 1.5 + r * 3.2
+		for x: int in 7:
+			HopModels.mound(m, Vector3(x + 0.5, 0, z), Vector3.RIGHT)
+			if x % 3 == 0:
+				HopModels.pole(m, Vector3(x + 0.5, 0, z))
+			else:
+				var one := MeshBuilder.new()
+				HopModels.vine_shape(one, HopModels.Look.CONES, (x + r) % 3)
+				m.append(one, Transform3D(Basis(), Vector3(x + 0.5, 0.1, z)))
+		HopModels.rope(m, Vector3(0.5, HopModels.ROPE_Y, z), Vector3(6.5, HopModels.ROPE_Y, z), 0.05)
+	for x: int in 7:
+		HopModels.wall(m, Vector3(x, 0, 6.8), Vector3.RIGHT, x)
+	for z: int in 7:
+		HopModels.wall(m, Vector3(6.8, 0, z), Vector3.BACK, z + 20)
+	for i: int in m.colors.size():
+		m.colors[i].a = 1.0
 	return m.build()
 
 

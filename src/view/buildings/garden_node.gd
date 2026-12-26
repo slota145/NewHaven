@@ -252,15 +252,6 @@ func job(rank: int, p: float, pick: int) -> Job:
 	return j
 
 
-## Which place of the strip it is, and how far the work there is (0..1).
-func _turn(rank: int, part: float) -> Vector2:
-	var lane := rank % lanes
-	var from := _strip(lane)
-	var last := maxi(_strip(lane + 1) - 1, from)
-	var s := clampf(from + part * (last + 1 - from), from, last + 0.9999)
-	return Vector2(floorf(s), s - floorf(s))
-
-
 ## From a place to the next one in the strip.
 func _ahead(i: int) -> Vector2:
 	var next := Vector2(_pos(crop[mini(i + 1, crop.size() - 1)]) - _pos(crop[i]))

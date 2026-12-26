@@ -35,6 +35,37 @@ static func load_of(good: StringName) -> ArrayMesh:
 				b.box(Vector3(-0.75, -0.12 + i * 0.07, -0.16), Vector3(0.75, -0.07 + i * 0.07, 0.16), Color("#d8ab66", 0.0), true)
 		&"long_plank":
 			return ShipyardModels.plank_mesh()
+		&"crate_apples", &"crate_apples_empty":
+			OrchardModels.crate(b, Vector3(0, -0.12, 0), good == &"crate_apples")
+		&"ladder":
+			return OrchardModels.ladder()
+		&"ladder_flat":
+			# folded, along z; the middle is the origin
+			for y: float in [-0.2, 0.2]:
+				b.box(Vector3(-0.035, y - 0.03, -0.72), Vector3(0.035, y + 0.03, 0.72), OrchardModels.WOOD, true)
+			for i: int in 5:
+				b.box(Vector3(-0.05, -0.2, -0.56 + i * 0.28), Vector3(0.05, 0.2, -0.52 + i * 0.28), OrchardModels.WOOD_LIGHT, true)
+		&"hops":
+			return HopModels.basket().build()
+		&"hops_half":
+			return HopModels.basket(0.45).build()
+		&"stilt_left":
+			return HopModels.stilt(-1.0)
+		&"stilt_right":
+			return HopModels.stilt(1.0)
+		&"hop_hook":
+			return HopModels.hook()
+		&"hop_lap":
+			return HopModels.lap()
+		&"hop_leaf":
+			b.box(Vector3(-0.05, -0.012, -0.04), Vector3(0.05, 0.012, 0.04), Color("#5ca54a", 0.0), true)
+		&"apple":
+			b.box(Vector3(-0.055, -0.055, -0.055), Vector3(0.055, 0.055, 0.055), OrchardModels.RED, true)
+		&"stool":
+			b.box(Vector3(-0.17, 0.4, -0.17), Vector3(0.17, 0.46, 0.17), Color("#b98a58", 0.0), true)
+			for x: float in [-1.0, 1.0]:
+				for z: float in [-1.0, 1.0]:
+					b.beam(Vector3(x * 0.16, 0, z * 0.16), Vector3(x * 0.1, 0.41, z * 0.1), 0.045, Color("#8a5c36", 0.0))
 		&"bundle":
 			# belongings tied up in cloth, with a blanket on top
 			b.box(Vector3(-0.26, -0.22, -0.18), Vector3(0.26, 0.14, 0.18), Color("#b8906a", 0.0), true)

@@ -111,6 +111,9 @@ func produces() -> bool:
 @export var field := false
 ## A field for vegetables: the player chooses the plants, and there are two harvests a year.
 @export var garden := false
+## Planted once and harvested every year: apple trees (they need until the autumn of the next year), and hops on poles.
+@export var orchard := false
+@export var hops := false
 ## Drawn like a field, but with a fence around grass, for animals.
 @export var pasture := false
 ## The least land that can be drawn (m²).
@@ -131,6 +134,11 @@ func produces() -> bool:
 ## A field or a garden: something is sown there and harvested.
 func sown() -> bool:
 	return field and not pasture
+
+
+## What is planted there stays for good.
+func perennial() -> bool:
+	return orchard or hops
 
 
 ## Size of the building itself, without what was added.
