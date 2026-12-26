@@ -99,6 +99,9 @@ func _refresh() -> void:
 	var warm := _sim.coats.count()
 	if _sim.coats.first_told or (_sim.coats.winter() and not _sim.coats.old_cloaks()):
 		summary += (" · w" if _sim.shoes.first_told else "\nW") + " kożuchach: %d z %d" % [warm.x, warm.y]
+	var merry := _sim.tavern.count_rested()
+	if merry:
+		summary += "\nWypoczęci po wieczorze w karczmie: %d (trochę szybciej chodzą i pracują)" % merry
 	_write(_summary, summary)
 	var lines: PackedStringArray = []
 	if _tab == 0:

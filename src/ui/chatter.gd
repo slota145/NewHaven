@@ -70,6 +70,12 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		var inn := _sim.tavern.is_inn(_sim.tavern.house_of(c))
 		out[&"tavern_guest" if not inn else &"inn_child" if child else &"inn_guest"] = 6.0
 		return out
+	if c.act == Citizen.Act.LAMPS:
+		out[&"lamplighter"] = 6.0
+		return out
+	if c.act == Citizen.Act.MEND:
+		out[&"mending"] = 6.0
+		return out
 	if _sim.weather.raining():
 		out[&"rain_child" if child else &"rain" if c.outside() else &"rain_home"] = 7.0
 	elif _sim.weather.wet_at(now) > 0.4:
@@ -114,6 +120,8 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		out[&"cold"] = 3.0
 	elif _sim.coats.winter() and _sim.coats.wears(c):
 		out[&"new_coat"] = 0.7
+	if _sim.tavern.rested(c) and minute >= 5 * 60 and minute < 20 * 60:
+		out[&"rested"] = 3.0
 	if c.act == Citizen.Act.CATCH and c.fish:
 		out[&"bring_fish"] = 6.0
 	if c.wood:

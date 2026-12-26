@@ -386,9 +386,9 @@ func _refresh() -> void:
 		return
 	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods)
 	if def.inn:
-		recipe = "Wieczorem potańcówka albo kręgle, a kto na starość nie pracuje, już po południu gra w warcaby. Osadnicy mają wszystko za darmo: dorośli piwo i cydr, dzieci sok z jabłek, a do tego ser i szarlotkę. Płacą tylko marynarze."
+		recipe = "Wieczorem potańcówka albo kręgle, a kto na starość nie pracuje, już po południu gra w warcaby. Osadnicy mają wszystko za darmo: dorośli piwo i cydr, dzieci sok z jabłek, a do tego ser i szarlotkę. Płacą tylko marynarze. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
 	elif def.tavern:
-		recipe = "Marynarze płacą złotem za piwo i cydr, a gdy ich brak, za rybę i ser. Dla naszych załóg i osadników wszystko jest za darmo."
+		recipe = "Marynarze płacą złotem za piwo i cydr, a gdy ich brak, za rybę i ser. Dla naszych załóg i osadników wszystko jest za darmo. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
 	elif Poultry.keeps(def):
 		recipe = "Jajka, a czasem trochę mięsa. Zboże mile widziane: najedzone kury niosą dwa razy więcej."
 	elif PigKeeping.pigs(def):

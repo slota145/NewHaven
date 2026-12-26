@@ -44,6 +44,8 @@ var feast: HarvestFeast
 var gardens: HomeGardens
 ## Who sits in the harbour tavern.
 var tavern: TavernLife
+## The lamplighter, and who mends nets and sails on the quays.
+var chores: HarbourChores
 ## Hens and their keepers.
 var poultry: Poultry
 var shepherding: Shepherding
@@ -116,6 +118,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	feast = HarvestFeast.new(self)
 	gardens = HomeGardens.new(self)
 	tavern = TavernLife.new(self)
+	chores = HarbourChores.new(self)
 	comforts = HomeComforts.new(self)
 	poultry = Poultry.new(self)
 	shepherding = Shepherding.new(self)
@@ -166,6 +169,7 @@ func step() -> void:
 	weather.step()
 	routine.step()
 	coats.step()
+	tavern.cheer()
 	production.step()
 	logistics.step()
 	food.step()
@@ -178,6 +182,7 @@ func step() -> void:
 	feast.step()
 	gardens.step()
 	tavern.step()
+	chores.step()
 	comforts.step()
 	poultry.step()
 	shepherding.step()
@@ -225,6 +230,7 @@ func to_dict() -> Dictionary:
 		"farming": farming.to_dict(),
 		"feast": feast.to_dict(),
 		"tavern": tavern.to_dict(),
+		"chores": chores.to_dict(),
 		"gardens": gardens.to_dict(),
 		"comforts": comforts.to_dict(),
 		"poultry": poultry.to_dict(),
@@ -308,6 +314,7 @@ func from_dict(d: Dictionary) -> void:
 	farming.from_dict(d.get("farming", {}))
 	feast.from_dict(d.get("feast", {}))
 	tavern.from_dict(d.get("tavern", {}))
+	chores.from_dict(d.get("chores", {}))
 	poultry.from_dict(d.get("poultry", {}))
 	shepherding.from_dict(d.get("shepherding", {}))
 	pig_keeping.from_dict(d.get("pig_keeping", {}))

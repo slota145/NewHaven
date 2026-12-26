@@ -46,7 +46,7 @@ const COMPANY_REACH := 14
 const REST_TICKS := 25
 const TEND_TICKS := 24
 ## What nobody does in the rain.
-const IN_THE_SUN: Array[Citizen.Act] = [Citizen.Act.STROLL, Citizen.Act.BREAK, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.WATCH]
+const IN_THE_SUN: Array[Citizen.Act] = [Citizen.Act.STROLL, Citizen.Act.BREAK, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.WATCH, Citizen.Act.MEND]
 ## People hurry home through the rain. Of so many children one stays out: there are puddles.
 const RAIN_PACE := 1.35
 const PUDDLES := 3
@@ -253,6 +253,8 @@ func _decide(c: Citizen) -> void:
 		if _sim.feast.brings(c):
 			return
 		_go(c, Citizen.Act.FEAST, _sim.feast.cell_of(c), _sim.feast.left(), 0)
+	elif _sim.chores.calls(c) and _sim.chores.light_next(c):
+		return
 	elif _sim.tavern.calls(c):
 		_go(c, Citizen.Act.TAVERN, door_cell(_sim.tavern.house_of(c)), _sim.tavern.left(c), _sim.tavern.house_of(c).id)
 	elif _sim.shoes.fetch(c, minute) or _sim.coats.fetch(c, minute) or _sim.coats.warm_up(c, minute) or _sim.comforts.fetch(c, minute):
@@ -332,6 +334,8 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
 	if at_sea and minute >= b.work_start_minute and _sailor(c, work):
+		return
+	if at_sea and minute >= b.work_start_minute and _sim.chores.mends(c, work, left):
 		return
 	var harvest := _sim.farming.busy(work, def)
 	if not harvest and _sim.logistics.needs_help(work) and _new_haul(c, work.id):
@@ -669,9 +673,9 @@ func _tend(c: Citizen, left: int) -> bool:
 	return true
 
 
-## How fast somebody walks: good shoes help, the cold without a coat does not.
+## How fast somebody walks: good shoes and a merry evening help, the cold without a coat does not.
 func pace(c: Citizen) -> float:
-	return _sim.shoes.pace(c) * _sim.coats.pace(c)
+	return _sim.shoes.pace(c) * _sim.coats.pace(c) * _sim.tavern.pace(c)
 
 
 ## The campfire burns for those in tents, while the camp is the store, and all winter long.
@@ -768,6 +772,10 @@ func _arrive(c: Citizen) -> void:
 			_decide(c)
 	elif c.act == Citizen.Act.WARM:
 		_sim.coats.at_fire(c)
+	elif c.act == Citizen.Act.LAMPS:
+		c.until_tick = _sim.tick + HarbourChores.LIGHTING
+	elif c.act == Citizen.Act.MEND:
+		c.until_tick = _sim.tick + HarbourChores.FISHERS_STAY + _pick(c, 66, HarbourChores.FISHERS_STAY)
 	elif c.act == Citizen.Act.ERRAND:
 		if c.errand in HarvestFeast.DRINKS or c.errand == &"" and _sim.feast.rollers.has(c.id):
 			if not _sim.feast.brings(c):

@@ -17,9 +17,10 @@ enum Stage { CHILD, ADULT, ELDER }
 ## TEND: in the garden of the own house, or on the way to it (HomeGardens).
 ## ERRAND: something for the own house, from the store or to it (HomeComforts).
 ## TAVERN: in the harbour tavern in the evening, or on the way to it (TavernLife).
+## LAMPS: lighting the lanterns of the harbour; MEND: a sea fisher at the nets on the quay (HarbourChores).
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
 ## hens on the way to their crate and back with it (Poultry).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND }
 
 var id: int
 var given_name: String
@@ -57,6 +58,8 @@ var shoes_until := 0
 ## The same for their winter coat, and until when the warmth of the fire lasts.
 var coat_until := 0
 var warm_until := 0
+## Until when they are in good spirits after an evening at a tavern (TavernLife).
+var rested_until := 0
 ## What they fetch for their house (&"" = nothing) and how many of it they have in their arms already.
 var errand := &""
 var errand_n := 0
@@ -101,6 +104,8 @@ func to_dict() -> Dictionary:
 		d["coat"] = coat_until
 	if warm_until:
 		d["warm"] = warm_until
+	if rested_until:
+		d["rested"] = rested_until
 	if errand != &"":
 		d["errand"] = [errand, errand_n]
 	if plant >= 0 or basket:
@@ -144,6 +149,7 @@ static func from_dict(d: Dictionary) -> Citizen:
 	c.shoes_until = int(d.get("shoes", 0))
 	c.coat_until = int(d.get("coat", 0))
 	c.warm_until = int(d.get("warm", 0))
+	c.rested_until = int(d.get("rested", 0))
 	var forage: Array = d.get("forage", [-1, -1, 0, ""])
 	c.plant = int(forage[0])
 	c.plant_since = int(forage[1])

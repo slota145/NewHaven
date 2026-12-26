@@ -5,7 +5,8 @@ extends RefCounted
 ## alone, so it is not saved. People walk around the things (blocked), and where a ship moors it stays free.
 
 ## Large things take 3 × 2 m on quays, small ones one cell at an edge.
-enum Prop { CARGO, NETS, HANDCART, BOAT, BARRELS, MONUMENT }
+## SAIL is not among those chosen by turns: one of the others gives way to it, so that harbours look as they always have.
+enum Prop { CARGO, NETS, HANDCART, BOAT, BARRELS, MONUMENT, SAIL }
 enum Small { COIL, BARREL, POTS, CRATE, BUCKETS }
 
 const LANTERN_GAP := 8
@@ -48,6 +49,7 @@ func _init(sim: Simulation, keep: Dictionary[int, bool]) -> void:
 	_place_large(cells)
 	_place_small(cells)
 	_place_boats(cells)
+	_make_room_for_work()
 	for cell: int in cells:
 		if blocked.has(cell) or keep.has(cell) or views.has(cell) or not _level(cell):
 			continue
@@ -102,6 +104,20 @@ func _place_large(cells: Array[int]) -> void:
 				for x: int in size.x:
 					blocked[_sim.region.index(at.x + x, at.y + z)] = true
 			break
+
+
+## Every harbour with a wide quay has a frame with a sail to mend, and with three things on it one with nets.
+func _make_room_for_work() -> void:
+	var others: Array[int] = []
+	var nets := false
+	for i: int in props.size():
+		nets = nets or props[i].z == Prop.NETS
+		if props[i].z not in [Prop.NETS, Prop.MONUMENT]:
+			others.append(i)
+	if not others.is_empty():
+		props[others[0]].z = Prop.SAIL
+	if not nets and others.size() >= 2:
+		props[others[1]].z = Prop.NETS
 
 
 ## Level quay with a free cell all around.

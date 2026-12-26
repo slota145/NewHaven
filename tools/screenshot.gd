@@ -152,6 +152,10 @@ func _run() -> void:
 		await _inn_people(game, out, part)
 		quit()
 		return
+	if part.begins_with("chores_"):
+		await _chores(game, out, part)
+		quit()
+		return
 	if part.begins_with("tavern_") or part.begins_with("inn_"):
 		await _tavern(game, out, part)
 		quit()
@@ -5396,3 +5400,85 @@ func _inn_people(game: Node, out: String, part: String) -> void:
 		await _frames(30 if part == "inn_inside" and i == 0 else 8)
 		_save(out, "%s_%d" % [part.trim_prefix("inn_"), i])
 		i += 1
+
+
+## Small jobs of the harbour: a sail and nets being mended (chores_mend), decks scrubbed (chores_deck), the lamplighter (chores_lamps).
+func _chores(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 8)
+	sim.stockpile.add_all({&"bread": 900, &"fish": 160, &"cheese": 80, &"meat": 90, &"wool": 60, &"carrots": 90, &"shoes": 12} as Dictionary[StringName, int])
+	var shape := RegionShape.new(sim.world_seed, map.size, map.version)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not map.is_water(at.x, at.y + 1):
+		at.y += 1
+	sim.roads.build(at + Vector2i(-26, -1), at + Vector2i(-5, 12), RoadSystem.Kind.QUAY_HIGH)
+	if part == "chores_lamps":
+		sim.roads.build(at + Vector2i(-4, -1), at + Vector2i(18, 12), RoadSystem.Kind.QUAY_HIGH)
+	map.remove_trees_in(Rect2i(at - Vector2i(30, 16), Vector2i(56, 24)))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	for other: StringName in sim.merchant_defs:
+		if other != &"spice":
+			sim.fleet.guests._past.append(other)
+	if part != "chores_lamps":
+		sim.fleet.guests.next_tick = 1
+		while not sim.fleet.guests.moored():
+			sim.step()
+	var boat := sim.fleet.guests.boat()
+	game._ui.visible = false
+	var chores := sim.chores
+	print("props ", sim.harbour.layout.props, " lamps ", sim.harbour.layout.lanterns.size())
+	if part == "chores_deck":
+		_hour(sim, 8)
+		_arrive(game)
+		for v: Array in [["deck", 250.0, 11.0], ["deck2", 290.0, 8.0], ["side", 210.0, 15.0]]:
+			_sail_look(game, boat, v[1], v[2])
+			await _frames(12)
+			_save(out, v[0])
+		return
+	if part == "chores_mend":
+		while not chores.hands.any(func(h: HarbourChores.Hand) -> bool: return h.phase == HarbourChores.Phase.SITTING and sim.tick > h.since + 5):
+			sim.step()
+		var work := Building.new()
+		var nets := chores.spots(PortLayout.Prop.NETS)[0]
+		work.origin = Vector2i(nets.x, nets.y)
+		work.size = Vector2i(2, 2)
+		var sent := 0
+		for c: Citizen in sim.population.citizens.values():
+			if sent < 2 and c.stage == Citizen.Stage.ADULT and c.walk == null and chores.mends(c, work, 300):
+				sent += 1
+		while sent and sim.population.citizens.values().filter(func(c: Citizen) -> bool: return not chores.seat_of(c).is_empty()).size() < sent:
+			sim.step()
+		_arrive(game)
+		for v: Array in [["sail", chores.spots(PortLayout.Prop.SAIL)[0], 30.0, 7.0], ["sail_far", chores.spots(PortLayout.Prop.SAIL)[0], -40.0, 16.0], ["nets", nets, 30.0, 7.0], ["nets_far", nets, 300.0, 16.0]]:
+			var spot: Vector4i = v[1]
+			_look(game, map.index(spot.x + 1, spot.y + 1), v[2] + spot.w * 90.0, v[3])
+			_raise(game, spot.x, spot.y, 0.8)
+			await _frames(12)
+			_save(out, v[0])
+		return
+	while chores.lit < 2:
+		sim.step()
+	for i: int in 5:
+		if chores.lit < chores.tour.size():
+			while sim.population.citizens[chores.keeper].walk != null:
+				sim.step()
+			sim.step()
+			sim.step()
+		_arrive(game)
+		var lamp := chores.tour[mini(chores.lit, chores.tour.size() - 1)]
+		_look(game, map.index(lamp.x, lamp.y), 20.0 + 25.0 * i, 6.0 if i < 2 else 13.0 if i < 4 else 34.0)
+		_raise(game, lamp.x, lamp.y, 1.4)
+		await _frames(14)
+		_save(out, "lamps_%d" % i)
+		if i < 4:
+			for k: int in 4:
+				sim.step()
+
+
+## Looks at something on a quay and not at the water below it.
+func _raise(game: Node, x: int, z: int, up: float) -> void:
+	game.rig.target.y = game.runner.simulation.roads.height_m(x, z) + up
+	game.rig._shown_target = game.rig.target
+	game.rig._place()

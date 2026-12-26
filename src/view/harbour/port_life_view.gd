@@ -5,6 +5,7 @@ extends Node3D
 
 const GULL_SHADER := preload("res://assets/shaders/gull.gdshader")
 const LIGHT_SHADER := preload("res://assets/shaders/lamp_light.gdshader")
+const GLASS_SHADER := preload("res://assets/shaders/lamp_glass.gdshader")
 ## Radius of the pool of light (m), and how many lanterns nearest to the camera really light people and walls.
 const POOL := 4.5
 const REAL_LIGHTS := 4
@@ -21,6 +22,8 @@ const SHIP_TOP := 21.5
 const BOAT_ABOVE := 0.02
 
 var rig: CameraRig
+## To know where the lamplighter is (optional).
+var citizens: CitizensView
 var gulls: Array[Gull] = []
 
 var _sim: Simulation
@@ -36,6 +39,14 @@ var _boats := MultiMesh.new()
 var _boat_places: Array[Transform3D] = []
 var _flock := MultiMesh.new()
 var _lamps: Array[Vector3] = []
+## Their numbers in the round of the lamplighter (-1 = they burn by themselves), the round they are from, how many burn as it is
+## shown, and whether the round of this evening has been planned.
+var _lamp_no: Array[int] = []
+var _tour: Array[Vector4i] = []
+var _lit_shown := 0.0
+var _evening := false
+## The flame at the lamplighter's pole.
+var _flame := OmniLight3D.new()
 var _perches: Array[Vector3] = []
 ## So many of them belong to the port, the others to fishers' huts near it.
 var _port_perches := 0
@@ -112,8 +123,7 @@ func setup(sim: Simulation, ground: Material) -> void:
 		_lamps_changed = _lamps_changed or b == null or b.def_id == FisherModels.HUT
 	for of: Signal in [sim.events.building_completed, sim.events.building_removed, sim.events.building_changed]:
 		of.connect(built)
-	_shine.shader = ShipView.SHADER
-	_shine.set_shader_parameter("water_y", -100.0)
+	_shine.shader = GLASS_SHADER
 	_cloth.shader = ShipView.SHADER
 	_cloth.set_shader_parameter("wave", 0.09)
 	_cloth.set_shader_parameter("water_y", -100.0)
@@ -141,6 +151,10 @@ func setup(sim: Simulation, ground: Material) -> void:
 	flock.material_override = feathers
 	flock.custom_aabb = bounds
 	add_child(flock)
+	_flame.light_color = Color("#ffb055")
+	_flame.omni_range = 4.0
+	_flame.visible = false
+	add_child(_flame)
 	for i: int in REAL_LIGHTS:
 		var light := OmniLight3D.new()
 		light.light_color = Color("#ffb055")
@@ -153,7 +167,7 @@ func setup(sim: Simulation, ground: Material) -> void:
 func _process(delta: float) -> void:
 	if _sim == null:
 		return
-	if _layout != _sim.harbour.layout or _lamps_changed and _stages() != _lit:
+	if _layout != _sim.harbour.layout or _tour != _sim.chores.tour or _lamps_changed and _stages() != _lit:
 		_lamps_changed = false
 		_layout = _sim.harbour.layout
 		_build()
@@ -165,14 +179,34 @@ func _process(delta: float) -> void:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var night := night_of(_sim)
-	_shine.set_shader_parameter("night", night)
-	_pools.set_shader_parameter("night", night)
-	_light_pools.visible = night > 0.01
+	_go_round(delta, night)
+	_light_pools.visible = night > 0.01 or _evening and _lit_shown > 0.0
 	_light_nearest(delta, night)
 	for i: int in _boat_places.size():
 		var phase := i * 2.1
 		_boats.set_instance_transform(i, _boat_places[i] * boat_rocking(now, phase))
 	_fly(minf(delta, 0.1), now, night)
+
+
+## The lanterns light up one after the other, as the lamplighter comes past.
+func _go_round(delta: float, night: float) -> void:
+	var chores := _sim.chores
+	_evening = _sim.calendar.minute_of_day(_sim.tick) >= HarbourChores.PLAN and not _tour.is_empty()
+	_lit_shown = move_toward(_lit_shown, chores.lit, delta * maxf(2.0, (chores.lit - _lit_shown) * 1.5)) if chores.lit >= _lit_shown else 0.0
+	for m: ShaderMaterial in [_shine, _pools]:
+		m.set_shader_parameter("night", night)
+		m.set_shader_parameter("lit", _lit_shown)
+		m.set_shader_parameter("evening", 1.0 if _evening else 0.0)
+	var who: Citizen = _sim.population.citizens.get(chores.keeper)
+	_flame.visible = who != null and who.act == Citizen.Act.LAMPS and citizens != null and citizens.heads.has(who.id)
+	if _flame.visible:
+		_flame.position = citizens.heads[who.id] + Vector3(0, 0.35, 0)
+		_flame.light_energy = 0.35 + 0.5 * night
+
+
+## How bright a lantern of that number is (0..1).
+func glow(number: int, night: float) -> float:
+	return night if number < 0 or not _evening else clampf(_lit_shown - number, 0.0, 1.0) * maxf(night, 0.35)
 
 
 ## 1 in the port, 0 far from it.
@@ -200,6 +234,8 @@ func _build() -> void:
 	var glass := MeshBuilder.new()
 	var pools := MeshBuilder.new()
 	_lamps.clear()
+	_lamp_no.clear()
+	_tour = _sim.chores.tour.duplicate()
 	_perches.clear()
 	_flag.visible = false
 	for l: Vector4i in _layout.lanterns:
@@ -210,13 +246,12 @@ func _build() -> void:
 		# the arm reaches over the deck
 		var at := Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.y)), foot)
 		m.append(PortMeshes.lantern(quay), at)
-		glass.append(PortMeshes.lamp_glass(), at)
+		_glass_at(glass, at, _sim.chores.number_of(l))
 		_lamps.append(at * PortMeshes.LAMP)
 		_perches.append(foot + Vector3(0, PortMeshes.LANTERN_HEIGHT + 0.28, 0))
-		_pool(pools, at * PortMeshes.LAMP, foot.y)
+		_pool(pools, at * PortMeshes.LAMP, foot.y, _lamp_no[-1])
 	for p: Vector4i in _layout.props:
-		var size := Vector2(3, 2) if p.w % 2 == 0 else Vector2(2, 3)
-		var at := Transform3D(Basis(Vector3.UP, p.w * PI * 0.5), Vector3(p.x + size.x * 0.5, _sim.roads.height_m(p.x, p.y), p.y + size.y * 0.5))
+		var at := HarbourWork.frame(_sim, p)
 		m.append(PortMeshes.prop(p.z), at)
 		if p.z == PortLayout.Prop.MONUMENT:
 			_flag.mesh = ShipMesh.flag()
@@ -244,17 +279,25 @@ func _build() -> void:
 		var b: Building = _sim.buildings.buildings[id]
 		var at := FisherModels.lantern(b)
 		m.append(PortMeshes.lantern(false), at)
-		glass.append(PortMeshes.lamp_glass(), at)
+		_glass_at(glass, at, -1)
 		_lamps.append(at * PortMeshes.LAMP)
-		_pool(pools, at * PortMeshes.LAMP, at.origin.y)
+		_pool(pools, at * PortMeshes.LAMP, at.origin.y, -1)
 	_static.mesh = m.build()
 	_glass.mesh = glass.build()
 	_light_pools.mesh = pools.build()
 	_gather()
 
 
+func _glass_at(m: MeshBuilder, at: Transform3D, number: int) -> void:
+	var from := m.colors.size()
+	m.append(PortMeshes.lamp_glass(), at)
+	_lamp_no.append(number)
+	for i: int in range(from, m.colors.size()):
+		m.colors[i].a = (number if number >= 0 else 255) / 255.0
+
+
 ## Light on the cells around a lamp, each at its own height; weaker on the water below.
-func _pool(m: MeshBuilder, lamp: Vector3, level: float) -> void:
+func _pool(m: MeshBuilder, lamp: Vector3, level: float, number: int) -> void:
 	var map := _sim.region
 	for z: int in range(floori(lamp.z - POOL), ceili(lamp.z + POOL)):
 		for x: int in range(floori(lamp.x - POOL), ceili(lamp.x + POOL)):
@@ -280,7 +323,7 @@ func _pool(m: MeshBuilder, lamp: Vector3, level: float) -> void:
 					Vector3(corners[3].x, y, corners[3].y), Vector3.UP, Color.BLACK)
 				for k: int in 4:
 					var b := clampf(1.0 - corners[k].distance_to(Vector2(lamp.x, lamp.z)) / POOL, 0.0, 1.0)
-					m.colors[start + k] = Color(b, 0, 1.0 if wet else 0.0)
+					m.colors[start + k] = Color(b, (number if number >= 0 else 255) / 255.0, 1.0 if wet else 0.0)
 
 
 func _place_boats(m: MeshBuilder) -> void:
@@ -337,7 +380,8 @@ func _light_nearest(delta: float, night: float) -> void:
 						break
 			used.append(light.position)
 	for light: OmniLight3D in _lights:
-		var goal := 1.3 * night if light.get_meta(&"on", false) else 0.0
+		var which := _lamps.find(light.position)
+		var goal := 1.3 * glow(_lamp_no[which] if which >= 0 else -1, night) if light.get_meta(&"on", false) else 0.0
 		light.light_energy = move_toward(light.light_energy, goal, delta * 2.0)
 		light.visible = light.light_energy > 0.02
 

@@ -6,7 +6,7 @@ extends RefCounted
 ## UV.x = where the colour comes from (Tint), UV.y = the bone that moves them (Bone), COLOR = the colour or its shade.
 ## The simple form (detail = false) is one mesh with its hair, for people far from the camera.
 
-enum Tint { FIXED, SHIRT, LOWER, SKIN, HAIR, EYE_WHITE, EYE, SHOE, SHAFT, COAT }
+enum Tint { FIXED, SHIRT, LOWER, SKIN, HAIR, EYE_WHITE, EYE, SHOE, SHAFT, COAT, GLOW }
 enum Bone { TORSO, HEAD, UPPER_ARM_L, UPPER_ARM_R, FOREARM_L, FOREARM_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SKIRT, TOOL, SAW, _FREE, ARROW }
 
 const CUBE := 0.05
@@ -17,13 +17,15 @@ const PLAIN_LIGHT := &"plain_light"
 const CHILD := &"child"
 const ELDER := &"elder"
 const SAILOR := &"sailor"
+## Not a trade: whoever lights the lanterns puts it on for the round.
+const LAMPLIGHTER := &"lamplighter"
 const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -162,6 +164,14 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.lower_color = Color("#d9cba8")
 			c.coat = NAVY
 			c.hat = &"sailor"
+		LAMPLIGHTER:
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#efe5cd")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4a4038")
+			c.coat = Color("#2f5a5e")
+			c.boots = Color("#33261b")
+			c.hat = LAMPLIGHTER
 		&"woodcutter":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#a8402f")
@@ -984,6 +994,13 @@ func _hat(hat: StringName) -> void:
 				_b(h, f, CLOAK, minf(s * 4.35, s * 5.1), 24.8, -3.4, maxf(s * 4.35, s * 5.1), 32.0, 3.6)
 				_b(h, f, _light(CLOAK, 1.14), minf(s * 4.1, s * 5.2), 25.4, 3.4, maxf(s * 4.1, s * 5.2), 32.4, 4.6)
 			_b(h, f, _light(CLOAK, 1.14), -5.0, 31.6, 4.4, 5.0, 33.0, 5.1)
+		LAMPLIGHTER:
+			# a tall hat with a copper band, dented by many low doors
+			var c := Color("#37342f")
+			_round(f, c, 6.0, 31.4, 32.2, 1.8, 0.0, false)
+			_round(f, Color("#d08a3e"), 4.95, 32.2, 33.5, 1.0)
+			_round(f, _light(c, 1.12), 4.8, 33.5, 37.6, 1.0, 0.0, false)
+			_round(f, _light(c, 1.3), 4.3, 37.6, 38.2, 1.0, -0.4)
 		&"baker":
 			_round(f, _dark(WHITE, 0.93), 4.75, 31.4, 33.2, 0.7, 0.0, false)
 			_round(f, WHITE, 5.7, 33.2, 35.6, 1.4, 0.0, false)
@@ -1267,7 +1284,7 @@ func _tool(what: StringName) -> void:
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -1.5, X + 0.4, Y + 0.4, 6.4)
 			_b(t, f, IRON, X - 1.2, Y - 2.4, 5.2, X + 1.2, Y + 2.0, 7.6)
 			_b(Bone.FOREARM_L, f, IRON, -X - 0.4, Y - 7.5, -0.4, -X + 0.4, Y + 1.0, 0.4)
-			_b(Bone.FOREARM_L, f, Color("#ff9a3c"), -X - 0.6, Y - 10.5, -0.6, -X + 0.6, Y - 7.0, 0.6)
+			_b(Bone.FOREARM_L, Tint.GLOW, Color("#ff9a3c"), -X - 0.6, Y - 10.5, -0.6, -X + 0.6, Y - 7.0, 0.6)
 		&"caulking":
 			# a mallet in the right hand, the iron with a strand of oakum in the left
 			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -1.5, X + 0.35, Y + 0.35, 5.6)
@@ -1291,6 +1308,19 @@ func _tool(what: StringName) -> void:
 			_b(t, f, Color("#e0a23a"), X - 0.7, Y + 0.6, 6.6, X + 0.7, Y + 0.8, 8.2)
 		&"pole":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 16.0)
+		&"lamp_pole":
+			# upright in the hand, a small flame behind tin at the top
+			_b(t, f, HANDLE, X - 0.4, 0.4, 1.4, X + 0.4, 31.0, 2.2)
+			_b(t, f, IRON, X - 0.6, 30.0, 1.2, X + 0.6, 31.6, 2.4)
+			_b(t, f, IRON, X - 1.0, 31.6, 0.8, X + 1.0, 32.0, 2.8)
+			_b(t, Tint.GLOW, Color("#ffc04a"), X - 0.6, 32.0, 1.2, X + 0.6, 33.6, 2.4)
+			_b(t, Tint.GLOW, Color("#fff0b0"), X - 0.3, 33.4, 1.5, X + 0.3, 34.4, 2.1)
+			_b(t, f, LEATHER, X - 0.55, 10.4, 1.25, X + 0.55, 13.0, 2.35)
+		&"mop":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 18.5)
+			_b(t, f, _dark(HANDLE), X - 1.8, Y - 0.7, 18.0, X + 1.8, Y + 0.7, 19.2)
+			for i: int in 6:
+				_b(t, f, LINEN if i % 2 else WHITE, X - 2.6 + i * 0.9, Y - 1.3, 18.8, X - 1.8 + i * 0.9, Y + 1.1, 22.0 + 0.6 * (i % 3))
 		&"paddle":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 14.0)
 			_b(t, f, _light(HANDLE), X - 1.8, Y - 0.4, 13.0, X + 1.8, Y + 0.4, 19.0)

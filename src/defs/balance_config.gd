@@ -57,6 +57,9 @@ extends Resource
 ## outdoors.
 @export var coat_days: int = 48
 @export var cold_pace: float = 0.9
+## After an evening at a tavern people walk a little faster the next day, and every so many minutes of work count twice.
+@export var rested_pace: float = 1.05
+@export var rested_every: int = 10
 @export var cold_rest_every: int = 10
 
 @export_group("Population")

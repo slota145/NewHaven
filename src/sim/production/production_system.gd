@@ -186,9 +186,11 @@ func _build_ship(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	return Status.WORKING
 
 
-## Those out carrying goods do not work meanwhile, and in winter some have to blow into their hands.
+## Those out carrying goods do not work meanwhile, in winter some have to blow into their hands, and who had
+## a merry evening gets on a little faster.
 func _hands(b: Building, def: BuildingDef) -> int:
-	return maxi(b.workers - _away.get(b.id, 0) - _sim.coats.numb(b, def), 0)
+	var out := maxi(b.workers - _away.get(b.id, 0) - _sim.coats.numb(b, def), 0)
+	return out + mini(_sim.tavern.brisk(b), out)
 
 
 func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:

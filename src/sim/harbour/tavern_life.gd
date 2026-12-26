@@ -113,6 +113,8 @@ var earned := 0
 var served := 0
 var _next: Dictionary[int, int] = {}
 var _count := 0
+## Workers in good spirits whose minute counts twice now, per building.
+var _brisk: Dictionary[int, int] = {}
 var _told_day := -1
 var _sim: Simulation
 
@@ -297,8 +299,8 @@ func _ours(ship: int) -> bool:
 	return ship > 0 and ship != _sim.fleet.guests.boat_id
 
 
-## Ships at the piers whose sailors may go ashore: number -> [cell beside it, how many].
-func _ships() -> Dictionary[int, Array]:
+## Ships at the piers whose sailors may go ashore: number -> [cell beside it, how many, name].
+func ships_in() -> Dictionary[int, Array]:
 	var out: Dictionary[int, Array] = {}
 	var king := _sim.harbour.ship
 	if king and king.phase == Ship.Phase.MOORED and _sim.tick < king.leave_tick - 4 * 60:
@@ -321,7 +323,7 @@ func _call_sailors() -> void:
 	var places := houses().filter(func(b: Building) -> bool: return b.workers > 0 and not b.paused and anything(b) and attended(b))
 	if places.is_empty():
 		return
-	var ships := _ships()
+	var ships := ships_in()
 	for ship: int in ships:
 		if sailors.size() >= SAILORS or _sim.tick < _next.get(ship, 0):
 			continue
@@ -382,17 +384,20 @@ func _free_seat(b: Building) -> int:
 	return any
 
 
+## The cell from which one goes on board of a ship at a pier (-1 = it is not there).
+func gangway(ship: int) -> int:
+	if ship == 0:
+		var king := _sim.harbour.ship
+		return _sim.region.index(king.berth.foot.x, king.berth.foot.y) if king and king.phase == Ship.Phase.MOORED else -1
+	var boat: Boat = _sim.fleet.boats.get(ship)
+	return _sim.fleet.voyage.foot(boat) if boat and boat.phase == Boat.Phase.MOORED else -1
+
+
 func _send_back(g: Guest) -> void:
 	var from := g.cell
 	if g.walk:
 		from = g.walk.cells[clampi(roundi(g.walk.progress(_sim.tick)), 0, g.walk.cells.size() - 1)]
-	var foot := -1
-	if g.ship == 0:
-		var king := _sim.harbour.ship
-		foot = _sim.region.index(king.berth.foot.x, king.berth.foot.y) if king and king.phase == Ship.Phase.MOORED else -1
-	else:
-		var boat: Boat = _sim.fleet.boats.get(g.ship)
-		foot = _sim.fleet.voyage.foot(boat) if boat and boat.phase == Boat.Phase.MOORED else -1
+	var foot := gangway(g.ship)
 	var way := _sim.paths.route(from, foot) if foot >= 0 else PackedInt32Array()
 	# first down the steps
 	g.walk = _sim.paths.walk(way, _sim.tick + (STEPS if g.phase == Phase.SITTING else 0), 1.0) if not way.is_empty() else null
@@ -603,10 +608,46 @@ func _treat() -> void:
 	for id: int in evening:
 		var c: Citizen = _sim.population.citizens.get(id)
 		var b: Building = _sim.buildings.buildings.get(evening[id][0])
+		if is_here(c) and c.stage != Citizen.Stage.CHILD:
+			# the good mood lasts until work is over on the next day
+			@warning_ignore("integer_division")
+			c.rested_until = (_sim.tick / GameCalendar.MINUTES_PER_DAY + 1) * GameCalendar.MINUTES_PER_DAY + _sim.balance.work_end_minute
 		if not treated.has(id) and b and is_here(c) and attended(b):
 			var good := _pour(b, id, c.stage == Citizen.Stage.CHILD)
 			if good != &"":
 				treated[id] = good
+
+
+# --- the day after ------------------------------------------------------------------------------------------
+
+func rested(c: Citizen) -> bool:
+	return c.rested_until > _sim.tick
+
+
+func pace(c: Citizen) -> float:
+	return _sim.balance.rested_pace if rested(c) else 1.0
+
+
+func count_rested() -> int:
+	var n := 0
+	for id: int in _sim.population.citizens:
+		n += 1 if rested(_sim.population.citizens[id]) else 0
+	return n
+
+
+## How many of a building's workers do the work of two in this tick, for their good mood.
+func brisk(b: Building) -> int:
+	return _brisk.get(b.id, 0) if not _brisk.is_empty() else 0
+
+
+## Every tick, before the work of this minute is counted.
+func cheer() -> void:
+	_brisk.clear()
+	for id: int in _sim.population.citizens:
+		if (_sim.tick + id) % _sim.balance.rested_every == 0:
+			var c: Citizen = _sim.population.citizens[id]
+			if c.workplace_id and rested(c):
+				_brisk[c.workplace_id] = _brisk.get(c.workplace_id, 0) + 1
 
 
 # --- save ---------------------------------------------------------------------------------------------------

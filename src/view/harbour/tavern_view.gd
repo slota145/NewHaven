@@ -102,6 +102,8 @@ func update(delta: float) -> void:
 			_since.erase(id)
 	for g: TavernLife.Guest in tavern.sailors:
 		_sailor(g, time, inside)
+	for h: HarbourChores.Hand in _sim.chores.hands:
+		_hand(h, time)
 	for id: int in tavern.evening:
 		var c: Citizen = _sim.population.citizens.get(id)
 		if tavern.is_here(c) and shows(c) and _sim.buildings.buildings.has(tavern.evening[id][0]):
@@ -302,18 +304,41 @@ func _sailor(g: TavernLife.Guest, time: float, inside: bool) -> void:
 			_serve(b, g.seat, _good_of(g), pose, inside)
 		var there := _world(b, at)
 		there.origin.y += up
-		_person(g, there, pose)
+		_person(g.ship, g.number, there, pose, _good_of(g))
 	elif g.walk:
-		var way := g.walk.progress(time)
-		var size := _sim.region.size
-		var p := g.walk.point(way, size)
-		var next := g.walk.point(minf(way + 0.6, g.walk.cells.size() - 1.0), size) - g.walk.point(maxf(way - 0.4, 0.0), size)
-		var yaw := atan2(next.x, next.y)
-		# two of a ship go side by side
-		var beside := Vector2(cos(yaw), -sin(yaw)) * (0.28 - 0.3 * (g.number % 3))
-		p += beside
-		pose = 1.0 + fposmod(way / CitizensView.STEP_LENGTH, 1.0) * 0.998
-		_person(g, Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, _ground(p), p.y)), pose)
+		_person(g.ship, g.number, _on_the_way(g.walk, g.number, time), _step(g.walk, time), _good_of(g))
+
+
+## Somebody between the ship and a house or a frame on the quay.
+func _on_the_way(walk: Walk, number: int, time: float) -> Transform3D:
+	var way := walk.progress(time)
+	var size := _sim.region.size
+	var p := walk.point(way, size)
+	var next := walk.point(minf(way + 0.6, walk.cells.size() - 1.0), size) - walk.point(maxf(way - 0.4, 0.0), size)
+	var yaw := atan2(next.x, next.y)
+	# two of a ship go side by side
+	p += Vector2(cos(yaw), -sin(yaw)) * (0.28 - 0.3 * (number % 3))
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, _ground(p), p.y))
+
+
+static func _step(walk: Walk, time: float) -> float:
+	return 1.0 + fposmod(walk.progress(time) / CitizensView.STEP_LENGTH, 1.0) * 0.998
+
+
+## A sailor who mends the sail on the quay.
+func _hand(h: HarbourChores.Hand, time: float) -> void:
+	var stool := HarbourWork.seat(_sim, h.spot, h.seat)
+	stool.origin.y -= CitizensView.SITTING
+	var before := HarbourWork.frame(_sim, h.spot) * Vector3(-1.0 if h.seat == 0 else 1.0, 0, 1.5)
+	var number := h.number + 4  # not the faces of those in the tavern
+	if h.phase == HarbourChores.Phase.SITTING:
+		var share := (time - h.since) / HarbourWork.STEP
+		if share >= 1.0:
+			_person(h.ship, number, stool, HarbourWork.mending(_seconds, h.seat))
+		else:
+			_person(h.ship, number, Transform3D(stool.basis, before.lerp(Vector3(stool.origin.x, before.y, stool.origin.z), clampf(share, 0.0, 1.0))), 1.0 + fposmod(share * 0.6, 1.0) * 0.99)
+	elif h.walk:
+		_person(h.ship, number, _on_the_way(h.walk, h.number, time), _step(h.walk, time))
 
 
 func _seat(b: Building, place: int, inside: bool) -> Vector4:
@@ -332,25 +357,25 @@ func _ground(p: Vector2) -> float:
 	return citizens._ground(p) if citizens else _sim.region.height_m(floori(p.x), floori(p.y))
 
 
-func _person(g: TavernLife.Guest, at: Transform3D, pose: float) -> void:
+func _person(ship: int, number: int, at: Transform3D, pose: float, good := &"") -> void:
 	if not _near(at.origin):
 		return
 	var style: GuestStyle = null
-	if g.ship > 0 and _sim.fleet.boats.has(g.ship):
-		style = GuestStyle.of(_sim.fleet.boats[g.ship].kind)
+	if ship > 0 and _sim.fleet.boats.has(ship):
+		style = GuestStyle.of(_sim.fleet.boats[ship].kind)
 	var kind := style.kind if style else PersonMeshes.SAILOR
 	if not _people.has(kind):
 		_people[kind] = _many(PersonMeshes.whole(kind, style != null and style.female, true), _look, true)
-	var salt := absi(hash(Vector2i(g.ship, g.number * 7 + 3)))
+	var salt := absi(hash(Vector2i(ship, number * 7 + 3)))
 	# shirt, trousers and skin, hair, pose
 	var data := Color(salt % 8, (salt >> 3) % 6 + 16 * ((salt >> 6) % 4), (salt >> 9) % 5, pose)
 	_figure(kind, at, data)
-	if TavernWork.lifts(pose) and _good_of(g) in TavernLife.DRINKS:
+	if TavernWork.lifts(pose) and good in TavernLife.DRINKS:
 		if not _people.has(&"mug"):
 			_people[&"mug"] = _many(PersonMeshes.tool(&"mug"), _look, true)
 		_figure(&"mug", at, data)
 	if ears:
-		ears.hear(-1000 - g.ship * 10 - g.number, pose, at.origin)
+		ears.hear(-1000 - ship * 10 - number, pose, at.origin)
 
 
 func _figure(kind: StringName, at: Transform3D, data: Color) -> void:

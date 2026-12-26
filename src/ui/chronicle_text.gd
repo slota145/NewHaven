@@ -81,6 +81,8 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwsze jabłka z własnego sadu! Czekaliśmy na nie od zeszłego roku, a zniknęły do wieczora."
 		"first_hops":
 			return "Pierwszy chmiel zebrany! Chmielarze zeszli ze szczudeł i mówią, że świat jest teraz bardzo niski."
+		"first_lamplighter":
+			return "%s ma od dziś tyczkę, kapelusz i cały port do zapalenia. Latarnie czekają wieczorem w kolejce." % a
 		"tavern_gold":
 			return "Pierwsza złota moneta od marynarza! Karczmarz ugryzł ją dla pewności. Prawdziwa. Ząb też."
 		"tavern_sailors":
@@ -172,7 +174,7 @@ static func symbol(kind: String) -> String:
 			return "rings"
 		"moved_in", "to_camp", "founded":
 			return "house"
-		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm":
+		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm", "first_lamplighter":
 			return "people"
 		"hunger", "fed", "first_harvest", "first_vegetables", "first_apples", "first_hops", "grain_reserve", "first_forage", "first_game", "first_eggs", "hens_landed", "first_hens", "first_chicks", "first_dung":
 			return "bread"

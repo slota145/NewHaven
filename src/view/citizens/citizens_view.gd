@@ -57,7 +57,7 @@ const LEVELS_FRAMES := 120
 ## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
 const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
 	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
-	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND]
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS]
 
 
 ## What was drawn of somebody far away, to be drawn again a little further on.
@@ -351,6 +351,15 @@ func _process(delta: float) -> void:
 				var how := tavern.look(c)
 				place = how[0]
 				unload_pose = how[1]
+			var sews := _sim.chores.seat_of(c) if c.act == Citizen.Act.MEND else []
+			if not sews.is_empty():
+				var stool := HarbourWork.seat(_sim, sews[0], sews[1])
+				place = Vector4(stool.origin.x, stool.origin.y, stool.origin.z, stool.basis.get_euler().y)
+				unload_pose = HarbourWork.mending(_seconds, sews[1])
+			elif c.act == Citizen.Act.LAMPS and c.walk == null and _sim.chores.lit < _sim.chores.tour.size():
+				var lamp := _sim.chores.tour[_sim.chores.lit]
+				place.w = atan2(lamp.x + 0.5 - place.x, lamp.y + 0.5 - place.z)
+				unload_pose = HarbourWork.lighting(1.0 - (c.until_tick - time) / HarbourChores.LIGHTING)
 			var hunt := _sim.hunting.hunt_of(c)
 			if hunt and not (c.walk and _on_water(Vector3(place.x, 0, place.z))):
 				var how := HunterWork.look(self, _sim, c, hunt, time)
@@ -418,7 +427,7 @@ func _process(delta: float) -> void:
 					_show_rod(c, time, Transform3D(basis, pos), _water_y(), _hull * PortMeshes.BOAT_FISH)
 			elif unload_pose >= 0.0:
 				pose = unload_pose
-				if parties and pose >= 76.0 and pose < 78.0 or drinks and InnWork.sits(pose):
+				if parties and pose >= 76.0 and pose < 78.0 or drinks and InnWork.sits(pose) or not sews.is_empty():
 					pos.y -= SITTING * tall
 			elif c.walk:
 				if _on_water(pos):
@@ -2506,6 +2515,7 @@ class Look:
 	var stage := -1
 	var workplace := -1
 	var at_home := false
+	var lamps := false
 	var outfit := &""
 	var number := 0
 	var hair := 0
@@ -2519,14 +2529,16 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or inside >= Indoors.BENCH or c.act == Citizen.Act.FEAST or c.act == Citizen.Act.TAVERN
 	if at_home and inside == Indoors.NO:
 		inside = Indoors.TABLE
+	var lamps := c.act == Citizen.Act.LAMPS
 	var l: Look = _looks.get(c.id)
-	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home:
+	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps:
 		return l
 	l = Look.new()
 	l.stage = c.stage
 	l.workplace = c.workplace_id
 	l.at_home = at_home
-	l.outfit = outfit_of(c, inside)
+	l.lamps = lamps
+	l.outfit = PersonMeshes.LAMPLIGHTER if lamps else outfit_of(c, inside)
 	l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
 	l.hair = hair_of(c, l.outfit)
 	l.colours = look_of(c, 0.0)
@@ -2679,6 +2691,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if pose >= HarbourWork.LIGHT:
+		return &"mop" if pose >= HarbourWork.MOP else &"lamp_pole"
 	if pose >= InnWork.PONDER:
 		return &"mug" if InnWork.lifts(pose) else &""
 	if pose >= TavernWork.FIDDLE:
@@ -2720,6 +2734,8 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 			&"mallet", &"caulking", &"brush", &"adze", &"", &"sledge", &"pole", &"", &"bow", &"bow_arrow" if fposmod(pose, 2.0) < 0.995 else &"bow", &"",
 			&"bow_arrow" if fposmod(pose, 2.0) < 0.995 else &"bow", &"", &"", &"", &"", &"fiddle", &"flute", &"mug", &"drum"][clampi(floori((pose - 30.0) / 2.0), 0, 24)]
 	match outfit:
+		PersonMeshes.LAMPLIGHTER:
+			return &"lamp_pole"
 		&"woodcutter":
 			return &"axe_back"
 		&"hunter_lodge":

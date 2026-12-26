@@ -31,6 +31,10 @@ class Ship3D:
 	var light := OmniLight3D.new()
 	var crew := MultiMesh.new()
 	var crew_node := MultiMeshInstance3D.new()
+	## Mops of those who scrub the deck, and the suds before them.
+	var mops := MultiMesh.new()
+	var mops_node := MultiMeshInstance3D.new()
+	var suds := MeshInstance3D.new()
 	var wood := ShaderMaterial.new()
 	var fish := MeshInstance3D.new()
 	## On big ships: the capstan and the lookout's spyglass; pennants for the launch.
@@ -122,6 +126,17 @@ func _make(boat: Boat) -> Ship3D:
 	s.crew_node.material_override = look
 	s.crew_node.custom_aabb = AABB(Vector3(-15, -3, -15), Vector3(30, 24, 30))
 	s.hull.add_child(s.crew_node)
+	s.mops.transform_format = MultiMesh.TRANSFORM_3D
+	s.mops.use_custom_data = true
+	s.mops.mesh = PersonMeshes.tool(&"mop")
+	s.mops.instance_count = s.crew.instance_count
+	s.mops_node.multimesh = s.mops
+	s.mops_node.material_override = look
+	s.mops_node.custom_aabb = s.crew_node.custom_aabb
+	s.suds.material_override = s.wood
+	for extra: Node3D in [s.mops_node, s.suds]:
+		extra.visible = false
+		s.hull.add_child(extra)
 	s.fish.material_override = s.wood
 	s.hull.add_child(s.fish)
 	if s.look.capstan != Vector3.INF:
@@ -253,7 +268,12 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		line.visible = boat.phase <= Boat.Phase.REST
 	s.glass.visible = false
 	s.crew_node.visible = home or boat.phase != Boat.Phase.MOORED and boat.crew.is_empty()
-	if s.crew_node.visible:
+	var scrubs := home and HarbourWork.scrubs(_sim, boat.id)
+	s.mops_node.visible = scrubs
+	s.suds.visible = scrubs
+	if scrubs:
+		_scrub(s, now)
+	elif s.crew_node.visible:
 		_crew(boat, s, sails, now, boat.set_tick - time if boat.phase in [Boat.Phase.SAIL, Boat.Phase.VOYAGE] else -1.0)
 
 
@@ -354,6 +374,25 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) ->
 			continue
 		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), s.look.helm if i == 0 else s.look.bow_hand if i == 1 else s.look.more_hands[i - 2]))
 		s.crew.set_instance_custom_data(i, look)
+
+
+## In the morning the whole crew scrubs the deck, only the lookout has other plans.
+func _scrub(s: Ship3D, now: float) -> void:
+	var places: Array[Vector3] = [s.look.helm, s.look.bow_hand]
+	places.append_array(s.look.more_hands)
+	if s.suds.mesh == null:
+		s.suds.mesh = HarbourWork.suds(places)
+	s.glass.visible = false
+	for i: int in s.crew.instance_count:
+		var at := Transform3D(Basis(Vector3.UP, 1.2), s.look.nest)
+		var look := Color(3, 1, i, 0) if i else Color(1, 2 + 16, 2, 0)
+		if i < places.size():
+			at = HarbourWork.scrubber(places[i], i, now)
+			look.a = HarbourWork.mopping(i, now)
+		s.crew.set_instance_transform(i, at)
+		s.crew.set_instance_custom_data(i, look)
+		s.mops.set_instance_transform(i, at if i < places.size() else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		s.mops.set_instance_custom_data(i, look)
 
 
 ## Water flies up on both sides of the stern and falls back.

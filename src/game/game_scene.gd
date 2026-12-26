@@ -227,6 +227,7 @@ func _ready() -> void:
 	sounds.birds = birds
 	sounds.port_life = port_life
 	citizens_view.port_life = port_life
+	port_life.citizens = citizens_view
 	sounds.buildings = buildings_view
 	sounds.citizens = citizens_view
 	sounds.ships = ship_view

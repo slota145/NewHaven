@@ -36,7 +36,9 @@ static func prop(what: int) -> MeshBuilder:
 		PortLayout.Prop.CARGO:
 			_cargo(m)
 		PortLayout.Prop.NETS:
-			_nets(m)
+			_nets(m, false)
+			_mending_things(m)
+			_basket(m, Vector3(0.55, 0, -0.72))
 		PortLayout.Prop.HANDCART:
 			_handcart(m)
 		PortLayout.Prop.BOAT:
@@ -45,6 +47,10 @@ static func prop(what: int) -> MeshBuilder:
 			_barrels(m)
 		PortLayout.Prop.MONUMENT:
 			_monument(m)
+		PortLayout.Prop.SAIL:
+			_sail(m)
+			_mending_things(m)
+			_coil(m, Vector3(1.05, 0, -0.62), 0.3)
 	return m
 
 
@@ -148,6 +154,48 @@ static func _nets(m: MeshBuilder, fish := true) -> void:
 	_pot(m, Vector3(-0.4, 0, 0.72))
 	_basket(m, Vector3(0.45, 0, 0.6))
 	_basket(m, Vector3(1.05, 0, 0.5))
+
+
+## Two stools and what lies between them: a box with thread, floats and a needle as long as a hand.
+static func _mending_things(m: MeshBuilder) -> void:
+	for at: Vector2 in HarbourWork.SEATS:
+		var top := HarbourWork.STOOL
+		m.box(Vector3(at.x - 0.2, top - 0.07, at.y - 0.17), Vector3(at.x + 0.2, top, at.y + 0.17), WOOD_LIGHT, true)
+		for x: float in [-0.15, 0.15]:
+			for z: float in [-0.12, 0.12]:
+				m.beam(Vector3(at.x + x * 1.2, 0, at.y + z * 1.2), Vector3(at.x + x, top - 0.06, at.y + z), 0.06, WOOD_DARK)
+	m.box(Vector3(-0.22, 0, 0.52), Vector3(0.2, 0.2, 0.82), WOOD_DARK)
+	m.box(Vector3(-0.17, 0.2, 0.56), Vector3(-0.03, 0.32, 0.7), ROPE)
+	m.box(Vector3(0.0, 0.2, 0.64), Vector3(0.12, 0.29, 0.76), BLUE)
+	m.box(Vector3(0.03, 0.2, 0.55), Vector3(0.16, 0.25, 0.6), IRON)
+
+
+## A sail over a pole, its lower half on the knees of whoever mends it: cream with two blue stripes, and patches of an older sail.
+static func _sail(m: MeshBuilder) -> void:
+	for x: float in [-1.38, 1.38]:
+		for z: int in [-1, 1]:
+			m.beam(Vector3(x, 0, -0.5 + z * 0.4), Vector3(x, 1.72, -0.5 - z * 0.06), 0.1, WOOD_DARK)
+	m.beam(Vector3(-1.5, 1.6, -0.5), Vector3(1.5, 1.6, -0.5), 0.1, WOOD)
+	# down behind, over the pole, forward to the knees, and down to the ground
+	var line: Array[Vector2] = [Vector2(0.62, -0.72), Vector2(1.2, -0.64), Vector2(1.67, -0.5), Vector2(1.34, -0.3), Vector2(0.98, -0.08), Vector2(0.72, 0.16), Vector2(0.66, 0.34), Vector2(0.3, 0.4), Vector2(0.03, 0.46)]
+	for i: int in 13:
+		var x := -1.3 + i * 0.2
+		var c := BLUE if i in [2, 10] else WHITE if i % 2 else Color("#e6dcc2", 0.0)
+		for k: int in line.size() - 1:
+			var a := line[k]
+			var b := line[k + 1]
+			var sag := 0.05 * sin(i * 1.3 + k)
+			var n := Vector3(0, b.y - a.y, a.x - b.x).normalized()
+			var corners: Array[Vector3] = [Vector3(x, a.x + sag, a.y), Vector3(x + 0.2, a.x + sag, a.y), Vector3(x + 0.2, b.x + sag, b.y), Vector3(x, b.x + sag, b.y)]
+			m.quad(corners[0], corners[1], corners[2], corners[3], n, c)
+			var under := -n * 0.02
+			m.quad(corners[0] + under, corners[1] + under, corners[2] + under, corners[3] + under, -n, c.darkened(0.15) * Color(1, 1, 1, 0))
+	for patch: Array in [[-0.95, 3, GOLD], [0.6, 4, SACK]]:
+		var a: Vector2 = line[patch[1]]
+		var b: Vector2 = line[patch[1] + 1]
+		var x: float = patch[0]
+		var c: Color = patch[2]
+		m.quad(Vector3(x, a.x + 0.09, a.y + 0.03), Vector3(x + 0.38, a.x + 0.09, a.y + 0.03), Vector3(x + 0.38, b.x + 0.09, b.y + 0.03), Vector3(x, b.x + 0.09, b.y + 0.03), Vector3(0, 0.6, 0.8), c)
 
 
 static func _handcart(m: MeshBuilder) -> void:

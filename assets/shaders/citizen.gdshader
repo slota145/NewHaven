@@ -25,6 +25,7 @@
 //   192..193 = a couple dancing, 194..195 = drawing beer at a tap (TavernWork),
 //   196..197 = thinking over a game of draughts, 198..199 = throwing a ball at skittles, 200 = jumping for joy, 201 = sorry about the last pin,
 //   202..203 = asleep in an armchair, 204..205 = on the ground, piling up mugs, 206..207 = standing, drinking juice (InnWork),
+//   208..209 = up to a lantern with a long pole, 210..211 = scrubbing a deck with a mop (HarbourWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -54,6 +55,7 @@ const float ARM_X = 0.33;
 
 varying vec3 tint;
 varying vec3 local_pos;
+varying flat float glow;  // flames and red-hot iron
 
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
@@ -101,6 +103,7 @@ void vertex() {
 	bool lying = pose > 22.5 && pose < 23.5;
 	vec3 skin = SKINS[(lower / 16) % 4];
 	tint = COLOR.rgb;
+	glow = slot == 10 ? 1.0 : 0.0;
 	if (slot == 1) {
 		tint *= SHIRTS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)];
 	} else if (slot == 2) {
@@ -109,6 +112,8 @@ void vertex() {
 		tint *= skin;
 	} else if (slot == 4) {
 		tint *= HAIRS[clamp(head % 8, 0, 5)];
+	} else if (slot == 10) {
+		tint *= 0.9 + 0.1 * sin(TIME * 13.0 + seed * 40.0);
 	} else if (slot == 9) {
 		tint *= COATS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)];
 	} else if (slot >= 7) {
@@ -161,6 +166,32 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 209.5) {
+		// leans on the mop: a long stroke away from the body and back, now and then a short one
+		float t = pose - 210.0;
+		float s = sin(t * TAU);
+		bend = 0.36 + 0.1 * s;
+		arm = vec2(-0.95 - 0.28 * s, -0.6 - 0.28 * s);
+		elbow = vec2(-0.35 + 0.18 * s, -0.7 + 0.22 * s);
+		grip = 0.35;
+		swing = 0.2;
+		wrist = 1.75 + 0.02 * s;
+		twist = 0.1 * s;
+		hip = vec2(-0.42 - 0.05 * s, 0.25);
+		knee = vec2(0.45 + 0.1 * s, 0.12);
+		nod = 0.02;
+	} else if (pose > 207.5) {
+		// the pole goes up to the lamp, stays there until the wick burns, and comes down
+		float t = pose - 208.0;
+		float up = smoothstep(0.05, 0.3, t) * (1.0 - smoothstep(0.82, 1.0, t));
+		float tip = up * sin(t * 26.0) * 0.03;
+		arm = vec2(-0.9 * up, -1.35 * up);
+		elbow = vec2(-0.15 - 0.95 * up, -0.15 - 0.3 * up);
+		grip = 0.3 * up;
+		wrist = 1.98 * up + tip;
+		bend = -0.05 * up;
+		nod = -0.38 * up;
+		hip = vec2(-0.12, 0.1) * up;
 	} else if (pose > 195.5) {
 		// at the inn
 		float t = fract(pose);
@@ -1362,6 +1393,7 @@ void vertex() {
 void fragment() {
 	float h = hash(floor(local_pos * 20.0 + 0.01));
 	ALBEDO = to_linear(tint * (0.95 + 0.09 * h));
+	EMISSION = ALBEDO * glow * 1.4;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }

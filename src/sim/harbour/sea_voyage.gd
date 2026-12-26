@@ -53,7 +53,9 @@ func may_sail() -> bool:
 
 ## Sets sail for the horizon; false = there is no way out now.
 func sail(boat: Boat) -> bool:
-	if _sim.tavern.recall(boat.id):
+	# both are asked: everybody has to come back
+	var drinking := _sim.tavern.recall(boat.id)
+	if _sim.chores.recall(boat.id) or drinking:
 		return false
 	var here := boat.pose(_sim.tick)
 	var from := Vector2(here.x, here.y)
