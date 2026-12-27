@@ -5,9 +5,10 @@ extends RefCounted
 ## sea around it). RegionGenerator turns it into the cells of a RegionMap.
 ## Versions: 1 = regions of games started before the harbours (the same land for old saves, only a deeper
 ## sea), 2 = a wider sea, a natural bay and a crag to quarry, 3 = big rocks standing out of the land instead of it,
-## 4 = a piece of the coast of CoastSites, with one such rock (CoastShape; ask for the right shape with `make` or `of`).
+## 4 = a piece of the coast of CoastSites, with one such rock (CoastShape; ask for the right shape with `make` or `of`),
+## 5 = the same, but not every piece has a river.
 
-const LATEST := 4
+const LATEST := 5
 const WATER_LEVEL_M := 2.0
 ## The deepest sea bed under the water level (m).
 const DEEPEST := 10.0

@@ -44,7 +44,7 @@ func _generator() -> void:
 		var top_water := false
 		for x: int in map.size:
 			top_water = top_water or map.is_water(x, 0)
-		rivers += 1 if top_water else 0
+		rivers += 1 if top_water == CoastSites.has_river(s, map.site) else 0
 		var bottom := 0
 		for x: int in map.size:
 			bottom += 1 if map.is_water(x, map.size - 1) else 0
@@ -54,7 +54,7 @@ func _generator() -> void:
 			trees_ok = trees_ok and kind in [RegionMap.MEADOW, RegionMap.FOREST, RegionMap.MARSH]
 	for k: int in totals.size():
 		check(totals[k] > 0, "terrain %s appears in 5 regions (%d cells)" % [RegionMap.TERRAIN_IDS[k], totals[k]])
-	check(rivers == 5, "every region has a river from the north edge (%d/5)" % rivers)
+	check(rivers == 5, "a river from the north edge where there should be one (%d/5)" % rivers)
 	check(seas == 5, "every region has the sea along the south edge (%d/5)" % seas)
 	check(trees_ok, "trees grow only on meadows, in forests and marshes")
 	check(a.tree_cells.size() > 300, "a forested region has many trees (%d)" % a.tree_cells.size())

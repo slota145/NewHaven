@@ -1,7 +1,7 @@
 class_name CoastShape
 extends RegionShape
 ## The lie of the land since region version 4: a window onto the coast of CoastSites around one of its sites. Several bays,
-## islands, a river with a tributary and a lake on its way, cliffs and beaches, and mountains further inland.
+## islands, mostly a river with a tributary and a lake on its way, cliffs and beaches, and mountains further inland.
 ## Everything is worked out in metres from the site (u = east, v = south of the coast), so it is the same land in a region
 ## of any size. The sea is a distance: `inland` tells how far the shore is, so bays and islands can have any shape.
 
@@ -13,6 +13,8 @@ const ROCK_FROM := 13.0
 const SNOW_FROM := 25.0
 ## The clearing for the camp (m).
 const CLEARING := 24.0
+## Where the river is when there is none.
+const NOWHERE := 20000.0
 
 enum Land { PLAIN, STONY, LAKES, ISLANDS, WOODS }
 
@@ -56,6 +58,8 @@ var _level: float
 var _origin: Vector2
 ## The rocks, in metres from the site.
 var _stones: Array[RegionShape.Rock] = []
+## Has it a river (with its tributary)? Without one everything lies "on the camp's side" of it.
+var river := true
 var _river_at := 33.0
 var _joins: float
 var _mountains_from: float
@@ -95,6 +99,7 @@ func _lay_out() -> void:
 	_cliffs = noise(world_seed + 9, 0.009, 1)
 	_phase = _roll(1) * TAU
 	side = 1.0 if _roll(2) < 0.5 else -1.0
+	river = version < 5 or CoastSites.has_river(world_seed, site)
 	_river_at = lerpf(29.0, 38.0, _roll(6))
 	_joins = -lerpf(100.0, 135.0, _roll(3))
 	_mountains_from = 105.0 if land == Land.STONY else 235.0
@@ -160,7 +165,7 @@ func _add_island(at: Vector2, r: float, n: int) -> void:
 
 func _lay_lakes() -> void:
 	var on_river := -lerpf(142.0, 172.0, _roll(61))
-	_add_lake(Vector2(_river_u(on_river), on_river), lerpf(17.0, 26.0, _roll(62)), 63)
+	_add_lake(Vector2(_bed_u(on_river), on_river), lerpf(17.0, 26.0, _roll(62)), 63)
 	if land == Land.LAKES:
 		_add_lake(Vector2(side * lerpf(44.0, 52.0, _roll(64)), -lerpf(66.0, 74.0, _roll(65))), 8.5, 66)
 	for i: int in 40 if land == Land.LAKES else 9:
@@ -277,6 +282,10 @@ static func _far(spot: Spot, u: float, v: float) -> float:
 # --- the river ---
 
 func _river_u(v: float) -> float:
+	return _bed_u(v) if river else -side * NOWHERE
+
+
+func _bed_u(v: float) -> float:
 	var bends := 4.0 + 46.0 * smoothstep(60.0, 330.0, -v)
 	return -side * _river_at + bends * sin(v * 0.026 + _phase) - 46.0 * smoothstep(60.0, 330.0, -v) * sin(_phase) * 0.5 \
 		+ 5.0 * meander.get_noise_1d(v + _south)
@@ -284,7 +293,7 @@ func _river_u(v: float) -> float:
 
 ## The tributary, on the side away from the camp (NAN south of where it joins the river).
 func _creek_u(v: float) -> float:
-	if v > _joins:
+	if v > _joins or not river:
 		return NAN
 	var up := _joins - v
 	return _river_u(_joins) - side * (up * 0.7 + (10.0 + up * 0.06) * sin(up * 0.032 + _phase * 3.0) - 10.0 * sin(_phase * 3.0) * maxf(1.0 - up / 40.0, 0.0) + 6.0 * meander.get_noise_1d(v + 900.0) * minf(up / 20.0, 1.0))

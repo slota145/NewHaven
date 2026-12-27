@@ -225,7 +225,7 @@ static func _roll(world_seed: int, n: int, what: int) -> float:
 	return RegionGenerator.hash01(world_seed + 977, n, what)
 
 
-## What the region of a site has: {wood, fields: parts of its land, rocks, lakes, bays, islands: how many}.
+## What the region of a site has: {river: 1 or 0, wood, fields: parts of its land, rocks, lakes, bays, islands: how many}.
 static func facts(chart: CoastChart, world_seed: int, site: int, size: int) -> Dictionary[StringName, float]:
 	var shape := RegionShape.make(world_seed, size, RegionShape.LATEST, site) as CoastShape
 	var wide := chart.field.get_width()
@@ -247,7 +247,7 @@ static func facts(chart: CoastChart, world_seed: int, site: int, size: int) -> D
 	for rock: RegionShape.Rock in shape.rocks:
 		if inside.grow(-rock.radius).has_point(rock.at):
 			rocks += 1
-	return {&"wood": wood / float(maxi(land, 1)), &"fields": fields / float(maxi(land, 1)), &"rocks": float(rocks),
+	return {&"river": 1.0 if shape.river else 0.0, &"wood": wood / float(maxi(land, 1)), &"fields": fields / float(maxi(land, 1)), &"rocks": float(rocks),
 		&"lakes": _count(shape.lakes, inside, shape), &"bays": _count(shape.bays, inside, shape), &"islands": _count(shape.islands, inside, shape)}
 
 

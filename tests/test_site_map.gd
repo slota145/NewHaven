@@ -40,6 +40,7 @@ func _chart() -> void:
 				same += int((c.r < 0.0 or c.g < 0.0) == map.is_water(x * 2 + 1, y * 2 + 1))
 		check(same > 128 * 128 * 0.97, "%s: water where the region has water (%d of %d)" % [land, same, 128 * 128])
 		var facts := CoastChart.facts(card, 77, site, 256)
+		check((facts[&"river"] == 1.0) == CoastSites.has_river(77, site), "%s: with or without a river" % land)
 		check((facts[&"rocks"] == 1.0) if land == &"plain" else (facts[&"rocks"] >= 3.0), "%s: %d rocks" % [land, facts[&"rocks"]])
 	# a region of build 117 has not changed: a few places of it, as they were
 	for old: Array in OLD:

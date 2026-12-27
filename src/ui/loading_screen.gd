@@ -10,7 +10,7 @@ const SAYINGS: Array[String] = [
 	"Mewy sprawdzają, czy morze jest na swoim miejscu…",
 	"Kartograf ostrzy pióro i prosi o ciszę…",
 	"Sadzimy drzewa. Wszystkie. Po kolei…",
-	"Wlewamy wodę do rzeki, ostrożnie, żeby nie chlapać…",
+	"Wlewamy wodę do morza, ostrożnie, żeby nie chlapać…",
 	"Układamy kamienie tak, żeby wyglądały na nieułożone…",
 	"Kapitan twierdzi, że to już niedaleko…",
 	"Dziki dostają instrukcje, gdzie wolno ryć…",

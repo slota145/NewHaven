@@ -12,6 +12,7 @@ func run() -> void:
 	_big()
 	_neighbours()
 	_saved()
+	_rivers()
 
 
 func _sites() -> void:
@@ -127,3 +128,43 @@ func _saved() -> void:
 	check(again.region.heights != sim.region.heights, "two lands of one seed are not alike")
 	again.from_dict(saved)
 	check(again.region.heights == sim.region.heights and again.region.site == sim.region.site and again.setup.land == &"stony", "a save remembers its land")
+
+
+## Two of every five places have no river; the rest of the land is the same as with one.
+func _rivers() -> void:
+	for s: int in SEEDS:
+		for five: int in [0, 5]:
+			var wet := 0
+			for k: int in 5:
+				wet += 1 if CoastSites.has_river(s, five + k) else 0
+			check(wet == 3, "seed %d: a river at three of the five sites from %d (%d)" % [s, five, wet])
+		for site: int in 5:
+			var map := RegionGenerator.generate(s, 128, RegionShape.LATEST, site)
+			var before := RegionGenerator.generate(s, 128, 4, site)
+			if CoastSites.has_river(s, site):
+				check(map.heights == before.heights and map.tree_cells == before.tree_cells, "seed %d, site %d: with a river nothing has changed" % [s, site])
+				continue
+			var shape := RegionShape.of(map) as CoastShape
+			var fresh := 0
+			var was := 0
+			for z: int in range(0, roundi(map.heart.y)):
+				for x: int in map.size:
+					fresh += 1 if map.is_water(x, z) else 0
+					was += 1 if before.is_water(x, z) else 0
+			check(not shape.river and fresh < was * 0.6, "seed %d, site %d: no river (%d cells of fresh water, %d before)" % [s, site, fresh, was])
+			check(map.heart == before.heart and shape.rocks.size() == (RegionShape.of(before) as CoastShape).rocks.size() or shape.land == CoastShape.Land.STONY, "seed %d, site %d: the camp and the rock are there" % [s, site])
+	# people live there like anywhere else, and a save from before keeps its river
+	var setup: GameSetup = defs.setup(&"normal")
+	setup.world_seed = 77
+	for land: StringName in GameSetup.LANDS:
+		if not CoastSites.has_river(77, CoastSites.site_with(77, land)):
+			setup.land = land
+	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	for i: int in 1440 * 2:
+		sim.step()
+	check(sim.population.citizens.size() >= 6 and not sim.region.is_water(int(sim.region.heart.x), int(sim.region.heart.y)), "two days without a river")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(sim.to_dict()))
+	saved["region_version"] = 4
+	var old := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	old.from_dict(saved)
+	check((RegionShape.of(old.region) as CoastShape).river and old.region.heights != sim.region.heights, "an older settlement keeps its river")

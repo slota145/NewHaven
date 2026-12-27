@@ -283,7 +283,10 @@ func _write(facts: Dictionary[StringName, float]) -> void:
 	var rocks := roundi(facts[&"rocks"])
 	_texts[1].text = "jedna duża skała" if rocks == 1 else counted(rocks, "", "duże skały", "dużych skał")
 	var lakes := roundi(facts[&"lakes"])
-	_texts[2].text = "morze i rzeka" if lakes == 0 else "morze, rzeka, jezioro" if lakes == 1 else "rzeka i " + counted(lakes, "", "jeziora", "jezior")
+	if facts[&"river"] < 0.5:
+		_texts[2].text = "bez rzeki, samo morze" if lakes == 0 else "bez rzeki, " + counted(lakes, "jezioro", "jeziora", "jezior")
+	else:
+		_texts[2].text = "morze i rzeka" if lakes == 0 else "morze, rzeka, jezioro" if lakes == 1 else "rzeka i " + counted(lakes, "", "jeziora", "jezior")
 	_texts[3].text = "szerokie łąki na pola" if fields > 0.47 else "sporo miejsca na pola" if fields > 0.38 else "trochę miejsca na pola" if fields > 0.27 else "pola między drzewami"
 	var bays := roundi(facts[&"bays"])
 	var islands := roundi(facts[&"islands"])
