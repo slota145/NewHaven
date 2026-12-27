@@ -389,6 +389,8 @@ func _refresh() -> void:
 		recipe = "Wieczorem potańcówka albo kręgle, a kto na starość nie pracuje, już po południu gra w warcaby. Osadnicy mają wszystko za darmo: dorośli piwo i cydr, dzieci sok z jabłek, a do tego ser i szarlotkę. Płacą tylko marynarze. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
 	elif def.tavern:
 		recipe = "Marynarze płacą złotem za piwo i cydr, a gdy ich brak, za rybę i ser. Dla naszych załóg i osadników wszystko jest za darmo. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
+	elif def.market:
+		recipe = "Z każdego domu ktoś przychodzi z koszykiem po rybę na kolację. Świeża ryba syci mocniej: dwie z targu wystarczą tam, gdzie z magazynu poszłyby trzy. Kucharze obcych statków płacą złotem."
 	elif Poultry.keeps(def):
 		recipe = "Jajka, a czasem trochę mięsa. Zboże mile widziane: najedzone kury niosą dwa razy więcej."
 	elif PigKeeping.pigs(def):
@@ -417,13 +419,15 @@ func _refresh() -> void:
 	if def.sown():
 		_add_field(lines, b, def)
 	else:
-		lines.append(recipe if def.harvest in OWN_PACE or def.tavern else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.market else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if not b.cells.is_empty():
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
 	lines.append(_status_line(status))
 	if def.tavern:
 		_add_tavern(lines, b, status)
+	elif def.market:
+		_add_market(lines, b)
 	elif def.luxury and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Piwowarzy biorą tylko nadwyżki: jabłka, gdy jedzenia jest na ponad %d dni, a zboże, gdy zostaje go w składach na %d dni chleba." % [roundi(Letters.KEEP_FOOD_DAYS), LogisticsSystem.KEEP_GRAIN_DAYS])
 	var team: PackedStringArray = []
@@ -822,6 +826,16 @@ static func _any(goods: Dictionary[StringName, int]) -> bool:
 		if goods[good] > 0:
 			return true
 	return false
+
+
+## Who has been there today, and what it needs.
+func _add_market(lines: PackedStringArray, b: Building) -> void:
+	var market := _sim.market
+	@warning_ignore("integer_division")
+	lines.append("Dziś z koszykiem: %d (rodzin: %d).  Otwarte od %d do %d." % [market.today, _sim.population.households.size(), FishMarket.OPEN / 60, FishMarket.CLOSE / 60])
+	lines.append("Do domów trafiło już ryb: %d, kucharzom ze statków: %d (złoto %d)." % [market.given, market.sold, market.earned])
+	if b.input.get(FishMarket.FISH, 0) <= 0:
+		lines.append("Lady są puste: potrzeba ryb od rybaków. Bez targu nikt nie głoduje, wszyscy jedzą wtedy z magazynu jak zwykle.")
 
 
 ## Who is there now, what the house has earned, and what it is short of.

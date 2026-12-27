@@ -19,12 +19,12 @@ const MORE: Array[Array] = [
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
 	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn"]]
-const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane"]
+const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 7
+const TEST := 8
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -170,6 +170,7 @@ func _build_port() -> void:
 	if crane.z >= 0:
 		sim.buildings.place(&"harbour_crane", Vector2i(crane.x, crane.y), crane.z)
 	_place(&"harbour_store", _port - Vector2i(9, 14))
+	_place(&"fish_market", _port - Vector2i(-12, 14))
 	await get_tree().process_frame
 	var yard: Building = null
 	var spot := ShoreFace.nearest(sim, sim.building_defs[&"shipyard"], _port + Vector2i(34, 0), 60)

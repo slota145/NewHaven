@@ -152,6 +152,10 @@ func _run() -> void:
 		await _inn_people(game, out, part)
 		quit()
 		return
+	if part.begins_with("market"):
+		await _market(game, out, part)
+		quit()
+		return
 	if part.begins_with("chores_"):
 		await _chores(game, out, part)
 		quit()
@@ -5482,3 +5486,133 @@ func _raise(game: Node, x: int, z: int, up: float) -> void:
 	game.rig.target.y = game.runner.simulation.roads.height_m(x, z) + up
 	game.rig._shown_target = game.rig.target
 	game.rig._place()
+
+
+## The fish market on the quay: before it opens, with people at the stalls, a gull at work, and the parts of its looks.
+func _market(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 8)
+	sim.stockpile.add_all({&"bread": 900, &"fish": 260, &"cheese": 80, &"meat": 90, &"wool": 60} as Dictionary[StringName, int])
+	var shape := RegionShape.new(sim.world_seed, map.size, map.version)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not map.is_water(at.x, at.y + 1):
+		at.y += 1
+	sim.roads.build(at + Vector2i(-26, -1), at + Vector2i(-5, 20), RoadSystem.Kind.QUAY_HIGH)
+	map.remove_trees_in(Rect2i(at - Vector2i(34, 20), Vector2i(60, 28)))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	var where := at + Vector2i(-21, -1)
+	for dz: int in range(8, -1, -1):
+		for dx: int in range(-5, 3):
+			var p := at + Vector2i(-21 + dx, -2 + dz)
+			var problem := sim.buildings.check(&"fish_market", p, 0)
+			if problem == BuildingSystem.Problem.NONE:
+				where = p
+			elif dx == 0:
+				print("at ", p - at, " problem ", problem)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"fish_market", where, 0)]
+	if part == "market_site":
+		_look_at(game, b, Vector3(0, 1.5, 0), 25.0, 20.0)
+		for share: float in [0.3, 0.75]:
+			b.started_tick = sim.tick - roundi(share * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			await _frames(12)
+			_save(out, "site_%d" % roundi(share * 100))
+		return
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	b.input[&"fish"] = 24
+	game._ui.visible = false
+	var minute := func() -> int: return sim.calendar.minute_of_day(sim.tick)
+	if part == "market_open":
+		while minute.call() != 6 * 60 + 40 or not sim.tavern.attended(b):
+			sim.step()
+		_arrive(game)
+		for v: Array in [["laying", Vector3(-1, 1.2, 1.5), 20.0, 13.0], ["front", Vector3(-0.5, 2.2, 0), 15.0, 21.0], ["behind", Vector3(0, 2.0, 0), 200.0, 20.0]]:
+			_look_at(game, b, v[1], v[2], v[3])
+			await _frames(12)
+			_save(out, v[0])
+		return
+	if part == "market_panel":
+		while sim.market.today < 2:
+			sim.step()
+		game._ui.visible = true
+		_look_at(game, b, Vector3(0, 1.5, 0), 20.0, 24.0)
+		game.find_children("*", "BuildingPanel", true, false)[0].show_building(b.id)
+		await _frames(14)
+		_save(out, "panel")
+		game.build_bar.open(8)
+		await _frames(30)
+		_save(out, "group")
+		return
+	if part == "market_cook":
+		sim.fleet.guests.next_tick = 1
+		while sim.market.cooks.is_empty() or sim.market.cooks[0].phase != FishMarket.Phase.CHOOSING or sim.tick < sim.market.cooks[0].since + 8:
+			sim.step()
+			b.input[&"fish"] = maxi(b.input.get(&"fish", 0), 18)
+		_arrive(game)
+		_look_at(game, b, Vector3(2.5, 1.0, 1.0), 10.0, 8.0)
+		await _frames(12)
+		_save(out, "cook")
+		while sim.market.cooks[0].phase != FishMarket.Phase.GOING or sim.tick < sim.market.cooks[0].walk.depart_tick + 5:
+			sim.step()
+		_arrive(game)
+		_look_at(game, b, Vector3(0.0, 1.0, 6.0), 200.0, 12.0)
+		await _frames(12)
+		_save(out, "cook_goes")
+		return
+	if part == "market_shoo":
+		while sim.population.citizens.values().filter(func(c: Citizen) -> bool: return c.errand == &"fish" and c.errand_n > 0 and c.walk != null and sim.tick > c.walk.depart_tick + 3).is_empty():
+			sim.step()
+		_arrive(game)
+		for c: Citizen in sim.population.citizens.values():
+			if c.errand == &"fish" and c.errand_n > 0 and c.walk:
+				var p := c.walk.point(c.walk.progress(sim.tick), map.size)
+				_look(game, map.index(floori(p.x), floori(p.y)), 200.0, 6.0)
+				_raise(game, floori(p.x), floori(p.y), 0.8)
+		await _frames(12)
+		_save(out, "home")
+		_look_at(game, b, Vector3(-2.6, 1.3, 2.8), 10.0, 6.0)
+		var bird: MarketGull = game.market.gulls_of(b.id)[1]
+		for i: int in 6000:
+			game.market.update(0.05)
+			if bird.does == MarketGull.Does.GRAB and FishMarketModels.counter_of(bird.slot) == 0:
+				break
+		await _frames(4)
+		_save(out, "shoo")
+		return
+	if part == "market_gull":
+		while minute.call() < 9 * 60 or not sim.tavern.attended(b):
+			sim.step()
+		_arrive(game)
+		_look_at(game, b, Vector3(0.5, 1.4, 1.5), 20.0, 11.0)
+		await _frames(8)
+		var gull: MarketGull = game.market.gulls_of(b.id)[0]
+		for i: int in 6000:
+			game.market.update(0.05)
+			if gull.does == MarketGull.Does.GRAB and gull.since > 0.2:
+				break
+		await _frames(3)
+		_save(out, "grab")
+		for i: int in 14:
+			game.market.update(0.05)
+		await _frames(3)
+		_save(out, "off")
+		for i: int in 60:
+			game.market.update(0.05)
+			if gull.does == MarketGull.Does.EAT and gull.since > 0.3:
+				break
+		await _frames(3)
+		_save(out, "eats")
+		return
+	while sim.market.shoppers.values().filter(func(s: FishMarket.Shopper) -> bool: return s.place >= 0 and sim.tick > s.since + 4).size() < (2 if part == "market_people" else 1):
+		sim.step()
+		if minute.call() > 17 * 60:
+			b.input[&"fish"] = 24
+	_arrive(game)
+	for v: Array in [["people", Vector3(-1, 1.2, 2.5), 25.0, 10.0], ["wide", Vector3(0, 2.0, 0), -28.0, 23.0]]:
+		_look_at(game, b, v[1], v[2], v[3])
+		await _frames(12)
+		_save(out, v[0])

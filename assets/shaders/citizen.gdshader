@@ -26,6 +26,7 @@
 //   196..197 = thinking over a game of draughts, 198..199 = throwing a ball at skittles, 200 = jumping for joy, 201 = sorry about the last pin,
 //   202..203 = asleep in an armchair, 204..205 = on the ground, piling up mugs, 206..207 = standing, drinking juice (InnWork),
 //   208..209 = up to a lantern with a long pole, 210..211 = scrubbing a deck with a mop (HarbourWork),
+//   212..213 = laying fish out on a counter, 214..215 = calling over the market, 216..217 = chasing a gull, 218..219 = pointing at a fish (MarketWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -166,6 +167,46 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 211.5) {
+		// at the fish market
+		float t = fract(pose);
+		if (pose < 213.5) {
+			// one hand after the other goes down to the boards
+			float s = sin(t * TAU);
+			bend = 0.27;
+			arm = vec2(-0.95 - 0.3 * s, -0.95 + 0.3 * s);
+			elbow = vec2(-0.45 + 0.25 * s, -0.45 - 0.25 * s);
+			twist = 0.12 * s;
+			nod = 0.2;
+			lean = 0.03 * s;
+		} else if (pose < 215.5) {
+			// a hand beside the mouth, the other high up
+			float up = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.86, 1.0, t));
+			arm = vec2(-1.75, -2.65 + 0.12 * sin(t * 34.0)) * up;
+			elbow = vec2(-1.75, -0.25 - 0.3 * sin(t * 34.0)) * up;
+			spread = vec2(0.12, 0.3 + 0.22 * sin(t * 34.0)) * up;
+			bend = -0.09 * up;
+			nod = -0.16 * up;
+			twist = 0.25 * sin(t * TAU) * up;
+		} else if (pose < 217.5) {
+			// both arms: away with you!
+			float s = sin(t * TAU);
+			arm = vec2(-2.2 - 0.5 * s, -2.2 + 0.5 * s);
+			elbow = vec2(-0.5 + 0.3 * s, -0.5 - 0.3 * s);
+			spread = vec2(0.35, 0.35);
+			bend = 0.1 + 0.05 * abs(s);
+			twist = 0.3 * s;
+			lean = 0.08 * s;
+			nod = -0.12;
+		} else {
+			// that one there, no, the one beside it
+			float up = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.82, 1.0, t));
+			arm = vec2(-0.35, -1.1) * up;
+			elbow = vec2(-0.9, -0.15) * up;
+			twist = (0.12 - 0.3 * smoothstep(0.45, 0.6, t)) * up;
+			bend = 0.16 * up;
+			nod = 0.18 * up;
+		}
 	} else if (pose > 209.5) {
 		// leans on the mop: a long stroke away from the body and back, now and then a short one
 		float t = pose - 210.0;

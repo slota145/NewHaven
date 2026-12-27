@@ -47,6 +47,7 @@ func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
 		TavernWork.thing(m, what)
 		WorkshopModels._mark(m, 0)  # nobody eats out in the snow
 		_things[what] = _many(m.build(), _wood, false)
+	_things[&"cook_basket"] = _many(PortMeshes.fish_basket(), _wood, false)
 	for what: StringName in [&"pin", &"skittle_ball", &"piece_white", &"piece_black", &"juice_mug", &"plate_pie", &"pie_whole"]:
 		var m := MeshBuilder.new()
 		InnWork.thing(m, what)
@@ -104,6 +105,8 @@ func update(delta: float) -> void:
 		_sailor(g, time, inside)
 	for h: HarbourChores.Hand in _sim.chores.hands:
 		_hand(h, time)
+	for c: FishMarket.Cook in _sim.market.cooks:
+		_cook(c, time)
 	for id: int in tavern.evening:
 		var c: Citizen = _sim.population.citizens.get(id)
 		if tavern.is_here(c) and shows(c) and _sim.buildings.buildings.has(tavern.evening[id][0]):
@@ -339,6 +342,20 @@ func _hand(h: HarbourChores.Hand, time: float) -> void:
 			_person(h.ship, number, Transform3D(stool.basis, before.lerp(Vector3(stool.origin.x, before.y, stool.origin.z), clampf(share, 0.0, 1.0))), 1.0 + fposmod(share * 0.6, 1.0) * 0.99)
 	elif h.walk:
 		_person(h.ship, number, _on_the_way(h.walk, h.number, time), _step(h.walk, time))
+
+
+## The cook of a ship, at the fish market and on the way (MarketWork).
+func _cook(c: FishMarket.Cook, time: float) -> void:
+	const NUMBER := 9
+	if c.walk:
+		var at := _on_the_way(c.walk, NUMBER, time)
+		_person(c.ship, NUMBER, at, _step(c.walk, time) if c.fish == 0 else 15.0 + fposmod(c.walk.progress(time) / CitizensView.STEP_LENGTH, 1.0) * 0.998)
+		if c.fish and _near(at.origin):
+			_put(&"cook_basket", at * Transform3D(Basis.IDENTITY, CitizensView.LOAD))
+	elif c.phase == FishMarket.Phase.CHOOSING and _sim.buildings.buildings.has(c.market):
+		var how := MarketWork.visit(FishMarket.COOK_PLACE, time - c.since, c.since + FishMarket.CHOOSING - time)
+		var spot := MarketView.stand(_sim.buildings.buildings[c.market], how[0])
+		_person(c.ship, NUMBER, Transform3D(Basis(Vector3.UP, spot.w), Vector3(spot.x, spot.y, spot.z)), how[1] if how[1] >= 0.0 else MarketWork.buyer_pose(FishMarket.COOK_PLACE, _seconds))
 
 
 func _seat(b: Building, place: int, inside: bool) -> Vector4:

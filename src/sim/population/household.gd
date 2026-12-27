@@ -19,6 +19,8 @@ var born := 0
 var last_birth_tick := -1000000
 ## Evenings in a row without enough to eat (FoodSystem); a hungry family has no children.
 var hungry_days := 0
+## Food fetched for the own supper, in half loaves (FishMarket).
+var larder := 0
 
 
 func size() -> int:
@@ -37,7 +39,7 @@ func members() -> Array[int]:
 
 func to_dict() -> Dictionary:
 	return {"id": id, "man": man_id, "woman": woman_id, "ch": children, "name": family_name, "dw": dwelling_id,
-		"formed": formed_tick, "born": born, "last": last_birth_tick, "hungry": hungry_days, "in": settled_tick}
+		"formed": formed_tick, "born": born, "last": last_birth_tick, "hungry": hungry_days, "in": settled_tick, "larder": larder}
 
 
 static func from_dict(d: Dictionary) -> Household:
@@ -54,4 +56,5 @@ static func from_dict(d: Dictionary) -> Household:
 	h.born = int(d.get("born", 0))
 	h.last_birth_tick = int(d.get("last", -1000000))
 	h.hungry_days = int(d.get("hungry", 0))
+	h.larder = int(d.get("larder", 0))
 	return h

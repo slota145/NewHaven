@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_0jy0h"]
+
+[resource]
+script = ExtResource("1_0jy0h")
+id = &"fish_market"
+display_name = "Targ rybny"
+description = "Hala pod wieżyczką z dzwonem i kramy w paski, na nabrzeżu albo tuż przy nim. Rano na ladach leży połów, a z każdego domu ktoś przychodzi z koszykiem po rybę na kolację. Świeża ryba syci mocniej niż ta z magazynu, więc w składach zostaje więcej jedzenia. Osadnicy nie płacą, płaci tylko kucharz z obcego statku. Mewy też nie płacą, ale one nigdy nie pytają."
+category = &"storage"
+footprint = Vector2i(14, 11)
+gaps = Array[Rect2i]([Rect2i(10, 8, 4, 3), Rect2i(0, 0, 3, 2), Rect2i(12, 0, 2, 2)])
+door = Vector2i(6, 11)
+build_cost = Dictionary[StringName, int]({
+&"planks": 28,
+&"stone": 26,
+&"wood": 24
+})
+build_time = 540
+workers = 2
+job_male = "sprzedawca ryb"
+job_female = "sprzedawczyni ryb"
+recipe_inputs = Dictionary[StringName, int]({
+&"fish": 1
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"gold": 1
+})
+recipe_time = 60
+on_quay = true
+market = true
+wall_color = Color(0.9, 0.88, 0.8, 1)
+roof_color = Color(0.2, 0.45, 0.5, 1)
+wall_height = 5.0
+open_walls = true
+work_spots = Array[Vector3]([Vector3(-2.4, 0.9, 0), Vector3(3.9, -0.9, 0)])
+work_poses = Array[String](["stand", "stand"])

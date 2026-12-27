@@ -179,6 +179,12 @@ func _initialize() -> void:
 		{"workers": 2, "inputs": {&"beer": 1, &"cider": 1, &"cheese": 1, &"fish": 1}, "outputs": {&"gold": 1}, "time": 60, "tavern": true, "on_quay": true, "jobs": ["karczmarz", "karczmarka"]}, [],
 		{"luxury": true, "spots": [Vector3(2.15, 1.6, 180), Vector3(-1.0, 1.0, 0)], "poses": ["bench", "stand"],
 		"gaps": [Rect2i(11, 8, 4, 5)], "door": Vector2i(6, 13)})
+	_building(&"fish_market", "Targ rybny", &"storage", Vector2i(14, 11), {&"wood": 24, &"planks": 28, &"stone": 26}, 540,
+		"Hala pod wieżyczką z dzwonem i kramy w paski, na nabrzeżu albo tuż przy nim. Rano na ladach leży połów, a z każdego domu ktoś przychodzi z koszykiem po rybę na kolację. Świeża ryba syci mocniej niż ta z magazynu, więc w składach zostaje więcej jedzenia. Osadnicy nie płacą, płaci tylko kucharz z obcego statku. Mewy też nie płacą, ale one nigdy nie pytają.",
+		Color(0.9, 0.88, 0.8), Color(0.2, 0.45, 0.5), 5.0, false,
+		{"workers": 2, "inputs": {&"fish": 1}, "outputs": {&"gold": 1}, "time": 60, "market": true, "on_quay": true, "jobs": ["sprzedawca ryb", "sprzedawczyni ryb"]}, [],
+		{"open": true, "spots": [Vector3(-2.4, 0.9, 0), Vector3(3.9, -0.9, 0)], "poses": ["stand", "stand"],
+		"gaps": [Rect2i(10, 8, 4, 3), Rect2i(0, 0, 3, 2), Rect2i(12, 0, 2, 2)], "door": Vector2i(6, 11)})
 	_building(&"inn", "Gospoda", &"housing", Vector2i(15, 14), {&"wood": 30, &"planks": 44, &"stone": 40}, 760,
 		"Duży pokój całej osady, z lipą na podwórku. Wieczorem jest potańcówka albo kręgle, starsi grają w warcaby, a dziadek zasypia w fotelu. Zagląda kilkoro sąsiadów, codziennie kto inny, i nikt nie płaci. Dorośli piją piwo i cydr, dzieci sok z jabłek, a do tego jest ser i szarlotka, wszystko tylko z nadwyżek. Czasem trafi tu marynarz i ten akurat płaci.",
 		Color(0.93, 0.83, 0.6), Color(0.42, 0.29, 0.17), 5.4, true,
@@ -483,6 +489,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.crane = production.get("crane", false)
 		def.on_quay = production.get("on_quay", false)
 		def.tavern = production.get("tavern", false)
+		def.market = production.get("market", false)
 		def.inn = production.get("inn", false)
 		def.work_radius = production.get("radius", 0)
 	_save(def, "res://data/buildings/%s.tres" % id)

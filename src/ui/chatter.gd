@@ -70,6 +70,9 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		var inn := _sim.tavern.is_inn(_sim.tavern.house_of(c))
 		out[&"tavern_guest" if not inn else &"inn_child" if child else &"inn_guest"] = 6.0
 		return out
+	if c.act == Citizen.Act.SHOP:
+		out[&"market_home" if c.errand_n else &"market_child" if child else &"market_guest"] = 6.0
+		return out
 	if c.act == Citizen.Act.LAMPS:
 		out[&"lamplighter"] = 6.0
 		return out

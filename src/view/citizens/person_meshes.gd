@@ -19,10 +19,10 @@ const ELDER := &"elder"
 const SAILOR := &"sailor"
 ## Not a trade: whoever lights the lanterns puts it on for the round.
 const LAMPLIGHTER := &"lamplighter"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
 	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop"]
@@ -267,6 +267,16 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.lower_color = Color("#5c4330") if female else Color("#4a3a2d")
 			c.apron = WHITE
 			c.boots = Color("#43301f")
+		&"fish_market":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#f1ead8")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#46586a") if female else Color("#3f4a58")
+			c.apron = Color("#2f7f7b")
+			c.bib = true
+			c.gloves = Color("#c77f4a")
+			c.boots = Color("#2f2a26")
+			c.hat = &"coral_scarf" if female else &"straw_sea"
 		&"inn":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#f4ecd8")
@@ -672,6 +682,13 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				for i: int in 5:
 					var bx := s * (2.7 - i * 1.3)
 					_b(t, Tint.FIXED, LEATHER_DARK, bx - 0.7, 21.4 - i * 1.8, -2.85, bx + 0.7, 23.4 - i * 1.8, -2.65)
+		&"fish_market":
+			# a striped shirt under the apron, and a small wooden fish on a string
+			for i: int in 3:
+				for s: int in [-1, 1]:
+					_b(t, Tint.FIXED, Color("#5b83ad"), minf(s * 3.0, s * 4.75), 15.6 + i * 2.6, -2.75, maxf(s * 3.0, s * 4.75), 16.5 + i * 2.6, 2.72)
+			_b(t, Tint.FIXED, Color("#f3c75a"), -1.0, 19.2, 3.1, 0.8, 20.0, 3.6)
+			_b(t, Tint.FIXED, Color("#d9a63c"), 0.8, 18.9, 3.1, 1.4, 20.3, 3.5)
 		&"cart_shed":
 			_b(t, Tint.FIXED, RED, -2.7, 22.7, -2.7, 2.7, 24.0, 3.1, false)
 			_b(t, Tint.FIXED, _dark(RED), -1.0, 20.6, 2.9, 1.0, 22.9, 3.5)
@@ -949,8 +966,8 @@ func _hat(hat: StringName) -> void:
 			_b(h, f, LINEN, -1.0, 30.6, -5.6, 1.0, 32.4, -4.8)
 			_b(h, f, _dark(LINEN, 0.92), 0.4, 28.2, -5.5, 1.5, 30.8, -5.0)
 			_b(h, f, _dark(LINEN, 0.92), -1.5, 28.8, -5.5, -0.4, 30.8, -5.0)
-		&"kerchief", &"white_scarf", &"linen_scarf", &"khaki_scarf", &"yellow_scarf", &"blue_scarf", &"ochre_scarf":
-			var c := Color("#e0a92f") if hat == &"yellow_scarf" else Color("#c98a35") if hat == &"ochre_scarf" else Color("#4274a6") if hat == &"blue_scarf" else Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#a3936c") if hat == &"khaki_scarf" else Color("#b3a488")
+		&"kerchief", &"white_scarf", &"linen_scarf", &"khaki_scarf", &"yellow_scarf", &"blue_scarf", &"ochre_scarf", &"coral_scarf":
+			var c := Color("#d9694f") if hat == &"coral_scarf" else Color("#e0a92f") if hat == &"yellow_scarf" else Color("#c98a35") if hat == &"ochre_scarf" else Color("#4274a6") if hat == &"blue_scarf" else Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#a3936c") if hat == &"khaki_scarf" else Color("#b3a488")
 			_round(f, c, 4.9, 31.0, 34.0, 0.7, -0.2, false)
 			_round(f, _light(c, 1.06), 4.2, 34.0, 35.2, 0.9, -0.2)
 			_b(h, f, _dark(c, 0.9), -4.9, 31.0, 4.4, 4.9, 31.8, 4.95)
@@ -963,10 +980,10 @@ func _hat(hat: StringName) -> void:
 				_b(h, f, _dark(c, 0.85), -1.1, 29.8, -5.9, 1.1, 31.6, -4.8)
 				for s: int in [-1, 1]:
 					_b(h, f, c, s * 1.2 - 0.7, 27.2, -5.8, s * 1.2 + 0.7, 30.2, -5.2)
-		&"straw", &"straw_green", &"straw_band":
+		&"straw", &"straw_green", &"straw_band", &"straw_sea":
 			_round(f, STRAW, 8.0, 31.6, 32.3, 2.2, 0.0, false)
 			_round(f, STRAW_DARK, 7.0, 31.3, 31.6, 1.8)
-			_round(f, LEATHER if hat == &"straw" else Color("#a8452f") if hat == &"straw_band" else Color("#587a3a"), 4.95, 32.3, 33.3, 0.8)
+			_round(f, LEATHER if hat == &"straw" else Color("#2f7f7b") if hat == &"straw_sea" else Color("#a8452f") if hat == &"straw_band" else Color("#587a3a"), 4.95, 32.3, 33.3, 0.8)
 			_round(f, STRAW, 4.75, 32.3, 35.2, 0.9, 0.0, false)
 			_round(f, _light(STRAW, 1.08), 3.8, 35.2, 35.9, 1.1)
 			for i: int in 6:

@@ -76,7 +76,7 @@ func fetch(c: Citizen, minute: int) -> bool:
 		return false
 	var others := 0
 	for o: Citizen in _sim.population.citizens.values():
-		if o.errand != &"":
+		if o.errand != &"" and o.errand != FishMarket.FISH:
 			others += 1
 			if others >= AT_ONCE or o.building_id == home.id:
 				return false

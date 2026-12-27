@@ -219,7 +219,8 @@ Propozycje Claude'a:
   **chmielnik** to wysokie tyczki z pnączem, zbiory pod koniec lata. Jedna **wytwórnia trunków**: jabłka → cydr, zboże i chmiel → piwo. Trunki idą do karczmy, na Święto Plonów i na sprzedaż. Tylko dla dorosłych, na wesoło, bez kar za ich brak.
 - Dokerzy: nowy zawód z własnym strojem. Noszą, toczą beczki po deskach i odbierają ładunek spod dźwigu.
 - Ruch na wodzie: obce statki kupieckie wpadające na dzień lub dwa, łódź pilota wypływająca po duży okręt, szalupy między statkiem na kotwicy a pomostem.
-- Targ rybny przy nabrzeżu, powroźnia i żaglownia (len, wełna), kapitanat z tablicą „kto i kiedy przypływa”. ✅ Latarnik zapalający światła o zmierzchu (2026-12-26).
+- ✅ Targ rybny przy nabrzeżu (2026-12-27): stragany, wykładanie połowu, po jednej osobie z rodziny z koszykiem, kucharz z obcego statku płaci złotem, mewy kradną ryby. Tylko plus: świeża ryba syci mocniej, a bez targu wszyscy jedzą jak dotąd.
+- Powroźnia i żaglownia (len, wełna), kapitanat z tablicą „kto i kiedy przypływa”. ✅ Latarnik zapalający światła o zmierzchu (2026-12-26).
 - ✅ Wypoczęci (2026-12-26): kto był wieczorem w karczmie albo gospodzie, następnego dnia chodzi i pracuje odrobinę żwawiej. Tylko plus, bez kary dla reszty.
 - Drobiazgi: ✅ szorowanie pokładu, naprawa sieci i żagli na nabrzeżu (2026-12-26), szanty wieczorem z karczmy, papuga karczmarza.
 

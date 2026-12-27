@@ -108,6 +108,7 @@ var fleet: FleetView
 ## Draws the game hunters carry (optional).
 var feast: FeastView
 var tavern: TavernView
+var market: MarketView
 var wildlife: WildlifeView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
 var frozen := Vector2(0.2, 0.3)
@@ -351,6 +352,13 @@ func _process(delta: float) -> void:
 				var how := tavern.look(c)
 				place = how[0]
 				unload_pose = how[1]
+			var buys := _sim.market.place_of(c) if market else -1
+			if buys >= 0:
+				var how := market.look(c, buys, time)
+				place = how[0]
+				unload_pose = how[1]
+				_places.erase(id)
+				_behind.erase(id)
 			var sews := _sim.chores.seat_of(c) if c.act == Citizen.Act.MEND else []
 			if not sews.is_empty():
 				var stool := HarbourWork.seat(_sim, sews[0], sews[1])
@@ -1264,6 +1272,8 @@ func _craft_load(c: Citizen) -> StringName:
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	if b.def_id == TavernModels.TAVERN or b.def_id == InnModels.INN:
 		return TavernWork.carries(_sim, b, _turn_of(c, b.id), _seconds)
+	if b.def_id == FishMarketModels.MARKET:
+		return MarketWork.carries(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if b.status != ProductionSystem.Status.WORKING or not b.cycle_active:
 		return &""
 	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b), b.second)
@@ -1737,6 +1747,8 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK
 		if def.tavern:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
+		if def.market:
+			return Indoors.WORK
 		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
@@ -1878,6 +1890,10 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		local = TavernWork.place(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 		local.z = deg_to_rad(local.z)
 		up = InnWork.floor_at(local) if def.inn else TavernModels.FLOOR - BuildingModels.FLOOR_Y
+	elif how == Indoors.WORK and def.market:
+		local = MarketWork.place(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
+		up = MarketWork.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
+		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
 		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second)
 		local.z = deg_to_rad(local.z)
@@ -2291,6 +2307,9 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 	if b.def_id == &"bakery":
 		var job := _bakes(c, b)
 		return Bakery.pose(b, def, _part_of_tick(), beat) if job >= 0 else 9.0 + beat * 0.5
+	if def.market:
+		var turn := maxi(_turn_of(c, b.id), 0)
+		return MarketWork.pose(_sim, b, turn, _seconds, market != null and market.thief(b, turn))
 	if def.tavern:
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
@@ -2691,6 +2710,10 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
+	if c.act == Citizen.Act.SHOP:
+		return &"arm_basket" if c.errand_n == 0 else &""
+	if pose >= MarketWork.LAY:
+		return &""
 	if pose >= HarbourWork.LIGHT:
 		return &"mop" if pose >= HarbourWork.MOP else &"lamp_pole"
 	if pose >= InnWork.PONDER:

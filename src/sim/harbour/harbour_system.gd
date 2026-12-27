@@ -170,7 +170,8 @@ func _sail() -> void:
 				_sim.stockpile.add(lot["good"], lot["n"])
 			if tick >= ship.leave_tick and ship.unloading.is_empty() and not _sim.letters.busy():
 				var drinking := _sim.tavern.recall(0)
-				if not _sim.chores.recall(0) and not drinking:
+				var cooking := _sim.market.recall(0)
+				if not _sim.chores.recall(0) and not drinking and not cooking:
 					_leave()
 		Ship.Phase.LEAVING:
 			if tick >= ship.end_tick():

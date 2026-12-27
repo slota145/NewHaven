@@ -82,6 +82,8 @@ extends Resource
 @export var tavern := false
 ## A tavern for the settlers themselves, in the middle of the settlement: draughts, skittles, dances, and children come too.
 @export var inn := false
+## A fish market: people of the settlement fetch fish there for supper.
+@export var market := false
 ## Its workers drive carts (one each), which go only on roads.
 @export var carts := false
 

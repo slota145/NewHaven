@@ -86,6 +86,10 @@ func _meal() -> void:
 	var eaten := 0
 	for h: Household in table:
 		var need := need_of(h)
+		# first what somebody has brought from the market
+		var own := mini(h.larder, need)
+		h.larder -= own
+		need -= own
 		if need <= have - eaten:
 			eaten += need
 			h.hungry_days = 0
