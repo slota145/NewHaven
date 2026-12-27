@@ -309,7 +309,10 @@ static func mail_text(sim: Simulation) -> String:
 	ships.sort_custom(func(a: Boat, b: Boat) -> bool: return a.mail > b.mail or a.mail == b.mail and a.phase > b.phase)
 	var boat := ships[0]
 	var doing := ""
-	match boat.phase:
+	var survey := sim.explorers.of_ship(boat.id)
+	match boat.phase if survey == null else -1:
+		-1:
+			doing = TradePanel.survey_text(sim, survey) + ". Poczta poczeka."
 		Boat.Phase.SLIDE, Boat.Phase.REST:
 			doing = "właśnie zeszła na wodę."
 		Boat.Phase.VOYAGE:

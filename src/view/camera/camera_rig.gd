@@ -106,6 +106,12 @@ func fly_to(at: Vector2, from: float) -> void:
 	_clamp()
 
 
+## On the map: looks there, from as high as it is.
+func look_at_place(at: Vector2) -> void:
+	_look_at(at)
+	_clamp()
+
+
 ## How much of the map covers the land (0..1).
 func map_part() -> float:
 	return smoothstep(farthest * MAP_FROM, farthest * (MAP_ALL - 0.06), _shown_distance) if highest > farthest else 0.0

@@ -332,7 +332,7 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
   1. ✅ technika: region 512 m, daleki teren prościej, szybsze drogi, ekran wczytywania (potem 1024 m, gdy telefon da radę);
   2. ✅ ciekawsza kraina: kilka zatok, wyspy, jeziora, ośnieżone góry i lasy jako wycinek kontynentu; obóz bliżej morza; pięć rodzajów krain do wyboru; jedna duża skała w zwykłej krainie, dużo w kamienistej;
   3. mapa kontynentu: ✅ w nowej grze wybiera się miejsce na osadę (stół kapitana, pinezki, mewa i herbatnik); ✅ w grze oddalanie zamienia osadę w rysunek na pergaminie, a dalej jest mgła (odkrywanie jej to krok 4);
-  4. zwiadowcy i statki badawcze dorysowują ziemie, gracz je nazywa;
+  4. ✅ zwiadowcy i statki (każdy nasz oprócz kutra) dorysowują ziemie, znajdują osobliwości i miejsca na osady, gracz je nazywa;
   5. druga osada i handel między własnymi osadami.
   Istniejące osady zostają takie, jakie są; mniejsze mapy pozostają do wyboru.
 - **Listy ze Starego Kontynentu** — zamówienia („prześlijcie 200 desek”), w zamian osadnicy, technologie, rzadkie towary.

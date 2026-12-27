@@ -7,7 +7,7 @@ extends RefCounted
 
 const STEP := 4.0
 ## So much of the land around the region is known (m).
-const AROUND := 380.0
+const AROUND := Explorers.HOME_REACH
 ## The drawn things come in steps: each set is for a view with twice as many metres in a pixel as the one before.
 const LEVELS := 5
 const FINEST := 0.25
@@ -176,22 +176,31 @@ func _plant(shape: CoastShape, metre: float) -> PackedFloat32Array:
 				var n := row * 1000 + col + (500000 if mountains else 0)
 				var place := area.position + Vector2((col + 0.5 * (row % 2) + 0.5 * _roll(n, 31)) * across, (row + 0.5 * _roll(n, 32)) * down)
 				var here := at(place)
-				if here.r < 5.0 * metre or here.g < 8.0 * metre:
-					continue
-				if mountains:
-					if here.b > 15.0:
-						found.append_array([place.x, place.y, 76.0 * clampf(0.6 + (here.b - 15.0) * 0.03, 0.6, 1.1), 5.0 + floorf(_roll(n, 33) * 3.0)])
-				elif here.b < 15.0 and _wooded(place, here.a):
-					var conifer := _roll(n, 34) < clampf(0.12 + (here.b - 3.5) * 0.12, 0.12, 0.9)
-					var tall := (28.0 if conifer else 25.0) * (0.8 + 0.3 * _roll(n, 36))
-					found.append_array([place.x, place.y, tall, 3.0 + floorf(_roll(n, 35) * 2.0) if conifer else floorf(_roll(n, 35) * 3.0)])
-	# those further south stand in front
+				_stand(found, here, place, n, metre, mountains, not mountains and _wooded(place, here.a), world_seed)
+	return _sorted(found, rect.position.y)
+
+
+## A mountain or a tree at this place, if there is one.
+static func _stand(found: PackedFloat32Array, here: Color, place: Vector2, n: int, metre: float, mountains: bool, wooded: bool, roll: int) -> void:
+	if here.r < 5.0 * metre or here.g < 8.0 * metre:
+		return
+	if mountains:
+		if here.b > 15.0:
+			found.append_array([place.x, place.y, 76.0 * clampf(0.6 + (here.b - 15.0) * 0.03, 0.6, 1.1), 5.0 + floorf(_dice(roll, n, 33) * 3.0)])
+	elif here.b < 15.0 and wooded:
+		var conifer := _dice(roll, n, 34) < clampf(0.12 + (here.b - 3.5) * 0.12, 0.12, 0.9)
+		var tall := (28.0 if conifer else 25.0) * (0.8 + 0.3 * _dice(roll, n, 36))
+		found.append_array([place.x, place.y, tall, 3.0 + floorf(_dice(roll, n, 35) * 2.0) if conifer else floorf(_dice(roll, n, 35) * 3.0)])
+
+
+## Numbers for a MultiMesh; those further south stand in front.
+static func _sorted(found: PackedFloat32Array, top: float) -> PackedFloat32Array:
 	var order := PackedInt64Array()
 	@warning_ignore("integer_division")
 	var count := found.size() / 4
 	order.resize(count)
 	for i: int in count:
-		order[i] = (roundi((found[i * 4 + 1] - rect.position.y) * 16.0) << 24) + i
+		order[i] = (roundi((found[i * 4 + 1] - top) * 16.0) << 24) + i
 	order.sort()
 	var out := PackedFloat32Array()
 	out.resize(count * NUMBERS)
@@ -212,4 +221,8 @@ func _wooded(place: Vector2, wood: float) -> bool:
 
 
 func _roll(n: int, what: int) -> float:
-	return RegionGenerator.hash01(world_seed + 977, n, what)
+	return _dice(world_seed, n, what)
+
+
+static func _dice(roll: int, n: int, what: int) -> float:
+	return RegionGenerator.hash01(roll + 977, n, what)

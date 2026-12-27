@@ -333,7 +333,7 @@ func _for_the_ships(from: int, loads := 1) -> Haul:
 	if not (_sim.letters.list.is_empty() and _sim.letters.quay.is_empty() and _sim.privileges.order() == null):
 		best = _for_the_ship(from, Letters.QUAY, null, 0.0, loads)
 	for boat: Boat in _sim.fleet.boats.values():
-		if boat.phase == Boat.Phase.MOORED and (_sim.fleet.trade.trades(boat) or _sim.fleet.guests.here(boat)):
+		if boat.phase == Boat.Phase.MOORED and (_sim.fleet.trade.served(boat) or _sim.fleet.guests.here(boat)):
 			best = _for_the_ship(from, SeaTrade.place_id(boat.id), best, SALE_METRES, loads)
 	return best
 

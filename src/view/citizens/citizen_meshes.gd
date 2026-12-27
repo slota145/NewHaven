@@ -72,6 +72,14 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.28, -0.07, -0.2), Vector3(0.28, -0.02, 0.2), Color("#6b4a2e", 0.0), true)
 			b.box(Vector3(-0.3, 0.14, -0.13), Vector3(0.3, 0.32, 0.13), Color("#7d8fae", 0.0), true)
 			b.box(Vector3(-0.31, 0.17, -0.09), Vector3(0.31, 0.29, 0.09), Color("#c9d2e0", 0.0), true)
+		&"backpack":
+			# a full bag with a rolled blanket on top, and a stick to lean on
+			b.box(Vector3(-0.19, 0.78, -0.42), Vector3(0.19, 1.24, -0.17), Color("#8a5f3c", 0.0), true)
+			b.box(Vector3(-0.2, 1.02, -0.45), Vector3(0.2, 1.26, -0.2), Color("#6b4a2e", 0.0), true)
+			b.box(Vector3(-0.1, 0.84, -0.48), Vector3(0.1, 1.0, -0.4), Color("#a9794c", 0.0), true)
+			b.box(Vector3(-0.27, 1.26, -0.4), Vector3(0.27, 1.43, -0.2), Color("#5d7396", 0.0), true)
+			b.box(Vector3(-0.28, 1.29, -0.37), Vector3(0.28, 1.4, -0.23), Color("#c9d2e0", 0.0), true)
+			b.beam(Vector3(0.4, 0.0, 0.16), Vector3(0.36, 1.42, 0.1), 0.045, Color("#8a5c36", 0.0))
 		&"rod":
 			return PortMeshes.rod()
 		&"pole":

@@ -301,6 +301,19 @@ const LINES: Dictionary[StringName, Array] = {
 		"Bandera zgadza się z książką. Miło powitać!",
 		"Zapisane, przybite, witamy na lądzie!",
 	],
+	&"scout": [
+		"Mapa jest pusta. To dobrze, mniej do noszenia.",
+		"Koc jest, chleb jest, rozsądek został w domu.",
+		"Idziemy tam, gdzie kończy się mapa. Czyli za tamten krzak.",
+		"Jak zobaczę smoka, to go tylko narysuję.",
+		"Trzy razy sprawdzałem sznurówki. Można ruszać.",
+	],
+	&"scout_home": [
+		"Wróciliśmy! Świat jest duży i ma pagórki.",
+		"Nogi mam o pół głowy krótsze.",
+		"Byliśmy tak daleko, że nawet mewy pytały o drogę.",
+		"Mam szkic, trzy pęcherze i świetny humor.",
+	],
 	&"market_guest": [
 		"Poproszę tę, co się uśmiecha.",
 		"Miały być dwie. No dobrze, ta trzecia też ładna.",

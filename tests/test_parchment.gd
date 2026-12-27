@@ -7,6 +7,7 @@ func run() -> void:
 	_camera()
 	_chart()
 	_old_region()
+	_wide()
 	await _game()
 
 
@@ -124,6 +125,31 @@ func _old_region() -> void:
 		check(wrong == 0 and _inside(chart, 0) > 50, "a region of version %d is drawn from its own ground (%d wrong)" % [version, wrong])
 
 
+## The land far away: drawn only where somebody has been, and the same as the land under their feet.
+func _wide() -> void:
+	var sim := _sim(77, 128, &"woods")
+	var ex := sim.explorers
+	var chart := WideChart.new(sim.region)
+	check(chart.rect.encloses(ex.land().rect), "it reaches as far as anybody can go")
+	var none := PackedByteArray()
+	none.resize(WideLand.COLS * WideLand.ROWS)
+	check(not chart.wants(none), "nothing is drawn of what nobody has seen")
+	var seen := none.duplicate()
+	seen[88 * WideLand.COLS + 72] = 255
+	check(chart.wants(seen) and chart._next.size() == 1, "one look, one square (%d)" % chart._next.size())
+	chart.draw()
+	check(chart.ready.size() == 1 and not chart.wants(seen), "and only once")
+	var tile: Vector2i = chart.ready[0][0]
+	var image: Image = chart.ready[0][1]
+	var land := ex.land()
+	var wrong := 0
+	for y: int in range(3, WideChart.SIDE, 9):
+		for x: int in range(3, WideChart.SIDE, 9):
+			land.look(chart.rect.position + (Vector2(tile * WideChart.SIDE + Vector2i(x, y)) + Vector2(0.5, 0.5)) * WideChart.STEP)
+			wrong += 1 if absf(image.get_pixel(x, y).r - land.inland) > 0.6 + absf(land.inland) * 0.001 else 0
+	check(wrong == 0, "it is the land that is there (%d wrong)" % wrong)
+
+
 func _game() -> void:
 	var launch: GDScript = load("res://src/game/game_launch.gd")
 	launch.set("at_once", true)
@@ -164,10 +190,51 @@ func _game() -> void:
 	await wait_frames(2)
 	var saved: Dictionary = game.saver._state()
 	check(float(saved["view"]["distance"]) == rig.farthest, "a save looks at the land, not at the map")
-	var mist := [false]
-	map.nobody_there.connect(func() -> void: mist[0] = true)
 	map.tap(map.on_screen(Vector2(-500, 64)))
-	check(mist[0] and rig.distance > 1000.0, "nobody has been out there")
+	await wait_frames(2)
+	var cards: ExplorePanel = game.explore_panel
+	check(cards.visible and cards.mode == ExplorePanel.Mode.SEND and rig.distance > 1000.0, "the mist asks who should have a look")
+	check(cards.size.y < root.get_visible_rect().size.y * 0.5, "the card leaves the map to be seen (%d)" % cards.size.y)
+	game._back()
+	check(not cards.visible and rig.on_map() and map.aim == Vector2.INF, "back only closes the card")
+	# somebody goes there and finds something
+	var sim: Simulation = map._sim
+	var ex := sim.explorers
+	ex.send(0, Vector2(-500, 64))
+	check(ex.parties.size() == 1, "scouts go")
+	cards.show_party(ex.parties[0].id)
+	await wait_frames(2)
+	check(cards.visible, "the card tells how they are doing")
+	ex.call_back(ex.parties[0].id)
+	await wait_frames(2)
+	check(ex.parties.is_empty() and not cards.visible, "and closes with them")
+	var sight: WideLand.Sight = null
+	for one: WideLand.Sight in ex.land().sights():
+		if one.kind == &"ruin" or sight == null and ParchmentView.SIGHTS.has(one.kind):
+			sight = one
+	ex.reveal(sight.at, 200.0)
+	ex._find(Expedition.new(), sight)
+	var d := ex.discovery(sight.id)
+	for i: int in 1500:
+		await wait_frames(1)
+		if map._seen_shown == ex.version:
+			break
+	check(map._far_picture != null and map._known_at(sight.at), "the mist lifts there")
+	rig.set_process(false)
+	map.go_to(sight.at)
+	rig.snap()
+	await wait_frames(2)
+	map.tap(map.on_screen(sight.at))
+	check(cards.visible and cards.mode == ExplorePanel.Mode.NAME, "a tap on what was found asks for its name")
+	cards._name.text = "Zamek Kota Bez Butów"
+	cards._keep()
+	await wait_frames(4)
+	check(d.name == "Zamek Kota Bez Butów" and d.named and not cards.visible, "and the player names it")
+	map.go_to(map.heart())
+	rig.snap()
+	map._look()
+	rig.set_process(true)
+	map._spots.clear()
 	map.tap(map.on_screen(map.heart()))
 	check(rig.distance == 70.0, "a tap on the settlement leads home")
 	rig.distance = rig.farthest * 1.7

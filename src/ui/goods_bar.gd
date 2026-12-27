@@ -6,6 +6,7 @@ extends PanelContainer
 
 signal population_pressed
 signal port_pressed
+signal explorers_pressed
 signal feast_pressed
 signal stock_pressed
 signal letters_pressed
@@ -32,6 +33,7 @@ var _guest: Button
 var _flag_of := &""
 var _book: Button
 ## The evening of the harvest festival: a tap shows the place.
+var _explorers: Button
 var _feast: Button
 
 
@@ -81,6 +83,9 @@ func _ready() -> void:
 	_letters.tooltip_text = "Listy ze Starego Kontynentu"
 	_book = _alert("book", book_pressed)
 	_book.tooltip_text = "Księga Przywilejów: za co król nadaje osadzie nowe możliwości"
+	_explorers = _alert("book", explorers_pressed)
+	_explorers.icon = UiTheme.map_part("rose")
+	_explorers.tooltip_text = "Wyprawy i odkrycia na mapie"
 	_feast = _alert("bell", feast_pressed)
 
 
@@ -133,6 +138,8 @@ func _process(delta: float) -> void:
 	if _book.visible:
 		_book.text = BookPanel.short_text(_sim)
 	_letters.text = LettersPanel.short_text(_sim)
+	_explorers.text = ExplorePanel.short_text(_sim)
+	_explorers.visible = _explorers.text != ""
 	_guest.text = GuestPanel.short_text(_sim)
 	_guest.visible = _guest.text != ""
 	if _guest.visible and _flag_of != _sim.fleet.guests.merchant:

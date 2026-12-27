@@ -231,14 +231,14 @@ func _initialize() -> void:
 		["Łupinka", "Pękata Berta", "Złota Rybka", "Grosik", "Dukat", "Orzeszek", "Dobry Interes", "Baryłka", "Pani Kasztelanowa", "Bułeczka", "Zielony Groszek", "Kaczuszka", "Reszta Się Należy", "Trzy Dukaty"])
 	_ship(&"caravel", "Karawelka pocztowa", "Zamów karawelkę", "Szybka jak plotka. Co dwa dni przywozi list, zwykle o to, czego mamy pod dostatkiem, i wieści, co będzie szukane w następnej porze roku.",
 		{&"wood": 4, &"planks": 8}, 0, 2.2, &"mail",
-		["Jaskółka", "Poczta Pantoflowa", "Znaczek", "Polecona", "Zwrot do Nadawcy", "Pieczątka", "Szybki Liścik", "Gołąbek", "Bardzo Pilne", "Plotkara", "Dobra Nowina", "Ptasia Poczta"], 1.5)
+		["Jaskółka", "Poczta Pantoflowa", "Znaczek", "Polecona", "Zwrot do Nadawcy", "Pieczątka", "Szybki Liścik", "Gołąbek", "Bardzo Pilne", "Plotkara", "Dobra Nowina", "Ptasia Poczta"], 1.5, false, {"lookout": 260.0})
 	_ship(&"brig", "Bryg handlowy", "Zamów bryg", "Dwa maszty i ładownia jak stodoła: 240 sztuk towarów w jednym rejsie na Stary Kontynent. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
 		{&"wood": 14, &"planks": 26}, 240, 3.4, &"goods",
-		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true)
+		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true, {"lookout": 290.0})
 	_ship(&"galleon", "Galeon królewski", "Zamów galeon", "Duma floty: 420 sztuk towarów, a kupcy na jego widok płacą o 1/5 więcej. Cumuje przy wysokim nabrzeżu z 33 m głębokiej wody.",
 		{&"wood": 24, &"planks": 44, &"wool": 5, &"gold": 7}, 420, 4.2, &"goods",
 		["Złoty Konik", "Królowa Mórz", "Jego Wielkość", "Słońce Osady", "Nie Ma Mocnych", "Pani Admirałowa", "Wielka Ciotka", "Szczyt Skromności", "Trzy Maszty Radości", "Złota Korona", "Duma Króla", "Morski Pałac"], 1.0, true,
-		{"half_long": 15, "seaward": 7.2, "privilege": &"ship_plan", "renown": 1.2})
+		{"half_long": 15, "seaward": 7.2, "privilege": &"ship_plan", "renown": 1.2, "lookout": 360.0})
 	_letter(&"king_first", &"king", "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem.",
 		"Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!", {&"wood": 30}, {&"planks": 10}, 0, true)
 	_letter(&"king_feast", &"king", "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła.",

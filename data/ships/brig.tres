@@ -18,5 +18,6 @@ half_long = 11
 depth = 3.0
 big = true
 trades = true
+lookout = 290.0
 speed = 1.1
 names = Array[String](["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"])

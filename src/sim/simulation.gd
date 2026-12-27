@@ -50,6 +50,8 @@ var chores: HarbourChores
 var market: FishMarket
 ## The harbour master and the board of ships.
 var office: HarbourOffice
+## Who looks behind the mist of the map.
+var explorers: Explorers
 ## Hens and their keepers.
 var poultry: Poultry
 var shepherding: Shepherding
@@ -125,6 +127,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	chores = HarbourChores.new(self)
 	market = FishMarket.new(self)
 	office = HarbourOffice.new(self)
+	explorers = Explorers.new(self)
 	comforts = HomeComforts.new(self)
 	poultry = Poultry.new(self)
 	shepherding = Shepherding.new(self)
@@ -191,6 +194,7 @@ func step() -> void:
 	chores.step()
 	market.step()
 	office.step()
+	explorers.step()
 	comforts.step()
 	poultry.step()
 	shepherding.step()
@@ -242,6 +246,7 @@ func to_dict() -> Dictionary:
 		"chores": chores.to_dict(),
 		"market": market.to_dict(),
 		"office": office.to_dict(),
+		"explorers": explorers.to_dict(),
 		"gardens": gardens.to_dict(),
 		"comforts": comforts.to_dict(),
 		"poultry": poultry.to_dict(),
@@ -330,6 +335,7 @@ func from_dict(d: Dictionary) -> void:
 	chores.from_dict(d.get("chores", {}))
 	market.from_dict(d.get("market", {}))
 	office.from_dict(d.get("office", {}))
+	explorers.from_dict(d.get("explorers", {}))
 	poultry.from_dict(d.get("poultry", {}))
 	shepherding.from_dict(d.get("shepherding", {}))
 	pig_keeping.from_dict(d.get("pig_keeping", {}))

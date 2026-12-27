@@ -31,6 +31,8 @@ extends Resource
 @export var mails := false
 ## It belongs to a merchant from far away (MerchantDef): nobody builds it here.
 @export var foreign := false
+## How far one sees from its mast (m).
+@export var lookout := 240.0
 ## Compared with the others.
 @export var speed := 1.0
 ## Names offered to the player.

@@ -6,6 +6,10 @@ render_mode unshaded;
 #include "res://assets/shaders/known_land.gdshaderinc"
 
 uniform sampler2D field : filter_linear, repeat_disable;
+// the same of the land far away, coarser; laid where the first one ends
+uniform sampler2D far_field : filter_linear, repeat_disable;
+uniform vec4 far_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform bool far_known = false;
 uniform sampler2D marks : filter_linear, repeat_disable;
 // from the screen to metres in the region
 uniform mat3 to_land = mat3(1.0);
@@ -27,7 +31,13 @@ float line(float d, float half_width) {
 }
 
 vec4 look(vec2 at) {
-	return texture(field, (at - field_rect.xy) / field_rect.zw);
+	if (!far_known) {
+		return texture(field, (at - field_rect.xy) / field_rect.zw);
+	}
+	vec2 q = abs(at - field_rect.xy - field_rect.zw * 0.5) - field_rect.zw * 0.5;
+	float beyond = smoothstep(-70.0, -10.0, max(q.x, q.y));
+	vec4 near = beyond < 1.0 ? textureLod(field, (at - field_rect.xy) / field_rect.zw, 0.0) : vec4(0.0);
+	return beyond > 0.0 ? mix(near, textureLod(far_field, (at - far_rect.xy) / far_rect.zw, 0.0), beyond) : near;
 }
 
 // m: metres in a pixel for the grain of the painting; it goes in steps, so that nothing swims while the view rises

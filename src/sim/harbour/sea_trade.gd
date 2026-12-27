@@ -35,6 +35,8 @@ class Dock:
 	extends Quayside
 	var trade: SeaTrade
 	var boat: Boat
+	## It gets ready to explore: food for the crew comes on board, everything else goes ashore.
+	var survey: Expedition
 
 	func porter_cell() -> int:
 		return trade.foot(boat)
@@ -42,6 +44,11 @@ class Dock:
 	func goods() -> Array[StringName]:
 		var out: Array[StringName] = []
 		out.assign(boat.cargo.keys())
+		if survey:
+			for good: StringName in trade._sim.balance.foods:
+				if good not in out:
+					out.append(good)
+			return out
 		for good: StringName in trade.sale:
 			if good not in out:
 				out.append(good)
@@ -49,6 +56,11 @@ class Dock:
 
 	func short(good: StringName) -> int:
 		var there: int = boat.cargo.get(good, 0)
+		if survey:
+			if good not in trade._sim.balance.foods:
+				return -there
+			var more := survey.food - trade._sim.explorers.meals(boat)
+			return more if more >= 0 else -mini(there, -more)
 		if good == Letters.GOLD or not trade.sale.has(good):
 			return -there
 		if boat.cargo.has(Letters.GOLD) or boat.leaving:
@@ -56,12 +68,16 @@ class Dock:
 		return mini(trade.surplus(good), room())
 
 	func accepts(good: StringName) -> bool:
+		if survey:
+			return good in trade._sim.balance.foods and room() > 0
 		return trade.sale.has(good) and room() > 0 and not boat.cargo.has(Letters.GOLD)
 
 	func spare(good: StringName) -> int:
-		return trade.surplus(good)
+		return trade._sim.stockpile.amount(good) if survey else trade.surplus(good)
 
 	func room() -> int:
+		if survey:
+			return maxi(survey.food - trade._sim.explorers.meals(boat), 0)
 		return maxi(trade.hold_of(boat) - trade.loaded(boat), 0)
 
 	func put(good: StringName, n: int) -> void:
@@ -153,6 +169,11 @@ func trades(boat: Boat) -> bool:
 	return _fleet.def_of(boat.kind).trades
 
 
+## Porters have something to do there: a merchant ship, or another one with goods on board or on its way to unknown lands.
+func served(boat: Boat) -> bool:
+	return trades(boat) or not boat.cargo.is_empty() or _sim.explorers.of_ship(boat.id) != null
+
+
 func ships() -> Array[Boat]:
 	var out: Array[Boat] = []
 	for boat: Boat in _fleet.boats.values():
@@ -181,11 +202,12 @@ static func place_id(boat_id: int) -> int:
 ## The hold porters go to for such a number (null = no such ship at a pier).
 func dock(id: int) -> Dock:
 	var boat: Boat = _fleet.boats.get(Letters.QUAY - id)
-	if boat == null or boat.phase != Boat.Phase.MOORED or not trades(boat) or foot(boat) < 0:
+	if boat == null or boat.phase != Boat.Phase.MOORED or not served(boat) or foot(boat) < 0:
 		return null
 	var d := Dock.new()
 	d.trade = self
 	d.boat = boat
+	d.survey = _sim.explorers.of_ship(boat.id)
 	return d
 
 
@@ -200,7 +222,7 @@ func step() -> void:
 	var tick := _sim.tick
 	var voyage := _fleet.voyage
 	for boat: Boat in _fleet.boats.values():
-		if not trades(boat):
+		if not trades(boat) or _sim.explorers.of_ship(boat.id):
 			continue
 		if boat.phase == Boat.Phase.VOYAGE and tick >= boat.end_tick():
 			voyage.vanish(boat, AWAY_DAYS)

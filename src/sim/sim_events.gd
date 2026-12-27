@@ -35,5 +35,7 @@ signal trees_grown(cells: PackedInt32Array)
 signal harbour_changed
 ## A ship of ours was ordered, launched, or found its place.
 signal fleet_changed
+## Somebody set out to explore, came home, or found something.
+signal explorers_changed
 ## A player command could not be done; the text is shown to the player.
 signal command_failed(reason: String)

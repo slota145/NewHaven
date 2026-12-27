@@ -55,6 +55,16 @@ static func line(entry: Dictionary) -> String:
 			return "Statek „%s” zjechał na wodę!" % a
 		"trade_left":
 			return "„%s” wypływa z towarem na Stary Kontynent. Pomyślnych wiatrów!" % a
+		"scouts_left":
+			return "%s i %s idą zobaczyć, co jest za mgłą. Chleb spakowany, mapa jeszcze pusta." % [a, b]
+		"scouts_back":
+			return "%s i %s wrócili z wyprawy! %s" % [a, b, _brought(p.slice(2))]
+		"survey_left":
+			return "„%s” rusza badać nieznane wybrzeże. Kartograf już wychyla się za burtę." % a
+		"survey_back":
+			return "„%s” wraca z wyprawy! %s" % [a, _brought(p.slice(1))]
+		"discovery":
+			return "Odkrycie! %s Na razie nazywa się: %s." % [ExplorePanel.FOUND[StringName(a)][0], b]
 		"mail_left":
 			return "„%s” mknie po nowy list. Wróci, zanim wystygnie zupa. No, prawie." % a
 		"mail_back":
@@ -166,6 +176,17 @@ static func line(entry: Dictionary) -> String:
 	return String(entry.get("k", ""))
 
 
+## What explorers have come home with: [places found, gold, seedlings].
+static func _brought(what: Array) -> String:
+	var n := int(what[0])
+	var out := "Tym razem bez odkryć, za to z apetytem." if n == 0 else "Na mapie przybyło jedno miejsce." if n == 1 else "Nowych miejsc na mapie: %d." % n
+	if int(what[1]):
+		out += " W bagażu brzęczy złoto: %s." % str(what[1])
+	if int(what[2]):
+		out += " I sadzonki spod starego dębu: %s." % str(what[2])
+	return out
+
+
 static func dated(entry: Dictionary, calendar: GameCalendar) -> String:
 	var t := int(entry.get("t", 0))
 	return "%s, dz. %d — %s" % [GameCalendar.SEASON_NAMES[calendar.season(t)], calendar.day_of_season(t) + 1, line(entry)]
@@ -196,6 +217,8 @@ static func symbol(kind: String) -> String:
 			return "letter"
 		"built", "extended":
 			return "hammer"
+		"scouts_left", "scouts_back", "survey_left", "survey_back", "discovery":
+			return "road"
 	if kind == "trade_back":
 		return "gold"
 	return "anchor" if kind.begins_with("ship") or kind.begins_with("guest") or kind in ["trade_left", "mail_left"] or kind in ["port_ready", "settlers_landed", "first_net"] else "book"

@@ -23,4 +23,5 @@ seaward = 7.2
 privilege = &"ship_plan"
 renown = 1.2
 trades = true
+lookout = 360.0
 names = Array[String](["Złoty Konik", "Królowa Mórz", "Jego Wielkość", "Słońce Osady", "Nie Ma Mocnych", "Pani Admirałowa", "Wielka Ciotka", "Szczyt Skromności", "Trzy Maszty Radości", "Złota Korona", "Duma Króla", "Morski Pałac"])

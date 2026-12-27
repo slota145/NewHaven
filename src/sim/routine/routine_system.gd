@@ -122,7 +122,7 @@ func _in_the_sun(c: Citizen) -> bool:
 
 ## The person's job or home changed: decide again now (someone on the way finishes the walk first).
 func replan(c: Citizen) -> void:
-	if c.walk == null and c.act != Citizen.Act.ABOARD and _sim.fleet.fishing.ship_of(c) == null and _sim.hunting.hunt_of(c) == null:
+	if c.walk == null and c.act != Citizen.Act.ABOARD and _sim.fleet.fishing.ship_of(c) == null and _sim.hunting.hunt_of(c) == null and _sim.explorers.party_of(c) == null:
 		c.until_tick = 0
 
 
@@ -215,6 +215,9 @@ func _decide(c: Citizen) -> void:
 		return
 	if _sim.hunting.hunt_of(c):
 		c.until_tick = SeaFishing.FAR  # Hunting says what is next
+		return
+	if _sim.explorers.party_of(c):
+		c.until_tick = SeaFishing.FAR  # and Explorers
 		return
 	if c.cell < 0:
 		c.cell = home_cell(c)

@@ -243,7 +243,9 @@ static func what_text(sim: Simulation, l: HarbourOffice.Line) -> String:
 	var boat: Boat = sim.fleet.boats[l.boat_id]
 	var def := sim.fleet.def_of(boat.kind)
 	var does := ""
-	match boat.phase:
+	match boat.phase if sim.explorers.of_ship(boat.id) == null else -1:
+		-1:
+			does = "na wyprawie odkrywczej"
 		Boat.Phase.SLIDE, Boat.Phase.REST:
 			does = "właśnie na wodzie"
 		Boat.Phase.SAIL:

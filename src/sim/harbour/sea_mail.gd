@@ -41,7 +41,7 @@ func step() -> void:
 	if _sim.letter_defs.is_empty():
 		return
 	for boat: Boat in _fleet.boats.values():
-		if not carries(boat):
+		if not carries(boat) or _sim.explorers.of_ship(boat.id):
 			continue
 		if boat.phase == Boat.Phase.VOYAGE and _sim.tick >= boat.end_tick():
 			_fleet.voyage.vanish(boat, AWAY_DAYS)
@@ -68,5 +68,7 @@ func _at_pier(boat: Boat) -> void:
 		return
 	if _sim.tick - boat.load_tick < REST and boat.load_tick > 0 or not _fleet.voyage.may_sail():
 		return
+	if not boat.cargo.is_empty():
+		return  # what it found far away is still on board
 	if room() > 0 and _sim.harbour.berth() != null and _sim.letters.somebody_writes() and _fleet.voyage.sail(boat):
 		_sim.chronicle.add(&"mail_left", [boat.name])

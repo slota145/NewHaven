@@ -76,6 +76,10 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if c.act == Citizen.Act.WELCOME:
 		out[&"welcome"] = 6.0
 		return out
+	if c.act == Citizen.Act.SCOUT:
+		var party := _sim.explorers.party_of(c)
+		out[&"scout_home" if party and party.stage == Expedition.Stage.HOME else &"scout"] = 6.0
+		return out
 	if c.act == Citizen.Act.LAMPS:
 		out[&"lamplighter"] = 6.0
 		return out

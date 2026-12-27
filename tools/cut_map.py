@@ -147,25 +147,34 @@ def table():
     print('cabin', img.size)
 
 
-def cut_white(box, name, height, tol=.09):
+def cut_white(box, name, height, tol=.09, pockets=0):
     """A symbol from the white sheet: white joined to the edge of the box goes away."""
     a = np.asarray(SYMBOLS.crop(box)).astype(float) / 255
     dark = 1 - a.min(2)
     lab, _ = ndimage.label(dark < tol)
     edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     out = np.isin(lab, edge[edge > 0])
+    if pockets:  # white shut in: between legs and sticks, in the rigging, inside the rose
+        n = np.bincount(lab.ravel())
+        n[0] = 0
+        out |= np.isin(lab, np.where(n > pockets)[0])
     al = np.where(ndimage.binary_dilation(out, iterations=2), np.clip((dark - .02) / .35, 0, 1), 1.)
     col = np.where(al[..., None] > .02, (a - (1 - al[..., None])) / np.maximum(al[..., None], .02), 0).clip(0, 1)
     save(col, al, name, height)
 
 
-def cut_poly(img, box, poly, name, height, fade=0, k=2.):
-    """A symbol from a painted sample; its foot melts into the paper."""
+def cut_poly(img, box, poly, name, height, fade=0, k=2., side=0):
+    """A symbol from a painted sample; its foot melts into the paper, and its sides where the sample ended."""
     a = np.asarray(img.crop(box)).astype(float) / 255
     m = mask([poly], k, (0, 0), .7, (box[2] - box[0], box[3] - box[1]))
     if fade:
         rows = np.where(m.max(1) > .5)[0]
         m *= np.clip((rows[-1] - np.arange(m.shape[0])) / fade, 0, 1)[:, None] ** .8
+    if side:
+        cols = np.where(m.max(0) > .5)[0]
+        x = np.arange(m.shape[1])
+        t = np.clip(np.minimum(x - cols[0], cols[-1] - x) / side, 0, 1)
+        m *= (t * t * (3 - 2 * t))[None, :]
     save(a, m, name, height)
 
 
@@ -185,20 +194,24 @@ table()
 sprite(gull, 'gull', (2195, 66, 2485, 370))
 sprite(biscuit, 'biscuit', (1742, 468, 1930, 618))
 m1 = (1920, 100, 2510, 710)
-cut_poly(LANDS, m1, [(425, 830), (500, 750), (605, 688), (660, 700), (735, 635), (808, 585), (870, 640), (945, 685), (1000, 662), (1060, 700), (1148, 725), (1148, 800), (1050, 880), (930, 885), (860, 895), (800, 930), (640, 900), (560, 880)], 'mountain_a', 50, 24)
-cut_poly(LANDS, m1, [(15, 440), (60, 405), (150, 353), (230, 385), (345, 290), (420, 355), (500, 435), (545, 425), (640, 510), (740, 560), (690, 620), (520, 650), (420, 670), (300, 650), (160, 600), (15, 600)], 'mountain_b', 53, 24)
-cut_poly(LANDS, m1, [(15, 1008), (135, 936), (190, 955), (297, 875), (380, 945), (470, 955), (530, 1000), (640, 1045), (600, 1110), (480, 1150), (300, 1150), (120, 1140), (15, 1100)], 'mountain_c', 44, 20)
+cut_poly(LANDS, m1, [(425, 830), (500, 750), (605, 688), (660, 700), (735, 635), (808, 585), (870, 640), (945, 685), (1000, 662), (1060, 700), (1148, 725), (1148, 800), (1050, 880), (930, 885), (860, 895), (800, 930), (640, 900), (560, 880)], 'mountain_a', 50, 24, side=26)
+cut_poly(LANDS, m1, [(15, 440), (60, 405), (150, 353), (230, 385), (345, 290), (420, 355), (500, 435), (545, 425), (640, 510), (740, 560), (690, 620), (520, 650), (420, 670), (300, 650), (160, 600), (15, 600)], 'mountain_b', 53, 24, side=46)
+cut_poly(LANDS, m1, [(15, 1008), (135, 936), (190, 955), (297, 875), (380, 945), (470, 955), (530, 1000), (640, 1045), (600, 1110), (480, 1150), (300, 1150), (120, 1140), (15, 1100)], 'mountain_c', 44, 20, side=46)
 cut_poly(LANDS, (1040, 120, 1270, 300), [(90, 130), (105, 85), (145, 62), (180, 85), (189, 145), (178, 172), (155, 178), (158, 206), (130, 206), (132, 178), (98, 172)], 'leafy_a', 20, 0, 3.)
 cut_poly(LANDS, (1040, 120, 1270, 300), [(208, 230), (215, 180), (235, 160), (235, 130), (283, 105), (328, 130), (330, 165), (355, 200), (357, 235), (335, 275), (298, 280), (302, 324), (262, 322), (268, 280), (222, 270)], 'leafy_b', 23, 0, 3.)
 cut_poly(LANDS, (1040, 120, 1270, 300), [(384, 150), (392, 95), (445, 55), (510, 90), (513, 150), (495, 190), (465, 200), (466, 236), (438, 236), (440, 200), (400, 190)], 'leafy_c', 21, 0, 3.)
 t = (1320, 480, 1600, 710)
 cut_poly(LANDS, t, [(1310 - 700, 225), (1330 - 700, 300), (1345 - 700, 370), (1360 - 700, 405), (1310 - 700, 415), (1265 - 700, 405), (1285 - 700, 350), (1295 - 700, 290)], 'conifer_a', 21, 0, 2.5)
 cut_poly(LANDS, t, [(1203 - 700, 212), (1225 - 700, 300), (1240 - 700, 370), (1256 - 700, 438), (1210 - 700, 445), (1208 - 700, 490), (1186 - 700, 490), (1188 - 700, 445), (1150 - 700, 435), (1170 - 700, 370), (1190 - 700, 290)], 'conifer_b', 24, 0, 2.5)
+# foam (waterfall, whirlpool) and smoke stay white
+POCKETS = ('scouts', 'rose', 'cog', 'caravel', 'brig', 'galleon', 'stones', 'wreck', 'oak', 'pin')
 for name, box, h in [('camp', (85, 100, 425, 330), 90), ('rose', (90, 1145, 315, 1412), 190), ('serpent', (70, 940, 410, 1130), 96), ('whale', (465, 940, 785, 1130), 80),
                      ('cog', (70, 695, 315, 905), 92), ('ribbon', (1080, 1250, 1385, 1342), 60), ('ribbon_long', (1412, 1245, 1752, 1342), 60), ('paws', (1935, 960, 2205, 1145), 84), ('puff', (1565, 940, 1890, 1150), 110),
                      ('hamlet', (465, 85, 845, 348), 170), ('village', (880, 70, 1325, 348), 190), ('port', (1345, 50, 1845, 392), 210), ('city', (1858, 40, 2505, 391), 220), ('question', (2250, 935, 2495, 1150), 150),
-                     ('pin', (2195, 1225, 2300, 1365), 60)]:
-    cut_white(box, name, h)
+                     ('pin', (2195, 1225, 2300, 1365), 60), ('caravel', (370, 685, 632, 905), 98), ('brig', (662, 685, 950, 905), 104), ('galleon', (985, 665, 1300, 916), 118),
+                     ('scouts', (1640, 715, 1875, 890), 120), ('sleepers', (1932, 712, 2236, 905), 100), ('ruin', (825, 395, 1090, 642), 130), ('stones', (1112, 425, 1480, 636), 100),
+                     ('waterfall', (1508, 408, 1792, 658), 124), ('oak', (1845, 388, 2148, 655), 130), ('spring', (2192, 428, 2492, 642), 104), ('wreck', (1192, 945, 1518, 1152), 104), ('whirlpool', (832, 970, 1158, 1148), 84)]:
+    cut_white(box, name, h, pockets=0 if name not in POCKETS else 150 if name == 'wreck' else 20)
 # the chosen pin has a golden head
 pin = np.asarray(Image.open(D + 'pin.png')).copy()
 blue = pin[..., 2].astype(int) > pin[..., 0].astype(int) + 6

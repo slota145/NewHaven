@@ -257,9 +257,19 @@ static func number(x: float) -> String:
 	return ("%.1f" % x).trim_suffix(".0").replace(".", ",")
 
 
+## A ship that explores instead of its usual work.
+static func survey_text(sim: Simulation, e: Expedition) -> String:
+	if e.far():
+		return "bada nieznane ziemie. Wróci %s" % ExplorePanel.back_text(sim, e)
+	return "zabiera prowiant na wyprawę" if e.stage == Expedition.Stage.LOAD else "płynie na wyprawę" if e.stage == Expedition.Stage.LEAVE else "wraca z wyprawy"
+
+
 ## What one of our merchant ships is doing.
 static func ship_text(sim: Simulation, boat: Boat, goods: Dictionary[StringName, GoodDef]) -> String:
 	var trade := sim.fleet.trade
+	var survey := sim.explorers.of_ship(boat.id)
+	if survey:
+		return survey_text(sim, survey)
 	match boat.phase:
 		Boat.Phase.SLIDE, Boat.Phase.REST:
 			return "właśnie zeszła na wodę"

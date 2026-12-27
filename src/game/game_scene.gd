@@ -42,6 +42,7 @@ var sounds: SoundView
 var rig: CameraRig
 ## The map the settlement turns into from high above.
 var parchment: ParchmentView
+var explore_panel: ExplorePanel
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
 var menu: GameMenu
@@ -411,6 +412,9 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	parchment.turned.connect(_on_map_turned)
 	parchment.nobody_there.connect(func() -> void: _show_message(_mist_words(), UiTheme.INK))
 	ui.add_child(parchment)
+	explore_panel = ExplorePanel.new()
+	explore_panel.name = "Explore"
+	explore_panel.setup(sim, parchment)
 	speech = SpeechBubbles.new()
 	speech.name = "Speech"
 	speech.citizens = citizens_view
@@ -518,6 +522,9 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 				for other: Control in [population_panel, stock_panel, port_panel, guest_panel] + wide:
 					if other != one:
 						other.hide())
+	ui.add_child(explore_panel)
+	explore_panel.visibility_changed.connect(func() -> void: parchment.busy = explore_panel.visible)
+	goods.explorers_pressed.connect(show_explorers)
 	goods.feast_pressed.connect(show_feast)
 	goods.port_pressed.connect(func() -> void:
 		panel.show_building(0)
@@ -636,6 +643,22 @@ func show_boat(id: int) -> void:
 	rig.move(0.0, 0.0)
 
 
+## The map: with the place that has no name yet, or those on their way.
+func show_explorers() -> void:
+	if not rig.on_map():
+		parchment.toggle()
+	var ex := runner.simulation.explorers
+	var place := ex.nameless()
+	if place:
+		parchment.go_to(place.at)
+		explore_panel.show_place(place.id)
+	elif not ex.parties.is_empty():
+		var e := ex.parties[0]
+		if e.far():
+			parchment.go_to(e.place()[0])
+		explore_panel.show_party(e.id)
+
+
 ## The camera goes to the harvest festival.
 func show_feast() -> void:
 	var place := runner.simulation.feast.place
@@ -665,7 +688,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "feast_today", "feast", "feast_barrel"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "feast_today", "feast", "feast_barrel"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
@@ -691,7 +714,7 @@ func _process(delta: float) -> void:
 		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:
 		_message_left -= delta
-		_message.visible = _message_left > 0.0 and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not board_panel.visible  # they have buttons there
+		_message.visible = _message_left > 0.0 and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not board_panel.visible and not explore_panel.visible  # they have buttons there
 		_message.offset_bottom = -build_bar.height() - 12.0
 	if _debug.visible:
 		var sim := runner.simulation
@@ -764,6 +787,8 @@ func _back() -> void:
 		board_panel.hide()
 	elif build_bar.is_open():
 		build_bar.close()
+	elif explore_panel.visible:
+		explore_panel.close()
 	elif rig.on_map():
 		parchment.toggle()
 	else:
