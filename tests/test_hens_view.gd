@@ -31,7 +31,7 @@ func _begin() -> void:
 	setup.free_building = true
 	_sim = Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
 	var camp := Walk.centre(_sim.routine.camp(), _sim.region.size)
-	for r: int in range(14, 60, 3):
+	for r: int in range(19, 60, 3):
 		for i: int in 12:
 			var at := Vector2i((camp + Vector2.from_angle(i * TAU / 12.0) * r).floor())
 			if _coop == null and _sim.buildings.check(&"coop", at, 0) == BuildingSystem.Problem.NONE:

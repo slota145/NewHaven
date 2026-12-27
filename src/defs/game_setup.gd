@@ -8,6 +8,8 @@ const MAX_FAMILIES := 20
 const MAX_CHILDREN_PER_FAMILY := 3
 const MAX_GOODS := 999
 const REGION_SIZES: Array[int] = [128, 192, 256, 512]
+## The character of the land the settlers sail to: ordinary, full of rocks, of lakes, of islands, of woods.
+const LANDS: Array[StringName] = [&"plain", &"stony", &"lakes", &"islands", &"woods"]
 const MAX_SEED := 999999
 
 @export var display_name: String
@@ -17,6 +19,8 @@ const MAX_SEED := 999999
 @export var world_seed: int = 0
 ## Side of the region in metres.
 @export var region_size: int = 128
+## One of LANDS.
+@export var land: StringName = &"plain"
 ## Goods in the settlement's stock at the start.
 @export var starting_goods: Dictionary[StringName, int] = {}
 ## Settlers at the start: couples (each with its own family) and children spread among them.
@@ -52,7 +56,7 @@ static func seed_from_text(text: String) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"name": settlement_name, "seed": world_seed, "size": region_size, "goods": starting_goods,
+	return {"name": settlement_name, "seed": world_seed, "size": region_size, "land": String(land), "goods": starting_goods,
 		"families": starting_families, "children": starting_children, "build": build_time_multiplier,
 		"growth": growth_time_multiplier, "day": day_length_multiplier, "free": free_building}
 
@@ -62,6 +66,7 @@ static func from_dict(d: Dictionary) -> GameSetup:
 	s.settlement_name = String(d.get("name", s.settlement_name))
 	s.world_seed = int(d.get("seed", 0))
 	s.region_size = int(d.get("size", s.region_size))
+	s.land = StringName(d.get("land", "plain"))
 	var goods: Dictionary = d.get("goods", {})
 	for good: Variant in goods:
 		s.starting_goods[StringName(good)] = int(goods[good])

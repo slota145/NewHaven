@@ -334,7 +334,7 @@ func _camp(game: Node, out: String) -> void:
 	_look(game, sim.routine.campfire, -30.0, 26.0)
 	await _frames(20)
 	_save(out, "game_camp")
-	game.rig.target = Vector3(sim.region.size * 0.5, 0.0, sim.region.size * 0.55)
+	game.rig.target = Vector3(sim.region.heart.x, 0.0, sim.region.heart.y)
 
 
 ## Morning way to work, paths after two weeks, a woodcutter at a tree, a boat on the river.
@@ -751,7 +751,7 @@ func _carry(game: Node, out: String) -> void:
 	_look(game, row + 13 + 3 * sim.region.size, 0.0, 13.0)
 	await _frames(12)
 	_save(out, "carry_goods")
-	game.rig.target = Vector3(sim.region.size * 0.5, 0.0, sim.region.size * 0.55)
+	game.rig.target = Vector3(sim.region.heart.x, 0.0, sim.region.heart.y)
 	var centre := Vector2i(floori(sim.region.size * 0.5) + 4, floori(sim.region.size * 0.55) - 6)
 	for id: StringName in [&"storehouse", &"woodcutter", &"sawmill", &"field", &"mill", &"bakery"]:
 		sim.stockpile.add(&"wood", 60)
@@ -820,7 +820,7 @@ func _rain(game: Node, out: String, part: String) -> void:
 				_look(game, middle, 25.0, d)
 				await _frames(20)
 				_save(out, "rain_%d" % roundi(d))
-			var port := Vector2i(roundi(RegionShape.new(sim.world_seed, sim.region.size, sim.region.version).bay_x), sim.region.size - 30)
+			var port := Vector2i(roundi(RegionShape.of(sim.region).bay_x), sim.region.size - 30)
 			_look(game, sim.region.index(port.x, port.y), 25.0, 30.0)
 			await _frames(20)
 			_save(out, "sea")
@@ -1022,7 +1022,7 @@ func _port(game: Node, out: String, boat_only := false, cats_only := false) -> v
 	sim.setup.free_building = true
 	sim.stockpile.add(&"bread", 2000)
 	sim.population.land_settlers(8, 14, sim.routine.camp(), sim.tick, 0)
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not sim.region.is_water(at.x, at.y + 1):
 		at.y += 1
@@ -1147,7 +1147,7 @@ func _book_pictures(game: Node, out: String) -> void:
 
 
 func _bay(sim: Simulation) -> Vector2i:
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not sim.region.is_water(at.x, at.y + 1):
 		at.y += 1
@@ -1202,7 +1202,7 @@ func _letters(game: Node, out: String, only_pile: bool) -> void:
 	sim.population.add_settlers(10, 0)
 	for good: StringName in [&"wood", &"planks", &"bread", &"cheese", &"wool", &"stone", &"eggs", &"fish"]:
 		sim.stockpile.add(good, 200)
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not sim.region.is_water(at.x, at.y + 1):
 		at.y += 1
@@ -1266,7 +1266,7 @@ func _letters(game: Node, out: String, only_pile: bool) -> void:
 func _ship(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not sim.region.is_water(at.x, at.y + 1):
 		at.y += 1
@@ -1325,7 +1325,7 @@ func _harbour(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
 	sim.population.add_settlers(8, 0)
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not sim.region.is_water(at.x, at.y + 1):
 		at.y += 1
@@ -1406,7 +1406,7 @@ func _sea(game: Node, out: String) -> void:
 	sim.setup.free_building = true
 	sim.population.add_settlers(8, 0)
 	var size := sim.region.size
-	var shape := RegionShape.new(sim.world_seed, size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var spot := RockFace.nearest(sim, sim.building_defs[&"quarry"], Vector2i(shape.crag), 34)
 	var best := Vector2i(spot.x, spot.y)
 	print("bay at x ", shape.bay_x, ", quarry at ", best, " id ", sim.buildings.place(&"quarry", best, spot.z))
@@ -1478,7 +1478,7 @@ func _rocks(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
 	sim.population.add_settlers(8, 0)
-	var rock: RegionShape.Rock = RegionShape.new(sim.world_seed, sim.region.size, sim.region.version).rocks[0]
+	var rock: RegionShape.Rock = RegionShape.of(sim.region).rocks[0]
 	var centre := Vector2i(rock.at)
 	_hour(sim, 10)
 	_look(game, sim.region.index(centre.x, centre.y), 25.0, 42.0)
@@ -1602,7 +1602,7 @@ func _crane(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
 	sim.population.add_settlers(8, 0)
-	var rock: RegionShape.Rock = RegionShape.new(sim.world_seed, sim.region.size, sim.region.version).rocks[0]
+	var rock: RegionShape.Rock = RegionShape.of(sim.region).rocks[0]
 	var spot := RockFace.nearest(sim, sim.building_defs[&"quarry"], Vector2i(rock.at) + Vector2i(-14, 0), 34)
 	var b: Building = sim.buildings.buildings[sim.buildings.place(&"quarry", Vector2i(spot.x, spot.y), spot.z)]
 	sim.scheduler.cancel(b.finish_event)
@@ -2802,7 +2802,7 @@ func _tavern_people(game: Node, out: String, part: String) -> void:
 	sim.setup.free_building = true
 	sim.population.add_settlers(6, 0)
 	sim.stockpile.add_all({&"bread": 400, &"beer": 60, &"cider": 40, &"fish": 60, &"cheese": 60} as Dictionary[StringName, int])
-	var shape := RegionShape.new(sim.world_seed, size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not sim.region.is_water(at.x, at.y + 1):
 		at.y += 1
@@ -3166,7 +3166,7 @@ func _sheep(game: Node, out: String, part: String) -> void:
 			await _frames(6)
 			_save(out, "night_%d %d" % [i, sim.calendar.minute_of_day(sim.tick)])
 	elif part == "sheep_ship":
-		var shape := RegionShape.new(sim.world_seed, size, sim.region.version)
+		var shape := RegionShape.of(sim.region)
 		var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 		while not sim.region.is_water(at.x, at.y + 1):
 			at.y += 1
@@ -3675,7 +3675,7 @@ func _masons(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
 	sim.population.add_settlers(8, 0)
-	var rock: RegionShape.Rock = RegionShape.new(sim.world_seed, sim.region.size, sim.region.version).rocks[0]
+	var rock: RegionShape.Rock = RegionShape.of(sim.region).rocks[0]
 	var spot := RockFace.nearest(sim, sim.building_defs[&"quarry"], Vector2i(rock.at) + Vector2i(-14, 0), 34)
 	var b: Building = sim.buildings.buildings[sim.buildings.place(&"quarry", Vector2i(spot.x, spot.y), spot.z)]
 	sim.scheduler.cancel(b.finish_event)
@@ -4390,7 +4390,7 @@ func _docks(game: Node, out: String, part: String) -> void:
 	sim.setup.free_building = true
 	sim.population.add_settlers(12, 4)
 	sim.stockpile.add_all({&"bread": 3000, &"wood": 700, &"planks": 700, &"stone": 700, &"wool": 160, &"cheese": 120, &"shoes": 60, &"fish": 100} as Dictionary[StringName, int])
-	var shape := RegionShape.new(sim.world_seed, map.size, map.version)
+	var shape := RegionShape.of(sim.region)
 	var x := roundi(shape.bay_x)
 	var z := roundi(shape.coast_z(x)) - 6
 	while not map.is_water(x, z + 1):
@@ -5356,7 +5356,7 @@ func _panels(game: Node, out: String) -> void:
 	_save(out, "panel_saves")
 	game._close_saves()
 	game.close_menu()
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not sim.region.is_water(at.x, at.y + 1):
 		at.y += 1
@@ -5465,7 +5465,7 @@ func _chores(game: Node, out: String, part: String) -> void:
 	sim.setup.free_building = true
 	sim.population.add_settlers(8, 8)
 	sim.stockpile.add_all({&"bread": 900, &"fish": 160, &"cheese": 80, &"meat": 90, &"wool": 60, &"carrots": 90, &"shoes": 12} as Dictionary[StringName, int])
-	var shape := RegionShape.new(sim.world_seed, map.size, map.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not map.is_water(at.x, at.y + 1):
 		at.y += 1
@@ -5547,7 +5547,7 @@ func _on_quay(game: Node, id: StringName) -> Building:
 	sim.setup.free_building = true
 	sim.population.add_settlers(8, 8)
 	sim.stockpile.add_all({&"bread": 900, &"fish": 260, &"cheese": 80, &"meat": 90, &"wool": 60} as Dictionary[StringName, int])
-	var shape := RegionShape.new(sim.world_seed, map.size, map.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not map.is_water(at.x, at.y + 1):
 		at.y += 1

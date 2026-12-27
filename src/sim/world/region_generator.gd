@@ -9,11 +9,16 @@ const STEP := RegionMap.HEIGHT_STEP
 
 
 ## version: see RegionShape; games keep the one they started with.
-static func generate(world_seed: int, size: int, version: int = RegionShape.LATEST) -> RegionMap:
+static func generate(world_seed: int, size: int, version: int = RegionShape.LATEST, site: int = -1) -> RegionMap:
 	var map := RegionMap.new(world_seed, size)
 	map.version = version
 	map.water_level = roundi(RegionShape.WATER_LEVEL_M / STEP)
-	var shape := RegionShape.new(world_seed, size, version)
+	var shape := RegionShape.make(world_seed, size, version, site)
+	map.heart = shape.camp()
+	if shape is CoastShape:
+		map.site = (shape as CoastShape).site
+		_coast(map, shape as CoastShape)
+		return map
 	var forest := RegionShape.noise(world_seed + 2, 0.035, 3)
 	var moisture := RegionShape.noise(world_seed + 3, 0.05, 2)
 	# worked on as local arrays: much faster than reaching into the map for every cell
@@ -86,6 +91,77 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 				map.tree_kinds.append(RegionMap.TREE_CONIFER if conifer else RegionMap.TREE_LEAFY)
 	map.terrain = terrain
 	return map
+
+
+## The land since version 4: the shape itself knows how far the shore and the woods are.
+static func _coast(map: RegionMap, shape: CoastShape) -> void:
+	var size := map.size
+	var world_seed := map.world_seed
+	var moisture := RegionShape.noise(world_seed + 3, 0.05, 2)
+	var heights := PackedInt32Array()
+	heights.resize(size * size)
+	var crags := PackedByteArray()
+	crags.resize(size * size)
+	var terrain := PackedByteArray()
+	terrain.resize(size * size)
+	var chances := PackedFloat32Array()
+	chances.resize(size * size)
+	var water_level := map.water_level
+	for z: int in size:
+		if z % 16 == 0:
+			LoadProgress.part(0.6 * z / size, 0.6 * (z + 16) / size)
+		shape.begin_row(z)
+		for x: int in size:
+			var i := z * size + x
+			var h := roundi(shape.height_in_row(x, z) / STEP)
+			heights[i] = h
+			if h < water_level:
+				terrain[i] = RegionMap.WATER
+				continue
+			var kind := RegionMap.MEADOW
+			var low := h <= water_level + 3
+			if shape.on_crag or shape.on_rubble:
+				kind = RegionMap.ROCK
+				crags[i] = 1 if shape.on_crag else 0
+			elif low and shape.inland < 4.5 and shape.cliff < 0.5:
+				kind = RegionMap.SAND
+			elif low and shape.inland > 12.0 and (shape.fresh < 60.0 and moisture.get_noise_2d(x, z) > 0.26 or shape.fresh < 6.0 and moisture.get_noise_2d(x, z) > 0.05):
+				kind = RegionMap.MARSH
+			elif shape.wood > 0.12:
+				kind = RegionMap.FOREST
+			terrain[i] = kind
+			var chance := 0.0
+			if kind == RegionMap.FOREST:
+				# thick in the middle, loose at the edge
+				chance = 0.2 + minf((shape.wood - 0.12) * 0.8, 0.16)
+			elif kind == RegionMap.MEADOW:
+				chance = 0.012
+			elif kind == RegionMap.MARSH:
+				chance = 0.03
+			if shape.by_rock:
+				chance *= 0.15
+			chances[i] = chance
+	map.heights = heights
+	map.crags = crags
+	var rocky := roundi(CoastShape.ROCK_FROM / STEP)
+	for z: int in size:
+		if z % 16 == 0:
+			LoadProgress.part(0.6 + 0.15 * z / size, 0.6 + 0.15 * (z + 16) / size)
+		for x: int in size:
+			var i := z * size + x
+			var h := heights[i]
+			if terrain[i] == RegionMap.WATER or terrain[i] == RegionMap.ROCK:
+				continue
+			# steep ground and mountain tops are bare
+			if h >= rocky + (hash01(world_seed + 12, floori(x / 2.0), floori(z / 2.0)) - 0.5) * 12.0 or x > 0 and absi(h - heights[i - 1]) >= 4 or x < size - 1 and absi(h - heights[i + 1]) >= 4 \
+					or z > 0 and absi(h - heights[i - size]) >= 4 or z < size - 1 and absi(h - heights[i + size]) >= 4:
+				terrain[i] = RegionMap.ROCK
+				continue
+			if chances[i] > 0.0 and hash01(world_seed, x, z) < chances[i]:
+				map.tree_cells.append(i)
+				var conifer := hash01(world_seed + 11, x, z) < clampf(0.12 + (h * STEP - 3.5) * 0.16, 0.12, 0.95)
+				map.tree_kinds.append(RegionMap.TREE_CONIFER if conifer else RegionMap.TREE_LEAFY)
+	map.terrain = terrain
 
 
 ## Whether the sea is within r cells: straight south, in newer regions (with bays) also to the sides.

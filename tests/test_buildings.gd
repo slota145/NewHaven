@@ -107,7 +107,7 @@ func _placement() -> void:
 		sim.events.trees_removed.connect(func(cells: PackedInt32Array) -> void: removed.append(cells))
 		var bid := s.place(&"storehouse", t, 0)
 		check(bid > 0 and removed.size() == 1 and not removed[0].is_empty(), "trees under a building are cleared")
-		check(not _has_trees_left(sim, Rect2i(t, Vector2i(7, 9))), "no tree left under it")
+		check(not Array(sim.buildings.cells_of(sim.buildings.buildings[bid])).any(func(cell: int) -> bool: return sim.region.has_tree(cell)), "no tree left under it")
 	else:
 		check(false, "a spot with trees for the storehouse exists")
 

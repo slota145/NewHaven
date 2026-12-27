@@ -4,9 +4,10 @@ extends TextureRect
 ## screen stays smooth; when the seed changes meanwhile, the newest one is generated next.
 
 var _task := -1
-var _wanted := Vector2i.ZERO
-var _running := Vector2i.ZERO
-var _shown := Vector2i.ZERO
+## Seed, size, which land.
+var _wanted := Vector3i.ZERO
+var _running := Vector3i.ZERO
+var _shown := Vector3i.ZERO
 var _colors: Array[Color] = []
 var _result: Image
 
@@ -21,8 +22,8 @@ func _ready() -> void:
 		_colors.append(def.color if def else Color.MAGENTA)
 
 
-func show_region(world_seed: int, region_size: int) -> void:
-	_wanted = Vector2i(world_seed, region_size)
+func show_region(world_seed: int, region_size: int, land: StringName) -> void:
+	_wanted = Vector3i(world_seed, region_size, maxi(GameSetup.LANDS.find(land), 0))
 
 
 func is_current() -> bool:
@@ -37,7 +38,7 @@ func _process(_delta: float) -> void:
 		texture = ImageTexture.create_from_image(_result)
 	if _task < 0 and _wanted != _shown:
 		_running = _wanted
-		_task = WorkerThreadPool.add_task(_generate.bind(_running.x, _running.y))
+		_task = WorkerThreadPool.add_task(_generate.bind(_running))
 	modulate.a = 1.0 if is_current() else 0.5
 
 
@@ -47,14 +48,16 @@ func _exit_tree() -> void:
 		_task = -1
 
 
-func _generate(world_seed: int, region_size: int) -> void:
-	_result = draw_map(RegionGenerator.generate(world_seed, region_size), _colors)
+func _generate(what: Vector3i) -> void:
+	var site := CoastSites.site_with(what.x, GameSetup.LANDS[what.z])
+	_result = draw_map(RegionGenerator.generate(what.x, what.y, RegionShape.LATEST, site), _colors)
 
 
 static func draw_map(map: RegionMap, colors: Array[Color]) -> Image:
 	var size := map.size
 	var heights := map.heights
 	var terrain := map.terrain
+	var snow := Color("#eef2f4")
 	var data := PackedByteArray()
 	data.resize(size * size * 3)
 	for z: int in size:
@@ -65,6 +68,8 @@ static func draw_map(map: RegionMap, colors: Array[Color]) -> Image:
 			# slopes facing north-west are lighter, like on a drawn map
 			light += clampf((heights[i] - heights[maxi(z - 1, 0) * size + maxi(x - 1, 0)]) * RegionMap.HEIGHT_STEP * 0.25, -0.2, 0.2)
 			var c := colors[terrain[i]]
+			if terrain[i] == RegionMap.ROCK and map.version >= 4 and heights[i] * RegionMap.HEIGHT_STEP > CoastShape.SNOW_FROM:
+				c = snow
 			data[i * 3] = clampi(roundi(c.r * light * 255.0), 0, 255)
 			data[i * 3 + 1] = clampi(roundi(c.g * light * 255.0), 0, 255)
 			data[i * 3 + 2] = clampi(roundi(c.b * light * 255.0), 0, 255)

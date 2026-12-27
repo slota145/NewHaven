@@ -21,12 +21,12 @@ func _rocks() -> void:
 	for size: int in GameSetup.REGION_SIZES:
 		for s: int in [1, 2, 3, 1234, 77, 9001] if size == 128 else [5, 1234]:
 			var map := RegionGenerator.generate(s, size)
-			var shape := RegionShape.new(s, size)
+			var shape := RegionShape.make(s, size)
 			all += 1
 			if shape.rocks.is_empty():
 				continue
 			var rock: RegionShape.Rock = shape.rocks[0]
-			near += 1 if rock.at.distance_to(Vector2(size * 0.5, size * 0.55)) < 60.0 else 0
+			near += 1 if rock.at.distance_to(shape.camp()) < 60.0 else 0
 			high += 1 if map.height_m(int(rock.at.x), int(rock.at.y)) > rock.ground + 5.0 else 0
 			var taken: Array[Rect2i] = []
 			for turn: int in 4:
@@ -58,7 +58,7 @@ func _work() -> void:
 	var def: BuildingDef = defs.building(&"quarry")
 	var sim := _new_sim()
 	var map := sim.region
-	var rock := Vector2i(RegionShape.new(1234, map.size).crag)
+	var rock := Vector2i(RegionShape.make(1234, map.size).crag)
 	var camp := sim.routine.camp()
 	var sides := 0
 	var bays := 0
@@ -67,7 +67,7 @@ func _work() -> void:
 		var setup: GameSetup = defs.setup(&"normal")
 		setup.world_seed = s
 		var other := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
-		var shape := RegionShape.new(s, other.region.size)
+		var shape := RegionShape.make(s, other.region.size)
 		var fire := other.routine.camp()
 		@warning_ignore("integer_division")
 		var at := Vector2(fire % other.region.size, fire / other.region.size)
@@ -138,7 +138,7 @@ func _work() -> void:
 func _tool() -> void:
 	var sim := _new_sim()
 	var def: BuildingDef = defs.building(&"quarry")
-	var shape := RegionShape.new(1234, sim.region.size)
+	var shape := RegionShape.make(1234, sim.region.size)
 	var rock: RegionShape.Rock = shape.rocks[0]
 	var turns: Dictionary[int, bool] = {}
 	var found := 0
@@ -195,7 +195,7 @@ func _crane() -> void:
 	var view := BuildingsView.new()
 	root.add_child(view)
 	view.setup(sim, null)
-	var spot := RockFace.nearest(sim, def, Vector2i(RegionShape.new(1234, sim.region.size).crag), 34)
+	var spot := RockFace.nearest(sim, def, Vector2i(RegionShape.make(1234, sim.region.size).crag), 34)
 	var b: Building = sim.buildings.buildings[sim.buildings.place(&"quarry", Vector2i(spot.x, spot.y), spot.z)]
 	check(view._cranes.is_empty(), "no moving crane on a building site")
 	sim.scheduler.cancel(b.finish_event)

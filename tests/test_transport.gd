@@ -74,7 +74,7 @@ func _all(sim: Simulation, good: StringName) -> int:
 
 func _free_hands() -> void:
 	var sim := _sim(3)
-	var b := _build(sim, &"woodcutter", 20.0)
+	var b := _build(sim, &"woodcutter", 34.0)
 	var start := sim.stockpile.amount(&"wood")
 	var cut: Array[int] = [0]
 	sim.events.trees_removed.connect(func(cells: PackedInt32Array) -> void: cut[0] += cells.size())
@@ -113,7 +113,7 @@ func _porters() -> void:
 
 func _own_workers() -> void:
 	var sim := _sim(1)  # two people, both woodcutters, nobody else
-	_build(sim, &"woodcutter", 20.0)
+	_build(sim, &"woodcutter", 34.0)
 	var start := sim.stockpile.amount(&"wood")
 	_steps(sim, 5 * DAY)
 	check(sim.workforce.unemployed() == 0 and sim.stockpile.amount(&"wood") > start,
@@ -228,7 +228,7 @@ func _from_nothing() -> void:
 	setup.starting_goods.clear()
 	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
 	var sawmill := false
-	_build(sim, &"woodcutter", 20.0)
+	_build(sim, &"woodcutter", 34.0)
 	for i: int in 8 * DAY:
 		sim.step()
 		if not sawmill and sim.stockpile.has_all(defs.building(&"sawmill").build_cost):

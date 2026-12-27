@@ -137,7 +137,7 @@ func _load_slowly(setup: GameSetup, state: Dictionary, view: Dictionary) -> void
 	region_view.begin(map, DefDatabase.terrains)
 	_keep_settlement()
 	var list := region_view.chunk_list()
-	var from := Vector2(float(view.get("x", map.size * 0.5)), float(view.get("z", map.size * 0.55)))
+	var from := Vector2(float(view.get("x", map.heart.x)), float(view.get("z", map.heart.y)))
 	LoadProgress.stage(0.5, 0.85)
 	var since := Time.get_ticks_msec()
 	for i: int in list.size():
@@ -324,7 +324,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	rig = CameraRig.new()
 	rig.bounds = Rect2(0, 0, map.size, map.size + 40)  # also a look at the open sea
 	rig.ground_height = func(x: float, z: float) -> float: return map.surface_m(floori(x), floori(z))
-	rig.target = Vector3(map.size * 0.5, 0.0, map.size * 0.55)
+	rig.target = Vector3(map.heart.x, 0.0, map.heart.y)
 	rig.distance = 70.0
 	if map.size > RegionView.STREAM_FROM:
 		rig.farthest = minf(CameraRig.MAX_DISTANCE + (map.size - RegionView.STREAM_FROM) * 0.5, 420.0)

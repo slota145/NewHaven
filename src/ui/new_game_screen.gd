@@ -12,6 +12,7 @@ const BUILD_SPEEDS: Array[Array] = [[2.0, "powoli"], [1.0, "normalnie"], [0.5, "
 const GROWTH_SPEEDS: Array[Array] = [[2.0, "powoli"], [1.0, "normalnie"], [0.5, "szybko"], [0.25, "bardzo szybko"]]
 const DAY_LENGTHS: Array[Array] = [[0.5, "3,5 minuty"], [1.0, "7 minut"], [1.5, "10,5 minuty"], [2.0, "14 minut"]]
 const SIZE_NAMES: Array[String] = ["mały", "średni", "duży", "ogromny"]
+const LAND_NAMES: Array[String] = ["zwyczajna", "kamienista", "pojezierze", "wyspy", "puszcza"]
 
 var setup: GameSetup
 var preview: RegionPreview
@@ -23,6 +24,7 @@ var _families: Stepper
 var _children: Stepper
 var _goods: Dictionary[StringName, Stepper] = {}
 var _size: Stepper
+var _land: Stepper
 var _build: Stepper
 var _growth: Stepper
 var _day: Stepper
@@ -57,6 +59,7 @@ func choose_preset(id: StringName) -> void:
 	for good: StringName in _goods:
 		_goods[good].set_value(setup.starting_goods.get(good, 0))
 	_size.set_value(maxi(GameSetup.REGION_SIZES.find(setup.region_size), 0))
+	_land.set_value(maxi(GameSetup.LANDS.find(setup.land), 0))
 	_build.set_value(_choice(BUILD_SPEEDS, setup.build_time_multiplier))
 	_growth.set_value(_choice(GROWTH_SPEEDS, setup.growth_time_multiplier))
 	_day.set_value(_choice(DAY_LENGTHS, setup.day_length_multiplier))
@@ -134,6 +137,9 @@ func _build_settings(parent: Control) -> void:
 	_size = _stepper("Region", 0, GameSetup.REGION_SIZES.size() - 1, 1,
 		func(v: int) -> String: return "%s (%d m)" % [SIZE_NAMES[v], GameSetup.REGION_SIZES[v]],
 		func(v: int) -> void: setup.region_size = GameSetup.REGION_SIZES[v])
+	_land = _stepper("Kraina", 0, GameSetup.LANDS.size() - 1, 1,
+		func(v: int) -> String: return LAND_NAMES[v],
+		func(v: int) -> void: setup.land = GameSetup.LANDS[v])
 	_build = _choices("Budowa", BUILD_SPEEDS, func(m: float) -> void: setup.build_time_multiplier = m)
 	_growth = _choices("Dorastanie i narodziny", GROWTH_SPEEDS,
 		func(m: float) -> void: setup.growth_time_multiplier = m)
@@ -229,7 +235,7 @@ func _refresh() -> void:
 		if same:
 			current = id
 	_about.text = DefDatabase.setup(current).description if current != &"" else "Własne ustawienia."
-	preview.show_region(maxi(setup.world_seed, 1), setup.region_size)
+	preview.show_region(maxi(setup.world_seed, 1), setup.region_size, setup.land)
 	_start.disabled = setup.world_seed <= 0
 
 

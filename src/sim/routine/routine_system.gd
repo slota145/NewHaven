@@ -957,11 +957,10 @@ func beside(tree: int, id: int) -> int:
 func camp() -> int:
 	var size := _sim.region.size
 	if campfire < 0:
-		@warning_ignore("integer_division")
-		var centre := Vector2i(size / 2, size * 55 / 100)
+		var centre := Vector2i(_sim.region.heart)
 		if _sim.region.version >= 3:
 			# on the same side of the river as the nearest big rock
-			var shape := RegionShape.new(_sim.region.world_seed, size, _sim.region.version)
+			var shape := RegionShape.of(_sim.region)
 			if not shape.rocks.is_empty():
 				campfire = _camp_spot(centre, 1, false, shape)
 		if campfire < 0:

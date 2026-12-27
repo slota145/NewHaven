@@ -3,7 +3,7 @@ extends RefCounted
 ## One of the settlement's own ships (data only): fishing cutters, sent out by SeaFishing, merchant ships (SeaTrade) and mail ships (SeaMail). Moves along a planned track like Ship.
 
 ## SLIDE: down the slipway. REST: afloat, before its way is planned. SAIL: under way. MOORED: at a deck or at anchor.
-## OUT: on a fishing trip, until it turns for home. VOYAGE: outward bound for the Old Continent. AWAY: out of sight.
+## OUT: on a fishing trip, until it turns for home. VOYAGE: outward bound for the Old CoastSites. AWAY: out of sight.
 enum Phase { SLIDE, REST, SAIL, MOORED, OUT, VOYAGE, AWAY }
 
 var id := 0

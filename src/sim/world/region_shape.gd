@@ -4,9 +4,10 @@ extends RefCounted
 ## bay with deep water by the shore, and crags. Also answers outside the region (the view draws the land and
 ## sea around it). RegionGenerator turns it into the cells of a RegionMap.
 ## Versions: 1 = regions of games started before the harbours (the same land for old saves, only a deeper
-## sea), 2 = a wider sea, a natural bay and a crag to quarry, 3 = big rocks standing out of the land instead of it.
+## sea), 2 = a wider sea, a natural bay and a crag to quarry, 3 = big rocks standing out of the land instead of it,
+## 4 = a piece of the coast of CoastSites, with one such rock (CoastShape; ask for the right shape with `make` or `of`).
 
-const LATEST := 3
+const LATEST := 4
 const WATER_LEVEL_M := 2.0
 ## The deepest sea bed under the water level (m).
 const DEEPEST := 10.0
@@ -29,6 +30,8 @@ var crag_radius := 0.0
 var rocks: Array[Rock] = []
 ## > 0: how far into the sea the place asked about last is (m).
 var sea := 0.0
+## And how far inland it is (less than 0 in the sea).
+var inland := 0.0
 ## The place asked about last is a crag.
 var on_crag := false
 ## Fallen stones around a big rock.
@@ -36,6 +39,7 @@ var on_rubble := false
 ## At the foot of a big rock, where few trees grow.
 var by_rock := false
 var _phase: float
+var _wood_noise: FastNoiseLite
 ## How many times bigger than 256 m the region is (at least 1): its bays and the bends of its river are longer, not only deeper.
 var _stretch := 1.0
 ## Of the row being worked on; and the coast in every column (_coast is full precision: the same land as asked one by one).
@@ -57,7 +61,7 @@ class Rock:
 	var squash: float
 
 
-func _init(p_seed: int, p_size: int, p_version: int = LATEST) -> void:
+func _init(p_seed: int, p_size: int, p_version: int) -> void:
 	world_seed = p_seed
 	size = p_size
 	version = p_version
@@ -66,6 +70,20 @@ func _init(p_seed: int, p_size: int, p_version: int = LATEST) -> void:
 	detail = noise(p_seed + 1, 0.08, 2)
 	shore = noise(p_seed + 4, 0.03, 2)
 	meander = noise(p_seed + 5, 0.02, 2)
+	_lay_out()
+
+
+## The shape of a region of this version.
+static func make(p_seed: int, p_size: int, p_version: int = LATEST, site: int = -1) -> RegionShape:
+	return CoastShape.new(p_seed, p_size, p_version, site) if p_version >= 4 else RegionShape.new(p_seed, p_size, p_version)
+
+
+static func of(map: RegionMap) -> RegionShape:
+	return make(map.world_seed, map.size, map.version, map.site)
+
+
+func _lay_out() -> void:
+	var p_seed := world_seed
 	_phase = RegionGenerator.hash01(p_seed, 7, 7) * TAU
 	# the bay lies on the wider side of the river's mouth, the crag on the other or further inland
 	var mouth := river_x(size * 0.75)
@@ -87,18 +105,18 @@ func _init(p_seed: int, p_size: int, p_version: int = LATEST) -> void:
 ## The first rock stands a short walk from where the settlers camp, on the same side of the river as the bay if there
 ## is room; the others anywhere with room around them.
 func _place_rocks() -> void:
-	var camp := Vector2(size * 0.5, size * 0.55)
-	_place_first_rock(camp)
+	var middle := camp()
+	_place_first_rock(middle)
 	for i: int in range(1, clampi(roundi(size / 32.0) - 1, 1, 8)):
 		var r := minf(size * 0.12, 9.0 + 6.0 * _dice(i, 0))
 		for attempt: int in range(1, 300):
 			var at := Vector2(_dice(i, attempt), _dice(i + 500, attempt)) * (size - 2.0 * r - 8.0) + Vector2.ONE * (r + 4.0)
-			if _room_for_rock(at, r, camp):
+			if _room_for_rock(at, r, middle):
 				_add_rock(at, r, i)
 				break
 
 
-func _place_first_rock(camp: Vector2) -> void:
+func _place_first_rock(middle: Vector2) -> void:
 	var bay_right := bay_x > river_x(size * 0.8)
 	for bay_side: bool in [true, false]:
 		for r: float in [12.0, 10.0, 8.0]:
@@ -106,11 +124,11 @@ func _place_first_rock(camp: Vector2) -> void:
 			for z: int in range(0, size, 4):
 				for x: int in range(0, size, 4):
 					var at := Vector2(x, z)
-					if at.distance_to(camp) < 65.0 and (not bay_side or (x > river_x(z)) == bay_right) and _room_for_rock(at, r, camp):
+					if at.distance_to(middle) < 65.0 and (not bay_side or (x > river_x(z)) == bay_right) and _room_for_rock(at, r, middle):
 						places.append(at)
 			if places.is_empty():
 				continue
-			places.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.distance_squared_to(camp) < q.distance_squared_to(camp))
+			places.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.distance_squared_to(middle) < q.distance_squared_to(middle))
 			# one of the nearest
 			_add_rock(places[floori(_dice(0, 1) * mini(places.size(), 12))], r, 0)
 			crag = rocks[0].at
@@ -133,9 +151,9 @@ func _dice(rock: int, n: int) -> float:
 
 
 ## Dry flat land for a rock and for quarries around it.
-func _room_for_rock(at: Vector2, r: float, camp: Vector2) -> bool:
+func _room_for_rock(at: Vector2, r: float, middle: Vector2) -> bool:
 	var reach := r + 9.0
-	if at.x < r + 4.0 or at.y < r + 4.0 or at.x > size - r - 4.0 or at.distance_to(camp) < r + 13.0:
+	if at.x < r + 4.0 or at.y < r + 4.0 or at.x > size - r - 4.0 or at.distance_to(middle) < r + 13.0:
 		return false
 	for k: int in range(-1, 2):
 		if coast_z(at.x + k * r) - at.y < reach + 3.0 or absf(at.x - river_x(at.y + k * reach)) < reach + 3.0:
@@ -248,7 +266,7 @@ func _height(x: int, z: int, river: float, half: float, coast: float, near: Arra
 			on_crag = true
 			# broad ledges
 			h += snappedf(3.5 * (1.0 - smoothstep(0.2, 1.0, far)), 1.0)
-	var inland := coast - z  # > 0 on land
+	inland = coast - z
 	if inland < 0.0:
 		sea = -inland
 		h = WATER_LEVEL_M - depth_at(x, z, sea)
@@ -262,6 +280,23 @@ func _height(x: int, z: int, river: float, half: float, coast: float, near: Arra
 		elif d < half + 5.0:
 			h = minf(h, lerpf(WATER_LEVEL_M + 0.25, h, (d - half) / 5.0))
 	return h
+
+
+## Where the settlers make their camp, or near it.
+func camp() -> Vector2:
+	return Vector2(size * 0.5, size * 0.55)
+
+
+## A wood grows there (after asking about the height of the place).
+func wooded(x: float, z: float) -> bool:
+	if _wood_noise == null:
+		_wood_noise = noise(world_seed + 2, 0.035, 3)
+	return _wood_noise.get_noise_2d(x, z) > 0.12
+
+
+## Ground higher than this is bare rock (m).
+func rock_from() -> float:
+	return 6.3
 
 
 static func noise(p_seed: int, frequency: float, octaves: int) -> FastNoiseLite:

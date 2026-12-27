@@ -77,7 +77,7 @@ func _arrive() -> void:
 
 func _three_herds_by_ship() -> void:
 	var sim := _sim(6)
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var x := roundi(shape.bay_x)
 	var z := roundi(shape.coast_z(x)) - 6
 	while not sim.region.is_water(x, z + 1):

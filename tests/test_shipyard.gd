@@ -249,7 +249,7 @@ func _quay() -> void:
 	var def: BuildingDef = sim.building_defs[&"shipyard"]
 	var rect := Rect2i(Vector2i(s.x, s.y), BuildingSystem.rotated_size(def, s.z))
 	var a := ShoreFace.cell_at(rect, s.z, 18, 8)
-	var c := ShoreFace.cell_at(rect, s.z, 24, 15)
+	var c := ShoreFace.cell_at(rect, s.z, 24, 26)
 	var from := Vector2i(mini(a.x, c.x), mini(a.y, c.y))
 	var to := Vector2i(maxi(a.x, c.x), maxi(a.y, c.y))
 	var plan := sim.roads.plan(from, to, RoadSystem.Kind.QUAY_LOW)

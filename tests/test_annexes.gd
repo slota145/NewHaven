@@ -282,7 +282,7 @@ func _not_everywhere() -> void:
 func _cats() -> void:
 	var sim := _sim()
 	check(PortCats.new(sim).now(0.0, 0.0).is_empty(), "no harbour, no cats of the harbour")
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
 	while not sim.region.is_water(at.x, at.y + 1):
 		at.y += 1

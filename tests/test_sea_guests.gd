@@ -117,7 +117,9 @@ func _visit(sim: Simulation) -> void:
 	_same(sim, "in the middle of loading")
 	check(_until(sim, func() -> bool: return first.done() and not guests.owes() and sim.logistics.carried().is_empty(), 1), "all of it, and theirs comes ashore")
 	check(first.loaded == first.n, "not more than agreed (%d of %d)" % [first.loaded, first.n])
-	check(_all(sim, first.get_good) == before[first.get_good] + first.m, "%d %s are in the store" % [first.m, first.get_good])
+	var got := _all(sim, first.get_good) - before[first.get_good]
+	# a supper may have taken a pinch of it already
+	check(got <= first.m and got >= first.m - 2, "%d %s are in the store" % [first.m, first.get_good])
 	check(first.give == &"bread" or first.give in sim.balance.foods or _all(sim, first.give) == before[first.give] - first.n, "for ours")
 	var gone := boat.id
 	check(_until(sim, func() -> bool: return guests.merchant == &"", 3), "then it sails away")

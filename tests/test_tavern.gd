@@ -33,7 +33,8 @@ func _tavern(sim: Simulation) -> Building:
 		for dz: int in range(-60, 10, 2):
 			var at := foot + Vector2i(dx, dz)
 			if sim.buildings.check(&"tavern", at, 0) == BuildingSystem.Problem.NONE and (best.x < 0 or (at - foot).length_squared() < (best - foot).length_squared()):
-				if sim.routine.dry_way(home, (at.y + def.door.y) * sim.region.size + at.x + def.door.x):
+				# its door on the side of the town, not of the sea
+				if not sim.region.is_water(at.x + def.door.x, at.y + def.door.y + 2) and sim.routine.dry_way(home, (at.y + def.door.y) * sim.region.size + at.x + def.door.x):
 					best = at
 	check(best.x >= 0, "there is room for a tavern at the harbour")
 	if best.x < 0:
@@ -97,7 +98,7 @@ func _sailors(sim: Simulation, b: Building) -> void:
 
 func _evening(sim: Simulation, b: Building) -> void:
 	var tavern := sim.tavern
-	var good := func() -> bool: return sim.calendar.minute_of_day(sim.tick) == 21 * 60 + 30 and not tavern.indoors()
+	var good := func() -> bool: return sim.calendar.minute_of_day(sim.tick) == 21 * 60 + 30 and not tavern.indoors() and not tavern.evening.is_empty()
 	check(_until(sim, good, 6), "a dry evening")
 	var here := 0
 	for id: int in tavern.evening:

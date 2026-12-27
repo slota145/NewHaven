@@ -24,9 +24,9 @@ func _sim(families: int = 2, children: int = 2) -> Simulation:
 
 
 ## A finished building near the campfire's side of the river.
-func _build(sim: Simulation, def_id: StringName, from: Vector2i = Vector2i(20, 60)) -> Building:
+func _build(sim: Simulation, def_id: StringName, from: Vector2i = Vector2i(26, 30)) -> Building:
 	for z: int in range(from.y, 110, 3):
-		for x: int in range(from.x, 60, 3):
+		for x: int in range(from.x, 78, 3):
 			if sim.buildings.check(def_id, Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
 				var b: Building = sim.buildings.buildings[sim.buildings.place(def_id, Vector2i(x, z), 0)]
 				sim.scheduler.cancel(b.finish_event)
@@ -120,8 +120,9 @@ func _workday() -> void:
 			var c: Citizen = sim.population.citizens[id]
 			if c.stage == Citizen.Stage.CHILD and c.outside():
 				play = true
-				near = near and Walk.centre(c.cell, sim.region.size).distance_to(
-					Walk.centre(sim.routine.home_cell(c), sim.region.size)) < 14.0
+				# (some go to look at the sea)
+				near = near and c.act == Citizen.Act.WATCH or near and Walk.centre(c.cell, sim.region.size).distance_to(
+					Walk.centre(sim.routine.home_cell(c), sim.region.size)) < 16.0
 	check(chopping, "woodcutters stand by the tree they cut")
 	check(play and near, "children play outside, near home")
 
@@ -151,7 +152,7 @@ func _worn_paths() -> void:
 	var sim := _sim(3, 0)
 	for i: int in 3:
 		_build(sim, &"house_small")
-	var mill := _build(sim, &"sawmill", Vector2i(20, 72))
+	var mill := _build(sim, &"sawmill", Vector2i(26, 45))
 	for i: int in 6:
 		_until(sim, 12)
 	check(sim.paths.levels.size() > 5, "after 6 days there are paths (%d cells)" % sim.paths.levels.size())

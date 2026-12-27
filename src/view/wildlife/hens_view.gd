@@ -293,6 +293,9 @@ func _scared(b: Building, bird: Bird) -> bool:
 			return true
 		for turn: float in [0.0, 0.7, -0.7, 1.5, -1.5]:
 			var goal := bird.at + d.normalized().rotated(turn) * _rng.randf_range(1.8, 2.8)
+			# not further and further from home
+			if goal.distance_to(b.middle()) > maxf(ROAM, bird.at.distance_to(b.middle())):
+				continue
 			if _clear(b, bird.at, goal):
 				_go(bird, RUN, Does.STAND)
 				_add(bird, goal)

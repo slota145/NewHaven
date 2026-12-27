@@ -24,7 +24,7 @@ const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"h
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 9
+const TEST := 10
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -185,7 +185,7 @@ func _grow(units: int) -> void:
 func _build_port() -> void:
 	var sim := runner.simulation
 	var map := sim.region
-	var shape := RegionShape.new(sim.world_seed, map.size, map.version)
+	var shape := RegionShape.of(sim.region)
 	var x := roundi(shape.bay_x)
 	_port = Vector2i(x, _coast(x))
 	sim.roads.build(_port + Vector2i(-7, -1), _port + Vector2i(7, 15), RoadSystem.Kind.QUAY_HIGH)

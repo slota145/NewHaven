@@ -22,8 +22,8 @@ func run() -> void:
 ## A place asked about alone and as a part of its row: the same height. And old lands stay what they were.
 func _same_land() -> void:
 	for version: int in [1, 2, 3]:
-		var shape := RegionShape.new(77, 128, version)
-		var alone := RegionShape.new(77, 128, version)
+		var shape := RegionShape.make(77, 128, version)
+		var alone := RegionShape.make(77, 128, version)
 		var other := 0
 		for z: int in range(0, 128, 3):
 			shape.begin_row(z)
@@ -154,7 +154,7 @@ func _missing(view: RegionView) -> int:
 
 ## A quay changes the sea around it only; the whole worked out anew is the same.
 func _sea(sim: Simulation) -> void:
-	var shape := RegionShape.new(sim.world_seed, SIZE)
+	var shape := RegionShape.make(sim.world_seed, SIZE)
 	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)))
 	var view := RegionView.new()
 	view.begin(sim.region, defs.terrains)

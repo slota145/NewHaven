@@ -16,6 +16,10 @@ var world_seed: int
 var size: int
 ## RegionShape version it was generated with.
 var version := 0
+## Which site of CoastSites it shows (since version 4; -1 = none).
+var site := -1
+## Where the settlers make their camp, or near it.
+var heart := Vector2.ZERO
 ## Height in HEIGHT_STEP units, per cell; the deep sea bed is below 0.
 var heights := PackedInt32Array()
 ## Index into TERRAIN_IDS, per cell.

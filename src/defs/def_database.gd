@@ -21,7 +21,7 @@ var buildings: Dictionary[StringName, BuildingDef] = {}
 ## Ready-made game setups by file name (normal, peaceful, sandbox).
 var setups: Dictionary[StringName, GameSetup] = {}
 var names: NameList
-## Requests of the Old Continent.
+## Requests of the Old the continent.
 var letters: Dictionary[StringName, LetterDef] = {}
 ## Pages of the royal book (PrivilegeDef).
 var privileges: Dictionary[StringName, PrivilegeDef] = {}

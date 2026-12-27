@@ -25,7 +25,7 @@ var paths: PathGrid
 var roads: RoadSystem
 var routine: RoutineSystem
 var harbour: HarbourSystem
-## Requests of the Old Continent.
+## Requests of the Old CoastSites.
 var letters: Letters
 var privileges: Privileges
 ## Shipyards and our own ships.
@@ -97,7 +97,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	calendar = GameCalendar.new(balance.days_per_season)
 	tick = balance.start_minute_of_day
 	world_seed = setup.world_seed
-	region = RegionGenerator.generate(world_seed, setup.region_size)
+	region = RegionGenerator.generate(world_seed, setup.region_size, RegionShape.LATEST, CoastSites.site_with(world_seed, setup.land))
 	buildings = BuildingSystem.new(self)
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
@@ -215,6 +215,7 @@ func to_dict() -> Dictionary:
 		"seed": world_seed,
 		"region_size": region.size,
 		"region_version": region.version,
+		"region_site": region.site,
 		"scheduler": scheduler.to_dict(),
 		"stockpile": stockpile.to_dict(),
 		"buildings": buildings.to_dict(),
@@ -274,9 +275,10 @@ func from_dict(d: Dictionary) -> void:
 	var saved_seed := int(d.get("seed", world_seed))
 	var saved_size := int(d.get("region_size", region.size))
 	var saved_version := int(d.get("region_version", 1))  # saved before the harbours: version 1
-	if saved_version != region.version or saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():
+	var saved_site := int(d.get("region_site", -1))
+	if saved_version != region.version or saved_site != region.site or saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():
 		world_seed = saved_seed
-		region = RegionGenerator.generate(world_seed, saved_size, saved_version)
+		region = RegionGenerator.generate(world_seed, saved_size, saved_version, saved_site)
 		fleet.forget_charts()
 		buildings = BuildingSystem.new(self)
 		roads = RoadSystem.new(self)

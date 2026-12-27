@@ -5,6 +5,7 @@ extends RefCounted
 
 const EARTH := Color("#6e4a2c")
 const CLIFF := Color("#77726b")
+const SNOW := Color("#eef2f4")
 const MOSS := Color("#6f8a3e")
 ## Thickness of the layers seen in walls of rock (m).
 const LAYER := 0.75
@@ -175,6 +176,9 @@ static func build_coarse(map: RegionMap, x0: int, z0: int, n: int, block: int, c
 ## Bare rock is lighter or darker by whole blocks, and here and there moss grows on it.
 static func _stone_top(map: RegionMap, x: int, z: int, c: Color) -> Color:
 	var block := RegionGenerator.hash01(map.world_seed + 71, floori(x / 2.0), floori(z / 2.0))
+	# high mountains wear snow all year
+	if map.version >= 4 and map.height_m(x, z) > CoastShape.SNOW_FROM + 2.0 * block - 1.0:
+		return SNOW * (0.95 + 0.05 * block)
 	if map.crags[map.index(x, z)] and RegionGenerator.hash01(map.world_seed + 72, floori(x / 2.0), floori(z / 3.0)) < 0.22 and block > 0.2:
 		return c.lerp(MOSS, 0.45 + 0.3 * block)
 	return c * (0.92 + 0.2 * block)

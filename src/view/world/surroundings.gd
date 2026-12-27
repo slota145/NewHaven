@@ -7,26 +7,29 @@ extends RefCounted
 const RINGS: Array[Vector2i] = [Vector2i(4, 64), Vector2i(8, 256)]
 ## One more around big regions, where the camera goes higher.
 const FAR_RING := Vector2i(16, 768)
+## Around big regions since version 4, whose mountains go on beyond the edge: smaller blocks first.
+const FINE_RINGS: Array[Vector2i] = [Vector2i(2, 24), Vector2i(4, 64), Vector2i(8, 256)]
 const LEAFY := Color("#5f8f35")
 const CONIFER := Color("#3c6340")
 
 var ground := MeshBuilder.new()
 var water := MeshBuilder.new()
 var _shape: RegionShape
-var _forest: FastNoiseLite
 var _colors: Array[Color]
 var _vegetation: PackedFloat32Array
 var _size: int
+var _snow := false
 
 
 func _init(map: RegionMap, colors: Array[Color], vegetation: PackedFloat32Array) -> void:
-	_shape = RegionShape.new(map.world_seed, map.size, map.version)
-	_forest = RegionShape.noise(map.world_seed + 2, 0.035, 3)
+	_shape = RegionShape.of(map)
 	_colors = colors
 	_vegetation = vegetation
 	_size = map.size
+	_snow = map.version >= 4
 	var inner := Rect2i(0, 0, _size, _size)
-	for ring: Vector2i in RINGS + ([FAR_RING] if _size > RegionView.STREAM_FROM else []):
+	var near := FINE_RINGS if _snow and _size > RegionView.STREAM_FROM else RINGS
+	for ring: Vector2i in near + ([FAR_RING] if _size > RegionView.STREAM_FROM else []):
 		var outer := Rect2i(0, 0, _size, _size).grow(ring.y)
 		_ring(ring.x, inner, outer)
 		inner = outer
@@ -40,6 +43,10 @@ func _ring(block: int, inner: Rect2i, outer: Rect2i) -> void:
 	tops.resize(n * n)
 	var seas := PackedFloat32Array()
 	seas.resize(n * n)
+	var inland := PackedFloat32Array()
+	inland.resize(n * n)
+	var woods := PackedByteArray()
+	woods.resize(n * n)
 	@warning_ignore("integer_division")
 	var half := block / 2
 	var hole := inner.grow(-block)
@@ -51,30 +58,32 @@ func _ring(block: int, inner: Rect2i, outer: Rect2i) -> void:
 				continue
 			tops[j * n + i] = snappedf(_shape.height_m(x + half, z + half), RegionMap.HEIGHT_STEP)
 			seas[j * n + i] = _shape.sea
+			inland[j * n + i] = _shape.inland + half
+			woods[j * n + i] = 1 if _shape.wooded(x + half, z + half) else 0
 	for j: int in range(1, n - 1):
 		for i: int in range(1, n - 1):
 			var x := outer.position.x + (i - 1) * block
 			var z := outer.position.y + (j - 1) * block
 			if inner.has_point(Vector2i(x, z)):
 				continue
-			_block(x, z, block, tops[j * n + i], seas[j * n + i],
+			_block(x, z, block, tops[j * n + i], seas[j * n + i], inland[j * n + i], woods[j * n + i] == 1,
 				[tops[j * n + i + 1], tops[j * n + i - 1], tops[(j + 1) * n + i], tops[(j - 1) * n + i]], inner, outer)
 
 
 ## around: the neighbours' tops in the order of TerrainMesher.NEIGHBOURS.
-func _block(x: int, z: int, block: int, top: float, sea: float, around: Array[float], inner: Rect2i, outer: Rect2i) -> void:
+func _block(x: int, z: int, block: int, top: float, sea: float, inland: float, wooded: bool, around: Array[float], inner: Rect2i, outer: Rect2i) -> void:
 	var level := RegionShape.WATER_LEVEL_M
 	var kind := RegionMap.MEADOW
 	if top < level:
 		kind = RegionMap.WATER
-	elif top > 6.3:
+	elif top > _shape.rock_from():
 		kind = RegionMap.ROCK
-	elif _shape.coast_z(x + block * 0.5) - z < 4.0 + block * 0.5:
+	elif inland < 4.0 + block * 0.5 and top < level + 2.5:
 		kind = RegionMap.SAND
-	elif _forest.get_noise_2d(x + block * 0.5, z + block * 0.5) > 0.12:
+	elif wooded:
 		kind = RegionMap.FOREST
 	var r := RegionGenerator.hash01(_shape.world_seed + 99, x, z)
-	var base := TerrainMesher.BED if kind == RegionMap.WATER else _colors[kind]
+	var base := TerrainMesher.BED if kind == RegionMap.WATER else TerrainMesher.SNOW if _snow and top > CoastShape.SNOW_FROM + 1.5 * r else _colors[kind]
 	var jitter := 0.95 + 0.1 * r
 	ground.quad(Vector3(x, top, z), Vector3(x + block, top, z), Vector3(x + block, top, z + block), Vector3(x, top, z + block),
 		Vector3.UP, Color(base.r * jitter, base.g * jitter, base.b * jitter, _vegetation[kind]))
@@ -92,6 +101,10 @@ func _block(x: int, z: int, block: int, top: float, sea: float, around: Array[fl
 		ground.quad(a, b, Vector3(b.x, top, b.z), Vector3(a.x, top, a.z), Vector3(d.x, 0, d.y), side)
 	if kind == RegionMap.WATER:
 		_water(x, z, block, sea)
+	elif kind == RegionMap.FOREST and block == 2:
+		# as many trees as on the bigger blocks
+		if r < 0.25:
+			_trees(x, z, 4, top, r * 4.0)
 	elif kind == RegionMap.FOREST or (kind == RegionMap.MEADOW and r < 0.06):
 		_trees(x, z, block, top, r)
 

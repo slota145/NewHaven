@@ -67,7 +67,7 @@ func _sea() -> void:
 	for s: int in [1, 2, 3, 1234, 77]:
 		for size: int in GameSetup.REGION_SIZES:
 			var map := RegionGenerator.generate(s, size)
-			var shape := RegionShape.new(s, size)
+			var shape := RegionShape.make(s, size)
 			var x := int(shape.bay_x)
 			var shore := 0
 			for z: int in range(size - 1, 0, -1):

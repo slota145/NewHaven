@@ -34,7 +34,7 @@ func _sim() -> Simulation:
 
 ## A long high quay in the middle of the bay, where the king's ship can lie.
 func _quay(sim: Simulation) -> Rect2i:
-	var shape := RegionShape.new(sim.world_seed, sim.region.size, sim.region.version)
+	var shape := RegionShape.of(sim.region)
 	var x := roundi(shape.bay_x)
 	var z := roundi(shape.coast_z(x)) - 6
 	while not sim.region.is_water(x, z + 1):

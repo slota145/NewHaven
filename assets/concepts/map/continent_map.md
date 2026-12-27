@@ -1,6 +1,6 @@
 # Mapa kontynentu: prompty do Gemini (2026-12-27)
 
-**Obrazy:** jeszcze nie ma (po wygenerowaniu: `map_v01`, `map_symbols_v01`, `map_lands_v01`, `map_choose_v01`, `map_zoom_v01`).
+**Obrazy (od autora, 2026-12-27):** `map_v01`, `map_symbols_v01`, `map_lands_v01`, `map_choose_v01`, `map_zoom_v01` (.jpg). Na mapie flagi obcych statków są czerwone: w grze bez czerwieni na naszych.
 
 Mapa jak u kartografa: pergamin, tusz i akwarela. Czego nikt jeszcze nie widział, tego nie narysowano. Linie brzegowe, góry i lasy
 rysuje sama gra (kontynent wynika z ziarna), więc z obrazów bierzemy styl oraz wycinamy symbole, różę wiatrów i ramę.
