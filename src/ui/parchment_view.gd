@@ -511,7 +511,7 @@ func _draw_signs() -> void:
 		_signs.draw_string_outline(font, spot - Vector2(long * 0.5, 0), _bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("#e6ead8b0"))
 		_signs.draw_string(font, spot - Vector2(long * 0.5, 0), _bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#3d5a63"))
 	_spots.clear()
-	_draw_found(_draw_towns())
+	_draw_found()
 	_draw_parties()
 	# the rose turns with the land
 	var rose := _map_part("rose")
@@ -570,11 +570,10 @@ func _draw_towns() -> Array[Rect2]:
 
 
 ## What has been found, with its name.
-func _draw_found(towns: Array[Rect2]) -> void:
+func _draw_found() -> void:
 	var small := 1.0 - 0.35 * smoothstep(1.4, 3.2, _metre)
 	var room := Rect2(Vector2.ZERO, size).grow(90.0)
 	var taken: Array[Rect2] = [_emblem]
-	taken.append_array(towns)
 	var own: Dictionary[String, Rect2] = {}
 	var order := _sim.explorers.found.filter(func(d: Discovery) -> bool: return d.kind != &"site" or not _sim.explorers.neighbours.has(d.site))
 	order.sort_custom(func(a: Discovery, b: Discovery) -> bool: return a.at.y < b.at.y)
@@ -590,6 +589,7 @@ func _draw_found(towns: Array[Rect2]) -> void:
 		taken.append(Rect2(at - Vector2(tall * 0.4, tall * 0.6), Vector2(tall * 0.8, tall * 0.85)))
 		own[d.id] = taken[-1]
 		_spots.append([taken[-1].grow(10.0), sight_tapped, d.id])
+	taken.append_array(_draw_towns())  # on top of rocks and wrecks, and before the names, which make room for them
 	# the most telling names first; one that would lie on another waits for a closer look
 	order.sort_custom(func(a: Discovery, b: Discovery) -> bool: return _weight(a) > _weight(b))
 	var font := UiTheme.title_font
