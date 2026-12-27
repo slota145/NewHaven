@@ -69,7 +69,7 @@ func restore_view(view: Dictionary) -> void:
 func _state() -> Dictionary:
 	runner.simulation.apply_commands()  # orders given in this very frame belong to the save
 	return {"game": game_id, "sim": runner.simulation.to_dict(),
-		"view": {"x": rig.target.x, "z": rig.target.z, "yaw": rig.yaw, "distance": rig.distance}}
+		"view": {"x": rig.target.x, "z": rig.target.z, "yaw": rig.yaw, "distance": rig.ground_distance()}}
 
 
 func _info(title: String) -> SaveFiles.Info:

@@ -189,8 +189,13 @@ func land() -> StringName:
 
 
 func name_of(which: int) -> String:
-	var kind := CoastSites.land_of(world_seed, which)
-	return NAMES[kind][floori(RegionGenerator.hash01(world_seed + 63, which, kind) * NAMES[kind].size())]
+	return bay_name(world_seed, which)
+
+
+## What the mapmakers call a place on the coast.
+static func bay_name(coast_seed: int, which: int) -> String:
+	var kind := CoastSites.land_of(coast_seed, which)
+	return NAMES[kind][floori(RegionGenerator.hash01(coast_seed + 63, which, kind) * NAMES[kind].size())]
 
 
 func pick(which: int) -> void:
@@ -254,7 +259,7 @@ func _take() -> void:
 		_coast = _new_coast
 		_new_coast = null
 		_places = _new_places.duplicate()
-		(_chart.material as ShaderMaterial).set_shader_parameter("field", _numbers(_coast.field))
+		(_chart.material as ShaderMaterial).set_shader_parameter("field", numbers(_coast.field))
 		_chart.visible = true
 		_things.queue_redraw()
 	# the part of the region with the camp and the sea in it
@@ -267,7 +272,7 @@ func _take() -> void:
 	_region = _new_region
 	_window = Rect2(_region.rect.position + Vector2(from) * _region.step, Vector2(image.get_size()) * _region.step)
 	_details.queue_redraw()
-	m.set_shader_parameter("field", _numbers(image))
+	m.set_shader_parameter("field", numbers(image))
 	m.set_shader_parameter("known", 99999.0)
 	m.set_shader_parameter("top_fade", 0.2)
 	_picture.material = m
@@ -449,7 +454,7 @@ func _open_sea(place: Vector2, reach: float) -> bool:
 static func _ink(picture: Vector2, sheet: Vector2, metre: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/coast_chart.gdshader")
-	m.set_shader_parameter("grain", _noise())
+	m.set_shader_parameter("grain", noise_picture())
 	m.set_shader_parameter("picture", picture)
 	m.set_shader_parameter("sheet", sheet)
 	m.set_shader_parameter("metre", metre)
@@ -457,13 +462,13 @@ static func _ink(picture: Vector2, sheet: Vector2, metre: float) -> ShaderMateri
 	return m
 
 
-static func _numbers(image: Image) -> ImageTexture:
+static func numbers(image: Image) -> ImageTexture:
 	var half := image.duplicate() as Image
 	half.convert(Image.FORMAT_RGBAH)
 	return ImageTexture.create_from_image(half)
 
 
-static func _noise() -> ImageTexture:
+static func noise_picture() -> ImageTexture:
 	if _grain == null:
 		var n := FastNoiseLite.new()
 		n.seed = 5

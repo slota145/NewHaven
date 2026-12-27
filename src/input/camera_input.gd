@@ -2,7 +2,7 @@ class_name CameraInput
 extends Node
 ## Turns mouse, keyboard and touch into camera moves, so the camera does not care where input comes from.
 ## - touch / left mouse drag (the project emulates touch from the mouse): pan with one finger;
-##   two fingers: pinch to zoom, twist to rotate, move both to pan
+##   two fingers: pinch to zoom (far enough out: onto the map), twist to rotate, move both to pan
 ## - right or middle mouse drag: rotate; mouse wheel: zoom
 ## - keys: WASD / arrows pan, Q / E rotate, R / F zoom, N faces north
 ## Keys are read directly (no input map), so adding them does not change project.godot.

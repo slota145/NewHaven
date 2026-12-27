@@ -204,7 +204,7 @@ func _loading() -> void:
 	check(game.find_children("*", "LoadingScreen", true, false).is_empty(), "then the game is there")
 	check(game.rig.farthest > CameraRig.MAX_DISTANCE and game.region_view.rig == game.rig, "one can rise higher over a big land")
 	game.rig.zoom(100.0)
-	check(is_equal_approx(game.rig.distance, game.rig.farthest), "as far as %d m" % game.rig.farthest)
+	check(is_equal_approx(game.rig.distance, game.rig.highest), "and then onto the map, as far as %d m" % game.rig.highest)
 	var tick: int = game.runner.simulation.tick
 	game.runner.clock.set_speed_index(3)
 	await wait_frames(120)

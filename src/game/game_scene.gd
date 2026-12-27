@@ -40,6 +40,8 @@ var market: MarketView
 var office: OfficeView
 var sounds: SoundView
 var rig: CameraRig
+## The map the settlement turns into from high above.
+var parchment: ParchmentView
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
 var menu: GameMenu
@@ -403,6 +405,12 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	_ui = CanvasLayer.new()
 	var ui := _ui
 	add_child(ui)
+	parchment = ParchmentView.new()
+	parchment.name = "Parchment"
+	parchment.setup(sim, runner.clock, rig)
+	parchment.turned.connect(_on_map_turned)
+	parchment.nobody_there.connect(func() -> void: _show_message(_mist_words(), UiTheme.INK))
+	ui.add_child(parchment)
 	speech = SpeechBubbles.new()
 	speech.name = "Speech"
 	speech.citizens = citizens_view
@@ -569,6 +577,31 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 		_start_benchmark()
 
 
+## On the map nothing is built and nobody is tapped: the tools and the chest wait below.
+func _on_map_turned(on: bool) -> void:
+	if on:
+		build_tool.cancel()
+		road_tool.cancel()
+		field_tool.cancel()
+		build_bar.close()
+	build_bar.visible = not on
+	speech.visible = not on
+	if menu == null:
+		_let_tools(true)
+
+
+## The camera and the tools listen, the tools not on the map.
+func _let_tools(listen: bool) -> void:
+	_input.process_mode = Node.PROCESS_MODE_INHERIT if listen else Node.PROCESS_MODE_DISABLED
+	for tool: Node in [build_tool, road_tool, field_tool]:
+		tool.process_mode = Node.PROCESS_MODE_INHERIT if listen and not parchment.on else Node.PROCESS_MODE_DISABLED
+
+
+static func _mist_words() -> String:
+	return ["Tam jeszcze nikt nie był. Na razie tylko mgła i plotki.", "Kartograf twierdzi, że tam jest „coś\". Więcej nie powie.",
+		"Mgła. Mewy wiedzą, co za nią jest, ale nie mówią."].pick_random()
+
+
 func _on_roads_changed(cells: PackedInt32Array) -> void:
 	_wear_timer = 0.0
 	region_view.keep_near(cells)
@@ -618,10 +651,7 @@ func show_feast() -> void:
 func _start_benchmark() -> void:
 	saver.enabled = false
 	speech.silent = true
-	_input.process_mode = Node.PROCESS_MODE_DISABLED
-	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
-	road_tool.process_mode = Node.PROCESS_MODE_DISABLED
-	field_tool.process_mode = Node.PROCESS_MODE_DISABLED
+	_let_tools(false)
 	benchmark = Benchmark.new()
 	benchmark.runner = runner
 	benchmark.rig = rig
@@ -687,6 +717,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			runner.clock.toggle_pause()
 		KEY_1, KEY_2, KEY_3, KEY_4:
 			runner.clock.set_speed_index(key.physical_keycode - KEY_1)
+		KEY_M:
+			parchment.toggle()
 		KEY_P:
 			population_panel.toggle()
 		KEY_F3:
@@ -732,6 +764,8 @@ func _back() -> void:
 		board_panel.hide()
 	elif build_bar.is_open():
 		build_bar.close()
+	elif rig.on_map():
+		parchment.toggle()
 	else:
 		open_menu()
 
@@ -745,10 +779,7 @@ func open_menu() -> void:
 	field_tool.cancel()
 	_was_paused = runner.clock.paused
 	runner.clock.set_paused(true)
-	_input.process_mode = Node.PROCESS_MODE_DISABLED
-	build_tool.process_mode = Node.PROCESS_MODE_DISABLED
-	road_tool.process_mode = Node.PROCESS_MODE_DISABLED
-	field_tool.process_mode = Node.PROCESS_MODE_DISABLED
+	_let_tools(false)
 	_leave_anyway = false
 	speech.silent = true
 	menu = GameMenu.new()
@@ -764,10 +795,7 @@ func close_menu() -> void:
 	menu.queue_free()
 	menu = null
 	speech.silent = false
-	_input.process_mode = Node.PROCESS_MODE_INHERIT
-	build_tool.process_mode = Node.PROCESS_MODE_INHERIT
-	road_tool.process_mode = Node.PROCESS_MODE_INHERIT
-	field_tool.process_mode = Node.PROCESS_MODE_INHERIT
+	_let_tools(true)
 	runner.clock.set_paused(_was_paused)
 
 
