@@ -101,8 +101,10 @@ func _process(delta: float) -> void:
 	_light.shadow_opacity = 1.0 - 0.6 * clouds
 	_env.fog_density = lerpf(0.0008, 0.0013, clouds)
 	if rig:
+		# high over a big region the land would sink in the haze
+		_env.fog_density *= minf(pow(CameraRig.MAX_DISTANCE / maxf(rig.distance, 1.0), 1.5), 1.0)
 		# shadows only as far as needed: more detail when zoomed in (in steps, so zooming does not shimmer)
-		_light.directional_shadow_max_distance = clampf(snappedf(rig.distance * 2.2 + 30.0, 20.0), 60.0, 380.0)
+		_light.directional_shadow_max_distance = clampf(snappedf(rig.distance * 2.2 + 30.0, 20.0), 60.0, maxf(380.0, rig.distance * 1.6))
 	var night := 1.0 - smoothstep(-0.08, 0.12, elevation) if is_day else 1.0
 	_env.ambient_light_color = sky.lerp(Color("#9fb0d0"), 0.35)
 	_env.ambient_light_energy = lerpf(0.55, 0.3, night) * (1.0 + 0.35 * clouds)

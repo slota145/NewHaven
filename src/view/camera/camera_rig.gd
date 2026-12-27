@@ -11,6 +11,8 @@ const PITCH_FAR := deg_to_rad(62.0)
 const SMOOTHING := 12.0
 
 ## Wanted values (input changes these); the shown values follow them smoothly.
+## How far away it may go; more over big regions.
+var farthest := MAX_DISTANCE
 var target := Vector3.ZERO
 var yaw := deg_to_rad(-35.0)
 var distance := 60.0
@@ -30,7 +32,7 @@ var _lift := 0.0
 func _ready() -> void:
 	camera.fov = 40.0
 	camera.near = 0.2
-	camera.far = 600.0
+	camera.far = maxf(600.0, farthest * 3.0)
 	add_child(camera)
 	snap()
 
@@ -66,7 +68,7 @@ func rotate_by(radians: float) -> void:
 
 
 func zoom(factor: float) -> void:
-	distance = clampf(distance * factor, MIN_DISTANCE, MAX_DISTANCE)
+	distance = clampf(distance * factor, MIN_DISTANCE, farthest)
 
 
 ## Turns the camera to look north (the top of the map).

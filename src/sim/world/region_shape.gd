@@ -36,6 +36,13 @@ var on_rubble := false
 ## At the foot of a big rock, where few trees grow.
 var by_rock := false
 var _phase: float
+## How many times bigger than 256 m the region is (at least 1): its bays and the bends of its river are longer, not only deeper.
+var _stretch := 1.0
+## Of the row being worked on; and the coast in every column (_coast is full precision: the same land as asked one by one).
+var _river := 0.0
+var _half := 0.0
+var _row_rocks: Array[Rock] = []
+var _coast := PackedFloat64Array()
 
 
 ## A big rock: steep walls all around, higher ledges towards its middle.
@@ -54,6 +61,7 @@ func _init(p_seed: int, p_size: int, p_version: int = LATEST) -> void:
 	world_seed = p_seed
 	size = p_size
 	version = p_version
+	_stretch = maxf(size / 256.0, 1.0)
 	hills = noise(p_seed, 0.018, 4)
 	detail = noise(p_seed + 1, 0.08, 2)
 	shore = noise(p_seed + 4, 0.03, 2)
@@ -63,7 +71,7 @@ func _init(p_seed: int, p_size: int, p_version: int = LATEST) -> void:
 	var mouth := river_x(size * 0.75)
 	var left := mouth > size * 0.5
 	var width := mouth if left else size - mouth
-	bay_half = clampf(width * 0.32, 8.0, 26.0)
+	bay_half = clampf(width * 0.32, 8.0, 26.0 * sqrt(_stretch))
 	var play := (RegionGenerator.hash01(p_seed, 11, 3) - 0.5) * 0.16 * width
 	bay_x = (width * 0.48 if left else size - width * 0.48) + play
 	if version >= 3:
@@ -144,8 +152,8 @@ func _hills(x: float, z: float) -> float:
 
 
 ## The land with the big rocks: flat around each, then steep walls.
-func _with_rocks(x: int, z: int, h: float) -> float:
-	for rock: Rock in rocks:
+func _with_rocks(x: int, z: int, h: float, near: Array[Rock]) -> float:
+	for rock: Rock in near:
 		var d := Vector2(x, z) - rock.at
 		if d.length_squared() > rock.radius * rock.radius * 6.0:
 			continue
@@ -166,7 +174,7 @@ func _with_rocks(x: int, z: int, h: float) -> float:
 
 
 func river_x(z: float) -> float:
-	return size * 0.55 + size * 0.12 * sin(z * 0.045 + _phase) + 10.0 * meander.get_noise_1d(z)
+	return size * 0.55 + size * 0.12 * sin(z * 0.045 / _stretch + _phase) + 10.0 * meander.get_noise_1d(z)
 
 
 func river_half(z: float) -> float:
@@ -183,7 +191,10 @@ func coast_z(x: float) -> float:
 		return size * (0.80 + 0.06 * shore.get_noise_1d(x))
 	# headlands on both sides of the bay
 	var side := absf(absf(x - bay_x) / bay_half - 1.45)
-	return size * (0.75 + 0.06 * shore.get_noise_1d(x)) - bay_half * 0.75 * in_bay(x) \
+	var ragged := 0.06 * shore.get_noise_1d(x)
+	if _stretch > 1.0:
+		ragged = ragged / _stretch + 0.075 * shore.get_noise_1d(x / _stretch / 1.5 + 4000.0)
+	return size * (0.75 + ragged) - bay_half * 0.75 * in_bay(x) \
 		+ bay_half * 0.25 * (1.0 - smoothstep(0.0, 0.5, side))
 
 
@@ -200,25 +211,44 @@ func depth_at(x: float, z: float, d: float) -> float:
 
 
 ## Height of the ground (m). Also sets `sea`, `on_crag`, `on_rubble` and `by_rock`.
-func height_m(x: int, z: int, river := NAN, half := NAN) -> float:
-	if is_nan(river):
-		river = river_x(z)
-		half = river_half(z)
+func height_m(x: int, z: int) -> float:
+	return _height(x, z, river_x(z), river_half(z), coast_z(x), rocks)
+
+
+## Gets ready for the cells of one row of the region (height_in_row), faster than one place after another.
+func begin_row(z: int) -> void:
+	if _coast.is_empty():
+		_coast.resize(size)
+		for x: int in size:
+			_coast[x] = coast_z(x)
+	_river = river_x(z)
+	_half = river_half(z)
+	_row_rocks.clear()
+	for rock: Rock in rocks:
+		if absf(z - rock.at.y) <= rock.radius * 2.5:
+			_row_rocks.append(rock)
+
+
+func height_in_row(x: int, z: int) -> float:
+	return _height(x, z, _river, _half, _coast[x], _row_rocks)
+
+
+func _height(x: int, z: int, river: float, half: float, coast: float, near: Array[Rock]) -> float:
 	var hill := 0.5 + 0.5 * hills.get_noise_2d(x, z)
 	var h := 2.6 + 5.5 * pow(hill, 1.6) + 0.35 * detail.get_noise_2d(x, z)
 	sea = 0.0
 	on_crag = false
 	on_rubble = false
 	by_rock = false
-	if not rocks.is_empty():
-		h = _with_rocks(x, z, h)
+	if not near.is_empty():
+		h = _with_rocks(x, z, h, near)
 	if crag_radius > 0.0:
 		var far := Vector2(x, z).distance_to(crag) / crag_radius + 0.35 * detail.get_noise_2d(x + 300, z)
 		if far < 1.0:
 			on_crag = true
 			# broad ledges
 			h += snappedf(3.5 * (1.0 - smoothstep(0.2, 1.0, far)), 1.0)
-	var inland := coast_z(x) - z  # > 0 on land
+	var inland := coast - z  # > 0 on land
 	if inland < 0.0:
 		sea = -inland
 		h = WATER_LEVEL_M - depth_at(x, z, sea)

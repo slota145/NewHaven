@@ -33,31 +33,88 @@ func _init(sim: Simulation, big := false) -> void:
 	_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_grid.update()
 	_grid.fill_solid_region(_grid.region)
-	# from the open sea inwards: a lake is no place for a shipyard
-	var start := Vector2i(floori(size / STEP * 0.5), _grid.region.end.y - 1)
-	var seen: Dictionary[Vector2i, bool] = {start: true}
-	var queue: Array[Vector2i] = [start]
+	_flood(sim, taken_water(sim))
+
+
+## The cells of water where something was built; as long as they are the same, so is the chart.
+static func taken_water(sim: Simulation) -> Dictionary[int, bool]:
+	var map := sim.region
+	var out: Dictionary[int, bool] = {}
+	for cell: int in sim.roads.kinds:
+		if map.terrain[cell] == RegionMap.WATER:
+			out[cell] = true
+	for id: int in sim.buildings.buildings:
+		for cell: int in sim.buildings.cells_of(sim.buildings.buildings[id]):
+			if map.terrain[cell] == RegionMap.WATER and sim.buildings.occupancy[cell] != 0:
+				out[cell] = true
+	return out
+
+
+## From the open sea inwards: a lake is no place for a shipyard.
+func _flood(sim: Simulation, taken: Dictionary[int, bool]) -> void:
+	var map := sim.region
+	var size := map.size
+	var heights := map.heights
+	var terrain := map.terrain
+	var deepest_bed := floori(map.water_level - _depth / RegionMap.HEIGHT_STEP + 0.001)
+	var from := _grid.region.position
+	var wide := _grid.region.size.x
+	var many := wide * _grid.region.size.y
+	# 1 = looked at already
+	var seen := PackedByteArray()
+	seen.resize(many)
+	var start := Vector2i(floori(size / STEP * 0.5), _grid.region.end.y - 1) - from
+	var queue := PackedInt32Array([start.y * wide + start.x])
+	seen[queue[0]] = 1
+	# how far the places looked at around a point are, along either axis (the middle first: it is the likeliest to be dry)
+	var off := PackedFloat64Array([0.0, -_room, -_room * 0.5, _room * 0.5, _room])
 	while not queue.is_empty():
-		var p: Vector2i = queue.pop_back()
-		_grid.set_point_solid(p, false)
-		for d: Vector2i in PathGrid.NEIGHBOURS:
-			var q := p + d
-			if _grid.region.has_point(q) and not seen.has(q):
-				seen[q] = true
-				if _clear(sim, Vector2(q) * STEP):
-					queue.append(q)
-
-
-func _clear(sim: Simulation, at: Vector2) -> bool:
-	if at.y - _room >= sim.region.size:
-		return true
-	if not free_water(sim, Vector2i(at.floor()), _depth):
-		return false
-	for dz: int in range(-2, 3):
-		for dx: int in range(-2, 3):
-			if not free_water(sim, Vector2i((at + Vector2(dx, dz) * _room * 0.5).floor()), _depth):
-				return false
-	return true
+		var last := queue.size() - 1
+		var i := queue[last]
+		queue.resize(last)
+		var x := i % wide
+		@warning_ignore("integer_division")
+		var z := i / wide
+		_grid.set_point_solid(Vector2i(x, z) + from, false)
+		for k: int in 4:
+			var j := i
+			if k == 0:
+				if x == wide - 1:
+					continue
+				j += 1
+			elif k == 1:
+				if x == 0:
+					continue
+				j -= 1
+			elif k == 2:
+				j += wide
+			else:
+				j -= wide
+			if j < 0 or j >= many or seen[j]:
+				continue
+			seen[j] = 1
+			var at_x := (j % wide + from.x) * STEP
+			@warning_ignore("integer_division")
+			var at_z := (j / wide + from.y) * STEP
+			var free := true
+			if at_z - _room < size:
+				for dz: float in off:
+					var cz := floori(at_z + dz)
+					if cz >= size:
+						continue
+					for dx: float in off:
+						var cx := floori(at_x + dx)
+						if cx < 0 or cz < 0 or cx >= size:
+							free = false
+							break
+						var cell := cz * size + cx
+						if terrain[cell] != RegionMap.WATER or heights[cell] > deepest_bed or taken.has(cell):
+							free = false
+							break
+					if not free:
+						break
+			if free:
+				queue.append(j)
 
 
 ## Deep enough, with nothing built there.

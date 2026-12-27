@@ -11,7 +11,7 @@ const BUILD_SPEEDS: Array[Array] = [[2.0, "powoli"], [1.0, "normalnie"], [0.5, "
 	[0.25, "bardzo szybko"], [0.1, "błyskawicznie"]]
 const GROWTH_SPEEDS: Array[Array] = [[2.0, "powoli"], [1.0, "normalnie"], [0.5, "szybko"], [0.25, "bardzo szybko"]]
 const DAY_LENGTHS: Array[Array] = [[0.5, "3,5 minuty"], [1.0, "7 minut"], [1.5, "10,5 minuty"], [2.0, "14 minut"]]
-const SIZE_NAMES: Array[String] = ["mały", "średni", "duży"]
+const SIZE_NAMES: Array[String] = ["mały", "średni", "duży", "ogromny"]
 
 var setup: GameSetup
 var preview: RegionPreview
@@ -74,12 +74,8 @@ func start() -> void:
 	if _start.disabled:
 		return
 	_start.disabled = true
-	_start.text = "Tworzenie regionu…"
 	GameLaunch.setup = setup
-	# let the text show before the region is built
-	await get_tree().process_frame
-	await get_tree().process_frame
-	get_tree().change_scene_to_file(GameLaunch.GAME_SCENE)
+	GameLaunch.enter(get_tree())
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

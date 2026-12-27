@@ -5,6 +5,8 @@ extends RefCounted
 
 ## [size of a block, how far from the region this ring reaches] (m).
 const RINGS: Array[Vector2i] = [Vector2i(4, 64), Vector2i(8, 256)]
+## One more around big regions, where the camera goes higher.
+const FAR_RING := Vector2i(16, 768)
 const LEAFY := Color("#5f8f35")
 const CONIFER := Color("#3c6340")
 
@@ -24,7 +26,7 @@ func _init(map: RegionMap, colors: Array[Color], vegetation: PackedFloat32Array)
 	_vegetation = vegetation
 	_size = map.size
 	var inner := Rect2i(0, 0, _size, _size)
-	for ring: Vector2i in RINGS:
+	for ring: Vector2i in RINGS + ([FAR_RING] if _size > RegionView.STREAM_FROM else []):
 		var outer := Rect2i(0, 0, _size, _size).grow(ring.y)
 		_ring(ring.x, inner, outer)
 		inner = outer
@@ -111,11 +113,20 @@ func _water(x: int, z: int, block: int, sea: float) -> void:
 
 func _trees(x: int, z: int, block: int, top: float, r: float) -> void:
 	var conifer := RegionGenerator.hash01(_shape.world_seed + 11, x, z) < 0.3
+	crown(ground, _shape.world_seed, x, z, block, top, conifer, 1.0, r)
+
+
+## The trees of one block of land as two boxes of leaves; full: how much of the block they cover (1 = nearly all).
+static func crown(b: MeshBuilder, world_seed: int, x: int, z: int, block: int, top: float, conifer: bool, full := 1.0, r := -1.0) -> void:
+	if r < 0.0:
+		r = RegionGenerator.hash01(world_seed + 99, x, z)
 	var color := CONIFER if conifer else LEAFY
-	var shade := 0.85 + 0.3 * RegionGenerator.hash01(_shape.world_seed + 23, x, z)
+	var shade := 0.85 + 0.3 * RegionGenerator.hash01(world_seed + 23, x, z)
 	color = Color(color.r * shade, color.g * shade, color.b * shade, 0.5 if conifer else 1.0)
-	var mid := Vector3(x + block * (0.4 + 0.2 * r), top, z + block * (0.6 - 0.2 * r))
-	var w := block * 0.42
-	var h := 2.6 + 1.6 * r
-	ground.box(mid + Vector3(-w, 0.9, -w), mid + Vector3(w, h, w), color)
-	ground.box(mid + Vector3(-w * 0.6, h, -w * 0.6), mid + Vector3(w * 0.6, h + (2.4 if conifer else 1.1), w * 0.6), color)
+	var mid := Vector3(x + block * (0.3 + 0.4 * r), top, z + block * (0.3 + 0.4 * RegionGenerator.hash01(world_seed + 25, x, z)))
+	# no two alike, or a forest would look like a chessboard
+	var other := RegionGenerator.hash01(world_seed + 24, x, z)
+	var w := block * lerpf(0.3, 0.46, other) * clampf(sqrt(full), 0.5, 1.0)
+	var h := 2.2 + 2.4 * r
+	b.box(mid + Vector3(-w, 0.9, -w), mid + Vector3(w, h, w), color)
+	b.box(mid + Vector3(-w * 0.6, h, -w * 0.6), mid + Vector3(w * 0.6, h + (2.4 if conifer else 1.1), w * 0.6), color)

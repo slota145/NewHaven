@@ -239,9 +239,10 @@ func open_benchmark() -> BenchmarkScreen:
 	var screen := BenchmarkScreen.new()
 	screen.report = FileAccess.get_file_as_string(Benchmark.FILE) if FileAccess.file_exists(Benchmark.FILE) else ""
 	screen.back_pressed.connect(_close_screen)
-	screen.start_pressed.connect(func() -> void:
+	screen.start_pressed.connect(func(big: bool) -> void:
+		Benchmark.big = big
 		GameLaunch.benchmark = true
-		get_tree().change_scene_to_file.call_deferred(GameLaunch.GAME_SCENE))
+		GameLaunch.enter(get_tree()))
 	_cover(screen)
 	return screen
 
@@ -322,7 +323,7 @@ func _on_continue() -> void:
 func _open_save(path: String) -> bool:
 	if not GameLaunch.open_save(path):
 		return false
-	get_tree().change_scene_to_file.call_deferred(GameLaunch.GAME_SCENE)
+	GameLaunch.enter(get_tree())
 	return true
 
 

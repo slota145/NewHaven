@@ -15,6 +15,10 @@ const MAX_WEAR := 200
 const LEVEL_TIME: Array[float] = [1.0, 0.85, 0.7]
 ## The fastest ground (a road of planks), against which the search measures all others.
 const FASTEST := 0.5
+## In regions bigger than this (m) the search makes straight for its goal: twice as fast, and the way is at most a few percent
+## longer than the best one.
+const SMALL_REGION := 256
+const EAGER := 0.65
 ## Metres a cart goes off the road to reach a door.
 const CART_REACH := 5
 const WATER_TIME := 1.5
@@ -55,12 +59,14 @@ var _routes: Dictionary[int, PackedInt32Array] = {}
 var _times: Dictionary[int, PackedInt32Array] = {}
 ## Only the roads, for carts; and their ways found since the last change.
 var _cart_grid: AStarGrid2D
+var _eager := 1.0
 var _cart_ways: Dictionary[int, PackedInt32Array] = {}
 
 
 func _init(sim: Simulation) -> void:
 	_sim = sim
 	_map = sim.region
+	_eager = EAGER if _map.size > SMALL_REGION else 1.0
 	for id: StringName in RegionMap.TERRAIN_IDS:
 		var def: TerrainDef = sim.terrain_defs.get(id)
 		_ground_time.append(def.move_cost if def else 1.0)
@@ -70,7 +76,7 @@ func _init(sim: Simulation) -> void:
 	_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_grid.update()
-	update_rect(_grid.region)
+	_read_all()
 
 
 ## Something changed inside the rectangle: a building, trees, the ground.
@@ -86,6 +92,68 @@ func _read(area: Rect2i) -> void:
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
 			_update_cell(x, z)
+	_forget()
+
+
+## The whole region at once: the bare ground quickly, then every cell where there is more to it one by one.
+func _read_all() -> void:
+	var size := _map.size
+	var heights := _map.heights
+	var terrain := _map.terrain
+	var crags := _map.crags
+	var trees := PackedByteArray()
+	trees.resize(size * size)
+	for cell: int in _map.tree_cells:
+		trees[cell] = 1
+	for cell: int in _map.removed_trees:
+		trees[cell] = 0
+	for cell: int in new_trees:
+		trees[cell] = 1 - trees[cell]
+	var grid := _grid
+	var usual := maxf(_ground_time[RegionMap.MEADOW] / FASTEST, 1.0) * _eager
+	var water := maxf((WATER_TIME + WATER_COST) / FASTEST, 1.0) * _eager
+	grid.fill_solid_region(grid.region, false)
+	grid.fill_weight_scale_region(grid.region, usual)
+	for z: int in size:
+		if z % 32 == 0:
+			LoadProgress.part(0.75 + 0.2 * z / size, 0.75 + 0.2 * (z + 32) / size)
+		for x: int in size:
+			var cell := z * size + x
+			var kind := terrain[cell]
+			if crags[cell]:
+				grid.set_point_solid(Vector2i(x, z))
+			if kind == RegionMap.WATER:
+				grid.set_point_weight_scale(Vector2i(x, z), water)
+				continue
+			var h := heights[cell]
+			var steepest := 0
+			if x < size - 1 and terrain[cell + 1] != RegionMap.WATER:
+				steepest = maxi(steepest, absi(heights[cell + 1] - h))
+			if x > 0 and terrain[cell - 1] != RegionMap.WATER:
+				steepest = maxi(steepest, absi(heights[cell - 1] - h))
+			if z < size - 1 and terrain[cell + size] != RegionMap.WATER:
+				steepest = maxi(steepest, absi(heights[cell + size] - h))
+			if z > 0 and terrain[cell - size] != RegionMap.WATER:
+				steepest = maxi(steepest, absi(heights[cell - size] - h))
+			if kind != RegionMap.MEADOW or steepest > 1 or trees[cell]:
+				var cost := _ground_time[kind] + maxi(steepest - 1, 0) * 0.6 + (8.0 if steepest > 4 else 0.0) + (TREE_COST if trees[cell] else 0.0)
+				grid.set_point_weight_scale(Vector2i(x, z), maxf(cost / FASTEST, 1.0) * _eager)
+	var more: Dictionary[int, bool] = {}
+	for cell: int in _sim.roads.kinds:
+		var p := _pos(cell)
+		more[cell] = true
+		for d: Vector2i in NEIGHBOURS:
+			if _map.in_bounds(p.x + d.x, p.y + d.y):
+				more[_map.index(p.x + d.x, p.y + d.y)] = true
+	for id: int in _sim.buildings.buildings:
+		for cell: int in _sim.buildings.cells_of(_sim.buildings.buildings[id]):
+			more[cell] = true
+	for cells: Dictionary in [_sim.buildings.decks, levels, _map.height_edits] + ([_sim.gardens.cells] if _sim.gardens else []) \
+			+ ([_sim.harbour.layout.blocked] if _sim.harbour else []):
+		for cell: int in cells:
+			more[cell] = true
+	for cell: int in more:
+		_update_cell(cell % size, floori(cell / float(size)))
 	_forget()
 
 
@@ -249,12 +317,15 @@ func _find_cart_way(from: int, to: int) -> PackedInt32Array:
 		return PackedInt32Array([from])
 	if _cart_grid == null:
 		_cart_grid = AStarGrid2D.new()
-		_cart_grid.region = _grid.region
+		var around := Rect2i(_pos(_sim.roads.kinds.keys()[0]), Vector2i.ONE)
+		for cell: int in _sim.roads.kinds:
+			around = around.expand(_pos(cell)).expand(_pos(cell) + Vector2i.ONE)
+		_cart_grid.region = around
 		_cart_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		_cart_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 		_cart_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 		_cart_grid.update()
-		_cart_grid.fill_solid_region(_grid.region, true)
+		_cart_grid.fill_solid_region(around, true)
 		for cell: int in _sim.roads.kinds:
 			if _sim.roads.is_stairs(cell) or _sim.roads.is_wall_foot(cell):
 				continue
@@ -418,7 +489,7 @@ func _update_cell(x: int, z: int) -> void:
 	if _sim.buildings.fields[cell]:
 		cost += FIELD_COST if _sim.buildings.fields[cell] == 1 else FENCE_COST
 	# at least 1 everywhere, or the search would not find the best way
-	_grid.set_point_weight_scale(p, maxf(cost / FASTEST, 1.0))
+	_grid.set_point_weight_scale(p, maxf(cost / FASTEST, 1.0) * _eager)
 
 
 @warning_ignore("integer_division")
@@ -447,5 +518,5 @@ func from_dict(list: Array, trees: Array = []) -> void:
 		wear[cell] = int(list[i + 1])
 		if int(list[i + 2]) > 0:
 			levels[cell] = int(list[i + 2])
-	_read(_grid.region)
+	_read_all()
 	wear_version += 1

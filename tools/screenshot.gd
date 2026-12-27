@@ -41,6 +41,11 @@ func _run() -> void:
 	var defs: Node = root.get_node("DefDatabase")
 	var setup: GameSetup = defs.setup(&"normal")
 	setup.world_seed = int(args[1]) if args.size() > 1 else 1234
+	if args.size() > 2 and args[2] == "big_map":
+		setup.region_size = int(args[3]) if args.size() > 3 else 512
+		await _loading(out, setup)
+		return
+	(load("res://src/game/game_launch.gd") as GDScript).set("at_once", true)
 	(load("res://src/game/game_launch.gd") as GDScript).set("setup", setup)
 	change_scene_to_file("res://scenes/game.tscn")
 	await _frames(10)
@@ -637,6 +642,49 @@ func _free(sim: Simulation, rect: Rect2i) -> bool:
 			if sim.buildings.at(Vector2i(x, z)) != 0:
 				return false
 	return true
+
+
+## A big region: the loading screen with its times, then looks from near and far.
+func _loading(out: String, setup: GameSetup) -> void:
+	(load("res://src/game/game_launch.gd") as GDScript).set("setup", setup)
+	var t := Time.get_ticks_msec()
+	change_scene_to_file("res://scenes/game.tscn")
+	await _frames(3)
+	var worst := 0
+	var shot := false
+	while current_scene == null or not current_scene.get("loaded"):
+		var f := Time.get_ticks_msec()
+		await process_frame
+		worst = maxi(worst, Time.get_ticks_msec() - f)
+		if not shot and Time.get_ticks_msec() - t > 900:
+			shot = true
+			_save(out, "loading")
+	print("loaded in %d ms, the longest wait %d ms" % [Time.get_ticks_msec() - t, worst])
+	var game: Node = current_scene
+	game.runner.clock.set_paused(true)
+	game.runner.simulation.tick = 11 * 60
+	await _frames(5)
+	_save(out, "start")
+	game._ui.visible = false
+	var rig: CameraRig = game.rig
+	for look: Array in [["near", 70.0], ["wide", 170.0], ["high", 240.0], ["highest", rig.farthest]]:
+		rig.distance = look[1]
+		rig.snap()
+		game.region_view.settle()
+		await _frames(4)
+		_save(out, look[0])
+		print("%s: %d k triangles, %d calls; region %d k" % [look[0], Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0,
+			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), game.region_view.triangles / 1000.0])
+	# the sea and the far corner of the land
+	for look: Array in [["bay", Vector2(0.5, 0.8), 2.6], ["corner", Vector2(0.15, 0.15), 0.6]]:
+		rig.target = Vector3(look[1].x, 0, look[1].y) * game.runner.simulation.region.size
+		rig.yaw = look[2]
+		rig.distance = 200.0
+		rig.snap()
+		game.region_view.settle()
+		await _frames(4)
+		_save(out, look[0])
+	quit()
 
 
 func _frames(n: int) -> void:

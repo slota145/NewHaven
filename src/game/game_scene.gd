@@ -3,6 +3,8 @@ extends Node
 ## the camera, the buildings (M3: placing, construction sites, demolishing), the time bar, the goods,
 ## the build bar and the debug panel (F3).
 
+## The loading screen gets a new picture at least this often (ms).
+const SLICE_MS := 40
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 
 var runner: SimRunner
@@ -58,15 +60,26 @@ var _message: Label
 var _message_left := 0.0
 var _wear_shown := -1
 var _wear_timer := 0.0
+## The settlement is there and the game goes on.
+var loaded := false
+var _world := Node3D.new()
+var _thread: Thread
+var _opened := 0
 
 
 func _init() -> void:
+	_world.name = "World"
+	add_child(_world)
 	UiTheme.apply()
 
 
 func _ready() -> void:
+	_opened = Time.get_ticks_msec()
+	set_process(false)
+	set_process_unhandled_input(false)
 	runner = SimRunner.new()
 	runner.name = "SimRunner"
+	runner.set_process(false)
 	add_child(runner)
 	get_tree().quit_on_go_back = false  # the phone's back button opens the menu
 	var saved := GameLaunch.take_saved()
@@ -75,20 +88,114 @@ func _ready() -> void:
 	if testing:
 		GameLaunch.setup = Benchmark.setup()
 		saved = {}
-	var setup := GameLaunch.take() if saved.is_empty() else GameSetup.from_dict((saved["sim"] as Dictionary).get("setup", {}))
-	runner.start_new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
-		DefDatabase.names, DefDatabase.letters, DefDatabase.privileges, DefDatabase.ships, DefDatabase.merchants)
-	var sim := runner.simulation
-	if not saved.is_empty():
-		sim.from_dict(saved["sim"])  # before the views: they show the state they find
-	var map := sim.region
-
-	var world := Node3D.new()
-	world.name = "World"
-	add_child(world)
+	var state: Dictionary = {} if saved.is_empty() else saved["sim"]
+	var setup := GameLaunch.take() if saved.is_empty() else GameSetup.from_dict(state.get("setup", {}))
 	region_view = RegionView.new()
-	world.add_child(region_view)
-	region_view.build(map, DefDatabase.terrains)
+	if GameLaunch.at_once:
+		runner.start(GameLaunch.make(setup, state))
+		_world.add_child(region_view)
+		region_view.build(runner.simulation.region, DefDatabase.terrains)
+		_keep_settlement()
+		region_view.show_sea(runner.simulation.roads.kinds)
+	else:
+		var screen := LoadingScreen.new(GameLaunch.heading(saved))
+		add_child(screen)
+		await _load_slowly(setup, state, saved.get("view", {}))
+		if not is_inside_tree():
+			return
+		_furnish(saved, testing)
+		LoadProgress.finish()
+		# the first pictures are the slowest: behind the cover
+		for i: int in 3:
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+		screen.queue_free()
+		_go()
+		return
+	_furnish(saved, testing)
+	_go()
+
+
+func _go() -> void:
+	loaded = true
+	runner.set_process(true)
+	set_process(true)
+	set_process_unhandled_input(true)
+
+
+## Founds or loads the settlement a piece at a time, so that the loading screen can move.
+func _load_slowly(setup: GameSetup, state: Dictionary, view: Dictionary) -> void:
+	await get_tree().process_frame
+	LoadProgress.stage(0.0, 0.5)
+	var sim: Simulation = await _beside(GameLaunch.make.bind(setup, state))
+	if sim == null:
+		return
+	runner.start(sim)
+	var map := sim.region
+	_world.add_child(region_view)
+	region_view.begin(map, DefDatabase.terrains)
+	_keep_settlement()
+	var list := region_view.chunk_list()
+	var from := Vector2(float(view.get("x", map.size * 0.5)), float(view.get("z", map.size * 0.55)))
+	LoadProgress.stage(0.5, 0.85)
+	var since := Time.get_ticks_msec()
+	for i: int in list.size():
+		region_view.first_look(list[i], from)
+		if Time.get_ticks_msec() - since > SLICE_MS:
+			LoadProgress.part(i / float(list.size()), (i + 8.0) / list.size())
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+			since = Time.get_ticks_msec()
+	LoadProgress.stage(0.85, 0.93)
+	await _beside(func() -> void:
+		region_view.work_out_sea(sim.roads.kinds)
+		LoadProgress.part(0.5, 1.0)
+		region_view.work_out_puddles())
+	if not is_inside_tree():
+		return
+	region_view.put_sea()
+	LoadProgress.stage(0.93, 0.98)
+	var far: Surroundings = await _beside(region_view.surroundings)
+	if far == null:
+		return
+	region_view.add_surroundings(far)
+	await get_tree().process_frame
+
+
+## Waits, frame after frame, for work done by another thread. Null when the scene was left meanwhile.
+func _beside(work: Callable) -> Variant:
+	_thread = Thread.new()
+	_thread.start(work)
+	while _thread and _thread.is_alive():
+		await get_tree().process_frame
+	if _thread == null or not is_inside_tree():
+		return null
+	var out: Variant = _thread.wait_to_finish()
+	_thread = null
+	return out
+
+
+func _exit_tree() -> void:
+	if _thread:
+		_thread.wait_to_finish()
+		_thread = null
+
+
+## The ground under the settlement is always drawn in full.
+func _keep_settlement() -> void:
+	var sim := runner.simulation
+	for id: int in sim.buildings.buildings:
+		region_view.keep_near_rect(sim.buildings.buildings[id].rect())
+	region_view.keep_near(PackedInt32Array(sim.roads.kinds.keys()))
+
+
+## Everything that lives on the region, and the interface.
+func _furnish(saved: Dictionary, testing: bool) -> void:
+	var sim := runner.simulation
+	var map := sim.region
+	var world := _world
 	var day_night := DayNightView.new()
 	world.add_child(day_night)
 	day_night.setup(sim, runner.clock, region_view)
@@ -209,7 +316,7 @@ func _ready() -> void:
 	office.setup(sim, runner.clock, region_view.ground_material)
 	citizens_view.office = office
 	sim.events.roads_changed.connect(_on_roads_changed)
-	region_view.show_sea(sim.roads.kinds)
+	sim.events.building_placed.connect(func(id: int) -> void: region_view.keep_near_rect(sim.buildings.buildings[id].rect()))
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
 	sim.events.trees_removed.connect(region_view.rebuild_trees)
 	sim.events.trees_grown.connect(region_view.rebuild_trees)
@@ -219,8 +326,11 @@ func _ready() -> void:
 	rig.ground_height = func(x: float, z: float) -> float: return map.surface_m(floori(x), floori(z))
 	rig.target = Vector3(map.size * 0.5, 0.0, map.size * 0.55)
 	rig.distance = 70.0
+	if map.size > RegionView.STREAM_FROM:
+		rig.farthest = minf(CameraRig.MAX_DISTANCE + (map.size - RegionView.STREAM_FROM) * 0.5, 420.0)
 	world.add_child(rig)
 	day_night.rig = rig
+	region_view.rig = rig
 	citizens_view.rig = rig
 	port_life.rig = rig
 	birds.rig = rig
@@ -461,11 +571,14 @@ func _ready() -> void:
 
 func _on_roads_changed(cells: PackedInt32Array) -> void:
 	_wear_timer = 0.0
+	region_view.keep_near(cells)
 	# foam runs up to the walls of quays
+	var wet := PackedInt32Array()
 	for cell: int in cells:
 		if runner.simulation.region.terrain[cell] == RegionMap.WATER:
-			region_view.show_sea(runner.simulation.roads.kinds)
-			return
+			wet.append(cell)
+	if not wet.is_empty():
+		region_view.show_sea(runner.simulation.roads.kinds, wet)
 
 
 ## The camera goes to the ship.
@@ -512,6 +625,7 @@ func _start_benchmark() -> void:
 	benchmark = Benchmark.new()
 	benchmark.runner = runner
 	benchmark.rig = rig
+	benchmark.loaded_in = (Time.get_ticks_msec() - _opened) / 1000.0
 	benchmark.finished.connect(func(report: String) -> void:
 		GameLaunch.benchmark_report = report
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE))
@@ -585,7 +699,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if saver == null or not is_node_ready():
+	if saver == null or not loaded:
 		return
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -700,7 +814,7 @@ func _load(path: String) -> void:
 		saves.show_note("Tego zapisu nie da się wczytać.", true)
 		return
 	saver.autosave()
-	get_tree().change_scene_to_file.call_deferred(GameLaunch.GAME_SCENE)
+	GameLaunch.enter(get_tree())
 
 
 func _leave() -> void:

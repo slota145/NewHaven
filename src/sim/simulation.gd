@@ -277,6 +277,7 @@ func from_dict(d: Dictionary) -> void:
 	if saved_version != region.version or saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():
 		world_seed = saved_seed
 		region = RegionGenerator.generate(world_seed, saved_size, saved_version)
+		fleet.forget_charts()
 		buildings = BuildingSystem.new(self)
 		roads = RoadSystem.new(self)
 		paths = PathGrid.new(self)

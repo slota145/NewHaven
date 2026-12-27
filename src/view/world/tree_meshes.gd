@@ -33,6 +33,18 @@ static func conifer() -> ArrayMesh:
 	return b.build()
 
 
+## Trees of every kind (RegionMap.TREE_LEAFY, TREE_CONIFER) seen from far away: two blocks.
+static func simple(kind: int) -> ArrayMesh:
+	var b := MeshBuilder.new()
+	if kind == RegionMap.TREE_LEAFY:
+		b.box(Vector3(-0.95, 1.2, -0.95), Vector3(0.95, 2.6, 0.95), Color(LEAFY, 1.0))
+		b.box(Vector3(-0.6, 2.6, -0.6), Vector3(0.6, 3.2, 0.6), Color(LEAFY, 1.0))
+	else:
+		b.box(Vector3(-0.95, 0.8, -0.95), Vector3(0.95, 2.3, 0.95), Color(CONIFER, 0.5))
+		b.box(Vector3(-0.5, 2.3, -0.5), Vector3(0.5, 4.4, 0.5), Color(CONIFER, 0.5))
+	return b.build()
+
+
 # --- a tree in pieces (FellingView): everything is measured from the top of the stump ------------------------------
 
 static func crown_count(kind: int) -> int:

@@ -52,19 +52,28 @@ func _generate(world_seed: int, region_size: int) -> void:
 
 
 static func draw_map(map: RegionMap, colors: Array[Color]) -> Image:
-	var image := Image.create_empty(map.size, map.size, false, Image.FORMAT_RGB8)
-	for z: int in map.size:
-		for x: int in map.size:
-			var kind := map.terrain_at(x, z)
-			var depth := map.height_m(x, z) - map.water_level_m()
+	var size := map.size
+	var heights := map.heights
+	var terrain := map.terrain
+	var data := PackedByteArray()
+	data.resize(size * size * 3)
+	for z: int in size:
+		for x: int in size:
+			var i := z * size + x
+			var depth := (heights[i] - map.water_level) * RegionMap.HEIGHT_STEP
 			var light := 0.85 + clampf(depth * (0.05 if depth < 0.0 else 0.03), -0.5, 0.3)
 			# slopes facing north-west are lighter, like on a drawn map
-			light += clampf((map.height_m(x, z) - map.height_m(x - 1, z - 1)) * 0.25, -0.2, 0.2)
-			var c := colors[kind]
-			image.set_pixel(x, z, Color(c.r * light, c.g * light, c.b * light))
+			light += clampf((heights[i] - heights[maxi(z - 1, 0) * size + maxi(x - 1, 0)]) * RegionMap.HEIGHT_STEP * 0.25, -0.2, 0.2)
+			var c := colors[terrain[i]]
+			data[i * 3] = clampi(roundi(c.r * light * 255.0), 0, 255)
+			data[i * 3 + 1] = clampi(roundi(c.g * light * 255.0), 0, 255)
+			data[i * 3 + 2] = clampi(roundi(c.b * light * 255.0), 0, 255)
+	var leafy := Color("#2f6b34")
+	var conifer := Color("#1f4a3a")
 	for i: int in map.tree_cells.size():
-		var cell := map.tree_cells[i]
-		var shade := Color("#2f6b34") if map.tree_kinds[i] == RegionMap.TREE_LEAFY else Color("#1f4a3a")
-		@warning_ignore("integer_division")
-		image.set_pixel(cell % map.size, cell / map.size, shade)
-	return image
+		var at := map.tree_cells[i] * 3
+		var shade := leafy if map.tree_kinds[i] == RegionMap.TREE_LEAFY else conifer
+		data[at] = shade.r8
+		data[at + 1] = shade.g8
+		data[at + 2] = shade.b8
+	return Image.create_from_data(size, size, false, Image.FORMAT_RGB8, data)

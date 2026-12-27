@@ -56,6 +56,8 @@ func populate() -> void:
 	animals.clear()
 	herds.clear()
 	var area := float(_sim.region.size * _sim.region.size) / 65536.0
+	if area > 1.0:
+		area = sqrt(area)  # big regions have more game, but every herd is work for the simulation
 	for kind: int in Animal.Kind.size():
 		for i: int in maxi(roundi(HERDS[kind] * area), 1):
 			var spot := _home(kind, i)

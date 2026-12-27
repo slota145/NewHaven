@@ -7,7 +7,7 @@ extends Resource
 const MAX_FAMILIES := 20
 const MAX_CHILDREN_PER_FAMILY := 3
 const MAX_GOODS := 999
-const REGION_SIZES: Array[int] = [128, 192, 256]
+const REGION_SIZES: Array[int] = [128, 192, 256, 512]
 const MAX_SEED := 999999
 
 @export var display_name: String

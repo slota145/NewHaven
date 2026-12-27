@@ -328,6 +328,13 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
 
 **Świat i przygoda**
 - **Mapa kontynentu jak pergamin kartografa** — zwiadowcy i statki dorysowują ziemie; nazwy nadaje gracz.
+  Plan „duża mapa i kontynent” (przyjęty 2026-12-27; prompty: `assets/concepts/map/continent_map.md`):
+  1. ✅ technika: region 512 m, daleki teren prościej, szybsze drogi, ekran wczytywania (potem 1024 m, gdy telefon da radę);
+  2. ciekawsza kraina: kilka zatok, wyspy, jeziora, większe góry i lasy, od razu jako wycinek kontynentu, żeby rzeki i brzegi pasowały do sąsiadów;
+  3. mapa kontynentu: pergamin i mgła, oddalanie zamienia osadę w rysunek, w nowej grze wybiera się miejsce na osadę;
+  4. zwiadowcy i statki badawcze dorysowują ziemie, gracz je nazywa;
+  5. druga osada i handel między własnymi osadami.
+  Istniejące osady zostają takie, jakie są; mniejsze mapy pozostają do wyboru.
 - **Listy ze Starego Kontynentu** — zamówienia („prześlijcie 200 desek”), w zamian osadnicy, technologie, rzadkie towary.
 - **Flaga i herb osady do zaprojektowania** z gotowych elementów (fikcyjne, decyzja D17).
 

@@ -11,14 +11,46 @@ var indices := PackedInt32Array()
 
 func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, color: Color) -> void:
 	var start := vertices.size()
-	vertices.append_array([a, b, c, d])
-	normals.append_array([normal, normal, normal, normal])
-	colors.append_array([color, color, color, color])
+	vertices.append(a)
+	vertices.append(b)
+	vertices.append(c)
+	vertices.append(d)
+	for i: int in 4:
+		normals.append(normal)
+		colors.append(color)
 	# Godot draws clockwise triangles as front faces: (b - a) x (c - a) must point away from the normal
 	if (b - a).cross(c - a).dot(normal) > 0.0:
-		indices.append_array([start, start + 2, start + 1, start, start + 3, start + 2])
+		indices.append(start)
+		indices.append(start + 2)
+		indices.append(start + 1)
+		indices.append(start)
+		indices.append(start + 3)
+		indices.append(start + 2)
 	else:
-		indices.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
+		indices.append(start)
+		indices.append(start + 1)
+		indices.append(start + 2)
+		indices.append(start)
+		indices.append(start + 2)
+		indices.append(start + 3)
+
+
+## A level square seen from above, its corner of the lowest x and z at (x, z).
+func top(x: float, y: float, z: float, side: float, color: Color) -> void:
+	var start := vertices.size()
+	vertices.append(Vector3(x, y, z))
+	vertices.append(Vector3(x + side, y, z))
+	vertices.append(Vector3(x + side, y, z + side))
+	vertices.append(Vector3(x, y, z + side))
+	for i: int in 4:
+		normals.append(Vector3.UP)
+		colors.append(color)
+	indices.append(start)
+	indices.append(start + 1)
+	indices.append(start + 2)
+	indices.append(start)
+	indices.append(start + 2)
+	indices.append(start + 3)
 
 
 ## An axis-aligned box from lo to hi (all six faces, or without the bottom).

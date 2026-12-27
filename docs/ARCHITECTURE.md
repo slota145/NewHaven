@@ -770,7 +770,7 @@ Notatki z realizacji:
   dorastanie, przeprowadzki i ukończone budowy; UI składa zdania. Imiona: `data/names/names_default.tres`.
   Próba: 4 rodziny + domy → po 83 dniach 65 osób w 19 rodzinach, 49% kobiet.
 - **M5b:** `NewGameScreen` składa jeden `GameSetup` (zestaw + własne zmiany: nazwa osady, rodziny, dzieci, zapasy,
-  region 128/192/256 m, ziarno jako liczba albo słowo, tempo budowy i dorastania, długość dnia, budowanie za darmo) i
+  region 128/192/256/512 m, ziarno jako liczba albo słowo, tempo budowy i dorastania, długość dnia, budowanie za darmo) i
   przekazuje go przez `GameLaunch`. Tempa działają przez `GameSetup.apply_to()` — kopię `BalanceConfig` na czas tej gry,
   więc systemy czytają tylko `sim.balance`. Całe ustawienia są w zapisie gry. Podgląd mapy (`RegionPreview`) generuje
   region w wątku roboczym. Region 256 m startuje ok. 4 s na rendererze programowym (na telefonie niesprawdzone).
@@ -1026,3 +1026,13 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Gdy ktoś jest w środku, `SeaGuests.expected` losuje się `KNOWN` (3 dni) wcześniej, a nie dopiero przy wypłynięciu; kupiec przypływa ten sam, chyba że nie ma już nic, co lubi. Duży statek czeka na powitanie najwyżej `PATIENCE`; kapitan idzie do trapu (`Act.WELCOME`), potem wpisuje statek na tablicę.
   Widok: `HarbourOfficeModels` (ośmioboczna wieża, skrzydło, maszt, tablica) i `OfficeView`: kapitan chodzi po galerii, schodach i dziedzińcu w sekundach widoku, a kreda na tablicy i bandera na maszcie zmieniają się dopiero, gdy naprawdę tam dojdzie. Symulacja o tym nie wie.
   UI: `BoardPanel` („Tablica portu”) otwierany z panelu budynku i z panelu portu; pozostałe panele bez zmian. Nowych dźwięków brak (budżet 10 MB jest pełny). Test wydajności ma numer 9 (doszedł kapitanat).
+- **Duża mapa, krok 1: 512 m (2026-12-27):** `GameSetup.REGION_SIZES` ma teraz 512 („ogromny”), kilometr dojdzie po sprawdzeniu na telefonie. Mniejsze regiony i stare zapisy są dokładnie takie jak były (pilnuje tego suma kontrolna w `test_big_region`).
+  **Widok:** regiony większe niż `RegionView.STREAM_FROM` (256) rysują się z trzech rodzajów kawałków (`RegionChunk`): NEAR = każda komórka i całe drzewa, MIDDLE = bloki 2 m i proste drzewa, FAR = bloki 4 m z koronami w siatce terenu. FAR jest zawsze w pamięci, resztę dorabia jedno zadanie w `WorkerThreadPool`, gdy kamera się przesunie.
+  Pod osadą (budynki, drogi, zmieniony teren: `keep_near…`) zawsze jest NEAR, bo domy i drogi leżą na prawdziwym gruncie. Boki kawałków schodzą `SKIRT` pod ziemię, więc między różnymi blokami nie ma szpar. `settle()` dorabia wszystko od razu (testy, zrzuty).
+  Nad dużym regionem kamera wznosi się wyżej (`CameraRig.farthest`), a mgła rzednie. Morze po zbudowaniu nabrzeża liczy się od nowa tylko wokół niego (`show_sea(kinds, cells)`).
+  **Szybkość:** GDScript na kilku wątkach naraz nie przyspiesza (wątki czekają na siebie przy wywołaniach funkcji; zmierzone też na wydaniu release), więc zamiast tego jest mniej pracy na komórkę: `RegionShape.begin_row`, `PathGrid._read_all` (20×), `SeaChart._flood` (8×, i tylko gdy zmieniło się coś na wodzie), ciasne pętle w `TerrainMesher`.
+  Szukanie dróg w dużych regionach jest „niecierpliwe” (`PathGrid.EAGER`): dwa razy szybsze, drogi dłuższe najwyżej o kilka procent. Hierarchicznych dróg na razie nie trzeba. Dzikich stad przybywa z pierwiastkiem powierzchni.
+  Pomiary (kontener, 1024 m): symulacja 12,3 s → 2,2 s, krok 1318 → 335 µs, rysowanie 9,8 mln trójkątów → 3,3 mln w pamięci.
+  **Wczytywanie:** `LoadingScreen` + `LoadProgress` (kto pracuje, mówi `part`; pasek nie cofa się). `GameLaunch.enter` pokazuje ekran jeszcze w menu, `GameScene._load_slowly` liczy symulację w osobnym wątku, a kawałki po `SLICE_MS`. `GameLaunch.at_once` (domyślnie headless) = scena gotowa w pierwszej klatce, jak dawniej.
+  **Test wydajności:** drugi przycisk „Ogromna mapa” (`Benchmark.big`): 2 etapy na 512 m, widok z najwyższa, lot kamery i czas wczytania. Zwykły test bez zmian (nadal numer 9).
+  Kraina w dużym regionie to nadal dawny kształt, tylko z dłuższymi zatokami (`_stretch`). Zatoki, wyspy, jeziora i góry (krok 2) będą nową wersją `RegionShape`, więc gry zaczęte teraz zachowają swój ląd.

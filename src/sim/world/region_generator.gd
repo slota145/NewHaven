@@ -16,6 +16,11 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 	var shape := RegionShape.new(world_seed, size, version)
 	var forest := RegionShape.noise(world_seed + 2, 0.035, 3)
 	var moisture := RegionShape.noise(world_seed + 3, 0.05, 2)
+	# worked on as local arrays: much faster than reaching into the map for every cell
+	var heights := PackedInt32Array()
+	heights.resize(size * size)
+	var crags := PackedByteArray()
+	crags.resize(size * size)
 	var sea := PackedFloat32Array()  # > 0: how far into the sea (m)
 	sea.resize(size * size)
 	var stony := PackedByteArray()
@@ -23,38 +28,49 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 	var by_rock := PackedByteArray()
 	by_rock.resize(size * size)
 	for z: int in size:
-		var river := shape.river_x(z)
-		var half := shape.river_half(z)
+		if z % 16 == 0:
+			LoadProgress.part(0.5 * z / size, 0.5 * (z + 16) / size)
+		shape.begin_row(z)
 		for x: int in size:
 			var i := z * size + x
-			map.heights[i] = roundi(shape.height_m(x, z, river, half) / STEP)
+			heights[i] = roundi(shape.height_in_row(x, z) / STEP)
 			sea[i] = shape.sea
-			stony[i] = 1 if shape.on_crag or shape.on_rubble else 0
-			by_rock[i] = 1 if shape.by_rock else 0
-			map.crags[i] = 1 if shape.on_crag and version >= 3 else 0
+			if shape.on_crag:
+				stony[i] = 1
+				crags[i] = 1 if version >= 3 else 0
+			elif shape.on_rubble:
+				stony[i] = 1
+			if shape.by_rock:
+				by_rock[i] = 1
+	map.heights = heights
+	map.crags = crags
 
-	# terrain kinds
+	# terrain kinds, and trees: dense in forests, a few on meadows; conifers on higher ground
+	var terrain := PackedByteArray()
+	terrain.resize(size * size)
+	var water_level := map.water_level
+	var rocky := floori(6.3 / STEP) + 1
 	for z: int in size:
+		if z % 16 == 0:
+			LoadProgress.part(0.5 + 0.25 * z / size, 0.5 + 0.25 * (z + 16) / size)
 		for x: int in size:
 			var i := z * size + x
-			var h: int = map.heights[i]
+			var h := heights[i]
+			if h < water_level:
+				terrain[i] = RegionMap.WATER
+				continue
 			var kind := RegionMap.MEADOW
-			if h < map.water_level:
-				kind = RegionMap.WATER
-			elif sea[i] == 0.0 and h <= map.water_level + 3 and _near_sea(map, sea, x, z, 4):
+			var low := h <= water_level + 3
+			if low and sea[i] == 0.0 and _near_sea(map, sea, x, z, 4):
 				kind = RegionMap.SAND
-			elif stony[i] or h * STEP > 6.3 or _steepness(map, x, z) >= 4:
+			elif stony[i] or h >= rocky or x > 0 and absi(h - heights[i - 1]) >= 4 or x < size - 1 and absi(h - heights[i + 1]) >= 4 \
+					or z > 0 and absi(h - heights[i - size]) >= 4 or z < size - 1 and absi(h - heights[i + size]) >= 4:
 				kind = RegionMap.ROCK
-			elif h <= map.water_level + 3 and moisture.get_noise_2d(x, z) > 0.2 and not _near_sea(map, sea, x, z, 10):
+			elif low and moisture.get_noise_2d(x, z) > 0.2 and not _near_sea(map, sea, x, z, 10):
 				kind = RegionMap.MARSH
 			elif forest.get_noise_2d(x, z) > 0.12:
 				kind = RegionMap.FOREST
-			map.terrain[i] = kind
-
-	# trees: dense in forests, a few on meadows; conifers on higher ground
-	for z: int in size:
-		for x: int in size:
-			var kind: int = map.terrain[z * size + x]
+			terrain[i] = kind
 			var chance := 0.0
 			if kind == RegionMap.FOREST:
 				chance = 0.32
@@ -62,24 +78,14 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 				chance = 0.012
 			elif kind == RegionMap.MARSH:
 				chance = 0.03
-			if by_rock[z * size + x]:
+			if by_rock[i]:
 				chance *= 0.15
 			if chance > 0.0 and hash01(world_seed, x, z) < chance:
-				map.tree_cells.append(z * size + x)
-				var high := map.height(x, z) * STEP > 5.0
-				var conifer := hash01(world_seed + 11, x, z) < (0.7 if high else 0.25)
+				map.tree_cells.append(i)
+				var conifer := hash01(world_seed + 11, x, z) < (0.7 if h * STEP > 5.0 else 0.25)
 				map.tree_kinds.append(RegionMap.TREE_CONIFER if conifer else RegionMap.TREE_LEAFY)
+	map.terrain = terrain
 	return map
-
-
-## Biggest height difference (in steps) to a neighbour.
-static func _steepness(map: RegionMap, x: int, z: int) -> int:
-	var h := map.height(x, z)
-	var most := 0
-	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		if map.in_bounds(x + d.x, z + d.y):
-			most = maxi(most, absi(h - map.height(x + d.x, z + d.y)))
-	return most
 
 
 ## Whether the sea is within r cells: straight south, in newer regions (with bays) also to the sides.

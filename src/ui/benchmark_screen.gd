@@ -4,7 +4,8 @@ extends ColorRect
 ## to fit one screenshot.
 
 signal back_pressed
-signal start_pressed
+## big: on the biggest region instead of the usual one.
+signal start_pressed(big: bool)
 
 ## The report to show (lines; those with tabs are the table).
 var report := ""
@@ -28,15 +29,19 @@ func _ready() -> void:
 			copy.text = "Skopiowano")
 		top.add_child(copy)
 	var start := UiStyle.button("Zacznij test" if report == "" else "Powtórz test", Vector2(170, 52))
-	start.pressed.connect(start_pressed.emit)
+	start.pressed.connect(start_pressed.emit.bind(false))
 	top.add_child(start)
+	var far := UiStyle.button("Ogromna mapa", Vector2(170, 52))
+	far.pressed.connect(start_pressed.emit.bind(true))
+	top.add_child(far)
 	var back := UiStyle.button("Wróć", Vector2(120, 52))
 	back.pressed.connect(back_pressed.emit)
 	top.add_child(back)
 	if report == "":
 		var about := UiStyle.label("Gra zbuduje coraz większe wioski, z portem, warsztatami i zwierzętami, także w deszczu, i zmierzy, jak płynnie działają. Trwa to kilka minut. "
 			+ "Nie wychodź wtedy z gry i nie wygaszaj ekranu. Twoje zapisy pozostaną nietknięte. "
-			+ "Na końcu zobaczysz tabelę, którą możesz sfotografować albo skopiować.", 22)
+			+ "Na końcu zobaczysz tabelę, którą możesz sfotografować albo skopiować. "
+			+ "„Ogromna mapa” to krótszy test na krainie 512 × 512 m: widok z wysoka i lot kamery nad lasami.", 22)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(about)
 		return

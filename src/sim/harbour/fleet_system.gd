@@ -47,6 +47,7 @@ var _next_id := 1
 var _plain_cutter: ShipDef
 ## Charts for small and for big ships, and for which state of the harbour they are.
 var _charts: Array[SeaChart] = [null, null]
+var _chart_taken: Dictionary[int, bool] = {}
 var _chart_of := -1
 ## Where people stand at a launch, by yard.
 var _stands: Dictionary[int, PackedInt32Array] = {}
@@ -201,11 +202,20 @@ func _wake(b: Building) -> void:
 func chart(big := false) -> SeaChart:
 	var version := _sim.buildings.version * 100003 + _sim.roads.version
 	if _chart_of != version:
-		_charts = [null, null]
 		_chart_of = version
+		var taken := SeaChart.taken_water(_sim)
+		if taken != _chart_taken:  # most of what is built stands on land
+			_charts = [null, null]
+			_chart_taken = taken
 	if _charts[int(big)] == null:
 		_charts[int(big)] = SeaChart.new(_sim, big)
 	return _charts[int(big)]
+
+
+## Another region: nothing of the old sea counts.
+func forget_charts() -> void:
+	_charts = [null, null]
+	_chart_of = -1
 
 
 func chart_for(boat: Boat) -> SeaChart:

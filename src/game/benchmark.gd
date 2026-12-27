@@ -36,11 +36,23 @@ const PREPARE_LIMIT_SECONDS := 60.0
 const COLUMNS: Array[String] = ["Ludzie", "Budynki", "Zwierzęta", "FPS z góry", "najgorszy 1%", "FPS z bliska", "najgorszy 1%", "FPS w porcie", "FPS w deszczu",
 	"Symulacja ms/tick", "Tempo ×8", "CPU ms", "GPU ms", "Rysowania", "Trójkąty tys."]
 
+## On a big region: two stages only, and in place of the port and the rain the view from as high as one can go and a flight
+## over the land, while its chunks are worked out.
+const BIG_SIZE := 512
+const BIG_STAGES: Array[int] = [1, 4]
+const BIG_COLUMNS: Dictionary[int, String] = {7: "FPS najwyżej", 8: "FPS w locie"}
+## How fast the camera flies (m/s).
+const FLIGHT := 45.0
+
 signal finished(report: String)
 
 ## Units at each stage and seconds of measuring one view (tests use less).
 static var stages: Array[int] = [1, 2, 4, 7, 10]
 static var seconds := 5.0
+static var big := false
+## How long the game scene needed to get ready (s).
+var loaded_in := 0.0
+var _speed := 0.0
 
 var runner: SimRunner
 var rig: CameraRig
@@ -58,7 +70,7 @@ static func setup() -> GameSetup:
 	var s := DefDatabase.setup(&"sandbox")
 	s.settlement_name = "Test wydajności"
 	s.world_seed = SEED
-	s.region_size = 256
+	s.region_size = BIG_SIZE if big else 256
 	s.starting_families = 1
 	s.starting_children = 0
 	s.build_time_multiplier = 0.01
@@ -110,20 +122,31 @@ func run() -> void:
 	sim.weather.forced = 0.0
 	@warning_ignore("integer_division")
 	_centre = Vector2i(sim.routine.camp() % sim.region.size, sim.routine.camp() / sim.region.size)
-	for i: int in stages.size():
-		var title := "Test wydajności: etap %d z %d" % [i + 1, stages.size()]
+	var steps := BIG_STAGES if big and stages.size() > 2 else stages
+	for i: int in steps.size():
+		var title := "Test wydajności: etap %d z %d" % [i + 1, steps.size()]
 		_label.text = title + " · buduję wioskę"
-		await _grow(stages[i])
+		await _grow(steps[i])
 		_label.text = title + " · mija dzień"
 		var tick_ms := await _pass_day()
 		_label.text = "%s · %d osób" % [title, sim.population.count()]
 		runner.clock.set_speed_index(SimClock.SPEEDS.size() - 1)
 		var far := await _measure(FAR)
 		var near := await _measure(NEAR)
-		var port := await _measure(NEAR * 1.6, _port + Vector2i(0, 8)) if _port.x >= 0 else near
-		sim.weather.forced = 1.0
-		var rain := await _measure(NEAR)
-		sim.weather.forced = 0.0
+		var port := near
+		var rain := near
+		if big:
+			port = await _measure(rig.farthest)
+			_speed = FLIGHT
+			@warning_ignore("integer_division")
+			rain = await _measure(FAR, Vector2i(sim.region.size / 5, sim.region.size / 5))
+			_speed = 0.0
+		else:
+			if _port.x >= 0:
+				port = await _measure(NEAR * 1.6, _port + Vector2i(0, 8))
+			sim.weather.forced = 1.0
+			rain = await _measure(NEAR)
+			sim.weather.forced = 0.0
 		runner.clock.set_paused(true)
 		if _stopped != "":
 			break
@@ -356,6 +379,7 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 		var now := Time.get_ticks_usec()
 		times.append((now - last) / 1000.0)
 		rig.yaw += (now - last) / 1000000.0 * 0.15
+		rig.target += Vector3(1.0, 0.0, 0.4) * (now - last) / 1000000.0 * _speed
 		last = now
 		cpu += RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu()
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(view)
@@ -402,10 +426,16 @@ func _report() -> String:
 			DisplayServer.screen_get_refresh_rate(), roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)],
 		"Płynnie (co najmniej 30 FPS): do %d osób" % _smooth_people if _smooth_people else "Płynnie (co najmniej 30 FPS): na żadnym etapie",
 	]
-	lines.append("Test nr %d: z portem, warsztatami, zwierzętami i deszczem. Mierzy więcej niż dawny, więc wyników nie porównuj z tamtymi." % TEST)
+	var columns := COLUMNS.duplicate()
+	if big:
+		lines.append("Test nr %d na ogromnej mapie (%d m), wczytanej w %.1f s: widok z najwyższa i lot nad krainą zamiast portu i deszczu." % [TEST, BIG_SIZE, loaded_in])
+		for i: int in BIG_COLUMNS:
+			columns[i] = BIG_COLUMNS[i]
+	else:
+		lines.append("Test nr %d: z portem, warsztatami, zwierzętami i deszczem. Mierzy więcej niż dawny, więc wyników nie porównuj z tamtymi." % TEST)
 	if _stopped != "":
 		lines.append("Test %s." % _stopped)
-	lines.append("\t".join(PackedStringArray(COLUMNS)))
+	lines.append("\t".join(PackedStringArray(columns)))
 	for row: PackedStringArray in _rows:
 		lines.append("\t".join(row))
 	return "\n".join(lines)

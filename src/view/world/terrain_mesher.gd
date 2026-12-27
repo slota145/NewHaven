@@ -16,37 +16,159 @@ const BOTTOM := -12.0
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 
-## colors / vegetation: per terrain kind (RegionMap.TERRAIN_IDS order).
-## Returns {"ground": MeshBuilder, "water": MeshBuilder}.
+## How far the sides at the edge of a chunk go on under the ground when its neighbour may be drawn in bigger blocks (m).
+const SKIRT := 2.0
+
+
+## colors / vegetation: per terrain kind (RegionMap.TERRAIN_IDS order). skirts: the chunks around may be coarse ones.
+## Returns {"ground": MeshBuilder, "water": MeshBuilder}. May run beside the main thread.
 static func build_chunk(map: RegionMap, x0: int, z0: int, n: int, colors: Array[Color],
-		vegetation: PackedFloat32Array) -> Dictionary:
+		vegetation: PackedFloat32Array, skirts := false) -> Dictionary:
 	var ground := MeshBuilder.new()
 	var water := MeshBuilder.new()
 	var step := RegionMap.HEIGHT_STEP
-	for z: int in range(z0, mini(z0 + n, map.size)):
-		for x: int in range(x0, mini(x0 + n, map.size)):
-			var kind := map.terrain_at(x, z)
-			var top := map.height(x, z) * step
+	var size := map.size
+	var heights := map.heights
+	var terrain := map.terrain
+	var jitter_seed := map.world_seed + 99
+	var x1 := mini(x0 + n, size)
+	var z1 := mini(z0 + n, size)
+	for z: int in range(z0, z1):
+		for x: int in range(x0, x1):
+			var cell := z * size + x
+			var kind := terrain[cell]
+			var h := heights[cell]
+			var top := h * step
+			var jitter := 0.95 + 0.1 * RegionGenerator.hash01(jitter_seed, x, z)
+			var base := colors[kind]
+			if kind == RegionMap.WATER:
+				base = BED
+				water.top(x, WATER_Y, z, 1.0, Color.WHITE)
+			elif kind == RegionMap.ROCK:
+				base = _stone_top(map, x, z, base)
+			ground.top(x, top, z, 1.0, Color(base.r * jitter, base.g * jitter, base.b * jitter, vegetation[kind]))
+			# in the order of NEIGHBOURS
+			for k: int in 4:
+				var edge := false
+				var outside := false
+				var next := cell
+				if k == 0:
+					edge = x == x1 - 1
+					outside = x == size - 1
+					next += 1
+				elif k == 1:
+					edge = x == x0
+					outside = x == 0
+					next -= 1
+				elif k == 2:
+					edge = z == z1 - 1
+					outside = z == size - 1
+					next += size
+				else:
+					edge = z == z0
+					outside = z == 0
+					next -= size
+				var low := BOTTOM
+				if not outside:
+					if edge and skirts:
+						low = mini(heights[next], h) * step - SKIRT
+					elif heights[next] >= h:
+						continue
+					else:
+						low = heights[next] * step
+				if low < top:
+					if kind == RegionMap.ROCK and top - low > 1.0:
+						_rock_wall(ground, map, x, z, NEIGHBOURS[k], low, top)
+					else:
+						_side(ground, x, z, NEIGHBOURS[k], low, top, base, side_color(kind))
+	return {"ground": ground, "water": water}
+
+
+## The same chunk seen from far away, in bigger blocks; trees: cells of trees drawn as simple blocks of leaves, by kind
+## (none when somebody else draws them). Every side at its edge goes on under the ground, so that no gaps show towards
+## chunks in blocks of another size.
+static func build_coarse(map: RegionMap, x0: int, z0: int, n: int, block: int, colors: Array[Color],
+		vegetation: PackedFloat32Array, trees: Array[PackedInt32Array] = []) -> Dictionary:
+	var ground := MeshBuilder.new()
+	var water := MeshBuilder.new()
+	var step := RegionMap.HEIGHT_STEP
+	var size := map.size
+	var heights := map.heights
+	var terrain := map.terrain
+	@warning_ignore("integer_division")
+	var wide := n / block
+	var tops := PackedFloat32Array()
+	tops.resize(wide * wide)
+	var kinds := PackedByteArray()
+	kinds.resize(wide * wide)
+	var wet := false
+	var many := PackedInt32Array()
+	for j: int in wide:
+		for i: int in wide:
+			many.clear()
+			many.resize(6)
+			var land := 0
+			var bed := 0
+			for z: int in range(z0 + j * block, z0 + (j + 1) * block):
+				for cell: int in range(z * size + x0 + i * block, z * size + x0 + (i + 1) * block):
+					many[terrain[cell]] += 1
+					if terrain[cell] == RegionMap.WATER:
+						bed += heights[cell]
+					else:
+						land += heights[cell]
+			var under := many[RegionMap.WATER]
+			wet = wet or under > 0
+			var kind := RegionMap.WATER
+			if under * 2 < block * block:
+				kind = RegionMap.MEADOW
+				for k: int in RegionMap.WATER:
+					if many[k] > many[kind]:
+						kind = k
+			kinds[j * wide + i] = kind
+			tops[j * wide + i] = roundi(bed / float(under)) * step if kind == RegionMap.WATER else roundi(land / float(block * block - under)) * step
+	for j: int in wide:
+		for i: int in wide:
+			var x := x0 + i * block
+			var z := z0 + j * block
+			var kind := kinds[j * wide + i]
+			var top := tops[j * wide + i]
 			var jitter := 0.95 + 0.1 * RegionGenerator.hash01(map.world_seed + 99, x, z)
 			var base := colors[kind]
 			if kind == RegionMap.WATER:
 				base = BED
-			if kind == RegionMap.ROCK:
+			elif kind == RegionMap.ROCK:
 				base = _stone_top(map, x, z, base)
-			var c := Color(base.r * jitter, base.g * jitter, base.b * jitter, vegetation[kind])
-			ground.quad(Vector3(x, top, z), Vector3(x + 1, top, z), Vector3(x + 1, top, z + 1), Vector3(x, top, z + 1), Vector3.UP, c)
-			for d: Vector2i in NEIGHBOURS:
-				var nx := x + d.x
-				var nz := z + d.y
-				var low := BOTTOM if not map.in_bounds(nx, nz) else map.height(nx, nz) * step
-				if low < top:
-					if kind == RegionMap.ROCK and top - low > 1.0:
-						_rock_wall(ground, map, x, z, d, low, top)
-					else:
-						_side(ground, x, z, d, low, top, base, side_color(kind))
-			if kind == RegionMap.WATER:
-				water.quad(Vector3(x, WATER_Y, z), Vector3(x + 1, WATER_Y, z), Vector3(x + 1, WATER_Y, z + 1),
-					Vector3(x, WATER_Y, z + 1), Vector3.UP, Color.WHITE)
+			ground.top(x, top, z, block, Color(base.r * jitter, base.g * jitter, base.b * jitter, vegetation[kind]))
+			for k: int in 4:
+				var d := NEIGHBOURS[k]
+				var low := top
+				if i + d.x >= 0 and i + d.x < wide and j + d.y >= 0 and j + d.y < wide:
+					low = tops[(j + d.y) * wide + i + d.x]
+				else:
+					# the cells just beyond the edge
+					for e: int in block:
+						var bx := x + (block if d.x > 0 else -1 if d.x < 0 else e)
+						var bz := z + (block if d.y > 0 else -1 if d.y < 0 else e)
+						low = minf(low, heights[bz * size + bx] * step if map.in_bounds(bx, bz) else BOTTOM)
+					low -= SKIRT
+				if low >= top:
+					continue
+				var a := Vector3(x + (block if d.x > 0 else 0), low, z + (block if d.y > 0 else 0))
+				var b := a + (Vector3(0, 0, block) if d.x != 0 else Vector3(block, 0, 0))
+				var side := side_color(kind) if kind == RegionMap.ROCK or top - low > 0.6 else Color(base.r * 0.8, base.g * 0.8, base.b * 0.8, 0.0)
+				ground.quad(a, b, Vector3(b.x, top, b.z), Vector3(a.x, top, a.z), Vector3(d.x, 0, d.y), side)
+	if wet:
+		water.top(x0, WATER_Y, z0, n, Color.WHITE)
+	for kind: int in trees.size():
+		var crowns: Dictionary[int, int] = {}
+		for cell: int in trees[kind]:
+			@warning_ignore("integer_division")
+			var at := (cell / size - z0) / block * wide + (cell % size - x0) / block
+			crowns[at] = crowns.get(at, 0) + 1
+		for at: int in crowns:
+			@warning_ignore("integer_division")
+			Surroundings.crown(ground, map.world_seed, x0 + at % wide * block, z0 + at / wide * block, block, tops[at],
+				kind == RegionMap.TREE_CONIFER, crowns[at] / float(block * block) * 3.0)
 	return {"ground": ground, "water": water}
 
 
