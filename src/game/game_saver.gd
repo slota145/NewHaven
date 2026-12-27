@@ -68,8 +68,11 @@ func restore_view(view: Dictionary) -> void:
 
 func _state() -> Dictionary:
 	runner.simulation.apply_commands()  # orders given in this very frame belong to the save
-	return {"game": game_id, "sim": runner.simulation.to_dict(),
-		"view": {"x": rig.target.x, "z": rig.target.z, "yaw": rig.yaw, "distance": rig.ground_distance()}}
+	return {"game": game_id, "sim": runner.simulation.to_dict(), "realm": runner.realm.to_dict(), "view": view()}
+
+
+func view() -> Dictionary:
+	return {"x": rig.target.x, "z": rig.target.z, "yaw": rig.yaw, "distance": rig.ground_distance()}
 
 
 func _info(title: String) -> SaveFiles.Info:
@@ -79,5 +82,7 @@ func _info(title: String) -> SaveFiles.Info:
 	i.game = game_id
 	i.tick = sim.tick
 	i.date = sim.calendar.format(sim.tick)
-	i.people = sim.population.count()
+	i.people = 0
+	for one: Simulation in runner.realm.all:
+		i.people += one.population.count()
 	return i

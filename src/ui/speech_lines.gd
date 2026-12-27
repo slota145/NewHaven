@@ -308,6 +308,13 @@ const LINES: Dictionary[StringName, Array] = {
 		"Jak zobaczę smoka, to go tylko narysuję.",
 		"Trzy razy sprawdzałem sznurówki. Można ruszać.",
 	],
+	&"mover": [
+		"Wzięłam wszystko oprócz dachu.",
+		"Nowy brzeg, nowi sąsiedzi. Czyli ci sami.",
+		"Kto zabrał czajnik? Kto NIE zabrał czajnika?",
+		"Będzie pięknie. A jak nie, to zbudujemy.",
+		"Mewa mówi, że zna drogę.",
+	],
 	&"scout_home": [
 		"Wróciliśmy! Świat jest duży i ma pagórki.",
 		"Nogi mam o pół głowy krótsze.",

@@ -75,7 +75,7 @@ func _init(p_seed: int, p_size: int, p_version: int) -> void:
 
 
 ## The shape of a region of this version.
-static func make(p_seed: int, p_size: int, p_version: int = LATEST, site: int = -1) -> RegionShape:
+static func make(p_seed: int, p_size: int, p_version: int = LATEST, site: int = GameSetup.NOWHERE) -> RegionShape:
 	return CoastShape.new(p_seed, p_size, p_version, site) if p_version >= 4 else RegionShape.new(p_seed, p_size, p_version)
 
 

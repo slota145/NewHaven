@@ -42,18 +42,23 @@ var _seed: int
 var _size: int
 var _version: int
 var _home: int
+## Everything is counted from the first settlement, so all settlements of a game find the same things and lift the same squares.
+var _first: int
 var _origin: Vector2
 var _shapes: Dictionary[int, CoastShape] = {}
 var _sights: Array[Sight] = []
 
 
-func _init(world_seed: int, size: int, version: int, site: int) -> void:
+func _init(world_seed: int, size: int, version: int, site: int, first := GameSetup.NOWHERE) -> void:
 	_seed = world_seed
 	_size = size
 	_version = version
 	_home = site
+	_first = site if first == GameSetup.NOWHERE else first
 	_origin = Vector2(roundf(size * 0.5), roundf(size * CoastShape.COAST_AT))
-	rect = Rect2(_origin + Vector2(COLS * -0.5, -88.0) * CELL, Vector2(COLS, ROWS) * CELL)
+	var corner := _origin + Vector2(COLS * -0.5, -88.0) * CELL
+	var grid := corner + site_at(_first) - _origin
+	rect = Rect2(grid + ((corner - grid) / CELL).round() * CELL, Vector2(COLS, ROWS) * CELL)
 
 
 ## Regions from before the coast had sites have nothing around them.
@@ -222,8 +227,19 @@ static func _pop(heap: Array[Array]) -> Vector2i:
 ## Everything worth finding, the same for everybody on this coast; what is seen from the region is left out.
 func sights() -> Array[Sight]:
 	if _sights.is_empty():
+		if _home == _first:
+			for site: int in range(_home - 1, _home + 2):
+				_find(site)
+			return _sights
+		# as those see it who come there first: from the first settlement, or from the site on its side
 		for site: int in range(_home - 1, _home + 2):
-			_find(site)
+			var from := _first if absi(site - _first) <= 1 else site - signi(site - _first)
+			var eyes := WideLand.new(_seed, _size, _version, from)
+			var away := site_at(from) - _origin
+			for s: Sight in eyes.sights():
+				s.at += away
+				if s.id.begins_with("%d:" % site) and rect.has_point(s.at) and near_home(s.at) >= 40.0:
+					_sights.append(s)
 	return _sights
 
 

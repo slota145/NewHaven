@@ -516,7 +516,7 @@ func _process(delta: float) -> void:
 					pose = 140.0 + fposmod(beat * 0.5, 1.0)
 			elif c.act == Citizen.Act.CHOP:
 				pose = _chop(c, time, fmod(chop + (id % 7) / 7.0, 1.0), pos, yaw)
-			if c.act == Citizen.Act.SCOUT and _sim.explorers.packed(c):
+			if c.act == Citizen.Act.SCOUT and not c.bundle and _sim.explorers.packed(c):
 				_show_load(&"backpack", Transform3D(basis, pos))
 			var haul: Haul = _sim.logistics.hauls.get(id)
 			if c.bundle:

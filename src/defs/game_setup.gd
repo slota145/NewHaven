@@ -11,6 +11,7 @@ const REGION_SIZES: Array[int] = [128, 192, 256, 512]
 ## The character of the land the settlers sail to: ordinary, full of rocks, of lakes, of islands, of woods.
 const LANDS: Array[StringName] = [&"plain", &"stony", &"lakes", &"islands", &"woods"]
 const MAX_SEED := 999999
+const NOWHERE := -999999
 
 @export var display_name: String
 @export_multiline var description: String
@@ -35,6 +36,13 @@ const MAX_SEED := 999999
 ## Free mode: buildings cost nothing.
 @export var free_building := false
 
+## Set for a settlement founded from another one: its place on the coast (sites have numbers below 0, too), the version of the land, the tick
+## of the landing, and the place of the first settlement of this game (NOWHERE = this one is the first).
+var site := NOWHERE
+var land_version := 0
+var founded := 0
+var first_site := NOWHERE
+
 
 ## The balance of this game: a copy of the common one with this setup's speeds applied.
 func apply_to(base: BalanceConfig) -> BalanceConfig:
@@ -58,7 +66,7 @@ static func seed_from_text(text: String) -> int:
 func to_dict() -> Dictionary:
 	return {"name": settlement_name, "seed": world_seed, "size": region_size, "land": String(land), "goods": starting_goods,
 		"families": starting_families, "children": starting_children, "build": build_time_multiplier,
-		"growth": growth_time_multiplier, "day": day_length_multiplier, "free": free_building}
+		"growth": growth_time_multiplier, "day": day_length_multiplier, "free": free_building}.merged({} if founded == 0 else {"site": site, "version": land_version, "founded": founded, "first": first_site})
 
 
 static func from_dict(d: Dictionary) -> GameSetup:
@@ -76,4 +84,8 @@ static func from_dict(d: Dictionary) -> GameSetup:
 	s.growth_time_multiplier = maxf(0.01, float(d.get("growth", 1.0)))
 	s.day_length_multiplier = maxf(0.01, float(d.get("day", 1.0)))
 	s.free_building = bool(d.get("free", false))
+	s.site = int(d.get("site", NOWHERE))
+	s.land_version = int(d.get("version", 0))
+	s.founded = int(d.get("founded", 0))
+	s.first_site = int(d.get("first", NOWHERE))
 	return s

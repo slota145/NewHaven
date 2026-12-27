@@ -259,6 +259,8 @@ static func number(x: float) -> String:
 
 ## A ship that explores instead of its usual work.
 static func survey_text(sim: Simulation, e: Expedition) -> String:
+	if e.settles():
+		return "wiezie osadników: %s" % sim.explorers.discovery_name(e.site) if e.stage > Expedition.Stage.LOAD and e.stage != Expedition.Stage.BOARD else "szykuje się z osadnikami w drogę"
 	if e.far():
 		return "bada nieznane ziemie. Wróci %s" % ExplorePanel.back_text(sim, e)
 	return "zabiera prowiant na wyprawę" if e.stage == Expedition.Stage.LOAD else "płynie na wyprawę" if e.stage == Expedition.Stage.LEAVE else "wraca z wyprawy"

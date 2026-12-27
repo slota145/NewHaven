@@ -8,6 +8,9 @@ const GAME_SCENE := "res://scenes/game.tscn"
 static var setup: GameSetup
 ## A saved game to go on with (SaveFiles.read), or empty for a new game.
 static var saved: Dictionary = {}
+## The game goes on in another of its settlements: all of them, and what the next scene has to know.
+static var realm: Realm
+static var travel: Dictionary = {}
 ## The next game scene is the performance test; and its report, for the menu to show.
 static var benchmark := false
 static var benchmark_report := ""
@@ -51,11 +54,37 @@ static func enter(tree: SceneTree) -> void:
 
 
 static func heading(save: Dictionary) -> String:
+	if realm:
+		return "Płyniemy do osady %s" % realm.active.setup.settlement_name
 	if benchmark or save.is_empty():
 		return "Płyniemy ku nowym ziemiom"
 	var state: Dictionary = save["sim"]
 	var with: Dictionary = state.get("setup", {})
 	return "Wracamy do osady %s" % with.get("name", "")
+
+
+## Another settlement of the running game. `seen` = the camera of the one we leave, `more` = what the scene hands over.
+static func go_to(tree: SceneTree, all: Realm, sim: Simulation, seen: Dictionary, more: Dictionary) -> void:
+	all.views[all.active.region.site] = seen
+	for one: Simulation in all.all:
+		one.apply_commands()
+		one.events.forget_listeners()
+	all.enter(sim)
+	realm = all
+	travel = more
+	travel["view"] = all.views.get(sim.region.site, {})
+	enter(tree)
+
+
+## All settlements of a game. May run beside the main thread.
+static func make_all(setup: GameSetup, saved: Dictionary = {}) -> Realm:
+	var state: Dictionary = saved.get("sim", {})
+	var rest: Dictionary = saved.get("realm", {})
+	var sim := make(setup, state)
+	var others: Array[Simulation] = []
+	for one: Dictionary in rest.get("others", []):
+		others.append(make(GameSetup.from_dict(one.get("setup", {})), one))
+	return Realm.of(sim, others, rest)
 
 
 ## A new game with everything the game's data holds, or the saved one. May run beside the main thread.

@@ -39,3 +39,10 @@ signal fleet_changed
 signal explorers_changed
 ## A player command could not be done; the text is shown to the player.
 signal command_failed(reason: String)
+
+
+## Nobody listens any more: another settlement is shown now.
+func forget_listeners() -> void:
+	for one: Dictionary in get_script().get_script_signal_list():
+		for link: Dictionary in get_signal_connection_list(one["name"]):
+			disconnect(one["name"], link["callable"])

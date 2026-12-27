@@ -1,0 +1,110 @@
+class_name TownPanel
+extends PanelContainer
+## Another settlement of ours, tapped on the map: how it is doing, and the way there. At the bottom of the map.
+
+signal travel(site: int)
+
+var site := GameSetup.NOWHERE
+var _realm: Realm
+var _map: ParchmentView
+var _title: Label
+var _people: Label
+var _food: Label
+var _text: Label
+
+
+func setup(realm: Realm, map: ParchmentView) -> void:
+	_realm = realm
+	_map = map
+	map.town_tapped.connect(show_town)
+	map.turned.connect(func(on: bool) -> void:
+		if not on:
+			close())
+
+
+func _ready() -> void:
+	add_theme_stylebox_override("panel", UiTheme.parchment(Vector2(20, 14)))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 8)
+	add_child(stack)
+	var head := HBoxContainer.new()
+	stack.add_child(head)
+	_title = UiTheme.title("", 26)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_title)
+	head.add_child(UiTheme.seal_close(close))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	stack.add_child(row)
+	for one: String in ["people", "bread"]:
+		row.add_child(UiTheme.picture(UiTheme.symbol(one), 36))
+		var n := UiTheme.ink("", 21)
+		n.custom_minimum_size.x = 90
+		row.add_child(n)
+		if one == "people":
+			_people = n
+		else:
+			_food = n
+	_text = UiTheme.ink("", 17)
+	_text.custom_minimum_size.x = 470
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(_text)
+	var go := UiStyle.button("Płyń tam", Vector2(220, 54), 21)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	go.pressed.connect(func() -> void: travel.emit(site))
+	stack.add_child(go)
+	visible = false
+
+
+func show_town(where: int) -> void:
+	site = where
+	_fill()
+	visible = true
+
+
+func close() -> void:
+	visible = false
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	_fill()
+	reset_size()
+	var screen := get_viewport_rect().size
+	position = Vector2((screen.x - size.x) * 0.5, screen.y - size.y - 10.0)
+
+
+func _fill() -> void:
+	var sim := _realm.at(site)
+	if sim == null:
+		close()
+		return
+	_title.text = sim.setup.settlement_name
+	_people.text = str(sim.population.count())
+	_food.text = str(sim.food.stock())
+	_text.text = state_text(sim)
+
+
+## What matters most there now.
+static func state_text(sim: Simulation) -> String:
+	if sim.food.hungry_families() > 0:
+		return "Burczy im w brzuchach! Przydałaby się wizyta."
+	var camp := sim.population.homeless().size()
+	if sim.buildings.buildings.is_empty():
+		return "Namioty stoją, ognisko się pali. Czekają, aż ktoś powie, gdzie budować."
+	if sim.food.days_left() < 3.0:
+		return "Spiżarnia świeci pustkami. Na długo jedzenia nie starczy."
+	if camp:
+		return "Rodzin pod namiotami: %d. Mówią, że lubią świeże powietrze. Trochę za świeże." % camp
+	return "Spokój, dym z kominów i pranie na sznurkach. Radzą sobie bez nas."
+
+
+## The button at the side.
+static func short_text(realm: Realm) -> String:
+	if realm.all.size() > 2:
+		return "Nasze osady: %d" % realm.all.size()
+	for sim: Simulation in realm.all:
+		if sim != realm.active:
+			return ("%s: głód!" if sim.food.hungry_families() > 0 else "Osada: %s") % sim.setup.settlement_name
+	return ""

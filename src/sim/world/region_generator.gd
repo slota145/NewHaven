@@ -9,7 +9,7 @@ const STEP := RegionMap.HEIGHT_STEP
 
 
 ## version: see RegionShape; games keep the one they started with.
-static func generate(world_seed: int, size: int, version: int = RegionShape.LATEST, site: int = -1) -> RegionMap:
+static func generate(world_seed: int, size: int, version: int = RegionShape.LATEST, site: int = GameSetup.NOWHERE) -> RegionMap:
 	var map := RegionMap.new(world_seed, size)
 	map.version = version
 	map.water_level = roundi(RegionShape.WATER_LEVEL_M / STEP)

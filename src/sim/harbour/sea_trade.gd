@@ -48,6 +48,9 @@ class Dock:
 			for good: StringName in trade._sim.balance.foods:
 				if good not in out:
 					out.append(good)
+			for good: StringName in survey.cargo:
+				if good not in out:
+					out.append(good)
 			return out
 		for good: StringName in trade.sale:
 			if good not in out:
@@ -58,7 +61,7 @@ class Dock:
 		var there: int = boat.cargo.get(good, 0)
 		if survey:
 			if good not in trade._sim.balance.foods:
-				return -there
+				return survey.cargo.get(good, 0) - there
 			var more := survey.food - trade._sim.explorers.meals(boat)
 			return more if more >= 0 else -mini(there, -more)
 		if good == Letters.GOLD or not trade.sale.has(good):
@@ -69,7 +72,7 @@ class Dock:
 
 	func accepts(good: StringName) -> bool:
 		if survey:
-			return good in trade._sim.balance.foods and room() > 0
+			return short(good) > 0
 		return trade.sale.has(good) and room() > 0 and not boat.cargo.has(Letters.GOLD)
 
 	func spare(good: StringName) -> int:
@@ -77,8 +80,15 @@ class Dock:
 
 	func room() -> int:
 		if survey:
-			return maxi(survey.food - trade._sim.explorers.meals(boat), 0)
+			return maxi(survey.food - trade._sim.explorers.meals(boat), 0) + _missing()
 		return maxi(trade.hold_of(boat) - trade.loaded(boat), 0)
+
+	## Of what the settlers take along besides food.
+	func _missing() -> int:
+		var n := 0
+		for good: StringName in survey.cargo:
+			n += maxi(survey.cargo[good] - boat.cargo.get(good, 0), 0)
+		return n
 
 	func put(good: StringName, n: int) -> void:
 		if n > 0:

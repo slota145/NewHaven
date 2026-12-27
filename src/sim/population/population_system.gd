@@ -55,6 +55,63 @@ func land_settlers(families: int, children: int, cell: int, tick: int, gap: int)
 	return n
 
 
+## A family leaves for good, with everything about it as data.
+func take_family(id: int) -> Dictionary:
+	var h: Household = households.get(id)
+	if h == null:
+		return {}
+	var people: Array = []
+	for one: int in h.members():
+		people.append(citizens[one].to_dict())
+		citizens.erase(one)
+		_sim.feast.guests.erase(one)
+	if h.dwelling_id and dwellings.has(h.dwelling_id):
+		dwellings[h.dwelling_id].household_id = 0
+	households.erase(id)
+	_sim.routine.tents.erase(id)
+	_sim.workforce.mark_changed()
+	_sim.events.household_moved.emit(id)
+	return {"family": h.to_dict(), "people": people}
+
+
+## A family from another settlement goes ashore at the cell and carries its bundles to the camp.
+func add_family(d: Dictionary, cell: int, tick: int, gap: int) -> Household:
+	var h := Household.from_dict(d["family"])
+	h.id = _take_id()
+	h.dwelling_id = 0
+	h.larder = 0
+	h.hungry_days = 0
+	var ids: Dictionary[int, int] = {0: 0}
+	var people: Array[Citizen] = []
+	for one: Dictionary in d["people"]:
+		var c := Citizen.from_dict(one)
+		ids[c.id] = _take_id()
+		people.append(c)
+	for c: Citizen in people:
+		c.id = ids[c.id]
+		c.mother_id = ids.get(c.mother_id, 0)
+		c.father_id = ids.get(c.father_id, 0)
+		c.partner_id = ids.get(c.partner_id, 0)
+		c.household_id = h.id
+		c.workplace_id = 0
+		c.building_id = 0
+		c.walk = null
+		c.cell = cell
+		c.act = Citizen.Act.STROLL
+		c.bundle = true
+		c.until_tick = tick + people.find(c) * gap
+		citizens[c.id] = c
+		_plan_growth(c)
+	h.man_id = ids.get(h.man_id, 0)
+	h.woman_id = ids.get(h.woman_id, 0)
+	for i: int in h.children.size():
+		h.children[i] = ids[h.children[i]]
+	households[h.id] = h
+	_sim.workforce.mark_changed()
+	_sim.events.household_moved.emit(h.id)
+	return h
+
+
 func _make_families(families: int, children: int) -> Array[Household]:
 	var day := GameCalendar.MINUTES_PER_DAY
 	var b := _sim.balance
@@ -192,7 +249,7 @@ func _form_couples() -> void:
 	var men: Array[Citizen] = []
 	for id: int in citizens:
 		var c: Citizen = citizens[id]
-		if c.stage != Citizen.Stage.CHILD and c.partner_id == 0:
+		if c.stage != Citizen.Stage.CHILD and c.partner_id == 0 and not _sim.explorers.moving(c):
 			(women if c.female else men).append(c)
 	for woman: Citizen in women:
 		var free := free_dwellings().size() - homeless().size()
@@ -228,7 +285,7 @@ func _births() -> void:
 	for id: int in households.keys():
 		var h: Household = households[id]
 		if h.dwelling_id == 0 or not h.man_id or not h.woman_id or h.born >= b.max_children \
-				or h.hungry_days > 0:
+				or h.hungry_days > 0 or _sim.explorers.moving(citizens[h.woman_id]):
 			continue
 		var w: Dwelling = dwellings[h.dwelling_id]
 		if h.size() >= w.capacity or _sim.tick - h.last_birth_tick < min_gap:
@@ -316,6 +373,12 @@ func _new_citizen(female: bool, family: String, birth_tick: int) -> Citizen:
 	c.birth_tick = birth_tick
 	c.appearance_seed = _sim.rng.randi()
 	citizens[c.id] = c
+	_plan_growth(c)
+	return c
+
+
+func _plan_growth(c: Citizen) -> void:
+	var birth_tick := c.birth_tick
 	var day := GameCalendar.MINUTES_PER_DAY
 	var adult_at := birth_tick + _sim.balance.childhood_days * day
 	var elder_at := adult_at + _sim.balance.adulthood_days * day
@@ -326,7 +389,6 @@ func _new_citizen(female: bool, family: String, birth_tick: int) -> Citizen:
 		_sim.scheduler.schedule(elder_at, GROW_EVENT, {"id": c.id})
 	else:
 		_sim.scheduler.schedule(adult_at, GROW_EVENT, {"id": c.id})
-	return c
 
 
 func _female_share() -> float:

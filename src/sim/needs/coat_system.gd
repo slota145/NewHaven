@@ -46,7 +46,7 @@ func winter() -> bool:
 
 ## The first winter: the cloaks of the voyage are still good.
 func old_cloaks() -> bool:
-	return _sim.calendar.year(_sim.tick) == 0
+	return _sim.calendar.year(_sim.tick) == _sim.calendar.year(_sim.setup.founded)
 
 
 ## Somebody is cold when outdoors.

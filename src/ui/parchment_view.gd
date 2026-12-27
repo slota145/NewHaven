@@ -13,6 +13,8 @@ signal nobody_there
 signal asked(place: Vector2)
 signal party_tapped(id: int)
 signal sight_tapped(id: String)
+## Another settlement of ours.
+signal town_tapped(site: int)
 
 ## Metres in a pixel where houses give way to the picture of the settlement.
 const HOUSES_TO := 0.85
@@ -38,6 +40,7 @@ var busy := false
 ## Where the next party may be sent (INF = nothing chosen).
 var aim := Vector2.INF
 var wide: WideChart
+var realm: Realm
 
 var _sim: Simulation
 var _clock: SimClock
@@ -54,6 +57,8 @@ var _far_wait := 0.0
 var _seen_shown := -1
 ## What can be tapped: [place on the screen, signal, its number or name].
 var _spots: Array[Array] = []
+## Other settlements: site -> [stage, when to look again].
+var _looks: Dictionary[int, Vector2i] = {}
 var _houses: Control
 var _signs: Control
 var _hint: PanelContainer
@@ -368,7 +373,7 @@ func _known(m: ShaderMaterial) -> void:
 
 ## Roads, trodden ways, fields and quays, one pixel for a metre.
 func _mark() -> void:
-	stage = _stage()
+	stage = _stage(_sim)
 	var buildings := _sim.buildings.buildings
 	var now := "%d %d" % [_sim.roads.version, buildings.size()]
 	if now == _marked:
@@ -390,16 +395,16 @@ func _mark() -> void:
 
 
 ## A camp, a hamlet, a village, a harbour town, a city.
-func _stage() -> int:
+func _stage(sim: Simulation) -> int:
 	var houses := 0
-	for id: int in _sim.buildings.buildings:
-		var b: Building = _sim.buildings.buildings[id]
+	for id: int in sim.buildings.buildings:
+		var b: Building = sim.buildings.buildings[id]
 		if b.done and String(b.def_id).begins_with("house_"):
 			houses += 1
-	var people := _sim.population.count()
+	var people := sim.population.count()
 	if houses == 0:
 		return 0
-	var harbour := _sim.roads.kinds.values().any(func(kind: int) -> bool: return kind >= RoadSystem.Kind.PIER_LOW)
+	var harbour := sim.roads.kinds.values().any(func(kind: int) -> bool: return kind >= RoadSystem.Kind.PIER_LOW)
 	if harbour and people >= 120:
 		return 4
 	if harbour and people >= 40:
@@ -505,7 +510,8 @@ func _draw_signs() -> void:
 		var long := font.get_string_size(_bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		_signs.draw_string_outline(font, spot - Vector2(long * 0.5, 0), _bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("#e6ead8b0"))
 		_signs.draw_string(font, spot - Vector2(long * 0.5, 0), _bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#3d5a63"))
-	_draw_found()
+	_spots.clear()
+	_draw_found(_draw_towns())
 	_draw_parties()
 	# the rose turns with the land
 	var rose := _map_part("rose")
@@ -533,13 +539,44 @@ func _draw_rumours(sway: Vector2, clear: float) -> void:
 		n += 1
 
 
+## Our other settlements, where they really lie, each with its name. Returns the places they take.
+func _draw_towns() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if realm == null or not _sim.explorers.possible():
+		return out
+	var font := UiTheme.title_font
+	for sim: Simulation in realm.all:
+		if sim == _sim:
+			continue
+		var at := on_screen(_sim.explorers.land().site_at(sim.region.site))
+		if not Rect2(Vector2.ZERO, size).grow(160.0).has_point(at):
+			continue
+		if not _looks.has(sim.region.site) or Time.get_ticks_msec() > _looks[sim.region.site].y:
+			_looks[sim.region.site] = Vector2i(_stage(sim), Time.get_ticks_msec() + 2000)
+		var look := _looks[sim.region.site].x
+		var tall := EMBLEM_TALL[look] * 0.72
+		var picture := _map_part(EMBLEMS[look])
+		var wide_ := tall * picture.get_width() / picture.get_height()
+		var place := Rect2(at - Vector2(wide_ * 0.5, tall * 0.7), Vector2(wide_, tall))
+		_signs.draw_texture_rect(picture, place, false)
+		var text := sim.setup.settlement_name
+		var long := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		var band := Rect2(at + Vector2(-maxf(long / 0.6, 160.0) * 0.5, tall * 0.3 - 2.0), Vector2(maxf(long / 0.6, 160.0), 48))
+		_signs.draw_texture_rect(_map_part("ribbon_long"), band, false)
+		_signs.draw_string(font, band.position + Vector2((band.size.x - long) * 0.5, 27), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiTheme.INK)
+		out.append(place.merge(band))
+		_spots.append([out[-1], town_tapped, sim.region.site])
+	return out
+
+
 ## What has been found, with its name.
-func _draw_found() -> void:
-	_spots.clear()
+func _draw_found(towns: Array[Rect2]) -> void:
 	var small := 1.0 - 0.35 * smoothstep(1.4, 3.2, _metre)
 	var room := Rect2(Vector2.ZERO, size).grow(90.0)
 	var taken: Array[Rect2] = [_emblem]
-	var order := _sim.explorers.found.duplicate()
+	taken.append_array(towns)
+	var own: Dictionary[String, Rect2] = {}
+	var order := _sim.explorers.found.filter(func(d: Discovery) -> bool: return d.kind != &"site" or not _sim.explorers.neighbours.has(d.site))
 	order.sort_custom(func(a: Discovery, b: Discovery) -> bool: return a.at.y < b.at.y)
 	for d: Discovery in order:
 		var at := on_screen(d.at)
@@ -551,6 +588,7 @@ func _draw_found() -> void:
 		if not d.named:
 			_signs.draw_circle(at + Vector2(tall * 0.4, -tall * 0.62), 6.0 + sin(_time * 4.0), Color("#e0a52c"))
 		taken.append(Rect2(at - Vector2(tall * 0.4, tall * 0.6), Vector2(tall * 0.8, tall * 0.85)))
+		own[d.id] = taken[-1]
 		_spots.append([taken[-1].grow(10.0), sight_tapped, d.id])
 	# the most telling names first; one that would lie on another waits for a closer look
 	order.sort_custom(func(a: Discovery, b: Discovery) -> bool: return _weight(a) > _weight(b))
@@ -564,7 +602,8 @@ func _draw_found() -> void:
 		var below := SIGHTS[d.kind] * small * 0.3 + 17.0 if SIGHTS.has(d.kind) else 26.0 if d.kind == &"mountain" else 6.0 if d.kind != &"island" else d.radius / _metre + 20.0
 		var spot := at + Vector2(-long * 0.5, below)
 		var band := Rect2(spot - Vector2(4, big), Vector2(long + 8, big + 6))
-		if taken.slice(0 if SIGHTS.has(d.kind) else 1).any(func(other: Rect2) -> bool: return other != taken[0] and other.intersects(band) and not other.has_point(at)) or _emblem.intersects(band):
+		var mine: Rect2 = own.get(d.id, Rect2())
+		if taken.any(func(other: Rect2) -> bool: return other != mine and other.intersects(band)):
 			continue
 		taken.append(band)
 		_spots.append([band.grow(12.0), sight_tapped, d.id])

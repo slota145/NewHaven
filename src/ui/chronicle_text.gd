@@ -63,6 +63,10 @@ static func line(entry: Dictionary) -> String:
 			return "„%s” rusza badać nieznane wybrzeże. Kartograf już wychyla się za burtę." % a
 		"survey_back":
 			return "„%s” wraca z wyprawy! %s" % [a, _brought(p.slice(1))]
+		"colony_left":
+			return "„%s” odpływa z osadnikami (%s)! Cel: %s. Ktoś na pewno zapomniał czajnika." % [a, b, c]
+		"colony":
+			return "%s: nasza nowa osada! Osób na nowym brzegu: %s. Listy pisać długie." % [a, b]
 		"discovery":
 			return "Odkrycie! %s Na razie nazywa się: %s." % [ExplorePanel.FOUND[StringName(a)][0], b]
 		"mail_left":
@@ -217,7 +221,7 @@ static func symbol(kind: String) -> String:
 			return "letter"
 		"built", "extended":
 			return "hammer"
-		"scouts_left", "scouts_back", "survey_left", "survey_back", "discovery":
+		"scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony":
 			return "road"
 	if kind == "trade_back":
 		return "gold"

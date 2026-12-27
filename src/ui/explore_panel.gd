@@ -11,7 +11,7 @@ const FOUND: Dictionary[StringName, Array] = {
 	&"island": ["Wyspa!", "Kawałek lądu, który postanowił mieszkać osobno.", "cog"],
 	&"lake": ["Jezioro!", "Ryby patrzyły na nas z zaciekawieniem. My na nie też.", "whale"],
 	&"mountain": ["Góry!", "Wysokie. Zwiadowcy mówią, że z dołu wyglądały na niższe.", "mountain_a"],
-	&"site": ["Dobre miejsce na osadę!", "Zatoka, równa ziemia i miła okolica. Kartograf wbił tu pinezkę: na później, gdy zechcemy zbudować drugą osadę.", "pin_gold"],
+	&"site": ["Dobre miejsce na osadę!", "Zatoka, równa ziemia i miła okolica. Kartograf wbił tu pinezkę: tu zmieści się druga osada.", "pin_gold"],
 	&"ruin": ["Stara wieża!", "Ktoś mieszkał tu dawno temu. Zostawił mury, bluszcz i jedną skrzynkę.", "ruin"],
 	&"stones": ["Kamienny krąg!", "Nikt nie wie, kto go ustawił. Ani jak. Ani po co. Kamienie milczą.", "stones"],
 	&"oak": ["Olbrzymi dąb!", "Pamięta czasy, gdy był żołędziem. Wokół rośnie mnóstwo młodych drzewek.", "oak"],
@@ -25,7 +25,7 @@ const EMPTY: Dictionary[StringName, String] = {
 
 signal closed
 
-enum Mode { NONE, SEND, PARTY, NAME }
+enum Mode { NONE, SEND, PARTY, NAME, SETTLE }
 
 var mode := Mode.NONE
 var _sim: Simulation
@@ -33,6 +33,8 @@ var _map: ParchmentView
 var _stack: VBoxContainer
 var _target := Vector2.ZERO
 var _party := 0
+var _families := Explorers.LEAST_FAMILIES
+var _ship := 0
 var _place := ""
 var _name: LineEdit
 var _shown := ""
@@ -117,6 +119,8 @@ func _refresh() -> void:
 			_build_party()
 		Mode.NAME:
 			_build_name()
+		Mode.SETTLE:
+			_build_settle()
 
 
 ## What the card depends on.
@@ -133,6 +137,13 @@ func _state() -> String:
 			return "none" if e == null else "%d %d %s %s %s" % [e.id, e.stage, e.called, e.finds, back_text(_sim, e)]
 		Mode.NAME:
 			return "name " + _place
+		Mode.SETTLE:
+			var out := "settle %s %d %d" % [_place, _families, _ship]
+			for boat: Boat in ex.ships():
+				out += "%d%s" % [boat.id, ex.settle_trouble(boat.id, _place, _families)]
+			for h: Household in ex.volunteers(_families):
+				out += h.family_name
+			return out
 	return ""
 
 
@@ -216,7 +227,7 @@ func _build_party() -> void:
 		close.call_deferred()
 		return
 	var boat: Boat = _sim.fleet.boats.get(e.boat_id)
-	_head("Zwiadowcy" if boat == null else "„%s” na wyprawie" % boat.name)
+	_head("Zwiadowcy" if boat == null else "„%s” z osadnikami" % boat.name if e.settles() else "„%s” na wyprawie" % boat.name)
 	var text := UiTheme.lines(460.0, 18)
 	text.text = UiTheme.plain(party_text(_sim, e))
 	_stack.add_child(text)
@@ -252,6 +263,20 @@ static func party_text(sim: Simulation, e: Expedition) -> String:
 			out = "Wracają do domu, będą %s." % back_text(sim, e)
 		Expedition.Stage.HOME:
 			out = "Już prawie w domu!"
+		Expedition.Stage.BOARD:
+			out = "Rodziny idą z tobołkami na statek. Na pokładzie: %d." % who_is_away(sim, e)
+		Expedition.Stage.LAND:
+			out = "Dopłynęli! Wynoszą na brzeg skrzynie, toboły i jedną kurę-pasażerkę na gapę."
+	if e.settles():
+		match e.stage:
+			Expedition.Stage.LOAD:
+				var boat: Boat = sim.fleet.boats[e.boat_id]
+				var all := e.food
+				for good: StringName in e.cargo:
+					all += e.cargo[good]
+				out = "Tragarze ładują zapasy na nową osadę (%s): %d z %d. Potem na pokład wejdą rodziny." % [sim.explorers.discovery_name(e.site), sim.explorers.loads(boat), all]
+			Expedition.Stage.LEAVE, Expedition.Stage.OUT:
+				out = "Osadnicy płyną na nowy brzeg: %s (osób: %d). Dzieci już pytają, czy daleko." % [sim.explorers.discovery_name(e.site), e.people.size()]
 	if e.seen:
 		out += " Odkrycia: %d." % e.seen
 	if e.finds.get(Letters.GOLD, 0):
@@ -259,6 +284,10 @@ static func party_text(sim: Simulation, e: Expedition) -> String:
 	if e.finds.get(&"seedlings", 0):
 		out += " Niosą sadzonki."
 	return out
+
+
+static func who_is_away(sim: Simulation, e: Expedition) -> int:
+	return e.people.filter(func(id: int) -> bool: return sim.population.citizens.has(id) and sim.population.citizens[id].act == Citizen.Act.AWAY).size()
 
 
 static func back_text(sim: Simulation, e: Expedition) -> String:
@@ -309,6 +338,122 @@ func _build_name() -> void:
 	var keep := UiStyle.button("Zapisz na mapie", Vector2(170, 50), 18)
 	keep.pressed.connect(_keep)
 	line.add_child(keep)
+	if d.kind == &"site" and not _sim.explorers.neighbours.has(d.site):
+		var here := UiStyle.button("Załóż tu osadę", Vector2(220, 52), 20)
+		here.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		here.pressed.connect(func() -> void:
+			_sim.submit(NamePlaceCommand.new(_place, _name.text))
+			_sim.apply_commands()
+			mode = Mode.SETTLE
+			_ship = 0
+			_open())
+		_stack.add_child(here)
+
+
+# --- a new settlement ---------------------------------------------------------------------------------------------
+
+func _build_settle() -> void:
+	var ex := _sim.explorers
+	var d := ex.discovery(_place)
+	if d == null:
+		close.call_deferred()
+		return
+	_head("Nowa osada: %s" % d.name)
+	var ships := ex.ships()
+	if ships.is_empty():
+		var none := UiTheme.lines(520.0, 18)
+		none.text = "Osadników zawiezie każdy nasz statek oprócz kutra. Na razie nie mamy żadnego takiego, a wpław nikt nie chce."
+		_stack.add_child(none)
+		return
+	if _ship == 0 or not _sim.fleet.boats.has(_ship):
+		_ship = ships[0].id
+		for one: Boat in ships:
+			if ex.settle_trouble(one.id, _place, _families) == "":
+				_ship = one.id
+				break
+	var boat: Boat = _sim.fleet.boats[_ship]
+	_families = clampi(_families, Explorers.LEAST_FAMILIES, ex.most_families(boat))
+	if ships.size() > 1:
+		var scroll := ScrollContainer.new()
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size = Vector2(minf(ships.size() * 170.0, WIDTH), 58)
+		_stack.add_child(scroll)
+		var row := HBoxContainer.new()
+		scroll.add_child(row)
+		for one: Boat in ships:
+			var b := UiStyle.button("„%s”" % one.name, Vector2(160, 50), 17)
+			b.toggle_mode = true
+			b.button_pressed = one.id == _ship
+			b.pressed.connect(func() -> void: _ship = one.id; _shown = "")
+			row.add_child(b)
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 18)
+	_stack.add_child(body)
+	var image := UiTheme.picture(UiTheme.map_part(String(ParchmentView.SHIPS.get(boat.kind, "cog"))), 96)
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	body.add_child(image)
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 6)
+	body.add_child(side)
+	# how many families
+	var count := HBoxContainer.new()
+	count.add_theme_constant_override("separation", 10)
+	side.add_child(count)
+	for step: int in [-1, 0, 1]:
+		if step == 0:
+			var n := UiTheme.ink("Rodzin: %d" % _families, 20)
+			n.custom_minimum_size.x = 110
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			count.add_child(n)
+			continue
+		var b := UiStyle.button("+" if step > 0 else "–", Vector2(52, 48), 24)
+		b.disabled = _families + step < Explorers.LEAST_FAMILIES or _families + step > ex.most_families(boat)
+		b.pressed.connect(func() -> void: _families += step)
+		count.add_child(b)
+	var who: PackedStringArray = []
+	var heads := 0
+	for h: Household in ex.volunteers(_families):
+		who.append(h.family_name)
+		heads += h.size()
+	var names := UiTheme.lines(430.0, 17)
+	names.text = "Chętni: %s (osób: %d)" % [", ".join(who), heads]
+	side.add_child(names)
+	var goods := ex.settlers_goods(boat)
+	var chests := HBoxContainer.new()
+	chests.add_theme_constant_override("separation", 16)
+	side.add_child(chests)
+	for good: StringName in goods:
+		chests.add_child(_part("good_" + good, goods[good], _sim.stockpile.amount(good)))
+	chests.add_child(_part("bread", ex.settlers_food(boat) + ex.food_for(boat.id, d.at), _sim.food.stock()))
+	var why := ex.settle_trouble(boat.id, _place, _families)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 14)
+	_stack.add_child(line)
+	var note := UiTheme.lines(330.0, 16)
+	note.text = "Brakuje zapasów (na czerwono)" if why.begins_with("short:") else why if why != "" else "Statek wróci do nas, osadnicy zostaną tam na stałe."
+	note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if why != "":
+		note.add_theme_color_override("default_color", UiTheme.RED)
+	line.add_child(note)
+	var go := UiStyle.button("W drogę!", Vector2(190, 54), 21)
+	go.disabled = why != ""
+	go.pressed.connect(func() -> void:
+		_sim.submit(SettleCommand.new(_ship, _place, _families))
+		close())
+	line.add_child(go)
+
+
+## A good with how many of it they take; red when the stores have less.
+func _part(picture: String, n: int, there: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.add_child(UiTheme.picture(UiTheme.icon(picture) if picture.begins_with("good_") else UiTheme.symbol(picture), 32))
+	var text := UiTheme.ink(str(n), 20)
+	if there < n:
+		text.text = "%d/%d" % [there, n]
+		text.add_theme_color_override("font_color", UiTheme.RED)
+	row.add_child(text)
+	return row
 
 
 func _keep() -> void:
@@ -322,5 +467,5 @@ static func short_text(sim: Simulation) -> String:
 		return "Nowe odkrycie! Nadaj nazwę"
 	for e: Expedition in sim.explorers.parties:
 		var boat: Boat = sim.fleet.boats.get(e.boat_id)
-		return "Zwiadowcy: %s" % ("w drodze" if e.stage < Expedition.Stage.BACK else "wracają") if boat == null else "„%s” na wyprawie" % boat.name
+		return "Zwiadowcy: %s" % ("w drodze" if e.stage < Expedition.Stage.BACK else "wracają") if boat == null else "„%s” wiezie osadników" % boat.name if e.settles() else "„%s” na wyprawie" % boat.name
 	return ""

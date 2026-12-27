@@ -43,6 +43,7 @@ var rig: CameraRig
 ## The map the settlement turns into from high above.
 var parchment: ParchmentView
 var explore_panel: ExplorePanel
+var town_panel: TownPanel
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
 var menu: GameMenu
@@ -91,19 +92,26 @@ func _ready() -> void:
 	if testing:
 		GameLaunch.setup = Benchmark.setup()
 		saved = {}
-	var state: Dictionary = {} if saved.is_empty() else saved["sim"]
-	var setup := GameLaunch.take() if saved.is_empty() else GameSetup.from_dict(state.get("setup", {}))
+	var realm := GameLaunch.realm
+	if realm:
+		saved = GameLaunch.travel
+		GameLaunch.travel = {}
+	var state: Dictionary = saved.get("sim", {})
+	var setup: GameSetup = null if realm else GameLaunch.take() if saved.is_empty() else GameSetup.from_dict(state.get("setup", {}))
 	region_view = RegionView.new()
 	if GameLaunch.at_once:
-		runner.start(GameLaunch.make(setup, state))
+		GameLaunch.realm = null
+		runner.realm = realm if realm else GameLaunch.make_all(setup, saved)
+		runner.start(runner.realm.active)
 		_world.add_child(region_view)
 		region_view.build(runner.simulation.region, DefDatabase.terrains)
 		_keep_settlement()
 		region_view.show_sea(runner.simulation.roads.kinds)
 	else:
 		var screen := LoadingScreen.new(GameLaunch.heading(saved))
+		GameLaunch.realm = null
 		add_child(screen)
-		await _load_slowly(setup, state, saved.get("view", {}))
+		await _load_slowly(setup, saved, realm)
 		if not is_inside_tree():
 			return
 		_furnish(saved, testing)
@@ -128,12 +136,16 @@ func _go() -> void:
 
 
 ## Founds or loads the settlement a piece at a time, so that the loading screen can move.
-func _load_slowly(setup: GameSetup, state: Dictionary, view: Dictionary) -> void:
+func _load_slowly(setup: GameSetup, saved: Dictionary, realm: Realm) -> void:
+	var view: Dictionary = saved.get("view", {})
 	await get_tree().process_frame
 	LoadProgress.stage(0.0, 0.5)
-	var sim: Simulation = await _beside(GameLaunch.make.bind(setup, state))
-	if sim == null:
+	if realm == null:
+		realm = await _beside(GameLaunch.make_all.bind(setup, saved))
+	if realm == null:
 		return
+	var sim := realm.active
+	runner.realm = realm
 	runner.start(sim)
 	var map := sim.region
 	_world.add_child(region_view)
@@ -184,6 +196,8 @@ func _exit_tree() -> void:
 	if _thread:
 		_thread.wait_to_finish()
 		_thread = null
+	if runner and runner.realm and GameLaunch.realm != runner.realm:
+		runner.realm.close()
 
 
 ## The ground under the settlement is always drawn in full.
@@ -378,6 +392,9 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	saver.runner = runner
 	saver.rig = rig
 	add_child(saver)
+	if saved.has("speed"):
+		runner.clock.set_speed_index(saved["speed"])
+		runner.clock.set_paused(saved["paused"])
 	if not saved.is_empty():
 		var id := str(saved.get("game", ""))
 		if id.is_valid_hex_number():
@@ -415,6 +432,11 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	explore_panel = ExplorePanel.new()
 	explore_panel.name = "Explore"
 	explore_panel.setup(sim, parchment)
+	parchment.realm = runner.realm
+	town_panel = TownPanel.new()
+	town_panel.name = "Town"
+	town_panel.setup(runner.realm, parchment)
+	town_panel.travel.connect(go_to_settlement)
 	speech = SpeechBubbles.new()
 	speech.name = "Speech"
 	speech.citizens = citizens_view
@@ -523,7 +545,17 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 					if other != one:
 						other.hide())
 	ui.add_child(explore_panel)
-	explore_panel.visibility_changed.connect(func() -> void: parchment.busy = explore_panel.visible)
+	ui.add_child(town_panel)
+	for one: Control in [explore_panel, town_panel]:
+		one.visibility_changed.connect(func() -> void:
+			parchment.busy = explore_panel.visible or town_panel.visible
+			if one.visible:
+				(town_panel if one == explore_panel else explore_panel).close())
+	goods.towns_pressed.connect(show_town)
+	goods.realm = runner.realm
+	runner.realm.founded.connect(_on_founded)
+	for other: Simulation in runner.realm.all:
+		_listen_to(other)
 	goods.explorers_pressed.connect(show_explorers)
 	goods.feast_pressed.connect(show_feast)
 	goods.port_pressed.connect(func() -> void:
@@ -659,6 +691,48 @@ func show_explorers() -> void:
 		explore_panel.show_party(e.id)
 
 
+## The next of our other settlements on the map.
+func show_town() -> void:
+	var all := runner.realm.all
+	if all.size() < 2:
+		return
+	if not rig.on_map():
+		parchment.toggle()
+	var from := all.find(runner.realm.at(town_panel.site)) if town_panel.visible else all.find(runner.simulation)
+	var next := all[(from + 1) % all.size()]
+	if next == runner.simulation:
+		next = all[(from + 2) % all.size()]
+	parchment.go_to(runner.simulation.explorers.land().site_at(next.region.site))
+	town_panel.show_town(next.region.site)
+
+
+## The view moves to another settlement; time goes on in all of them.
+func go_to_settlement(site: int) -> void:
+	var sim := runner.realm.at(site)
+	if sim == null or sim == runner.simulation or benchmark:
+		return
+	saver.autosave()
+	loaded = false
+	runner.set_process(false)
+	GameLaunch.go_to(get_tree(), runner.realm, sim, saver.view(), {"game": saver.game_id, "speed": runner.clock.speed_index, "paused": runner.clock.paused})
+
+
+func _on_founded(sim: Simulation) -> void:
+	_listen_to(sim)
+	_show_message("Nasi dopłynęli! Na nowym brzegu stoją już namioty: %s." % sim.setup.settlement_name, UiStyle.GOLD)
+	_message_left = 9.0
+
+
+## News from the settlements that are not shown: only what matters.
+func _listen_to(sim: Simulation) -> void:
+	if sim == runner.simulation:
+		return
+	sim.events.chronicle_added.connect(func(entry: Dictionary) -> void:
+		if String(entry["k"]) in ["hunger", "fed", "settlers_landed", "ship_ready", "scouts_back", "survey_back", "letter_done"]:
+			_show_message("%s: %s" % [sim.setup.settlement_name, ChronicleText.line(entry)], UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
+			_message_left = 5.0)
+
+
 ## The camera goes to the harvest festival.
 func show_feast() -> void:
 	var place := runner.simulation.feast.place
@@ -688,7 +762,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "feast_today", "feast", "feast_barrel"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "feast_today", "feast", "feast_barrel"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
@@ -714,7 +788,7 @@ func _process(delta: float) -> void:
 		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:
 		_message_left -= delta
-		_message.visible = _message_left > 0.0 and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not board_panel.visible and not explore_panel.visible  # they have buttons there
+		_message.visible = _message_left > 0.0 and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not board_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
 		_message.offset_bottom = -build_bar.height() - 12.0
 	if _debug.visible:
 		var sim := runner.simulation
@@ -787,6 +861,8 @@ func _back() -> void:
 		board_panel.hide()
 	elif build_bar.is_open():
 		build_bar.close()
+	elif town_panel.visible:
+		town_panel.close()
 	elif explore_panel.visible:
 		explore_panel.close()
 	elif rig.on_map():

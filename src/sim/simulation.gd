@@ -97,9 +97,10 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	merchant_defs = p_merchant_defs
 	privileges = Privileges.new(self)  # the others ask it for their limits
 	calendar = GameCalendar.new(balance.days_per_season)
-	tick = balance.start_minute_of_day
+	tick = maxi(balance.start_minute_of_day, setup.founded)
 	world_seed = setup.world_seed
-	region = RegionGenerator.generate(world_seed, setup.region_size, RegionShape.LATEST, CoastSites.site_with(world_seed, setup.land))
+	region = RegionGenerator.generate(world_seed, setup.region_size, setup.land_version if setup.land_version else RegionShape.LATEST,
+		setup.site if setup.founded else CoastSites.site_with(world_seed, setup.land))
 	buildings = BuildingSystem.new(self)
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
@@ -110,7 +111,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	harbour = HarbourSystem.new(self)
 	production = ProductionSystem.new(self)
 	logistics = LogisticsSystem.new(self)
-	rng.seed = hash(world_seed)
+	rng.seed = hash(world_seed) if setup.founded == 0 else hash(Vector2i(world_seed, setup.site))
 	chronicle = Chronicle.new(self)
 	population = PopulationSystem.new(self, p_names)
 	workforce = WorkforceSystem.new(self)
@@ -135,8 +136,14 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	cow_keeping = CowKeeping.new(self)
 	weather = Weather.new(self)
 	stockpile.add_all(setup.starting_goods)
-	population.add_settlers(setup.starting_families, setup.starting_children)
+	if setup.founded == 0:  # else they come from another settlement (Realm)
+		population.add_settlers(setup.starting_families, setup.starting_children)
 	wildlife.populate()
+
+
+## Another settlement of the same game, with the same rules, still without people. May run beside the main thread.
+func another(p_setup: GameSetup) -> Simulation:
+	return Simulation.new(_base_balance, p_setup, building_defs, terrain_defs, population.names, letter_defs, privilege_defs, ship_defs, merchant_defs)
 
 
 ## Queues a player action for the start of the next tick.

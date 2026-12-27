@@ -77,6 +77,17 @@ func grant(id: StringName) -> void:
 	_sim.chronicle.add(&"privilege", [def(id).title])
 
 
+## Granted to another settlement of ours: it holds here as well.
+func share(id: StringName) -> void:
+	if id in granted or def(id) == null:
+		return
+	granted.append(id)
+	orders.erase(id)
+	if chosen == id:
+		chosen = &""
+	_count()
+
+
 ## How much of the price has sailed (0..1), all goods counted by their worth.
 func progress(id: StringName) -> float:
 	if id in granted:

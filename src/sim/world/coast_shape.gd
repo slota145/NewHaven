@@ -82,7 +82,7 @@ var _sheared: Dictionary[int, float] = {}
 
 
 func _init(p_seed: int, p_size: int, p_version: int, p_site: int) -> void:
-	site = p_site if p_site >= 0 else CoastSites.site_with(p_seed, GameSetup.LANDS[0])
+	site = p_site if p_site != GameSetup.NOWHERE else CoastSites.site_with(p_seed, GameSetup.LANDS[0])
 	super(p_seed, p_size, p_version)
 
 

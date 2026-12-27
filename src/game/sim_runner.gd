@@ -5,7 +5,9 @@ extends Node
 
 signal ticked
 
+## The settlement that is shown, and all of them.
 var simulation: Simulation
+var realm: Realm
 var clock: SimClock
 ## Ticks actually run in the last real second (for the debug panel).
 var measured_rate := 0.0
@@ -15,6 +17,8 @@ var _rate_time := 0.0
 
 func start(sim: Simulation) -> void:
 	simulation = sim
+	if realm == null:
+		realm = Realm.new(sim)
 	clock = SimClock.new(simulation.balance.day_real_seconds)
 
 
@@ -23,7 +27,10 @@ func _process(delta: float) -> void:
 		return
 	var ticks := clock.advance(delta)
 	for i: int in ticks:
-		simulation.step()
+		if realm:
+			realm.step()
+		else:
+			simulation.step()
 	if ticks == 0:
 		simulation.apply_commands()  # paused (or between ticks): orders still show at once
 	else:

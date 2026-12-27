@@ -28,6 +28,14 @@ const CREW_MEALS := 4
 const MOST_FOOD := 24
 ## Days of good spirits after a bath in a hot spring.
 const BATH_DAYS := 3
+## Families that found a settlement together: at least so many, and at most (more on a ship with a bigger hold).
+const LEAST_FAMILIES := 2
+const FAMILIES := 3
+## What they take along altogether: as much as the hold takes, but the smallest ships are packed to the captain's cabin.
+const LEAST_CARGO := 100
+const MOST_CARGO := 300
+## Parts of it; the rest is food.
+const CARGO: Dictionary[StringName, float] = {&"wood": 0.4, &"planks": 0.25, &"stone": 0.05}
 
 const NAMES: Dictionary[StringName, Array] = {
 	&"bay": ["Zatoka Zgubionego Buta", "Cicha Zatoka", "Zatoka Srebrnych Ryb", "Zatoka Długiego Obiadu", "Mewia Zatoka", "Zatoka Spokojnych Kotwic", "Bursztynowa Zatoka", "Zatoka Trzech Wioseł", "Zatoka Porannej Mgły"],
@@ -49,6 +57,9 @@ var found: Array[Discovery] = []
 var seen := PackedByteArray()
 var version := 0
 
+## Our other settlements: site -> name (Realm).
+var neighbours: Dictionary[int, String] = {}
+
 var _sim: Simulation
 var _land: WideLand
 var _next := 1
@@ -62,7 +73,7 @@ func _init(sim: Simulation) -> void:
 func land() -> WideLand:
 	if _land == null:
 		var map := _sim.region
-		_land = WideLand.new(map.world_seed, map.size, map.version, map.site)
+		_land = WideLand.new(map.world_seed, map.size, map.version, map.site, _sim.setup.first_site)
 	return _land
 
 
@@ -102,7 +113,13 @@ func party_of(c: Citizen) -> Expedition:
 ## With a bag on the back already (or still).
 func packed(c: Citizen) -> bool:
 	var e := party_of(c)
-	return e != null and e.stage >= Expedition.Stage.PACK
+	return e != null and not e.settles() and e.stage >= Expedition.Stage.PACK
+
+
+## On the way to a new settlement, for good.
+func moving(c: Citizen) -> bool:
+	var e := party_of(c)
+	return e != null and e.settles()
 
 
 ## Ships that could go at all.
@@ -181,6 +198,166 @@ func send(boat_id: int, target: Vector2) -> void:
 	_changed()
 
 
+# --- a new settlement -------------------------------------------------------------------------------------------
+
+func most_families(boat: Boat) -> int:
+	var hold := _sim.fleet.def_of(boat.kind).hold
+	return FAMILIES if hold <= LEAST_CARGO else FAMILIES + 1 if hold <= MOST_CARGO else FAMILIES + 3
+
+
+## What a ship takes to the new place besides food for the crew.
+func settlers_goods(boat: Boat) -> Dictionary[StringName, int]:
+	var all := clampi(_sim.fleet.def_of(boat.kind).hold, LEAST_CARGO, MOST_CARGO)
+	var out: Dictionary[StringName, int] = {}
+	for good: StringName in CARGO:
+		out[good] = roundi(all * CARGO[good])
+	return out
+
+
+func settlers_food(boat: Boat) -> int:
+	var n := clampi(_sim.fleet.def_of(boat.kind).hold, LEAST_CARGO, MOST_CARGO)
+	var goods := settlers_goods(boat)
+	for good: StringName in goods:
+		n -= goods[good]
+	return n
+
+
+## Who would go: families from the camp first, then those who have lived in their house for the shortest time. Always whole
+## families with two grown-ups.
+func volunteers(n: int) -> Array[Household]:
+	var list: Array[Household] = []
+	for h: Household in _sim.population.households.values():
+		if h.man_id and h.woman_id and h.members().all(func(id: int) -> bool: return party_of(_sim.population.citizens[id]) == null):
+			list.append(h)
+	list.sort_custom(func(a: Household, b: Household) -> bool:
+		if (a.dwelling_id == 0) != (b.dwelling_id == 0):
+			return a.dwelling_id == 0
+		return a.settled_tick > b.settled_tick if a.settled_tick != b.settled_tick else a.id > b.id)
+	return list.slice(0, n)
+
+
+## Why nobody can settle there now ("" = they can).
+func settle_trouble(boat_id: int, id: String, families: int) -> String:
+	var d := discovery(id)
+	if d == null or d.kind != &"site":
+		return "To nie jest dobre miejsce na osadę"
+	if neighbours.has(d.site) or parties.any(func(e: Expedition) -> bool: return e.site == d.site):
+		return "Ktoś już tam płynie albo mieszka"
+	var why := trouble(boat_id)
+	if why != "":
+		return why
+	var boat: Boat = _sim.fleet.boats[boat_id]
+	if families < LEAST_FAMILIES or families > most_families(boat):
+		return "Tyle rodzin nie zmieści się na tym statku"
+	var going := volunteers(families)
+	if going.size() < families or _sim.population.households.size() - families < LEAST_FAMILIES:
+		return "Za mało rodzin: ktoś musi też zostać w domu"
+	var short: Array[String] = []
+	var goods := settlers_goods(boat)
+	for good: StringName in goods:
+		if _sim.stockpile.amount(good) < goods[good]:
+			short.append(String(good))
+	if _sim.food.stock() < settlers_food(boat) + food_for(boat_id, d.at):
+		short.append("food")
+	return "" if short.is_empty() else "short:" + ",".join(short)
+
+
+## A ship takes families and goods to a place that was found, to stay there.
+func settle(boat_id: int, id: String, families: int) -> void:
+	var why := settle_trouble(boat_id, id, families)
+	if why != "":
+		_sim.events.command_failed.emit("Za mało zapasów na nową osadę" if why.begins_with("short:") else why)
+		return
+	var d := discovery(id)
+	send(boat_id, d.at)
+	var e := of_ship(boat_id)
+	if e == null:
+		return
+	var boat: Boat = _sim.fleet.boats[boat_id]
+	e.site = d.site
+	e.cargo = settlers_goods(boat)
+	e.food += settlers_food(boat)
+	for h: Household in volunteers(families):
+		e.families.append(h.id)
+	_changed()
+
+
+## By day the families come to the pier with their bundles. True when all are on board.
+func _all_on_board(e: Expedition, boat: Boat) -> bool:
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	var foot := _sim.fleet.voyage.foot(boat)
+	var all := true
+	var there := false
+	for id: int in e.families:
+		var h: Household = _sim.population.households.get(id)
+		for one: int in h.members() if h else ([] as Array[int]):
+			there = true
+			var c: Citizen = _sim.population.citizens[one]
+			if c.act == Citizen.Act.AWAY:
+				continue
+			all = false
+			if one not in e.people:
+				if minute >= AWAKE_FROM and minute < SeaVoyage.OUT_TO and _idle(c):
+					e.people.append(one)
+					c.bundle = true
+					_sim.routine.send(c, Citizen.Act.SCOUT, foot, 0, _sim.routine.pace(c))
+			elif c.walk == null:
+				c.act = Citizen.Act.AWAY
+				c.until_tick = SeaFishing.FAR
+	return all and there
+
+
+## The new settlement stands: the ship goes home without them.
+func landed(e: Expedition) -> void:
+	(_sim.fleet.boats[e.boat_id] as Boat).cargo.clear()
+	_sim.chronicle.add(&"colony", [discovery_name(e.site), str(e.people.size())])
+	e.people.clear()
+	e.families.clear()
+	e.cargo.clear()
+	e.stage = Expedition.Stage.BACK
+	_changed()
+
+
+func discovery_name(site: int) -> String:
+	for d: Discovery in found:
+		if d.kind == &"site" and d.site == site:
+			return d.name
+	return "Nowy Brzeg"
+
+
+## What another settlement knows of the world: its surroundings, what its explorers have seen, and the names. `theirs` = their names count.
+func learn_from(other: Explorers, theirs: bool) -> void:
+	var away := land().site_at(other._sim.region.site) - other.land().site_at(other._sim.region.site)
+	var mine := land().cell_of(other.land().middle_of(Vector2i.ZERO) + away)
+	for row: int in WideLand.ROWS:
+		for col: int in WideLand.COLS:
+			var cell := mine + Vector2i(col, row)
+			if not WideLand.inside(cell):
+				continue
+			var clear := other.seen[row * WideLand.COLS + col]
+			if clear < 255 and other.land().near_home(other.land().middle_of(Vector2i(col, row))) < 0.0:
+				clear = 255
+			var i := cell.y * WideLand.COLS + cell.x
+			if clear > seen[i]:
+				seen[i] = clear
+				version += 1
+	for d: Discovery in other.found:
+		var known := discovery(d.id)
+		if known == null:
+			var at := d.at + away
+			if not land().rect.has_point(at) or land().near_home(at) < 40.0 or d.kind == &"site" and d.site == _sim.region.site:
+				continue
+			known = Discovery.from_dict(d.to_dict())
+			known.at = at
+			found.append(known)
+		elif theirs and d.named:
+			known.name = d.name
+			known.named = true
+		known.full = known.full and d.full
+
+
+# --- on the way ---------------------------------------------------------------------------------------------------
+
 ## Home again, from wherever they are.
 func call_back(id: int) -> void:
 	var e := party(id)
@@ -188,12 +365,12 @@ func call_back(id: int) -> void:
 		return
 	e.called = true
 	match e.stage:
-		Expedition.Stage.WAIT, Expedition.Stage.GATHER, Expedition.Stage.PACK, Expedition.Stage.LOAD:
+		Expedition.Stage.WAIT, Expedition.Stage.GATHER, Expedition.Stage.PACK, Expedition.Stage.LOAD, Expedition.Stage.BOARD:
 			_end(e)
 		Expedition.Stage.LEAVE:
 			if e.on_foot():
 				_walk_home(e)
-		Expedition.Stage.OUT:
+		Expedition.Stage.OUT, Expedition.Stage.LAND:
 			e.stage = Expedition.Stage.BACK
 	_changed()
 
@@ -426,7 +603,7 @@ func _travel(e: Expedition, metres: float) -> bool:
 			_look_around(e, 1.35 if there else 1.0)
 		if there:
 			e.along = e.length()
-			e.stage = Expedition.Stage.BACK
+			e.stage = Expedition.Stage.LAND if e.settles() else Expedition.Stage.BACK
 			_changed()
 		return false
 	e.along -= metres * HOMEWARD
@@ -532,13 +709,16 @@ func _sail(e: Expedition) -> void:
 		Expedition.Stage.LOAD:
 			if _sim.tick % 10 != boat.id % 10 or boat.phase != Boat.Phase.MOORED or not voyage.at_pier(boat):
 				return
-			if meals(boat) < e.food or loads(boat) > meals(boat) or _sim.logistics.expected(SeaTrade.place_id(boat.id)) or not voyage.may_sail():
+			if not _packed_right(e, boat) or _sim.logistics.expected(SeaTrade.place_id(boat.id)) or not voyage.may_sail():
 				return
-			if voyage.sail(boat):
-				boat.cargo.clear()  # that is for the crew
-				e.stage = Expedition.Stage.LEAVE
-				_sim.chronicle.add(&"survey_left", [boat.name])
+			if e.settles():
+				e.stage = Expedition.Stage.BOARD
 				_changed()
+			else:
+				_cast_off(e, boat)
+		Expedition.Stage.BOARD:
+			if _sim.tick % 5 == 0 and _all_on_board(e, boat) and voyage.may_sail():
+				_cast_off(e, boat)
 		Expedition.Stage.LEAVE:
 			if boat.phase == Boat.Phase.VOYAGE and _sim.tick >= boat.end_tick():
 				var from := boat.pose(_sim.tick)
@@ -553,11 +733,50 @@ func _sail(e: Expedition) -> void:
 			elif e.stage == Expedition.Stage.BACK:
 				boat.back_tick = _sim.tick + ceili(e.along / (pace(boat.id) * HOMEWARD))
 		Expedition.Stage.HOME:
-			if _sim.tick % 10 == boat.id % 10 and voyage.come_back(boat):
+			if e.settles():  # they have changed their minds and go ashore with everything they took along
+				if boat.phase == Boat.Phase.AWAY:
+					if _sim.tick % 10 == boat.id % 10:
+						voyage.come_back(boat)
+				elif boat.phase == Boat.Phase.MOORED:
+					for id: int in e.people:
+						_sim.population.citizens[id].cell = maxi(voyage.foot(boat), 0)
+					boat.load_tick = _sim.tick
+					_end(e)
+			elif _sim.tick % 10 == boat.id % 10 and voyage.come_back(boat):
 				boat.cargo = e.finds.duplicate()
 				boat.load_tick = _sim.tick
 				_told(e, &"survey_back", [boat.name])
 				_end(e)
+
+
+func _cast_off(e: Expedition, boat: Boat) -> void:
+	if not _sim.fleet.voyage.sail(boat):
+		return
+	e.stage = Expedition.Stage.LEAVE
+	if e.settles():
+		# the crew lives on what is not for the settlers
+		var crew := e.food - settlers_food(boat)
+		for good: StringName in _sim.balance.foods:
+			var n := mini(crew, boat.cargo.get(good, 0))
+			crew -= n
+			boat.cargo[good] = boat.cargo.get(good, 0) - n
+			if boat.cargo[good] <= 0:
+				boat.cargo.erase(good)
+		_sim.chronicle.add(&"colony_left", [boat.name, str(e.people.size()), discovery_name(e.site)])
+	else:
+		boat.cargo.clear()  # that is for the crew
+		_sim.chronicle.add(&"survey_left", [boat.name])
+	_changed()
+
+
+## Everything is on board and nothing else.
+func _packed_right(e: Expedition, boat: Boat) -> bool:
+	var other := 0
+	for good: StringName in e.cargo:
+		if boat.cargo.get(good, 0) != e.cargo[good]:
+			return false
+		other += e.cargo[good]
+	return meals(boat) >= e.food and loads(boat) == meals(boat) + other
 
 
 ## Goods and meals on board.
@@ -594,7 +813,12 @@ func from_dict(d: Dictionary) -> void:
 	for one: Dictionary in d.get("parties", []):
 		parties.append(Expedition.from_dict(one))
 	for one: Dictionary in d.get("found", []):
-		found.append(Discovery.from_dict(one))
+		var old := Discovery.from_dict(one)
+		if old.id.begins_with("-1:"):  # till build 121 that land was drawn in a wrong place
+			for s: WideLand.Sight in land().sights():
+				if s.id == old.id:
+					old.at = s.at
+		found.append(old)
 	if d.has("seen"):
 		var wide := WideLand.COLS * WideLand.ROWS
 		var known := Marshalls.base64_to_raw(str(d["seen"])).decompress(wide, FileAccess.COMPRESSION_DEFLATE)
