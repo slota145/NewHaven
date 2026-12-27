@@ -38,6 +38,10 @@ func _run() -> void:
 	screen.set_seed(1234)
 	await _frames(60)
 	_save(out, "new_game")
+	screen.open_map()
+	await _frames(90)
+	_save(out, "site_map")
+	screen.close_map()
 	var defs: Node = root.get_node("DefDatabase")
 	var setup: GameSetup = defs.setup(&"normal")
 	setup.world_seed = int(args[1]) if args.size() > 1 else 1234

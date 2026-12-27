@@ -216,6 +216,11 @@ static func symbol(id: String) -> Texture2D:
 	return load(PATH + "symbols/" + id + ".png")
 
 
+## A piece of the map of the coast (tools/cut_map.py).
+static func map_part(id: String) -> Texture2D:
+	return load(PATH + "map/" + id + ".png") as Texture2D
+
+
 ## The picture of a good or of a card ("good_wood", "build_mill", "road_dirt"); null when there is none.
 static func icon(id: String) -> Texture2D:
 	var path := PATH + "icons/" + id + ".png"

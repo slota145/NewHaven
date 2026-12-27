@@ -50,7 +50,9 @@ var _camp: Vector2
 var _home_wood: Vector2
 var _far_wood: Vector2
 var _east: float
+## Where hills and woods are looked up; the coast itself lies at _level.
 var _south: float
+var _level: float
 var _origin: Vector2
 ## The rocks, in metres from the site.
 var _stones: Array[RegionShape.Rock] = []
@@ -72,6 +74,7 @@ var _row_islands: Array[Spot] = []
 var _row_lakes: Array[Spot] = []
 var _row := 1 << 30
 var _edge: Dictionary[int, float] = {}
+var _sheared: Dictionary[int, float] = {}
 
 
 func _init(p_seed: int, p_size: int, p_version: int, p_site: int) -> void:
@@ -83,7 +86,8 @@ func _lay_out() -> void:
 	land = CoastSites.land_of(world_seed, site)
 	_origin = Vector2(roundf(size * 0.5), roundf(size * COAST_AT))
 	_east = site * CoastSites.SITE_STEP
-	_south = CoastSites.level(world_seed, site)
+	_south = CoastSites.first_level(world_seed, site)
+	_level = CoastSites.level(world_seed, site)
 	_woods = noise(world_seed + 2, 0.035, 3)
 	_big_woods = noise(world_seed + 6, 0.0095, 2)
 	_ridges = noise(world_seed + 7, 0.0095, 4)
@@ -317,11 +321,21 @@ func _to_sea(u: float, v: float, near: Array[Spot]) -> float:
 		if e > d + 30.0:
 			continue
 		if bay.radius > 30.0:
-			e += bay.radius * 0.5 * shore.get_noise_2d((_east + u) * 0.4, (_south + v) * 0.4)
+			e += bay.radius * 0.5 * shore.get_noise_2d((_east + u) * 0.4, (_south + v - _shear(u)) * 0.4)
 		# a soft meeting of the bay and the coast
 		var k := clampf(0.5 + 0.5 * (d - e) / 9.0, 0.0, 1.0)
 		d = lerpf(d, e, k) - 9.0 * k * (1.0 - k)
 	return d
+
+
+## Hills and woods follow the coast where it bends more than it first did, and stay where they were around the sites.
+func _shear(u: float) -> float:
+	if absf(u) <= CoastSites.SITE_FLAT:
+		return 0.0
+	var key := roundi(u * 2.0)
+	if not _sheared.has(key):
+		_sheared[key] = CoastSites.bend(world_seed, site, u) - CoastSites.first_bend(world_seed, site, u)
+	return _sheared[key]
 
 
 ## The coast without its bays.
@@ -383,7 +397,7 @@ func height_m(x: int, z: int) -> float:
 ## Hills, and mountains far from the coast.
 func _rolling(u: float, v: float) -> float:
 	var x := _east + u
-	var z := _south + v
+	var z := _south + v - _shear(u)
 	var from_camp := Vector2(u, v).distance_to(_camp)
 	var tall := lerpf(3.0, 7.0, smoothstep(45.0, 150.0, from_camp))
 	var h := 2.7 + tall * pow(0.5 + 0.5 * hills.get_noise_2d(x, z), 1.6) + 0.35 * detail.get_noise_2d(x, z)
@@ -401,7 +415,7 @@ func _rolling(u: float, v: float) -> float:
 
 func _at(u: float, v: float) -> float:
 	var x := _east + u
-	var z := _south + v
+	var z := _south + v - _shear(u)
 	var small := detail.get_noise_2d(x, z)
 	sea = 0.0
 	on_crag = false
@@ -499,6 +513,32 @@ func _depth(d: float, bay: float, small: float) -> float:
 		var edge := shallow + (SHELF - 0.4 - 0.16 * shallow) / fall
 		depth = SHELF + (d - edge) * (DEEPEST - SHELF) / lerpf(20.0, 30.0, bay) + 0.5 * small
 	return clampf(depth, 0.4, DEEPEST)
+
+
+# --- for the map of the coast: places in metres from the site ---
+
+## Where the site itself lies in the region.
+func origin() -> Vector2:
+	return _origin
+
+
+## North or south of the middle of the continent's coast.
+func level() -> float:
+	return _level
+
+
+## How far south the coast lies without its bays.
+func line_at(u: float) -> float:
+	return _line(u)
+
+
+func river_at(v: float) -> float:
+	return _river_u(v)
+
+
+## NAN where there is no tributary.
+func creek_at(v: float) -> float:
+	return _creek_u(v)
 
 
 func camp() -> Vector2:

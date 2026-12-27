@@ -279,7 +279,9 @@ func open_saves() -> SavesScreen:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
-		if _screen:
+		if _screen is NewGameScreen and (_screen as NewGameScreen).close_map():
+			pass
+		elif _screen:
 			_close_screen()
 		else:
 			get_tree().quit()

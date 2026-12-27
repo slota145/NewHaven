@@ -331,7 +331,7 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
   Plan „duża mapa i kontynent” (przyjęty 2026-12-27; prompty: `assets/concepts/map/continent_map.md`):
   1. ✅ technika: region 512 m, daleki teren prościej, szybsze drogi, ekran wczytywania (potem 1024 m, gdy telefon da radę);
   2. ✅ ciekawsza kraina: kilka zatok, wyspy, jeziora, ośnieżone góry i lasy jako wycinek kontynentu; obóz bliżej morza; pięć rodzajów krain do wyboru; jedna duża skała w zwykłej krainie, dużo w kamienistej;
-  3. mapa kontynentu: pergamin i mgła, oddalanie zamienia osadę w rysunek, w nowej grze wybiera się miejsce na osadę;
+  3. mapa kontynentu: ✅ w nowej grze wybiera się miejsce na osadę (stół kapitana, pinezki, mewa i herbatnik); zostało: pergamin i mgła w trakcie gry, oddalanie zamienia osadę w rysunek;
   4. zwiadowcy i statki badawcze dorysowują ziemie, gracz je nazywa;
   5. druga osada i handel między własnymi osadami.
   Istniejące osady zostają takie, jakie są; mniejsze mapy pozostają do wyboru.

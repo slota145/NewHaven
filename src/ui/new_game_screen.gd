@@ -30,6 +30,8 @@ var _growth: Stepper
 var _day: Stepper
 var _free: CheckButton
 var _start: Button
+var _map: Button
+var _sites: SiteScreen
 var _list: VBoxContainer
 
 
@@ -81,10 +83,37 @@ func start() -> void:
 	GameLaunch.enter(get_tree())
 
 
+## The captain's table with the map of the coast this seed gives.
+func open_map() -> void:
+	if _sites or _start.disabled:
+		return
+	_sites = SiteScreen.new()
+	_sites.show_coast(setup.world_seed, setup.region_size, setup.land)
+	_sites.chosen.connect(func(world_seed: int, land: StringName) -> void:
+		close_map()
+		if world_seed != setup.world_seed:
+			set_seed(world_seed)
+		_land.set_value(GameSetup.LANDS.find(land))
+		setup.land = land
+		_refresh())
+	_sites.back_pressed.connect(close_map)
+	add_child(_sites)
+
+
+## False when it was not open.
+func close_map() -> bool:
+	if _sites == null:
+		return false
+	_sites.queue_free()
+	_sites = null
+	return true
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not _start.disabled:
 		get_viewport().set_input_as_handled()
-		back_pressed.emit()
+		if not close_map():
+			back_pressed.emit()
 
 
 # --- layout ---------------------------------------------------------------------------------------------
@@ -171,6 +200,11 @@ func _build_side(parent: Control) -> void:
 	_seed_edit.text_changed.connect(func(text: String) -> void:
 		setup.world_seed = GameSetup.seed_from_text(text)
 		_refresh())
+	_map = UiStyle.button("Wybierz miejsce na mapie", Vector2(0, 54), 20)
+	_map.icon = UiTheme.map_part("rose")
+	_map.add_theme_constant_override("icon_max_width", 34)
+	_map.pressed.connect(open_map)
+	side.add_child(_map)
 	preview = RegionPreview.new()
 	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(preview)
@@ -237,6 +271,7 @@ func _refresh() -> void:
 	_about.text = DefDatabase.setup(current).description if current != &"" else "Własne ustawienia."
 	preview.show_region(maxi(setup.world_seed, 1), setup.region_size, setup.land)
 	_start.disabled = setup.world_seed <= 0
+	_map.disabled = _start.disabled
 
 
 func _on_name(text: String) -> void:
