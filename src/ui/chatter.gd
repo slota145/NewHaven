@@ -73,6 +73,9 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if c.act == Citizen.Act.SHOP:
 		out[&"market_home" if c.errand_n else &"market_child" if child else &"market_guest"] = 6.0
 		return out
+	if c.act == Citizen.Act.WELCOME:
+		out[&"welcome"] = 6.0
+		return out
 	if c.act == Citizen.Act.LAMPS:
 		out[&"lamplighter"] = 6.0
 		return out

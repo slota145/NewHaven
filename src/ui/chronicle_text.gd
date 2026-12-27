@@ -59,6 +59,10 @@ static func line(entry: Dictionary) -> String:
 			return "„%s” mknie po nowy list. Wróci, zanim wystygnie zupa. No, prawie." % a
 		"mail_back":
 			return "„%s” wraca z pocztą! Dzwonek słychać aż na rynku." % a
+		"guest_expected":
+			return "Kapitan portu ma wieści: za parę dni zawita do nas %s, statkiem „%s”. Tablica już o tym wie." % [a, b]
+		"first_welcome":
+			return "Kapitan portu powitał „%s” przy trapie. Ukłon był tak głęboki, że kapelusz dotarł na pokład pierwszy." % a
 		"guest_sighted":
 			return "Obca bandera na horyzoncie! Płynie do nas %s, statkiem „%s”." % [a, b]
 		"guest_moored":

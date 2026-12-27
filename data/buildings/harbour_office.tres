@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_uughp"]
+
+[resource]
+script = ExtResource("1_uughp")
+id = &"harbour_office"
+display_name = "Kapitanat"
+description = "Wieża z balkonem, z którego kapitan portu wypatruje statków przez lunetę. Przed wejściem stoi tablica: kto płynie, kto stoi w porcie i kiedy odpływa. Kapitan wita każdy duży statek na pomoście, a wieści od mijanych szyprów zdradzają mu kilka dni wcześniej, który kupiec przypłynie. Może stać na nabrzeżu."
+category = &"storage"
+footprint = Vector2i(11, 10)
+gaps = Array[Rect2i]([Rect2i(8, 6, 3, 4), Rect2i(0, 8, 3, 2)])
+door = Vector2i(4, 10)
+build_cost = Dictionary[StringName, int]({
+&"planks": 30,
+&"stone": 44,
+&"wood": 18
+})
+build_time = 640
+workers = 1
+job_male = "kapitan portu"
+job_female = "kapitanka portu"
+recipe_time = 60
+on_quay = true
+office = true
+wall_color = Color(0.9, 0.86, 0.76, 1)
+roof_color = Color(0.24, 0.32, 0.46, 1)
+wall_height = 6.5
+open_walls = true
+work_spots = Array[Vector3]([Vector3(-2.2, 0.6, 0)])
+work_poses = Array[String](["stand"])

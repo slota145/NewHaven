@@ -84,6 +84,8 @@ extends Resource
 @export var inn := false
 ## A fish market: people of the settlement fetch fish there for supper.
 @export var market := false
+## The harbour master's office with the board of ships.
+@export var office := false
 ## Its workers drive carts (one each), which go only on roads.
 @export var carts := false
 
@@ -93,9 +95,10 @@ func employs() -> bool:
 	return workers > 0
 
 
-## Has work that goes on in cycles and needs goods: also a shipyard, whose ships are no goods.
+## Has work of its own (others who are employed carry goods): also a shipyard, whose ships are no goods, and the
+## harbour master's office, which makes nothing at all but knows everything.
 func works() -> bool:
-	return produces() or slip
+	return produces() or slip or office
 
 
 func produces() -> bool:

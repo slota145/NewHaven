@@ -110,6 +110,8 @@ var leave_tick := 0
 ## When the next one may come (0 = there has never been a pier for one).
 var next_tick := 0
 var visits := 0
+## Who will be the next, when that is known beforehand (HarbourOffice).
+var expected := &""
 ## Everything they have brought so far.
 var brought: Dictionary[StringName, int] = {}
 ## The last ones, so that somebody else comes next.
@@ -260,13 +262,16 @@ func _look_out() -> void:
 		next_tick = _sim.tick + FIRST_GAP * GameCalendar.MINUTES_PER_DAY
 	if _sim.tick < next_tick or not _fleet.voyage.may_sail():
 		return
-	var who := _choose()
+	var who: MerchantDef = _sim.merchant_defs.get(expected)
+	if who == null or _liked(who).is_empty():
+		who = _choose()  # nothing left of what they like: somebody else comes
 	if who == null:
 		return
 	var b := _fleet.appear(who.ship, who.ship_name)
 	if b == null:
 		return
 	merchant = who.id
+	expected = &""
 	boat_id = b.id
 	offers = _offers(who)
 	ashore.clear()
@@ -278,6 +283,20 @@ func _look_out() -> void:
 	leave_tick = (_sim.tick / GameCalendar.MINUTES_PER_DAY + 1) * GameCalendar.MINUTES_PER_DAY + LEAVE_AT
 	_sim.chronicle.add(&"guest_sighted", [def().display_name, b.name])
 	_sim.events.fleet_changed.emit()
+
+
+## When the next one can be in sight: only in the morning.
+func soonest() -> int:
+	var at := maxi(next_tick, _sim.tick)
+	var minute := at % GameCalendar.MINUTES_PER_DAY
+	return at - minute + COME_FROM + (GameCalendar.MINUTES_PER_DAY if minute > COME_TO else 0) if minute < COME_FROM or minute > COME_TO else at
+
+
+## Makes up their mind before they come: true when it is known now who it will be.
+func expect() -> bool:
+	var who := _choose()
+	expected = who.id if who else &""
+	return who != null
 
 
 ## Somebody whose crew likes what we have; whoever was not here for the longest time.
@@ -369,7 +388,7 @@ func to_dict() -> Dictionary:
 	for o: Offer in offers:
 		list.append(o.to_dict())
 	return {"who": merchant, "boat": boat_id, "offers": list, "ashore": ashore.duplicate(), "leaving": leaving, "leave": leave_tick,
-		"next": next_tick, "visits": visits, "brought": brought.duplicate(), "past": _past.duplicate(), "moored": _moored_at, "last": _last_load}
+		"next": next_tick, "visits": visits, "expected": expected, "brought": brought.duplicate(), "past": _past.duplicate(), "moored": _moored_at, "last": _last_load}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -384,6 +403,7 @@ func from_dict(d: Dictionary) -> void:
 	leave_tick = int(d.get("leave", 0))
 	next_tick = int(d.get("next", 0))
 	visits = int(d.get("visits", 0))
+	expected = StringName(d.get("expected", ""))
 	_past.clear()
 	for id: Variant in d.get("past", []):
 		_past.append(StringName(id))

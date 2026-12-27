@@ -151,6 +151,28 @@ static func block(m: MeshBuilder, lo: Vector3, hi: Vector3, detail := true, salt
 	m.quad(Vector3(lo.x, hi.y, lo.z), Vector3(hi.x, hi.y, lo.z), Vector3(hi.x, hi.y, hi.z), Vector3(lo.x, hi.y, hi.z), Vector3.UP, HouseModels.STONES[3])
 
 
+## A square of stone slabs made of some rectangles, from `low` in the ground up to `top`.
+static func paving(m: MeshBuilder, rows: Array[Rect2], low: float, top: float, detail: bool) -> void:
+	for k: int in rows.size():
+		var r := rows[k]
+		m.box(Vector3(r.position.x + 0.05, low, r.position.y + 0.02), Vector3(r.end.x - 0.05, top - 0.03, r.end.y - 0.02), tint(HouseModels.STONES[2], 0.85))
+		if not detail:
+			m.quad(Vector3(r.position.x + 0.05, top, r.position.y), Vector3(r.end.x - 0.05, top, r.position.y), Vector3(r.end.x - 0.05, top, r.end.y), Vector3(r.position.x + 0.05, top, r.end.y), Vector3.UP, HouseModels.STONES[1])
+			continue
+		for row: int in roundi(r.size.y):
+			var x := r.position.x + 0.05
+			var n := 0
+			while x < r.end.x - 0.1:
+				var next := minf(x + 0.9 + 0.8 * dice(row + k * 9, n), r.end.x - 0.05)
+				if r.end.x - next < 0.5:
+					next = r.end.x - 0.05
+				var c := tint(HouseModels.STONES[floori(dice(n + k, row * 5) * 3.99)], 0.98 + 0.1 * dice(n, row))
+				var z := r.position.y + row
+				m.quad(Vector3(x + 0.02, top, z + 0.02), Vector3(next - 0.02, top, z + 0.02), Vector3(next - 0.02, top, z + 0.98), Vector3(x + 0.02, top, z + 0.98), Vector3.UP, c)
+				x = next
+				n += 1
+
+
 ## Boards to walk on, along z, with their edge.
 static func floor_boards(m: MeshBuilder, r: Rect2, y: float, detail := true) -> void:
 	var n := maxi(roundi(r.size.x / (0.4 if detail else 2.0)), 1)

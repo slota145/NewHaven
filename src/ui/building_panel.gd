@@ -8,6 +8,8 @@ const PRIORITIES: Array[String] = ["niskie", "zwykłe", "wysokie"]
 
 ## The panel now shows this building (0 = closed).
 signal shown(building_id: int)
+## The board of the harbour, from the office of the harbour master.
+signal board_wanted
 ## The player thinks about adding to this building, on this side or (flip) on the other (0 = no more).
 signal annex_wanted(building_id: int, flip: bool)
 
@@ -43,6 +45,7 @@ var _order: Button
 var _offered := ""
 var _ship_name: LineEdit
 var _cancel_ship: Button
+var _board: Button
 ## Adding a wing, tower, … to an older building: the question, its price, and the choice of the side.
 var _extend: Button
 var _annex_text: RichTextLabel
@@ -133,6 +136,9 @@ func _ready() -> void:
 	_cancel_ship = UiStyle.button("Anuluj zamówienie", Vector2(0, 44), 17)
 	_cancel_ship.pressed.connect(func() -> void: _sim.submit(OrderShipCommand.new(_id, "", true)))
 	stack.add_child(_cancel_ship)
+	_board = UiStyle.button("Tablica portu", Vector2(0, 50), 19)
+	_board.pressed.connect(board_wanted.emit)
+	stack.add_child(_board)
 	_add_annex_rows(stack)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -342,6 +348,7 @@ func _refresh() -> void:
 		_picture.texture = UiTheme.icon("build_" + b.def_id)
 	_refresh_annex(b, def)
 	var producer := def != null and def.works()
+	_board.visible = b.done and def != null and def.office
 	_order_row.visible = b.done and def != null and def.slip and b.order == null
 	_cancel_ship.visible = b.done and b.order != null and b.order.launch_tick < 0
 	if _order_row.visible:
@@ -389,6 +396,8 @@ func _refresh() -> void:
 		recipe = "Wieczorem potańcówka albo kręgle, a kto na starość nie pracuje, już po południu gra w warcaby. Osadnicy mają wszystko za darmo: dorośli piwo i cydr, dzieci sok z jabłek, a do tego ser i szarlotkę. Płacą tylko marynarze. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
 	elif def.tavern:
 		recipe = "Marynarze płacą złotem za piwo i cydr, a gdy ich brak, za rybę i ser. Dla naszych załóg i osadników wszystko jest za darmo. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
+	elif def.office:
+		recipe = "Kapitan portu wypatruje statków, wciąga na maszt banderę gościa i wita każdy duży statek przy trapie. Trzy dni naprzód wie, który obcy kupiec płynie i co lubi, więc zdążysz to odłożyć."
 	elif def.market:
 		recipe = "Z każdego domu ktoś przychodzi z koszykiem po rybę na kolację. Świeża ryba syci mocniej: dwie z targu wystarczą tam, gdzie z magazynu poszłyby trzy. Kucharze obcych statków płacą złotem."
 	elif Poultry.keeps(def):
@@ -419,7 +428,7 @@ func _refresh() -> void:
 	if def.sown():
 		_add_field(lines, b, def)
 	else:
-		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.market else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.market or def.office else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if not b.cells.is_empty():
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
@@ -428,6 +437,8 @@ func _refresh() -> void:
 		_add_tavern(lines, b, status)
 	elif def.market:
 		_add_market(lines, b)
+	elif def.office:
+		_add_office(lines)
 	elif def.luxury and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Piwowarzy biorą tylko nadwyżki: jabłka, gdy jedzenia jest na ponad %d dni, a zboże, gdy zostaje go w składach na %d dni chleba." % [roundi(Letters.KEEP_FOOD_DAYS), LogisticsSystem.KEEP_GRAIN_DAYS])
 	var team: PackedStringArray = []
@@ -469,13 +480,13 @@ func _refresh() -> void:
 	if _any(b.output):
 		lines.append("Czeka na odbiór: %s" % UiStyle.goods_text(b.output, _goods))
 	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b), _sim.logistics.makes_food(b))
-	if way >= 0.0:
+	if not def.office and way >= 0.0:
 		lines.append("Do najbliższego składu: %d m" % roundi(way))
-	if not _sim.logistics.sheds().is_empty():
+	if not def.office and not _sim.logistics.sheds().is_empty():
 		lines.append("Dojazd wozem: %s" % ("jest" if _sim.logistics.on_cart_road(b, _sim.logistics.makes_food(b)) else "brak — doprowadź drogę do drzwi i do magazynu"))
 	_write(lines)
 	_bar.value = ProductionSystem.progress(b, def)
-	_bar.visible = def.harvest not in OWN_PACE
+	_bar.visible = def.harvest not in OWN_PACE and not def.office
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
 
 
@@ -826,6 +837,14 @@ static func _any(goods: Dictionary[StringName, int]) -> bool:
 		if goods[good] > 0:
 			return true
 	return false
+
+
+func _add_office(lines: PackedStringArray) -> void:
+	var guests := _sim.fleet.guests
+	var who: MerchantDef = _sim.merchant_defs.get(guests.expected)
+	if who and guests.boat() == null:
+		lines.append("W drodze do nas: %s %s, %s." % [who.display_name, who.home, PortPanel.days_text(_sim, guests.soonest())])
+	lines.append("Powitanych statków: %d." % _sim.office.welcomed)
 
 
 ## Who has been there today, and what it needs.

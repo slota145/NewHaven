@@ -440,7 +440,7 @@ func _refresh() -> void:
 	if def.employs():
 		hint += "%smiejsca pracy: %d (wolne ręce: %d)" % [" · " if hint != "" else "", def.workers,
 			sim.workforce.unemployed()]
-	if def.works():
+	if def.works() and not def.office:
 		var way := sim.logistics.store_distance(sim.region.index(clampi(floori(centre.x), 0, sim.region.size - 1),
 			clampi(floori(centre.y), 0, sim.region.size - 1)), sim.logistics.food_maker(def))
 		if way >= 0.0:

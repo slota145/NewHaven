@@ -27,6 +27,7 @@
 //   202..203 = asleep in an armchair, 204..205 = on the ground, piling up mugs, 206..207 = standing, drinking juice (InnWork),
 //   208..209 = up to a lantern with a long pole, 210..211 = scrubbing a deck with a mop (HarbourWork),
 //   212..213 = laying fish out on a counter, 214..215 = calling over the market, 216..217 = chasing a gull, 218..219 = pointing at a fish (MarketWork),
+//   220..221 = writing on a board with chalk, 222..223 = a hand to the hat, 224..225 = writing into a book (OfficeView),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -167,6 +168,36 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 219.5) {
+		// the harbour master
+		float t = fract(pose);
+		if (pose < 221.5) {
+			// letters one after another, then a step back to look at them
+			float w = 1.0 - smoothstep(0.8, 0.88, t) * (1.0 - smoothstep(0.94, 1.0, t));
+			float s = sin(t * TAU * 6.0);
+			arm = vec2(-0.2, -1.62 + 0.1 * s + 0.35 * t) * vec2(1.0, w);
+			elbow = vec2(-0.5, -0.45 - 0.16 * s) * vec2(1.0, w);
+			spread = vec2(0.05, 0.3 - 0.45 * t) * w;
+			lean = 0.05 * (t - 0.4) * w;
+			nod = -0.1 * w;
+		} else if (pose < 223.5) {
+			// up to the brim, stays, and a small bow
+			float up = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.8, 1.0, t));
+			arm = vec2(0.0, -1.95) * up;
+			elbow = vec2(0.0, -1.35) * up;
+			spread = vec2(0.0, 0.3) * up;
+			bend = 0.16 * smoothstep(0.35, 0.5, t) * (1.0 - smoothstep(0.62, 0.8, t));
+			nod = 0.1 * up;
+		} else {
+			// a book in the left hand, the other one writes; now and then a look at the ship
+			float s = sin(t * TAU * 5.0);
+			float look = smoothstep(0.7, 0.78, t) * (1.0 - smoothstep(0.92, 1.0, t));
+			arm = vec2(-0.55, -0.72 + 0.05 * s);
+			elbow = vec2(-1.3, -1.15 - 0.08 * s);
+			spread = vec2(-0.12, -0.18);
+			nod = 0.34 * (1.0 - look) - 0.08 * look;
+			bend = 0.05;
+		}
 	} else if (pose > 211.5) {
 		// at the fish market
 		float t = fract(pose);

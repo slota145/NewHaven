@@ -109,6 +109,7 @@ var fleet: FleetView
 var feast: FeastView
 var tavern: TavernView
 var market: MarketView
+var office: OfficeView
 var wildlife: WildlifeView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
 var frozen := Vector2(0.2, 0.3)
@@ -359,6 +360,11 @@ func _process(delta: float) -> void:
 				unload_pose = how[1]
 				_places.erase(id)
 				_behind.erase(id)
+			if c.act == Citizen.Act.WELCOME and c.walk == null:
+				var gangway := _ship_at(_sim.office.welcomes(c), time)
+				if gangway != Vector2.INF:
+					place.w = atan2(gangway.x - place.x, gangway.y - place.z)
+				unload_pose = OfficeView.welcome(1.0 - (c.until_tick - time) / HarbourOffice.WELCOME)
 			var sews := _sim.chores.seat_of(c) if c.act == Citizen.Act.MEND else []
 			if not sews.is_empty():
 				var stool := HarbourWork.seat(_sim, sews[0], sews[1])
@@ -377,6 +383,11 @@ func _process(delta: float) -> void:
 				var how := _unload(c, time)
 				place = how[0]
 				unload_pose = how[1]
+				_places.erase(id)
+				_behind.erase(id)
+			# the harbour master, who walks by the seconds of the view
+			var watches := office != null and (inside == Indoors.WORK or c.act == Citizen.Act.WELCOME) and _sim.office.is_master(c)
+			if watches and c.walk == null:
 				_places.erase(id)
 				_behind.erase(id)
 			var target := Vector3(place.x, place.y, place.z)
@@ -594,6 +605,8 @@ func _process(delta: float) -> void:
 					basis = Basis(Vector3.UP, yaw).scaled(Vector3.ONE * tall)
 			else:
 				_still.erase(id)
+			if watches:
+				office.hold(_sim.buildings.buildings[c.workplace_id], Transform3D(basis, pos), pose)
 			_show_person(c, Transform3D(basis, pos), pose, inside)
 			if _tape:
 				_keep_drawn(c, time, pos, before)
@@ -1272,11 +1285,22 @@ func _craft_load(c: Citizen) -> StringName:
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	if b.def_id == TavernModels.TAVERN or b.def_id == InnModels.INN:
 		return TavernWork.carries(_sim, b, _turn_of(c, b.id), _seconds)
+	if b.def_id == HarbourOfficeModels.OFFICE:
+		return &""
 	if b.def_id == FishMarketModels.MARKET:
 		return MarketWork.carries(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if b.status != ProductionSystem.Status.WORKING or not b.cycle_active:
 		return &""
 	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b), b.second)
+
+
+## The middle of a ship at a pier (INF = it is not there).
+func _ship_at(id: int, time: float) -> Vector2:
+	var boat: Boat = _sim.fleet.boats.get(id)
+	if id < 0 or id > 0 and boat == null or id == 0 and _sim.harbour.ship == null:
+		return Vector2.INF
+	var pose := boat.pose(time) if boat else _sim.harbour.ship.pose(time)
+	return Vector2(pose.x, pose.y)
 
 
 ## The boot and the thread in the shoemaker's hands.
@@ -1747,7 +1771,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK
 		if def.tavern:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
-		if def.market:
+		if def.market or def.office:
 			return Indoors.WORK
 		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
@@ -1890,6 +1914,10 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		local = TavernWork.place(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 		local.z = deg_to_rad(local.z)
 		up = InnWork.floor_at(local) if def.inn else TavernModels.FLOOR - BuildingModels.FLOOR_Y
+	elif how == Indoors.WORK and def.office:
+		var stands: Vector4 = office.look(b)[0] if office else Vector4(def.work_spots[0].x, BuildingModels.FLOOR_Y, def.work_spots[0].y, 0.0)
+		local = Vector3(stands.x, stands.z, stands.w)
+		up = stands.y - BuildingModels.FLOOR_Y
 	elif how == Indoors.WORK and def.market:
 		local = MarketWork.place(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 		up = MarketWork.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
@@ -2277,6 +2305,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 	if def.crane:
 		var lift := buildings.lift(b.id) if buildings else null
 		return 1.0 + fmod(lift.steps() / STEP_LENGTH, 1.0) * 0.999 if lift and lift.turning() else 0.0
+	if def.office:
+		return office.look(b)[1] if office else 0.0
 	if def.docks:
 		return 21.0 + fposmod(_seconds * 0.3 + c.id * 0.37, 1.0) * 0.999 if spot < 2 else 0.0
 	var tidies := _tidies(c, b)
@@ -2712,7 +2742,7 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 		return &""  # all tools stay at home
 	if c.act == Citizen.Act.SHOP:
 		return &"arm_basket" if c.errand_n == 0 else &""
-	if pose >= MarketWork.LAY:
+	if pose >= MarketWork.LAY or outfit == &"harbour_office":
 		return &""
 	if pose >= HarbourWork.LIGHT:
 		return &"mop" if pose >= HarbourWork.MOP else &"lamp_pole"

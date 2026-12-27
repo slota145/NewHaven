@@ -143,7 +143,7 @@ func _make(boat: Boat) -> Ship3D:
 		s.capstan.mesh = GalleonLook.capstan_mesh()
 		s.capstan.position = s.look.capstan
 	if s.look.nest != Vector3.INF:
-		s.glass.mesh = _spyglass()
+		s.glass.mesh = spyglass()
 	for extra: MeshInstance3D in [s.capstan, s.glass]:
 		extra.material_override = s.wood
 		s.hull.add_child(extra)
@@ -158,7 +158,7 @@ func _make(boat: Boat) -> Ship3D:
 
 
 ## Three brass tubes, looking along +z from the eye.
-static func _spyglass() -> ArrayMesh:
+static func spyglass() -> ArrayMesh:
 	var m := MeshBuilder.new()
 	for i: int in 3:
 		var r := 0.035 + 0.017 * i

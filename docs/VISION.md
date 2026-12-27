@@ -220,7 +220,8 @@ Propozycje Claude'a:
 - Dokerzy: nowy zawód z własnym strojem. Noszą, toczą beczki po deskach i odbierają ładunek spod dźwigu.
 - Ruch na wodzie: obce statki kupieckie wpadające na dzień lub dwa, łódź pilota wypływająca po duży okręt, szalupy między statkiem na kotwicy a pomostem.
 - ✅ Targ rybny przy nabrzeżu (2026-12-27): stragany, wykładanie połowu, po jednej osobie z rodziny z koszykiem, kucharz z obcego statku płaci złotem, mewy kradną ryby. Tylko plus: świeża ryba syci mocniej, a bez targu wszyscy jedzą jak dotąd.
-- Powroźnia i żaglownia (len, wełna), kapitanat z tablicą „kto i kiedy przypływa”. ✅ Latarnik zapalający światła o zmierzchu (2026-12-26).
+- ✅ Kapitanat z tablicą (2026-12-27): wieża z galerią, kapitan portu z lunetą, bandera gościa na maszcie i jedna tablica ze wszystkimi statkami. Tylko plus: trzy dni naprzód wiadomo, który kupiec płynie i co lubi; bez kapitanatu wszystkie dotychczasowe informacje są jak dawniej.
+- Powroźnia i żaglownia (len, wełna). ✅ Latarnik zapalający światła o zmierzchu (2026-12-26).
 - ✅ Wypoczęci (2026-12-26): kto był wieczorem w karczmie albo gospodzie, następnego dnia chodzi i pracuje odrobinę żwawiej. Tylko plus, bez kary dla reszty.
 - Drobiazgi: ✅ szorowanie pokładu, naprawa sieci i żagli na nabrzeżu (2026-12-26), szanty wieczorem z karczmy, papuga karczmarza.
 

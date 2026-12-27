@@ -286,6 +286,21 @@ const LINES: Dictionary[StringName, Array] = {
 		"Dzwon był? Był! To kupujemy, kochani, kupujemy!",
 		"Dla sąsiadów za darmo. Dla mew też, ale to nie mój pomysł.",
 	],
+	&"harbour_office": [
+		"Żagiel na horyzoncie! Nie, chwila. Mewa.",
+		"Morze na miejscu. Wpisuję do dziennika.",
+		"Przez lunetę widzę wszystko. Nawet, kto podjada w spichlerzu.",
+		"Jeszcze raz [przetarłem|przetarłam] tablicę. Jest teraz bardzo czysta i bardzo pusta.",
+		"Schodów mam dwadzieścia osiem. Liczę codziennie, na razie się zgadza.",
+		"Spokojnie na wodzie. Podejrzanie spokojnie. Ładnie spokojnie.",
+		"Kapelusz mam taki, żeby statki wiedziały, do kogo machać.",
+	],
+	&"welcome": [
+		"Witamy w porcie! Proszę nie karmić mew, one już jadły.",
+		"Nazwa statku? Ładna. A przez ile „ż”?",
+		"Bandera zgadza się z książką. Miło powitać!",
+		"Zapisane, przybite, witamy na lądzie!",
+	],
 	&"market_guest": [
 		"Poproszę tę, co się uśmiecha.",
 		"Miały być dwie. No dobrze, ta trzecia też ładna.",
@@ -689,7 +704,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"orchard": ["sadownik", "sadowniczka"], &"hop_garden": ["chmielarz", "chmielarka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
-	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"dairy": ["serowar", "serowarka"], &"brewery": ["piwowar", "piwowarka"], &"tavern": ["karczmarz", "karczmarka"], &"fish_market": ["sprzedawca ryb", "sprzedawczyni ryb"], &"inn": ["gospodarz", "gospodyni"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"bakery": ["piekarz", "piekarka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"dairy": ["serowar", "serowarka"], &"brewery": ["piwowar", "piwowarka"], &"tavern": ["karczmarz", "karczmarka"], &"fish_market": ["sprzedawca ryb", "sprzedawczyni ryb"], &"harbour_office": ["kapitan portu", "kapitanka portu"], &"inn": ["gospodarz", "gospodyni"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"harbour_store": ["doker", "dokerka"], &"harbour_crane": ["dźwigowy", "dźwigowa"],
 	&"shipyard": ["szkutnik", "szkutniczka"], &"big_shipyard": ["okrętmistrz", "okrętmistrzyni"],
 }

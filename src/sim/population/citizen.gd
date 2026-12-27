@@ -19,9 +19,10 @@ enum Stage { CHILD, ADULT, ELDER }
 ## TAVERN: in the harbour tavern in the evening, or on the way to it (TavernLife).
 ## LAMPS: lighting the lanterns of the harbour; MEND: a sea fisher at the nets on the quay (HarbourChores).
 ## SHOP: for fish to the market and home with it (FishMarket).
+## WELCOME: the harbour master beside a ship that has just moored, or on the way to it (HarbourOffice).
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
 ## hens on the way to their crate and back with it (Poultry).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME }
 
 var id: int
 var given_name: String

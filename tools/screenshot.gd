@@ -152,6 +152,10 @@ func _run() -> void:
 		await _inn_people(game, out, part)
 		quit()
 		return
+	if part.begins_with("office"):
+		await _office(game, out, part)
+		quit()
+		return
 	if part.begins_with("market"):
 		await _market(game, out, part)
 		quit()
@@ -5488,8 +5492,8 @@ func _raise(game: Node, x: int, z: int, up: float) -> void:
 	game.rig._place()
 
 
-## The fish market on the quay: before it opens, with people at the stalls, a gull at work, and the parts of its looks.
-func _market(game: Node, out: String, part: String) -> void:
+## A broad quay with enough of everything, and a place on it for this building.
+func _on_quay(game: Node, id: StringName) -> Building:
 	var sim: Simulation = game.runner.simulation
 	var map := sim.region
 	sim.setup.free_building = true
@@ -5506,12 +5510,19 @@ func _market(game: Node, out: String, part: String) -> void:
 	for dz: int in range(8, -1, -1):
 		for dx: int in range(-5, 3):
 			var p := at + Vector2i(-21 + dx, -2 + dz)
-			var problem := sim.buildings.check(&"fish_market", p, 0)
+			var problem := sim.buildings.check(id, p, 0)
 			if problem == BuildingSystem.Problem.NONE:
 				where = p
 			elif dx == 0:
 				print("at ", p - at, " problem ", problem)
-	var b: Building = sim.buildings.buildings[sim.buildings.place(&"fish_market", where, 0)]
+	return sim.buildings.buildings[sim.buildings.place(id, where, 0)]
+
+
+## The fish market on the quay: before it opens, with people at the stalls, a gull at work, and the parts of its looks.
+func _market(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	var b := _on_quay(game, &"fish_market")
 	if part == "market_site":
 		_look_at(game, b, Vector3(0, 1.5, 0), 25.0, 20.0)
 		for share: float in [0.3, 0.75]:
@@ -5613,6 +5624,138 @@ func _market(game: Node, out: String, part: String) -> void:
 			b.input[&"fish"] = 24
 	_arrive(game)
 	for v: Array in [["people", Vector3(-1, 1.2, 2.5), 25.0, 10.0], ["wide", Vector3(0, 2.0, 0), -28.0, 23.0]]:
+		_look_at(game, b, v[1], v[2], v[3])
+		await _frames(12)
+		_save(out, v[0])
+
+
+## The harbour master's office: its looks, the harbour master at work, the board on the wall and that of the interface.
+func _office(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var b := _on_quay(game, &"harbour_office")
+	if part == "office_site":
+		_look_at(game, b, Vector3(0, 2.5, 0), 25.0, 22.0)
+		for share: float in [0.3, 0.65, 0.88]:
+			b.started_tick = sim.tick - roundi(share * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			await _frames(12)
+			_save(out, "site_%d" % roundi(share * 100))
+		return
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game._ui.visible = false
+	var map := sim.region
+	for dx: int in range(0, 60, 4):
+		var x := mini(b.origin.x + 24 + dx, map.size - 4)
+		var z := map.size - 1
+		while z > 0 and map.is_water(x, z):
+			z -= 1
+		var plan := sim.roads.plan(Vector2i(x, z), Vector2i(x + 2, mini(z + 24, map.size - 2)), RoadSystem.Kind.PIER_LOW)
+		if part in ["office_board", "office_welcome"] and plan.problem == RoadSystem.Problem.NONE:
+			sim.roads.build(plan.from, plan.to, RoadSystem.Kind.PIER_LOW)
+			break
+	sim.fleet.guests.next_tick = 1
+	while sim.calendar.minute_of_day(sim.tick) != 6 * 60 + 40 or not sim.tavern.attended(b):
+		sim.step()
+	var view: OfficeView = game.office
+	var until := func(does: OfficeView.Does, seconds: float) -> void:
+		for i: int in 8000:
+			view.update(0.05)
+			var o: OfficeView.Office = view._offices.get(b.id)
+			if o and o.does == does and o.way.is_empty() and o.since >= seconds:
+				return
+	if part == "office_ui":
+		var named: Array[String] = ["Niezatapialny 2", "Złota Kura", "Szybka Kiełbasa"]
+		var kinds: Array[StringName] = [&"cutter", &"cog", &"caravel"]
+		var phases: Array[Boat.Phase] = [Boat.Phase.OUT, Boat.Phase.AWAY, Boat.Phase.MOORED]
+		for i: int in 3:
+			var boat := Boat.new()
+			boat.id = 70 + i
+			boat.kind = kinds[i]
+			boat.name = named[i]
+			boat.phase = phases[i]
+			boat.back_tick = sim.tick + 3000
+			boat.track = PackedInt32Array([sim.tick, 9000, 9000, 0, sim.tick + 9000, 9000, 9100, 0])
+			sim.fleet.boats[boat.id] = boat
+		game._ui.visible = true
+		await _frames(8)
+		game.board_panel.open()
+		await _frames(10)
+		_save(out, "board")
+		game.board_panel.hide()
+		_look_at(game, b, Vector3(0, 3.8, 0), 25.0, 30.0)
+		var panel: BuildingPanel = game.find_children("*", "BuildingPanel", true, false)[0]
+		panel.show_building(b.id)
+		await _frames(10)
+		_save(out, "panel")
+		panel.show_building(0)
+		game.port_panel.toggle()
+		game.build_bar.open(8)
+		await _frames(10)
+		_save(out, "port")
+		return
+	if part == "office_welcome":
+		while sim.population.citizens.values().all(func(c: Citizen) -> bool: return sim.office.welcomes(c) < 0):
+			sim.step()
+		_arrive(game)
+		for c: Citizen in sim.population.citizens.values():
+			if sim.office.welcomes(c) >= 0:
+				@warning_ignore("integer_division")
+				var at := Vector2i(c.cell % sim.region.size, c.cell / sim.region.size)
+				_look(game, c.cell, -15.0, 3.2)
+				_raise(game, at.x, at.y, 1.4)
+				sim.step()
+				sim.step()
+				await _frames(12)
+				_save(out, "welcome")
+				_look(game, c.cell, 60.0, 26.0)
+				_raise(game, at.x, at.y, 3.0)
+				_look(game, c.cell, 45.0, 3.2)
+				_raise(game, at.x, at.y, 1.2)
+				for i: int in 5:
+					sim.step()
+				await _frames(12)
+				_save(out, "note")
+				return
+		return
+	if part == "office_board":
+		view.set_process(false)
+		view.update(0.05)
+		view._offices[b.id].said = ""
+		while sim.fleet.guests.boat() == null or sim.fleet.guests.boat().phase != Boat.Phase.MOORED:
+			sim.step()
+		while not sim.tavern.attended(b):
+			sim.step()
+		_arrive(game)
+		view._offices[b.id].flies = &""
+		until.call(OfficeView.Does.HOIST, 2.5)
+		_look_at(game, b, HarbourOfficeModels.MAST + Vector3(1.0, 2.2, 0.0), -25.0, 14.0)
+		await _frames(12)
+		_save(out, "hoist")
+		until.call(OfficeView.Does.WRITE, 3.2)
+		_look_at(game, b, HarbourOfficeModels.BOARD + Vector3(0, 1.2, 0), 25.0, 6.5)
+		await _frames(12)
+		_save(out, "write")
+		return
+	if part == "office_inside":
+		_arrive(game)
+		game.buildings_view.open(b.id)
+		_look_at(game, b, Vector3(0.5, 1.5, -1.5), 20.0, 16.0)
+		await _frames(14)
+		_save(out, "inside")
+		return
+	_arrive(game)
+	view.update(0.05)
+	until.call(OfficeView.Does.WATCH, 3.0)
+	view.set_process(false)
+	for i: int in 200:
+		view.update(0.02)
+		var o: OfficeView.Office = view._offices.get(b.id)
+		if o and view.look(b)[1] >= OfficeView.SPYGLASS:
+			break
+	print("LOOK ", view.look(b), " ", view._offices[b.id].since, " ", b.status)
+	for v: Array in [["front", Vector3(0, 3.8, 0), 25.0, 26.0], ["gallery", Vector3(-2.2, 6.4, -0.5), 40.0, 6.0], ["behind", Vector3(0, 3.8, 0), 205.0, 26.0]]:
 		_look_at(game, b, v[1], v[2], v[3])
 		await _frames(12)
 		_save(out, v[0])

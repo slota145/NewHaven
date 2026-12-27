@@ -361,6 +361,8 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		if not _keep(c, work, def, b.work_end_minute - minute) and (minute >= Poultry.LAST_HAUL or not _new_haul(c)):
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return
+	if def.office and minute >= b.work_start_minute and _sim.office.next(c, work, left):
+		return
 	if Hunting.hunts_here(def) and minute >= b.work_start_minute:
 		if not _sim.hunting.set_out(c, work, b.work_end_minute - minute):
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
@@ -370,7 +372,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
 			return
-	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not def.crane and not def.tavern and not def.market and not _sim.weather.raining():
+	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not def.crane and not def.tavern and not def.market and not def.office and not _sim.weather.raining():
 		var spot := _company(c)
 		if spot < 0:
 			spot = _spot(c, door, 3)
@@ -779,6 +781,8 @@ func _arrive(c: Citizen) -> void:
 		c.until_tick = _sim.tick + HarbourChores.LIGHTING
 	elif c.act == Citizen.Act.MEND:
 		c.until_tick = _sim.tick + HarbourChores.FISHERS_STAY + _pick(c, 66, HarbourChores.FISHERS_STAY)
+	elif c.act == Citizen.Act.WELCOME:
+		c.until_tick = _sim.tick + HarbourOffice.WELCOME
 	elif c.act == Citizen.Act.SHOP:
 		if not _sim.market.go_on(c):
 			_decide(c)

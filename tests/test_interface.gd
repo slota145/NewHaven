@@ -302,6 +302,29 @@ func _on_screen() -> void:
 					_inside(trade, root.get_visible_rect(), "trade with %d ships %d %s" % [n + 1, phase, cargo])
 		for id: StringName in trade._cards:
 			sim.fleet.trade.set_sale(id, false, 0)
+		# the board of the harbour with more ships than fit
+		var board: BoardPanel = game.board_panel
+		for n: int in 9:
+			var one := Boat.new()
+			one.id = 950 + n
+			one.kind = [&"cutter", &"caravel", &"galleon"][n % 3]
+			one.name = "Jego Wysokość Wiatr Północny %d" % n
+			one.phase = [Boat.Phase.OUT, Boat.Phase.AWAY, Boat.Phase.MOORED][n % 3]
+			one.back_tick = sim.tick + 3000
+			one.track = PackedInt32Array([0, 6000, 6000, 0, 100, 6000, 6000, 0])
+			sim.fleet.boats[one.id] = one
+		for who: StringName in [&"", &"garden", &"north"]:
+			sim.fleet.guests.expected = who if sim.merchant_defs.has(who) else &""
+			board.open()
+			check(board.visible and not trade.visible, "the board takes the middle")
+			await _frames(3)
+			check(root.get_visible_rect().encloses(board.get_global_rect()), "a long list scrolls, the board stays on the screen %s" % board.get_global_rect())
+		for n: int in 6:
+			sim.fleet.boats.erase(953 + n)
+		await _frames(3)
+		_inside(board, root.get_visible_rect(), "the board with a few ships")
+		board.hide()
+		sim.fleet.guests.expected = &""
 	sim.fleet.boats.clear()
 	bar.open(1)
 	check(not trade.visible, "the chest puts the trade away")

@@ -12,6 +12,7 @@ Najłatwiej: w zatoce wysuń nabrzeże ok. 15 m od brzegu."""
 
 signal ship_wanted
 signal trade_wanted
+signal board_wanted
 
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
@@ -22,6 +23,7 @@ var _rows: Array[Button] = []
 var _shown_offers: Ship
 var _welcome: CheckBox
 var _show: Button
+var _board: Button
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -77,6 +79,9 @@ func _ready() -> void:
 	_show = UiStyle.button("Pokaż", Vector2(84, 48), 18)
 	_show.pressed.connect(ship_wanted.emit)
 	row.add_child(_show)
+	_board = UiStyle.button("Tablica portu: wszystkie statki", Vector2(0, 48), 18)
+	_board.pressed.connect(board_wanted.emit)
+	stack.add_child(_board)
 	visible = false
 
 
@@ -102,6 +107,7 @@ func _refresh() -> void:
 	if text != _state.text:
 		_state.text = text
 	_show.visible = ship != null
+	_board.visible = _sim.office.exists()
 	_welcome.set_pressed_no_signal(h.welcome)
 	if ship != _shown_offers:
 		_shown_offers = ship
