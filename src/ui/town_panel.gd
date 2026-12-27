@@ -3,6 +3,8 @@ extends PanelContainer
 ## Another settlement of ours, tapped on the map: how it is doing, and the way there. At the bottom of the map.
 
 signal travel(site: int)
+## The voyages between here and there: a ship that has a line already (and whose it is), or 0.
+signal voyages(other: Simulation, boat_id: int, owner: Simulation)
 
 var site := GameSetup.NOWHERE
 var _realm: Realm
@@ -11,6 +13,8 @@ var _title: Label
 var _people: Label
 var _food: Label
 var _text: Label
+var _lines: VBoxContainer
+var _shown := ""
 
 
 func setup(realm: Realm, map: ParchmentView) -> void:
@@ -49,10 +53,19 @@ func _ready() -> void:
 	_text.custom_minimum_size.x = 470
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(_text)
-	var go := UiStyle.button("Płyń tam", Vector2(220, 54), 21)
-	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_lines = VBoxContainer.new()
+	_lines.add_theme_constant_override("separation", 4)
+	stack.add_child(_lines)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 14)
+	stack.add_child(buttons)
+	var sail := UiStyle.button("Nowe rejsy", Vector2(200, 54), 20)
+	sail.pressed.connect(func() -> void: voyages.emit(_realm.at(site), 0, null))
+	buttons.add_child(sail)
+	var go := UiStyle.button("Płyń tam", Vector2(200, 54), 21)
 	go.pressed.connect(func() -> void: travel.emit(site))
-	stack.add_child(go)
+	buttons.add_child(go)
 	visible = false
 
 
@@ -84,6 +97,47 @@ func _fill() -> void:
 	_people.text = str(sim.population.count())
 	_food.text = str(sim.food.stock())
 	_text.text = state_text(sim)
+	var found: Array[Array] = lines_between(_realm.active, sim)
+	var state := str(site)
+	for one: Array in found:
+		var owner: Simulation = one[0]
+		var line: FerryLine = one[1]
+		state += "%d%s" % [line.boat_id, FerryPanel.line_text(owner, line)]
+	if state == _shown:
+		return
+	_shown = state
+	for old: Node in _lines.get_children():
+		_lines.remove_child(old)
+		old.queue_free()
+	for one: Array in found.slice(0, 3):
+		var owner: Simulation = one[0]
+		var line: FerryLine = one[1]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		_lines.add_child(row)
+		row.add_child(UiTheme.picture(UiTheme.symbol("ship"), 34))
+		var text := UiTheme.lines(330.0, 17)
+		text.text = "„%s” %s" % [UiTheme.plain(owner.fleet.boats[line.boat_id].name), FerryPanel.line_text(owner, line)]
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(text)
+		var change := UiStyle.button("Zmień", Vector2(96, 48), 17)
+		change.pressed.connect(func() -> void: voyages.emit(sim, line.boat_id, owner))
+		row.add_child(change)
+	if found.size() > 3:
+		_lines.add_child(UiTheme.ink("…i jeszcze rejsów: %d" % (found.size() - 3), 16))
+
+
+## Ships that go to and fro between two settlements: [whose, line].
+static func lines_between(a: Simulation, b: Simulation) -> Array[Array]:
+	var out: Array[Array] = []
+	for pair: Array in [[a, b], [b, a]]:
+		var owner: Simulation = pair[0]
+		var other: Simulation = pair[1]
+		for line: FerryLine in owner.fleet.ferries.lines.values():
+			if not line.guest and line.site == other.region.site:
+				out.append([owner, line])
+	return out
 
 
 ## What matters most there now.

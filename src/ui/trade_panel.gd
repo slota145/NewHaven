@@ -241,7 +241,7 @@ func _list_ships(trade: SeaTrade) -> void:
 			var show := UiStyle.button("Pokaż", Vector2(110, 48), 18)
 			show.pressed.connect(func() -> void: boat_wanted.emit(boat.id))
 			row.add_child(show)
-		if boat.phase == Boat.Phase.MOORED and trade.loaded(boat) > 0:
+		if boat.phase == Boat.Phase.MOORED and trade.loaded(boat) > 0 and not _sim.fleet.ferries.has(boat.id):
 			var go := UiStyle.button("Wypłyń teraz", Vector2(160, 48), 18)
 			go.disabled = boat.leaving
 			go.pressed.connect(func() -> void: _sim.submit(SendShipCommand.new(boat.id)))
@@ -272,6 +272,9 @@ static func ship_text(sim: Simulation, boat: Boat, goods: Dictionary[StringName,
 	var survey := sim.explorers.of_ship(boat.id)
 	if survey:
 		return survey_text(sim, survey)
+	var ferry := sim.fleet.ferries.line_of(boat.id)
+	if ferry:
+		return FerryPanel.line_text(sim, ferry)
 	match boat.phase:
 		Boat.Phase.SLIDE, Boat.Phase.REST:
 			return "właśnie zeszła na wodę"

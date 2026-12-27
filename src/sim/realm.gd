@@ -31,6 +31,8 @@ func _init(first: Simulation = null) -> void:
 func step() -> void:
 	for sim: Simulation in all:
 		sim.step()
+	if all.size() > 1:
+		_between()
 	for sim: Simulation in all.duplicate():
 		for e: Expedition in sim.explorers.parties:
 			if e.stage == Expedition.Stage.LAND:
@@ -80,6 +82,51 @@ func _introduce() -> void:
 		for other: Simulation in all:
 			if other != sim:
 				sim.explorers.neighbours[other.region.site] = other.setup.settlement_name
+
+
+# --- ships between the settlements ------------------------------------------------------------------------------
+
+func _between() -> void:
+	for sim: Simulation in all:
+		for line: FerryLine in sim.fleet.ferries.lines.values():
+			var other := at(line.site) if not line.guest else null
+			if other:
+				_pass_on(sim, line, other)
+
+
+func _pass_on(sim: Simulation, line: FerryLine, other: Simulation) -> void:
+	var boat: Boat = sim.fleet.boats[line.boat_id]
+	var ferries := other.fleet.ferries
+	match line.stage:
+		FerryLine.Stage.PORT:
+			if sim.tick % 60 == boat.id % 60:
+				line.open = ferries.receives(boat.kind)
+				line.offer = ferries.can_spare(line.back)
+		FerryLine.Stage.OUT:
+			if sim.tick < line.until or sim.tick % 10 != 0:
+				return
+			var guest := ferries.receive(line, boat, sim.region.site)
+			if guest:
+				line.there = guest.boat_id
+				line.aboard = []
+				line.families_back = 0
+				boat.cargo.clear()
+				line.stage = FerryLine.Stage.THERE
+			elif sim.tick > line.until + GameCalendar.MINUTES_PER_DAY:
+				sim.fleet.ferries.homeward(line, boat.cargo, line.aboard)
+				sim.chronicle.add(&"ferry_turned", [boat.name, other.setup.settlement_name])
+		FerryLine.Stage.THERE:
+			var guest := ferries.line_of(line.there)
+			if guest == null:
+				sim.fleet.ferries.homeward(line, {}, [])
+			elif guest.stage == FerryLine.Stage.GONE:
+				sim.fleet.ferries.homeward(line, (other.fleet.boats[line.there] as Boat).cargo, guest.aboard)
+				ferries.farewell(guest)
+			elif sim.tick % 10 == 0 and guest.stage == FerryLine.Stage.PORT:
+				guest.load = line.back.duplicate()
+				if line.families_back > 0:
+					guest.families = line.families_back
+					line.families_back = 0
 
 
 # --- a new settlement -------------------------------------------------------------------------------------------

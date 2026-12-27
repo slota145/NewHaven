@@ -84,5 +84,5 @@ func _info(title: String) -> SaveFiles.Info:
 	i.date = sim.calendar.format(sim.tick)
 	i.people = 0
 	for one: Simulation in runner.realm.all:
-		i.people += one.population.count()
+		i.people += one.population.count() + one.fleet.ferries.people_at_sea()
 	return i

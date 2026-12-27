@@ -107,7 +107,7 @@ func party_of(c: Citizen) -> Expedition:
 	for e: Expedition in parties:
 		if c.id in e.people:
 			return e
-	return null
+	return _sim.fleet.ferries.group_of(c.id)
 
 
 ## With a bag on the back already (or still).
@@ -133,7 +133,7 @@ func ships() -> Array[Boat]:
 
 func fit(boat: Boat) -> bool:
 	var def := _sim.fleet.def_of(boat.kind)
-	return not def.fishes and not def.foreign
+	return not def.fishes and not def.foreign and not boat.visitor
 
 
 ## Why they cannot go now ("" = they can).
@@ -147,6 +147,8 @@ func trouble(boat_id: int) -> String:
 	var boat: Boat = _sim.fleet.boats.get(boat_id)
 	if boat == null or not fit(boat):
 		return "Kuter pilnuje śledzi"
+	if _sim.fleet.ferries.has(boat_id):
+		return "Statek kursuje między osadami"
 	if boat.phase != Boat.Phase.MOORED:
 		return "Statek jest teraz w drodze"
 	if _sim.fleet.voyage.foot(boat) < 0:
@@ -283,7 +285,7 @@ func settle(boat_id: int, id: String, families: int) -> void:
 
 
 ## By day the families come to the pier with their bundles. True when all are on board.
-func _all_on_board(e: Expedition, boat: Boat) -> bool:
+func all_on_board(e: Expedition, boat: Boat) -> bool:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var foot := _sim.fleet.voyage.foot(boat)
 	var all := true
@@ -684,6 +686,10 @@ func _told(e: Expedition, kind: StringName, who: Array[String]) -> void:
 
 func _end(e: Expedition) -> void:
 	parties.erase(e)
+	send_home(e)
+
+
+func send_home(e: Expedition) -> void:
 	for id: int in e.people:
 		var c: Citizen = _sim.population.citizens.get(id)
 		if c:
@@ -717,7 +723,7 @@ func _sail(e: Expedition) -> void:
 			else:
 				_cast_off(e, boat)
 		Expedition.Stage.BOARD:
-			if _sim.tick % 5 == 0 and _all_on_board(e, boat) and voyage.may_sail():
+			if _sim.tick % 5 == 0 and all_on_board(e, boat) and voyage.may_sail():
 				_cast_off(e, boat)
 		Expedition.Stage.LEAVE:
 			if boat.phase == Boat.Phase.VOYAGE and _sim.tick >= boat.end_tick():

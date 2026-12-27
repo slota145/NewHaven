@@ -512,6 +512,7 @@ func _draw_signs() -> void:
 		_signs.draw_string(font, spot - Vector2(long * 0.5, 0), _bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#3d5a63"))
 	_spots.clear()
 	_draw_found()
+	_draw_ferries()
 	_draw_parties()
 	# the rose turns with the land
 	var rose := _map_part("rose")
@@ -614,6 +615,39 @@ func _draw_found() -> void:
 
 static func _weight(d: Discovery) -> float:
 	return (300.0 if d.kind == &"site" else 200.0 if SIGHTS.has(d.kind) else 100.0 if d.kind == &"mountain" else 0.0) + minf(d.radius, 90.0)
+
+
+## Our ships between the settlements, each on its way over the sea.
+func _draw_ferries() -> void:
+	if realm == null or realm.all.size() < 2:
+		return
+	var alpha := _clock.alpha() if _clock and not _clock.paused else 0.0
+	var land := _sim.explorers.land()
+	for sim: Simulation in realm.all:
+		var ferries := sim.fleet.ferries
+		for line: FerryLine in ferries.lines.values():
+			if line.guest:
+				continue
+			var way := ferries.way(line.site)
+			if sim != _sim:
+				var away := land.site_at(sim.region.site) - sim.explorers.land().site_at(sim.region.site)
+				var moved := PackedVector2Array()
+				for p: Vector2 in way:
+					moved.append(p + away)
+				way = moved
+			_dashes(way, INF, Color("#3d5a63", 0.45))
+			var k := ferries.progress(line, sim.tick + alpha)
+			if k < 0.0:
+				continue
+			var trip := Expedition.new()
+			trip.way = way
+			var here := trip.place(k * trip.length())
+			var ahead := here[1] * (1.0 if line.stage == FerryLine.Stage.OUT else -1.0)
+			var kind: StringName = sim.fleet.boats[line.boat_id].kind
+			var tall := 78.0 if kind == &"galleon" else 60.0
+			var foot := on_screen(here[0])
+			_stamp(String(SHIPS.get(kind, "cog")), foot + Vector2(0, tall * 0.25 - 2.0 * sin(_time * 1.6 + line.boat_id)), tall, 1.0, ahead.x < 0.0)
+			_spots.append([Rect2(foot - Vector2(42, 54), Vector2(84, 76)), town_tapped, line.site if sim == _sim else sim.region.site])
 
 
 ## Those on their way, with the way behind them; and the place the player looks at.

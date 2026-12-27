@@ -67,6 +67,16 @@ static func line(entry: Dictionary) -> String:
 			return "„%s” odpływa z osadnikami (%s)! Cel: %s. Ktoś na pewno zapomniał czajnika." % [a, b, c]
 		"colony":
 			return "%s: nasza nowa osada! Osób na nowym brzegu: %s. Listy pisać długie." % [a, b]
+		"ferry_here":
+			return "Do portu wpływa „%s” z osady %s! Towarów na pokładzie: %s." % [a, b, c]
+		"ferry_back":
+			return "„%s” wraca z osady %s. Towarów na pokładzie: %s, plotek dwa razy tyle." % [a, b, c]
+		"ferry_turned":
+			return "„%s” zawraca z całym ładunkiem: w osadzie %s nie znalazł się wolny pomost." % [a, b]
+		"movers_left":
+			return "Przeprowadzka! Statkiem „%s” odpływa osób: %s. Kierunek: %s." % [c, a, b]
+		"movers_came":
+			return "Nowi sąsiedzi z osady %s! Zeszło na ląd osób: %s. I jeden wazon, cały." % [b, a]
 		"discovery":
 			return "Odkrycie! %s Na razie nazywa się: %s." % [ExplorePanel.FOUND[StringName(a)][0], b]
 		"mail_left":
@@ -225,4 +235,4 @@ static func symbol(kind: String) -> String:
 			return "road"
 	if kind == "trade_back":
 		return "gold"
-	return "anchor" if kind.begins_with("ship") or kind.begins_with("guest") or kind in ["trade_left", "mail_left"] or kind in ["port_ready", "settlers_landed", "first_net"] else "book"
+	return "anchor" if kind.begins_with("ship") or kind.begins_with("guest") or kind.begins_with("ferry") or kind.begins_with("movers") or kind in ["trade_left", "mail_left"] or kind in ["port_ready", "settlers_landed", "first_net"] else "book"

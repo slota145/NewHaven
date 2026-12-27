@@ -45,6 +45,8 @@ var back_tick := 0
 var leaving := false
 ## Letters in its bag.
 var mail := 0
+## It belongs to another of our settlements (Ferries).
+var visitor := false
 
 
 func pose(time: float) -> Vector3:
@@ -96,6 +98,8 @@ func to_dict() -> Dictionary:
 			"casts": Array(casts), "hauled": hauled, "side": side}
 	if earned or mail or load_tick or back_tick or not cargo.is_empty():
 		d["trade"] = {"cargo": cargo.duplicate(), "earned": earned, "load": load_tick, "back": back_tick, "leaving": leaving, "mail": mail}
+	if visitor:
+		d["visitor"] = true
 	return d
 
 
@@ -132,4 +136,5 @@ static func from_dict(d: Dictionary) -> Boat:
 	b.back_tick = int(t.get("back", 0))
 	b.leaving = bool(t.get("leaving", false))
 	b.mail = int(t.get("mail", 0))
+	b.visitor = bool(d.get("visitor", false))
 	return b

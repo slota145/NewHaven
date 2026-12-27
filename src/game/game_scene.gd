@@ -44,6 +44,7 @@ var rig: CameraRig
 var parchment: ParchmentView
 var explore_panel: ExplorePanel
 var town_panel: TownPanel
+var ferry_panel: FerryPanel
 var saver: GameSaver
 ## The menu and the list of saves over it, while they are open.
 var menu: GameMenu
@@ -518,6 +519,12 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 		trade_panel.hide()
 		show_boat(id))
 	port_panel.trade_wanted.connect(trade_panel.open)
+	ferry_panel = FerryPanel.new()
+	ui.add_child(ferry_panel)
+	ferry_panel.setup(runner.realm, DefDatabase.goods)
+	town_panel.voyages.connect(func(other: Simulation, boat_id: int, owner_: Simulation) -> void:
+		town_panel.close()
+		ferry_panel.open(other, boat_id, owner_))
 	board_panel = BoardPanel.new()
 	ui.add_child(board_panel)
 	board_panel.setup(sim, DefDatabase.goods)
@@ -529,13 +536,15 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 		panel.show_building(0)
 		if id == sim.fleet.guests.boat_id:
 			guest_panel.show()
+		elif sim.fleet.ferries.has(id):
+			show_voyages(id)
 		elif sim.fleet.mail.carries(sim.fleet.boats[id]):
 			if not letters_panel.visible:
 				letters_panel.toggle()
 		else:
 			trade_panel.open())
 	# these take the middle of the screen
-	var wide: Array[Control] = [letters_panel, book_panel, trade_panel, board_panel]
+	var wide: Array[Control] = [letters_panel, book_panel, trade_panel, board_panel, ferry_panel]
 	for one: Control in wide:
 		one.visibility_changed.connect(func() -> void:
 			goods.alerts.visible = not wide.any(func(w: Control) -> bool: return w.visible)
@@ -546,6 +555,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 						other.hide())
 	ui.add_child(explore_panel)
 	ui.add_child(town_panel)
+	ferry_panel.visibility_changed.connect(func() -> void: parchment.busy = ferry_panel.visible)
 	for one: Control in [explore_panel, town_panel]:
 		one.visibility_changed.connect(func() -> void:
 			parchment.busy = explore_panel.visible or town_panel.visible
@@ -706,6 +716,21 @@ func show_town() -> void:
 	town_panel.show_town(next.region.site)
 
 
+## The orders of a ship that goes to and fro between settlements, ours or theirs.
+func show_voyages(id: int) -> void:
+	var sim := runner.simulation
+	var line := sim.fleet.ferries.line_of(id)
+	var other := runner.realm.at(line.site)
+	if other == null:
+		return
+	if not line.guest:
+		ferry_panel.open(other, id, sim)
+		return
+	for theirs: FerryLine in other.fleet.ferries.lines.values():
+		if theirs.there == id and theirs.site == sim.region.site:
+			ferry_panel.open(other, theirs.boat_id, other)
+
+
 ## The view moves to another settlement; time goes on in all of them.
 func go_to_settlement(site: int) -> void:
 	var sim := runner.realm.at(site)
@@ -728,7 +753,7 @@ func _listen_to(sim: Simulation) -> void:
 	if sim == runner.simulation:
 		return
 	sim.events.chronicle_added.connect(func(entry: Dictionary) -> void:
-		if String(entry["k"]) in ["hunger", "fed", "settlers_landed", "ship_ready", "scouts_back", "survey_back", "letter_done"]:
+		if String(entry["k"]) in ["hunger", "fed", "settlers_landed", "ship_ready", "scouts_back", "survey_back", "letter_done", "movers_came"]:
 			_show_message("%s: %s" % [sim.setup.settlement_name, ChronicleText.line(entry)], UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 			_message_left = 5.0)
 
@@ -762,7 +787,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "feast_today", "feast", "feast_barrel"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "feast_today", "feast", "feast_barrel"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
@@ -788,7 +813,7 @@ func _process(delta: float) -> void:
 		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:
 		_message_left -= delta
-		_message.visible = _message_left > 0.0 and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not board_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
+		_message.visible = _message_left > 0.0 and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not ferry_panel.visible and not board_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
 		_message.offset_bottom = -build_bar.height() - 12.0
 	if _debug.visible:
 		var sim := runner.simulation
@@ -855,6 +880,8 @@ func _back() -> void:
 		build_tool.cancel()
 	elif stock_panel.visible:
 		stock_panel.hide()
+	elif ferry_panel.visible:
+		ferry_panel.hide()
 	elif trade_panel.visible:
 		trade_panel.hide()
 	elif board_panel.visible:

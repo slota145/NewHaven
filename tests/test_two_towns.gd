@@ -77,6 +77,42 @@ func run() -> void:
 	game.parchment._spots.append([Rect2(100, 300, 90, 60), game.parchment.town_tapped, sight.site])
 	game.parchment.tap(Vector2(140, 330))
 	check(panel.visible, "a tap on it asks as well")
+	# voyages between them
+	ex.parties.clear()
+	boat.phase = Boat.Phase.MOORED
+	boat.has_place = true
+	boat.cargo.clear()
+	panel.voyages.emit(realm.at(sight.site), 0, null)
+	var ferry: FerryPanel = game.ferry_panel
+	check(ferry.visible and not panel.visible and ferry._boat == 1 and ferry._go.disabled, "the orders for a ship")
+	ferry.choose(&"planks")
+	ferry._to.changed.emit(45)
+	ferry.choose(&"bread")
+	ferry._to.changed.emit(ferry._to.max_value)
+	ferry.choose(&"wood")
+	ferry._from.changed.emit(20)
+	ferry._movers.set_value(1)
+	ferry._show()
+	check(ferry._there == ({&"planks": 45, &"bread": 15} as Dictionary[StringName, int]) and ferry._to.max_value == 0 and not ferry._go.disabled, "no more than the hold takes")
+	ferry._go.pressed.emit()
+	sim.apply_commands()
+	var line := sim.fleet.ferries.line_of(1)
+	check(line != null and line.load == ferry._there and line.back == ferry._here and line.families == 1 and not ferry.visible, "are given to it")
+	panel.show_town(sight.site)
+	check(panel._lines.get_child_count() == 1, "the card of the other settlement tells of it")
+	ferry.open(realm.at(sight.site), 1, sim)
+	ferry.hide()
+	game.build_tool.boat_tapped.emit(1)
+	check(ferry.visible, "a tap on the ship opens them as well")
+	check(ferry._there[&"planks"] == 45 and ferry._stop.visible, "they can be changed")
+	game._back()
+	check(not ferry.visible, "back closes them")
+	line.stage = FerryLine.Stage.OUT
+	line.families = 0
+	line.until = sim.tick + 400
+	boat.phase = Boat.Phase.AWAY
+	for one: String in ["ferry_here", "ferry_back", "ferry_turned", "movers_left", "movers_came"]:
+		check(ChronicleText.line({"k": one, "a": ["A", "B", "C"], "t": 0}).length() > 20, "a word about " + one)
 	game.runner.clock.set_speed_index(2)
 	game.runner.clock.set_paused(true)
 	game.rig.fly_to(Vector2(40, 50), 60.0)
@@ -105,6 +141,8 @@ func run() -> void:
 	await wait_frames(5)
 	game = current_scene
 	check(game.runner.simulation == sim and Vector2(game.rig.target.x, game.rig.target.z).distance_to(Vector2(40, 50)) < 1.0, "back home, where the player was looking")
+	game.town_panel.show_town(sight.site)
+	game.town_panel.close()
 	check(launch.call("open_save", path), "the save opens")
 	change_scene_to_file("res://scenes/game.tscn")
 	await wait_frames(5)
@@ -112,6 +150,9 @@ func run() -> void:
 	var again: Realm = game.runner.realm
 	check(again != realm and again.all.size() == 2 and again.active.setup.settlement_name == "Mewi Brzeg", "with both settlements")
 	check(again.all[0].region.site == home and again.active.tick >= int(ticks[0]) and again.all[0].tick == again.active.tick, "in the same order and minute")
+	check(again.all[0].fleet.ferries.has(1), "and the ship between them")
+	game.ferry_panel.open(again.all[0], 1, again.all[0])
+	check(game.ferry_panel._here.get(&"planks", 0) == 45 and game.ferry_panel._there.get(&"wood", 0) == 20, "seen from the other side")
 	check(again.active.explorers.neighbours.get(home) == "Stary Port", "they know each other")
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await wait_frames(4)

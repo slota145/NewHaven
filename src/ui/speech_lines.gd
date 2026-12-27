@@ -583,6 +583,17 @@ const LINES: Dictionary[StringName, Array] = {
 		"Nasze towary jadą w świat. Ja był[em|am] najdalej za stodołą.",
 		"Za to złoto kupimy… no, na pewno coś mądrego.",
 	],
+	&"ferry": [
+		"Statek od naszych! Ciekawe, czy pamiętali o serze.",
+		"Rozładunek! Kto udaje, że wiąże but, ten nosi pierwszy.",
+		"U nich podobno pada. U nas też, ale ładniej.",
+		"Kuzyn napisał list. Na desce. Bo i tak ją wieźli.",
+	],
+	&"movers_came": [
+		"Nowi sąsiedzi! Upiekę coś. Albo pożyczę coś, co ktoś upiekł.",
+		"Witamy! Namioty po lewej, widoki po prawej.",
+		"Mówią, że przypłynęli dla klimatu. Zobaczymy zimą.",
+	],
 	&"trade_back": [
 		"Wrócili! I nawet nie zjedli całego zysku!",
 		"Słyszycie? Tak brzęczy dobry interes.",

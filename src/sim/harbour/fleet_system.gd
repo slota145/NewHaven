@@ -41,6 +41,8 @@ var mail: SeaMail
 var voyage: SeaVoyage
 ## Merchants from far away.
 var guests: SeaGuests
+## Ships between our own settlements.
+var ferries: Ferries
 
 var _sim: Simulation
 var _next_id := 1
@@ -60,6 +62,7 @@ func _init(sim: Simulation) -> void:
 	trade = SeaTrade.new(sim, self)
 	mail = SeaMail.new(sim, self)
 	guests = SeaGuests.new(sim, self)
+	ferries = Ferries.new(sim, self)
 
 
 ## What such a ship is like; a cutter, when nobody has said.
@@ -323,6 +326,7 @@ func step() -> void:
 	trade.step()
 	mail.step()
 	guests.step()
+	ferries.step()
 
 
 ## People want to see it, so not at night and not without a word.
@@ -535,10 +539,7 @@ func appear(kind: StringName, name: String) -> Boat:
 	boat.phase = Boat.Phase.AWAY
 	var size := _sim.region.size
 	boat.add_key(_sim.tick, Vector2(size * 0.5, size - 1), 180.0)
-	var ours := 0
-	for other: Boat in boats.values():
-		ours += 1 if other.out == Vector2i.ZERO or not other.has_place or other.phase in [Boat.Phase.AWAY, Boat.Phase.VOYAGE, Boat.Phase.OUT] else 0
-	if free_piers(boat, ours + 1) <= ours:
+	if not _spares_a_pier(boat):
 		return null
 	var x := clampf((_piers(Vector2.ZERO, boat)[0][1] as Vector2).x, 30.0, size - 30.0)
 	boat.track.clear()
@@ -551,6 +552,21 @@ func appear(kind: StringName, name: String) -> Boat:
 		return null
 	_next_id += 1
 	return boat
+
+
+## There is a pier for such a ship from elsewhere, besides those our own ships will want.
+func has_room_for(kind: StringName) -> bool:
+	var boat := Boat.new()
+	boat.kind = kind
+	boat.add_key(_sim.tick, Vector2(_sim.region.size * 0.5, _sim.region.size - 1), 180.0)
+	return _spares_a_pier(boat)
+
+
+func _spares_a_pier(boat: Boat) -> bool:
+	var ours := 0
+	for other: Boat in boats.values():
+		ours += 1 if other.out == Vector2i.ZERO or not other.has_place or other.phase in [Boat.Phase.AWAY, Boat.Phase.VOYAGE, Boat.Phase.OUT] else 0
+	return free_piers(boat, ours + 1) > ours
 
 
 ## It has sailed away for good.
@@ -747,7 +763,7 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for boat: Boat in boats.values():
 		list.append(boat.to_dict())
-	return {"next": _next_id, "boats": list, "fishing": fishing.to_dict(), "trade": trade.to_dict(), "guests": guests.to_dict()}
+	return {"next": _next_id, "boats": list, "fishing": fishing.to_dict(), "trade": trade.to_dict(), "guests": guests.to_dict(), "ferries": ferries.to_dict()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -762,4 +778,5 @@ func from_dict(d: Dictionary) -> void:
 		var boat := Boat.from_dict(e)
 		boats[boat.id] = boat
 	guests.from_dict(d.get("guests", {}))
+	ferries.from_dict(d.get("ferries", {}))
 	_note_occupied()

@@ -37,6 +37,8 @@ class Dock:
 	var boat: Boat
 	## It gets ready to explore: food for the crew comes on board, everything else goes ashore.
 	var survey: Expedition
+	## It goes to another of our settlements.
+	var ferry: FerryLine
 
 	func porter_cell() -> int:
 		return trade.foot(boat)
@@ -52,7 +54,7 @@ class Dock:
 				if good not in out:
 					out.append(good)
 			return out
-		for good: StringName in trade.sale:
+		for good: StringName in ferry.load if ferry else trade.sale:
 			if good not in out:
 				out.append(good)
 		return out
@@ -64,6 +66,8 @@ class Dock:
 				return survey.cargo.get(good, 0) - there
 			var more := survey.food - trade._sim.explorers.meals(boat)
 			return more if more >= 0 else -mini(there, -more)
+		if ferry:
+			return trade._fleet.ferries.short(ferry, boat, good)
 		if good == Letters.GOLD or not trade.sale.has(good):
 			return -there
 		if boat.cargo.has(Letters.GOLD) or boat.leaving:
@@ -73,14 +77,18 @@ class Dock:
 	func accepts(good: StringName) -> bool:
 		if survey:
 			return short(good) > 0
+		if ferry:
+			return not ferry.unloading and boat.cargo.get(good, 0) < ferry.load.get(good, 0)
 		return trade.sale.has(good) and room() > 0 and not boat.cargo.has(Letters.GOLD)
 
 	func spare(good: StringName) -> int:
-		return trade._sim.stockpile.amount(good) if survey else trade.surplus(good)
+		return trade._sim.stockpile.amount(good) if survey else trade.above(good) if ferry else trade.surplus(good)
 
 	func room() -> int:
 		if survey:
 			return maxi(survey.food - trade._sim.explorers.meals(boat), 0) + _missing()
+		if ferry:
+			return trade._fleet.ferries.room(ferry, boat)
 		return maxi(trade.hold_of(boat) - trade.loaded(boat), 0)
 
 	## Of what the settlers take along besides food.
@@ -187,7 +195,7 @@ func served(boat: Boat) -> bool:
 func ships() -> Array[Boat]:
 	var out: Array[Boat] = []
 	for boat: Boat in _fleet.boats.values():
-		if trades(boat):
+		if trades(boat) and not boat.visitor:
 			out.append(boat)
 	return out
 
@@ -204,6 +212,11 @@ func loaded(boat: Boat) -> int:
 	return n
 
 
+## Everything on board, gold as well.
+func loads(boat: Boat) -> int:
+	return loaded(boat) + boat.cargo.get(Letters.GOLD, 0)
+
+
 ## Number of the trips to a ship, and back.
 static func place_id(boat_id: int) -> int:
 	return Letters.QUAY - boat_id
@@ -218,6 +231,7 @@ func dock(id: int) -> Dock:
 	d.trade = self
 	d.boat = boat
 	d.survey = _sim.explorers.of_ship(boat.id)
+	d.ferry = _fleet.ferries.line_of(boat.id)
 	return d
 
 
@@ -232,7 +246,7 @@ func step() -> void:
 	var tick := _sim.tick
 	var voyage := _fleet.voyage
 	for boat: Boat in _fleet.boats.values():
-		if not trades(boat) or _sim.explorers.of_ship(boat.id):
+		if not trades(boat) or _sim.explorers.of_ship(boat.id) or _fleet.ferries.has(boat.id):
 			continue
 		if boat.phase == Boat.Phase.VOYAGE and tick >= boat.end_tick():
 			voyage.vanish(boat, AWAY_DAYS)
