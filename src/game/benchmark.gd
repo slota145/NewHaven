@@ -44,6 +44,9 @@ const BIG_COLUMNS: Dictionary[int, String] = {7: "FPS najwyżej", 8: "FPS w loci
 ## How fast the camera flies (m/s).
 const FLIGHT := 45.0
 
+## Rounds of the same little sum in every frame: if it takes longer in one view than in another, the phone itself has slowed down.
+const PACE_ROUNDS := 1500
+
 signal finished(report: String)
 
 
@@ -57,6 +60,49 @@ class LastOne:
 
 	func _process(_delta: float) -> void:
 		at = Time.get_ticks_usec()
+
+
+## Calls the scripts of the game itself, in their order, and notes how long each takes.
+class Stopwatch:
+	extends Node
+	var spent: Dictionary[String, int] = {}
+	var frames := 0
+	var _nodes: Array[Node] = []
+
+	func take_over(game: Node, but: Node) -> void:
+		var order: Array[Array] = []
+		for n: Node in game.find_children("*", "", true, false):
+			if n.get_script() and n.is_processing() and n != but and not but.is_ancestor_of(n) and n.has_method("_process"):
+				order.append([n.process_priority, order.size(), n])
+		order.sort()
+		for o: Array in order:
+			var n: Node = o[2]
+			n.set_process(false)
+			_nodes.append(n)
+
+	func _process(delta: float) -> void:
+		frames += 1
+		for n: Variant in _nodes:
+			if not is_instance_valid(n):
+				continue
+			var from := Time.get_ticks_usec()
+			(n as Node).call(&"_process", delta)
+			var what: String = ((n as Node).get_script() as Script).resource_path.get_file().get_basename()
+			spent[what] = spent.get(what, 0) + Time.get_ticks_usec() - from
+
+	func give_back() -> void:
+		for n: Variant in _nodes:
+			if is_instance_valid(n):
+				(n as Node).set_process(true)
+
+	## The dearest ones (ms a frame).
+	func words() -> String:
+		var names := spent.keys()
+		names.sort_custom(func(a: String, b: String) -> bool: return spent[a] > spent[b])
+		var out: PackedStringArray = []
+		for what: String in names.slice(0, 6):
+			out.append("%s %.1f" % [what, spent[what] / 1000.0 / maxi(frames, 1)])
+		return ", ".join(out)
 
 
 ## Units at each stage and seconds of measuring one view (tests use less).
@@ -76,6 +122,7 @@ var _port := Vector2i(-1, -1)
 var _rows: Array[PackedStringArray] = []
 ## What each view of a stage costs, in words.
 var _views: Array[String] = []
+var _flight := ""
 var _smooth_people := 0
 var _stopped := ""
 var _label: Label
@@ -389,12 +436,22 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 	var scripts := 0.0
 	var last_one := LastOne.new()
 	add_child(last_one)
+	var watch: Stopwatch = null
+	if _speed > 0.0:
+		watch = Stopwatch.new()
+		watch.take_over(get_parent(), self)
+		add_child(watch)
+	var pace := 0
 	var start := Time.get_ticks_usec()
 	var last := start
 	var first_tick := runner.simulation.tick
 	while last - start < seconds * 1000000.0 and _stopped == "":
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
+		var sum := 0
+		for i: int in PACE_ROUNDS:
+			sum += i & 7
+		pace += Time.get_ticks_usec() - now
 		times.append((now - last) / 1000.0)
 		rig.yaw += (now - last) / 1000000.0 * 0.15
 		rig.target += Vector3(1.0, 0.0, 0.4) * (now - last) / 1000000.0 * _speed
@@ -406,7 +463,11 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 		calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		triangles += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 	last_one.queue_free()
-	var out: Dictionary[String, float] = {"fps": 0.0, "low": 0.0, "cpu": 0.0, "gpu": 0.0, "calls": 0.0, "triangles": 0.0, "pace": 0.0, "scripts": 0.0}
+	if watch:
+		watch.give_back()
+		_flight = watch.words()
+		watch.queue_free()
+	var out: Dictionary[String, float] = {"fps": 0.0, "low": 0.0, "cpu": 0.0, "gpu": 0.0, "calls": 0.0, "triangles": 0.0, "pace": 0.0, "scripts": 0.0, "sum": 0.0}
 	if times.is_empty():
 		return out
 	var n := times.size()
@@ -418,6 +479,7 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 	out["gpu"] = gpu / n
 	out["calls"] = calls / n
 	out["scripts"] = scripts / n
+	out["sum"] = float(pace) / n
 	out["triangles"] = triangles / n
 	out["pace"] = (runner.simulation.tick - first_tick) / (real * runner.clock.base_rate * SimClock.SPEEDS[-1])
 	return out
@@ -433,8 +495,11 @@ func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[S
 	var parts: PackedStringArray = []
 	for i: int in 4:
 		var v: Dictionary[String, float] = [far, near, port, rain][i]
-		parts.append("%s %.1f / %.1f / %.0f" % [names[i], v["gpu"], v["scripts"], v["triangles"] / 1000.0])
-	_views.append("%d osób, GPU ms / skrypty ms / trójkąty tys.: %s" % [people, ", ".join(parts)])
+		parts.append("%s %.1f / %.1f / %.0f / %.0f" % [names[i], v["gpu"], v["scripts"], v["triangles"] / 1000.0, v["sum"]])
+	_views.append("%d osób, GPU ms / skrypty ms / trójkąty tys. / próbka tempa telefonu µs: %s" % [people, ", ".join(parts)])
+	if _flight != "":
+		_views.append("%d osób, w locie najdłużej liczą (ms): %s" % [people, _flight])
+		_flight = ""
 	var gpu := maxf(maxf(far["gpu"], rain["gpu"]), maxf(near["gpu"], port["gpu"]))
 	_rows.append(PackedStringArray([str(people), str(sim.buildings.buildings.size()), str(_animals()),
 		"%.0f" % far["fps"], "%.0f" % far["low"], "%.0f" % near["fps"], "%.0f" % near["low"], "%.0f" % port["fps"], "%.0f" % rain["fps"],
