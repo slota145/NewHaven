@@ -104,7 +104,7 @@ func _drawing(sim: Simulation) -> void:
 	while frames < 600:
 		await process_frame
 		frames += 1
-		if view._task < 0 and view._waiting.is_empty() and view._looked_at.x == 400.0:
+		if view._job == null and view._waiting.is_empty() and view._looked_at.x == 400.0:
 			break
 	check(view._chunks[Vector2i(384, 96)].shown == RegionChunk.NEAR and here.shown != RegionChunk.NEAR, "the land around the camera follows it (%d frames)" % frames)
 	check(_missing(view) == 0, "and still no holes")

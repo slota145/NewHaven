@@ -26,77 +26,13 @@ const SUNK := 0.02
 
 
 ## colors / vegetation: per terrain kind (RegionMap.TERRAIN_IDS order). skirts: the chunks around may be coarse ones.
-## Returns {"ground": MeshBuilder, "water": MeshBuilder}. May run beside the main thread.
+## Returns {"ground": MeshBuilder, "water": MeshBuilder}.
 static func build_chunk(map: RegionMap, x0: int, z0: int, n: int, colors: Array[Color],
 		vegetation: PackedFloat32Array, skirts := false) -> Dictionary:
-	var ground := MeshBuilder.new()
-	var water := MeshBuilder.new()
-	var step := RegionMap.HEIGHT_STEP
-	var size := map.size
-	var heights := map.heights
-	var terrain := map.terrain
-	var x1 := mini(x0 + n, size)
-	var z1 := mini(z0 + n, size)
-	var slabs := Slabs.new(ground, x0, z0, n, 1)
-	var walls := Walls.new(ground, x0, n, colors)
-	for z: int in range(z0, z1):
-		for x: int in range(x0, x1):
-			var cell := z * size + x
-			var kind := terrain[cell]
-			var h := heights[cell]
-			var top := h * step
-			var base := colors[kind]
-			# (the shader makes every cell a little lighter or darker)
-			var look := h * 8 + kind
-			if kind == RegionMap.WATER:
-				base = BED
-				water.top(x, WATER_Y, z, 1.0, Color.WHITE)
-			elif kind == RegionMap.ROCK:
-				base = _stone_top(map, x, z, base)
-				look += base.to_rgba32() << 24
-			slabs.add(x - x0, z - z0, look, top, Color(base.r, base.g, base.b, vegetation[kind]))
-			# in the order of NEIGHBOURS
-			for k: int in 4:
-				var edge := false
-				var outside := false
-				var next := cell
-				if k == 0:
-					edge = x == x1 - 1
-					outside = x == size - 1
-					next += 1
-				elif k == 1:
-					edge = x == x0
-					outside = x == 0
-					next -= 1
-				elif k == 2:
-					edge = z == z1 - 1
-					outside = z == size - 1
-					next += size
-				else:
-					edge = z == z0
-					outside = z == 0
-					next -= size
-				var low := BOTTOM
-				if not outside:
-					if edge and skirts:
-						low = mini(heights[next], h) * step - SKIRT
-					elif heights[next] >= h:
-						continue
-					else:
-						low = heights[next] * step
-				if low < top:
-					if kind == RegionMap.ROCK:
-						if top - low > 1.0:
-							_rock_wall(ground, map, x, z, NEIGHBOURS[k], low, top)
-						else:
-							_side(ground, x, z, NEIGHBOURS[k], low, top, base, side_color(kind))
-					else:
-						walls.add(k, x, z, low, top, kind)
-		slabs.end_row(z - z0)
-		walls.end_row()
-	slabs.finish()
-	walls.finish()
-	return {"ground": ground, "water": water}
+	var work := Near.new(map, x0, z0, n, colors, vegetation, skirts)
+	while not work.rows(n):
+		pass
+	return {"ground": work.ground, "water": work.water}
 
 
 ## The same chunk seen from far away, in bigger blocks; trees: cells of trees drawn as simple blocks of leaves, by kind
@@ -377,3 +313,112 @@ class Walls:
 	func finish() -> void:
 		for i: int in _long.size():
 			_draw(i)
+
+
+## A chunk drawn cell by cell, some rows at a time.
+class Near:
+	extends RefCounted
+	var ground := MeshBuilder.new()
+	var water := MeshBuilder.new()
+	var _map: RegionMap
+	var _x0: int
+	var _z0: int
+	var _n: int
+	var _next: int
+	var _colors: Array[Color]
+	var _vegetation: PackedFloat32Array
+	var _skirts: bool
+	var _slabs: Slabs
+	var _walls: Walls
+
+	func _init(map: RegionMap, x0: int, z0: int, n: int, colors: Array[Color], vegetation: PackedFloat32Array, skirts: bool) -> void:
+		_map = map
+		_x0 = x0
+		_z0 = z0
+		_n = n
+		_next = z0
+		_colors = colors
+		_vegetation = vegetation
+		_skirts = skirts
+		_slabs = Slabs.new(ground, x0, z0, n, 1)
+		_walls = Walls.new(ground, x0, n, colors)
+
+	## Works out so many more rows. True when all are done.
+	func rows(many: int) -> bool:
+		# (locals are much faster)
+		var map := _map
+		var x0 := _x0
+		var z0 := _z0
+		var colors := _colors
+		var vegetation := _vegetation
+		var skirts := _skirts
+		var slabs := _slabs
+		var walls := _walls
+		var step := RegionMap.HEIGHT_STEP
+		var size := map.size
+		var heights := map.heights
+		var terrain := map.terrain
+		var x1 := mini(x0 + _n, size)
+		var z1 := mini(z0 + _n, size)
+		var from := _next
+		_next = mini(from + many, z1)
+		for z: int in range(from, _next):
+			for x: int in range(x0, x1):
+				var cell := z * size + x
+				var kind := terrain[cell]
+				var h := heights[cell]
+				var top := h * step
+				var base := colors[kind]
+				# (the shader makes every cell a little lighter or darker)
+				var look := h * 8 + kind
+				if kind == RegionMap.WATER:
+					base = BED
+					water.top(x, WATER_Y, z, 1.0, Color.WHITE)
+				elif kind == RegionMap.ROCK:
+					base = TerrainMesher._stone_top(map, x, z, base)
+					look += base.to_rgba32() << 24
+				slabs.add(x - x0, z - z0, look, top, Color(base.r, base.g, base.b, vegetation[kind]))
+				# in the order of NEIGHBOURS
+				for k: int in 4:
+					var edge := false
+					var outside := false
+					var next := cell
+					if k == 0:
+						edge = x == x1 - 1
+						outside = x == size - 1
+						next += 1
+					elif k == 1:
+						edge = x == x0
+						outside = x == 0
+						next -= 1
+					elif k == 2:
+						edge = z == z1 - 1
+						outside = z == size - 1
+						next += size
+					else:
+						edge = z == z0
+						outside = z == 0
+						next -= size
+					var low := BOTTOM
+					if not outside:
+						if edge and skirts:
+							low = mini(heights[next], h) * step - SKIRT
+						elif heights[next] >= h:
+							continue
+						else:
+							low = heights[next] * step
+					if low < top:
+						if kind == RegionMap.ROCK:
+							if top - low > 1.0:
+								TerrainMesher._rock_wall(ground, map, x, z, NEIGHBOURS[k], low, top)
+							else:
+								TerrainMesher._side(ground, x, z, NEIGHBOURS[k], low, top, base, TerrainMesher.side_color(kind))
+						else:
+							walls.add(k, x, z, low, top, kind)
+			slabs.end_row(z - z0)
+			walls.end_row()
+		if _next < z1:
+			return false
+		slabs.finish()
+		walls.finish()
+		return true

@@ -2,7 +2,8 @@ class_name RegionView
 extends Node3D
 ## Draws a RegionMap: ground and water meshes in 32 × 32 m chunks and the trees as MultiMeshes per chunk. Small regions are
 ## drawn in full. In big ones only the land around the camera and the settlement is; further away it is made of bigger
-## blocks (RegionChunk), and as the camera moves the chunks are worked out anew beside the main thread.
+## blocks (RegionChunk), and as the camera moves the chunks are worked out anew, a little in every frame. (Not on a thread:
+## on phones scripts on two threads slow each other down several times.)
 
 const CHUNK := 32
 ## Regions bigger than this (m) are drawn in full only around the camera.
@@ -14,6 +15,10 @@ const MIDDLE_M := 300.0
 const SLACK := 24.0
 ## From further away than this trees throw the shadows of simpler ones (m); closer again by a tenth, whole ones.
 const SIMPLE_SHADOWS_FROM := 70.0
+## Time of a frame for working out chunks, and when many wait (us).
+const BUDGET_USEC := 1500
+const HURRY_USEC := 3000
+const MANY := 16
 ## The camera went so far: time to look at the chunks again (m).
 const LOOK_AGAIN := 8.0
 ## The water shader knows the way to the shore up to this far (m).
@@ -54,10 +59,9 @@ var _stream := false
 var rig: CameraRig
 var _looked_at := Vector2.INF
 var _near := NEAR_M.x
-## Chunks to work out: [chunk, way], the nearest last; and the one being worked out.
+## Chunks to work out: [chunk, way], the nearest last; and the one being worked out now.
 var _waiting: Array[Array] = []
 var _job: RegionChunk.Job
-var _task := -1
 ## Where the ways to the shore are known from (show_sea).
 var _shore := PackedFloat32Array()
 var _sea := PackedByteArray()
@@ -87,7 +91,7 @@ func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef], aro
 # The same in pieces, for the loading screen: begin, first_look for every chunk, show_sea, add_surroundings.
 
 func begin(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> void:
-	_finish_job()
+	_job = null
 	for child: Node in get_children():
 		child.queue_free()
 	_chunks.clear()
@@ -221,22 +225,26 @@ func _process(_delta: float) -> void:
 	_look_at_shadows()
 	if not _stream:
 		return
-	if _task >= 0:
-		if not WorkerThreadPool.is_task_completed(_task):
-			return
-		_finish_job()
 	var at := Vector2(rig.target.x, rig.target.z)
 	if at.distance_to(_looked_at) > LOOK_AGAIN or absf(_near_m() - _near) > LOOK_AGAIN:
 		_look(at)
-	while not _waiting.is_empty() and _task < 0:
-		var next: Array = _waiting.pop_back()
-		var chunk: RegionChunk = next[0]
-		var way: int = next[1]
-		if not chunk.nodes[way].is_empty():
-			_show(chunk, way)
-			continue
-		_job = _job_for(chunk, way)
-		_task = WorkerThreadPool.add_task(_job.run, false, "chunk")
+	if _job == null and _waiting.is_empty():
+		return
+	var until := Time.get_ticks_usec() + (HURRY_USEC if _waiting.size() > MANY else BUDGET_USEC)
+	while Time.get_ticks_usec() < until:
+		if _job:
+			if _job.step():
+				_finish_job()
+		elif _waiting.is_empty():
+			break
+		else:
+			var next: Array = _waiting.pop_back()
+			var chunk: RegionChunk = next[0]
+			var way: int = next[1]
+			if chunk.nodes[way].is_empty():
+				_job = _job_for(chunk, way)
+			else:
+				_show(chunk, way)
 
 
 func _look_at_shadows() -> void:
@@ -255,7 +263,7 @@ func settle() -> void:
 	_look_at_shadows()
 	if not _stream:
 		return
-	_finish_job()
+	_job = null
 	_look(Vector2(rig.target.x, rig.target.z))
 	while not _waiting.is_empty():
 		var next: Array = _waiting.pop_back()
@@ -311,23 +319,13 @@ func _job_for(chunk: RegionChunk, way: int) -> RegionChunk.Job:
 
 
 func _finish_job() -> void:
-	if _task < 0:
-		return
-	WorkerThreadPool.wait_for_task_completion(_task)
-	_task = -1
 	var job := _job
 	_job = null
 	if job.version != job.chunk.version:  # the ground changed meanwhile: once more
 		_looked_at = Vector2.INF
-		return
-	_put(job)
-	_show(job.chunk, job.way)
-
-
-func _exit_tree() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	elif job.way == _way_for(job.chunk, _looked_at):  # and the camera is not elsewhere by now
+		_put(job)
+		_show(job.chunk, job.way)
 
 
 ## Works out the chunk now.

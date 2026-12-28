@@ -46,6 +46,19 @@ const FLIGHT := 45.0
 
 signal finished(report: String)
 
+
+## The last node of a frame: when it is its turn, all scripts of the frame have run.
+class LastOne:
+	extends Node
+	var at := 0
+
+	func _init() -> void:
+		process_priority = 1 << 20
+
+	func _process(_delta: float) -> void:
+		at = Time.get_ticks_usec()
+
+
 ## Units at each stage and seconds of measuring one view (tests use less).
 static var stages: Array[int] = [1, 2, 4, 7, 10]
 static var seconds := 5.0
@@ -374,6 +387,8 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 	var calls := 0.0
 	var triangles := 0.0
 	var scripts := 0.0
+	var last_one := LastOne.new()
+	add_child(last_one)
 	var start := Time.get_ticks_usec()
 	var last := start
 	var first_tick := runner.simulation.tick
@@ -383,12 +398,14 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 		times.append((now - last) / 1000.0)
 		rig.yaw += (now - last) / 1000000.0 * 0.15
 		rig.target += Vector3(1.0, 0.0, 0.4) * (now - last) / 1000000.0 * _speed
+		var from := last
 		last = now
 		cpu += RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu()
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(view)
-		scripts += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		scripts += maxf(last_one.at - from, 0.0) / 1000.0
 		calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		triangles += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	last_one.queue_free()
 	var out: Dictionary[String, float] = {"fps": 0.0, "low": 0.0, "cpu": 0.0, "gpu": 0.0, "calls": 0.0, "triangles": 0.0, "pace": 0.0, "scripts": 0.0}
 	if times.is_empty():
 		return out
@@ -417,7 +434,7 @@ func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[S
 	for i: int in 4:
 		var v: Dictionary[String, float] = [far, near, port, rain][i]
 		parts.append("%s %.1f / %.1f / %.0f" % [names[i], v["gpu"], v["scripts"], v["triangles"] / 1000.0])
-	_views.append("%d osób, GPU ms / gra ms / trójkąty tys.: %s" % [people, ", ".join(parts)])
+	_views.append("%d osób, GPU ms / skrypty ms / trójkąty tys.: %s" % [people, ", ".join(parts)])
 	var gpu := maxf(maxf(far["gpu"], rain["gpu"]), maxf(near["gpu"], port["gpu"]))
 	_rows.append(PackedStringArray([str(people), str(sim.buildings.buildings.size()), str(_animals()),
 		"%.0f" % far["fps"], "%.0f" % far["low"], "%.0f" % near["fps"], "%.0f" % near["low"], "%.0f" % port["fps"], "%.0f" % rain["fps"],

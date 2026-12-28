@@ -1,7 +1,7 @@
 class_name RegionChunk
 extends RefCounted
 ## One 32 × 32 m piece of a region as RegionView draws it: close to the camera cell by cell with whole trees, further away
-## in bigger blocks. Its meshes are worked out beside the main thread (Job).
+## in bigger blocks. Its meshes are worked out a piece at a time (Job).
 
 ## How it is drawn: NEAR = every cell, MIDDLE = blocks of 2 m with simple trees, FAR = blocks of 4 m, trees as crowns.
 enum { NEAR, MIDDLE, FAR }
@@ -32,24 +32,39 @@ class Job:
 	var colors: Array[Color]
 	var vegetation: PackedFloat32Array
 	var skirts := false
-	## Trees that stand now, by kind (sorted out on the main thread: the lists of felled ones may change meanwhile).
+	## Trees that stand now, by kind (the lists of felled ones may change meanwhile).
 	var standing: Array[PackedInt32Array] = []
 	var with_trees := false
 	var meshes := {}
 	## For MultiMesh.buffer, by kind.
 	var trees: Array[PackedFloat32Array] = []
 
+	## Rows of cells worked out in one step.
+	const ROWS := 8
+	var _near: TerrainMesher.Near
+
 	func run() -> void:
-		if way == NEAR:
-			meshes = TerrainMesher.build_chunk(map, chunk.key.x, chunk.key.y, RegionView.CHUNK, colors, vegetation, skirts)
-		else:
-			var crowns: Array[PackedInt32Array] = []
-			if way == FAR:
-				crowns = standing
-			meshes = TerrainMesher.build_coarse(map, chunk.key.x, chunk.key.y, RegionView.CHUNK, BLOCKS[way], colors, vegetation, crowns)
-		if with_trees:
-			for cells: PackedInt32Array in standing:
-				trees.append(RegionChunk.tree_buffer(map, cells))
+		while not step():
+			pass
+
+	## Does a piece of the work (about a millisecond at most). True when all is done.
+	func step() -> bool:
+		if meshes.is_empty():
+			if way == NEAR:
+				if _near == null:
+					_near = TerrainMesher.Near.new(map, chunk.key.x, chunk.key.y, RegionView.CHUNK, colors, vegetation, skirts)
+				if not _near.rows(ROWS):
+					return false
+				meshes = {"ground": _near.ground, "water": _near.water}
+			else:
+				var crowns: Array[PackedInt32Array] = []
+				if way == FAR:
+					crowns = standing
+				meshes = TerrainMesher.build_coarse(map, chunk.key.x, chunk.key.y, RegionView.CHUNK, BLOCKS[way], colors, vegetation, crowns)
+			return not with_trees
+		for cells: PackedInt32Array in standing:
+			trees.append(RegionChunk.tree_buffer(map, cells))
+		return true
 
 
 ## Where the trees stand and how they are tinted, as MultiMesh wants it.
