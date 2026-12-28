@@ -47,6 +47,62 @@ static func plant(kind: ForagePlant.Kind, state: ForagePlant.State) -> ArrayMesh
 	return _kept[key]
 
 
+## The same plant seen from far away: a few blocks of the same colours.
+static func far(kind: ForagePlant.Kind, state: ForagePlant.State) -> ArrayMesh:
+	var key := Vector2i(kind + 100, state)
+	if _kept.has(key):
+		return _kept[key]
+	var m := MeshBuilder.new()
+	var young := state == ForagePlant.State.YOUNG
+	var bare := state == ForagePlant.State.WINTER
+	match kind:
+		ForagePlant.Kind.MUSHROOM:
+			m.box(Vector3(-0.38, 0, -0.36), Vector3(0.38, 0.05, 0.36), Color("#76953e", 0.75))
+			if state == ForagePlant.State.RIPE:
+				m.box(Vector3(-0.32, 0.05, -0.28), Vector3(0.0, 0.42, 0.04), CAP)
+				m.box(Vector3(0.05, 0.05, 0.0), Vector3(0.3, 0.3, 0.25), CHANTERELLE)
+		ForagePlant.Kind.HERBS:
+			var high := 0.2 if young else 0.12 if state == ForagePlant.State.GATHERED else 0.32
+			m.box(Vector3(-0.36, 0, -0.32), Vector3(0.36, high, 0.32), DRY if bare else GREEN)
+			if state == ForagePlant.State.FLOWER or state == ForagePlant.State.RIPE:
+				m.box(Vector3(-0.32, high, -0.1), Vector3(0.02, high + 0.18, 0.24), VIOLET)
+				m.box(Vector3(0.06, high, -0.28), Vector3(0.3, high + 0.1, 0.06), WHITE)
+		ForagePlant.Kind.APPLE:
+			m.box(Vector3(-0.1, 0, -0.1), Vector3(0.1, 1.5, 0.1), BARK)
+			if bare:
+				for a: float in [0.3, 2.4, 4.5]:
+					m.beam(Vector3(0, 1.0, 0), Vector3(cos(a) * 0.75, 1.75, sin(a) * 0.75), 0.09, BARK)
+			else:
+				_far_bush(m, Vector3(0, 1.25, 0), 0.6 if young else 0.88, 0.8 if young else 1.1, state, APPLE, Color("#fbdfe4", 0.0), 0.12)
+		ForagePlant.Kind.RASPBERRY, ForagePlant.Kind.BLUEBERRY, ForagePlant.Kind.HAZEL:
+			var wide: float = {ForagePlant.Kind.RASPBERRY: 0.6, ForagePlant.Kind.BLUEBERRY: 0.66, ForagePlant.Kind.HAZEL: 1.0}[kind]
+			var tall: float = {ForagePlant.Kind.RASPBERRY: 0.85, ForagePlant.Kind.BLUEBERRY: 0.74, ForagePlant.Kind.HAZEL: 1.6}[kind]
+			if young:
+				wide *= 0.7
+				tall *= 0.75
+			if bare:
+				for a: float in [0.3, 2.4, 4.5]:
+					m.beam(Vector3.ZERO, Vector3(cos(a) * wide * 0.75, tall * 0.95, sin(a) * wide * 0.75), 0.07, TWIG)
+			else:
+				var fruit: Color = {ForagePlant.Kind.RASPBERRY: RED, ForagePlant.Kind.BLUEBERRY: BLUE, ForagePlant.Kind.HAZEL: NUT}[kind]
+				var flower: Color = {ForagePlant.Kind.RASPBERRY: WHITE, ForagePlant.Kind.BLUEBERRY: PINK, ForagePlant.Kind.HAZEL: YELLOW}[kind]
+				_far_bush(m, Vector3(0, 0.08, 0), wide, tall - 0.08, state, fruit, flower, 0.1)
+	_kept[key] = m.build()
+	return _kept[key]
+
+
+static func _far_bush(m: MeshBuilder, foot: Vector3, wide: float, high: float, state: ForagePlant.State, fruit: Color, flower: Color, dot: float) -> void:
+	var c: Array[Color] = FRESH if state == ForagePlant.State.YOUNG else LEAF
+	m.box(foot + Vector3(-wide, high * 0.1, -wide * 0.62), foot + Vector3(wide * 0.95, high * 0.72, wide * 0.6), c[0])
+	m.box(foot + Vector3(-wide * 0.58, 0, -wide * 0.95), foot + Vector3(wide * 0.6, high * 0.66, wide), c[2])
+	m.box(foot + Vector3(-wide * 0.55, high * 0.6, -wide * 0.5), foot + Vector3(wide * 0.5, high, wide * 0.55), c[1])
+	if state == ForagePlant.State.FLOWER or state == ForagePlant.State.RIPE:
+		var spot := fruit if state == ForagePlant.State.RIPE else flower
+		for at: Vector3 in [Vector3(0.75, 0.72, 0.2), Vector3(-0.8, 0.72, -0.25), Vector3(0.1, 0.68, 0.8), Vector3(-0.15, 1.0, 0.1)] as Array[Vector3]:
+			var p := foot + Vector3(at.x * wide, at.y * high, at.z * wide)
+			m.box(p - Vector3.ONE * dot, p + Vector3.ONE * dot, spot)
+
+
 static func _cube(m: MeshBuilder, at: Vector3, r: float, c: Color) -> void:
 	m.box(at - Vector3.ONE * r, at + Vector3.ONE * r, c, true)
 

@@ -12,6 +12,8 @@ const STREAM_FROM := 256
 const NEAR_M := Vector2(125.0, 40.0)
 const MIDDLE_M := 300.0
 const SLACK := 24.0
+## From further away than this trees throw the shadows of simpler ones (m); closer again by a tenth, whole ones.
+const SIMPLE_SHADOWS_FROM := 70.0
 ## The camera went so far: time to look at the chunks again (m).
 const LOOK_AGAIN := 8.0
 ## The water shader knows the way to the shore up to this far (m).
@@ -42,12 +44,13 @@ var _sea_texture: ImageTexture
 var _trees: Node3D
 var _tree_meshes: Array[ArrayMesh] = []
 var _simple_trees: Array[ArrayMesh] = []
+var _shades: Array[ArrayMesh] = []
+var _simple_shadows := false
 var _colors: Array[Color] = []
 var _vegetation := PackedFloat32Array()
 ## By their origin.
 var _chunks: Dictionary[Vector2i, RegionChunk] = {}
 var _stream := false
-## The camera, when the region is a big one.
 var rig: CameraRig
 var _looked_at := Vector2.INF
 var _near := NEAR_M.x
@@ -106,6 +109,7 @@ func begin(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> 
 	add_child(_trees)
 	_tree_meshes = [TreeMeshes.leafy(), TreeMeshes.conifer()]
 	_simple_trees = [TreeMeshes.simple(RegionMap.TREE_LEAFY), TreeMeshes.simple(RegionMap.TREE_CONIFER)]
+	_shades = [TreeMeshes.shade(RegionMap.TREE_LEAFY), TreeMeshes.shade(RegionMap.TREE_CONIFER)]
 	for z: int in range(0, map.size, CHUNK):
 		for x: int in range(0, map.size, CHUNK):
 			var chunk := RegionChunk.new()
@@ -136,8 +140,9 @@ func surroundings() -> Surroundings:
 
 
 func add_surroundings(far: Surroundings) -> void:
-	_add_mesh(far.ground, ground_material, false)
-	_add_mesh(far.water, water_material, false)
+	for square: Vector2i in far.grounds:
+		_add_mesh(far.grounds[square], ground_material, false)
+		_add_mesh(far.waters[square], water_material, false)
 
 
 ## Houses or roads stand on these cells: their chunks are always drawn in full.
@@ -211,7 +216,10 @@ func _chunk_of(cell: int) -> Vector2i:
 # --- near and far -------------------------------------------------------------------------------------------
 
 func _process(_delta: float) -> void:
-	if not _stream or rig == null:
+	if rig == null:
+		return
+	_look_at_shadows()
+	if not _stream:
 		return
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
@@ -231,9 +239,21 @@ func _process(_delta: float) -> void:
 		_task = WorkerThreadPool.add_task(_job.run, false, "chunk")
 
 
+func _look_at_shadows() -> void:
+	var simple := rig.distance > SIMPLE_SHADOWS_FROM * (0.9 if _simple_shadows else 1.0)
+	if simple == _simple_shadows:
+		return
+	_simple_shadows = simple
+	for chunk: RegionChunk in _chunks.values():
+		_cast(chunk)
+
+
 ## Works out everything that waits at once (pictures, tests, after loading).
 func settle() -> void:
-	if not _stream or rig == null:
+	if rig == null:
+		return
+	_look_at_shadows()
+	if not _stream:
 		return
 	_finish_job()
 	_look(Vector2(rig.target.x, rig.target.z))
@@ -247,7 +267,7 @@ func settle() -> void:
 
 
 func _near_m() -> float:
-	return lerpf(NEAR_M.x, NEAR_M.y, smoothstep(100.0, 240.0, rig.distance)) if rig else NEAR_M.x
+	return lerpf(NEAR_M.x, NEAR_M.y, smoothstep(50.0, 200.0, rig.distance)) if rig else NEAR_M.x
 
 
 func _look(at: Vector2) -> void:
@@ -383,19 +403,34 @@ func _plant(chunk: RegionChunk, buffers: Array[PackedFloat32Array]) -> void:
 	for kind: int in buffers.size():
 		if buffers[kind].is_empty():
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = _tree_meshes[kind]
-		@warning_ignore("integer_division")
-		mm.instance_count = buffers[kind].size() / 16
-		mm.buffer = buffers[kind]
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = tree_material
-		node.set_meta("kind", kind)
-		chunk.trees.add_child(node)
+		for shade: bool in [false, true]:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = _shades[kind] if shade else _tree_meshes[kind]
+			@warning_ignore("integer_division")
+			mm.instance_count = buffers[kind].size() / 16
+			mm.buffer = buffers[kind]
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = mm
+			node.material_override = tree_material
+			node.set_meta("kind", kind)
+			node.set_meta("shade", shade)
+			chunk.trees.add_child(node)
 	_dress(chunk)
+
+
+## Who throws the shadows of the chunk's trees: they themselves, or simpler ones nobody sees.
+func _cast(chunk: RegionChunk) -> void:
+	if chunk.trees == null:
+		return
+	var simple := _simple_shadows and chunk.shown != RegionChunk.MIDDLE
+	for node: MultiMeshInstance3D in chunk.trees.get_children():
+		if node.get_meta("shade"):
+			node.visible = simple
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		else:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if simple else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 ## Whole trees close by, simple ones further away.
@@ -405,6 +440,8 @@ func _dress(chunk: RegionChunk) -> void:
 	triangles -= int(chunk.trees.get_meta("triangles", 0))
 	var sum := 0
 	for node: MultiMeshInstance3D in chunk.trees.get_children():
+		if node.get_meta("shade"):
+			continue
 		var kind: int = node.get_meta("kind")
 		var mesh := _simple_trees[kind] if chunk.shown == RegionChunk.MIDDLE else _tree_meshes[kind]
 		if node.multimesh.mesh != mesh:
@@ -413,6 +450,7 @@ func _dress(chunk: RegionChunk) -> void:
 		sum += node.multimesh.instance_count * mesh.surface_get_array_index_len(0) / 3
 	chunk.trees.set_meta("triangles", sum)
 	triangles += sum
+	_cast(chunk)
 
 
 func _drop_trees(chunk: RegionChunk) -> void:
@@ -602,7 +640,7 @@ func show_wear(wear: Dictionary[int, int], roads: Dictionary[int, int] = {}) -> 
 		_wear_texture.update(image)
 
 
-## Colour of the ground's top in a cell (as TerrainMesher paints it).
+## Colour of the ground's top in a cell (as the shader shows it, more or less).
 func ground_color(x: int, z: int) -> Color:
 	var kind := _map.terrain_at(x, z)
 	var c := _colors[kind]

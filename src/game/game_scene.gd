@@ -109,6 +109,7 @@ func _ready() -> void:
 		_keep_settlement()
 		region_view.show_sea(runner.simulation.roads.kinds)
 	else:
+		SoundBook.fetch()
 		var screen := LoadingScreen.new(GameLaunch.heading(saved))
 		GameLaunch.realm = null
 		add_child(screen)

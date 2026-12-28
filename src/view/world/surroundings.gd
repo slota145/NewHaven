@@ -12,8 +12,15 @@ const FINE_RINGS: Array[Vector2i] = [Vector2i(2, 24), Vector2i(4, 64), Vector2i(
 const LEAFY := Color("#5f8f35")
 const CONIFER := Color("#3c6340")
 
-var ground := MeshBuilder.new()
-var water := MeshBuilder.new()
+## In squares of so many metres, so that what is behind the camera need not be drawn.
+const SQUARE := 256.0
+
+## By square.
+var grounds: Dictionary[Vector2i, MeshBuilder] = {}
+var waters: Dictionary[Vector2i, MeshBuilder] = {}
+# those of the block being drawn
+var ground: MeshBuilder
+var water: MeshBuilder
 var _shape: RegionShape
 var _colors: Array[Color]
 var _vegetation: PackedFloat32Array
@@ -72,6 +79,12 @@ func _ring(block: int, inner: Rect2i, outer: Rect2i) -> void:
 
 ## around: the neighbours' tops in the order of TerrainMesher.NEIGHBOURS.
 func _block(x: int, z: int, block: int, top: float, sea: float, inland: float, wooded: bool, around: Array[float], inner: Rect2i, outer: Rect2i) -> void:
+	var square := Vector2i(floori(x / SQUARE), floori(z / SQUARE))
+	if not grounds.has(square):
+		grounds[square] = MeshBuilder.new()
+		waters[square] = MeshBuilder.new()
+	ground = grounds[square]
+	water = waters[square]
 	var level := RegionShape.WATER_LEVEL_M
 	var kind := RegionMap.MEADOW
 	if top < level:

@@ -45,6 +45,19 @@ static func simple(kind: int) -> ArrayMesh:
 	return b.build()
 
 
+## What throws the shadow of a tree when one looks from high above: a few blocks hidden inside its crown.
+static func shade(kind: int) -> ArrayMesh:
+	var b := MeshBuilder.new()
+	if kind == RegionMap.TREE_LEAFY:
+		b.box(Vector3(-0.86, 1.36, -0.86), Vector3(0.86, 2.66, 0.86), Color.BLACK)
+		b.box(Vector3(-0.56, 2.66, -0.56), Vector3(0.56, 3.14, 0.56), Color.BLACK)
+	else:
+		b.box(Vector3(-1.05, 0.85, -1.05), Vector3(1.05, 1.55, 1.05), Color.BLACK)
+		b.box(Vector3(-0.8, 1.55, -0.8), Vector3(0.8, 2.3, 0.8), Color.BLACK)
+		b.box(Vector3(-0.32, 2.3, -0.32), Vector3(0.32, 3.8, 0.32), Color.BLACK)
+	return b.build()
+
+
 # --- a tree in pieces (FellingView): everything is measured from the top of the stump ------------------------------
 
 static func crown_count(kind: int) -> int:

@@ -62,21 +62,30 @@ void fragment() {
 	float under_roof = step(0.2, veg) * step(veg, 0.3);  // inside buildings no snow falls
 	float bare = 0.0;
 	float pool = 0.0;
+	if (region_size > 0.0 && world_normal.y > 0.5) {
+		// the ground is drawn in big slabs: every metre of it a little lighter or darker
+		col *= 0.95 + 0.1 * hash(vec3(floor(world_pos.xz), 7.0));
+	}
 	if (region_size > 0.0 && veg > 0.4 && world_normal.y > 0.5) {
 		vec2 at = (voxel.xz + 0.5) / 10.0 / region_size;
 		vec3 ground = texture(wear_map, at).rgb;
 		float worn = ground.r;
-		bare = smoothstep(0.0, 0.16, worn - 0.08 - 0.42 * hash(voxel + 17.0));
-		vec3 earth = vec3(0.61, 0.44, 0.28) * (0.88 + 0.2 * h);
-		col = mix(col, earth, bare);
+		if (worn > 0.08) {
+			bare = smoothstep(0.0, 0.16, worn - 0.08 - 0.42 * hash(voxel + 17.0));
+			vec3 earth = vec3(0.61, 0.44, 0.28) * (0.88 + 0.2 * h);
+			col = mix(col, earth, bare);
+		}
 		// a road: packed gravel with a slightly ragged edge
-		float road = step(0.38 + 0.24 * hash(voxel + 5.0), ground.g);
-		float stone = hash(voxel + 31.0);
-		vec3 gravel = mix(vec3(0.66, 0.54, 0.38), vec3(0.62, 0.59, 0.53), step(0.72, stone)) * (0.88 + 0.2 * h);
-		col = mix(col, gravel, road);
-		bare = max(bare, road);
+		float road = 0.0;
+		if (ground.g > 0.38) {
+			road = step(0.38 + 0.24 * hash(voxel + 5.0), ground.g);
+			float stone = hash(voxel + 31.0);
+			vec3 gravel = mix(vec3(0.66, 0.54, 0.38), vec3(0.62, 0.59, 0.53), step(0.72, stone)) * (0.88 + 0.2 * h);
+			col = mix(col, gravel, road);
+			bare = max(bare, road);
+		}
 		// bare earth holds the water better than grass
-		pool = step(0.05, ground.b) * step(1.08 - 0.5 * wet, ground.b + 0.16 * max(road, min(worn * 1.5, 1.0)) + 0.05 * (hash(voxel + 3.0) - 0.5)) * step(0.05, wet);
+		if (wet > 0.05) pool = step(0.05, ground.b) * step(1.08 - 0.5 * wet, ground.b + 0.16 * max(road, min(worn * 1.5, 1.0)) + 0.05 * (hash(voxel + 3.0) - 0.5)) * step(0.05, wet);
 		veg *= 1.0 - bare;
 	}
 

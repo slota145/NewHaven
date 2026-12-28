@@ -113,15 +113,23 @@ func _drawn() -> void:
 			var n := ForageMeshes.plant(kind as ForagePlant.Kind, state as ForagePlant.State).surface_get_array_index_len(0) / 3
 			if n < 10 or n > 1100:
 				check(false, "plant %d in state %d has %d triangles" % [kind, state, n])
+			@warning_ignore("integer_division")
+			var few := ForageMeshes.far(kind as ForagePlant.Kind, state as ForagePlant.State).surface_get_array_index_len(0) / 3
+			check(few >= 10 and few <= 80, "from afar only a few blocks (%d)" % few)
 	for good: StringName in ForageSystem.GOODS:
 		check(CitizenMeshes.load_of(good) != null and CitizenMeshes.load_of(StringName("heap_" + good)) != null, "a basket of %s" % good)
 	var sim := _sim()
 	var view := ForageView.new()
 	view.setup(sim, null)
 	root.add_child(view)
-	var shown := 0
+	var close := 0
+	var afar := 0
 	for node: MultiMeshInstance3D in view.get_children():
-		shown += node.multimesh.instance_count
-	check(shown == sim.forage.plants.values().filter(sim.forage.grows).size(), "every plant is drawn once")
+		if node.visibility_range_begin > 0.0:
+			afar += node.multimesh.instance_count
+		else:
+			close += node.multimesh.instance_count
+	var all := sim.forage.plants.values().filter(sim.forage.grows).size()
+	check(close == all and afar == all, "every plant is drawn once, close by and from afar")
 	view.queue_free()
 	await wait_frames(2)

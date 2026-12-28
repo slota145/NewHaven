@@ -37,11 +37,16 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, color
 
 ## A level square seen from above, its corner of the lowest x and z at (x, z).
 func top(x: float, y: float, z: float, side: float, color: Color) -> void:
+	level(Vector2(x, z), Vector2(x + side, z + side), y, color)
+
+
+## A level rectangle seen from above, between two corners (x, z).
+func level(from: Vector2, to: Vector2, y: float, color: Color) -> void:
 	var start := vertices.size()
-	vertices.append(Vector3(x, y, z))
-	vertices.append(Vector3(x + side, y, z))
-	vertices.append(Vector3(x + side, y, z + side))
-	vertices.append(Vector3(x, y, z + side))
+	vertices.append(Vector3(from.x, y, from.y))
+	vertices.append(Vector3(to.x, y, from.y))
+	vertices.append(Vector3(to.x, y, to.y))
+	vertices.append(Vector3(from.x, y, to.y))
 	for i: int in 4:
 		normals.append(Vector3.UP)
 		colors.append(color)

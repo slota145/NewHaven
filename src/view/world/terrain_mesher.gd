@@ -19,6 +19,10 @@ const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0
 
 ## How far the sides at the edge of a chunk go on under the ground when its neighbour may be drawn in bigger blocks (m).
 const SKIRT := 2.0
+## Level ground is drawn in slabs as big as they get. They overlap by a hair, and walls reach a little into the ground:
+## otherwise the sky would sparkle through where the corner of one lies on the edge of another (m).
+const OVERLAP := 0.004
+const SUNK := 0.02
 
 
 ## colors / vegetation: per terrain kind (RegionMap.TERRAIN_IDS order). skirts: the chunks around may be coarse ones.
@@ -31,23 +35,26 @@ static func build_chunk(map: RegionMap, x0: int, z0: int, n: int, colors: Array[
 	var size := map.size
 	var heights := map.heights
 	var terrain := map.terrain
-	var jitter_seed := map.world_seed + 99
 	var x1 := mini(x0 + n, size)
 	var z1 := mini(z0 + n, size)
+	var slabs := Slabs.new(ground, x0, z0, n, 1)
+	var walls := Walls.new(ground, x0, n, colors)
 	for z: int in range(z0, z1):
 		for x: int in range(x0, x1):
 			var cell := z * size + x
 			var kind := terrain[cell]
 			var h := heights[cell]
 			var top := h * step
-			var jitter := 0.95 + 0.1 * RegionGenerator.hash01(jitter_seed, x, z)
 			var base := colors[kind]
+			# (the shader makes every cell a little lighter or darker)
+			var look := h * 8 + kind
 			if kind == RegionMap.WATER:
 				base = BED
 				water.top(x, WATER_Y, z, 1.0, Color.WHITE)
 			elif kind == RegionMap.ROCK:
 				base = _stone_top(map, x, z, base)
-			ground.top(x, top, z, 1.0, Color(base.r * jitter, base.g * jitter, base.b * jitter, vegetation[kind]))
+				look += base.to_rgba32() << 24
+			slabs.add(x - x0, z - z0, look, top, Color(base.r, base.g, base.b, vegetation[kind]))
 			# in the order of NEIGHBOURS
 			for k: int in 4:
 				var edge := false
@@ -78,10 +85,17 @@ static func build_chunk(map: RegionMap, x0: int, z0: int, n: int, colors: Array[
 					else:
 						low = heights[next] * step
 				if low < top:
-					if kind == RegionMap.ROCK and top - low > 1.0:
-						_rock_wall(ground, map, x, z, NEIGHBOURS[k], low, top)
+					if kind == RegionMap.ROCK:
+						if top - low > 1.0:
+							_rock_wall(ground, map, x, z, NEIGHBOURS[k], low, top)
+						else:
+							_side(ground, x, z, NEIGHBOURS[k], low, top, base, side_color(kind))
 					else:
-						_side(ground, x, z, NEIGHBOURS[k], low, top, base, side_color(kind))
+						walls.add(k, x, z, low, top, kind)
+		slabs.end_row(z - z0)
+		walls.end_row()
+	slabs.finish()
+	walls.finish()
 	return {"ground": ground, "water": water}
 
 
@@ -127,19 +141,21 @@ static func build_coarse(map: RegionMap, x0: int, z0: int, n: int, block: int, c
 						kind = k
 			kinds[j * wide + i] = kind
 			tops[j * wide + i] = roundi(bed / float(under)) * step if kind == RegionMap.WATER else roundi(land / float(block * block - under)) * step
+	var slabs := Slabs.new(ground, x0, z0, wide, block)
 	for j: int in wide:
 		for i: int in wide:
 			var x := x0 + i * block
 			var z := z0 + j * block
 			var kind := kinds[j * wide + i]
 			var top := tops[j * wide + i]
-			var jitter := 0.95 + 0.1 * RegionGenerator.hash01(map.world_seed + 99, x, z)
 			var base := colors[kind]
+			var look := roundi(top / step) * 8 + kind
 			if kind == RegionMap.WATER:
 				base = BED
 			elif kind == RegionMap.ROCK:
 				base = _stone_top(map, x, z, base)
-			ground.top(x, top, z, block, Color(base.r * jitter, base.g * jitter, base.b * jitter, vegetation[kind]))
+				look += base.to_rgba32() << 24
+			slabs.add(i, j, look, top, Color(base.r, base.g, base.b, vegetation[kind]))
 			for k: int in 4:
 				var d := NEIGHBOURS[k]
 				var low := top
@@ -158,6 +174,8 @@ static func build_coarse(map: RegionMap, x0: int, z0: int, n: int, block: int, c
 				var b := a + (Vector3(0, 0, block) if d.x != 0 else Vector3(block, 0, 0))
 				var side := side_color(kind) if kind == RegionMap.ROCK or top - low > 0.6 else Color(base.r * 0.8, base.g * 0.8, base.b * 0.8, 0.0)
 				ground.quad(a, b, Vector3(b.x, top, b.z), Vector3(a.x, top, a.z), Vector3(d.x, 0, d.y), side)
+		slabs.end_row(j)
+	slabs.finish()
 	if wet:
 		water.top(x0, WATER_Y, z0, n, Color.WHITE)
 	for kind: int in trees.size():
@@ -196,27 +214,166 @@ static func _rock_wall(b: MeshBuilder, map: RegionMap, x: int, z: int, d: Vector
 		y = to
 
 
-## A vertical face on the d side of cell (x, z) from low to top: a strip of the top colour, then earth (or bare rock).
+## A vertical face on the d side of cell (x, z) and the next ones, `long` in all, from low to top: a strip of the top
+## colour, then earth (or bare rock).
 static func _side(b: MeshBuilder, x: int, z: int, d: Vector2i, low: float, top: float, top_color: Color,
-		below: Color) -> void:
+		below: Color, long := 1) -> void:
 	var strip := maxf(low, top - 0.25)
 	var grass := Color(top_color.r * 0.8, top_color.g * 0.8, top_color.b * 0.8, 0.0)
-	_side_quad(b, x, z, d, strip, top, grass)
 	if strip > low:
-		_side_quad(b, x, z, d, low, strip, below)
+		_side_quad(b, x, z, d, strip, top, grass, long)
+		_side_quad(b, x, z, d, low - SUNK, strip, below, long)
+	else:
+		_side_quad(b, x, z, d, low - SUNK, top, grass, long)
 
 
-static func _side_quad(b: MeshBuilder, x: int, z: int, d: Vector2i, y0: float, y1: float, color: Color) -> void:
+static func _side_quad(b: MeshBuilder, x: int, z: int, d: Vector2i, y0: float, y1: float, color: Color, long := 1) -> void:
 	var normal := Vector3(d.x, 0, d.y)
 	if d.x != 0:
 		var fx := x + (1 if d.x > 0 else 0)
-		b.quad(Vector3(fx, y0, z), Vector3(fx, y0, z + 1), Vector3(fx, y1, z + 1), Vector3(fx, y1, z), normal, color)
+		b.quad(Vector3(fx, y0, z), Vector3(fx, y0, z + long), Vector3(fx, y1, z + long), Vector3(fx, y1, z), normal, color)
 	else:
 		var fz := z + (1 if d.y > 0 else 0)
-		b.quad(Vector3(x, y0, fz), Vector3(x + 1, y0, fz), Vector3(x + 1, y1, fz), Vector3(x, y1, fz), normal, color)
+		b.quad(Vector3(x, y0, fz), Vector3(x + long, y0, fz), Vector3(x + long, y1, fz), Vector3(x, y1, fz), normal, color)
 
 
 ## Colour of the ground's side under the top layer.
 static func side_color(kind: int) -> Color:
 	var c := CLIFF if kind == RegionMap.ROCK else EARTH
 	return Color(c.r * 0.9, c.g * 0.9, c.b * 0.9, 0.0)
+
+
+## Joins squares of the same height and look, given row by row, into slabs.
+class Slabs:
+	extends RefCounted
+	var _to: MeshBuilder
+	var _corner: Vector2
+	var _side: float
+	# the run being read
+	var _from := -1
+	var _end := -1
+	var _look := 0
+	var _y := 0.0
+	var _color := Color.BLACK
+	# slabs that may still grow, by the square they start at: end of the run, first row, row after the last one
+	var _ends := PackedInt32Array()
+	var _first := PackedInt32Array()
+	var _after := PackedInt32Array()
+	var _looks := PackedInt64Array()
+	var _ys := PackedFloat32Array()
+	var _colors := PackedColorArray()
+
+	func _init(to: MeshBuilder, x0: int, z0: int, n: int, side: float) -> void:
+		_to = to
+		_corner = Vector2(x0, z0)
+		_side = side
+		_ends.resize(n)
+		_first.resize(n)
+		_after.resize(n)
+		_looks.resize(n)
+		_ys.resize(n)
+		_colors.resize(n)
+
+	func add(i: int, row: int, look: int, y: float, color: Color) -> void:
+		if _from >= 0 and look == _look:
+			_end = i + 1
+			return
+		if _from >= 0:
+			_close(row)
+		_from = i
+		_end = i + 1
+		_look = look
+		_y = y
+		_color = color
+
+	func end_row(row: int) -> void:
+		if _from >= 0:
+			_close(row)
+		_from = -1
+
+	func _close(row: int) -> void:
+		var i := _from
+		if _ends[i] == _end and _after[i] == row and _looks[i] == _look:
+			_after[i] = row + 1
+			return
+		_draw(i)
+		_ends[i] = _end
+		_first[i] = row
+		_after[i] = row + 1
+		_looks[i] = _look
+		_ys[i] = _y
+		_colors[i] = _color
+
+	func _draw(i: int) -> void:
+		if _ends[i] > 0:
+			var hair := Vector2.ONE * OVERLAP
+			_to.level(_corner + Vector2(i, _first[i]) * _side - hair, _corner + Vector2(_ends[i], _after[i]) * _side + hair, _ys[i], _colors[i])
+			_ends[i] = 0
+
+	func finish() -> void:
+		for i: int in _ends.size():
+			_draw(i)
+
+
+## Joins the sides of neighbouring cells of the same height into long walls.
+class Walls:
+	extends RefCounted
+	var _to: MeshBuilder
+	var _x0: int
+	var _n: int
+	var _tops: Array[Color] = []
+	var _below: Array[Color] = []
+	# growing walls: those facing east and west by direction and column, then one each facing south and north
+	var _at := PackedInt32Array()
+	var _long := PackedInt32Array()
+	var _row := PackedInt32Array()
+	var _low := PackedFloat32Array()
+	var _top := PackedFloat32Array()
+	var _kind := PackedByteArray()
+
+	func _init(to: MeshBuilder, x0: int, n: int, colors: Array[Color]) -> void:
+		_to = to
+		_x0 = x0
+		_n = n
+		for kind: int in colors.size():
+			_tops.append(BED if kind == RegionMap.WATER else colors[kind])
+			_below.append(TerrainMesher.side_color(kind))
+		_at.resize(n * 2 + 2)
+		_long.resize(n * 2 + 2)
+		_row.resize(n * 2 + 2)
+		_low.resize(n * 2 + 2)
+		_top.resize(n * 2 + 2)
+		_kind.resize(n * 2 + 2)
+
+	## k: which of NEIGHBOURS the side faces.
+	func add(k: int, x: int, z: int, low: float, top: float, kind: int) -> void:
+		var i := k * _n + x - _x0 if k < 2 else _n * 2 + k - 2
+		var at := z if k < 2 else x
+		if _long[i] > 0:
+			if _at[i] + _long[i] == at and _low[i] == low and _top[i] == top and _kind[i] == kind:
+				_long[i] += 1
+				return
+			_draw(i)
+		_at[i] = at
+		_long[i] = 1
+		_row[i] = x if k < 2 else z
+		_low[i] = low
+		_top[i] = top
+		_kind[i] = kind
+
+	func _draw(i: int) -> void:
+		if _long[i] == 0:
+			return
+		@warning_ignore("integer_division")
+		var k := i / _n if i < _n * 2 else 2 + i - _n * 2
+		TerrainMesher._side(_to, _row[i] if k < 2 else _at[i], _at[i] if k < 2 else _row[i], NEIGHBOURS[k], _low[i], _top[i],
+			_tops[_kind[i]], _below[_kind[i]], _long[i])
+		_long[i] = 0
+
+	func end_row() -> void:
+		_draw(_n * 2)
+		_draw(_n * 2 + 1)
+
+	func finish() -> void:
+		for i: int in _long.size():
+			_draw(i)

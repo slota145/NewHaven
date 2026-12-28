@@ -134,9 +134,22 @@ const STRIKES: Dictionary[int, Array] = {
 static var _streams: Dictionary[String, AudioStream] = {}
 
 
+## Those being fetched beside the main thread.
+static var _asked: Dictionary[String, bool] = {}
+
+
+## Fetches every recording ahead of time: a long song read at the moment it starts would hold up the game.
+static func fetch() -> void:
+	for recording: String in recordings():
+		if not _streams.has(recording) and not _asked.has(recording):
+			_asked[recording] = ResourceLoader.load_threaded_request(FOLDER + recording + ".ogg") == OK
+
+
 static func stream(recording: String, endless := false) -> AudioStream:
 	if not _streams.has(recording):
-		var s: AudioStreamOggVorbis = load(FOLDER + recording + ".ogg")
+		var path := FOLDER + recording + ".ogg"
+		var s: AudioStreamOggVorbis = ResourceLoader.load_threaded_get(path) if _asked.get(recording, false) else load(path)
+		_asked.erase(recording)
 		if s:
 			s.loop = endless
 		_streams[recording] = s
@@ -167,6 +180,8 @@ static func recordings() -> Array[String]:
 			for r: String in table[key][0]:
 				out.append(r)
 	out.append_array(CALM)
-	for d: Array in DANCES:
-		out.append(d[0])
+	for songs: Array[Array] in [DANCES, SHANTIES, INN_SONGS] as Array[Array]:
+		for d: Array in songs:
+			if d[0] not in out:
+				out.append(d[0])
 	return out

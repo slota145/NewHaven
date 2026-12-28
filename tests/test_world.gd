@@ -157,6 +157,8 @@ func _view() -> void:
 	var tree_instances := 0
 	for child: Node in view.get_children() + view.get_node("Trees").find_children("*", "MultiMeshInstance3D", true, false):
 		if child is MultiMeshInstance3D:
+			if child.get_meta("shade"):  # only throws a shadow
+				continue
 			tree_instances += (child as MultiMeshInstance3D).multimesh.instance_count
 		elif child is MeshInstance3D:
 			var mi := child as MeshInstance3D
@@ -171,7 +173,7 @@ func _view() -> void:
 	view.rebuild_trees(cut)
 	var left := 0
 	for child: Node in view.get_node("Trees").find_children("*", "MultiMeshInstance3D", true, false):
-		left += (child as MultiMeshInstance3D).multimesh.instance_count
+		left += (child as MultiMeshInstance3D).multimesh.instance_count if not child.get_meta("shade") else 0
 	check(not cut.is_empty() and left == map.tree_cells.size() - cut.size(), "cleared trees are not drawn (%d left)" % left)
 	var tris := view.triangles
 	var meshes := view.get_child_count()
