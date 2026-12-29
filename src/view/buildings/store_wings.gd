@@ -31,7 +31,7 @@ const SACK := 12
 const RACK: Array[StringName] = [&"hide", &"leather", &"shoes", &"coat", &"wool", &"fish", &"meat", &"bread", &"cabbages", &"carrots", &"onions", &"turnips", &"beans", &"pumpkins"]
 const FORAGED: Array[StringName] = [&"berries", &"mushrooms", &"herbs", &"nuts", &"apples"]
 ## Rare things from far away (and fragrant hops, cider and beer) stand by themselves beside the stones, where everybody can admire them.
-const FROM_AFAR: Array[StringName] = [&"spices", &"glass", &"seedlings", &"hops", &"cider", &"beer", &"honey", &"mead", &"salt", &"pots", &"bricks", &"clay"]
+const FROM_AFAR: Array[StringName] = [&"spices", &"glass", &"seedlings", &"hops", &"cider", &"beer", &"honey", &"mead", &"salt", &"pots", &"bricks", &"clay", &"tar"]
 ## Bundles that find room.
 const WOOD_MOST := 24
 const PLANKS_MOST := 18
@@ -188,7 +188,7 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 		out.append([Letters.GOLD, on_rack(RACK.size() * 2 + 1)])  # the chest in the corner
 	for i: int in FROM_AFAR.size():
 		for k: int in bundles(stock, FROM_AFAR[i], CRATE, 1 if i >= 2 else 2):
-			out.append([FROM_AFAR[i], Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + 0.18 + k * 0.45, 0.42 + i * 0.54))])
+			out.append([FROM_AFAR[i], Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + 0.18 + k * 0.45, 0.42 + i * 0.49))])
 	for i: int in bundles(stock, &"grain", SACK, SACKS_MOST):
 		out.append([&"grain_sack", _sack(i, 4.95, 0.3)])
 	for i: int in bundles(stock, &"flour", SACK, SACKS_MOST):

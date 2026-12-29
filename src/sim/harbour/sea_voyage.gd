@@ -56,7 +56,8 @@ func sail(boat: Boat) -> bool:
 	# both are asked: everybody has to come back
 	var drinking := _sim.tavern.recall(boat.id)
 	var cooking := _sim.market.recall(boat.id)
-	if _sim.chores.recall(boat.id) or drinking or cooking:
+	var tarring := _sim.tarring.recall(boat.id)
+	if _sim.chores.recall(boat.id) or drinking or cooking or tarring:
 		return false
 	var here := boat.pose(_sim.tick)
 	var from := Vector2(here.x, here.y)

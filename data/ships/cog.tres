@@ -15,4 +15,5 @@ stage_cost = Dictionary[StringName, int]({
 hold = 60
 half_width = 2.4
 trades = true
+tar = 4
 names = Array[String](["Łupinka", "Pękata Berta", "Złota Rybka", "Grosik", "Dukat", "Orzeszek", "Dobry Interes", "Baryłka", "Pani Kasztelanowa", "Bułeczka", "Zielony Groszek", "Kaczuszka", "Reszta Się Należy", "Trzy Dukaty"])

@@ -276,7 +276,7 @@ func step() -> void:
 		if not trades(boat) or _sim.explorers.of_ship(boat.id) or _fleet.ferries.has(boat.id):
 			continue
 		if boat.phase == Boat.Phase.VOYAGE and tick >= boat.end_tick():
-			voyage.vanish(boat, AWAY_DAYS)
+			voyage.vanish(boat, _sim.tarring.days_away(boat, AWAY_DAYS))
 		if tick % 10 != boat.id % 10:
 			continue
 		if boat.phase == Boat.Phase.MOORED:

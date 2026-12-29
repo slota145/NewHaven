@@ -725,13 +725,14 @@ func follow(boat: Boat, time: float, path: PackedVector2Array) -> float:
 	for i: int in path.size() - 1:
 		all += path[i].distance_to(path[i + 1])
 	var gone := 0.0
+	var fast := SPEED * _sim.tarring.speed_of(boat)
 	for i: int in path.size() - 1:
 		var length := path[i].distance_to(path[i + 1])
 		var parts := ceili(length / 2.0)
 		var way_angle := rad_to_deg(atan2(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y))
 		for k: int in range(1, parts + 1):
 			gone += length / parts
-			time += length / parts / clampf(0.3 + minf(gone, all - gone) * 0.05, 0.3, SPEED * def_of(boat.kind).speed)
+			time += length / parts / clampf(0.3 + minf(gone, all - gone) * 0.05, 0.3, fast)
 			angle += clampf(wrapf(way_angle - angle, -180.0, 180.0), -14.0, 14.0)
 			boat.add_key(time, path[i].lerp(path[i + 1], k / float(parts)), angle)
 	return time

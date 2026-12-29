@@ -159,7 +159,7 @@ func trouble(boat_id: int) -> String:
 ## Metres in a tick.
 func pace(boat_id: int) -> float:
 	var boat: Boat = _sim.fleet.boats.get(boat_id)
-	return SEA_PACE * _sim.fleet.def_of(boat.kind).speed if boat else PACE
+	return SEA_PACE * _sim.tarring.speed_of(boat) if boat else PACE
 
 
 ## How far they see from where they are.

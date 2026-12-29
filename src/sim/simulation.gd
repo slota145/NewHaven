@@ -47,6 +47,7 @@ var gardens: HomeGardens
 var tavern: TavernLife
 ## The lamplighter, and who mends nets and sails on the quays.
 var chores: HarbourChores
+var tarring: HullTarring
 ## Who fetches fish at the market.
 var market: FishMarket
 ## The harbour master and the board of ships.
@@ -133,6 +134,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	gardens = HomeGardens.new(self)
 	tavern = TavernLife.new(self)
 	chores = HarbourChores.new(self)
+	tarring = HullTarring.new(self)
 	market = FishMarket.new(self)
 	office = HarbourOffice.new(self)
 	explorers = Explorers.new(self)
@@ -209,6 +211,7 @@ func step() -> void:
 	gardens.step()
 	tavern.step()
 	chores.step()
+	tarring.step()
 	market.step()
 	office.step()
 	explorers.step()
@@ -264,6 +267,7 @@ func to_dict() -> Dictionary:
 		"feast": feast.to_dict(),
 		"tavern": tavern.to_dict(),
 		"chores": chores.to_dict(),
+		"tarring": tarring.to_dict(),
 		"market": market.to_dict(),
 		"office": office.to_dict(),
 		"explorers": explorers.to_dict(),
@@ -357,6 +361,7 @@ func from_dict(d: Dictionary) -> void:
 	feast.from_dict(d.get("feast", {}))
 	tavern.from_dict(d.get("tavern", {}))
 	chores.from_dict(d.get("chores", {}))
+	tarring.from_dict(d.get("tarring", {}))
 	market.from_dict(d.get("market", {}))
 	office.from_dict(d.get("office", {}))
 	explorers.from_dict(d.get("explorers", {}))

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_ixn84"]
+
+[resource]
+script = ExtResource("1_ixn84")
+id = &"tar_yard"
+display_name = "Smolarnia"
+description = "W wielkim kopcu pod darnią powoli tli się żywiczne drewno, a rynną spływa z niego smoła. Marynarze sami przychodzą po beczki i smołują kadłuby naszych statków. Nasmołowany statek przez rok pływa szybciej, a kupiecki wraca z kontynentu o dzień wcześniej. Smołę kupią też inni żeglarze. Uwaga na buty!"
+category = &"production"
+footprint = Vector2i(13, 11)
+gaps = Array[Rect2i]([Rect2i(0, 0, 3, 2), Rect2i(10, 8, 3, 3)])
+door = Vector2i(6, 11)
+build_cost = Dictionary[StringName, int]({
+&"planks": 8,
+&"stone": 8,
+&"wood": 24
+})
+build_time = 420
+max_fill = 8
+workers = 2
+job_male = "smolarz"
+job_female = "smolarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"wood": 3
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"tar": 2
+})
+recipe_time = 120
+buffer_cycles = 6
+wall_color = Color(0.45, 0.33, 0.22, 1)
+roof_color = Color(0.42, 0.47, 0.28, 1)
+wall_height = 2.2
+chimney = true
+work_spots = Array[Vector3]([Vector3(-0.35, -0.2, 122), Vector3(-1.9, 0.75, 0)])
+work_poses = Array[String](["stand", "stand"])

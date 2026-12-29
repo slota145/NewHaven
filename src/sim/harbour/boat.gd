@@ -47,6 +47,9 @@ var leaving := false
 var mail := 0
 ## A sun of amber shines on its bow (SeaTrade).
 var sun := false
+## Until when tar on its hull lasts (HullTarring; 0 = never had any), and barrels of it on board that wait to be used.
+var tarred_until := 0
+var tar := 0
 ## It belongs to another of our settlements (Ferries).
 var visitor := false
 
@@ -104,6 +107,8 @@ func to_dict() -> Dictionary:
 		d["visitor"] = true
 	if sun:
 		d["sun"] = true
+	if tarred_until or tar:
+		d["tar"] = [tarred_until, tar]
 	return d
 
 
@@ -142,4 +147,7 @@ static func from_dict(d: Dictionary) -> Boat:
 	b.mail = int(t.get("mail", 0))
 	b.visitor = bool(d.get("visitor", false))
 	b.sun = bool(d.get("sun", false))
+	var tarred: Array = d.get("tar", [0, 0])
+	b.tarred_until = int(tarred[0])
+	b.tar = int(tarred[1])
 	return b

@@ -50,6 +50,10 @@ func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
 	var treat := MeshBuilder.new()
 	TruffleWork.thing(treat, &"plate_truffles")
 	_things[&"plate_truffles"] = _many(treat.build(), _wood, false)
+	for what: StringName in [&"tar_barrel", &"tar_barrel_open", &"tar_bucket"]:
+		var m := MeshBuilder.new()
+		TarWork.thing(m, what)
+		_things[what] = _many(m.build(), _wood, false)
 	_things[&"cook_basket"] = _many(PortMeshes.fish_basket(), _wood, false)
 	for what: StringName in [&"pin", &"skittle_ball", &"piece_white", &"piece_black", &"juice_mug", &"plate_pie", &"pie_whole"]:
 		var m := MeshBuilder.new()
@@ -108,6 +112,7 @@ func update(delta: float) -> void:
 		_sailor(g, time, inside)
 	for h: HarbourChores.Hand in _sim.chores.hands:
 		_hand(h, time)
+	_tarring(time)
 	for c: FishMarket.Cook in _sim.market.cooks:
 		_cook(c, time)
 	for id: int in tavern.evening:
@@ -347,6 +352,35 @@ func _hand(h: HarbourChores.Hand, time: float) -> void:
 		_person(h.ship, number, _on_the_way(h.walk, h.number, time), _step(h.walk, time))
 
 
+## Two sailors who tar the hull of their ship: with barrels on the way, then along the quay with brushes (HullTarring).
+func _tarring(time: float) -> void:
+	var job := _sim.tarring
+	var boat: Boat = _sim.fleet.boats.get(job.ship)
+	if boat == null or not boat.has_place:
+		return
+	var foot := _sim.tavern.gangway(job.ship)
+	if foot < 0:
+		return
+	var need := job.needs(boat)
+	var done := job.painted(boat.id, time)
+	for i: int in ceili(need * (1.0 - done)) if job.since else mini(boat.tar, need):
+		_put(&"tar_barrel_open" if job.since and i == 0 else &"tar_barrel", HarbourWork.tar_barrel(_sim, boat, i))
+	for h: HullTarring.Hand in job.hands:
+		var number := h.number + 6  # other faces than those at the sails
+		if h.walk:
+			var at := _on_the_way(h.walk, h.number, time)
+			var loaded := h.phase == HullTarring.Phase.BRING
+			_person(job.ship, number, at, _step(h.walk, time) + (14.0 if loaded else 0.0))
+			if loaded and _near(at.origin):
+				_put(&"tar_barrel", at * Transform3D(Basis.IDENTITY, CitizensView.LOAD + Vector3(0, -0.2, 0.02)))
+		elif job.since:
+			var how := HarbourWork.tarring(_sim, boat, h.number, done, job.paint_ticks(boat), _seconds)
+			_person(job.ship, number, how[0], how[1], &"", &"brush" if (how[1] as float) >= HarbourWork.MOP else &"")
+			_put(&"tar_bucket", how[2])
+		else:
+			_person(job.ship, number, HarbourWork.tar_place(_sim, boat, h.number, 0.0), 0.0)
+
+
 ## The cook of a ship, at the fish market and on the way (MarketWork).
 func _cook(c: FishMarket.Cook, time: float) -> void:
 	const NUMBER := 9
@@ -377,7 +411,7 @@ func _ground(p: Vector2) -> float:
 	return citizens._ground(p) if citizens else _sim.region.height_m(floori(p.x), floori(p.y))
 
 
-func _person(ship: int, number: int, at: Transform3D, pose: float, good := &"") -> void:
+func _person(ship: int, number: int, at: Transform3D, pose: float, good := &"", tool := &"") -> void:
 	if not _near(at.origin):
 		return
 	var style: GuestStyle = null
@@ -390,6 +424,10 @@ func _person(ship: int, number: int, at: Transform3D, pose: float, good := &"") 
 	# shirt, trousers and skin, hair, pose
 	var data := Color(salt % 8, (salt >> 3) % 6 + 16 * ((salt >> 6) % 4), (salt >> 9) % 5, pose)
 	_figure(kind, at, data)
+	if tool != &"" and not _people.has(tool):
+		_people[tool] = _many(PersonMeshes.tool(tool), _look, true)
+	if tool != &"":
+		_figure(tool, at, data)
 	if TavernWork.lifts(pose) and good in TavernLife.DRINKS:
 		if not _people.has(&"mug"):
 			_people[&"mug"] = _many(PersonMeshes.tool(&"mug"), _look, true)

@@ -180,6 +180,10 @@ func _run() -> void:
 	if part.begins_with("town_"):
 		await _town_houses(game, out, part)
 		return
+	if part.begins_with("tar_"):
+		await _tar(game, out, part)
+		quit()
+		return
 	if part.begins_with("pottery_"):
 		await _pottery(game, out, part)
 		return
@@ -6289,6 +6293,149 @@ func _office(game: Node, out: String, part: String) -> void:
 
 
 ## The pottery: from all sides, being built, open, at work by each recipe, and what becomes of its goods in the houses.
+func _tar(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(3, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	if part == "tar_ship" or part == "tar_quay":
+		await _tar_ship(game, out, part)
+		return
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var o := Vector2i.ZERO
+	for r: int in range(0, 60, 3):
+		for x: int in range(-r, r + 1, 3):
+			for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+				var at := camp + Vector2i(x, z)
+				if o == Vector2i.ZERO and sim.buildings.check(&"tar_yard", at, 0) == BuildingSystem.Problem.NONE:
+					o = at
+		if o != Vector2i.ZERO:
+			break
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"tar_yard", o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * int(b.middle().y) + int(b.middle().x)
+	_clear_around(game, middle, 14.0)
+	_hour(sim, 10)
+	if part == "tar_site":
+		for p: float in [0.1, 0.3, 0.45, 0.6, 0.75, 0.93]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 25.0, 17.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	_hour(sim, 9)
+	b.input[&"wood"] = 6
+	b.output[&"tar"] = 9
+	if part == "tar_look":
+		for yaw: float in [25.0, 335.0, 70.0, 180.0]:
+			_look(game, middle, yaw, 16.0)
+			await _frames(12)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, 25.0, 60.0)
+		await _frames(10)
+		_save(out, "far")
+		return
+	if part == "tar_open":
+		sim.stockpile.add(&"tar", 14)
+		game.trade_panel.open()
+		game.trade_panel.choose(&"tar")
+		await _frames(12)
+		_save(out, "trade")
+		game.trade_panel.hide()
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, 25.0, 14.0)
+		await _frames(30)
+		_save(out, "open")
+		return
+	var def: BuildingDef = sim.building_defs[&"tar_yard"]
+	for i: int in 400:
+		sim.step()
+		b.input[&"wood"] = 6
+		var who := sim.workforce.workers_of(b.id)
+		if who.size() > 1 and who.all(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null) and b.status == ProductionSystem.Status.WORKING:
+			break
+	game.runner.clock.set_paused(true)
+	b.cycle_active = true
+	b.output[&"tar"] = 9
+	for goal: float in [0.05, 0.27, 0.4, 0.7, 0.93]:
+		b.work = roundi(goal * ProductionSystem.cycle_work(b, def))
+		for one: int in 2:
+			var at := TarWork.place(one, goal)
+			_look_at(game, b, Vector3(at.x, 0.9, at.y), (110.0 if goal > 0.3 else 15.0) if one == 0 else -25.0, 6.5)
+			game.citizens_view._process(0.0)
+			_arrive(game)
+			await _frames(20)
+			_save(out, "work_%d_%d" % [roundi(goal * 100.0), one])
+	b.work = roundi(0.7 * ProductionSystem.cycle_work(b, def))
+	_look(game, middle, 20.0, 15.0)
+	await _frames(40)
+	_save(out, "work_wide")
+
+
+## A ship of ours at the quay of the harbour, and its sailors with tar.
+func _tar_ship(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var big := part == "tar_quay"
+	sim.stockpile.add(&"bread", 900)
+	var size := sim.region.size
+	for dx: int in range(0, 90, 4):
+		var x := roundi(size * 0.5) + dx
+		var z := size - 1
+		while z > 0 and sim.region.is_water(x, z):
+			z -= 1
+		var kind := RoadSystem.Kind.QUAY_HIGH if big else RoadSystem.Kind.PIER_LOW
+		var plan := sim.roads.plan(Vector2i(x, z - 1), Vector2i(x + (26 if big else 3), mini(z + (30 if big else 26), size - 2)), kind)
+		if plan.problem == RoadSystem.Problem.NONE:
+			sim.roads.build(plan.from, plan.to, kind)
+			break
+	sim.stockpile.add(&"tar", 20)
+	var boat := sim.fleet.appear(&"brig" if big else &"cog", "Duma Portu" if big else "Pękata Berta")
+	if boat == null:
+		print("no pier for the ship")
+		return
+	for i: int in 9000:
+		sim.step()
+		if sim.tarring.hands.any(func(h: HullTarring.Hand) -> bool: return h.phase == HullTarring.Phase.BRING and h.walk.progress(sim.tick) > 6.0):
+			break
+	if not big:
+		sim.fleet.trade.set_sale(&"tar", true, 10)
+		game.trade_panel.open()
+		game.trade_panel.choose(&"tar")
+		await _frames(14)
+		_save(out, "panel")
+		game.trade_panel.hide()
+	print("ship ", boat.phase, " foot ", sim.fleet.voyage.foot(boat), " tarring ", sim.tarring.ship)
+	game.runner.clock.set_paused(true)
+	if sim.tarring.ship:
+		var h := sim.tarring.hands[0]
+		var c := h.walk.cells[roundi(h.walk.progress(sim.tick))] if h.walk else h.cell
+		_look(game, c, 30.0, 8.0)
+		await _frames(14)
+		_save(out, "bring")
+	for i: int in 3000:
+		if sim.tarring.since:
+			break
+		sim.step()
+	var foot := sim.fleet.voyage.foot(boat)
+	for share: float in [0.02, 0.4, 0.8]:
+		for i: int in 600:
+			if sim.tarring.painted(boat.id, sim.tick) >= share or not sim.tarring.since:
+				break
+			sim.step()
+		var turn := rad_to_deg(atan2(float(boat.out.x), float(boat.out.y)))
+		_look(game, foot, turn + 215.0, 9.0 if share < 0.1 else 15.0)
+		await _frames(14)
+		_save(out, "paint_%d" % roundi(share * 100.0))
+		_look(game, foot, turn + 40.0, 17.0 if not big else 26.0)
+		await _frames(14)
+		_save(out, "hull_%d" % roundi(share * 100.0))
+
+
 func _pottery(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true

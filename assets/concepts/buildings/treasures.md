@@ -76,7 +76,7 @@ Plain light grey background, even soft lighting, no animals, no text.
 
 Smoła, urzet i łaźnia mogą stanąć w każdej krainie. Do koni dołącz też `livestock_v01`. Gdy powstaje huta, prompt nr 3 służy tylko kopalni i kuźni: ruda → huta (żelazo) → kuźnia.
 
-## 7. Smolarnia (smoła do statków i węgiel drzewny)
+## 7. ✅ Smolarnia (smoła do statków i węgiel drzewny)
 ```
 Voxel art reference sheet of a tar maker's yard in a pine forest for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, timber framing, stone and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Footprint about 13 m x 11 m, NOT a plain rectangle, a rounded clearing: in the middle a big round earth-covered tar kiln like a low dome of turf and clay, thin smoke seeping through small holes, a wooden gutter running from its foot down to a sunken barrel full of shiny black tar; at one side a small crooked log hut with a mossy bark roof and a lean-to stacked with split pine stumps; a second, smaller charcoal mound under a wicker windscreen; a plank bench, a ladder leaning on the dome, a rain barrel.

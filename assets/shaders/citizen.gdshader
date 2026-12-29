@@ -31,6 +31,7 @@
 //   226..227 = with a pig on a leash, .0 = standing (TruffleWork),
 //   228..229 = turning a crank, 230..231 = tasting salt and regretting it, 232..233 = walking with a yoke (SaltWork),
 //   234..235 = treading clay, 236..237 = sitting, a jug between the hands, 238..239 = puzzled by a crooked one (PotteryWork),
+//   240..241 = an ear at the kiln, 242..243 = a boot stuck in tar (TarWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -171,6 +172,35 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 241.5) {
+		// a boot stuck in tar: both hands at the knee, one more pull, and off it comes; then a look at the sole (TarWork.sole)
+		float t = pose - 242.0;
+		float tug = smoothstep(0.08, 0.3, t) * (0.55 + 0.2 * sin(t * 40.0)) + 0.45 * smoothstep(0.5, 0.62, t);
+		float free = smoothstep(0.62, 0.68, t) * (1.0 - smoothstep(0.92, 1.0, t));
+		float hold = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.62, 0.68, t));
+		float up = max(tug * (1.0 - smoothstep(0.7, 0.78, t)), 1.15 * free);
+		hip = vec2(-0.95 * up, 0.12 * hold);
+		knee = vec2(1.25 * up, 0.05);
+		arm = mix(vec2(0.05), vec2(-0.85 - 0.35 * up), hold) + vec2(-0.5, 0.2) * free;
+		elbow = mix(vec2(-0.2), vec2(-0.35), hold) + vec2(-0.6, 0.0) * free;
+		grip = 0.5 * hold;
+		spread = vec2(0.06 + 0.9 * free * abs(sin(t * 38.0)), 0.06 + 1.1 * free);
+		bend = 0.4 * hold - 0.3 * tug * hold + 0.12 * free;
+		lean = 0.12 * free * sin(t * 38.0);
+		nod = 0.35 * free;
+	} else if (pose > 239.5) {
+		// bent to the turf, a hand behind the ear; now and then a satisfied nod
+		float t = pose - 240.0;
+		float e = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.7, 0.8, t));
+		float yes = smoothstep(0.78, 0.84, t) * (1.0 - smoothstep(0.96, 1.0, t));
+		bend = 0.55 * e;
+		lean = 0.18 * e;
+		turned = 0.9 * e;
+		nod = 0.1 * e + yes * (0.12 + 0.14 * sin(t * 90.0));
+		arm = vec2(-1.0 * e, -1.9 * e - 0.5 * yes);
+		elbow = vec2(-0.25 * e - 0.15, -2.0 * e - 1.2 * yes - 0.15);
+		hip = vec2(-0.3, 0.15) * e;
+		knee = vec2(0.35, 0.15) * e;
 	} else if (pose > 237.5) {
 		// holds it out in the left hand, the right one scratches the head; the head tilts until the jug looks straight
 		float t = pose - 238.0;

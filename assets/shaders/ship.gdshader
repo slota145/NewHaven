@@ -9,6 +9,12 @@ uniform float night = 0.0;
 uniform float swell = 0.0;
 uniform float wave = 0.0;
 
+// Tar on the hull (HullTarring): how strong it is, how far it reaches from the middle to both ends (m), and up to where (m).
+uniform float tar = 0.0;
+uniform float tar_reach = 0.0;
+uniform float tar_top = 0.7;
+uniform float tar_side = 3.0;
+
 varying vec3 local_pos;
 varying vec3 local_normal;
 varying float world_y;
@@ -36,6 +42,17 @@ void fragment() {
 	float h = hash(voxel);
 	bool shines = COLOR.a > 0.3 && COLOR.a < 0.7;
 	vec3 col = COLOR.rgb * (COLOR.a > 0.9 ? 0.96 + 0.07 * h : 0.92 + 0.16 * h);
+	float shine = 0.0;
+	if (tar > 0.0 && COLOR.a < 0.1) {
+		// brushed on by hand: the edge is not quite straight, and runs down a little
+		float edge = tar_top - 0.12 * step(0.72, hash(vec3(voxel.z, 3.0, sign(local_pos.x))));
+		float there = tar * step(abs(local_pos.z) + 0.5 * hash(vec3(voxel.y, 7.0, 1.0)), tar_reach);
+		float on = there * step(local_pos.y, edge);
+		// bare planks of the sides above the painted belt are only stained by it
+		float bare = step(COLOR.g * 1.32, COLOR.r) * step(COLOR.b * 1.1, COLOR.g) * step(abs(local_normal.y), 0.5) * step(local_pos.y, tar_side) * step(0.9, abs(local_pos.x));
+		col = mix(col, vec3(0.115, 0.095, 0.09) * (0.8 + 0.5 * h), max(on * 0.88, there * bare * 0.62));
+		shine = max(on, there * bare * 0.6);
+	}
 	float under = water_y - world_y;
 	if (under > 0.0) {
 		float weed = 1.0 - smoothstep(0.0, 0.9, under + 0.5 * h);
@@ -50,6 +67,6 @@ void fragment() {
 		// the sun shines through the cloth
 		BACKLIGHT = to_linear(col) * 0.35;
 	}
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.2;
+	ROUGHNESS = 0.95 - 0.5 * shine;
+	SPECULAR = 0.2 + 0.3 * shine;
 }

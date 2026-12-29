@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_517t6"]
+
+[resource]
+script = ExtResource("1_517t6")
+id = &"captain_tar"
+writer = &"captain"
+text = "Mój okręt przecieka w tylu miejscach, że załoga nadała im imiona. Zośka jest największa. Przyślijcie smołę, zanim Zośka dorośnie!"
+thanks = "Zośka zaklejona, dno suche, a mój lewy but został na pokładzie na zawsze."
+wants = Dictionary[StringName, int]({
+&"tar": 14
+})
+reward = Dictionary[StringName, int]({
+&"gold": 5,
+&"stone": 20
+})

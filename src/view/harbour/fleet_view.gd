@@ -264,6 +264,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		s.sun.transform = Transform3D(Basis.from_scale(Vector3.ONE * s.look.sun_size), s.look.sun)
 		s.hull.add_child(s.sun)
 	s.wood.set_shader_parameter("night", night)
+	_tar(boat, s, time)
 	s.light.visible = night > 0.05
 	s.light.light_energy = 1.2 * night
 	var tied := boat.phase == Boat.Phase.MOORED and boat.has_place
@@ -284,6 +285,15 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		_scrub(s, now)
 	elif s.crew_node.visible:
 		_crew(boat, s, sails, now, boat.set_tick - time if boat.phase in [Boat.Phase.SAIL, Boat.Phase.VOYAGE] else -1.0)
+
+
+## The tar on the hull: it grows from the middle to both ends under the brushes, and fades away in its last days.
+func _tar(boat: Boat, s: Ship3D, time: float) -> void:
+	var done := _sim.tarring.painted(boat.id, time)
+	var left := clampf((boat.tarred_until - time) / (3.0 * GameCalendar.MINUTES_PER_DAY), 0.0, 1.0)
+	s.wood.set_shader_parameter("tar", 1.0 if done > 0.0 else left)
+	s.wood.set_shader_parameter("tar_top", s.look.tar_top)
+	s.wood.set_shader_parameter("tar_reach", done * (_sim.fleet.def_of(boat.kind).half_long + 2.0) if done > 0.0 else 99.0)
 
 
 ## Where somebody of its crew is and what they do: [place in the world, direction (radians), what].

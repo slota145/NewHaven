@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -53,6 +53,8 @@ static func place(id: StringName, turn: int, p: float, second := false, recipe :
 		return SaltWork.place(turn, p, recipe)
 	if id == PotteryModels.WORKS:
 		return PotteryWork.place(turn, p, recipe)
+	if id == TarModels.YARD:
+		return TarWork.place(turn, p)
 	if id == TailorModels.TAILOR:
 		return TailorWork.place(turn)
 	if id == LeatherModels.SHOEMAKER:
@@ -74,6 +76,8 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 		return SaltWork.pose(turn, p, time, recipe)
 	if id == PotteryModels.WORKS:
 		return PotteryWork.pose(turn, p, time, recipe)
+	if id == TarModels.YARD:
+		return TarWork.pose(turn, p, time)
 	if id == TailorModels.TAILOR:
 		return TailorWork.pose(turn, p, time)
 	if id == LeatherModels.SHOEMAKER:
@@ -114,6 +118,8 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 		return SaltWork.carries(turn, p, recipe)
 	if id == PotteryModels.WORKS:
 		return PotteryWork.carries(turn, p, recipe)
+	if id == TarModels.YARD:
+		return TarWork.carries(turn, p)
 	return &"" if id != LeatherModels.TANNERY or turn else &"hide" if p < SCRAPED else &"wet_hide"
 
 
@@ -130,6 +136,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		return SaltWork.things(b, p, walking, time)
 	if b.def_id == PotteryModels.WORKS:
 		return PotteryWork.things(b, p, walking, time)
+	if b.def_id == TarModels.YARD:
+		return TarWork.things(b, p, walking, time)
 	if b.def_id == BreweryModels.BREWERY:
 		return BreweryWork.things(b, p, walking, time)
 	if b.def_id == TailorModels.TAILOR:

@@ -19,10 +19,10 @@ const ELDER := &"elder"
 const SAILOR := &"sailor"
 ## Not a trade: whoever lights the lanterns puts it on for the round.
 const LAMPLIGHTER := &"lamplighter"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug",
 	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade"]
@@ -321,6 +321,15 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.bib = true
 			c.boots = Color("#6b4429")
 			c.hat = &"green_scarf" if female else &"brown_cap"
+		&"tar_yard":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#6f6d6a")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4a423c") if female else Color("#453c35")
+			c.vest = Color("#4b3222")
+			c.apron = Color("#5d4230") if female else Color.TRANSPARENT
+			c.boots = Color("#26201d")
+			c.hat = &"felt"
 		&"salt_works":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#efe4c8")
@@ -1040,6 +1049,16 @@ func _hat(hat: StringName) -> void:
 				_b(h, f, linen, -6.4, 24.4, -6.4, 6.4, 31.4, -5.7, false)
 				for s: int in [-1, 1]:
 					_b(h, f, _dark(linen, 0.95), minf(s * 5.7, s * 6.4), 24.4, -5.7, maxf(s * 5.7, s * 6.4), 31.4, 4.6, false)
+		&"felt":
+			# a wide black hat, and soot on nose and cheek
+			var c := Color("#2b2725")
+			_round(f, c, 7.6, 31.5, 32.2, 2.1, 0.0, false)
+			_round(f, _dark(c, 0.8), 6.6, 31.2, 31.5, 1.7)
+			_round(f, Color("#6b4a30"), 4.95, 32.2, 33.1, 0.8)
+			_round(f, _light(c, 1.12), 4.75, 32.2, 34.9, 0.9, 0.0, false)
+			_round(f, _light(c, 1.25), 3.6, 34.9, 35.5, 1.1)
+			_b(h, f, Color("#57483f"), 1.6, 26.6, 4.2, 3.3, 27.9, 4.48)
+			_b(h, f, Color("#57483f"), -3.4, 27.2, 4.2, -2.4, 28.0, 4.48)
 		&"souwester":
 			var c := Color("#e0b43c")
 			_round(f, c, 6.6, 31.2, 32.0, 1.8, -0.5, false)

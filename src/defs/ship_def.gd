@@ -33,6 +33,8 @@ extends Resource
 @export var foreign := false
 ## How far one sees from its mast (m).
 @export var lookout := 240.0
+## Barrels of tar for its hull (0 = it is never tarred).
+@export var tar := 0
 ## Compared with the others.
 @export var speed := 1.0
 ## Names offered to the player.

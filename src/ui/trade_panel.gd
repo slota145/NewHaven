@@ -198,7 +198,7 @@ func _refresh() -> void:
 	var wanted := trade.wanted()
 	var ships: PackedStringArray = []
 	for boat: Boat in trade.ships():
-		ships.append(boat.name + ship_text(_sim, boat, _goods) + str(boat.leaving) + str(trade.may_adorn(boat)))
+		ships.append(boat.name + ship_text(_sim, boat, _goods) + hull_text(_sim, boat) + str(boat.leaving) + str(trade.may_adorn(boat)))
 	var news := trade.known > trade.season()
 	var state := "%s %s %s %s %s %s %d" % [news, chosen, _sim.stockpile.amounts, trade.sale, wanted, ships, trade.surplus(chosen)]
 	if state == _state:
@@ -262,7 +262,7 @@ func _list_ships(trade: SeaTrade) -> void:
 	for i: int in mini(fleet.size(), 3):
 		var boat := fleet[i]
 		var line := UiTheme.lines(SIDE, 17)
-		line.text = "„%s” %s" % [UiTheme.plain(boat.name), ship_text(_sim, boat, _goods)]
+		line.text = "„%s” %s%s" % [UiTheme.plain(boat.name), ship_text(_sim, boat, _goods), hull_text(_sim, boat)]
 		_ships.add_child(line)
 		if i > 0 and fleet.size() > 2:
 			continue
@@ -324,6 +324,15 @@ static func survey_text(sim: Simulation, e: Expedition) -> String:
 	if e.far():
 		return "bada nieznane ziemie. Wróci %s" % ExplorePanel.back_text(sim, e)
 	return "zabiera prowiant na wyprawę" if e.stage == Expedition.Stage.LOAD else "płynie na wyprawę" if e.stage == Expedition.Stage.LEAVE else "wraca z wyprawy"
+
+
+## A line about the tar on its hull (HullTarring; empty when there is none).
+static func hull_text(sim: Simulation, boat: Boat) -> String:
+	if sim.tarring.ship == boat.id:
+		return "\nZałoga smołuje kadłub" if sim.tarring.since else "\nZałoga nosi smołę: %d z %d" % [boat.tar, sim.tarring.needs(boat)]
+	if not sim.tarring.tarred(boat):
+		return ""
+	return "\nKadłub nasmołowany (jeszcze %d dni)" % ceili((boat.tarred_until - sim.tick) / float(GameCalendar.MINUTES_PER_DAY))
 
 
 ## What one of our merchant ships is doing.

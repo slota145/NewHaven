@@ -82,3 +82,63 @@ static func suds(places: Array[Vector3]) -> ArrayMesh:
 			var r := 0.03 + (h >> 14 & 7) * 0.008
 			m.box(at - Vector3(r, 0, r), at + Vector3(r, 0.02 + r * 0.7, r), FOAM)
 	return m.build()
+
+
+# --- tar on a hull (HullTarring) ------------------------------------------------------------------------------
+
+## Metres along the quay painted from one place, and the part of it spent on the step to the next.
+const TAR_STEP := 1.1
+const TAR_WALK := 0.16
+
+
+## At the edge of the quay beside a ship, so far from the middle of it towards one end (number: which); looks at the hull.
+static func tar_place(sim: Simulation, boat: Boat, number: int, along: float, back := 0.3) -> Transform3D:
+	var out := Vector2(boat.out)
+	var way := Vector2(absf(out.y), absf(out.x)) * (1.0 if number else -1.0)
+	var from := Vector2(boat.place.x, boat.place.y) / 100.0 - out * (sim.fleet.half_width(boat) + back)
+	var size := sim.region.size
+	var at := from + way * 0.7
+	var cell := sim.region.index(clampi(floori(at.x), 0, size - 1), clampi(floori(at.y), 0, size - 1))
+	# as far as the quay goes
+	for i: int in floori(along / 0.5) + 1:
+		var next := from + way * (0.7 + minf((i + 1) * 0.5, along))
+		var there := Vector2i(floori(next.x), floori(next.y))
+		if not sim.region.in_bounds(there.x, there.y) or not sim.roads.has_deck(sim.region.index(there.x, there.y)):
+			break
+		at = next
+		cell = sim.region.index(there.x, there.y)
+	@warning_ignore("integer_division")
+	return Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)), Vector3(at.x, sim.roads.height_m(cell % size, cell / size), at.y))
+
+
+## Where somebody tars when so much is done (0..1), the pose, and where the bucket stands. ticks: how long all of it takes.
+static func tarring(sim: Simulation, boat: Boat, number: int, done: float, _ticks: int, seconds: float) -> Array:
+	var long := sim.fleet.def_of(boat.kind).half_long * 0.85
+	var steps := ceili(long / TAR_STEP)
+	var k := clampf(done, 0.0, 0.9999) * steps
+	var i := floori(k)
+	var share := k - i
+	var here := tar_place(sim, boat, number, i * TAR_STEP)
+	var bucket := tar_place(sim, boat, number, i * TAR_STEP + 0.45, 0.5)
+	if i and share < TAR_WALK:
+		var before := tar_place(sim, boat, number, (i - 1) * TAR_STEP)
+		var way := here.origin - before.origin
+		if way.length() > 0.2:
+			return [Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), before.origin.lerp(here.origin, share / TAR_WALK)), 1.0 + fposmod(share / TAR_WALK * 1.4, 1.0) * 0.998, bucket]
+	return [here, MOP + fposmod(seconds / STROKE + number * 0.41, 1.0) * 0.998, bucket]
+
+
+## Barrels that wait on the quay beside the ship, in two rows.
+static func tar_barrel(sim: Simulation, boat: Boat, i: int) -> Transform3D:
+	# not around a lantern or anything else that stands there
+	var aside := 0.2
+	while aside < 5.0:
+		var free := true
+		for k: int in 4:
+			var at := tar_place(sim, boat, 1, aside + 0.5 * k, 1.6).origin
+			free = free and not sim.harbour.layout.blocked.has(sim.region.index(floori(at.x), floori(at.z)))
+		if free:
+			break
+		aside += 0.5
+	@warning_ignore("integer_division")
+	return tar_place(sim, boat, 1, aside + 0.5 * (i / 2), 1.35 + 0.5 * (i % 2))

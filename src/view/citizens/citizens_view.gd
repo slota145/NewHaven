@@ -1864,7 +1864,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.market or def.office:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -2839,6 +2839,13 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if pose >= PotteryWork.TREAD:
 		return &""
+	if outfit == TarModels.YARD and c.act == Citizen.Act.WORK:
+		if pose >= TarWork.RAKE:
+			return &"salt_rake"
+		if pose >= TarWork.DIG and pose < TarWork.DIG + 2.0:
+			return &"spade"
+		if pose >= TarWork.LADLE and pose < TarWork.LADLE + 2.0:
+			return &"ladle"
 	if outfit == PotteryModels.WORKS and pose >= PotteryWork.DIG and pose < PotteryWork.DIG + 2.0:
 		return &"spade"
 	if outfit == SaltModels.WORKS and c.act == Citizen.Act.WORK:

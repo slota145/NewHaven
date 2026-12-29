@@ -31,6 +31,8 @@ var keel_to := 7.0
 var seaward := 0.0
 ## Size of the wake (across, along) compared with the brig's.
 var wake := Vector2(0.55, 0.5)
+## Up to where the hull is tarred (m): below its painted belt.
+var tar_top := 0.68
 ## How much higher its mast is than a cutter's (m), for the gulls.
 var tall := 0.0
 ## Where a sun of amber sits on the bow, and its size (SeaTrade; only merchant ships get one).

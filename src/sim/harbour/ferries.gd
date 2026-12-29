@@ -350,6 +350,7 @@ func receive(line: FerryLine, ship: Boat, from: int) -> FerryLine:
 		return null
 	boat.visitor = true
 	boat.sun = ship.sun
+	boat.tarred_until = ship.tarred_until
 	boat.cargo = ship.cargo.duplicate()
 	var l := FerryLine.new()
 	l.boat_id = boat.id

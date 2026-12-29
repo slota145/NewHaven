@@ -97,6 +97,8 @@ static func line(entry: Dictionary) -> String:
 			return "Rodzina %s wstawiła pierwsze szklane szyby. Sąsiedzi przychodzą się w nich przeglądać." % a
 		"first_town_house":
 			return "Stoi pierwsza kamienica! Dwie rodziny już się kłócą, kto pierwszy będzie trzepał dywan."
+		"ship_tarred":
+			return "„%s” ma świeżo smołowany kadłub. Pływa teraz szybciej, a mewy siadają ostrożniej." % a
 		"first_pots":
 			return "Rodzina %s je z własnych garnków! Zupa podobno od razu gęstsza, a kłótni o łyżkę dwa razy mniej." % a
 		"first_roof":
