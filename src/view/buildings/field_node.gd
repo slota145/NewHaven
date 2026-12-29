@@ -55,7 +55,7 @@ static func crop_material() -> ShaderMaterial:
 func setup(sim: Simulation, b: Building) -> void:
 	_sim = sim
 	_b = b
-	_along_z = b.size.y > b.size.x
+	_along_z = _lengthwise()
 	var keys: Array[Vector2i] = []
 	for cell: int in b.cells:
 		var p := _pos(cell)
@@ -75,6 +75,11 @@ func setup(sim: Simulation, b: Building) -> void:
 	for cell: int in order:
 		if not yard.has(cell) and cell != scarecrow:
 			crop.append(cell)
+
+
+## Rows go along z.
+func _lengthwise() -> bool:
+	return _b.size.y > _b.size.x
 
 
 ## Larger fields have a scarecrow in the middle (-1 = none).

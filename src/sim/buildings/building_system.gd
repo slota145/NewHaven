@@ -172,7 +172,7 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 		pass  # the rock is cut as deep as needed
 	elif def.field:
 		for cell: int in cells:
-			if _too_steep(cell):
+			if _too_steep(cell, def):
 				return Problem.STEEP
 	else:
 		var ground := level(def, footing(def, cells))
@@ -530,16 +530,17 @@ func _field_problem(def: BuildingDef, cell: int) -> Problem:
 				var near := map.index(x + dx, z + dz)
 				if near == _sim.routine.campfire or (occupancy[near] != 0 and fields[near] == 0):
 					return Problem.OCCUPIED
-	return Problem.STEEP if _too_steep(cell) else Problem.NONE
+	return Problem.STEEP if _too_steep(cell, def) else Problem.NONE
 
 
-func _too_steep(cell: int) -> bool:
+func _too_steep(cell: int, def: BuildingDef) -> bool:
+	var most := FieldPlan.TERRACE if def.vines else FieldPlan.MAX_STEP
 	var map := _sim.region
 	var x := cell % map.size
 	@warning_ignore("integer_division")
 	var z := cell / map.size
 	for d: Vector2i in PathGrid.NEIGHBOURS:
-		if map.in_bounds(x + d.x, z + d.y) and absi(map.height(x + d.x, z + d.y) - map.heights[cell]) > FieldPlan.MAX_STEP:
+		if map.in_bounds(x + d.x, z + d.y) and absi(map.height(x + d.x, z + d.y) - map.heights[cell]) > most:
 			return true
 	return false
 

@@ -100,7 +100,7 @@ func _fill() -> void:
 	_people.text = str(sim.population.count())
 	_food.text = str(sim.food.stock())
 	_text.text = state_text(sim)
-	_gifts.show_land(sim.gifts.land)
+	_gifts.show_land(sim.gifts.land, sim.gifts.fertile)
 	var found: Array[Array] = lines_between(_realm.active, sim)
 	var state := str(site)
 	for one: Array in found:

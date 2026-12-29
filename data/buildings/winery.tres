@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_tb78b"]
+
+[resource]
+script = ExtResource("1_tb78b")
+id = &"winery"
+display_name = "Tłocznia wina"
+description = "Winogrona depcze się tu tak, jak należy: we dwoje, boso i w dobrym humorze. Potem prasa, beczka i chwila skupienia przy próbowaniu. Wino trafia do karczmy, gospody, na święto plonów i za morze. Z części gron robi się rodzynki, czyli zapas na zimę. Winiarze biorą tylko nadwyżki."
+category = &"food"
+footprint = Vector2i(13, 11)
+gaps = Array[Rect2i]([Rect2i(0, 0, 3, 3), Rect2i(9, 8, 4, 3)])
+door = Vector2i(7, 11)
+build_cost = Dictionary[StringName, int]({
+&"planks": 20,
+&"stone": 34,
+&"wood": 20
+})
+build_time = 540
+fertile = &"grapes"
+max_fill = 8
+workers = 2
+job_male = "winiarz"
+job_female = "winiarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"grapes": 4
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"wine": 2
+})
+recipe_time = 120
+second_inputs = Dictionary[StringName, int]({
+&"grapes": 4
+})
+second_outputs = Dictionary[StringName, int]({
+&"raisins": 6
+})
+buffer_cycles = 6
+wall_color = Color(0.87, 0.74, 0.54, 1)
+roof_color = Color(0.71, 0.3, 0.2, 1)
+wall_height = 2.7
+chimney = true
+luxury = true
+work_spots = Array[Vector3]([Vector3(-0.85, 4, -90), Vector3(-4.72, 1, -90)])
+work_poses = Array[String](["stand", "stand"])

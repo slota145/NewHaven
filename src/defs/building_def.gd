@@ -34,6 +34,8 @@ extends Resource
 @export var allowed_terrain: Array[StringName] = []
 ## The only kind of land (GameSetup.LANDS) where it can stand, because its treasure is there; empty = everywhere.
 @export var land: StringName = &""
+## Only where this grows well (&"" = everywhere), whatever the kind of land.
+@export var fertile: StringName = &""
 ## Cells of the footprint that must be bare rock (for a quarry; it may then stand on rock).
 @export var rock_cells: int = 0
 ## Levelling a slope (in 0.25 m steps): the building may dig into the ground by up to max_cut (the ground
@@ -129,9 +131,11 @@ func produces() -> bool:
 @export var field := false
 ## A field for vegetables: the player chooses the plants, and there are two harvests a year.
 @export var garden := false
-## Planted once and harvested every year: apple trees (they need until the autumn of the next year), and hops on poles.
+## Planted once and harvested every year: apple trees (they need until the autumn of the next year), hops on poles, and
+## grapes, which also grow where it is too steep for others.
 @export var orchard := false
 @export var hops := false
+@export var vines := false
 ## Drawn like a field, but with a fence around grass, for animals.
 @export var pasture := false
 ## The least land that can be drawn (m²).
@@ -158,7 +162,7 @@ func sown() -> bool:
 
 ## What is planted there stays for good.
 func perennial() -> bool:
-	return orchard or hops
+	return orchard or hops or vines
 
 
 ## Its recipes: [what it takes, what it gives].

@@ -18,13 +18,13 @@ const MORE: Array[Array] = [
 	[&"granary", &"coop", &"garden", &"sheep_pasture", &"hunter_lodge", &"tannery"],
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"town_house", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
-	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works", &"pottery", &"tar_yard"]]
+	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"vineyard", &"winery"]]
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 15
+const TEST := 16
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -347,9 +347,13 @@ func _place(id: StringName, near := Vector2i(-1, -1)) -> void:
 	var gifts := runner.simulation.gifts
 	var land := gifts.land
 	var bound := (runner.simulation.building_defs[id] as BuildingDef).land
+	var earth := gifts.fertile
+	var wants := (runner.simulation.building_defs[id] as BuildingDef).fertile
 	gifts.land = land if bound == &"" else bound
+	gifts.fertile = earth if wants == &"" else wants
 	_find_place(id, near)
 	gifts.land = land
+	gifts.fertile = earth
 
 
 func _find_place(id: StringName, near: Vector2i) -> void:

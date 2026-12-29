@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_754lb"]
+
+[resource]
+script = ExtResource("1_754lb")
+id = &"aunt_raisins"
+writer = &"aunt"
+text = "Piekę babkę z rodzynkami. Rodzynki kupiłam wczoraj, a dziś została po nich tylko niewinna mina wuja. Przyślecie nowe? Schowam je w pudełku z napisem „Rachunki”."
+thanks = "Babka wyrosła na pół kuchni! Wuj do dziś nie zajrzał do rachunków."
+wants = Dictionary[StringName, int]({
+&"raisins": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 14
+})

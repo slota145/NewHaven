@@ -503,7 +503,7 @@ func _draw_signs() -> void:
 		_signs.draw_texture_rect(_map_part("ribbon_long"), band, false, Color(1, 1, 1, far))
 		_signs.draw_string(font, band.position + Vector2((band.size.x - long) * 0.5, 32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color(UiTheme.INK, far))
 		_emblem = _emblem.merge(band)
-		_emblem = _emblem.merge(_draw_gifts(_sim.gifts.land, Vector2(at.x, band.end.y - 4.0), 27.0, far))
+		_emblem = _emblem.merge(_draw_gifts(_sim.gifts.signs_here(), Vector2(at.x, band.end.y - 4.0), 27.0, far))
 	if _bay != "":
 		# out on the water, clear of the settlement's own name
 		var sea := on_screen(Vector2(chart.camp.x, chart.camp.y + 34.0))
@@ -566,7 +566,7 @@ func _draw_towns() -> Array[Rect2]:
 		var band := Rect2(at + Vector2(-maxf(long / 0.6, 160.0) * 0.5, tall * 0.3 - 2.0), Vector2(maxf(long / 0.6, 160.0), 48))
 		_signs.draw_texture_rect(_map_part("ribbon_long"), band, false)
 		_signs.draw_string(font, band.position + Vector2((band.size.x - long) * 0.5, 27), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiTheme.INK)
-		out.append(place.merge(band).merge(_draw_gifts(sim.gifts.land, Vector2(at.x, band.end.y - 4.0), 24.0)))
+		out.append(place.merge(band).merge(_draw_gifts(sim.gifts.signs_here(), Vector2(at.x, band.end.y - 4.0), 24.0)))
 		_spots.append([out[-1], town_tapped, sim.region.site])
 	return out
 
@@ -613,12 +613,11 @@ func _draw_found() -> void:
 		_signs.draw_string_outline(font, spot, d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 6, Color("#e6ead8c0") if wet else Color("#f3e8c8c8"))
 		_signs.draw_string(font, spot, d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("#3d5a63") if wet else Color("#5b3a22"))
 		if d.kind == &"site":
-			_draw_gifts(LandGifts.land_at(_sim.world_seed, d.site), Vector2(at.x, spot.y + 5.0), 22.0)
+			_draw_gifts(LandGifts.signs_at(_sim.world_seed, d.site), Vector2(at.x, spot.y + 5.0), 22.0)
 
 
 ## Pictures of what a land is known for, in a row below its name. Returns the place they take.
-func _draw_gifts(land: StringName, top: Vector2, tall: float, clear := 1.0) -> Rect2:
-	var goods := LandGifts.signs(land)
+func _draw_gifts(goods: Array[StringName], top: Vector2, tall: float, clear := 1.0) -> Rect2:
 	var place := Rect2(top - Vector2(goods.size() * (tall + 2.0) * 0.5, 0), Vector2(goods.size() * (tall + 2.0), tall))
 	for i: int in goods.size():
 		var id := "good_" + String(goods[i])

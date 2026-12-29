@@ -218,7 +218,7 @@ static func _hang(out: Array[Array], what: StringName, n: int, each: int, most: 
 ## What stands under the table: the first two of these goods that there are.
 static func _kept(stock: Dictionary[StringName, int], k: int) -> StringName:
 	var there: Array[StringName] = []
-	for good: StringName in [&"cheese", &"milk", &"eggs", &"gingerbread", &"pancakes", &"salted_fish", &"sauerkraut"]:
+	for good: StringName in [&"cheese", &"milk", &"eggs", &"raisins", &"grapes", &"gingerbread", &"pancakes", &"salted_fish", &"sauerkraut"]:
 		if stock.get(good, 0) > 0:
 			there.append(good)
 	return there[k] if k < there.size() else &""

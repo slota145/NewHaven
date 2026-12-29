@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_386h2"]
+
+[resource]
+script = ExtResource("1_386h2")
+id = &"vineyard"
+display_name = "Winnica"
+description = "Tylko tam, gdzie udają się winogrona. Obrysuj kawałek ziemi, najlepiej na zboczu: na stromym stoku słońce grzeje mocniej i gron jest więcej, a między tarasami staną kamienne murki. Sadzi się ją raz, a winobranie jest co roku na początku jesieni. Część zbioru trafia do koszy. Reszta do buzi."
+category = &"food"
+footprint = Vector2i(12, 8)
+build_cost = Dictionary[StringName, int]({
+&"stone": 8,
+&"wood": 12
+})
+fertile = &"grapes"
+max_cut = 4
+max_fill = 4
+workers = 2
+job_male = "winiarz"
+job_female = "winiarka"
+recipe_outputs = Dictionary[StringName, int]({
+&"grapes": 160
+})
+recipe_time = 1200
+wall_color = Color(0.42, 0.3, 0.2, 1)
+roof_color = Color(0.42, 0.22, 0.42, 1)
+wall_height = 1.0
+field = true
+vines = true
+least_cells = 40
+work_spots = Array[Vector3]([Vector3(-2, 0, 0), Vector3(2, 1, 180)])
+work_poses = Array[String](["hoe", "hoe"])

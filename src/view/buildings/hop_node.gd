@@ -21,6 +21,8 @@ const THERE := 0.24
 const PLUCKED := 0.6
 
 var poles: Array[Vector3] = []
+## Metres from row to row.
+var gap := ROWS
 ## The time for things that go by the clock (CitizensView sets it).
 var now := 0.0
 
@@ -56,12 +58,12 @@ func _row_of(cell: int) -> Vector2i:
 ## The rows with the most room, always with free land on both sides of them.
 func _choose_rows() -> void:
 	var best := PackedInt32Array()
-	for off: int in ROWS:
+	for off: int in gap:
 		var found := PackedInt32Array()
 		for cell: int in order:
 			var p := _pos(cell)
 			var side := Vector2i(_across)
-			if _row_of(cell).x % ROWS == off and not yard.has(cell) and _mine(p.x + side.x, p.y + side.y) and _mine(p.x - side.x, p.y - side.y):
+			if _row_of(cell).x % gap == off and not yard.has(cell) and _mine(p.x + side.x, p.y + side.y) and _mine(p.x - side.x, p.y - side.y) and _suits(cell):
 				found.append(cell)
 		if found.size() > best.size():
 			best = found
@@ -75,12 +77,21 @@ func _choose_rows() -> void:
 		var p := _pos(cell)
 		var step := Vector2i(_way)
 		var end := not _in_row(p + step) or not _in_row(p - step)
-		if end or q.y % POLES == 0:
+		if _pole_at(q, end):
 			poles.append(Vector3(p.x + 0.5, _sim.region.height_m(p.x, p.y), p.y + 0.5))
 		else:
 			crop.append(cell)
 	if crop.is_empty():
 		crop.append(best[0])
+
+
+## More reasons for or against a plant there.
+func _suits(_cell: int) -> bool:
+	return true
+
+
+func _pole_at(q: Vector2i, end: bool) -> bool:
+	return end or q.y % POLES == 0
 
 
 func _in_row(p: Vector2i) -> bool:
@@ -173,7 +184,7 @@ func _frame(m: MeshBuilder, part: float) -> void:
 			if standing.has(at + ahead * k):
 				HopModels.rope(m, standing[at], standing[at + ahead * k], 0.05 * k)
 				break
-		var over := at + Vector2i(_across) * ROWS
+		var over := at + Vector2i(_across) * gap
 		if standing.has(over):
 			HopModels.rope(m, standing[at], standing[over], 0.22)
 		for s: int in [-1, 1]:
@@ -215,7 +226,7 @@ func _foot(i: int) -> Vector3:
 func _plant() -> void:
 	_looks.resize(crop.size())
 	_looks.fill(Vector2i(-1, 0))
-	_pile = _multimesh(CitizenMeshes.load_of(&"hops"), yard.size() * 4)
+	_pile = _multimesh(CitizenMeshes.load_of(waiting()), yard.size() * 4)
 	for k: int in _pile.instance_count:
 		@warning_ignore("integer_division")
 		var q := _pos(yard[k / 4])
@@ -225,6 +236,11 @@ func _plant() -> void:
 	_show(_pile, GeometryInstance3D.SHADOW_CASTING_SETTING_ON).visibility_range_end = FAR * 2.0
 	lanes = 0
 	share_out(maxi(_b.workers, 1))
+
+
+## What stands at the gate.
+func waiting() -> StringName:
+	return &"hops"
 
 
 func _show(mm: MultiMesh, shadows: GeometryInstance3D.ShadowCastingSetting) -> MultiMeshInstance3D:
@@ -317,11 +333,11 @@ func _fill() -> void:
 				node.queue_free()
 			_nodes.erase(key)
 	for key: Vector2i in lists:
-		var tall := key.x in [HopModels.Look.HALF, HopModels.Look.FULL, HopModels.Look.CONES]
+		var tall := _tall_look(key.x)
 		if not _nodes.has(key):
 			var pair: Array[MultiMeshInstance3D] = []
 			for far: int in (2 if tall else 1):
-				var node := _show(_multimesh(HopModels.vine(key.x as HopModels.Look, key.y, far == 1), 0),
+				var node := _show(_multimesh(_shape(key, far == 1), 0),
 					GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tall else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 				if far:
 					node.visibility_range_begin = FAR
@@ -335,10 +351,19 @@ func _fill() -> void:
 		for node: MultiMeshInstance3D in _nodes[key]:
 			node.multimesh.instance_count = list.size()
 			for k: int in list.size():
-				node.multimesh.set_instance_transform(k, _vine_place(list[k] as int, key.x as HopModels.Look))
+				node.multimesh.set_instance_transform(k, _vine_place(list[k] as int, key.x))
 
 
-func _vine_place(i: int, look: HopModels.Look) -> Transform3D:
+## It throws a shadow and has a simple form for the distance.
+func _tall_look(look: int) -> bool:
+	return look in [HopModels.Look.HALF, HopModels.Look.FULL, HopModels.Look.CONES]
+
+
+func _shape(key: Vector2i, far: bool) -> ArrayMesh:
+	return HopModels.vine(key.x as HopModels.Look, key.y, far)
+
+
+func _vine_place(i: int, look: int) -> Transform3D:
 	var at := _foot(i) + Vector3(0, 0.1, 0)
 	var turn := (absi(hash(Vector2i(crop[i], 3))) % 4) * PI * 0.5
 	if look == HopModels.Look.HEAP:
@@ -364,7 +389,7 @@ func _heap_of(i: int) -> Vector2:
 ## A place beside the vine; every second one at the other side of the row.
 func _beside_vine(i: int, out: float, other := false) -> Vector2:
 	var p := _foot(i)
-	var s := 1.0 if (_row_of(crop[i]).x / ROWS) % 2 == 0 else -1.0
+	var s := 1.0 if (_row_of(crop[i]).x / gap) % 2 == 0 else -1.0
 	return Vector2(p.x, p.z) + _across * s * out * (-1.0 if other else 1.0)
 
 

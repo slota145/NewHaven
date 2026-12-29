@@ -393,6 +393,10 @@ static func load_of(good: StringName) -> ArrayMesh:
 			PotteryWork.thing(b, good)
 		&"tar", &"tar_barrel", &"tar_barrel_open", &"tar_bucket", &"tar_wood", &"tar_log", &"tar_turf0", &"tar_turf1", &"tar_turf2", &"tar_turf3", &"tar_coals", &"tar_stream", &"tar_drop", &"tar_pool", &"tar_smoke", &"tar_strands":
 			TarWork.thing(b, good)
+		&"grapes", &"grapes_empty", &"grape_bunch", &"grape", &"vine_leaf", &"grape_hod", &"grape_hod_empty":
+			VineModels.thing(b, good)
+		&"wine", &"cask_wine", &"raisins", &"raisin_tray", &"grape_tray", &"tub_grapes", &"tub_must", &"press_must", &"must_drop":
+			WineWork.thing(b, good)
 		&"cider", &"beer", &"mead", &"cask_mead", &"cask_cider", &"cask_beer", &"apple_bar", &"apple_stone", &"mill_apples", &"mill_pulp", &"pulp_pail", &"tub_pulp", &"cider_press", &"juice_drop", &"wort_drop", &"mash", &"hop_bit":
 			BreweryWork.thing(b, good)
 		&"tray":

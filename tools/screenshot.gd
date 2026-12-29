@@ -184,6 +184,14 @@ func _run() -> void:
 		await _tar(game, out, part)
 		quit()
 		return
+	if part.begins_with("vine_"):
+		await _vines(game, out, part)
+		quit()
+		return
+	if part.begins_with("wine_"):
+		await _wine(game, out, part)
+		quit()
+		return
 	if part.begins_with("pottery_"):
 		await _pottery(game, out, part)
 		return
@@ -6630,3 +6638,208 @@ func _town_houses(game: Node, out: String, part: String) -> void:
 		_look(game, at, shot[1], 19.0)
 		await _frames(40)
 		_save(out, "open_%d_%d" % [shot[0], shot[1]])
+
+
+## A vineyard on the steepest place near by: through the year (_look), at work (_work), the interface (_ui).
+func _vines(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.gifts.fertile = &"grapes"
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	sim.stockpile.add(&"bread", 900)
+	var size := sim.region.size
+	var def: BuildingDef = sim.building_defs[&"vineyard"]
+	var best := -1.0
+	var cells := PackedInt32Array()
+	var o := Vector2i.ZERO
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	for z: int in range(maxi(camp.y - 110, 20), mini(camp.y + 110, size - 40), 4):
+		for x: int in range(maxi(camp.x - 110, 20), mini(camp.x + 110, size - 40), 4):
+			var low := 999
+			var high := 0
+			for i: int in 16:
+				var h := sim.region.height(x + (i % 4) * 5, z + (i / 4) * 4)
+				low = mini(low, h)
+				high = maxi(high, h)
+			if high - low <= best or high - low < 4:
+				continue
+			var plan := sim.buildings.plan_field(&"vineyard", FieldPlan.rect_cells(Rect2i(x, z, 17, 13), size))
+			if plan.cells.size() < 200:
+				continue
+			best = high - low
+			cells = plan.cells
+			o = Vector2i(x, z)
+	print("steps up and down ", best, " sunny ", sim.gifts.sunny(def, cells))
+	var middle := sim.region.index(o.x + 8, o.y + 6)
+	_clear_around(game, middle, 20.0)
+	if part.ends_with("_ui"):
+		_hour(sim, 11)
+		game.build_bar.open(3)
+		_look(game, middle, 30.0, 30.0)
+		await _frames(20)
+		_save(out, "cards")
+		game.field_tool.start(&"vineyard")
+		game.field_tool.draw_stroke([o, o + Vector2i(16, 12)] as Array[Vector2i])
+		await _frames(20)
+		_save(out, "drawing")
+		game.field_tool.cancel()
+	var b: Building = sim.buildings.buildings[sim.buildings.place_field(&"vineyard", cells, &"")]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	await _frames(3)
+	var node: VineNode = game.buildings_view.field(b.id)
+	print("vines ", node.crop.size(), " hut ", node.hut_at)
+	if part.ends_with("_look"):
+		b.wanted_workers = 0
+		for goal: Array in [["shoots", 26.0, 0.4], ["bloom", 30.6, 0.4], ["ripe", 36.2, 0.621], ["half", 36.6, 0.72], ["gold", 39.5, 0.2], ["winter", 45.0, 0.2]]:
+			sim.tick = roundi((goal[1] as float) * GameCalendar.MINUTES_PER_DAY)
+			sim.tick += 660 - sim.calendar.minute_of_day(sim.tick)
+			b.harvested = true
+			Farming.put(b, def, goal[2], sim.tick)
+			if goal[2] == 0.4:
+				b.sown_tick = 24 * GameCalendar.MINUTES_PER_DAY
+			_look(game, middle, 30.0, 21.0)
+			await _frames(40)
+			_save(out, "a_" + goal[0])
+			if goal[0] in ["ripe", "half"]:
+				_look(game, middle, 170.0, 12.0)
+				await _frames(20)
+				_save(out, "b_" + goal[0])
+				if node.hut_at.x >= 0:
+					_look(game, sim.region.index(node.hut_at.x + 1, node.hut_at.y + 1), 60.0, 9.0)
+					await _frames(20)
+					_save(out, "hut_" + goal[0])
+		return
+	b.wanted_workers = 2
+	b.harvested = true
+	sim.tick = 36 * GameCalendar.MINUTES_PER_DAY
+	if part.ends_with("_ui"):
+		_hour(sim, 11)
+		game.build_tool.selected.emit(b.id)
+		for goal: Array in [["grows", 0.4], ["picking", 0.7]]:
+			Farming.put(b, def, goal[1], sim.tick)
+			await _frames(20)
+			_save(out, "panel_" + goal[0])
+		return
+	_hour(sim, 6)
+	_hour(sim, 9)
+	for k: int in 900:
+		Farming.put(b, def, 0.7, sim.tick)
+		var who := sim.workforce.workers_of(b.id)
+		var minute := sim.calendar.minute_of_day(sim.tick)
+		if who.size() >= 2 and who.all(func(c: Citizen) -> bool: return c.walk == null and c.act == Citizen.Act.WORK) and minute > 500 and minute < 1000:
+			break
+		sim.step()
+	game.runner.clock.set_paused(true)
+	var workers := sim.workforce.workers_of(b.id)
+	for does: StringName in [&"gather", &"nibble", &"hod_walk", &"tip", &"carry", &"snip"]:
+		var from := 0.4 if does == &"snip" else 0.87 if does == &"carry" else 0.66
+		for i: int in 1500:
+			if does == &"snip":
+				node.now = i * 7.0
+			else:
+				Farming.put(b, def, from + i * 0.0001, sim.tick)
+			node.grow(sim.farming.progress(b, def), 0)
+			var j := node.job(game.citizens_view._station.get(workers[0].id, 0), from + i * 0.0001, 7)
+			if j.does == does and (j.step > 0.25 or does == &"snip" or does == &"gather"):
+				print(does, " at ", j.at, " step ", j.step)
+				_look_near(game, Vector3(j.at.x, j.at.y + 0.9, j.at.z), rad_to_deg(j.at.w) + 60.0, 5.5)
+				game.citizens_view._process(0.0)
+				_arrive(game)
+				await _frames(16)
+				_save(out, "work_" + does)
+				break
+
+
+## The press house: from all sides, being built, open, and at work by both recipes.
+func _wine(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.gifts.fertile = &"grapes"
+	sim.setup.free_building = true
+	sim.population.add_settlers(3, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var o := Vector2i.ZERO
+	for r: int in range(0, 60, 3):
+		for x: int in range(-r, r + 1, 3):
+			for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+				var at := camp + Vector2i(x, z)
+				if o == Vector2i.ZERO and sim.buildings.check(&"winery", at, 0) == BuildingSystem.Problem.NONE:
+					o = at
+		if o != Vector2i.ZERO:
+			break
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"winery", o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * int(b.middle().y) + int(b.middle().x)
+	_clear_around(game, middle, 14.0)
+	_hour(sim, 10)
+	if part == "wine_site":
+		for p: float in [0.1, 0.3, 0.45, 0.6, 0.75, 0.93]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 335.0, 17.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	_hour(sim, 9)
+	b.input[&"grapes"] = 20
+	b.output[&"wine"] = 9
+	if part == "wine_look":
+		for yaw: float in [335.0, 25.0, 70.0, 180.0]:
+			_look(game, middle, yaw, 16.0)
+			await _frames(12)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, 335.0, 60.0)
+		await _frames(10)
+		_save(out, "far")
+		return
+	if part == "wine_open":
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, 335.0, 14.0)
+		await _frames(30)
+		_save(out, "open")
+		return
+	var def: BuildingDef = sim.building_defs[&"winery"]
+	for i: int in 400:
+		sim.step()
+		b.input[&"grapes"] = 20
+		var who := sim.workforce.workers_of(b.id)
+		if who.size() > 1 and who.all(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null) and b.status == ProductionSystem.Status.WORKING:
+			break
+	game.runner.clock.set_paused(true)
+	b.cycle_active = true
+	b.input[&"grapes"] = 20
+	b.output[&"wine"] = 9
+	var raisins := part == "wine_raisins"
+	b.recipe = int(raisins)
+	if raisins:
+		b.output[&"raisins"] = 8
+	for goal: float in ([0.05, 0.25, 0.7] if raisins else [0.03, 0.12, 0.3, 0.5, 0.7, 0.88]):
+		b.work = roundi(goal * ProductionSystem.cycle_work(b, def))
+		for one: int in 2:
+			if one == 1 and goal in [0.03, 0.12, 0.7]:
+				continue
+			var at := WineWork.place(one, goal, raisins)
+			_look_at(game, b, Vector3(at.x, 0.9, at.y), -20.0 if one == 0 else 30.0, 6.0)
+			game.citizens_view._process(0.0)
+			_arrive(game)
+			await _frames(20)
+			_save(out, "work_%d_%d" % [roundi(goal * 100.0), one])
+	b.work = roundi(0.35 * ProductionSystem.cycle_work(b, def))
+	_look(game, middle, 340.0, 14.0)
+	await _frames(40)
+	_save(out, "work_wide")
+
+
+func _look_near(game: Node, at: Vector3, yaw: float, distance: float) -> void:
+	game.rig.target = at
+	game.rig.yaw = deg_to_rad(yaw)
+	game.rig.distance = distance
+	game.rig.snap()
+	game.rig.target.y = at.y
+	game.rig._shown_target = game.rig.target
+	game.rig._place()

@@ -7,6 +7,8 @@ extends RefCounted
 const MAX_CELLS := 400
 ## Largest step (in 0.25 m) to a neighbouring cell that can still be ploughed.
 const MAX_STEP := 2
+## Vines are planted on terraces.
+const TERRACE := 3
 
 ## Cells of the field: one connected piece, from the smallest index.
 var cells := PackedInt32Array()

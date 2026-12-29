@@ -180,7 +180,7 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 		for i: int in bundles(stock, RACK[k], CRATE, 2):
 			out.append([RACK[k], on_rack(k * 2 + i)])
 	# one place is left for cheese, milk, eggs, pancakes and what was gathered: the first of them that there is
-	for good: StringName in [&"amber", &"truffles", &"cheese", &"milk", &"eggs", &"gingerbread", &"pancakes", &"salted_fish", &"sauerkraut"] + FORAGED:
+	for good: StringName in [&"amber", &"truffles", &"cheese", &"milk", &"eggs", &"raisins", &"grapes", &"gingerbread", &"pancakes", &"salted_fish", &"sauerkraut"] + FORAGED:
 		if stock.get(good, 0) > 0:
 			out.append([good, on_rack(RACK.size() * 2)])
 			break
@@ -189,6 +189,9 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 	for i: int in FROM_AFAR.size():
 		for k: int in bundles(stock, FROM_AFAR[i], CRATE, 1 if i >= 2 else 2):
 			out.append([FROM_AFAR[i], Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + 0.18 + k * 0.45, 0.42 + i * 0.49))])
+	if stock.get(&"wine", 0) > 0:
+		# on the cider, or in its place
+		out.append([&"wine", Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + (0.63 if stock.get(&"cider", 0) > 0 else 0.18), 0.42 + FROM_AFAR.find(&"cider") * 0.49))])
 	for i: int in bundles(stock, &"grain", SACK, SACKS_MOST):
 		out.append([&"grain_sack", _sack(i, 4.95, 0.3)])
 	for i: int in bundles(stock, &"flour", SACK, SACKS_MOST):

@@ -151,6 +151,15 @@ func _initialize() -> void:
 		"Chmiel wspina się po linach na wysokie tyczki, więc chmielarze pracują na szczudłach. Sadzi się go raz, a szyszki zbiera co roku pod koniec lata. Bierze je wytwórnia trunków na piwo, a chętnie kupują je też statki.", Color(0.4, 0.3, 0.18), Color(0.66, 0.74, 0.3), 1.0, false,
 		{"workers": 2, "outputs": {&"hops": 120}, "time": 1200, "jobs": ["chmielarz", "chmielarka"]}, [],
 		{"field": true, "hops": true, "least": 40, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
+	_building(&"vineyard", "Winnica", &"food", Vector2i(12, 8), {&"wood": 12, &"stone": 8}, 240,
+		"Tylko tam, gdzie udają się winogrona. Obrysuj kawałek ziemi, najlepiej na zboczu: na stromym stoku słońce grzeje mocniej i gron jest więcej, a między tarasami staną kamienne murki. Sadzi się ją raz, a winobranie jest co roku na początku jesieni. Część zbioru trafia do koszy. Reszta do buzi.", Color(0.42, 0.3, 0.2), Color(0.42, 0.22, 0.42), 1.0, false,
+		{"workers": 2, "outputs": {&"grapes": 160}, "time": 1200, "fertile": &"grapes", "jobs": ["winiarz", "winiarka"]}, [],
+		{"field": true, "vines": true, "least": 40, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
+	_building(&"winery", "Tłocznia wina", &"food", Vector2i(13, 11), {&"wood": 20, &"planks": 20, &"stone": 34}, 540,
+		"Winogrona depcze się tu tak, jak należy: we dwoje, boso i w dobrym humorze. Potem prasa, beczka i chwila skupienia przy próbowaniu. Wino trafia do karczmy, gospody, na święto plonów i za morze. Z części gron robi się rodzynki, czyli zapas na zimę. Winiarze biorą tylko nadwyżki.",
+		Color(0.87, 0.74, 0.54), Color(0.71, 0.3, 0.2), 2.7, true,
+		{"workers": 2, "inputs": {&"grapes": 4}, "outputs": {&"wine": 2}, "second": [{&"grapes": 4}, {&"raisins": 6}], "time": 120, "fertile": &"grapes", "buffer": 6, "jobs": ["winiarz", "winiarka"]}, [],
+		{"luxury": true, "spots": [Vector3(-0.85, 4.0, -90), Vector3(-4.72, 1.0, -90)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 3, 3), Rect2i(9, 8, 4, 3)], "door": Vector2i(7, 11), "fill": 8})
 	_building(&"mill", "Młyn", &"food", Vector2i(6, 6), {&"wood": 14, &"planks": 14}, 480,
 		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na sześć pól.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,
 		{"workers": 1, "inputs": {&"grain": 6}, "outputs": {&"flour": 6}, "time": 35, "buffer": 6, "jobs": ["młynarz", "młynarka"]}, [],
@@ -197,9 +206,9 @@ func _initialize() -> void:
 		{"spots": [Vector3(5.7, -1.0, 180), Vector3(6.9, -0.1, 180), Vector3(-3.6, 4.5, 0), Vector3(6.3, 3.6, 0)], "poses": ["stand", "stand", "stand", "stand"],
 		"gaps": [Rect2i(0, 9, 14, 1), Rect2i(14, 0, 4, 2)], "door": Vector2i(3, 9)})
 	_building(&"tavern", "Karczma portowa", &"storage", Vector2i(15, 13), {&"wood": 26, &"planks": 40, &"stone": 36}, 720,
-		"Stoi przy nabrzeżu albo na nim. Marynarze ze statków schodzą tu na taras i płacą złotem za każdy kufel, a wieczorem zagląda kilkoro osadników: ktoś gra, ktoś tańczy, a im nikt nie liczy. Podaje się piwo i cydr, a gdy ich brak, rybę i ser, zawsze tylko z nadwyżek. Za jajecznicę z truflami płacą najlepiej. Papuga jest gratis. Chleba lepiej pilnować.",
+		"Stoi przy nabrzeżu albo na nim. Marynarze ze statków schodzą tu na taras i płacą złotem za każdy kufel, a wieczorem zagląda kilkoro osadników: ktoś gra, ktoś tańczy, a im nikt nie liczy. Podaje się piwo, cydr i wino, a gdy ich brak, rybę i ser, zawsze tylko z nadwyżek. Za jajecznicę z truflami płacą najlepiej. Papuga jest gratis. Chleba lepiej pilnować.",
 		Color(0.93, 0.87, 0.74), Color(0.66, 0.27, 0.18), 5.6, true,
-		{"workers": 2, "inputs": {&"beer": 1, &"cider": 1, &"mead": 1, &"cheese": 1, &"fish": 1, &"truffles": 1}, "outputs": {&"gold": 1}, "time": 60, "tavern": true, "on_quay": true, "jobs": ["karczmarz", "karczmarka"]}, [],
+		{"workers": 2, "inputs": {&"beer": 1, &"cider": 1, &"mead": 1, &"wine": 1, &"cheese": 1, &"fish": 1, &"truffles": 1}, "outputs": {&"gold": 1}, "time": 60, "tavern": true, "on_quay": true, "jobs": ["karczmarz", "karczmarka"]}, [],
 		{"luxury": true, "spots": [Vector3(2.15, 1.6, 180), Vector3(-1.0, 1.0, 0)], "poses": ["bench", "stand"],
 		"gaps": [Rect2i(11, 8, 4, 5)], "door": Vector2i(6, 13)})
 	_building(&"fish_market", "Targ rybny", &"storage", Vector2i(14, 11), {&"wood": 24, &"planks": 28, &"stone": 26}, 540,
@@ -215,9 +224,9 @@ func _initialize() -> void:
 		{"open": true, "spots": [Vector3(-2.2, 0.6, 0)], "poses": ["stand"],
 		"gaps": [Rect2i(8, 6, 3, 4), Rect2i(0, 8, 3, 2)], "door": Vector2i(4, 10)})
 	_building(&"inn", "Gospoda", &"housing", Vector2i(15, 14), {&"wood": 30, &"planks": 44, &"stone": 40}, 760,
-		"Duży pokój całej osady, z lipą na podwórku. Wieczorem jest potańcówka albo kręgle, starsi grają w warcaby, a dziadek zasypia w fotelu. Zagląda kilkoro sąsiadów, codziennie kto inny, i nikt nie płaci. Dorośli piją piwo i cydr, dzieci sok z jabłek, a do tego jest ser i szarlotka, a od święta jajecznica z truflami, wszystko tylko z nadwyżek. Czasem trafi tu marynarz i ten akurat płaci.",
+		"Duży pokój całej osady, z lipą na podwórku. Wieczorem jest potańcówka albo kręgle, starsi grają w warcaby, a dziadek zasypia w fotelu. Zagląda kilkoro sąsiadów, codziennie kto inny, i nikt nie płaci. Dorośli piją piwo, cydr i wino, dzieci sok z jabłek, a do tego jest ser i szarlotka, a od święta jajecznica z truflami, wszystko tylko z nadwyżek. Czasem trafi tu marynarz i ten akurat płaci.",
 		Color(0.93, 0.83, 0.6), Color(0.42, 0.29, 0.17), 5.4, true,
-		{"workers": 2, "inputs": {&"beer": 1, &"cider": 1, &"mead": 1, &"cheese": 1, &"apples": 1, &"truffles": 1}, "outputs": {&"gold": 1}, "time": 60, "tavern": true, "inn": true, "jobs": ["gospodarz", "gospodyni"]}, [],
+		{"workers": 2, "inputs": {&"beer": 1, &"cider": 1, &"mead": 1, &"wine": 1, &"cheese": 1, &"apples": 1, &"truffles": 1}, "outputs": {&"gold": 1}, "time": 60, "tavern": true, "inn": true, "jobs": ["gospodarz", "gospodyni"]}, [],
 		{"luxury": true, "spots": [Vector3(0.0, 3.2, 180), Vector3(5.3, 0.78, 180)], "poses": ["stand", "bench"],
 		"gaps": [Rect2i(0, 0, 3, 2), Rect2i(13, 11, 2, 3)], "door": Vector2i(7, 14)})
 	_building(&"harbour_crane", "Dźwig portowy", &"storage", Vector2i(5, 5), {&"wood": 24, &"planks": 20, &"stone": 24}, 480,
@@ -322,6 +331,10 @@ func _initialize() -> void:
 		"Naczynia przepiękne! Jeden dzbanek jest krzywy i to on jest teraz moim ulubionym.", {&"pots": 16})
 	_letter(&"captain_tar", &"captain", "Mój okręt przecieka w tylu miejscach, że załoga nadała im imiona. Zośka jest największa. Przyślijcie smołę, zanim Zośka dorośnie!",
 		"Zośka zaklejona, dno suche, a mój lewy but został na pokładzie na zawsze.", {&"tar": 14}, {&"stone": 20})
+	_letter(&"king_wine", &"king", "Poseł z sąsiedniego królestwa przywiózł swoje wino i patrzył, czy się skrzywię. Nie skrzywiłem się, ale oko mi drgnęło. Przyślijcie coś, żeby teraz drgnęło jemu!",
+		"Poseł spróbował, usiadł i podpisał wszystko, co leżało na stole. Także jadłospis.", {&"wine": 12})
+	_letter(&"aunt_raisins", &"aunt", "Piekę babkę z rodzynkami. Rodzynki kupiłam wczoraj, a dziś została po nich tylko niewinna mina wuja. Przyślecie nowe? Schowam je w pudełku z napisem „Rachunki”.",
+		"Babka wyrosła na pół kuchni! Wuj do dziś nie zajrzał do rachunków.", {&"raisins": 20})
 	_letter(&"builder_glass", &"builder", "Moja wieża ma już czterdzieści okien i ani jednej szyby. Wiatr gra na niej jak na flecie. Pilnie potrzebuję szkła!",
 		"Szyby wstawione, wieża zamilkła. Sąsiedzi pytają, kiedy następny koncert.", {&"glass": 8}, {&"stone": 15})
 	_letter(&"scholar_seedlings", &"scholar", "Chcę wyhodować drzewo, na którym rosną gotowe konfitury. Na początek wystarczą mi sadzonki z dalekich stron.",
@@ -347,6 +360,9 @@ func _guests() -> void:
 	_good(&"hops", "Chmiel", &"raw", Color(0.68, 0.77, 0.32))
 	_good(&"cider", "Cydr", &"goods", Color(0.87, 0.6, 0.24))
 	_good(&"beer", "Piwo", &"goods", Color(0.8, 0.53, 0.2))
+	_good(&"grapes", "Winogrona", &"food", Color(0.45, 0.2, 0.45))
+	_good(&"wine", "Wino", &"goods", Color(0.5, 0.14, 0.24))
+	_good(&"raisins", "Rodzynki", &"food", Color(0.36, 0.2, 0.26))
 	_good(&"honey", "Miód", &"goods", Color(0.92, 0.6, 0.18))
 	_good(&"mead", "Miód pitny", &"goods", Color(0.85, 0.62, 0.2))
 	_good(&"gingerbread", "Pierniki", &"food", Color(0.56, 0.31, 0.15))
@@ -362,16 +378,16 @@ func _guests() -> void:
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
-	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"salt", &"bricks"], 0.8,
+	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"raisins", &"salt", &"bricks"], 0.8,
 		"Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?",
 		"Odpływamy na palcach. Dziękujemy!")
 	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"salt", &"pots"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 
@@ -511,6 +527,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.garden = look.get("garden", false)
 	def.orchard = look.get("orchard", false)
 	def.hops = look.get("hops", false)
+	def.vines = look.get("vines", false)
 	def.pasture = look.get("pasture", false)
 	def.least_cells = look.get("least", def.least_cells)
 	def.pit = look.get("pit", false)
@@ -540,6 +557,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.third_inputs.assign(third[0])
 		def.third_outputs.assign(third[1])
 		def.land = production.get("land", &"")
+		def.fertile = production.get("fertile", &"")
 		def.harvest = production.get("harvest", &"")
 		def.buffer_cycles = production.get("buffer", def.buffer_cycles)
 		def.store = production.get("store", false)

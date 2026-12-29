@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_83mad"]
+
+[resource]
+script = ExtResource("1_83mad")
+id = &"king_wine"
+writer = &"king"
+text = "Poseł z sąsiedniego królestwa przywiózł swoje wino i patrzył, czy się skrzywię. Nie skrzywiłem się, ale oko mi drgnęło. Przyślijcie coś, żeby teraz drgnęło jemu!"
+thanks = "Poseł spróbował, usiadł i podpisał wszystko, co leżało na stole. Także jadłospis."
+wants = Dictionary[StringName, int]({
+&"wine": 12
+})
+reward = Dictionary[StringName, int]({
+&"gold": 24
+})

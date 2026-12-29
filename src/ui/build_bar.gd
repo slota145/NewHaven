@@ -11,7 +11,7 @@ const GROUPS: Array[Array] = [
 	["road", "Drogi", [], []],
 	["house", "Domy", [&"housing"], []],
 	["bread", "Jedzenie", [&"food"], []],
-	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden"]],
+	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard"]],
 	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"apiary"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
@@ -136,13 +136,15 @@ func _fill() -> void:
 	for id: StringName in buildings_of(group, _sim.building_defs):
 		var def: BuildingDef = _sim.building_defs[id]
 		if not _sim.gifts.allows(def):
-			continue  # it belongs to the treasure of another land
+			continue  # it belongs to the treasure of another land, or needs other earth
 		var free := _sim.setup.free_building or def.build_cost.is_empty()
 		var note := "za darmo" if free else "/ %d m²" % (def.footprint.x * def.footprint.y) if def.field else ""
 		var card := BuildCard.new(UiTheme.icon("build_" + id), def.display_name, FREE if free else def.build_cost, note)
 		card.tooltip_text = def.description
 		if def.land != &"":
 			card.praise("skarb", GiftRow.GOLD)
+		if def.fertile != &"":
+			card.praise("żyzność")
 		if _sim.gifts.percent(id):
 			card.praise("+%d%%" % _sim.gifts.percent(id))
 		card.pressed.connect(func() -> void:
@@ -374,7 +376,7 @@ func _refresh_field() -> void:
 		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, %s i koryto powstaną same" % [def.display_name, "chlew, błotko" if PigKeeping.pigs(def) else "obora, paśnik" if CowKeeping.cows(def) else "wiata"]
 		return
 	if p == null and def.perennial():
-		_info.text = "%s — obrysuj palcem kawałek łąki. %s" % [def.display_name, "Drzewka rosną do jesieni przyszłego roku, potem owocują co roku" if def.orchard else "Sadzi się raz, a szyszki dojrzewają co roku pod koniec lata"]
+		_info.text = "%s — obrysuj palcem kawałek łąki. %s" % [def.display_name, "Drzewka rosną do jesieni przyszłego roku, potem owocują co roku" if def.orchard else "Może być na zboczu, gdzie nic innego nie chce rosnąć: słoneczny stok daje +%d%%" % LandGifts.SUNNY if def.vines else "Sadzi się raz, a szyszki dojrzewają co roku pod koniec lata"]
 		return
 	if p == null:
 		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
@@ -407,8 +409,8 @@ func _refresh_field() -> void:
 ## Hands and harvest of a field or garden.
 func _farm_parts(parts: PackedStringArray, p: FieldPlan, def: BuildingDef) -> void:
 	if def.perennial():
-		parts.append("%s: %d (wolne ręce: %d)" % ["sadownicy" if def.orchard else "chmielarze", p.workers, _sim.workforce.unemployed()])
-		parts.append(("co jesień, od przyszłego roku: " if def.orchard else "co roku pod koniec lata: ") + UiStyle.cost_text(p.harvest, _goods))
+		parts.append("%s: %d (wolne ręce: %d)" % ["sadownicy" if def.orchard else "winiarze" if def.vines else "chmielarze", p.workers, _sim.workforce.unemployed()])
+		parts.append(("co jesień, od przyszłego roku: " if def.orchard else ("słoneczny stok +%d%%, " % LandGifts.SUNNY if _sim.gifts.sunny(def, p.cells) else "") + "co roku, gdy zaczyna się jesień: " if def.vines else "co roku pod koniec lata: ") + UiStyle.cost_text(p.harvest, _goods))
 		return
 	parts.append(("ogrodnicy: %d (wolne ręce: %d)" if def.garden else "rolnicy: %d (wolne ręce: %d)") % [p.workers, _sim.workforce.unemployed()])
 	parts.append(("plon latem i jesienią: " if def.garden else "plon raz w roku: ") + UiStyle.cost_text(p.harvest, _goods))

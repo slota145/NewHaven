@@ -39,7 +39,7 @@ Row 5, people, front and 3/4 view: a miner with a leather hood and a small lante
 Plain light grey background, even soft lighting, no weapons, no animals, no text.
 ```
 
-## 4. Winnica i tłocznia (żyzność: winogrona)
+## 4. ✅ Winnica i tłocznia (żyzność: winogrona)
 ```
 Voxel art reference sheet of a vineyard and a wine press house for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, stone and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Row 1, one vine on a wooden stake trellis in six stages: bare in winter, first leaves, green, flowering, heavy with purple grapes, golden autumn leaves; next to it the same with green grapes.

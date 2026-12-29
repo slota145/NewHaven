@@ -5,7 +5,7 @@ extends RefCounted
 ## a simple form for the distance and stages of construction. The ground of the plot is level with the floor here,
 ## because people work in front of the building. Things around them match the work stations in the definitions.
 
-const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, GranaryModels.GRANARY, CoopModels.COOP, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN]
+const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, GranaryModels.GRANARY, CoopModels.COOP, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN]
 const TIMBER := HouseModels.TIMBER
 const WOOD := HouseModels.WOOD
 const LIGHT := HouseModels.WOOD_LIGHT
@@ -128,6 +128,8 @@ static func look(def: BuildingDef, which: int) -> Look:
 		PotteryModels.look(s, which)
 	elif TarModels.has(def):
 		TarModels.look(s, which)
+	elif WineryModels.has(def):
+		WineryModels.look(s, which)
 	elif BreweryModels.has(def):
 		BreweryModels.look(s, which)
 	elif TavernModels.has(def):
@@ -202,7 +204,7 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 			_kept.clear()
 		var m := MeshBuilder.new()
 		var s := look(def, look_of(def, b))
-		var plain := not GranaryModels.has(def) and not CoopModels.has(def) and not DairyModels.has(def) and not ApiaryModels.has(def) and not SaltModels.has(def) and not PotteryModels.has(def) and not TarModels.has(def) and not BreweryModels.has(def) and not TavernModels.has(def) and not InnModels.has(def)
+		var plain := not GranaryModels.has(def) and not CoopModels.has(def) and not DairyModels.has(def) and not ApiaryModels.has(def) and not SaltModels.has(def) and not PotteryModels.has(def) and not TarModels.has(def) and not WineryModels.has(def) and not BreweryModels.has(def) and not TavernModels.has(def) and not InnModels.has(def)
 		if plain:
 			_ground(m, def, b, detail)
 			if detail:
@@ -225,6 +227,8 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 			PotteryModels.finished(m, s, b, detail)
 		elif TarModels.has(def):
 			TarModels.finished(m, s, b, detail)
+		elif WineryModels.has(def):
+			WineryModels.finished(m, s, b, detail)
 		elif BreweryModels.has(def):
 			BreweryModels.finished(m, s, b, detail)
 		elif TavernModels.has(def):
@@ -277,6 +281,8 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 		return PotteryModels.parts(s, b)
 	if TarModels.has(def):
 		return TarModels.parts(s, b)
+	if WineryModels.has(def):
+		return WineryModels.parts(s, b)
 	if BreweryModels.has(def):
 		return BreweryModels.parts(s, b)
 	if TavernModels.has(def):
@@ -359,6 +365,9 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	if TarModels.has(def):
 		TarModels.site(m, s, b, progress)
 		return m.build()
+	if WineryModels.has(def):
+		WineryModels.site(m, s, b, progress)
+		return m.build()
 	if BreweryModels.has(def):
 		BreweryModels.site(m, s, b, progress)
 		return m.build()
@@ -437,6 +446,8 @@ static func chimney_top(def: BuildingDef) -> Vector3:
 		return PotteryModels.chimney_top()
 	if TarModels.has(def):
 		return TarModels.chimney_top()
+	if WineryModels.has(def):
+		return WineryModels.chimney_top()
 	if BreweryModels.has(def):
 		return BreweryModels.chimney_top()
 	if TavernModels.has(def):

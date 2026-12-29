@@ -274,7 +274,7 @@ func _refresh() -> void:
 			current = id
 	_about.text = DefDatabase.setup(current).description if current != &"" else "Własne ustawienia."
 	preview.show_region(maxi(setup.world_seed, 1), setup.region_size, setup.land)
-	_gifts.show_land(setup.land)
+	_gifts.show_land(setup.land, LandGifts.fertile_at(maxi(setup.world_seed, 1), CoastSites.site_with(maxi(setup.world_seed, 1), setup.land)))
 	_start.disabled = setup.world_seed <= 0
 	_map.disabled = _start.disabled
 

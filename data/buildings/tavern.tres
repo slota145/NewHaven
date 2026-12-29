@@ -6,7 +6,7 @@
 script = ExtResource("1_dppmr")
 id = &"tavern"
 display_name = "Karczma portowa"
-description = "Stoi przy nabrzeżu albo na nim. Marynarze ze statków schodzą tu na taras i płacą złotem za każdy kufel, a wieczorem zagląda kilkoro osadników: ktoś gra, ktoś tańczy, a im nikt nie liczy. Podaje się piwo i cydr, a gdy ich brak, rybę i ser, zawsze tylko z nadwyżek. Za jajecznicę z truflami płacą najlepiej. Papuga jest gratis. Chleba lepiej pilnować."
+description = "Stoi przy nabrzeżu albo na nim. Marynarze ze statków schodzą tu na taras i płacą złotem za każdy kufel, a wieczorem zagląda kilkoro osadników: ktoś gra, ktoś tańczy, a im nikt nie liczy. Podaje się piwo, cydr i wino, a gdy ich brak, rybę i ser, zawsze tylko z nadwyżek. Za jajecznicę z truflami płacą najlepiej. Papuga jest gratis. Chleba lepiej pilnować."
 category = &"storage"
 footprint = Vector2i(15, 13)
 gaps = Array[Rect2i]([Rect2i(11, 8, 4, 5)])
@@ -26,7 +26,8 @@ recipe_inputs = Dictionary[StringName, int]({
 &"cider": 1,
 &"fish": 1,
 &"mead": 1,
-&"truffles": 1
+&"truffles": 1,
+&"wine": 1
 })
 recipe_outputs = Dictionary[StringName, int]({
 &"gold": 1

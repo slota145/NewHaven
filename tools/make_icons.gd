@@ -58,14 +58,14 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"grapes", &"wine", &"raisins"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.buildings[id]
 		if def.field:
-			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
+			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _vineyard() if def.vines else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
 			continue
 		var b := Building.new()
 		b.id = 3
@@ -358,6 +358,10 @@ static func _good(id: StringName) -> ArrayMesh:
 			DairyWork.thing(m, &"cheese_cut")
 		&"honey":
 			ApiaryWork.thing(m, &"honey_big")
+		&"grapes":
+			VineModels.thing(m, &"grapes_big")
+		&"wine", &"raisins":
+			WineWork.thing(m, StringName(id + "_big"))
 		&"tar":
 			TarWork.thing(m, &"tar_big")
 		&"clay", &"pots", &"bricks":
@@ -549,6 +553,28 @@ static func _hop_garden() -> ArrayMesh:
 		HopModels.wall(m, Vector3(x, 0, 6.8), Vector3.RIGHT, x)
 	for z: int in 7:
 		HopModels.wall(m, Vector3(6.8, 0, z), Vector3.BACK, z + 20)
+	for i: int in m.colors.size():
+		m.colors[i].a = 1.0
+	return m.build()
+
+
+## Two terraces, the front one a step lower.
+static func _vineyard() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.8, 0), Vector3(3.8, 0.0, 2.1), Color("#7fa848"))
+	m.box(Vector3(0, -0.8, 2.1), Vector3(3.8, -0.5, 4.1), Color("#7fa848"))
+	for x: int in 4:
+		VineModels.terrace(m, Vector3(minf(x, 2.8), 0, 2.1), Vector3.RIGHT, Vector3.BACK, -0.5, 0.0, x)
+	for r: int in 2:
+		var at := Vector3(0.5, -0.5 * r, 0.9 + r * 2.2)
+		for x: int in 3:
+			HopModels.mound(m, at + Vector3(x, 0, 0), Vector3.RIGHT)
+			VineModels.stake(m, at + Vector3(x - 0.5, 0, 0), Vector3.RIGHT, true)
+			var one := MeshBuilder.new()
+			VineModels.vine_shape(one, VineModels.Look.RIPE, (x + r) % 3)
+			m.append(one, Transform3D(Basis(), at + Vector3(x, 0.1, 0)))
+		VineModels.stake(m, at + Vector3(2.5, 0, 0), Vector3.RIGHT, false)
+		VineModels.rose(m, at + Vector3(2.9, 0, 0.1), r)
 	for i: int in m.colors.size():
 		m.colors[i].a = 1.0
 	return m.build()

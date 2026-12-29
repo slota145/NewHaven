@@ -12,7 +12,7 @@ extends RefCounted
 const OPEN := 10 * 60
 const LAST_CALL := 22 * 60
 const CLOSE := 23 * 60
-const DRINKS: Array[StringName] = [&"beer", &"cider", &"mead"]
+const DRINKS: Array[StringName] = [&"beer", &"cider", &"mead", &"wine"]
 const FOOD: Array[StringName] = [&"cheese", &"fish"]
 ## At the inn: bread and cheese, and apples as pie (as juice for children).
 const JUICE := &"apples"

@@ -28,7 +28,7 @@ const DANCERS := 10
 const MUSICIANS := 3
 const STANDING := GUESTS - SEATS - DANCERS - MUSICIANS
 ## What grown-ups drink there if there is any, and how much of it one of them rolls to the place in a barrel.
-const DRINKS: Array[StringName] = [&"cider", &"beer", &"mead"]
+const DRINKS: Array[StringName] = [&"cider", &"beer", &"mead", &"wine"]
 const BARREL := 8
 
 ## The cell of the fire (-1 = no feast now), and the midnight its day began.

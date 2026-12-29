@@ -18,8 +18,8 @@ const MOST_KEPT := 500
 ## One of each of these is wanted, others every season.
 const FASHIONS: Array[Array] = [
 	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide", &"hops"],
-	[&"fish", &"meat", &"berries", &"mushrooms", &"nuts", &"apples", &"eggs", &"bread", &"carrots", &"beans", &"pumpkins", &"salted_fish", &"sauerkraut"],
-	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"pots", &"bricks", &"spices", &"glass", &"seedlings"]]
+	[&"fish", &"meat", &"berries", &"mushrooms", &"nuts", &"apples", &"grapes", &"raisins", &"eggs", &"bread", &"carrots", &"beans", &"pumpkins", &"salted_fish", &"sauerkraut"],
+	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"wine", &"gingerbread", &"truffles", &"amber", &"salt", &"pots", &"bricks", &"spices", &"glass", &"seedlings"]]
 
 ## Goods for sale -> how many always stay in the stores.
 var sale: Dictionary[StringName, int] = {}

@@ -212,7 +212,7 @@ func pick(which: int) -> void:
 	site = clampi(which, 0, CoastChart.SITES - 1)
 	_wanted = Vector3i(world_seed, site, region_size)
 	_kind.text = KINDS[CoastSites.land_of(world_seed, site)]
-	(_gifts.get_child(0) as GiftRow).show_land(land())
+	(_gifts.get_child(0) as GiftRow).show_land(land(), LandGifts.fertile_at(world_seed, site))
 	_things.queue_redraw()
 
 
@@ -446,7 +446,7 @@ func _draw_pin(i: int) -> void:
 
 ## What the land there is known for, under its name.
 func _draw_gifts(which: int, top: Vector2) -> void:
-	var goods := LandGifts.signs(LandGifts.land_at(world_seed, which))
+	var goods := LandGifts.signs_at(world_seed, which)
 	for k: int in goods.size():
 		var id := "good_" + String(goods[k])
 		if not _textures.has(id):

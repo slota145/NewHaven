@@ -32,6 +32,7 @@
 //   228..229 = turning a crank, 230..231 = tasting salt and regretting it, 232..233 = walking with a yoke (SaltWork),
 //   234..235 = treading clay, 236..237 = sitting, a jug between the hands, 238..239 = puzzled by a crooked one (PotteryWork),
 //   240..241 = an ear at the kiln, 242..243 = a boot stuck in tar (TarWork),
+//   244..245 = a grape and an innocent face, 246..249 = treading grapes with the right (left) arm around the other one (WineWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -136,6 +137,10 @@ void vertex() {
 		bool shut = lying || (pose > 201.999 && pose < 203.5) || fract(TIME * 0.23 + seed) < 0.035;
 		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
 	}
+	if (pose > 245.5 && (slot == 7 || slot == 8 || bone == 8 || bone == 9)) {
+		// barefoot, trousers rolled up, and purple to the calves
+		tint = mix(skin, vec3(0.40, 0.11, 0.32), 0.8 - 0.55 * smoothstep(0.1, 0.34, VERTEX.y));
+	}
 	local_pos = VERTEX;
 
 	// the angles of the joints; left and right in x and y. Negative = forwards.
@@ -172,6 +177,34 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 245.5) {
+		// knees high in the tub, an arm around the other one, the free one in the air; both sway together
+		bool left = pose > 247.5;
+		float t = fract(pose);
+		float s = sin(t * TAU);
+		hip = vec2(-0.95) * vec2(max(s, 0.0), max(-s, 0.0));
+		knee = vec2(1.45) * vec2(max(s, 0.0), max(-s, 0.0));
+		vec2 near = vec2(-0.12, -0.1);
+		vec2 far = vec2(-0.25 + 0.2 * s, -0.75);
+		arm = left ? vec2(near.x, far.x) : vec2(far.x, near.x);
+		elbow = left ? vec2(near.y, far.y) : vec2(far.y, near.y);
+		spread = left ? vec2(1.5, 0.75 + 0.2 * s) : vec2(0.75 - 0.2 * s, 1.5);
+		lean = 0.06 * s;
+		jump = 0.03 * abs(s);
+		nod = -0.06 + 0.08 * cos(t * TAU * 2.0);
+	} else if (pose > 243.5) {
+		// a grape goes to the mouth; then both hands are behind the back and the sky is very interesting
+		float t = pose - 244.0;
+		float up = smoothstep(0.04, 0.16, t) * (1.0 - smoothstep(0.3, 0.38, t));
+		float who = smoothstep(0.36, 0.46, t) * (1.0 - smoothstep(0.9, 0.99, t));
+		arm = mix(vec2(-0.15, -0.15 - 1.45 * up), vec2(0.45), who);
+		elbow = mix(vec2(-0.3, -0.3 - 1.65 * up), vec2(-0.55), who);
+		swing = 0.45 * up;
+		grip = 0.3 * who;
+		nod = -0.14 * up - 0.3 * who;
+		turned = who * 0.75 * sin((t - 0.4) * 14.0);
+		bend = -0.05 * who;
+		lean = 0.05 * who * sin(t * 40.0);
 	} else if (pose > 241.5) {
 		// a boot stuck in tar: both hands at the knee, one more pull, and off it comes; then a look at the sole (TarWork.sole)
 		float t = pose - 242.0;

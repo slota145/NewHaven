@@ -29,8 +29,17 @@ const TREASURE: Dictionary[StringName, Array] = {
 	&"lakes": [&"clay", &"pottery"],
 }
 
-## The kind of this land.
+## What the earth of a place is good for, whatever the kind of its land: every three sites in a row have all three.
+const FERTILE: Array[StringName] = [&"grapes", &"olives", &"spices"]
+## Those somebody can already grow; the others are kept quiet about until then.
+const GROWN: Array[StringName] = [&"grapes"]
+## Vines like it warm: percent more where the vineyard climbs so many steps (0.25 m) from its lowest place to the highest.
+const SUNNY := 20
+const SLOPE := 6
+
+## The kind of this land, and what its earth is good for.
 var land: StringName
+var fertile: StringName
 var _sim: Simulation
 
 
@@ -38,10 +47,20 @@ func _init(map: RegionMap, sim: Simulation = null) -> void:
 	_sim = sim
 	# before there was a coast with sites all lands were alike
 	land = land_at(map.world_seed, map.site) if map.version >= 4 else &"plain"
+	fertile = fertile_at(map.world_seed, map.site) if map.version >= 4 else &"grapes"
 
 
 static func land_at(world_seed: int, site: int) -> StringName:
 	return GameSetup.LANDS[CoastSites.land_of(world_seed, site)]
+
+
+static func fertile_at(world_seed: int, site: int) -> StringName:
+	var three := floori(site / 3.0)
+	var left := FERTILE.duplicate()
+	var out := FERTILE[0]
+	for i: int in posmod(site, 3) + 1:
+		out = left.pop_at(floori(RegionGenerator.hash01(world_seed + 433, three, i) * left.size()))
+	return out
 
 
 static func percent_in(where: StringName, def_id: StringName) -> int:
@@ -53,19 +72,30 @@ static func treasure_of(where: StringName) -> StringName:
 	return TREASURE[where][0] if TREASURE.has(where) else &""
 
 
-## The goods that stand for a kind of land on maps; the treasure, if there is one, is the last.
-static func signs(where: StringName) -> Array[StringName]:
+## The goods that stand for a kind of land on maps; the treasure, if there is one, is the last. Then what the earth is
+## good for.
+static func signs(where: StringName, earth := &"") -> Array[StringName]:
 	var out: Array[StringName] = []
 	for one: Array in KNOWN_FOR[where]:
 		out.append(one[0])
 	if TREASURE.has(where):
 		out.append(TREASURE[where][0])
+	if earth in GROWN:
+		out.append(earth)
 	return out
+
+
+static func signs_at(world_seed: int, site: int) -> Array[StringName]:
+	return signs(land_at(world_seed, site), fertile_at(world_seed, site))
+
+
+func signs_here() -> Array[StringName]:
+	return signs(land, fertile)
 
 
 ## Such a building can stand in this land.
 func allows(def: BuildingDef) -> bool:
-	return def.land == &"" or def.land == land
+	return (def.land == &"" or def.land == land) and (def.fertile == &"" or def.fertile == fertile)
 
 
 ## Percent more this land gives there (0 = as everywhere).
@@ -82,10 +112,23 @@ func add(b: Building, n: int) -> int:
 	return n + more
 
 
-## A whole harvest, with what the land and the bees near by add.
+## Percent more for vines on a slope.
+func sunny(def: BuildingDef, cells: PackedInt32Array) -> int:
+	if _sim == null or not def.vines or cells.is_empty():
+		return 0
+	var heights := _sim.region.heights
+	var low := heights[cells[0]]
+	var high := low
+	for cell: int in cells:
+		low = mini(low, heights[cell])
+		high = maxi(high, heights[cell])
+	return SUNNY if high - low >= SLOPE else 0
+
+
+## A whole harvest, with what the land, the sun and the bees near by add.
 func harvest(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	var out := ProductionSystem.outputs(b, def).duplicate()
-	var more := percent(def.id) + (Pollination.percent(_sim, def, b.cells) if _sim else 0)
+	var more := percent(def.id) + sunny(def, b.cells) + (Pollination.percent(_sim, def, b.cells) if _sim else 0)
 	for good: StringName in out:
 		out[good] = roundi(out[good] * (100 + more) / 100.0)
 	return out

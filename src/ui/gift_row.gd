@@ -1,14 +1,16 @@
 class_name GiftRow
 extends HBoxContainer
 ## What a kind of land is known for: pictures of its goods, each with how much more of it there is, and its treasure, which
-## is found nowhere else.
+## is found nowhere else; then what the earth of the place is good for.
 
 const LANDS: Dictionary[StringName, String] = {&"plain": "zwyczajna kraina", &"stony": "kamienista kraina", &"lakes": "pojezierze",
 	&"islands": "kraina wysp", &"woods": "puszcza"}
+const FERTILE: Dictionary[StringName, String] = {&"grapes": "Żyzność tego miejsca: winogrona udają się tu jak marzenie.%s"}
 const GREEN := Color("#3f7a2c")
 const GOLD := Color("#a8691a")
 
 var _land: StringName = &""
+var _earth: StringName = &""
 var _tall := 26.0
 var _color := GREEN
 
@@ -21,10 +23,11 @@ func _init(tall := 26.0, color := GREEN) -> void:
 	add_theme_constant_override("separation", 3)
 
 
-func show_land(land: StringName) -> void:
-	if land == _land:
+func show_land(land: StringName, earth := &"") -> void:
+	if land == _land and earth == _earth:
 		return
 	_land = land
+	_earth = earth
 	for old: Node in get_children():
 		remove_child(old)
 		old.queue_free()
@@ -39,16 +42,22 @@ func show_land(land: StringName) -> void:
 		var only := UiTheme.ink("skarb!", roundi(_tall * 0.62))
 		only.add_theme_color_override("font_color", GOLD if _color == GREEN else Color("#ffd76a"))
 		add_child(only)
+	if earth in LandGifts.GROWN:
+		add_child(UiTheme.picture(UiTheme.icon("good_" + earth), _tall))
+		var well := UiTheme.ink("żyzność", roundi(_tall * 0.62))
+		well.add_theme_color_override("font_color", _color)
+		add_child(well)
 
 
 ## "Pojezierze słynie z:" and the row, for a card about a place.
-static func line(land: StringName) -> HBoxContainer:
+static func line(world_seed: int, site: int) -> HBoxContainer:
+	var land := LandGifts.land_at(world_seed, site)
 	var out := HBoxContainer.new()
 	out.add_theme_constant_override("separation", 10)
 	var name_ := LANDS[land]
 	out.add_child(UiTheme.ink(name_[0].to_upper() + name_.substr(1) + " słynie z:", 18))
 	var row := GiftRow.new(30.0)
-	row.show_land(land)
+	row.show_land(land, LandGifts.fertile_at(world_seed, site))
 	out.add_child(row)
 	return out
 
@@ -58,6 +67,8 @@ static func text(sim: Simulation, def_id: StringName) -> String:
 	var def: BuildingDef = sim.building_defs.get(def_id)
 	if def and def.land != &"":
 		return UiTheme.colored("Skarb tej krainy (%s): nigdzie indziej go nie ma" % LANDS[def.land], GOLD)
+	if def and def.fertile != &"":
+		return UiTheme.colored(FERTILE[def.fertile] % (" Stok: +%d%%" % LandGifts.SUNNY if def.vines else ""), GREEN)
 	var percent := sim.gifts.percent(def_id)
 	if percent == 0:
 		return ""
