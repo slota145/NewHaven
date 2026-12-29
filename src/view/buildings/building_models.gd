@@ -27,6 +27,8 @@ static var _mirrors: Dictionary[ArrayMesh, ArrayMesh] = {}
 ## The walled (or roofed) part of the footprint: x and z from position to end; the yard is in front of it,
 ## and some have a strip of ground at the right side too.
 static func covered(def: BuildingDef) -> Rect2:
+	if TownModels.has(def):
+		return TownModels.RECT
 	var half := Vector2(def.plot()) * 0.5
 	return Rect2(-half.x + INSET, -half.y + INSET, half.x * 2.0 - INSET * 2.0 - def.side, half.y * 2.0 - INSET * 2.0 - def.yard)
 
@@ -137,6 +139,8 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 ## Where people of a house are: in their beds (lying, head to the back wall) or around the table.
 ## Returns x, z and the direction they look in (radians).
 static func bed(def: BuildingDef, index: int) -> Vector3:
+	if TownModels.has(def):
+		return TownModels.bed(index)
 	var r := covered(def)
 	var beds := bed_count(def)
 	var pitch := r.size.x / beds
@@ -144,6 +148,8 @@ static func bed(def: BuildingDef, index: int) -> Vector3:
 
 
 static func seat(def: BuildingDef, index: int) -> Vector3:
+	if TownModels.has(def):
+		return TownModels.seat(index)
 	var t := _table(def)
 	var side := 1.0 if index % 2 == 0 else -1.0
 	@warning_ignore("integer_division")
@@ -161,6 +167,8 @@ static func bed_count(def: BuildingDef) -> int:
 static func hearth(def: BuildingDef) -> Vector3:
 	if WorkshopModels.is_workshop(def):
 		return WorkshopModels.hearth(def)
+	if TownModels.has(def):
+		return TownModels.hearth()
 	var r := covered(def)
 	return Vector3(r.end.x - 0.55, FLOOR_Y, clampf(0.6, r.position.y + 0.6, r.end.y - 0.6))
 

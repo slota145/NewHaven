@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_blyer"]
+
+[resource]
+script = ExtResource("1_blyer")
+id = &"town_house"
+display_name = "Kamienica"
+description = "Dwa mieszkania, każde dla rodziny do 6 osób, jedno nad drugim. Boczne ściany są gładkie, więc kamienice można stawiać jedna przy drugiej i zrobić z nich ulicę; każda wygląda trochę inaczej. Mury z cegły trzymają ciepło. Kąt podwórka za domem jest Twój. Cegły robi garncarnia na pojezierzu, a do innych osad dowiozą je statki."
+category = &"housing"
+footprint = Vector2i(7, 12)
+gaps = Array[Rect2i]([Rect2i(4, 0, 3, 4)])
+door = Vector2i(5, 12)
+build_cost = Dictionary[StringName, int]({
+&"bricks": 30,
+&"planks": 20,
+&"stone": 12,
+&"wood": 12
+})
+build_time = 720
+dwellings = Array[int]([6, 6])
+bricks = true
+wall_color = Color(0.95, 0.89, 0.76, 1)
+wall_height = 5.3
+chimney = true

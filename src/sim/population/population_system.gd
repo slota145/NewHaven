@@ -153,6 +153,8 @@ func on_building_completed(b: Building, def: BuildingDef) -> void:
 		w.building_id = b.id
 		w.capacity = capacity
 		dwellings[w.id] = w
+	if def.bricks and not _sim.buildings.buildings.values().any(func(o: Building) -> bool: return o != b and o.done and o.def_id == b.def_id):
+		_sim.chronicle.add(&"first_town_house", [])
 
 
 func on_building_removed(b: Building) -> void:

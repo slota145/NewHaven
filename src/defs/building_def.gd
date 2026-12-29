@@ -46,6 +46,9 @@ extends Resource
 ## [6, 6] for a town house with two flats. Empty = nobody lives there.
 @export var dwellings: Array[int] = []
 
+## Walls of bricks: it is as warm inside as behind glass (rules in the simulation).
+@export var bricks := false
+
 @export_group("Production")
 ## Work places (0 = nobody works there).
 @export var workers: int = 0

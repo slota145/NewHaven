@@ -9,15 +9,19 @@ func run() -> void:
 
 
 func _models() -> void:
-	for id: String in ["house_small", "house_medium", "house_large"]:
+	for id: String in ["house_small", "house_medium", "house_large", "town_house"]:
 		var def: BuildingDef = load("res://data/buildings/%s.tres" % id)
 		var looks: Dictionary[int, Building] = {}
+		var town := id == "town_house"
 		var seen: Array[int] = [0, 0, 0]
+		if town:
+			seen = [0, 0, 0, 0, 0]
 		for i: int in range(1, 91):
 			var b := _house(i)
-			looks[HouseModels.look_of(b)] = b
-			seen[HouseModels.look_of(b)] += 1
-		check(looks.size() == 3 and seen.min() >= 15, "%s: three looks, all common (%s)" % [id, seen])
+			var which := TownModels.look_of(b) if town else HouseModels.look_of(b)
+			looks[which] = b
+			seen[which] += 1
+		check(looks.size() == seen.size() and seen.min() >= 45 / seen.size(), "%s: different looks, all common (%s)" % [id, seen])
 		var ok := true
 		var most := 0
 		for look: int in looks:
@@ -116,6 +120,7 @@ func _until(sim: Simulation, minute: int) -> void:
 func _house(id: int) -> Building:
 	var b := Building.new()
 	b.id = id
+	b.origin.x = id
 	b.done = true
 	return b
 

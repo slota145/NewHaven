@@ -16,7 +16,7 @@ const UNIT: Array[StringName] = [&"storehouse", &"field", &"field", &"mill", &"b
 ## (tests/test_benchmark.gd watches over that).
 const MORE: Array[Array] = [
 	[&"granary", &"coop", &"garden", &"sheep_pasture", &"hunter_lodge", &"tannery"],
-	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
+	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"town_house", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
 	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works", &"pottery"]]
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office"]
@@ -24,7 +24,7 @@ const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"h
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 13
+const TEST := 14
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0

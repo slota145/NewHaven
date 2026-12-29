@@ -274,6 +274,16 @@ const LINES: Dictionary[StringName, Array] = {
 		"Wiatrak robi za trzech. Je za żadnego.",
 		"Kapusta musi poleżeć. I ja ją rozumiem.",
 	],
+	&"town_house": [
+		"Sąsiedzi z góry chyba uczą krowę tańczyć.",
+		"Pukam w sufit miotłą. Oni pukają nogą. Rozmawiamy.",
+		"Mieszkam na piętrze. Mam bliżej do mew.",
+		"Szafę wciągaliśmy na linie. Szafa miała ładny widok.",
+		"Na dole pachnie ich zupa. U nas pachnie nasza. Razem to już obiad.",
+		"Piętnaście schodków. Liczę je codziennie, na wszelki wypadek.",
+		"Mury z cegły! Wiatr puka i nikt mu nie otwiera.",
+		"Sąsiadka pożyczyła garnek. Oddała z zupą. Pożyczam dalej!",
+	],
 	&"storm": [
 		"Wieje tak, że kapelusz ma już własne plany.", "Trzymam się płotu. Płot trzyma się mnie.", "Mewy schowane. To ja też bym się schował.",
 		"Morze dziś w złym humorze. Nie zaczepiam.", "Deszcz pada w bok! Kto to widział?", "Statki w porcie, a ja na dworze. Kto tu jest mądrzejszy?",

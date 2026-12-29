@@ -5,7 +5,8 @@ extends RefCounted
 ## In a house with glass windows it is so warm that people without a coat do not feel the cold until noon.
 ## With goods from the pottery they do more: dishes of their own, in which supper goes further until the last jug is broken,
 ## and a roof of glazed tiles, when the player chooses a colour (TileRoofCommand): the family carries the bricks and tiles
-## home, a few at a time. Under such a roof it is as warm as behind glass, and with both of them all day long.
+## home, a few at a time. Under such a roof it is as warm as behind glass, and with both of them all day long. Walls of bricks
+## (BuildingDef.bricks) keep warm like one of these.
 
 const GLASS := &"glass"
 const SEEDLINGS := &"seedlings"
@@ -106,13 +107,11 @@ func order_roof(house: int, colour: int) -> void:
 
 
 func warm(c: Citizen) -> bool:
-	if glazed.is_empty() and roofs.is_empty():
-		return false
 	var home := _sim.population.home_of(c)
 	if home == null:
 		return false
-	var good := int(glazed.has(home.id)) + int(roofs.has(home.id))
-	return good == 2 or good == 1 and _sim.calendar.minute_of_day(_sim.tick) < WARM_UNTIL
+	var good := int(glazed.has(home.id)) + int(roofs.has(home.id)) + int((_sim.building_defs[home.def_id] as BuildingDef).bricks)
+	return good >= 2 or good == 1 and _sim.calendar.minute_of_day(_sim.tick) < WARM_UNTIL
 
 
 ## How far a tree has grown (0..1), -1 = none.
@@ -150,14 +149,19 @@ func fetch(c: Citizen, minute: int) -> bool:
 	return _next(c, home)
 
 
+## How many homes there are in the house: each needs its own dishes and panes.
+func _homes(home: Building) -> int:
+	return maxi((_sim.building_defs[home.def_id] as BuildingDef).dwellings.size(), 1)
+
+
 func _wish(home: Building) -> StringName:
 	if ripe(home.id):
 		return FRUIT
 	if ordered.has(home.id) and _sim.stockpile.amount(BRICKS) > 0:
 		return BRICKS
-	if not dishes.has(home.id) and _sim.stockpile.amount(POTS) >= DISHES:
+	if not dishes.has(home.id) and _sim.stockpile.amount(POTS) >= DISHES * _homes(home):
 		return POTS
-	if not glazed.has(home.id) and _sim.stockpile.amount(GLASS) >= PANES:
+	if not glazed.has(home.id) and _sim.stockpile.amount(GLASS) >= PANES * _homes(home):
 		return GLASS
 	if _sim.gardens.plots.has(home.id) and not trees.has(home.id) and _sim.calendar.season(_sim.tick) != 3 and _sim.stockpile.amount(SEEDLINGS) > 0:
 		return SEEDLINGS
@@ -208,9 +212,9 @@ func _take(c: Citizen, home: Building) -> bool:
 	else:
 		match c.errand:
 			GLASS:
-				c.errand_n = PANES
+				c.errand_n = PANES * _homes(home)
 			POTS:
-				c.errand_n = DISHES
+				c.errand_n = DISHES * _homes(home)
 			BRICKS:
 				c.errand_n = mini(mini(LOAD, ROOF - brought.get(home.id, 0)), _sim.stockpile.amount(BRICKS))
 			_:

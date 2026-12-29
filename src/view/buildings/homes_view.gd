@@ -50,6 +50,8 @@ func update() -> void:
 			if _sim.comforts.trees.has(b.id):
 				_put(GardenPlot.tree_kind(_sim, b.id), GardenPlot.place(_sim.gardens, _sim.gardens.plots[b.id]))
 		var def: BuildingDef = _sim.building_defs[b.def_id]
+		if HomeLife.family(_sim, b) != h:
+			continue
 		for thing: Array in HomeYard.things(_sim, b, def, h):
 			_put(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 		if lines.has(b.id):

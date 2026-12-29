@@ -13,7 +13,7 @@ const GARDEN := 2
 const SEATS := 2
 
 
-## The family of a house (null = nobody lives there).
+## The family of a house, in a house of two the one that looks after what stands before it (null = nobody lives there).
 static func family(sim: Simulation, b: Building) -> Household:
 	for w: Dwelling in sim.population.dwellings_of(b.id):
 		if w.household_id:
@@ -28,7 +28,9 @@ static func days(sim: Simulation, h: Household) -> int:
 
 ## Whether somebody of this family can sit down before the house now.
 static func has_bench(sim: Simulation, h: Household) -> bool:
-	return h != null and h.dwelling_id > 0 and days(sim, h) >= BENCH and sim.calendar.season(sim.tick) != 3
+	if h == null or h.dwelling_id == 0 or days(sim, h) < BENCH or sim.calendar.season(sim.tick) == 3:
+		return false
+	return family(sim, sim.buildings.buildings.get(sim.population.dwellings[h.dwelling_id].building_id)) == h
 
 
 ## People of the family who rest on the bench or are on their way to it.

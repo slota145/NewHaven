@@ -1891,6 +1891,8 @@ func _before_house(c: Citizen, b: Building, def: BuildingDef, minute: int) -> In
 	var h: Household = _sim.population.households.get(c.household_id)
 	if h == null or b != _sim.population.home_of(c):
 		return Indoors.UNSEEN
+	if HomeLife.family(_sim, b) != h:
+		return Indoors.UNSEEN
 	var how := Indoors.UNSEEN
 	var washes := _washer(b, h)
 	if c.id == washes and _washing(b, h, _sim.tick + _part_of_tick()).on_way >= 0.0:
@@ -2046,6 +2048,10 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	else:
 		var h: Household = _sim.population.households[c.household_id]
 		var index := maxi(h.members().find(c.id), 0)
+		if TownModels.has(def):
+			# the second family of the house lives upstairs
+			index = index % TownModels.EACH + (0 if HomeLife.family(_sim, b) == h else TownModels.EACH)
+			up = TownModels.floor_of(index)
 		local = BuildingModels.bed(def, index) if how == Indoors.BED else BuildingModels.seat(def, index)
 	var turn := b.rotation * PI * 0.5
 	if b.flip:

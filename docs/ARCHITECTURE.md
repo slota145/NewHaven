@@ -181,7 +181,7 @@ Ponieważ domy miejskie mieszczą kilka rodzin, jednostką mieszkalną jest **mi
 | Mały dom | 1 | 3–4 |
 | Średni dom | 1 | 4–5 |
 | Duży dom | 1 | 5–6 |
-| Dom miejski | 2–3 | 5–6 |
+| Dom miejski (`town_house`, „Kamienica”) | 2 | 6 |
 
 W danych: `BuildingDef.dwellings: Array[DwellingDef]` (każdy z `capacity`). Gospodarstwo domowe zajmuje **mieszkanie**, nie budynek.
 
@@ -1104,3 +1104,7 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   **Dach z dachówki** (`TileRoofCommand`, `HomeComforts.ROOFS`): gracz wybiera kolor w panelu domu, rodzina znosi 12 sztuk po cztery, stosik widać przy ścianie, potem dach się zmienia. Płaci się raz; rezygnacja oddaje to, co już przyniesiono. Pod takim dachem ciepło do 13:00 jak przy szybach, a z jednym i drugim cały dzień. Przyciski widać w każdej krainie, gdy w składzie jest dachówka.
   Glinianka jest naprawdę niżej niż podwórko (`PotteryModels.floor_at` podaje podłogę pod nogami). Pozy 234–239 (ugniatanie, koło, krzywy dzbanek). Listy: `builder_bricks`, `aunt_pots`. Test wydajności ma nr 13. Test: `test_pottery`.
   Panel handlu pokazuje towary w trzech zakładkach (`TradePanel.GROUPS`), bo wszystkie naraz przestały się mieścić na ekranie.
+- **Dom miejski z cegły** (2026-12-29): `town_house` „Kamienica” (`TownModels`), działka 7 × 12 z wolnym kątem podwórka, dwa mieszkania po 6 osób, jedno nad drugim. Dostępna w każdej krainie, ale kosztuje cegły (własne z garncarni albo przywiezione).
+  Boczne ściany są gładkie i stoją równo na brzegu działki, więc domy tworzą ulicę. Wygląd (pięć odmian) wynika z miejsca (`look_of`: x + z), dzięki czemu sąsiedzi co 7 kratek zawsze się różnią; w podglądzie widać go przed postawieniem.
+  Pierwsza rodzina budynku (`HomeLife.family`) mieszka na dole i dba o ławkę, pranie i rzeczy przed domem, druga ma łóżka i stół na piętrze. Naczynia i szyby kosztują dwa razy tyle, bo starczają obu rodzinom. `BuildingDef.bricks`: mury z cegły grzeją jak szyby albo dachówka.
+  Gdy zagląda się do domu w szeregu, sąsiednie kamienice od strony kamery opadają razem ze ścianami (`BuildingsView._bow`). Belka z liną pod szczytem i kram odmiany z markizą to na razie ozdoba. Test wydajności ma nr 14. Test: `test_town_house`.

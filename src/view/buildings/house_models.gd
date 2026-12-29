@@ -99,6 +99,8 @@ static func look_of(b: Building) -> int:
 
 
 static func look(def: BuildingDef, which: int) -> Look:
+	if TownModels.has(def):
+		return TownModels.look(which)
 	var s := Look.new()
 	s.size = clampi(BuildingModels.bed_count(def) - 4, 0, 2)
 	var red: Array[Color] = [Color("#b4432f", 0.0), Color("#c25238", 0.0), Color("#a63a29", 0.0), Color("#cb6040", 0.0)]
@@ -149,7 +151,7 @@ static func look(def: BuildingDef, which: int) -> Look:
 
 
 static func _look_with(def: BuildingDef, b: Building) -> Look:
-	var s := look(def, look_of(b))
+	var s := look(def, TownModels.look_of(b) if TownModels.has(def) else look_of(b))
 	if AnnexModels.has(def, b):
 		s.annex = def.id
 	if tiled.has(b.id):
@@ -174,6 +176,8 @@ const PANES: Array[Color] = [Color("#5fb6b9", GLASS), Color("#e0a94a", GLASS), C
 ## The finished house as one mesh, shared by all that look the same.
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
 	var key := "%s %s %d %d %s %.1f" % [def.id, AnnexModels.has(def, b), look_of(b), b.base_height - b.ground_low, detail, alpha]
+	if TownModels.has(def):
+		key += " town%d" % TownModels.look_of(b)
 	if tiled.has(b.id):
 		key += " tiles%d" % tiled[b.id]
 	if winter:
@@ -186,13 +190,10 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 			_kept.clear()
 		var m := MeshBuilder.new()
 		var s := _look_with(def, b)
-		var r := BuildingModels.covered(def)
-		_ground(m, def, b, detail)
-		_base(m, s, r, BASE, detail)
-		_outside(m, s, r, detail)
-		for wall: int in 4:
-			_wall(m, def, s, wall, detail, false)
-		_roof(m, def, s, detail, 1.0)
+		if TownModels.has(def):
+			TownModels.finished(m, s, TownModels.look_of(b), b, detail)
+		else:
+			_whole(m, def, b, s, detail)
 		if s.annex:
 			AnnexModels.ground(m, def, b, detail)
 			AnnexModels.base(m, def, detail)
@@ -206,6 +207,16 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 	return _kept[key]
 
 
+static func _whole(m: MeshBuilder, def: BuildingDef, b: Building, s: Look, detail: bool) -> void:
+	var r := BuildingModels.covered(def)
+	_ground(m, def, b, detail)
+	_base(m, s, r, BASE, detail)
+	_outside(m, s, r, detail)
+	for wall: int in 4:
+		_wall(m, def, s, wall, detail, false)
+	_roof(m, def, s, detail, 1.0)
+
+
 ## Forgets the shared meshes.
 static func clear() -> void:
 	_kept.clear()
@@ -216,6 +227,8 @@ static func clear() -> void:
 static func parts(def: BuildingDef, b: Building) -> Dictionary:
 	_coloured = glazed.has(b.id)
 	var s := _look_with(def, b)
+	if TownModels.has(def):
+		return TownModels.parts(s, TownModels.look_of(b), b)
 	var r := BuildingModels.covered(def)
 	var base := MeshBuilder.new()
 	_ground(base, def, b, true)
@@ -248,6 +261,10 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	var s := _look_with(def, b)
+	if TownModels.has(def):
+		_coloured = false
+		TownModels.site(m, s, TownModels.look_of(b), b, progress)
+		return m.build()
 	var r := BuildingModels.covered(def)
 	_ground(m, def, b, true)
 	if s.annex:
@@ -269,12 +286,16 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 
 
 static func chimney_top(def: BuildingDef) -> Vector3:
+	if TownModels.has(def):
+		return TownModels.chimney_top()
 	var at := BuildingModels.hearth(def)
 	return Vector3(at.x, _eave_y(def) + _roof_half(def) + 0.95, at.z)
 
 
 ## Height of the beds above the floor: upstairs in a large house.
 static func bed_level(def: BuildingDef) -> float:
+	if TownModels.has(def):
+		return TownModels.UP - BuildingModels.FLOOR_Y
 	return GALLERY - BuildingModels.FLOOR_Y if BuildingModels.bed_count(def) >= 6 else 0.0
 
 

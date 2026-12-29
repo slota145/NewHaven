@@ -177,6 +177,9 @@ func _run() -> void:
 		await _tavern(game, out, part)
 		quit()
 		return
+	if part.begins_with("town_"):
+		await _town_houses(game, out, part)
+		return
 	if part.begins_with("pottery_"):
 		await _pottery(game, out, part)
 		return
@@ -6417,3 +6420,66 @@ func _tiled_homes(game: Node, out: String) -> void:
 	game.build_tool.selected.emit(homes[3])
 	await _frames(20)
 	_save(out, "panel")
+
+
+## A street of town houses built wall to wall, one of them opened, the stages of building, the yards behind.
+func _town_houses(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 200)
+	var size := sim.region.size
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var many := 1 if part == "town_site" else 6
+	var o := Vector2i.ZERO
+	for r: int in range(8, 90, 3):
+		for x: int in range(-r, r + 1, 3):
+			for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+				var fits := o == Vector2i.ZERO
+				for i: int in many:
+					fits = fits and sim.buildings.check(&"town_house", camp + Vector2i(x + i * 7, z), 2) == BuildingSystem.Problem.NONE
+				if fits:
+					o = camp + Vector2i(x, z)
+		if o != Vector2i.ZERO:
+			break
+	var row: Array[int] = []
+	for i: int in many:
+		row.append(sim.buildings.place(&"town_house", o + Vector2i(i * 7, 0), 2))
+		sim.scheduler.cancel((sim.buildings.buildings[row[i]] as Building).finish_event)
+	var middle := size * (o.y + 5) + o.x + many * 7 / 2
+	_clear_around(game, middle, 32.0)
+	_hour(sim, 10)
+	if part == "town_site":
+		var b: Building = sim.buildings.buildings[row[0]]
+		for p: float in [0.1, 0.35, 0.5, 0.63, 0.75, 0.9]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 208.0, 24.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	for id: int in row:
+		sim.buildings._on_finished({"data": {"id": id}})
+	if part == "town_street":
+		for shot: Array in [[180.0, 38.0], [215.0, 40.0], [150.0, 26.0], [0.0, 34.0], [200.0, 90.0]]:
+			_look(game, middle, shot[0], shot[1])
+			await _frames(12)
+			_save(out, "street_%d_%d" % [shot[0], shot[1]])
+		return
+	sim.population.add_settlers(4, 1)
+	for step: int in 8640:
+		sim.step()
+	_arrive(game)
+	var home: Building = sim.buildings.buildings[row[2]]
+	for w: Dwelling in sim.population.dwellings.values():
+		if w.household_id and HomeLife.family(sim, sim.buildings.buildings[w.building_id]).dwelling_id != w.id:
+			home = sim.buildings.buildings[w.building_id]
+	print("families ", sim.population.dwellings.values().map(func(w: Dwelling) -> Array: return [w.building_id, w.household_id]))
+	game.build_tool.selected.emit(home.id)
+	await _frames(20)
+	var at := size * int(home.middle().y) + int(home.middle().x)
+	for shot: Array in [[7, 220.0], [23, 180.0], [23, 220.0], [23, 140.0], [2, 180.0]]:
+		_hour(sim, shot[0])
+		_look(game, at, shot[1], 19.0)
+		await _frames(40)
+		_save(out, "open_%d_%d" % [shot[0], shot[1]])

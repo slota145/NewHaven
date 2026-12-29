@@ -1,4 +1,4 @@
-# Koncept: dom miejski (na później)
+# Koncept: dom miejski (✅ w grze jako „Kamienica”)
 
 Kamienica dla 2–3 rodzin (decyzja D6), stawiana także ściana w ścianę, żeby powstawały ulice.
 Dołącz `style/village_summer_v01.jpg`, `style/port_day_v01.jpg` (miasto) i `house_large_v01.jpg` (poziom szczegółów).

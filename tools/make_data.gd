@@ -16,6 +16,9 @@ func _initialize() -> void:
 		"Duży dom dla licznej rodziny (6 miejsc) z wieżyczką, z której widać, czyj statek płynie.", Color(0.9, 0.9, 0.86), Color(0.3, 0.36, 0.45), 4.7, true, {}, [6],
 		{"body": Rect2i(2, 0, 7, 8), "gaps": [Rect2i(0, 0, 2, 4), Rect2i(0, 7, 2, 1)], "door": Vector2i(5, 8),
 		"annex": ["wieżyczkę", {&"planks": 6, &"stone": 4}, 240]})
+	_building(&"town_house", "Kamienica", &"housing", Vector2i(7, 12), {&"wood": 12, &"planks": 20, &"stone": 12, &"bricks": 30}, 720,
+		"Dwa mieszkania, każde dla rodziny do 6 osób, jedno nad drugim. Boczne ściany są gładkie, więc kamienice można stawiać jedna przy drugiej i zrobić z nich ulicę; każda wygląda trochę inaczej. Mury z cegły trzymają ciepło. Kąt podwórka za domem jest Twój. Cegły robi garncarnia na pojezierzu, a do innych osad dowiozą je statki.", Color(0.95, 0.89, 0.76), Color(0.71, 0.26, 0.18), 5.3, true, {}, [6, 6],
+		{"gaps": [Rect2i(4, 0, 3, 4)], "door": Vector2i(5, 12), "bricks": true})
 	_building(&"woodcutter", "Chata drwala", &"production", Vector2i(8, 5), {}, 180,
 		"Drwale ścinają drzewa w okolicy, rąbią je przed chatą i układają pod boczną wiatą: tyle tam leży, ile naprawdę jest. Chata nic nie kosztuje. Ścięte drzewa odrastają po kilku dniach.",
 		Color(0.61, 0.43, 0.27), Color(0.6, 0.45, 0.25), 2.6, true,
@@ -486,6 +489,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.yard = look.get("yard", 0.0)
 	def.side = look.get("side", 0.0)
 	def.open_walls = look.get("open", false)
+	def.bricks = look.get("bricks", false)
 	def.gaps.assign(look.get("gaps", []))
 	def.body = look.get("body", Rect2i())
 	var annex: Array = look.get("annex", ["", {}, 0])

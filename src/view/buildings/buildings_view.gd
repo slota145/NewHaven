@@ -51,6 +51,8 @@ var rig: CameraRig
 var clock: SimClock
 ## Buildings one can look into now: the chosen one and those just closing.
 var _opened: Dictionary[int, OpenedBuilding] = {}
+## Town houses that bow down (0..1), so that one can look into their neighbour.
+var _bowed: Dictionary[int, float] = {}
 
 
 func setup(sim: Simulation, p_material: Material) -> void:
@@ -104,6 +106,7 @@ func _process(delta: float) -> void:
 			var hours := _sim.calendar.minute_of_day(_sim.tick) / 60.0
 			var dark := maxf(1.0 - smoothstep(5.5, 8.0, hours), smoothstep(16.5, 19.0, hours))
 			_opened[id].light.light_energy = (0.3 + 1.7 * dark) * _opened[id].amount
+	_bow(delta)
 	for id: int in _nodes:
 		var b: Building = _sim.buildings.buildings.get(id)
 		if b == null:
@@ -196,6 +199,44 @@ func open(id: int) -> void:
 	o.closed.connect(_shut.bind(id))
 	_opened[id] = o
 	_nodes[id].visible = false
+
+
+## In a street wall to wall the houses between the camera and the opened one sink like its own walls.
+func _bow(delta: float) -> void:
+	var goal: Dictionary[int, bool] = {}
+	for id: int in _opened:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b and not _opened[id].closing and TownModels.has(_sim.building_defs[b.def_id]):
+			for side: int in 2:
+				if _opened[id].hidden_walls()[side]:
+					for next: int in town_neighbours(b, side):
+						goal[next] = true
+	for id: int in goal:
+		if not _bowed.has(id):
+			_bowed[id] = 0.0
+	for id: int in _bowed.keys():
+		if not _nodes.has(id) or not _sim.buildings.buildings.has(id):
+			_bowed.erase(id)
+			continue
+		_bowed[id] = move_toward(_bowed[id], 1.0 if goal.has(id) else 0.0, delta / OpenedBuilding.SECONDS)
+		var high := 1.0 - 0.95 * smoothstep(0.0, 1.0, _bowed[id])
+		_nodes[id].transform.basis = BuildingModels.place(_sim.buildings.buildings[id]).basis * Basis.from_scale(Vector3(1.0, high, 1.0))
+		if _bowed[id] <= 0.0:
+			_bowed.erase(id)
+
+
+## The next two town houses built wall to wall with this one (side: 0 = +x of the model, 1 = -x).
+func town_neighbours(b: Building, side: int) -> Array[int]:
+	var out: Array[int] = []
+	var step := BuildingModels.place(b).basis * Vector3(1.0 if side == 0 else -1.0, 0.0, 0.0) * TownModels.RECT.size.x
+	for i: int in [1, 2]:
+		var x := floori(b.middle().x + step.x * i)
+		var z := floori(b.middle().y + step.z * i)
+		var other: Building = _sim.buildings.buildings.get(_sim.buildings.occupancy[_sim.region.index(x, z)]) if _sim.region.in_bounds(x, z) else null
+		if other == null or not other.done or not TownModels.has(_sim.building_defs[other.def_id]):
+			break
+		out.append(other.id)
+	return out
 
 
 func is_open(id: int) -> bool:

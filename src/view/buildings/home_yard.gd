@@ -163,6 +163,8 @@ static func _against(def: BuildingDef, wall: int, u: float, y: float, d: float) 
 ## The middle of the bench. A house with a floor along its front has it at the side.
 static func bench(def: BuildingDef, b: Building) -> Transform3D:
 	var s := HouseModels.look(def, HouseModels.look_of(b))
+	if TownModels.has(def):
+		return _against(def, 2, TownModels.BENCH_U, HouseModels.SLAB, 0.26)
 	if s.porch == 2:
 		return _against(def, 0, 0.0, HouseModels.SLAB, 0.26)
 	return _against(def, 2, -1.24 if s.bench else [-0.86, -1.1, -1.5][s.size] as float, HouseModels.SLAB, 0.26)
@@ -173,8 +175,11 @@ static func seat(def: BuildingDef, b: Building, place: int) -> Transform3D:
 
 
 static func door(def: BuildingDef) -> Vector3:
-	var s := HouseModels.look(def, 0)
-	return Vector3(HouseModels._door_u(s), 0, BuildingModels.covered(def).end.y + 0.75)
+	return Vector3(door_u(def, HouseModels.look(def, 0)), 0, BuildingModels.covered(def).end.y + 0.75)
+
+
+static func door_u(def: BuildingDef, s: HouseModels.Look) -> float:
+	return TownModels.DOOR_U if TownModels.has(def) else HouseModels._door_u(s)
 
 
 ## What stands by the house: [name, place in the building].
@@ -183,7 +188,8 @@ static func things(sim: Simulation, b: Building, def: BuildingDef, h: Household)
 	var s := HouseModels.look(def, HouseModels.look_of(b))
 	var days := HomeLife.days(sim, h)
 	var season := sim.calendar.season(sim.tick)
-	var mark := HouseModels._door_u(s)
+	var town := TownModels.has(def)
+	var mark := door_u(def, s)
 	var step := 0.7 if s.size == 2 else 0.58
 	var half := BuildingModels.covered(def).size.x * 0.5
 	var pot: StringName = [&"pot_spring", &"pot_summer", &"pot_autumn", &"pot_winter"][season]
@@ -197,11 +203,11 @@ static func things(sim: Simulation, b: Building, def: BuildingDef, h: Household)
 			out.append([&"pumpkin", _against(def, 2, half - 0.14, HouseModels.SLAB, 0.24)])
 	if sim.comforts.dishes.has(b.id):
 		# jugs and a bowl by the wall, washed and drying
-		out.append([&"dishes", _against(def, 0, BuildingModels.covered(def).size.y * 0.5 - 0.75, HouseModels.SLAB, 0.22)])
+		out.append([&"dishes", _against(def, 3, -1.3, HouseModels.SLAB, 0.22) if town else _against(def, 0, BuildingModels.covered(def).size.y * 0.5 - 0.75, HouseModels.SLAB, 0.22)])
 	for i: int in ceili(sim.comforts.brought.get(b.id, 0) / 4.0):
-		out.append([&"tiles", _against(def, 1, BuildingModels.covered(def).size.y * 0.5 - 0.5 - i * 0.62, HouseModels.SLAB, 0.24)])
+		out.append([&"tiles", _against(def, 2, TownModels.TILES_U - i * 0.62, HouseModels.SLAB, 0.3) if town else _against(def, 1, BuildingModels.covered(def).size.y * 0.5 - 0.5 - i * 0.62, HouseModels.SLAB, 0.24)])
 	if days >= HomeLife.BARREL:
-		out.append([&"rain_barrel", _against(def, 0, -BuildingModels.covered(def).size.y * 0.5 + 0.3, HouseModels.SLAB, 0.23)])
+		out.append([&"rain_barrel", _against(def, 3, -3.15, HouseModels.SLAB, 0.24) if town else _against(def, 0, -BuildingModels.covered(def).size.y * 0.5 + 0.3, HouseModels.SLAB, 0.23)])
 	for id: int in h.children:
 		if (sim.population.citizens[id] as Citizen).stage == Citizen.Stage.CHILD and season != 2:
 			out.append([&"toy_horse", _against(def, 2, half - 0.12, HouseModels.SLAB, 0.24) * Transform3D(Basis(Vector3.UP, 0.4), Vector3.ZERO)])

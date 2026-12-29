@@ -157,6 +157,8 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if home:
 		if home.dwelling_id == 0:
 			out[&"no_home"] = 2.0
+		elif _sim.population.home_of(c).def_id == &"town_house":
+			out[&"town_house"] = 1.6
 		if c.partner_id:
 			out[&"partner"] = 0.8
 		if not _child_of(home).is_empty() and c.id in [home.man_id, home.woman_id]:
