@@ -612,7 +612,7 @@ func _process(delta: float) -> void:
 			elif inside == Indoors.WORK and behind.length_squared() >= 0.01 and _crafts.has(c.building_id):
 				var what := _craft_load(c)
 				if what != &"":
-					pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
+					pose = (SaltWork.YOKE if what == &"salt_yoke" else 15) + fmod(behind.length() / STEP_LENGTH, 1.0) * 0.998
 					_show_load(what, Transform3D(basis, pos + basis * LOAD))
 			elif inside == Indoors.WORK and behind.length_squared() >= 0.01 and _splits(c) and _left(c) > HutWork.GATHER:
 				# from the door to the block, still with the logs
@@ -1864,7 +1864,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.market or def.office:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -2014,7 +2014,7 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		up = MarketWork.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
-		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second)
+		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second, b.recipe)
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
 		local = GranaryWork.AT[_keeps(c, b)]
@@ -2435,7 +2435,7 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
 		# at the brewery two push the same bar
-		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id == BreweryModels.BREWERY else c.id * 1.7), b.second)
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS] else c.id * 1.7), b.second, b.recipe)
 	if _cranks(c, b):
 		_cranking[b.id] = at
 		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)
@@ -2829,6 +2829,13 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if outfit == SaltModels.WORKS and c.act == Citizen.Act.WORK:
+		if pose >= SaltWork.CRANK:
+			return &""
+		if pose >= SaltWork.RAKE and pose < SaltWork.RAKE + 2.0:
+			return &"salt_rake"
+		if pose >= SaltWork.SKIM and pose < SaltWork.SKIM + 2.0:
+			return &"skimmer"
 	if pose >= TruffleWork.LEASH:
 		return &"arm_truffles" if c.basket > 1 else &"arm_basket"
 	if c.act == Citizen.Act.FEAST and pose < 30.0:

@@ -6,7 +6,7 @@
 script = ExtResource("1_5jt5k")
 id = &"dairy"
 display_name = "Serowarnia"
-description = "Serowar grzeje mleko w miedzianym kotle, wlewa je do form, wyciska prasą i układa żółte kręgi na półkach. Ser syci bardziej niż mleko, z którego powstał, nie boi się zimy, a kupiec chętnie za niego płaci."
+description = "Serowar grzeje mleko w miedzianym kotle, wlewa je do form, wyciska prasą i układa żółte kręgi na półkach. Ser syci bardziej niż mleko, z którego powstał, nie boi się zimy, a kupiec chętnie za niego płaci. Ze szczyptą soli z tej samej ilości mleka wychodzi go więcej."
 category = &"food"
 footprint = Vector2i(9, 9)
 gaps = Array[Rect2i]([Rect2i(0, 7, 5, 2)])
@@ -27,6 +27,13 @@ recipe_outputs = Dictionary[StringName, int]({
 &"cheese": 5
 })
 recipe_time = 60
+second_inputs = Dictionary[StringName, int]({
+&"milk": 4,
+&"salt": 1
+})
+second_outputs = Dictionary[StringName, int]({
+&"cheese": 7
+})
 buffer_cycles = 6
 wall_color = Color(0.94, 0.9, 0.82, 1)
 roof_color = Color(0.42, 0.33, 0.22, 1)

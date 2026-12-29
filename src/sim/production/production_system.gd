@@ -41,6 +41,7 @@ const MIN_BUFFER := 24
 ## Part of the work on a tree after which it falls; the rest is cutting it up.
 const FELL_AT := 0.55
 const BEES := &"bees"
+const SALT := &"salt"
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
@@ -321,8 +322,15 @@ func _output_room(b: Building, def: BuildingDef) -> bool:
 
 func _finish(b: Building, def: BuildingDef) -> void:
 	var made := outputs(b, def)
+	var own := needs(b, def)
 	for good: StringName in made:
-		b.output[good] = b.output.get(good, 0) + _sim.gifts.add(b, made[good])
+		var n := _sim.gifts.add(b, made[good])
+		if own.has(good):
+			# what it needs itself for another recipe stays there
+			var kept := clampi(wanted(b, def, good) - b.input.get(good, 0), 0, n)
+			b.input[good] = b.input.get(good, 0) + kept
+			n -= kept
+		b.output[good] = b.output.get(good, 0) + n
 	b.cycle_active = false
 	b.work = 0
 

@@ -146,3 +146,25 @@ func _tree_lookup() -> Dictionary[int, int]:
 		for t: int in tree_cells.size():
 			_lookup[tree_cells[t]] = t
 	return _lookup
+
+
+## The sea (or a lake as wide) is within r metres of a rectangle. A river is water only along two directions.
+func sea_within(rect: Rect2i, r: int) -> bool:
+	var all := rect.grow(r)
+	for z: int in range(all.position.y, all.end.y, 2):
+		for x: int in range(all.position.x, all.end.x, 2):
+			if in_bounds(x, z) and is_water(x, z) and _wide_water(x, z):
+				return true
+	return false
+
+
+func _wide_water(x: int, z: int) -> bool:
+	var ways := 0
+	for d: Vector2i in PathGrid.NEIGHBOURS:
+		var wet := true
+		for k: int in [6, 12, 20] as Array[int]:
+			var p := Vector2i(x, z) + d * k
+			# beyond the southern edge of the map there is nothing but the sea
+			wet = wet and (p.y >= size or in_bounds(p.x, p.y) and is_water(p.x, p.y))
+		ways += 1 if wet else 0
+	return ways >= 3

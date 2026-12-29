@@ -37,18 +37,20 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
-## second: it works by its second recipe (Building.second).
-static func place(id: StringName, turn: int, p: float, second := false) -> Vector3:
+## second: it works by its second recipe (Building.second); recipe: its number.
+static func place(id: StringName, turn: int, p: float, second := false, recipe := 0) -> Vector3:
 	if id == BreweryModels.BREWERY:
 		return BreweryWork.place(turn, p, second)
 	if id == DairyModels.DAIRY:
 		return DairyWork.place(p)
 	if id == ApiaryModels.APIARY:
 		return ApiaryWork.place(p)
+	if id == SaltModels.WORKS:
+		return SaltWork.place(turn, p, recipe)
 	if id == TailorModels.TAILOR:
 		return TailorWork.place(turn)
 	if id == LeatherModels.SHOEMAKER:
@@ -59,13 +61,15 @@ static func place(id: StringName, turn: int, p: float, second := false) -> Vecto
 
 
 ## The pose; `time` in seconds (stands still while the game is paused).
-static func pose(id: StringName, turn: int, p: float, time: float, second := false) -> float:
+static func pose(id: StringName, turn: int, p: float, time: float, second := false, recipe := 0) -> float:
 	if id == BreweryModels.BREWERY:
 		return BreweryWork.pose(turn, p, time, second)
 	if id == DairyModels.DAIRY:
 		return DairyWork.pose(p, time)
 	if id == ApiaryModels.APIARY:
 		return ApiaryWork.pose(p, time)
+	if id == SaltModels.WORKS:
+		return SaltWork.pose(turn, p, time, recipe)
 	if id == TailorModels.TAILOR:
 		return TailorWork.pose(turn, p, time)
 	if id == LeatherModels.SHOEMAKER:
@@ -102,6 +106,8 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 		return DairyWork.carries(p)
 	if id == ApiaryModels.APIARY:
 		return ApiaryWork.carries(p)
+	if id == SaltModels.WORKS:
+		return SaltWork.carries(turn, p, recipe)
 	return &"" if id != LeatherModels.TANNERY or turn else &"hide" if p < SCRAPED else &"wet_hide"
 
 
@@ -114,6 +120,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		return DairyWork.things(b, p, walking, time)
 	if b.def_id == ApiaryModels.APIARY:
 		return ApiaryWork.things(b, p, walking, time)
+	if b.def_id == SaltModels.WORKS:
+		return SaltWork.things(b, p, walking, time)
 	if b.def_id == BreweryModels.BREWERY:
 		return BreweryWork.things(b, p, walking, time)
 	if b.def_id == TailorModels.TAILOR:

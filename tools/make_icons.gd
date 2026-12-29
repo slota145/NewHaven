@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -87,6 +87,10 @@ func _run() -> void:
 		if id == HutModels.HUT:
 			_offsets = []
 			looks.append(_split_wood())
+		if id == SaltModels.WORKS:
+			_offsets = [SaltModels.MILL, SaltModels.WHEEL]
+			looks.append(CitizenMeshes.load_of(&"salt_sails"))
+			looks.append(CitizenMeshes.load_of(&"salt_wheel"))
 		await _take(looks, out.path_join("build_%s.png" % id))
 	await _take([_opaque(_symbol_tree())], out.path_join("symbol_apples.png"), 32.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.SHEEP))], out.path_join("symbol_sheep.png"), -62.0, 12.0)
@@ -349,6 +353,8 @@ static func _good(id: StringName) -> ArrayMesh:
 			DairyWork.thing(m, &"cheese_cut")
 		&"honey":
 			ApiaryWork.thing(m, &"honey_big")
+		&"salt", &"salted_fish", &"sauerkraut":
+			SaltWork.thing(m, StringName(id + "_big"))
 		&"mead":
 			var one := MeshBuilder.new()
 			BreweryWork.thing(one, &"cask_mead")

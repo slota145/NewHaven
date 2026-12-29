@@ -103,15 +103,20 @@ func _initialize() -> void:
 		{"workers": 1, "outputs": {&"milk": 2, &"meat": 1, &"hide": 1}, "time": 60, "harvest": &"cows", "jobs": ["krowiarz", "krowiarka"]}, [],
 		{"field": true, "pasture": true, "least": 100, "cut": 4, "fill": 4, "spots": [Vector3(0, 0, 0)], "poses": ["stand"]})
 	_building(&"dairy", "Serowarnia", &"food", Vector2i(9, 9), {&"wood": 10, &"stone": 10, &"planks": 10}, 380,
-		"Serowar grzeje mleko w miedzianym kotle, wlewa je do form, wyciska prasą i układa żółte kręgi na półkach. Ser syci bardziej niż mleko, z którego powstał, nie boi się zimy, a kupiec chętnie za niego płaci.",
+		"Serowar grzeje mleko w miedzianym kotle, wlewa je do form, wyciska prasą i układa żółte kręgi na półkach. Ser syci bardziej niż mleko, z którego powstał, nie boi się zimy, a kupiec chętnie za niego płaci. Ze szczyptą soli z tej samej ilości mleka wychodzi go więcej.",
 		Color(0.94, 0.9, 0.82), Color(0.42, 0.33, 0.22), 2.6, true,
-		{"workers": 1, "inputs": {&"milk": 4}, "outputs": {&"cheese": 5}, "time": 60, "buffer": 6, "jobs": ["serowar", "serowarka"]}, [],
+		{"workers": 1, "inputs": {&"milk": 4}, "outputs": {&"cheese": 5}, "second": [{&"milk": 4, &"salt": 1}, {&"cheese": 7}], "time": 60, "buffer": 6, "jobs": ["serowar", "serowarka"]}, [],
 		{"spots": [Vector3(-2.6, 1.0, 0)], "poses": ["bench"], "gaps": [Rect2i(0, 7, 5, 2)], "door": Vector2i(2, 7)})
 	_building(&"apiary", "Pasieka", &"food", Vector2i(10, 9), {&"wood": 14, &"planks": 6}, 260,
 		"Skarb puszczy: leśne pszczoły. Pszczelarz uspokaja je dymkiem, wyjmuje plastry, wyciska miód i stawia go w garnkach na półce. Zimą pszczoły śpią. Z miodu piwowar robi miód pitny, piekarz pierniki, a kupcy z daleka chętnie wezmą resztę. Sady i ogrody w pobliżu dają o 20% więcej.",
 		Color(0.73, 0.52, 0.28), Color(0.85, 0.7, 0.35), 2.5, false,
 		{"workers": 1, "outputs": {&"honey": 2}, "time": 120, "radius": 40, "harvest": &"bees", "land": &"woods", "buffer": 6, "jobs": ["pszczelarz", "pszczelarka"]}, [],
 		{"spots": [Vector3(1.9, 0.3, 0)], "poses": ["stand"], "gaps": [Rect2i(7, 6, 3, 3)], "door": Vector2i(6, 9)})
+	_building(&"salt_works", "Warzelnia soli", &"food", Vector2i(14, 12), {&"wood": 20, &"planks": 14, &"stone": 24}, 480,
+		"Skarb wysp: sól z morza. Wiatrak i koło pompują wodę do płytkich stawków, słońce ją zagęszcza, a resztę załatwia ogień pod wielką patelnią. Gdy są ryby albo kapusta, warzelnicy solą je w beczkach i garnkach: wychodzi więcej jedzenia, na zapas. Sól przyda się też serowarom, także za morzem. Musi stać tuż przy morzu.",
+		Color(0.55, 0.38, 0.25), Color(0.42, 0.29, 0.18), 2.6, true,
+		{"workers": 2, "inputs": {&"wood": 1}, "outputs": {&"salt": 4}, "second": [{&"fish": 6, &"salt": 1}, {&"salted_fish": 9}], "third": [{&"cabbages": 6, &"salt": 1}, {&"sauerkraut": 9}], "time": 90, "radius": 7, "harvest": &"salt", "land": &"islands", "buffer": 6, "jobs": ["warzelnik", "warzelniczka"]}, [],
+		{"spots": [Vector3(1.55, 4.3, -90), Vector3(5.35, 2.25, 180)], "poses": ["stand", "stand"], "gaps": [Rect2i(10, 9, 4, 3)], "door": Vector2i(8, 12), "fill": 8})
 	_building(&"brewery", "Wytwórnia trunków", &"food", Vector2i(13, 11), {&"wood": 22, &"planks": 22, &"stone": 40}, 560,
 		"Na jednym dziedzińcu powstaje cydr z jabłek, piwo ze zboża i chmielu, a z miodu miód pitny, na zmianę, zależnie od tego, co jest pod ręką. Piwowarzy biorą tylko nadwyżki, więc chleba nikomu nie zabraknie. Beczki idą na sprzedaż i na święto plonów. Każdą partię ktoś musi spróbować. Bardzo poważnie.",
 		Color(0.62, 0.6, 0.56), Color(0.65, 0.26, 0.17), 2.9, true,
@@ -294,6 +299,10 @@ func _initialize() -> void:
 		"Hrabia zjadł, zamilkł i zapłakał. Potem poprosił o adres świni.", {&"truffles": 6})
 	_letter(&"scholar_amber", &"scholar", "Podobno po sztormie morze wyrzuca u Was bursztyn. Szukam takiego z muchą w środku. Mam do niej kilka pytań.",
 		"Mucha milczy od tysięcy lat, ale robi świetne wrażenie. Dziękuję!", {&"amber": 6})
+	_letter(&"cook_salt", &"cook", "Pomyliłem sól z cukrem. Król dostał słone ciasto, a potem słodką zupę, dla równowagi. Teraz nie mam już ani jednego, ani drugiego. Przyślecie soli?",
+		"Sól stoi po lewej, cukier po prawej. Albo odwrotnie. Zaraz spróbuję.", {&"salt": 20})
+	_letter(&"captain_salted", &"captain", "Płyniemy daleko, a świeża ryba na trzeci dzień zaczyna mieć własne zdanie. Beczka solonych milczy przez cały rok. Macie takie?",
+		"Beczki milczą, załoga je. Tylko pić się wszystkim chce.", {&"salted_fish": 25})
 	_letter(&"builder_glass", &"builder", "Moja wieża ma już czterdzieści okien i ani jednej szyby. Wiatr gra na niej jak na flecie. Pilnie potrzebuję szkła!",
 		"Szyby wstawione, wieża zamilkła. Sąsiedzi pytają, kiedy następny koncert.", {&"glass": 8}, {&"stone": 15})
 	_letter(&"scholar_seedlings", &"scholar", "Chcę wyhodować drzewo, na którym rosną gotowe konfitury. Na początek wystarczą mi sadzonki z dalekich stron.",
@@ -324,19 +333,22 @@ func _guests() -> void:
 	_good(&"gingerbread", "Pierniki", &"food", Color(0.56, 0.31, 0.15))
 	_good(&"truffles", "Trufle", &"goods", Color(0.27, 0.19, 0.14))
 	_good(&"amber", "Bursztyn", &"goods", Color(0.95, 0.6, 0.12))
+	_good(&"salt", "Sól", &"goods", Color(0.93, 0.95, 0.96))
+	_good(&"salted_fish", "Solone ryby", &"food", Color(0.6, 0.67, 0.72))
+	_good(&"sauerkraut", "Kiszona kapusta", &"food", Color(0.72, 0.42, 0.28))
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"honey", &"gingerbread", &"truffles", &"amber"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
-	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread"], 0.8,
+	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"salt"], 0.8,
 		"Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?",
 		"Odpływamy na palcach. Dziękujemy!")
-	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese"], 0.8,
+	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"salt"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"amber"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"amber", &"salt", &"sauerkraut"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 

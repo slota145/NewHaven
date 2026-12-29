@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_0rl2m"]
+
+[resource]
+script = ExtResource("1_0rl2m")
+id = &"captain_salted"
+writer = &"captain"
+text = "Płyniemy daleko, a świeża ryba na trzeci dzień zaczyna mieć własne zdanie. Beczka solonych milczy przez cały rok. Macie takie?"
+thanks = "Beczki milczą, załoga je. Tylko pić się wszystkim chce."
+wants = Dictionary[StringName, int]({
+&"salted_fish": 25
+})
+reward = Dictionary[StringName, int]({
+&"gold": 20
+})

@@ -177,6 +177,10 @@ func _run() -> void:
 		await _tavern(game, out, part)
 		quit()
 		return
+	if part.begins_with("salt_"):
+		await _salt(game, out, part)
+		quit()
+		return
 	if part.begins_with("apiary_"):
 		await _apiary(game, out, part)
 		return
@@ -3182,6 +3186,125 @@ func _tavern(game: Node, out: String, part: String) -> void:
 			await _frames(30)
 			_save(out, "open_%d" % roundi(yaw))
 		return
+
+
+## The salt works: their looks (salt_look), how they are built (salt_site), looking in (salt_open), at work: salt (salt_work),
+## fish (salt_fish) and cabbage (salt_cabbage).
+func _salt(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.gifts.land = &"islands"
+	sim.population.add_settlers(3, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var o := Vector2i.ZERO
+	var turn := 0
+	for r: int in range(0, size / 2, 3):
+		for x: int in range(-r, r + 1, 3):
+			for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+				for q: int in 4:
+					var at := camp + Vector2i(x, z)
+					# the pans towards the sea
+					if o == Vector2i.ZERO and sim.region.in_bounds(at.x - 8, at.y - 8) and sim.region.in_bounds(at.x + 30, at.y + 30) \
+							and sim.buildings.check(&"salt_works", at, q) == BuildingSystem.Problem.NONE:
+						var d := Vector2(0, 1).rotated(-q * PI * 0.5)
+						var front := Vector2(at) + Vector2(BuildingSystem.rotated_size(sim.building_defs[&"salt_works"], q)) * 0.5 + d * 13.0
+						if sim.region.is_water(int(front.x), int(front.y)):
+							o = at
+							turn = q
+		if o != Vector2i.ZERO:
+			break
+	print("salt works at ", o, " turned ", turn)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"salt_works", o, turn)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * int(b.middle().y) + int(b.middle().x)
+	var face := turn * 90.0
+	_clear_around(game, middle, 14.0)
+	_hour(sim, 10)
+	if part == "salt_site":
+		for p: float in [0.1, 0.3, 0.45, 0.6, 0.75, 0.93]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, face + 25.0, 19.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	_hour(sim, 9)
+	var recipe := 1 if part == "salt_fish" else 2 if part == "salt_cabbage" else 0
+	var stock := func() -> void:
+		b.input.clear()
+		b.input[&"wood"] = 12
+		if recipe:
+			b.input[[&"wood", &"fish", &"cabbages"][recipe]] = 12
+			b.input[&"salt"] = 3
+			b.input[&"wood"] = 0
+		b.output[&"salt"] = 23
+		b.output[&"salted_fish"] = 14
+		b.output[&"sauerkraut"] = 14
+	stock.call()
+	if part == "salt_look":
+		for yaw: float in [25.0, 335.0, 70.0, 180.0]:
+			_look(game, middle, face + yaw, 18.0)
+			await _frames(12)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, face + 25.0, 60.0)
+		await _frames(10)
+		_save(out, "far")
+		return
+	if part == "salt_open":
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, face + 25.0, 15.0)
+		await _frames(30)
+		_save(out, "open")
+		return
+	var def: BuildingDef = sim.building_defs[&"salt_works"]
+	var goals: Array[float] = [0.1, 0.42, 0.7, 0.88]
+	if recipe:
+		goals = [0.15, 0.5, 0.7, 0.9]
+	elif part == "salt_yoke":
+		goals = [0.5]
+	for i: int in 400:
+		sim.step()
+		stock.call()
+		var who := sim.workforce.workers_of(b.id)
+		if who.size() > 1 and who.all(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null) and b.status == ProductionSystem.Status.WORKING:
+			break
+	game.runner.clock.set_paused(true)
+	b.cycle_active = true
+	b.recipe = recipe
+	if part == "salt_yoke":
+		for at: float in [0.5, 0.58]:
+			b.work = roundi(at * ProductionSystem.cycle_work(b, def))
+			game.citizens_view._process(0.0)
+			if at < 0.55:
+				_arrive(game)
+				await _frames(3)
+		_look_at(game, b, Vector3(1.6, 0.8, 0.8), face + 35.0, 8.0)
+		for k: int in 8:
+			sim.step()
+			b.work = roundi(0.58 * ProductionSystem.cycle_work(b, def))
+			game.citizens_view._process(0.0)
+			await _frames(1)
+			_save(out, "yoke_%d" % k)
+		return
+	for n: int in goals.size():
+		b.work = roundi(goals[n] * ProductionSystem.cycle_work(b, def))
+		for one: int in 2:
+			var at := SaltWork.place(one, goals[n], recipe)
+			_look_at(game, b, Vector3(at.x, 0.8, at.y), face + ([75.0, 40.0, -35.0, 25.0][n] if one == 0 else 15.0), 6.0)
+			game.citizens_view._process(0.0)
+			_arrive(game)
+			await _frames(6)
+			_save(out, "work_%d_%d" % [n, one])
+			if n == 3 and one == 0 and recipe == 0:
+				for k: int in 3:
+					game.citizens_view._seconds = floorf(game.citizens_view._seconds / 5.5) * 5.5 + [6.8, 8.3, 8.7][k]
+					await _frames(1)
+					_save(out, "taste_%d" % k)
 
 
 ## The apiary: its looks (apiary_look), how it is built (apiary_site), looking in (apiary_open), at work (apiary_work).

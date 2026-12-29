@@ -18,13 +18,13 @@ const MORE: Array[Array] = [
 	[&"granary", &"coop", &"garden", &"sheep_pasture", &"hunter_lodge", &"tannery"],
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
-	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary"]]
+	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works"]]
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 11
+const TEST := 12
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -235,7 +235,7 @@ func _grow(units: int) -> void:
 			await _build_port()
 			_build_roads()
 		for id: StringName in UNIT + MORE[_units % MORE.size()]:
-			_place(id)
+			_place(id, _port if (sim.building_defs[id] as BuildingDef).harvest == ProductionSystem.SALT else Vector2i(-1, -1))
 			await get_tree().process_frame
 		sim.population.add_settlers(UNIT_FAMILIES, UNIT_CHILDREN)
 		sim.workforce.mark_changed()
@@ -368,7 +368,7 @@ func _find_place(id: StringName, near: Vector2i) -> void:
 			for x: int in range(middle.x - r, middle.x + r + 1, 2 if edge else maxi(r * 2, 1)):
 				var turn := (x + z) / 2 % 2
 				var around := Rect2i(Vector2i(x, z), BuildingSystem.rotated_size(def, turn)).grow(2)
-				if not _free(sim, around) or def.harvest == &"fish" and not _by_water(sim, around):
+				if not _free(sim, around) or def.harvest in [&"fish", ProductionSystem.SALT] and not _by_water(sim, around):
 					continue
 				if def.pasture:
 					var cells := FieldPlan.rect_cells(Rect2i(Vector2i(x, z), def.footprint), sim.region.size)

@@ -29,6 +29,7 @@
 //   212..213 = laying fish out on a counter, 214..215 = calling over the market, 216..217 = chasing a gull, 218..219 = pointing at a fish (MarketWork),
 //   220..221 = writing on a board with chalk, 222..223 = a hand to the hat, 224..225 = writing into a book (OfficeView),
 //   226..227 = with a pig on a leash, .0 = standing (TruffleWork),
+//   228..229 = turning a crank, 230..231 = tasting salt and regretting it, 232..233 = walking with a yoke (SaltWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -169,6 +170,47 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 231.5) {
+		// arms along the yoke; short steps, so that nothing is spilled
+		float t = pose - 232.0;
+		float s = sin(t * TAU);
+		float c = cos(t * TAU);
+		hip = vec2(s, -s) * 0.42 - 0.05;
+		knee = 0.12 + 0.8 * vec2(max(-c, 0.0), max(c, 0.0)) * (0.55 + 0.45 * vec2(s, -s));
+		arm = vec2(0.32);
+		elbow = vec2(-0.1);
+		spread = vec2(1.42);
+		bend = 0.08;
+		nod = -0.04;
+		lean = 0.03 * s;
+	} else if (pose > 229.5) {
+		// a pinch of salt goes to the mouth, a moment of hope, then the head shakes and the shoulders rise
+		float t = pose - 230.0;
+		float up = smoothstep(0.08, 0.2, t) * (1.0 - smoothstep(0.42, 0.5, t));
+		float bad = smoothstep(0.42, 0.48, t) * (1.0 - smoothstep(0.84, 0.94, t));
+		arm = mix(vec2(-0.05, -0.05 - 1.5 * up), vec2(-0.5), bad);
+		elbow = mix(vec2(-0.2, -0.2 - 1.75 * up), vec2(-1.3), bad);
+		swing = 0.5 * up;
+		grip = 0.35 * bad;
+		spread = vec2(0.06 + 0.3 * bad);
+		nod = -0.16 * up * smoothstep(0.24, 0.3, t) + 0.26 * bad;
+		turned = 0.55 * bad * sin(t * 62.0);
+		lean = 0.05 * bad * sin(t * 90.0);
+		bend = 0.2 * bad;
+		knee = vec2(0.35) * bad;
+		hip = vec2(-0.2) * bad;
+	} else if (pose > 227.5) {
+		// round and round, the whole body helps
+		float t = (pose - 228.0) * TAU;
+		float s = sin(t);
+		float c = cos(t);
+		arm = vec2(-1.1 - 0.42 * c);
+		elbow = vec2(-0.55 + 0.4 * s);
+		grip = 0.55;
+		bend = 0.24 - 0.13 * c;
+		nod = -0.1;
+		hip = vec2(-0.45, 0.28) - 0.05 * s;
+		knee = vec2(0.45 - 0.08 * c, 0.12);
 	} else if (pose > 225.5) {
 		// a pig on a leash pulls ahead: walks leaning back, the right arm stretched out, a basket on the left one
 		float t = fract(pose);

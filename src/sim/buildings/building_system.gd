@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -20,6 +20,7 @@ const PROBLEM_TEXT := {
 	Problem.HIGH_SHORE: "Brzeg jest tu za wysoki na pomost nad wodą",
 	Problem.NO_QUAY: "Dźwig musi stać na równym kamiennym nabrzeżu, przodem do wody i z przejściem za plecami",
 	Problem.NOT_HERE: "Tej krainie brakuje do tego skarbu",
+	Problem.NO_SEA: "Sól jest w morzu, więc morze musi być tuż obok",
 	Problem.TOO_SMALL: "Za małe pole",
 	Problem.TOO_BIG: "Za duże pole",
 }
@@ -186,6 +187,8 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 			return Problem.ROAD
 	if def.harvest == &"fish" and not grounds_at(def, origin, rotation, true, flip).enough():
 		return Problem.NO_WATER
+	if def.harvest == ProductionSystem.SALT and not _sim.region.sea_within(rect, def.work_radius):
+		return Problem.NO_SEA
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
 		return Problem.COST
 	return Problem.NONE

@@ -25,6 +25,7 @@ const KNOWN_FOR: Dictionary[StringName, Array] = {
 ## land (BuildingDef.land), so nothing anybody already had is taken away.
 const TREASURE: Dictionary[StringName, Array] = {
 	&"woods": [&"honey", &"apiary"],
+	&"islands": [&"salt", &"salt_works"],
 }
 
 ## The kind of this land.

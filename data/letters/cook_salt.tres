@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_67d0y"]
+
+[resource]
+script = ExtResource("1_67d0y")
+id = &"cook_salt"
+writer = &"cook"
+text = "Pomyliłem sól z cukrem. Król dostał słone ciasto, a potem słodką zupę, dla równowagi. Teraz nie mam już ani jednego, ani drugiego. Przyślecie soli?"
+thanks = "Sól stoi po lewej, cukier po prawej. Albo odwrotnie. Zaraz spróbuję."
+wants = Dictionary[StringName, int]({
+&"salt": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 14
+})

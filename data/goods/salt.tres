@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_jr78t"]
+
+[resource]
+script = ExtResource("1_jr78t")
+id = &"salt"
+display_name = "Sól"
+category = &"goods"
+color = Color(0.93, 0.95, 0.96, 1)

@@ -66,7 +66,7 @@ extends Resource
 ## What each cycle takes from the land: &"tree" = cuts the nearest tree within work_radius; &"fish" = its people fish
 ## at the water within work_radius; &"game" = its people hunt; &"forage" = they gather what ripens;
 ## &"hens" = they keep hens; &"sheep" = they keep sheep on a pasture; &"pigs" = pigs in a pen; &"cows" = cows on a pasture;
-## &"bees" = bees, which bring nothing in winter.
+## &"bees" = bees, which bring nothing in winter; &"salt" = sea water: the sea has to be within work_radius of its plot.
 @export var harvest: StringName = &""
 ## Metres from the building's centre.
 @export var work_radius: int = 0

@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_3wqi1"]
+
+[resource]
+script = ExtResource("1_3wqi1")
+id = &"salt_works"
+display_name = "Warzelnia soli"
+description = "Skarb wysp: sól z morza. Wiatrak i koło pompują wodę do płytkich stawków, słońce ją zagęszcza, a resztę załatwia ogień pod wielką patelnią. Gdy są ryby albo kapusta, warzelnicy solą je w beczkach i garnkach: wychodzi więcej jedzenia, na zapas. Sól przyda się też serowarom, także za morzem. Musi stać tuż przy morzu."
+category = &"food"
+footprint = Vector2i(14, 12)
+gaps = Array[Rect2i]([Rect2i(10, 9, 4, 3)])
+door = Vector2i(8, 12)
+build_cost = Dictionary[StringName, int]({
+&"planks": 14,
+&"stone": 24,
+&"wood": 20
+})
+build_time = 480
+land = &"islands"
+max_fill = 8
+workers = 2
+job_male = "warzelnik"
+job_female = "warzelniczka"
+recipe_inputs = Dictionary[StringName, int]({
+&"wood": 1
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"salt": 4
+})
+recipe_time = 90
+second_inputs = Dictionary[StringName, int]({
+&"fish": 6,
+&"salt": 1
+})
+second_outputs = Dictionary[StringName, int]({
+&"salted_fish": 9
+})
+third_inputs = Dictionary[StringName, int]({
+&"cabbages": 6,
+&"salt": 1
+})
+third_outputs = Dictionary[StringName, int]({
+&"sauerkraut": 9
+})
+harvest = &"salt"
+work_radius = 7
+buffer_cycles = 6
+wall_color = Color(0.55, 0.38, 0.25, 1)
+roof_color = Color(0.42, 0.29, 0.18, 1)
+wall_height = 2.6
+chimney = true
+work_spots = Array[Vector3]([Vector3(1.55, 4.3, -90), Vector3(5.35, 2.25, 180)])
+work_poses = Array[String](["stand", "stand"])
