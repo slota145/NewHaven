@@ -19,6 +19,8 @@ const SIMPLE_SHADOWS_FROM := 70.0
 const BUDGET_USEC := 1500
 const HURRY_USEC := 3000
 const MANY := 16
+## Chunks looked over in one frame.
+const SCAN := 160
 ## The camera went so far: time to look at the chunks again (m).
 const LOOK_AGAIN := 8.0
 ## The water shader knows the way to the shore up to this far (m).
@@ -59,6 +61,12 @@ var _stream := false
 var rig: CameraRig
 var _looked_at := Vector2.INF
 var _near := NEAR_M.x
+## Looking over the chunks for a new place of the camera goes on for a few frames: the next one (-1 = not now), and those
+## found so far that have to be drawn another way.
+var _scan := -1
+var _found: Array[Array] = []
+var _seen_from := Vector2.ZERO
+var _all: Array[RegionChunk] = []
 ## Chunks to work out: [chunk, way], the nearest last; and the one being worked out now.
 var _waiting: Array[Array] = []
 var _job: RegionChunk.Job
@@ -92,6 +100,7 @@ func build(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef], aro
 
 func begin(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> void:
 	_job = null
+	_scan = -1
 	for child: Node in get_children():
 		child.queue_free()
 	_chunks.clear()
@@ -120,6 +129,7 @@ func begin(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> 
 			chunk.key = Vector2i(x, z)
 			_chunks[chunk.key] = chunk
 			chunks += 1
+	_all.assign(_chunks.values())
 	for i: int in map.tree_cells.size():
 		_chunks[_chunk_of(map.tree_cells[i])].planted[map.tree_kinds[i]].append(map.tree_cells[i])
 
@@ -226,8 +236,10 @@ func _process(_delta: float) -> void:
 	if not _stream:
 		return
 	var at := Vector2(rig.target.x, rig.target.z)
-	if at.distance_to(_looked_at) > LOOK_AGAIN or absf(_near_m() - _near) > LOOK_AGAIN:
-		_look(at)
+	if _scan < 0 and (at.distance_to(_looked_at) > LOOK_AGAIN or absf(_near_m() - _near) > LOOK_AGAIN):
+		_look_from(at)
+	if _scan >= 0:
+		_look_over(SCAN)
 	if _job == null and _waiting.is_empty():
 		return
 	var until := Time.get_ticks_usec() + (HURRY_USEC if _waiting.size() > MANY else BUDGET_USEC)
@@ -279,17 +291,33 @@ func _near_m() -> float:
 
 
 func _look(at: Vector2) -> void:
+	_look_from(at)
+	_look_over(_all.size())
+
+
+func _look_from(at: Vector2) -> void:
 	_looked_at = at
 	_near = _near_m()
-	_waiting.clear()
-	var far: Dictionary[RegionChunk, float] = {}
-	for key: Vector2i in _chunks:
-		var chunk := _chunks[key]
-		var way := _way_for(chunk, at)
+	_scan = 0
+	_seen_from = at
+	_found.clear()
+
+
+## Looks over so many more chunks; after the last one the new list counts.
+func _look_over(many: int) -> void:
+	var end := mini(_scan + many, _all.size())
+	for i: int in range(_scan, end):
+		var chunk := _all[i]
+		var way := _way_for(chunk, _seen_from)
 		if way != chunk.shown:
-			_waiting.append([chunk, way])
-			far[chunk] = chunk.distance_to(at)
-	_waiting.sort_custom(func(a: Array, b: Array) -> bool: return far[a[0]] > far[b[0]])
+			_found.append([chunk, way, chunk.distance_to(_seen_from)])
+	_scan = end
+	if end < _all.size():
+		return
+	_scan = -1
+	_found.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2])
+	_waiting = _found
+	_found = []
 
 
 func _way_for(chunk: RegionChunk, at: Vector2) -> int:

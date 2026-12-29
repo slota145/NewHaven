@@ -809,7 +809,8 @@ func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
 func _process(delta: float) -> void:
 	_wear_timer -= delta
 	if _wear_timer <= 0.0 and runner.simulation.paths.wear_version != _wear_shown:
-		_wear_timer = 1.0
+		# (the whole map of paths is sent to the graphics card)
+		_wear_timer = 1.0 if runner.simulation.region.size <= 512 else 3.0
 		_wear_shown = runner.simulation.paths.wear_version
 		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:

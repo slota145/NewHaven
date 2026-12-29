@@ -3,6 +3,10 @@ extends TextureRect
 ## A small map of the region a seed gives (north up). The region is generated on a worker thread, so the
 ## screen stays smooth; when the seed changes meanwhile, the newest one is generated next.
 
+## Maps of bigger regions than this are only sketched, a dot for every STEP metres: making the region would take too long.
+const SKETCHED_FROM := 512
+const STEP := 4
+
 var _task := -1
 ## Seed, size, which land.
 var _wanted := Vector3i.ZERO
@@ -50,6 +54,9 @@ func _exit_tree() -> void:
 
 func _generate(what: Vector3i) -> void:
 	var site := CoastSites.site_with(what.x, GameSetup.LANDS[what.z])
+	if what.y > SKETCHED_FROM:
+		_result = draw_shape(RegionShape.make(what.x, what.y, RegionShape.LATEST, site), what.y, _colors)
+		return
 	_result = draw_map(RegionGenerator.generate(what.x, what.y, RegionShape.LATEST, site), _colors)
 
 
@@ -82,3 +89,38 @@ static func draw_map(map: RegionMap, colors: Array[Color]) -> Image:
 		data[at + 1] = shade.g8
 		data[at + 2] = shade.b8
 	return Image.create_from_data(size, size, false, Image.FORMAT_RGB8, data)
+
+
+## The same drawing from the shape of the land alone.
+static func draw_shape(shape: RegionShape, size: int, colors: Array[Color]) -> Image:
+	@warning_ignore("integer_division")
+	var n := size / STEP
+	var image := Image.create_empty(n, n, false, Image.FORMAT_RGB8)
+	var before := PackedFloat32Array()
+	before.resize(n + 1)
+	for j: int in n:
+		var corner := 0.0
+		for i: int in n:
+			var x := i * STEP + 2
+			var z := j * STEP + 2
+			var top := shape.height_m(x, z)
+			var depth := top - RegionShape.WATER_LEVEL_M
+			var light := 0.85 + clampf(depth * (0.05 if depth < 0.0 else 0.03), -0.5, 0.3)
+			var over := before[i + 1]
+			if i and j:
+				light += clampf((top - corner) * 0.12, -0.2, 0.2)
+			corner = over
+			before[i + 1] = top
+			var c := colors[RegionMap.MEADOW]
+			if depth < 0.0:
+				c = colors[RegionMap.WATER]
+			elif top > CoastShape.SNOW_FROM:
+				c = Color("#eef2f4")
+			elif top > shape.rock_from():
+				c = colors[RegionMap.ROCK]
+			elif shape.inland < 5.0 and depth < 2.5:
+				c = colors[RegionMap.SAND]
+			elif shape.wooded(x, z):
+				c = Color("#2f6b34") if RegionGenerator.hash01(shape.world_seed, x, z) < 0.7 else Color("#1f4a3a")
+			image.set_pixel(i, j, Color(c.r * light, c.g * light, c.b * light))
+	return image

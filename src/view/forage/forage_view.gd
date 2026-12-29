@@ -3,12 +3,14 @@ extends Node3D
 ## Bushes, herbs, mushrooms and apple trees of the region (ForageSystem), each in its present state: with flowers, with
 ## fruit, empty after somebody picked it, bare in winter. Redrawn only when some of them changed.
 
-## All plants are looked at in this time, one square after another (looking at all at once would hold up the game).
+## The plants around are looked at in this time, one square after another (looking at all at once would hold up the game).
 const ROUND_SECONDS := 0.8
 ## Plants are drawn by squares of so many metres, from NEAR on as a few blocks, beyond FAR not at all (m).
 const CHUNK := 64
 const NEAR := 80.0
 const FAR := 150.0
+## Squares whose middle is further from the camera are not drawn at all (m); they are made anew when it comes back.
+const GONE := 260.0
 
 ## The season colours them like the trees.
 var material: Material
@@ -17,6 +19,8 @@ var _timer := 0.0
 ## The cells with plants by square, and how each plant looks now.
 var _squares: Dictionary[int, PackedInt32Array] = {}
 var _order: Array[int] = []
+## The squares of this round and the next one of them.
+var _round: Array[int] = []
 var _next := 0
 var _known: Dictionary[int, Dictionary] = {}
 ## By kind, state and square: from close by and from afar.
@@ -41,9 +45,34 @@ func _process(delta: float) -> void:
 	_timer -= delta
 	if _timer > 0.0 or _sim == null or _order.is_empty():
 		return
-	_timer = ROUND_SECONDS / _order.size()
-	_next = (_next + 1) % _order.size()
-	_look_over(_order[_next])
+	if _next >= _round.size():
+		_next = 0
+		_begin_round()
+		if _round.is_empty():
+			_timer = ROUND_SECONDS
+			return
+	_timer = ROUND_SECONDS / _round.size()
+	_look_over(_round[_next])
+	_next += 1
+
+
+## Which squares are near enough to be seen; the others are forgotten.
+func _begin_round() -> void:
+	_round.clear()
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	for square: int in _order:
+		@warning_ignore("integer_division")
+		var middle := Vector3(square % 100 + 0.5, 0, square / 100 + 0.5) * CHUNK
+		if camera == null or camera.global_position.distance_to(middle) < GONE:
+			_round.append(square)
+		elif _known.has(square):
+			_known.erase(square)
+			for kind: int in ForagePlant.Kind.size():
+				for state: int in ForagePlant.State.size():
+					var key := Vector3i(kind, state, square)
+					for node: MultiMeshInstance3D in _nodes.get(key, []):
+						node.queue_free()
+					_nodes.erase(key)
 
 
 ## Draws the plants again if any of them looks different now.

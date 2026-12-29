@@ -11,7 +11,7 @@ const BUILD_SPEEDS: Array[Array] = [[2.0, "powoli"], [1.0, "normalnie"], [0.5, "
 	[0.25, "bardzo szybko"], [0.1, "błyskawicznie"]]
 const GROWTH_SPEEDS: Array[Array] = [[2.0, "powoli"], [1.0, "normalnie"], [0.5, "szybko"], [0.25, "bardzo szybko"]]
 const DAY_LENGTHS: Array[Array] = [[0.5, "3,5 minuty"], [1.0, "7 minut"], [1.5, "10,5 minuty"], [2.0, "14 minut"]]
-const SIZE_NAMES: Array[String] = ["mały", "średni", "duży", "ogromny"]
+const SIZE_NAMES: Array[String] = ["mały", "średni", "duży", "ogromny", "olbrzymi"]
 const LAND_NAMES: Array[String] = ["zwyczajna", "kamienista", "pojezierze", "wyspy", "puszcza"]
 
 var setup: GameSetup

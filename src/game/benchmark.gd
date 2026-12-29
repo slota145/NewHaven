@@ -38,7 +38,6 @@ const COLUMNS: Array[String] = ["Ludzie", "Budynki", "Zwierzęta", "FPS z góry"
 
 ## On a big region: two stages only, and in place of the port and the rain the view from as high as one can go and a flight
 ## over the land, while its chunks are worked out.
-const BIG_SIZE := 512
 const BIG_STAGES: Array[int] = [1, 4]
 const BIG_COLUMNS: Dictionary[int, String] = {7: "FPS najwyżej", 8: "FPS w locie"}
 ## How fast the camera flies (m/s).
@@ -109,6 +108,7 @@ class Stopwatch:
 static var stages: Array[int] = [1, 2, 4, 7, 10]
 static var seconds := 5.0
 static var big := false
+static var big_size := 512
 ## How long the game scene needed to get ready (s).
 var loaded_in := 0.0
 var _speed := 0.0
@@ -132,7 +132,7 @@ static func setup() -> GameSetup:
 	var s := DefDatabase.setup(&"sandbox")
 	s.settlement_name = "Test wydajności"
 	s.world_seed = SEED
-	s.region_size = BIG_SIZE if big else 256
+	s.region_size = big_size if big else 256
 	s.starting_families = 1
 	s.starting_children = 0
 	s.build_time_multiplier = 0.01
@@ -521,7 +521,7 @@ func _report() -> String:
 	]
 	var columns := COLUMNS.duplicate()
 	if big:
-		lines.append("Test nr %d na ogromnej mapie (%d m), wczytanej w %.1f s: widok z najwyższa i lot nad krainą zamiast portu i deszczu." % [TEST, BIG_SIZE, loaded_in])
+		lines.append("Test nr %d na wielkiej mapie (%d m), wczytanej w %.1f s: widok z najwyższa i lot nad krainą zamiast portu i deszczu." % [TEST, big_size, loaded_in])
 		for i: int in BIG_COLUMNS:
 			columns[i] = BIG_COLUMNS[i]
 	else:

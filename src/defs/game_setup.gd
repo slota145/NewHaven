@@ -7,7 +7,7 @@ extends Resource
 const MAX_FAMILIES := 20
 const MAX_CHILDREN_PER_FAMILY := 3
 const MAX_GOODS := 999
-const REGION_SIZES: Array[int] = [128, 192, 256, 512]
+const REGION_SIZES: Array[int] = [128, 192, 256, 512, 1024]
 ## The character of the land the settlers sail to: ordinary, full of rocks, of lakes, of islands, of woods.
 const LANDS: Array[StringName] = [&"plain", &"stony", &"lakes", &"islands", &"woods"]
 const MAX_SEED := 999999
