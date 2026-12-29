@@ -36,6 +36,7 @@ var shoes: ShoeSystem
 var coats: CoatSystem
 ## Wild animals and the hunters after them.
 var wildlife: WildlifeSystem
+var bear: BearVisits
 var hunting: Hunting
 var forage: ForageSystem
 ## The year on the fields and the feast after the harvest.
@@ -103,7 +104,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	world_seed = setup.world_seed
 	region = RegionGenerator.generate(world_seed, setup.region_size, setup.land_version if setup.land_version else RegionShape.LATEST,
 		setup.site if setup.founded else CoastSites.site_with(world_seed, setup.land))
-	gifts = LandGifts.new(region)
+	gifts = LandGifts.new(region, self)
 	buildings = BuildingSystem.new(self)
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
@@ -122,6 +123,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	shoes = ShoeSystem.new(self)
 	coats = CoatSystem.new(self)
 	wildlife = WildlifeSystem.new(self)
+	bear = BearVisits.new(self)
 	hunting = Hunting.new(self)
 	forage = ForageSystem.new(self)
 	farming = Farming.new(self)
@@ -197,6 +199,7 @@ func step() -> void:
 	letters.step()
 	fleet.step()
 	wildlife.step()
+	bear.step()
 	hunting.step()
 	feast.step()
 	gardens.step()
@@ -248,6 +251,7 @@ func to_dict() -> Dictionary:
 		"privileges": privileges.to_dict(),
 		"fleet": fleet.to_dict(),
 		"wildlife": wildlife.to_dict(),
+		"bear": bear.to_dict(),
 		"hunting": hunting.to_dict(),
 		"forage": forage.to_dict(),
 		"farming": farming.to_dict(),
@@ -294,7 +298,7 @@ func from_dict(d: Dictionary) -> void:
 	if saved_version != region.version or saved_site != region.site or saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():
 		world_seed = saved_seed
 		region = RegionGenerator.generate(world_seed, saved_size, saved_version, saved_site)
-		gifts = LandGifts.new(region)
+		gifts = LandGifts.new(region, self)
 		fleet.forget_charts()
 		buildings = BuildingSystem.new(self)
 		roads = RoadSystem.new(self)
@@ -338,6 +342,7 @@ func from_dict(d: Dictionary) -> void:
 	for cell: Variant in d.get("walked", []):
 		paths.walked[int(cell)] = true
 	wildlife.from_dict(d.get("wildlife", {}))
+	bear.from_dict(d.get("bear", {}))
 	hunting.from_dict(d.get("hunting", {}))
 	forage.from_dict(d.get("forage", {}))
 	farming.from_dict(d.get("farming", {}))

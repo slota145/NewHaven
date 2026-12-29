@@ -3,7 +3,7 @@ extends RefCounted
 ## Animals after assets/concepts/nature/wildlife_v01.jpg, made of boxes measured in cubes of 5 cm, looking towards +z.
 ## The hens of the coop, the sheep, the pigs and the cows after livestock_v01.jpg. COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
 
-enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK, SHEEP, SHEEP_SHORN, RAM, RAM_SHORN, LAMB, PIG, PIG_MUDDY, HOG, HOG_MUDDY, PINK_PIGLET, PINK_PIGLET_MUDDY, COW, COW_BLACK, BULL, CALF, CALF_BLACK }
+enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK, SHEEP, SHEEP_SHORN, RAM, RAM_SHORN, LAMB, PIG, PIG_MUDDY, HOG, HOG_MUDDY, PINK_PIGLET, PINK_PIGLET_MUDDY, COW, COW_BLACK, BULL, CALF, CALF_BLACK, BEAR, BEAR_POT, BEAR_SITS }
 enum Bone { BODY, NECK, HEAD, FORE_L, FORE_R, HIND_L, HIND_R, TAIL, WING, WING_TIP }
 
 const CUBE := 0.05
@@ -52,6 +52,11 @@ static func material(model: Model) -> ShaderMaterial:
 			j = [Vector3(12, 8.4, 5.4), Vector3(12.4, -10.6, 5.8), Vector2(18, 10), Vector2(22.6, 16.2), Vector2(1.18, 0.05), 0.0, 5.0, 0.2]
 		Model.CALF, Model.CALF_BLACK:
 			j = [Vector3(8.4, 4.6, 4), Vector3(8.6, -5.6, 4.2), Vector2(12.2, 5.4), Vector2(15.2, 8.6), Vector2(1.3, -0.35), 0.0, 2.9, 0.35]
+		Model.BEAR, Model.BEAR_POT:
+			j = [Vector3(9.6, 7.4, 4.6), Vector3(9.8, -8.4, 4.8), Vector2(14.6, 9.4), Vector2(15.6, 12.6), Vector2(0.7, -0.1), 0.0, 5.4, 0.2]
+		Model.BEAR_SITS:
+			# its arms hold a pot, the head goes down into it
+			j = [Vector3(15.0, 2.0, -9), Vector3(3.0, 0, -9), Vector2(17.6, 0.4), Vector2(18.6, 1.2), Vector2(0.62, 0.12), 0.0, 5.4, 0.0]
 		Model.HARE:
 			j = [Vector3(2.8, 2.6, 1.2), Vector3(3.2, -2.6, 1.0), Vector2(4.6, 3), Vector2(5.4, 4), Vector2(0.55, 0.1), 0.75, 1.6, 0.2]
 		Model.FOX:
@@ -88,7 +93,7 @@ static func material(model: Model) -> ShaderMaterial:
 	s.set_shader_parameter("sits", j[5])
 	s.set_shader_parameter("side_width", float(j[6]) * CUBE)
 	s.set_shader_parameter("leap", j[7])
-	s.set_shader_parameter("chews", 1.0 if model >= Model.COW else 0.0)
+	s.set_shader_parameter("chews", 1.0 if model >= Model.COW and model < Model.BEAR else 0.0)
 	_materials[model] = s
 	return s
 
@@ -161,6 +166,10 @@ func _make(model: Model) -> void:
 			_calf(Color("#c4794a"))
 		Model.CALF_BLACK:
 			_calf(Color("#3a3230"))
+		Model.BEAR, Model.BEAR_POT:
+			_bear(model == Model.BEAR_POT)
+		Model.BEAR_SITS:
+			_bear_sits()
 
 
 # --- pieces ------------------------------------------------------------------------------------------------
@@ -518,6 +527,89 @@ func _pink_piglet(muddy: bool) -> void:
 		var z := 2.8 if front else -3.4
 		_legs(front, MUD if muddy else c, 0.5, 1.6, z - 0.8, 1.8, 3.9, z + 0.8)
 		_legs(front, _dark(c, 0.8), 0.6, 0, z - 0.6, 1.7, 1.7, z + 0.7)
+
+
+# --- the bear ----------------------------------------------------------------------------------------------
+
+const BEAR := Color("#7a4a2a")
+const MUZZLE := Color("#c79a68")
+const CLAW := Color("#e2d6bd")
+
+
+## Large, round and brown, with a hump over the shoulders and small ears. With a pot of honey it has it on its nose.
+func _bear(pot: bool) -> void:
+	var c := BEAR
+	_b(Bone.BODY, c, -5.0, 8.4, -11.6, 5.0, 18.6, 9.2)
+	_b(Bone.BODY, c, -5.8, 9.4, -10.6, 5.8, 17.4, 8.4)
+	_b(Bone.BODY, c, -4.2, 9.4, -12.6, 4.2, 17.4, 10.2)
+	_b(Bone.BODY, _light(c), -4.0, 18.4, -9.4, 4.0, 19.4, 8.2)
+	_b(Bone.BODY, _light(c), -3.4, 19.2, 1.4, 3.4, 20.6, 7.6)
+	_b(Bone.BODY, _dark(c), -4.2, 7.6, -9.6, 4.2, 8.6, 7.6)
+	_b(Bone.TAIL, _dark(c), -1.1, 14.6, -13.8, 1.1, 16.8, -12.4)
+	_b(Bone.NECK, c, -4.0, 11.4, 8.4, 4.0, 18.8, 12.4)
+	_bear_head(Vector3(0, 0, 0))
+	if pot:
+		_pot(Bone.HEAD, Vector3(0, 13.6, 17.4), true)
+	for front: bool in [true, false]:
+		var z := 6.4 if front else -8.4
+		_legs(front, c, 1.4, 4.6, z - 2.3, 5.3, 11.0, z + 2.3)
+		_legs(front, _dark(c, 0.88), 1.6, 1.4, z - 1.9, 5.0, 4.8, z + 1.9)
+		_legs(front, _dark(c, 0.76), 1.5, 0, z - 1.9, 5.2, 1.5, z + 2.9)
+		for i: int in 3:
+			_legs(front, CLAW, 1.9 + i * 1.1, 0.1, z + 2.9, 2.5 + i * 1.1, 0.7, z + 3.5)
+
+
+## The head as it is when it stands, moved by `by`.
+func _bear_head(by: Vector3) -> void:
+	var c := BEAR
+	for r: Array in [[c, -3.7, 12.2, 11.4, 3.7, 19.2, 16.2], [c, -4.1, 13.0, 12.0, 4.1, 17.8, 15.6], [c, -3.0, 18.8, 12.0, 3.0, 19.9, 15.4],
+			[MUZZLE, -2.1, 12.4, 16.2, 2.1, 15.8, 19.6], [_dark(MUZZLE, 0.86), -1.7, 12.0, 16.2, 1.7, 12.6, 19.0], [EYE, -1.1, 14.8, 19.2, 1.1, 16.2, 20.0]]:
+		_b(Bone.HEAD, r[0], r[1], float(r[2]) + by.y, float(r[3]) + by.z, r[4], float(r[5]) + by.y, float(r[6]) + by.z)
+	for r: Array in [[EYE, 1.7, 16.2, 16.2, 2.7, 17.4, 16.32], [Color("#f4eee0"), 1.75, 16.9, 16.3, 2.1, 17.3, 16.38], [c, 2.2, 18.6, 12.8, 4.6, 21.0, 14.4], [MUZZLE, 2.8, 19.0, 14.38, 4.1, 20.4, 14.5]]:
+		_pair(Bone.HEAD, r[0], r[1], float(r[2]) + by.y, float(r[3]) + by.z, r[4], float(r[5]) + by.y, float(r[6]) + by.z)
+
+
+## A clay pot with honey running down its side; `on_nose`: its opening looks back at the bear, else up.
+func _pot(bone: Bone, at: Vector3, on_nose: bool) -> void:
+	var clay := Color("#c98552")
+	var honey := Color("#e8962a")
+	if on_nose:
+		for r: Array in [[-2.6, 3.0, 0.0, 1.0, _light(clay)], [-3.2, 3.6, 1.0, 4.4, clay], [-2.5, 2.9, 4.4, 5.4, _dark(clay, 0.9)]]:
+			_b(bone, r[4], -float(r[1]) + 0.2, at.y + float(r[0]), at.z + float(r[2]), float(r[1]) - 0.2, at.y + float(r[1]), at.z + float(r[3]))
+		_b(bone, honey, -1.0, at.y - 4.4, at.z + 0.2, 0.2, at.y - 2.5, at.z + 1.1)
+		_b(bone, honey, 1.2, at.y - 3.3, at.z + 0.3, 1.9, at.y - 2.5, at.z + 1.0)
+		return
+	_b(bone, _dark(clay, 0.9), at.x - 2.4, at.y, at.z - 2.4, at.x + 2.4, at.y + 1.0, at.z + 2.4)
+	_b(bone, clay, at.x - 3.1, at.y + 1.0, at.z - 3.1, at.x + 3.1, at.y + 4.6, at.z + 3.1)
+	_b(bone, _light(clay), at.x - 2.6, at.y + 4.6, at.z - 2.6, at.x + 2.6, at.y + 5.4, at.z + 2.6)
+	_b(bone, honey, at.x - 2.0, at.y + 5.3, at.z - 2.0, at.x + 2.0, at.y + 5.5, at.z + 2.0)
+	_b(bone, honey, at.x + 0.4, at.y + 2.6, at.z + 3.0, at.x + 1.5, at.y + 5.5, at.z + 3.25)
+
+
+## Sitting on its behind like somebody at a picnic, hind paws forward, the pot in its arms.
+func _bear_sits() -> void:
+	var c := BEAR
+	_b(Bone.BODY, c, -5.4, 0.0, -5.6, 5.4, 9.0, 4.4)
+	_b(Bone.BODY, c, -4.8, 0.6, -6.6, 4.8, 8.0, 5.2)
+	_b(Bone.BODY, c, -4.9, 9.0, -5.2, 4.9, 16.6, 3.4)
+	_b(Bone.BODY, c, -4.0, 16.4, -4.6, 4.0, 18.0, 2.6)
+	_b(Bone.BODY, _light(c), -3.4, 2.0, 5.1, 3.4, 8.4, 5.5)
+	_b(Bone.BODY, _dark(c), -1.1, 1.6, -7.8, 1.1, 3.6, -6.4)
+	# hind legs and their soles
+	_pair(Bone.BODY, c, 3.4, 0.0, 1.6, 7.2, 4.4, 9.4)
+	_pair(Bone.BODY, _dark(c, 0.86), 3.2, 0.0, 9.2, 7.4, 5.4, 11.0)
+	_pair(Bone.BODY, MUZZLE, 4.1, 0.9, 10.98, 6.5, 2.9, 11.12)
+	for i: int in 3:
+		_pair(Bone.BODY, MUZZLE, 3.7 + i * 1.2, 3.5, 10.98, 4.5 + i * 1.2, 4.4, 11.12)
+	# arms around the pot
+	_pair(Bone.BODY, c, 4.4, 10.4, -1.6, 7.4, 15.8, 2.2)
+	_pair(Bone.BODY, c, 4.2, 8.4, 1.0, 7.0, 11.8, 7.6)
+	_pair(Bone.BODY, _dark(c, 0.86), 2.9, 7.6, 6.0, 5.6, 11.0, 9.8)
+	_pot(Bone.BODY, Vector3(0, 5.8, 8.2), false)
+	_b(Bone.NECK, c, -3.4, 16.4, -3.6, 3.4, 19.0, 2.4)
+	_bear_head(Vector3(0, 5.6, -13.0))
+	# honey on its nose
+	_b(Bone.HEAD, Color("#e8962a"), -1.6, 17.8, 6.55, 0.4, 19.6, 6.75)
 
 
 # --- cattle ------------------------------------------------------------------------------------------------

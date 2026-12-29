@@ -146,6 +146,8 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		out[&"home_garden"] = 8.0
 	if c.stage == Citizen.Stage.ELDER:
 		out[&"elder"] = 5.0
+	if _bear_was_here():
+		out[&"bear_talk"] = 0.8
 	_about_work(c, out)
 	if home:
 		if home.dwelling_id == 0:
@@ -164,6 +166,11 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	return out
 
 
+## A pot of honey went missing not long ago.
+func _bear_was_here() -> bool:
+	return _sim.bear.last_pot >= 0 and _sim.tick - _sim.bear.last_pot < GameCalendar.MINUTES_PER_DAY
+
+
 func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 	var work: Building = _sim.buildings.buildings.get(c.workplace_id) if c.workplace_id else null
 	if work == null:
@@ -173,6 +180,8 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 	var def: BuildingDef = _sim.building_defs[work.def_id]
 	if def.sown() and not def.garden and not def.perennial() and _sim.farming.busy(work, def) and _sim.farming.stage(work, def) >= Farming.Stage.MOW:
 		out[&"harvest"] = 5.0
+	if work.def_id == &"apiary" and _bear_was_here():
+		out[&"bear_keeper"] = 6.0
 	if SpeechLines.LINES.has(work.def_id):
 		out[work.def_id] = 5.0 if c.act != Citizen.Act.STROLL else 2.0
 	if work.def_id == &"net_house":

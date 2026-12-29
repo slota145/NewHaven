@@ -29,9 +29,11 @@ const TREASURE: Dictionary[StringName, Array] = {
 
 ## The kind of this land.
 var land: StringName
+var _sim: Simulation
 
 
-func _init(map: RegionMap) -> void:
+func _init(map: RegionMap, sim: Simulation = null) -> void:
+	_sim = sim
 	# before there was a coast with sites all lands were alike
 	land = land_at(map.world_seed, map.site) if map.version >= 4 else &"plain"
 
@@ -78,9 +80,10 @@ func add(b: Building, n: int) -> int:
 	return n + more
 
 
-## A whole harvest, with what the land adds.
+## A whole harvest, with what the land and the bees near by add.
 func harvest(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	var out := ProductionSystem.outputs(b, def).duplicate()
+	var more := percent(def.id) + (Pollination.percent(_sim, def, b.cells) if _sim else 0)
 	for good: StringName in out:
-		out[good] = roundi(out[good] * (100 + percent(def.id)) / 100.0)
+		out[good] = roundi(out[good] * (100 + more) / 100.0)
 	return out

@@ -270,6 +270,15 @@ func _season() -> float:
 	return _sim.calendar.season(_sim.tick) + _sim.calendar.season_progress(_sim.tick)
 
 
+## The crowns of a few trees in bloom, for bees.
+func blossom() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i: int in _looks.size():
+		if _looks[i].y == OrchardModels.Look.BLOOM and _looks[i].x == 2 and out.size() < 14:
+			out.append(trunks[i] + Vector3(0, 2.1, 0))
+	return out
+
+
 ## Age, look and variant of a tree (age below 0 = not planted yet).
 func look_of(i: int) -> Vector3i:
 	var variant := absi(hash(Vector2i(crop[i], _b.id))) % OrchardModels.VARIANTS

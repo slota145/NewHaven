@@ -6,7 +6,7 @@
 script = ExtResource("1_ggfxf")
 id = &"apiary"
 display_name = "Pasieka"
-description = "Skarb puszczy: leśne pszczoły. Pszczelarz uspokaja je dymkiem, wyjmuje plastry, wyciska miód i stawia go w garnkach na półce. Zimą pszczoły śpią. Z miodu piwowar robi miód pitny, piekarz pierniki, a kupcy z daleka chętnie wezmą resztę."
+description = "Skarb puszczy: leśne pszczoły. Pszczelarz uspokaja je dymkiem, wyjmuje plastry, wyciska miód i stawia go w garnkach na półce. Zimą pszczoły śpią. Z miodu piwowar robi miód pitny, piekarz pierniki, a kupcy z daleka chętnie wezmą resztę. Sady i ogrody w pobliżu dają o 20% więcej."
 category = &"food"
 footprint = Vector2i(10, 9)
 gaps = Array[Rect2i]([Rect2i(7, 6, 3, 3)])
@@ -17,6 +17,7 @@ build_cost = Dictionary[StringName, int]({
 })
 build_time = 260
 land = &"woods"
+work_radius = 40
 workers = 1
 job_male = "pszczelarz"
 job_female = "pszczelarka"

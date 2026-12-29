@@ -3017,6 +3017,31 @@ func _apiary(game: Node, out: String, part: String) -> void:
 		await _frames(30)
 		_save(out, "open")
 		return
+	if part == "apiary_bear":
+		b.output[&"honey"] = 14
+		for i: int in 1500:
+			b.output[&"honey"] = maxi(b.output.get(&"honey", 0), 9)
+			sim.step()
+			if sim.bear.here():
+				break
+		var bear := sim.bear
+		for shot: Array in [["comes", BearVisits.Act.COMES, 0.8], ["eats", BearVisits.Act.EATS, 16 * 60], ["eats_b", BearVisits.Act.EATS, 16 * 60 + 35], ["goes", BearVisits.Act.GOES, 0.06]]:
+			for i: int in 400:
+				var part_ := float(sim.calendar.minute_of_day(sim.tick))
+				if bear.walk:
+					part_ = (sim.tick - bear.walk.depart_tick) / float(maxi(bear.walk.arrive_tick - bear.walk.depart_tick, 1))
+				if bear.act == shot[1] and part_ >= shot[2]:
+					break
+				sim.step()
+			print("bear ", shot[0], " act ", bear.act, " minute ", sim.calendar.minute_of_day(sim.tick))
+			var at := bear.at(sim.tick)
+			game.bear.step(3.0, sim.tick)
+			for yaw: float in [35.0, 110.0]:
+				_look(game, size * int(at.y) + int(at.x), yaw, 8.0)
+				game.runner.clock.set_paused(true)
+				await _frames(20)
+				_save(out, "%s_%d" % [shot[0], roundi(yaw)])
+		return
 	var def: BuildingDef = sim.building_defs[&"apiary"]
 	var done: Dictionary[int, bool] = {}
 	for i: int in 700:
@@ -3690,6 +3715,32 @@ func _perennial(game: Node, out: String, part: String) -> void:
 				_look(game, middle, yaw + 140.0, 12.0)
 				await _frames(20)
 				_save(out, "b_" + goal[0])
+		return
+	if part == "orch_bees":
+		# bees of an apiary near by in the blossom, and what the panels say about it
+		sim.gifts.land = &"woods"
+		var home: Building = null
+		for i: int in 400:
+			var at := o + Vector2i(-14 + (i % 20) * 2, -14 + i / 20 * 2)
+			if sim.buildings.check(&"apiary", at, 0) == BuildingSystem.Problem.NONE:
+				game.build_tool.selected.emit(b.id)
+				home = sim.buildings.buildings[sim.buildings.place(&"apiary", at, 0)]
+				sim.scheduler.cancel(home.finish_event)
+				sim.buildings._on_finished({"data": {"id": home.id}})
+				break
+		sim.tick = 28 * GameCalendar.MINUTES_PER_DAY + 660
+		b.harvested = true
+		Farming.put(b, def, 0.4, sim.tick)
+		b.sown_tick = 24 * GameCalendar.MINUTES_PER_DAY
+		_look(game, middle, yaw, 18.0)
+		await _frames(40)
+		_save(out, "panel_orchard")
+		game.build_tool.selected.emit(home.id)
+		await _frames(20)
+		_save(out, "panel_apiary")
+		_look(game, middle, yaw, 11.0)
+		await _frames(20)
+		_save(out, "bloom")
 		return
 	b.wanted_workers = 2
 	b.harvested = true

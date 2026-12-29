@@ -28,6 +28,7 @@ var fleet_view: FleetView
 var felling: FellingView
 var birds: BirdsView
 var wildlife: WildlifeView
+var bear: BearView
 var hens: HensView
 var sheep: SheepView
 var pigs: PigsView
@@ -271,6 +272,11 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	wildlife.citizens = citizens_view
 	wildlife.process_priority = 1  # after the people: hunters hand it the game they carry
 	citizens_view.wildlife = wildlife
+	bear = BearView.new()
+	bear.name = "Bear"
+	world.add_child(bear)
+	bear.setup(sim, runner.clock)
+	bear.wildlife = wildlife
 	hens = HensView.new()
 	hens.name = "Hens"
 	world.add_child(hens)
@@ -354,6 +360,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	port_life.rig = rig
 	birds.rig = rig
 	wildlife.rig = rig
+	bear.rig = rig
 	hens.rig = rig
 	sheep.rig = rig
 	pigs.rig = rig
@@ -788,7 +795,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "feast_today", "feast", "feast_barrel"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "feast_today", "feast", "feast_barrel"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)

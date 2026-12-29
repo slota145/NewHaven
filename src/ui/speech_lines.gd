@@ -254,6 +254,17 @@ const LINES: Dictionary[StringName, Array] = {
 		"W tej kłodzie mieszkały pierwsze. To one nas przyjęły, nie my je.",
 		"Kto wyjada z garnka? Niedźwiedź nie. Niedźwiedź by zapytał.",
 	],
+	&"bear_keeper": [
+		"Brakuje jednego garnka. A na trawie odcisk wielkiego siedzenia.",
+		"Miś był. Zostawił porządek i kłaczek futra. Uznaję to za zapłatę.",
+		"Miska by wystarczyła, ale on woli garnek. Na nosie.",
+		"Jeden garnek dla misia, reszta dla nas. Uczciwa umowa.",
+	],
+	&"bear_talk": [
+		"Podobno miś ma słodki ząb. Wszystkie pozostałe też.",
+		"Miś szedł przez łąkę z garnkiem na nosie! I udawał, że go nie ma.",
+		"Miś boi się nas bardziej niż my jego. A my… nie rozmawiajmy o tym.",
+	],
 	&"bees_sleep": [
 		"Ciii. Śpią. Śni im się lipa.",
 		"Zimą pszczoły tulą się w kulkę. Rozsądne stworzenia.",

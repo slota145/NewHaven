@@ -425,6 +425,8 @@ func _refresh() -> void:
 	if def.harvest == &"tree":
 		var trees := sim.production.trees_in_radius(centre, def.work_radius)
 		hint = "drzewa w zasięgu: %d" % trees
+	elif def.harvest == ProductionSystem.BEES:
+		hint = "sady i ogrody, którym pomogą pszczoły: %d" % Pollination.around(sim, centre, def.work_radius)
 	elif def.harvest == &"fish":
 		var g := FishingGrounds.find(sim, b, def.work_radius)
 		hint = "%s: %d, miejsca z wędką: %d" % ["łódki przy pomoście" if g.stage else "łódki na brzegu" if g.boats else "łódki", g.boats, g.places.size()]

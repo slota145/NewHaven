@@ -108,9 +108,9 @@ func _initialize() -> void:
 		{"workers": 1, "inputs": {&"milk": 4}, "outputs": {&"cheese": 5}, "time": 60, "buffer": 6, "jobs": ["serowar", "serowarka"]}, [],
 		{"spots": [Vector3(-2.6, 1.0, 0)], "poses": ["bench"], "gaps": [Rect2i(0, 7, 5, 2)], "door": Vector2i(2, 7)})
 	_building(&"apiary", "Pasieka", &"food", Vector2i(10, 9), {&"wood": 14, &"planks": 6}, 260,
-		"Skarb puszczy: leśne pszczoły. Pszczelarz uspokaja je dymkiem, wyjmuje plastry, wyciska miód i stawia go w garnkach na półce. Zimą pszczoły śpią. Z miodu piwowar robi miód pitny, piekarz pierniki, a kupcy z daleka chętnie wezmą resztę.",
+		"Skarb puszczy: leśne pszczoły. Pszczelarz uspokaja je dymkiem, wyjmuje plastry, wyciska miód i stawia go w garnkach na półce. Zimą pszczoły śpią. Z miodu piwowar robi miód pitny, piekarz pierniki, a kupcy z daleka chętnie wezmą resztę. Sady i ogrody w pobliżu dają o 20% więcej.",
 		Color(0.73, 0.52, 0.28), Color(0.85, 0.7, 0.35), 2.5, false,
-		{"workers": 1, "outputs": {&"honey": 2}, "time": 120, "harvest": &"bees", "land": &"woods", "buffer": 6, "jobs": ["pszczelarz", "pszczelarka"]}, [],
+		{"workers": 1, "outputs": {&"honey": 2}, "time": 120, "radius": 40, "harvest": &"bees", "land": &"woods", "buffer": 6, "jobs": ["pszczelarz", "pszczelarka"]}, [],
 		{"spots": [Vector3(1.9, 0.3, 0)], "poses": ["stand"], "gaps": [Rect2i(7, 6, 3, 3)], "door": Vector2i(6, 9)})
 	_building(&"brewery", "Wytwórnia trunków", &"food", Vector2i(13, 11), {&"wood": 22, &"planks": 22, &"stone": 40}, 560,
 		"Na jednym dziedzińcu powstaje cydr z jabłek, piwo ze zboża i chmielu, a z miodu miód pitny, na zmianę, zależnie od tego, co jest pod ręką. Piwowarzy biorą tylko nadwyżki, więc chleba nikomu nie zabraknie. Beczki idą na sprzedaż i na święto plonów. Każdą partię ktoś musi spróbować. Bardzo poważnie.",

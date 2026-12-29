@@ -461,6 +461,9 @@ func _refresh() -> void:
 	if def.harvest == &"tree":
 		lines.append("Drzewa w zasięgu %d m: %d" % [def.work_radius,
 			_sim.production.trees_in_radius(ProductionSystem.centre(b), def.work_radius)])
+	elif def.harvest == ProductionSystem.BEES:
+		var near := Pollination.around(_sim, ProductionSystem.centre(b), def.work_radius)
+		lines.append("Pszczoły pomagają sadom i ogrodom do %d m stąd (+%d%%): %s" % [def.work_radius, Pollination.MORE, str(near) if near else "żadnego tu jeszcze nie ma"])
 	elif def.harvest == &"fish":
 		var g := _sim.routine.grounds(b)
 		lines.append("Łódki: %d · miejsca z wędką: %d" % [g.boats, g.places.size()])
@@ -642,6 +645,8 @@ func _add_rain(lines: PackedStringArray, b: Building) -> void:
 func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
 	if b.manured:
 		lines.append(UiTheme.colored("Nawiezione przez pasterza: plon większy o %d%%" % roundi((Farming.DUNG_GIVES - 1.0) * 100.0), Color("#3f7a2c")))
+	if Pollination.percent(_sim, def, b.cells):
+		lines.append(UiTheme.colored("Pszczoły z pasieki pomagają: plon większy o %d%%" % Pollination.MORE, Color("#3f7a2c")))
 	if def.garden:
 		_add_garden(lines, b, def)
 		return

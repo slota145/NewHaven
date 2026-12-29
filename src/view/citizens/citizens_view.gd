@@ -213,6 +213,9 @@ var _still: Dictionary[int, float] = {}
 var _standing: Dictionary[int, Vector3] = {}
 var _standing_before: Dictionary[int, Vector3] = {}
 ## Seconds of the gestures (they wait while the game is paused), and until when somebody talks or greets the player.
+## Where bees are in orchards, looked up now and then.
+var _bees_at: Dictionary[int, Array] = {}
+var _next_bees := 0.0
 var _seconds := 0.0
 var _talks: Dictionary[int, float] = {}
 var _greets: Dictionary[int, float] = {}
@@ -619,6 +622,7 @@ func _process(delta: float) -> void:
 		_moor()
 		_bakeries(time)
 		_leather()
+		_blossom_bees()
 		_granaries(time)
 		_storehouses(time)
 		_platforms()
@@ -1329,6 +1333,36 @@ func _leather() -> void:
 			if thing[0] == &"bees" and _sim.weather.raining():
 				continue  # no bee likes to get wet
 			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+
+
+## Where bees are around the crown of a tree: slowly from flower to flower.
+func _around_crown(i: int) -> Vector3:
+	var a := i * 2.4 + _seconds * 0.12 * (1.0 if i % 2 else -1.0)
+	return Vector3(cos(a) * 2.35, 0.1 + 0.4 * sin(_seconds * 0.9 + i), sin(a) * 2.35)
+
+
+## Bees of an apiary near by in the blossom of orchards.
+func _blossom_bees() -> void:
+	if buildings == null or not _sim.setup or _sim.weather.raining():
+		return
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	if minute < 7 * 60 or minute > 19 * 60 or not _sim.calendar.season(_sim.tick) in [0, 1]:
+		return
+	for id: int in _sim.buildings.buildings:
+		var b: Building = _sim.buildings.buildings[id]
+		if not b.done or b.def_id != &"orchard" or _unseen(b, 90.0):
+			continue
+		var field := buildings.field(id) as OrchardNode
+		if field == null:
+			continue
+		if _next_bees <= 0.0 or not _bees_at.has(id):
+			_bees_at[id] = field.blossom() if Pollination.percent(_sim, _sim.building_defs[b.def_id], b.cells) else [] as Array[Vector3]
+		var i := 0
+		for at: Vector3 in _bees_at[id] + _bees_at[id]:  # two swarms to a tree
+			i += 1
+			var a := _seconds * (0.8 + 0.13 * (i % 4)) * (1.0 if i % 2 else -1.0) + i * 1.7
+			_show_load(&"bees", Transform3D(Basis(Vector3.UP, a) * Basis.from_scale(Vector3(1.4 if i % 2 else -1.4, 1.4, 1.4)), at + _around_crown(i)))
+	_next_bees = 1.5 if _next_bees <= 0.0 else _next_bees - get_process_delta_time()
 
 
 func _show_cat(id: int, what: StringName, at: Transform3D) -> void:
