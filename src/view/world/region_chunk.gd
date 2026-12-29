@@ -40,7 +40,7 @@ class Job:
 	var trees: Array[PackedFloat32Array] = []
 
 	## Rows of cells worked out in one step.
-	const ROWS := 8
+	const ROWS := 4
 	var _near: TerrainMesher.Near
 
 	func run() -> void:
@@ -62,9 +62,8 @@ class Job:
 					crowns = standing
 				meshes = TerrainMesher.build_coarse(map, chunk.key.x, chunk.key.y, RegionView.CHUNK, BLOCKS[way], colors, vegetation, crowns)
 			return not with_trees
-		for cells: PackedInt32Array in standing:
-			trees.append(RegionChunk.tree_buffer(map, cells))
-		return true
+		trees.append(RegionChunk.tree_buffer(map, standing[trees.size()]))
+		return trees.size() == standing.size()
 
 
 ## Where the trees stand and how they are tinted, as MultiMesh wants it.

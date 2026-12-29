@@ -9,16 +9,19 @@ const CHUNK := 32
 ## Regions bigger than this (m) are drawn in full only around the camera.
 const STREAM_FROM := 256
 ## Chunks nearer than this to the place the camera looks at are drawn NEAR (from close by, and from high above, where single
-## cells are hardly seen) and MIDDLE (m); they are swapped back only when they are SLACK further away.
+## cells are hardly seen) and MIDDLE (m, the same two); they are swapped back only when they are SLACK further away.
 const NEAR_M := Vector2(125.0, 40.0)
-const MIDDLE_M := 300.0
+const MIDDLE_M := Vector2(230.0, 300.0)
 const SLACK := 24.0
 ## From further away than this trees throw the shadows of simpler ones (m); closer again by a tenth, whole ones.
 const SIMPLE_SHADOWS_FROM := 70.0
 ## Time of a frame for working out chunks, and when many wait (us).
 const BUDGET_USEC := 1500
-const HURRY_USEC := 3000
+const HURRY_USEC := 2500
 const MANY := 16
+## So many wait that coarse land would come close to the camera: then as much time as before.
+const FLOOD := 120
+const FLOOD_USEC := 4000
 ## Chunks looked over in one frame.
 const SCAN := 160
 ## The camera went so far: time to look at the chunks again (m).
@@ -61,6 +64,7 @@ var _stream := false
 var rig: CameraRig
 var _looked_at := Vector2.INF
 var _near := NEAR_M.x
+var _middle := MIDDLE_M.x
 ## Looking over the chunks for a new place of the camera goes on for a few frames: the next one (-1 = not now), and those
 ## found so far that have to be drawn another way.
 var _scan := -1
@@ -238,15 +242,19 @@ func _process(_delta: float) -> void:
 	var at := Vector2(rig.target.x, rig.target.z)
 	if _scan < 0 and (at.distance_to(_looked_at) > LOOK_AGAIN or absf(_near_m() - _near) > LOOK_AGAIN):
 		_look_from(at)
+	var from := Time.get_ticks_usec()
 	if _scan >= 0:
 		_look_over(SCAN)
 	if _job == null and _waiting.is_empty():
 		return
-	var until := Time.get_ticks_usec() + (HURRY_USEC if _waiting.size() > MANY else BUDGET_USEC)
+	var until := from + (FLOOD_USEC if _waiting.size() > FLOOD else HURRY_USEC if _waiting.size() > MANY else BUDGET_USEC)
 	while Time.get_ticks_usec() < until:
 		if _job:
 			if _job.step():
+				# sending it to the graphics card takes its time as well: enough for this frame
 				_finish_job()
+				if _waiting.size() < FLOOD:
+					break
 		elif _waiting.is_empty():
 			break
 		else:
@@ -298,6 +306,7 @@ func _look(at: Vector2) -> void:
 func _look_from(at: Vector2) -> void:
 	_looked_at = at
 	_near = _near_m()
+	_middle = lerpf(MIDDLE_M.x, MIDDLE_M.y, smoothstep(120.0, 250.0, rig.distance)) if rig else MIDDLE_M.y
 	_scan = 0
 	_seen_from = at
 	_found.clear()
@@ -326,7 +335,7 @@ func _way_for(chunk: RegionChunk, at: Vector2) -> int:
 	var d := chunk.distance_to(at)
 	if d < _near + (SLACK if chunk.shown == RegionChunk.NEAR else 0.0):
 		return RegionChunk.NEAR
-	if d < MIDDLE_M + (SLACK if chunk.shown == RegionChunk.MIDDLE else 0.0):
+	if d < _middle + (SLACK if chunk.shown == RegionChunk.MIDDLE else 0.0):
 		return RegionChunk.MIDDLE
 	return RegionChunk.FAR
 
