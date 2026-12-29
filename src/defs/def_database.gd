@@ -61,13 +61,15 @@ func load_all() -> void:
 		for good: StringName in b.build_cost:
 			if not goods.has(good):
 				errors.append("building %s costs an unknown good %s" % [b.id, good])
-		for good: StringName in b.recipe_inputs.keys() + b.recipe_outputs.keys() + b.second_inputs.keys() + b.second_outputs.keys():
+		for good: StringName in b.recipe_inputs.keys() + b.recipe_outputs.keys() + b.second_inputs.keys() + b.second_outputs.keys() + b.third_inputs.keys() + b.third_outputs.keys():
 			if not goods.has(good):
 				errors.append("building %s uses an unknown good %s in its recipe" % [b.id, good])
-		if b.harvest != &"" and b.harvest not in [&"tree", &"fish", &"sea_fish", &"game", &"forage", &"hens", &"sheep", &"pigs", &"cows"]:
+		if b.harvest != &"" and b.harvest not in [&"tree", &"fish", &"sea_fish", &"game", &"forage", &"hens", &"sheep", &"pigs", &"cows", &"bees"]:
 			errors.append("building %s harvests an unknown thing %s" % [b.id, b.harvest])
-		if b.harvest != &"" and b.harvest not in [&"sea_fish", &"sheep", &"pigs", &"cows"] and b.work_radius < 1:
+		if b.harvest != &"" and b.harvest not in [&"sea_fish", &"sheep", &"pigs", &"cows", &"bees"] and b.work_radius < 1:
 			errors.append("building %s harvests without a work radius" % b.id)
+		if b.land != &"" and b.land not in GameSetup.LANDS:
+			errors.append("building %s stands in an unknown land %s" % [b.id, b.land])
 		if b.footprint.x < 1 or b.footprint.y < 1:
 			errors.append("building %s has an empty footprint" % b.id)
 	letters.clear()

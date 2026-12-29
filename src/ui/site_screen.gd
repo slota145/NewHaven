@@ -446,9 +446,9 @@ func _draw_pin(i: int) -> void:
 
 ## What the land there is known for, under its name.
 func _draw_gifts(which: int, top: Vector2) -> void:
-	var goods := LandGifts.KNOWN_FOR[LandGifts.land_at(world_seed, which)]
+	var goods := LandGifts.signs(LandGifts.land_at(world_seed, which))
 	for k: int in goods.size():
-		var id := "good_" + String(goods[k][0])
+		var id := "good_" + String(goods[k])
 		if not _textures.has(id):
 			_textures[id] = UiTheme.icon(id)
 		_things.draw_texture_rect(_textures[id], Rect2(top + Vector2((k - goods.size() * 0.5) * 60.0, 0), Vector2(56, 56)), false)

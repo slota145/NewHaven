@@ -21,6 +21,12 @@ const KNOWN_FOR: Dictionary[StringName, Array] = {
 	&"woods": [[&"wood", &"woodcutter"], [&"mushrooms", &"gatherer_hut"], [&"meat", &"hunter_lodge"]],
 }
 
+## What is found in this kind of land and nowhere else: [good, the building it comes from]. Only new buildings are bound to a
+## land (BuildingDef.land), so nothing anybody already had is taken away.
+const TREASURE: Dictionary[StringName, Array] = {
+	&"woods": [&"honey", &"apiary"],
+}
+
 ## The kind of this land.
 var land: StringName
 
@@ -36,6 +42,26 @@ static func land_at(world_seed: int, site: int) -> StringName:
 
 static func percent_in(where: StringName, def_id: StringName) -> int:
 	return (GIVES.get(where, {}) as Dictionary).get(def_id, 0)
+
+
+## The treasure of a kind of land (&"" = none yet).
+static func treasure_of(where: StringName) -> StringName:
+	return TREASURE[where][0] if TREASURE.has(where) else &""
+
+
+## The goods that stand for a kind of land on maps; the treasure, if there is one, is the last.
+static func signs(where: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for one: Array in KNOWN_FOR[where]:
+		out.append(one[0])
+	if TREASURE.has(where):
+		out.append(TREASURE[where][0])
+	return out
+
+
+## Such a building can stand in this land.
+func allows(def: BuildingDef) -> bool:
+	return def.land == &"" or def.land == land
 
 
 ## Percent more this land gives there (0 = as everywhere).

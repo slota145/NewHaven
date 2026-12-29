@@ -46,12 +46,12 @@ func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int
 		row.add_child(UiTheme.ink(note, 15))
 
 
-## A little tag in the corner: this land gives more there.
-func praise(text: String) -> void:
+## A little tag in the corner: this land gives more there, or has it alone.
+func praise(text: String, color := GiftRow.GREEN) -> void:
 	var tag := PanelContainer.new()
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var look := StyleBoxFlat.new()
-	look.bg_color = GiftRow.GREEN
+	look.bg_color = color
 	look.border_color = UiTheme.OUTLINE
 	look.set_border_width_all(2)
 	look.set_corner_radius_all(8)

@@ -32,6 +32,8 @@ extends Resource
 @export var build_time: int = 240
 ## Ground it may stand on (TerrainDef ids); empty = any buildable ground.
 @export var allowed_terrain: Array[StringName] = []
+## The only kind of land (GameSetup.LANDS) where it can stand, because its treasure is there; empty = everywhere.
+@export var land: StringName = &""
 ## Cells of the footprint that must be bare rock (for a quarry; it may then stand on rock).
 @export var rock_cells: int = 0
 ## Levelling a slope (in 0.25 m steps): the building may dig into the ground by up to max_cut (the ground
@@ -58,9 +60,13 @@ extends Resource
 ## Another recipe with the same time (empty = none): it takes turns with the first one whenever there is what it needs.
 @export var second_inputs: Dictionary[StringName, int] = {}
 @export var second_outputs: Dictionary[StringName, int] = {}
+## And one more, usually with something rare.
+@export var third_inputs: Dictionary[StringName, int] = {}
+@export var third_outputs: Dictionary[StringName, int] = {}
 ## What each cycle takes from the land: &"tree" = cuts the nearest tree within work_radius; &"fish" = its people fish
 ## at the water within work_radius; &"game" = its people hunt; &"forage" = they gather what ripens;
-## &"hens" = they keep hens; &"sheep" = they keep sheep on a pasture; &"pigs" = pigs in a pen; &"cows" = cows on a pasture.
+## &"hens" = they keep hens; &"sheep" = they keep sheep on a pasture; &"pigs" = pigs in a pen; &"cows" = cows on a pasture;
+## &"bees" = bees, which bring nothing in winter.
 @export var harvest: StringName = &""
 ## Metres from the building's centre.
 @export var work_radius: int = 0
@@ -150,6 +156,16 @@ func sown() -> bool:
 ## What is planted there stays for good.
 func perennial() -> bool:
 	return orchard or hops
+
+
+## Its recipes: [what it takes, what it gives].
+func recipes() -> Array[Array]:
+	var out: Array[Array] = [[recipe_inputs, recipe_outputs]]
+	if not second_outputs.is_empty():
+		out.append([second_inputs, second_outputs])
+	if not third_outputs.is_empty():
+		out.append([third_inputs, third_outputs])
+	return out
 
 
 ## Size of the building itself, without what was added.

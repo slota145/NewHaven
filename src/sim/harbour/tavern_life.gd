@@ -12,7 +12,7 @@ extends RefCounted
 const OPEN := 10 * 60
 const LAST_CALL := 22 * 60
 const CLOSE := 23 * 60
-const DRINKS: Array[StringName] = [&"beer", &"cider"]
+const DRINKS: Array[StringName] = [&"beer", &"cider", &"mead"]
 const FOOD: Array[StringName] = [&"cheese", &"fish"]
 ## At the inn: bread and cheese, and apples as pie (as juice for children).
 const JUICE := &"apples"
@@ -164,7 +164,7 @@ static func anything(b: Building) -> bool:
 
 
 static func has_drinks(b: Building) -> bool:
-	return b.input.get(DRINKS[0], 0) + b.input.get(DRINKS[1], 0) > 0
+	return DRINKS.any(func(good: StringName) -> bool: return b.input.get(good, 0) > 0)
 
 
 func status(b: Building) -> ProductionSystem.Status:
@@ -284,8 +284,8 @@ func _pour(b: Building, turn: int, child := false) -> StringName:
 		return JUICE
 	var lists: Array[Array] = [DRINKS, INN_FOOD if is_inn(b) else FOOD]
 	for list: Array in lists:
-		for i: int in 2:
-			var good: StringName = list[(turn + i) % 2]
+		for i: int in list.size():
+			var good: StringName = list[(turn + i) % list.size()]
 			if b.input.get(good, 0) > 0:
 				b.input[good] -= 1
 				served += 1

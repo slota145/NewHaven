@@ -410,8 +410,12 @@ func _refresh() -> void:
 	elif Shepherding.keeps(def):
 		recipe = "Wełna ze strzyżenia wiosną i jesienią, a z nadwyżki stada trochę mięsa. Latem pasterz kosi siano na zimę."
 	elif not def.second_outputs.is_empty():
-		recipe = "%s  →  %s\nalbo  %s  →  %s" % [UiStyle.goods_text(def.recipe_inputs, _goods), UiStyle.goods_text(def.recipe_outputs, _goods),
-			UiStyle.goods_text(def.second_inputs, _goods), UiStyle.goods_text(def.second_outputs, _goods)]
+		var ways: Array[String] = []
+		for way: Array in def.recipes():
+			ways.append("%s  →  %s" % [UiStyle.goods_text(way[0], _goods), UiStyle.goods_text(way[1], _goods)])
+		recipe = "\nalbo  ".join(ways)
+	elif def.harvest == ProductionSystem.BEES:
+		recipe = "Od wiosny do jesieni miód, zimą pszczoły śpią w ulach. Z miodu piwowar robi miód pitny, a piekarz pierniki."
 	elif not def.recipe_inputs.is_empty():
 		recipe = UiStyle.goods_text(def.recipe_inputs, _goods) + "  →  " + recipe
 	elif def.harvest == &"tree":
@@ -444,7 +448,7 @@ func _refresh() -> void:
 	elif def.office:
 		_add_office(lines)
 	elif def.luxury and status == ProductionSystem.Status.NO_INPUT:
-		lines.append("Piwowarzy biorą tylko nadwyżki: jabłka, gdy jedzenia jest na ponad %d dni, a zboże, gdy zostaje go w składach na %d dni chleba." % [roundi(Letters.KEEP_FOOD_DAYS), LogisticsSystem.KEEP_GRAIN_DAYS])
+		lines.append("Piwowarzy biorą tylko nadwyżki: miód, gdy jest, jabłka, gdy jedzenia jest na ponad %d dni, a zboże, gdy zostaje go w składach na %d dni chleba." % [roundi(Letters.KEEP_FOOD_DAYS), LogisticsSystem.KEEP_GRAIN_DAYS])
 	var team: PackedStringArray = []
 	for c: Citizen in _sim.workforce.workers_of(b.id):
 		team.append(c.given_name)
@@ -875,4 +879,4 @@ func _add_tavern(lines: PackedStringArray, b: Building, status: ProductionSystem
 			lines.append("Spiżarnia pusta, więc wieczorem nikt nie przyjdzie. Piwo i cydr są z wytwórni trunków, a ser i jabłka tragarze przyniosą, gdy jedzenia jest na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))
 		return
 	if status == ProductionSystem.Status.NO_INPUT or not TavernLife.has_drinks(b):
-		lines.append("Brakuje piwa i cydru (wytwórnia trunków). Ryby i sera tragarze przyniosą, gdy jedzenia jest na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))
+		lines.append("Brakuje piwa, cydru i miodu pitnego (wytwórnia trunków). Ryby i sera tragarze przyniosą, gdy jedzenia jest na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))

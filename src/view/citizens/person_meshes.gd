@@ -19,13 +19,13 @@ const ELDER := &"elder"
 const SAILOR := &"sailor"
 ## Not a trade: whoever lights the lanterns puts it on for the round.
 const LAMPLIGHTER := &"lamplighter"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop", &"smoker"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -303,6 +303,15 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.bib = true
 			c.boots = Color("#3d2c20")
 			c.hat = &"copper_cap"
+		&"apiary":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#f3ecda")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#8a7a4e") if female else Color("#6d5f43")
+			c.apron = Color("#e0a22e")
+			c.bib = true
+			c.boots = Color("#5a3f28")
+			c.hat = &"straw_veil"
 		&"dairy":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#f4ecda")
@@ -997,7 +1006,7 @@ func _hat(hat: StringName) -> void:
 				_b(h, f, _dark(c, 0.85), -1.1, 29.8, -5.9, 1.1, 31.6, -4.8)
 				for s: int in [-1, 1]:
 					_b(h, f, c, s * 1.2 - 0.7, 27.2, -5.8, s * 1.2 + 0.7, 30.2, -5.2)
-		&"straw", &"straw_green", &"straw_band", &"straw_sea":
+		&"straw", &"straw_green", &"straw_band", &"straw_sea", &"straw_veil":
 			_round(f, STRAW, 8.0, 31.6, 32.3, 2.2, 0.0, false)
 			_round(f, STRAW_DARK, 7.0, 31.3, 31.6, 1.8)
 			_round(f, LEATHER if hat == &"straw" else Color("#2f7f7b") if hat == &"straw_sea" else Color("#a8452f") if hat == &"straw_band" else Color("#587a3a"), 4.95, 32.3, 33.3, 0.8)
@@ -1006,6 +1015,12 @@ func _hat(hat: StringName) -> void:
 			for i: int in 6:
 				_b(h, f, STRAW_DARK, -6.6 + i * 2.5, 32.3, 5.2, -6.0 + i * 2.5, 32.42, 7.0)
 				_b(h, f, STRAW_DARK, -6.6 + i * 2.5, 32.3, -7.0, -6.0 + i * 2.5, 32.42, -5.2)
+			if hat == &"straw_veil" and _detail:
+				# linen down to the shoulders, thrown open in front of the face
+				var linen := Color("#efe6cc")
+				_b(h, f, linen, -6.4, 24.4, -6.4, 6.4, 31.4, -5.7, false)
+				for s: int in [-1, 1]:
+					_b(h, f, _dark(linen, 0.95), minf(s * 5.7, s * 6.4), 24.4, -5.7, maxf(s * 5.7, s * 6.4), 31.4, 4.6, false)
 		&"souwester":
 			var c := Color("#e0b43c")
 			_round(f, c, 6.6, 31.2, 32.0, 1.8, -0.5, false)
@@ -1350,6 +1365,11 @@ func _tool(what: StringName) -> void:
 		&"sledge":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -5.0, X + 0.4, Y + 0.4, 13.5)
 			_b(t, f, IRON, X - 1.4, Y - 3.2, 12.0, X + 1.4, Y + 3.2, 15.0)
+		&"smoker":
+			# a little tin with a spout and bellows
+			_b(t, f, Color("#8b9096"), X - 1.3, Y - 1.6, 1.4, X + 1.3, Y + 1.9, 4.2)
+			_b(t, f, Color("#6d7278"), X - 0.8, Y + 1.9, 2.4, X + 0.8, Y + 2.7, 5.2)
+			_b(t, f, Color("#a8602f"), X - 1.2, Y - 1.4, -0.6, X + 1.2, Y + 1.4, 1.4)
 		&"ladle":
 			_b(t, f, HANDLE, X - 0.3, Y - 0.3, -2.0, X + 0.3, Y + 0.3, 6.4)
 			_b(t, f, _dark(HANDLE), X - 1.0, Y - 0.7, 6.2, X + 1.0, Y + 0.7, 8.6)

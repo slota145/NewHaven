@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP, NO_PIGS, NO_COWS }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP, NO_PIGS, NO_COWS, WINTERING }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -31,6 +31,7 @@ const STATUS_TEXT := {
 	Status.NO_SHEEP: "Czeka na pierwsze owce",
 	Status.NO_PIGS: "Czeka na pierwsze świnie",
 	Status.NO_COWS: "Czeka na pierwsze krowy",
+	Status.WINTERING: "Pszczoły zimują w ulach",
 }
 ## Statuses that need the player's attention (the view marks the building).
 const PROBLEMS: Array[Status] = [Status.NO_INPUT, Status.NO_TREES, Status.OUTPUT_FULL, Status.NO_WORKERS, Status.NO_CUTTER, Status.NO_PIER, Status.SMALL_CREW, Status.NO_GAME]
@@ -39,6 +40,7 @@ const SEARCH_EVERY := 30
 const MIN_BUFFER := 24
 ## Part of the work on a tree after which it falls; the rest is cutting it up.
 const FELL_AT := 0.55
+const BEES := &"bees"
 const REGROW_EVENT := &"tree_regrow"
 
 var _sim: Simulation
@@ -89,7 +91,7 @@ static func staff(b: Building, def: BuildingDef) -> int:
 ## Goods one cycle gives.
 static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	if b.cells.is_empty() or def.pasture:
-		return def.second_outputs if b.second else def.recipe_outputs
+		return def.recipe_outputs if b.recipe == 0 else def.second_outputs if b.recipe == 1 else def.third_outputs
 	if def.garden:
 		return Crops.harvest(b)
 	var out: Dictionary[StringName, int] = {}
@@ -102,7 +104,7 @@ static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int
 static func made(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	if def.second_outputs.is_empty():
 		return outputs(b, def)
-	return def.recipe_outputs.merged(def.second_outputs)
+	return def.recipe_outputs.merged(def.second_outputs).merged(def.third_outputs)
 
 
 ## 0..1 progress of the current cycle.
@@ -135,7 +137,7 @@ static func needs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 		if _stages_to_begin(b) == 0:
 			return {}
 		return ShipOrder.stage_cost(b, def)
-	return def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs)
+	return def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs).merged(def.third_inputs)
 
 
 ## How much of a good it keeps ready: a shipyard only what the ordered ship still needs.
@@ -149,7 +151,7 @@ static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 	if def.market:
 		return FishMarket.KEEP
 	if not def.recipe_inputs.has(good):
-		return def.second_inputs.get(good, 0) * 3
+		return maxi(def.second_inputs.get(good, 0), def.third_inputs.get(good, 0)) * 3
 	return buffer_limit(def, def.recipe_inputs, good)
 
 
@@ -213,6 +215,8 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if not _plain.has(def.id):
 		_plain[def.id] = not (SeaFishing.fishes(def) or def.harvest == &"fish" or Hunting.hunts_here(def) or ForageSystem.gathers(def)
 			or Poultry.keeps(def) or _sim.herder(def) != null)
+	if def.harvest == BEES and _sim.calendar.season(_sim.tick) == 3:
+		return Status.WINTERING
 	if _plain[def.id]:
 		return _make(b, def, working_hours)
 	if SeaFishing.fishes(def):
@@ -263,9 +267,14 @@ func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 	if not b.cycle_active:
 		var recipe := def.recipe_inputs
 		if not def.second_inputs.is_empty():
-			# the two recipes take turns when both can be made
-			b.second = not b.second and _enough(b, def.second_inputs) or not _enough(b, def.recipe_inputs) and _enough(b, def.second_inputs)
-			recipe = def.second_inputs if b.second else def.recipe_inputs
+			# the recipes take turns as far as they can be made
+			var all_ways := def.recipes()
+			for i: int in range(1, all_ways.size() + 1):
+				var next := (b.recipe + i) % all_ways.size()
+				recipe = all_ways[next][0]
+				if _enough(b, recipe):
+					b.recipe = next
+					break
 		if not _enough(b, recipe):
 			return Status.NO_INPUT
 		if not _output_room(b, def):

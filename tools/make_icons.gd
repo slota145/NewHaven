@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -347,6 +347,18 @@ static func _good(id: StringName) -> ArrayMesh:
 			CowModels.thing(m, &"milk_can")
 		&"cheese":
 			DairyWork.thing(m, &"cheese_cut")
+		&"honey":
+			ApiaryWork.thing(m, &"honey_big")
+		&"mead":
+			var one := MeshBuilder.new()
+			BreweryWork.thing(one, &"cask_mead")
+			m.append(one, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0, 0.3, 0)))
+			for x: float in [-0.13, 0.13]:
+				m.box(Vector3(x - 0.05, -0.02, -0.26), Vector3(x + 0.05, 0.12, 0.26), Color("#7a5232"))
+		&"gingerbread":
+			var one := MeshBuilder.new()
+			ApiaryWork.heart(one, Vector3.ZERO, 1.0, false)
+			m.append(one, Transform3D(Basis(Vector3.RIGHT, 1.0), Vector3.ZERO))
 		&"eggs":
 			# three in a nest
 			for i: int in 14:

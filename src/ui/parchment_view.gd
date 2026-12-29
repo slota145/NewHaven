@@ -618,10 +618,10 @@ func _draw_found() -> void:
 
 ## Pictures of what a land is known for, in a row below its name. Returns the place they take.
 func _draw_gifts(land: StringName, top: Vector2, tall: float, clear := 1.0) -> Rect2:
-	var goods := LandGifts.KNOWN_FOR[land]
+	var goods := LandGifts.signs(land)
 	var place := Rect2(top - Vector2(goods.size() * (tall + 2.0) * 0.5, 0), Vector2(goods.size() * (tall + 2.0), tall))
 	for i: int in goods.size():
-		var id := "good_" + String(goods[i][0])
+		var id := "good_" + String(goods[i])
 		if not _textures.has(id):
 			_textures[id] = _smooth(UiTheme.icon(id))
 		_signs.draw_texture_rect(_textures[id], Rect2(place.position + Vector2(i * (tall + 2.0), 0), Vector2(tall, tall)), false, Color(1, 1, 1, clear))

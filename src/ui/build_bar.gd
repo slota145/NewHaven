@@ -12,7 +12,7 @@ const GROUPS: Array[Array] = [
 	["house", "Domy", [&"housing"], []],
 	["bread", "Jedzenie", [&"food"], []],
 	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden"]],
-	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy"]],
+	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"apiary"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
 	["anchor", "Nabrzeża i pomosty", [], []],
@@ -135,10 +135,14 @@ func _fill() -> void:
 		_add(card)
 	for id: StringName in buildings_of(group, _sim.building_defs):
 		var def: BuildingDef = _sim.building_defs[id]
+		if not _sim.gifts.allows(def):
+			continue  # it belongs to the treasure of another land
 		var free := _sim.setup.free_building or def.build_cost.is_empty()
 		var note := "za darmo" if free else "/ %d m²" % (def.footprint.x * def.footprint.y) if def.field else ""
 		var card := BuildCard.new(UiTheme.icon("build_" + id), def.display_name, FREE if free else def.build_cost, note)
 		card.tooltip_text = def.description
+		if def.land != &"":
+			card.praise("skarb", GiftRow.GOLD)
 		if _sim.gifts.percent(id):
 			card.praise("+%d%%" % _sim.gifts.percent(id))
 		card.pressed.connect(func() -> void:

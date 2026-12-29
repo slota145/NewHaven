@@ -60,8 +60,8 @@ static func things(b: Building, def: BuildingDef, alpha: float, baker: bool, tim
 	var p := ProductionSystem.smooth_progress(b, def, alpha)
 	var busy := baker and b.status == ProductionSystem.Status.WORKING
 	# finished bread that waits to be fetched, at the back of the table
-	var raw := &"cake_raw" if b.second else &"loaf_raw"
-	var done := &"cake" if b.second else &"loaf"
+	var raw := &"gingerbread_raw" if b.recipe == 2 else &"cake_raw" if b.second else &"loaf_raw"
+	var done := &"gingerbread_heart" if b.recipe == 2 else &"cake" if b.second else &"loaf"
 	var ready := mini(b.output.get(&"bread", 0), 12)
 	for i: int in ready:
 		@warning_ignore("integer_division")
@@ -70,6 +70,10 @@ static func things(b: Building, def: BuildingDef, alpha: float, baker: bool, tim
 		# stacks of six beside it
 		@warning_ignore("integer_division")
 		out.append([&"cake", Transform3D(Basis.IDENTITY, Vector3(-1.95 + (i / 6) * 0.23 + 0.006 * (i % 3), TABLE + (i % 6) * 0.028, -1.5 if ready > 0 else -1.7))])
+	for i: int in mini(b.output.get(&"gingerbread", 0), 12):
+		# hearts leaning in a row at the wall
+		@warning_ignore("integer_division")
+		out.append([&"gingerbread_heart", Transform3D(Basis(Vector3.UP, 0.15 * (i % 3 - 1)), Vector3(-1.0 + (i % 4) * 0.2, TABLE + (i / 4) * 0.034, -1.78))])
 	if b.cycle_active:
 		if p < KNEAD:
 			var s := sin(time * 3.0) if busy else 0.0

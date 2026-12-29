@@ -31,7 +31,7 @@ const SACK := 12
 const RACK: Array[StringName] = [&"hide", &"leather", &"shoes", &"coat", &"wool", &"fish", &"meat", &"bread", &"cabbages", &"carrots", &"onions", &"turnips", &"beans", &"pumpkins"]
 const FORAGED: Array[StringName] = [&"berries", &"mushrooms", &"herbs", &"nuts", &"apples"]
 ## Rare things from far away (and fragrant hops, cider and beer) stand by themselves beside the stones, where everybody can admire them.
-const FROM_AFAR: Array[StringName] = [&"spices", &"glass", &"seedlings", &"hops", &"cider", &"beer"]
+const FROM_AFAR: Array[StringName] = [&"spices", &"glass", &"seedlings", &"hops", &"cider", &"beer", &"honey", &"mead"]
 ## Bundles that find room.
 const WOOD_MOST := 24
 const PLANKS_MOST := 18
@@ -180,7 +180,7 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 		for i: int in bundles(stock, RACK[k], CRATE, 2):
 			out.append([RACK[k], on_rack(k * 2 + i)])
 	# one place is left for cheese, milk, eggs, pancakes and what was gathered: the first of them that there is
-	for good: StringName in [&"cheese", &"milk", &"eggs", &"pancakes"] + FORAGED:
+	for good: StringName in [&"cheese", &"milk", &"eggs", &"gingerbread", &"pancakes"] + FORAGED:
 		if stock.get(good, 0) > 0:
 			out.append([good, on_rack(RACK.size() * 2)])
 			break

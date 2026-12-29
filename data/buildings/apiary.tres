@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_ggfxf"]
+
+[resource]
+script = ExtResource("1_ggfxf")
+id = &"apiary"
+display_name = "Pasieka"
+description = "Skarb puszczy: leśne pszczoły. Pszczelarz uspokaja je dymkiem, wyjmuje plastry, wyciska miód i stawia go w garnkach na półce. Zimą pszczoły śpią. Z miodu piwowar robi miód pitny, piekarz pierniki, a kupcy z daleka chętnie wezmą resztę."
+category = &"food"
+footprint = Vector2i(10, 9)
+gaps = Array[Rect2i]([Rect2i(7, 6, 3, 3)])
+door = Vector2i(6, 9)
+build_cost = Dictionary[StringName, int]({
+&"planks": 6,
+&"wood": 14
+})
+build_time = 260
+land = &"woods"
+workers = 1
+job_male = "pszczelarz"
+job_female = "pszczelarka"
+recipe_outputs = Dictionary[StringName, int]({
+&"honey": 2
+})
+recipe_time = 120
+harvest = &"bees"
+buffer_cycles = 6
+wall_color = Color(0.73, 0.52, 0.28, 1)
+roof_color = Color(0.85, 0.7, 0.35, 1)
+wall_height = 2.5
+work_spots = Array[Vector3]([Vector3(1.9, 0.3, 0)])
+work_poses = Array[String](["stand"])

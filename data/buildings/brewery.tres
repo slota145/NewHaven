@@ -6,7 +6,7 @@
 script = ExtResource("1_psy8p")
 id = &"brewery"
 display_name = "Wytwórnia trunków"
-description = "Na jednym dziedzińcu powstaje cydr z jabłek i piwo ze zboża i chmielu, na zmianę, zależnie od tego, co jest pod ręką. Piwowarzy biorą tylko nadwyżki, więc chleba nikomu nie zabraknie. Beczki idą na sprzedaż i na święto plonów. Każdą partię ktoś musi spróbować. Bardzo poważnie."
+description = "Na jednym dziedzińcu powstaje cydr z jabłek, piwo ze zboża i chmielu, a z miodu miód pitny, na zmianę, zależnie od tego, co jest pod ręką. Piwowarzy biorą tylko nadwyżki, więc chleba nikomu nie zabraknie. Beczki idą na sprzedaż i na święto plonów. Każdą partię ktoś musi spróbować. Bardzo poważnie."
 category = &"food"
 footprint = Vector2i(13, 11)
 gaps = Array[Rect2i]([Rect2i(10, 8, 3, 3)])
@@ -33,6 +33,12 @@ second_inputs = Dictionary[StringName, int]({
 })
 second_outputs = Dictionary[StringName, int]({
 &"beer": 2
+})
+third_inputs = Dictionary[StringName, int]({
+&"honey": 3
+})
+third_outputs = Dictionary[StringName, int]({
+&"mead": 2
 })
 buffer_cycles = 6
 wall_color = Color(0.62, 0.6, 0.56, 1)

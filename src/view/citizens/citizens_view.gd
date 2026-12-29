@@ -1293,7 +1293,7 @@ func _craft_load(c: Citizen) -> StringName:
 		return MarketWork.carries(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if b.status != ProductionSystem.Status.WORKING or not b.cycle_active:
 		return &""
-	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b), b.second)
+	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b), b.recipe)
 
 
 ## The middle of a ship at a pier (INF = it is not there).
@@ -1326,6 +1326,8 @@ func _leather() -> void:
 			if c and _turn_of(c, id) == 0:
 				walking = _behind.has(who) and _behind[who].length_squared() >= 0.01 and _craft_load(c) != &""
 		for thing: Array in LeatherWork.things(b, _progress(b), walking, _seconds):
+			if thing[0] == &"bees" and _sim.weather.raining():
+				continue  # no bee likes to get wet
 			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 
 
@@ -1775,7 +1777,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.market or def.office:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -2762,7 +2764,9 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 		return &"smith_hammer"
 	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:
 		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit in [PastureModels.PASTURE, StyModels.PEN, CowModels.PASTURE] else &"grain_shovel"
-	if outfit == DairyModels.DAIRY and pose >= 140.0 and pose < 142.0:
+	if outfit == ApiaryModels.APIARY and floori(pose) == ApiaryWork.BUSY:
+		return &"smoker"
+	if outfit in [DairyModels.DAIRY, ApiaryModels.APIARY] and pose >= 140.0 and pose < 142.0:
 		return &"pail_pour"
 	if outfit == StyModels.PEN and pose >= 138.0:
 		return &"pail_pour" if pose >= 140.0 and pose < 142.0 else &""

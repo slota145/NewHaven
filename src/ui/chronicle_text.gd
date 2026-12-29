@@ -126,7 +126,7 @@ static func line(entry: Dictionary) -> String:
 		"feast":
 			return "Święto plonów trwa! Grają, tańczą i nikt nie myśli o spaniu."
 		"feast_barrel":
-			return "Na święto wtoczyła się beczka: %s. Orkiestra od razu gra weselej!" % ("cydr" if a == "cider" else "piwo")
+			return "Na święto wtoczyła się beczka: %s. Orkiestra od razu gra weselej!" % ("cydr" if a == "cider" else "miód pitny" if a == "mead" else "piwo")
 		"first_forage":
 			return "Zbieracze przynieśli pierwszy kosz z lasu. Pachnie cała chata!"
 		"first_game":

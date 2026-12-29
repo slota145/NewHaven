@@ -375,7 +375,9 @@ static func load_of(good: StringName) -> ArrayMesh:
 			CowModels.thing(b, good)
 		&"cheese", &"cheese_wheel", &"cheese_raw", &"cheese_cut", &"cheese_mould", &"curd", &"kettle_milk", &"press_board":
 			DairyWork.thing(b, good)
-		&"cider", &"beer", &"cask_cider", &"cask_beer", &"apple_bar", &"apple_stone", &"mill_apples", &"mill_pulp", &"pulp_pail", &"tub_pulp", &"cider_press", &"juice_drop", &"wort_drop", &"mash", &"hop_bit":
+		&"honey", &"honey_pot", &"honey_pot_open", &"comb", &"honey_pool", &"honey_drop", &"bees", &"gingerbread", &"gingerbread_heart", &"gingerbread_raw":
+			ApiaryWork.thing(b, good)
+		&"cider", &"beer", &"mead", &"cask_mead", &"cask_cider", &"cask_beer", &"apple_bar", &"apple_stone", &"mill_apples", &"mill_pulp", &"pulp_pail", &"tub_pulp", &"cider_press", &"juice_drop", &"wort_drop", &"mash", &"hop_bit":
 			BreweryWork.thing(b, good)
 		&"tray":
 			TavernWork.thing(b, good)

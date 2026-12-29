@@ -86,11 +86,11 @@ static func pose(turn: int, p: float, time: float, beer: bool) -> float:
 
 
 ## In the arms on the way from one place to the next.
-static func carries(turn: int, p: float, beer: bool) -> StringName:
+static func carries(turn: int, p: float, recipe: int) -> StringName:
 	if p >= PRESSED:
 		return &""
-	if beer:
-		return &"hops" if turn == 1 and p >= TO_KETTLE and p < HOPPED else &""
+	if recipe:
+		return (&"hops" if recipe == 1 else &"honey_pot_open") if turn == 1 and p >= TO_KETTLE and p < HOPPED else &""
 	return &"pulp_pail" if p >= MILLED else &""
 
 
@@ -142,12 +142,28 @@ static func on_rack(k: int, beer: bool) -> Vector3:
 	return BreweryModels.RACK + Vector3(0, (k / 5) * BreweryModels.RACK_UP, (k % 5 + (5 if beer else 0)) * BreweryModels.RACK_STEP)
 
 
+## Something lies on this place of the lower row (cider and beer fill theirs from the other end than mead).
+static func mead_below(b: Building, k: int, beers: bool) -> bool:
+	var others := ceili(b.output.get(&"beer" if beers else &"cider", 0) / float(EACH))
+	return k < others or ceili(b.output.get(&"mead", 0) / float(EACH)) > 0
+
+
 static func things(b: Building, p: float, walking: bool, time: float) -> Array[Array]:
 	var out: Array[Array] = []
 	var y := BuildingModels.FLOOR_Y
 	for good: StringName in [&"cider", &"beer"]:
 		for k: int in mini(ceili(b.output.get(good, 0) / float(EACH)), ON_RACK):
 			out.append([StringName("cask_" + good), Transform3D(Basis(Vector3.RIGHT, 0.5 * (k * 7 % 5 - 2) * 0.12), on_rack(k, good == &"beer"))])
+	# mead takes the places that are left, the lower ones first
+	var mead := mini(ceili(b.output.get(&"mead", 0) / float(EACH)), ON_RACK)
+	for slot: int in ON_RACK * 2:
+		var beers := slot % 10 < 5
+		@warning_ignore("integer_division")
+		var k := slot / 10 * 5 + 4 - slot % 5
+		var below := k < 5 or mead_below(b, k - 5, beers)
+		if mead > 0 and below and k >= ceili(b.output.get(&"beer" if beers else &"cider", 0) / float(EACH)):
+			out.append([&"cask_mead", Transform3D(Basis.IDENTITY, on_rack(k, beers))])
+			mead -= 1
 	for i: int in mini(ceili(b.input.get(&"apples", 0) / 4.0), 6):
 		var at := Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.1 * (i % 3 - 1)), Vector3(5.82, y + 0.16, -1.05 + i * 0.58))
 		out.append([&"basket", at])
@@ -156,7 +172,10 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		out.append([&"grain_sack", Transform3D(Basis(Vector3.UP, 0.25 * (i - 1)), Vector3(1.12 + i * 0.46, y + 0.3, -0.62 - 0.05 * (i % 2)))])
 	for i: int in mini(ceili(b.input.get(&"hops", 0) / 2.0), 3):
 		out.append([&"hops", Transform3D(Basis(Vector3.UP, 0.4 * i), Vector3(2.05 + (i % 2) * 0.42, y + 0.18, -1.12 - (0.5 if i == 2 else 0.0)))])
+	for i: int in mini(b.input.get(&"honey", 0), 4):
+		out.append([&"honey_pot", Transform3D(Basis(Vector3.UP, i * 0.9), Vector3(2.95 + (i % 2) * 0.26, y, -0.75 - (0.28 if i > 1 else 0.0)))])
 	var works := b.cycle_active
+	var mead_now := b.recipe == 2
 	var cider := works and not b.second
 	var beer := works and b.second
 	# the mill: its stone runs round and turns
@@ -195,17 +214,17 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 				var t := fposmod(time * 0.35 + i * 0.2, 1.0)
 				out.append([&"puff", Transform3D(Basis.from_scale(Vector3.ONE * (0.9 + 1.6 * t)), BreweryModels.TUN + Vector3(0.3 * sin(i * 2.3 + t), 0.95 + 0.9 * t, 0.28 * cos(i * 1.7) + 0.2 * t))])
 		if p >= TO_KETTLE + 0.05 and p < HOPPED and b.workers > 1:
-			out.append([&"hops", Transform3D(Basis(Vector3.RIGHT, -1.15), Vector3(AT_HATCH.x, 1.52, 0.66))])
+			out.append([&"honey_pot_open" if mead_now else &"hops", Transform3D(Basis(Vector3.RIGHT, -1.15), Vector3(AT_HATCH.x, 1.52, 0.66))])
 			for i: int in 6:
 				var t := fposmod(time * 1.6 + i / 6.0, 1.0)
-				out.append([&"hop_bit", Transform3D(Basis(Vector3.UP, i * 1.3 + t * 5.0), BreweryModels.HATCH + Vector3(0.05 * sin(i * 2.0), 0.12 - 0.2 * t * t, 0.02 - 0.06 * t))])
+				out.append([&"honey_drop" if mead_now else &"hop_bit", Transform3D(Basis(Vector3.UP, i * 1.3 + t * 5.0), BreweryModels.HATCH + Vector3(0.05 * sin(i * 2.0), 0.12 - 0.2 * t * t, 0.02 - 0.06 * t))])
 		if p >= STIRRED and p < PRESSED and not walking:
 			for i: int in 5:
 				var t := fposmod(time * 1.7 + i * 0.2, 1.0)
 				out.append([&"wort_drop", Transform3D(Basis.IDENTITY, Vector3(UNDER_SPOUT.x, 0.96 - 0.38 * t * t, UNDER_SPOUT.z))])
 	# the barrel: first it waits to be filled, then it rolls
 	if works and p >= (STIRRED if beer else MILLED):
-		var kind := &"cask_beer" if beer else &"cask_cider"
+		var kind := &"cask_mead" if mead_now else &"cask_beer" if beer else &"cask_cider"
 		if p < PRESSED or walking and p < PRESSED + 0.04:
 			var at := UNDER_SPOUT if beer else BY_PRESS
 			out.append([kind, Transform3D(Basis(Vector3.UP, PI * 0.5 if beer else 0.3), at + Vector3(0, y + CASK_R, 0))])
@@ -219,10 +238,15 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 # --- the things ---------------------------------------------------------------------------------------------
 
 ## An apple or a hop cone painted on something flat: u along it, n out of it.
-static func mark(m: MeshBuilder, at: Vector3, u: Vector3, n: Vector3, hop: bool, size: float) -> void:
+static func mark(m: MeshBuilder, at: Vector3, u: Vector3, n: Vector3, hop: bool, size: float, comb := false) -> void:
 	var parts: Array[Array] = [[-0.08, 0.08, -0.05, 0.06, RED], [-0.055, 0.055, -0.075, -0.04, RED], [-0.055, 0.055, 0.05, 0.075, RED], [-0.012, 0.012, 0.07, 0.12, WorkshopModels.WOOD], [0.012, 0.07, 0.085, 0.12, LEAF]]
 	if hop:
 		parts = [[-0.03, 0.03, -0.11, -0.07, HOP], [-0.055, 0.055, -0.07, -0.02, HOP], [-0.075, 0.075, -0.02, 0.04, WorkshopModels._tint(HOP, 1.12)], [-0.05, 0.05, 0.04, 0.08, HOP], [-0.012, 0.012, 0.08, 0.12, LEAF], [-0.09, -0.015, 0.075, 0.11, LEAF]]
+	if comb:
+		parts = []
+		for cell: Vector2 in [Vector2(-0.048, 0.03), Vector2(0.048, 0.03), Vector2(0, -0.05)]:
+			parts.append([cell.x - 0.02, cell.x + 0.02, cell.y - 0.04, cell.y + 0.04, ApiaryWork.HONEY])
+			parts.append([cell.x - 0.04, cell.x + 0.04, cell.y - 0.022, cell.y + 0.022, ApiaryWork.HONEY])
 	for part: Array in parts:
 		var a := at + (u * float(part[0]) + Vector3.UP * float(part[2])) * size
 		var b := at + (u * float(part[1]) + Vector3.UP * float(part[3])) * size + n * 0.012
@@ -230,7 +254,7 @@ static func mark(m: MeshBuilder, at: Vector3, u: Vector3, n: Vector3, hop: bool,
 
 
 ## A barrel lying across, around its middle: painted on both ends.
-static func _cask(m: MeshBuilder, r: float, half: float, hop: bool) -> void:
+static func _cask(m: MeshBuilder, r: float, half: float, hop: bool, comb := false) -> void:
 	var one := MeshBuilder.new()
 	var wood := Color("#9a6a3e", 0.0)
 	for ring: Array in [[-1.0, -0.62, 0.87, wood], [-0.62, 0.62, 1.0, WorkshopModels._tint(wood, 1.08)], [0.62, 1.0, 0.87, wood], [-0.86, -0.72, 0.93, WorkshopModels.IRON], [0.72, 0.86, 0.93, WorkshopModels.IRON], [-0.36, -0.24, 1.035, WorkshopModels.IRON], [0.24, 0.36, 1.035, WorkshopModels.IRON]]:
@@ -239,7 +263,7 @@ static func _cask(m: MeshBuilder, r: float, half: float, hop: bool) -> void:
 	for way: float in [-1.0, 1.0]:
 		var x := way * (half + 0.002)
 		m.box(Vector3(minf(x, x - way * 0.02), -r * 0.62, -r * 0.62), Vector3(maxf(x, x - way * 0.02), r * 0.62, r * 0.62), WorkshopModels.PALE, true)
-		mark(m, Vector3(x, 0, 0), Vector3(0, 0, -way), Vector3(way, 0, 0), hop, r * 4.6)
+		mark(m, Vector3(x, 0, 0), Vector3(0, 0, -way), Vector3(way, 0, 0), hop, r * 4.6, comb)
 	# the bung
 	m.box(Vector3(-0.03, r, -0.03), Vector3(0.03, r + 0.035, 0.03), WorkshopModels.WOOD)
 
@@ -247,10 +271,10 @@ static func _cask(m: MeshBuilder, r: float, half: float, hop: bool) -> void:
 ## What is drawn by CitizenMeshes.load_of.
 static func thing(m: MeshBuilder, what: StringName) -> void:
 	match what:
-		&"cider", &"beer":
-			_cask(m, 0.19, 0.27, what == &"beer")
-		&"cask_cider", &"cask_beer":
-			_cask(m, CASK_R, 0.33, what == &"cask_beer")
+		&"cider", &"beer", &"mead":
+			_cask(m, 0.19, 0.27, what == &"beer", what == &"mead")
+		&"cask_cider", &"cask_beer", &"cask_mead":
+			_cask(m, CASK_R, 0.33, what == &"cask_beer", what == &"cask_mead")
 		&"apple_bar":
 			m.beam(Vector3(-0.25, 0.62, 0), Vector3(1.78, 1.02, 0), 0.075, WorkshopModels.LIGHT)
 			m.box(Vector3(-0.1, 0.56, -0.1), Vector3(0.1, 0.78, 0.1), WorkshopModels.WOOD, true)

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_ty7xt"]
+
+[resource]
+script = ExtResource("1_ty7xt")
+id = &"honey"
+display_name = "Miód"
+category = &"goods"
+color = Color(0.92, 0.6, 0.18, 1)

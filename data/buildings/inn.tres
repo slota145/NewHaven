@@ -24,7 +24,8 @@ recipe_inputs = Dictionary[StringName, int]({
 &"apples": 1,
 &"beer": 1,
 &"cheese": 1,
-&"cider": 1
+&"cider": 1,
+&"mead": 1
 })
 recipe_outputs = Dictionary[StringName, int]({
 &"gold": 1

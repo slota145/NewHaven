@@ -83,8 +83,12 @@ var flock: Flock
 var herd: FarmHerd
 ## Fields: the shepherd brought dung, the next harvest is larger.
 var manured := false
-## The cycle going on (or the last one) is of the other recipe (BuildingDef.second_inputs).
-var second := false
+## Which recipe the cycle going on (or the last one) is of (BuildingDef.recipes).
+var recipe := 0
+## It is not the first one.
+var second: bool:
+	get:
+		return recipe > 0
 ## Hundredths of a good the land has added so far (LandGifts).
 var spare := 0
 ## ProductionSystem.Status, for the UI.
@@ -155,8 +159,8 @@ func to_dict() -> Dictionary:
 		d["herd"] = herd.to_dict()
 	if manured:
 		d["manured"] = true
-	if second:
-		d["second"] = true
+	if recipe:
+		d["recipe"] = recipe
 	if spare:
 		d["spare"] = spare
 	if face:
@@ -247,5 +251,5 @@ static func from_dict(d: Dictionary) -> Building:
 		b.herd = FarmHerd.from_dict(d["herd"])
 	b.manured = bool(d.get("manured", false))
 	b.spare = int(d.get("spare", 0))
-	b.second = bool(d.get("second", false))
+	b.recipe = int(d.get("recipe", 1 if d.get("second", false) else 0))
 	return b

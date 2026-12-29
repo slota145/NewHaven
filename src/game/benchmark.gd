@@ -18,13 +18,13 @@ const MORE: Array[Array] = [
 	[&"granary", &"coop", &"garden", &"sheep_pasture", &"hunter_lodge", &"tannery"],
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
-	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn"]]
+	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary"]]
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 10
+const TEST := 11
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -343,6 +343,16 @@ func _supply() -> void:
 
 ## The nearest free spot to the camp (or to `near`), 2 m from other buildings. Each kind goes on from where it last found one.
 func _place(id: StringName, near := Vector2i(-1, -1)) -> void:
+	# the test has the treasures of all lands
+	var gifts := runner.simulation.gifts
+	var land := gifts.land
+	var bound := (runner.simulation.building_defs[id] as BuildingDef).land
+	gifts.land = land if bound == &"" else bound
+	_find_place(id, near)
+	gifts.land = land
+
+
+func _find_place(id: StringName, near: Vector2i) -> void:
 	var sim := runner.simulation
 	var def: BuildingDef = sim.building_defs[id]
 	var middle := _centre if near.x < 0 else near

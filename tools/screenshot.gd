@@ -177,6 +177,9 @@ func _run() -> void:
 		await _tavern(game, out, part)
 		quit()
 		return
+	if part.begins_with("apiary_"):
+		await _apiary(game, out, part)
+		return
 	if part.begins_with("brewery_"):
 		await _brewery(game, out, part)
 		quit()
@@ -261,8 +264,8 @@ func _run() -> void:
 		await _masons(game, out)
 		quit()
 		return
-	if part == "baker":
-		await _baker(game, out)
+	if part == "baker" or part == "baker_hearts":
+		await _baker(game, out, part == "baker_hearts")
 		quit()
 		return
 	if part == "birds":
@@ -2968,6 +2971,72 @@ func _tavern(game: Node, out: String, part: String) -> void:
 		return
 
 
+## The apiary: its looks (apiary_look), how it is built (apiary_site), looking in (apiary_open), at work (apiary_work).
+func _apiary(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.gifts.land = &"woods"
+	sim.population.add_settlers(2, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	var o := Vector2i.ZERO
+	for x: int in range(20, size - 40, 3):
+		for z: int in range(20, size - 40, 3):
+			if o == Vector2i.ZERO and _free(sim, Rect2i(x - 3, z - 3, 16, 15)) and sim.buildings.check(&"apiary", Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+				o = Vector2i(x, z)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"apiary", o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * (o.y + 4) + o.x + 5
+	_clear_around(game, middle, 18.0)
+	_hour(sim, 10)
+	if part == "apiary_site":
+		for p: float in [0.1, 0.3, 0.5, 0.65, 0.82, 0.93]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 25.0, 15.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	_hour(sim, 9)
+	b.output[&"honey"] = 13
+	if part == "apiary_look":
+		for yaw: float in [20.0, 330.0, 65.0, 155.0]:
+			_look(game, middle, yaw, 14.0)
+			await _frames(12)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, 20.0, 60.0)
+		await _frames(10)
+		_save(out, "far")
+		return
+	if part == "apiary_open":
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, 20.0, 12.0)
+		await _frames(30)
+		_save(out, "open")
+		return
+	var def: BuildingDef = sim.building_defs[&"apiary"]
+	var done: Dictionary[int, bool] = {}
+	for i: int in 700:
+		sim.step()
+		game.citizens_view._process(0.0)
+		b.output[&"honey"] = clampi(b.output.get(&"honey", 0), 9, 13)
+		var p := ProductionSystem.smooth_progress(b, def, 0.0)
+		var n := [0.07, 0.23, 0.46, 0.64, 0.82, 0.94].find_custom(func(at: float) -> bool: return absf(p - at) < 0.012)
+		var who := sim.workforce.workers_of(b.id)
+		if b.cycle_active and n >= 0 and not done.has(n) and not who.is_empty() and who[0].act == Citizen.Act.WORK and who[0].walk == null:
+			done[n] = true
+			var at := ApiaryWork.place(p)
+			_look_at(game, b, Vector3(at.x, 0.7, at.y), 130.0 if n == 0 else 80.0 if n < 3 else 50.0, 5.0)
+			_arrive(game)
+			await _frames(6)
+			_save(out, "work_%d" % n)
+		if done.size() == 6:
+			break
+
+
 ## The house of cider and beer: its looks (brewery_look), how it is built (brewery_site), looking in (brewery_open), cider
 ## (brewery_cider) and beer (brewery_beer) being made.
 func _brewery(game: Node, out: String, part: String) -> void:
@@ -3024,7 +3093,8 @@ func _brewery(game: Node, out: String, part: String) -> void:
 			await _frames(30)
 			_save(out, "open_%d" % roundi(yaw))
 		return
-	var beer := part in ["brewery_beer", "brewery_stir", "brewery_taste"]
+	var mead := part == "brewery_mead"
+	var beer := part in ["brewery_mead", "brewery_beer", "brewery_stir", "brewery_taste"]
 	_hour(sim, 8)
 	var def: BuildingDef = sim.building_defs[&"brewery"]
 	var done: Dictionary[int, bool] = {}
@@ -3037,6 +3107,10 @@ func _brewery(game: Node, out: String, part: String) -> void:
 	for i: int in 900:
 		stock.call()
 		b.input.erase(&"apples" if beer else &"hops")
+		if mead:
+			b.input.erase(&"hops")
+			b.input[&"honey"] = 9
+			b.output[&"mead"] = 7
 		sim.step()
 		game.citizens_view._process(0.0)
 		var p := ProductionSystem.smooth_progress(b, def, 0.0)
@@ -3707,8 +3781,8 @@ func _masons(game: Node, out: String) -> void:
 			_save(out, "masons_%s_%d" % [goal[0], near])
 
 
-## A baker's round, looking into the bakery.
-func _baker(game: Node, out: String) -> void:
+## The baker's round with bread, or (baker_hearts) with gingerbread.
+func _baker(game: Node, out: String, hearts := false) -> void:
 	var sim: Simulation = game.runner.simulation
 	var clock: SimClock = game.runner.clock
 	sim.setup.free_building = true
@@ -3717,14 +3791,22 @@ func _baker(game: Node, out: String) -> void:
 	var b: Building = sim.buildings.buildings[_place_apart(sim, &"bakery")]
 	var def: BuildingDef = sim.building_defs[b.def_id]
 	b.input[&"flour"] = 24
+	var give := func() -> void:
+		b.input[&"flour"] = 0 if hearts else 24
+		if hearts:
+			for id: StringName in def.third_inputs:
+				b.input[id] = 24
+	give.call()
 	_hour(sim, 6)
 	_hour(sim, 9)
 	var middle := ProductionSystem.centre(b)
 	game.build_tool.selected.emit(b.id)
 	for goal: Array in [["knead", 0.15], ["shape", 0.4], ["in", 0.54], ["wait", 0.7], ["out", 0.83], ["ready", 0.97]]:
 		for k: int in 400:
-			b.input[&"flour"] = 24
+			give.call()
 			b.output.clear()
+			if hearts and goal[0] == "ready":
+				b.output[&"gingerbread"] = 8
 			sim.step()
 			if b.cycle_active and absf(ProductionSystem.smooth_progress(b, def, 0.0) - goal[1]) < 0.02:
 				break

@@ -335,6 +335,10 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
   4. ✅ zwiadowcy i statki (każdy nasz oprócz kutra) dorysowują ziemie, znajdują osobliwości i miejsca na osady, gracz je nazywa;
   5. druga osada: ✅ statek (każdy oprócz kutra) wiezie rodziny i zapasy na odkryte miejsce, obie osady żyją równocześnie, na mapie przechodzi się z jednej do drugiej; ✅ stałe rejsy między osadami z towarami i rodzinami.
   6. ✅ krainy z charakterem: każda ma swoje dary (więcej kamienia, ryb, drewna albo plonów), nigdy mniej niż zwykle.
+  7. **skarby krain i żyzności** (przyjęte 2026-12-29; prompty: `assets/concepts/buildings/treasures.md`). Po jednym, zawsze w całości; każdy towar ma co najmniej dwa zastosowania, a do krainy przywiązane są tylko **nowe** budynki.
+     *Skarb* zależy od rodzaju krainy: ✅ puszcza: miód (miód pitny, pierniki; później świece z wosku); wyspy: sól (solone ryby i mięso, kiszonki); pojezierze: glina (naczynia do domów i na sprzedaż, dachówka i cegła na domy miejskie); kamienista: ruda (narzędzia, okucia statków). Propozycja dla zwyczajnej krainy: konie (szybsze wozy, później jeźdźcy).
+     *Żyzność* (pomysł autora) każde miejsce ma własną, niezależnie od rodzaju krainy: winogrona (wino, rodzynki), oliwki (oliwa do kuchni i latarni, mydło) albo przyprawy (pierniki korzenne, grzaniec, drogi towar).
+     Dalsze propozycje: bursztyn na plażach, trufle wywąchane przez świnię, urzet na błękit płaszczy i żagli, smoła do statków, gorące źródło z łaźnią, perły.
   Istniejące osady zostają takie, jakie są; mniejsze mapy pozostają do wyboru.
 - **Listy ze Starego Kontynentu** — zamówienia („prześlijcie 200 desek”), w zamian osadnicy, technologie, rzadkie towary.
 - **Flaga i herb osady do zaprojektowania** z gotowych elementów (fikcyjne, decyzja D17).

@@ -186,6 +186,8 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 			out[&"no_trees"] = 5.0
 		ProductionSystem.Status.OUTPUT_FULL:
 			out[&"output_full"] = 4.0
+		ProductionSystem.Status.WINTERING:
+			out[&"bees_sleep"] = 6.0
 		ProductionSystem.Status.NO_GAME:
 			out[&"no_game"] = 4.0
 		ProductionSystem.Status.PAUSED:

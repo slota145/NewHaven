@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -47,6 +47,8 @@ static func place(id: StringName, turn: int, p: float, second := false) -> Vecto
 		return BreweryWork.place(turn, p, second)
 	if id == DairyModels.DAIRY:
 		return DairyWork.place(p)
+	if id == ApiaryModels.APIARY:
+		return ApiaryWork.place(p)
 	if id == TailorModels.TAILOR:
 		return TailorWork.place(turn)
 	if id == LeatherModels.SHOEMAKER:
@@ -62,6 +64,8 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 		return BreweryWork.pose(turn, p, time, second)
 	if id == DairyModels.DAIRY:
 		return DairyWork.pose(p, time)
+	if id == ApiaryModels.APIARY:
+		return ApiaryWork.pose(p, time)
 	if id == TailorModels.TAILOR:
 		return TailorWork.pose(turn, p, time)
 	if id == LeatherModels.SHOEMAKER:
@@ -91,11 +95,13 @@ static func seat(pose_now: float) -> float:
 
 
 ## What a tanner has in the arms on the way from one place to the next.
-static func carries(id: StringName, turn: int, p: float, second := false) -> StringName:
+static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringName:
 	if id == BreweryModels.BREWERY:
-		return BreweryWork.carries(turn, p, second)
+		return BreweryWork.carries(turn, p, recipe)
 	if id == DairyModels.DAIRY:
 		return DairyWork.carries(p)
+	if id == ApiaryModels.APIARY:
+		return ApiaryWork.carries(p)
 	return &"" if id != LeatherModels.TANNERY or turn else &"hide" if p < SCRAPED else &"wet_hide"
 
 
@@ -106,6 +112,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		return []
 	if b.def_id == DairyModels.DAIRY:
 		return DairyWork.things(b, p, walking, time)
+	if b.def_id == ApiaryModels.APIARY:
+		return ApiaryWork.things(b, p, walking, time)
 	if b.def_id == BreweryModels.BREWERY:
 		return BreweryWork.things(b, p, walking, time)
 	if b.def_id == TailorModels.TAILOR:

@@ -40,6 +40,13 @@ second_inputs = Dictionary[StringName, int]({
 second_outputs = Dictionary[StringName, int]({
 &"pancakes": 9
 })
+third_inputs = Dictionary[StringName, int]({
+&"flour": 4,
+&"honey": 2
+})
+third_outputs = Dictionary[StringName, int]({
+&"gingerbread": 9
+})
 buffer_cycles = 6
 wall_color = Color(0.94, 0.86, 0.68, 1)
 roof_color = Color(0.69, 0.33, 0.2, 1)
