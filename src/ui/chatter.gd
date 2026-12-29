@@ -197,6 +197,8 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 	if visit:
 		var eaten := visit.hat and (visit.shod or visit.since >= 0 and _sim.tick - visit.since > HorseShoes.WORK * 0.6)
 		out[&"hat_eaten" if eaten else &"leading_horse"] = 14.0
+	if _sim.horse_teams.led.has(c.id):
+		out[&"new_horse"] = 14.0
 	if _sim.horse_shoes.job_of(c.id):
 		out[&"shoeing"] = 14.0
 	if _sim.tool_kits.sharp(work.id):

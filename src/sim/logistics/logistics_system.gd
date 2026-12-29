@@ -145,6 +145,11 @@ func camp_is_store() -> bool:
 
 ## The cell where such goods are handed over in the store nearest to a cell.
 func store_near(cell: int, good: StringName = &"") -> int:
+	if good == HorseKeeping.HORSE:
+		# horses do not live between barrels
+		var gate := _sim.horse_keeping.gate_near(cell)
+		if gate >= 0:
+			return gate
 	return _store_or_camp(cell, is_food(good))
 
 
@@ -226,7 +231,7 @@ func take_job(c: Citizen, only := 0, cart := false, food_only := false) -> bool:
 		if only == 0 and work and (_sim.building_defs[work.def_id] as BuildingDef).docks:
 			h = _for_the_ships(c.cell, DOCKER_LOADS)
 		if h == null:
-			h = _best(c.cell, only, cart, food_only)
+			h = _best(c.cell, only, cart, food_only, _sim.horse_teams.capacity(c) if cart else 0)
 	if h == null:
 		return false
 	h.cart = cart
@@ -254,7 +259,7 @@ func next_cell(c: Citizen) -> int:
 		var source := way.y if h.deliver else way.x
 		if c.cell != source:
 			return source
-		_load(h, b)
+		_load(h, b, _sim.horse_teams.capacity(c) if h.cart else _sim.balance.carry_capacity)
 		if h.count <= 0:
 			_end(c.id)
 			return -1
@@ -289,9 +294,14 @@ func _next_at_quay(c: Citizen, h: Haul) -> int:
 		h.count = mini(h.count, place.spare(h.good) if h.deliver else -place.short(h.good))
 		h.loaded = h.count > 0
 		if h.loaded and h.deliver:
-			_sim.stockpile.add(h.good, -h.count)
+			if h.good == HorseKeeping.HORSE:
+				_sim.horse_teams.take(c)
+			else:
+				_sim.stockpile.add(h.good, -h.count)
 		elif h.loaded:
 			place.take(h.good, h.count)
+			if h.good == HorseKeeping.HORSE:
+				_sim.horse_teams.meet(c)
 			_sim.cranes.note(h.building_id, h.good)
 			h.building_id = 0
 		_count(h, 1)
@@ -354,11 +364,12 @@ func _for_the_ship(from: int, id: int, so_far: Haul, extra: float, loads: int) -
 		var short := place.short(good)
 		var deliver := short > 0
 		var left := absi(short) - _promised(id, good, deliver)
-		var count := mini(left, capacity)
+		# one horse on one rope
+		var count := mini(left, 1 if good == HorseKeeping.HORSE else capacity)
 		if deliver:
 			left = mini(left, room)
 			count = mini(mini(count, room), place.spare(good) - _booked.get(good, 0))
-		if count <= 0 or count < mini(left, MIN_LOAD):
+		if count <= 0 or count < mini(left, MIN_LOAD) and good != HorseKeeping.HORSE:
 			continue
 		var store := store_near(quay, good)
 		var score := metres(from, store if deliver else quay) + metres(store, quay) + extra
@@ -374,6 +385,7 @@ func _for_the_ship(from: int, id: int, so_far: Haul, extra: float, loads: int) -
 
 ## The trip is over: what was promised is free again.
 func _end(person: int) -> void:
+	_sim.horse_teams.led.erase(person)
 	_count(hauls[person], -1)
 	hauls.erase(person)
 	_open_tick = -1
@@ -427,7 +439,7 @@ func carried() -> Dictionary[StringName, int]:
 
 
 ## The promise becomes a load: as much as there really is (and some more, if more has been made meanwhile).
-func _load(h: Haul, b: Building) -> void:
+func _load(h: Haul, b: Building, capacity: int) -> void:
 	_count(h, -1)
 	_open_tick = -1
 	if h.deliver:
@@ -436,7 +448,7 @@ func _load(h: Haul, b: Building) -> void:
 	else:
 		var there: int = b.output.get(h.good, 0)
 		var others := _promised(b.id, h.good, false)
-		h.count = clampi(there - others, mini(h.count, there), mini(_sim.balance.cart_capacity if h.cart else _sim.balance.carry_capacity, there))
+		h.count = clampi(there - others, mini(h.count, there), mini(capacity, there))
 		b.output[h.good] = there - h.count
 	h.loaded = true
 	_count(h, 1)
@@ -451,11 +463,11 @@ func to_spare(def: BuildingDef, good: StringName) -> int:
 	return _sim.letters.spare(good)
 
 
-func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
+func _best(from: int, only: int, cart := false, food_only := false, takes := 0) -> Haul:
 	var best: Haul = null
 	var best_score := INF
 	var late := _sim.calendar.minute_of_day(_sim.tick) >= TIDY_FROM
-	var capacity := _sim.balance.cart_capacity if cart else _sim.balance.carry_capacity
+	var capacity := takes if cart else _sim.balance.carry_capacity
 	var least := CART_MIN_LOAD if cart else MIN_LOAD
 	var tools := _sim.stockpile.amount(ToolKits.GOOD) >= ToolKits.SET
 	# within a tick others only take jobs, so a building with nothing left to carry can be skipped

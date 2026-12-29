@@ -149,6 +149,10 @@ func _run() -> void:
 		await _coop(game, out, part)
 		quit()
 		return
+	if part.begins_with("stud_") and part != "stud_team":
+		await _stud(game, out, part)
+		quit()
+		return
 	if part.begins_with("cows_"):
 		await _cows(game, out, part)
 		quit()
@@ -179,6 +183,10 @@ func _run() -> void:
 		return
 	if part.begins_with("town_"):
 		await _town_houses(game, out, part)
+		return
+	if part == "stud_team":
+		await _stud_team(game, out)
+		quit()
 		return
 	if part == "forge_horse":
 		await _forge_horse(game, out)
@@ -2303,6 +2311,12 @@ func _porters(game: Node, out: String, part: String) -> void:
 	var b: Building = sim.buildings.buildings[_place_apart(sim, &"storehouse")]
 	_clear_around(game, sim.region.index(floori(b.middle().x), floori(b.middle().y)), 18.0)
 	_hour(sim, 10)
+	if part.ends_with("_horses"):
+		sim.stockpile.add(&"horse", 2)
+		_look(game, sim.region.index(floori(b.middle().x), floori(b.middle().y)), 25.0, 17.0)
+		await _frames(18)
+		_save(out, "yard")
+		return
 	var right := part.ends_with("_right")
 	var at := BuildingModels.place(b) * Vector3(4.6 if right else -4.6, 0, 4.4)
 	var from := sim.tick
@@ -2975,6 +2989,143 @@ func _cows(game: Node, out: String, part: String) -> void:
 			_run_cows(game, 3.0 if tug else 1.0)
 			var at := node.shepherd(h, sim.tick).at
 			_look(game, free if not tug else cell_of.call(Vector2(at.x, at.z)), rad_to_deg(at.w) + (70.0 if tug else 60.0 * i), 8.0 if tug else 6.5)
+			await _frames(8)
+			_save(out, "%d" % i)
+
+
+func _run_stud(game: Node, seconds: float) -> void:
+	var sim: Simulation = game.runner.simulation
+	for i: int in roundi(seconds * 10.0):
+		if i % 3 == 0:
+			sim.step()
+			game.citizens_view._process(0.0)
+		game.stud.step(0.1, sim.tick + (i % 3) / 3.0, 1.0, Vector2(game.rig.target.x, game.rig.target.z), 10.0)
+
+
+## A stud: looks and stages (stud_look), the animals near by (stud_herd), the groom (stud_brush, stud_hoof, stud_lunge, stud_tug),
+## night (stud_night), the cards and the panel (stud_ui).
+func _stud(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.gifts.land = &"plain"
+	sim.population.add_settlers(4, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	var o := Vector2i.ZERO
+	var plot := Vector2i(22, 18)
+	for x: int in range(20, size - 40, 3):
+		for z: int in range(20, size - 40, 3):
+			var rect := Rect2i(x - 2, z - 2, plot.x + 4, plot.y + 4)
+			if o == Vector2i.ZERO and _free(sim, rect) and sim.buildings.plan_field(&"stud", FieldPlan.rect_cells(Rect2i(Vector2i(x, z), plot), size)).cells.size() == plot.x * plot.y:
+				o = Vector2i(x, z)
+	var wanted := PackedInt32Array()
+	for cell: int in FieldPlan.rect_cells(Rect2i(o, plot), size):
+		@warning_ignore("integer_division")
+		var c := Vector2i(cell % size, cell / size) - o
+		if c.x + c.y > 3 and (plot.x - 1 - c.x) + c.y > 4 and c.x + (plot.y - 1 - c.y) > 2:
+			wanted.append(cell)
+	var b: Building = sim.buildings.buildings[sim.buildings.place_field(&"stud", wanted)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * (o.y + (plot.y >> 1)) + o.x + (plot.x >> 1)
+	_clear_around(game, middle, 24.0)
+	if part == "stud_look":
+		_hour(sim, 10)
+		for p: float in [0.5, 0.9]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 30.0, 26.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	var h := sim.horse_keeping.herd(b)
+	sim.horse_keeping._buy(h)
+	h.coming = FarmHerd.Coming.HOME
+	for i: int in 2:
+		h.add(false, sim.tick - HorseKeeping.HORSE_GROWS * 2)
+	for i: int in 2:
+		h.add(i == 1, sim.tick - [300, 5000][i]).mother = h.sheep[1 + i].id
+	_look(game, middle, 30.0, 20.0)
+	await _frames(3)
+	var node: StudNode = game.buildings_view.field(b.id)
+	var cell_of := func(p: Vector2) -> int: return sim.region.index(floori(p.x), floori(p.y))
+	var barn: int = cell_of.call(Vector2(node.shed.origin.x, node.shed.origin.z))
+	var open := rad_to_deg(node.shed.basis.get_euler().y) + 45.0
+	if part == "stud_look":
+		_run_stud(game, 10.0)
+		for yaw: float in [30.0, 120.0, 210.0, 300.0]:
+			_look(game, middle, yaw, 24.0)
+			await _frames(10)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, barn, open, 10.0)
+		await _frames(10)
+		_save(out, "barn")
+		_look(game, middle, 30.0, 85.0)
+		await _frames(10)
+		_save(out, "far")
+	elif part == "stud_herd":
+		_hour(sim, 13)
+		for i: int in 6:
+			_run_stud(game, 13.0)
+			var s := h.sheep[[1, 0, 6, 2, 3, 7][i]]
+			_look(game, cell_of.call(game.stud._all[Vector2i(b.id, s.id)].at), 25.0 + 50.0 * i, 5.0 if i % 2 == 0 else 8.0)
+			await _frames(6)
+			_save(out, "herd_%d" % i)
+	elif part == "stud_night":
+		_hour(sim, 18)
+		for i: int in 4:
+			_run_stud(game, 25.0)
+			_look(game, barn, open, 12.0)
+			await _frames(6)
+			_save(out, "night_%d" % i)
+	elif part == "stud_ui":
+		_hour(sim, 11)
+		game.build_tool.selected.emit(b.id)
+		await _frames(40)
+		_save(out, "panel")
+		game.build_tool.selected.emit(0)
+		game.build_bar.open(4)
+		await _frames(20)
+		_save(out, "cards")
+		game.build_bar.open(-1)
+		game.field_tool.start(&"stud")
+		await _frames(10)
+		_save(out, "draw")
+	else:
+		_hour(sim, 8)
+		var c: Citizen = sim.workforce.workers_of(b.id)[0]
+		for i: int in 900:
+			if c.act == Citizen.Act.WORK and c.walk == null:
+				break
+			sim.step()
+		var tug := part == "stud_tug"
+		h.chore = {"stud_tug": FarmHerd.Chore.TUG, "stud_brush": FarmHerd.Chore.BRUSH, "stud_hoof": FarmHerd.Chore.HOOF, "stud_lunge": FarmHerd.Chore.LUNGE}[part]
+		h.target = h.sheep[1].id
+		h.chore_from = sim.tick
+		h.chore_until = sim.tick + 60
+		c.until_tick = sim.tick + 60
+		_run_stud(game, 0.3)
+		var free := size * (o.y + 6) + o.x + 5
+		var way := Vector2.ZERO
+		for cell: int in node.open_cells:
+			var p := Walk.centre(cell, size)
+			if way == Vector2.ZERO or p.distance_to(node.inside) > way.distance_to(node.inside) and node.free_at(p + Vector2(4, 0)) and node.free_at(p - Vector2(4, 0)) and node.free_at(p + Vector2(0, 4)) and node.free_at(p - Vector2(0, 4)):
+				way = p
+				free = cell
+		for s: FarmHerd.Sheep in h.sheep:
+			var one: SheepView.Beast = game.stud._all[Vector2i(b.id, s.id)]
+			if one.at.distance_to(way) < 4.0:
+				one.at = node.shearing
+			one.way.clear()
+		var patient: SheepView.Beast = game.stud._all[Vector2i(b.id, h.target)]
+		patient.at = way
+		patient.in_bed = false
+		node.cow = Vector3.INF
+		for i: int in 6:
+			_run_stud(game, 3.0 if tug else 2.0)
+			var at := node.shepherd(h, sim.tick).at
+			_look(game, free if part != "stud_lunge" and not tug else cell_of.call(Vector2(at.x, at.z)), rad_to_deg(at.w) + (70.0 if tug else 60.0 * i), 8.0 if tug else 11.0 if part == "stud_lunge" else 6.5)
 			await _frames(8)
 			_save(out, "%d" % i)
 
@@ -6397,6 +6548,81 @@ func _ore(game: Node, out: String, part: String) -> void:
 		_look(game, middle, yaw, 21.0)
 		await _frames(20)
 		_save(out, "work_wide_%d" % roundi(yaw))
+
+
+## A driver fetches a second horse from the stud and drives off with two of them (stud_team).
+func _stud_team(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.gifts.land = &"plain"
+	sim.population.add_settlers(5, 0)
+	sim.stockpile.add(&"bread", 300)
+	var size := sim.region.size
+	var street := _street(sim)
+	sim.events.trees_removed.emit(sim.region.remove_trees_in(Rect2i(street.x - 2, street.y - 18, 62, 24)))
+	sim.roads.build(street, street + Vector2i(56, 0), RoadSystem.Kind.DIRT)
+	var made: Array[Building] = []
+	var x := street.x
+	for id: StringName in [&"cart_shed", &"storehouse", &"stud", &"sawmill"]:
+		var foot: Vector2i = sim.building_defs[id].footprint
+		var o := Vector2i(x, street.y - foot.y - 1)
+		var cells := FieldPlan.rect_cells(Rect2i(Vector2i(x, street.y - 15), Vector2i(18, 15)), size)
+		var n := sim.buildings.place_field(id, cells) if id == &"stud" else sim.buildings.place(id, o, 0)
+		if n == 0:
+			print("no room for ", id)
+			return
+		var b: Building = sim.buildings.buildings[n]
+		sim.scheduler.cancel(b.finish_event)
+		sim.buildings._on_finished({"data": {"id": b.id}})
+		made.append(b)
+		x += (18 if id == &"stud" else foot.x) + 2
+	var shed := made[0]
+	var h := sim.horse_keeping.herd(made[2])
+	sim.horse_keeping._buy(h)
+	h.coming = FarmHerd.Coming.HOME
+	_hour(sim, 8)
+	game.citizens_view._stations_old = true
+	sim.stockpile.add(&"horse", 2)
+	var teams := sim.horse_teams
+	var n := 0
+	for i: int in 900:
+		sim.step()
+		game.citizens_view._process(0.05)
+		if not teams.led.is_empty() and i % 12 == 0 and n < 3:
+			var c: Citizen = sim.population.citizens[teams.led.keys()[0]]
+			var at: Vector4 = game.citizens_view.position_of(c, sim.tick)
+			_look_near(game, Vector3(at.x, at.y + 1.0, at.z), 20.0 + 120.0 * n, 7.0)
+			await _frames(4)
+			_save(out, "led_%d" % n)
+			n += 1
+		if teams.seconds.size() == 2:
+			break
+	print("teams: ", teams.seconds)
+	sim.stockpile.add(&"stone", 200)
+	for i: int in 12:
+		sim.step()
+		game.citizens_view._process(0.05)
+	for i: int in 2:
+		_look_at(game, shed, Vector3(0, 0.8, 3.0), -30.0 + 60.0 * i, 13.0)
+		await _frames(12)
+		_save(out, "shed_%d" % i)
+	made[3].output[&"planks"] = 48
+	n = 0
+	for i: int in 900:
+		sim.step()
+		game.citizens_view._process(0.05)
+		for who: int in sim.logistics.carts:
+			var c: Citizen = sim.population.citizens[who]
+			if c.walk and i % 9 == 0 and n < 6 and (n < 2 or sim.logistics.hauls.has(who) and sim.logistics.hauls[who].loaded):
+				var at: Vector4 = game.citizens_view.position_of(c, sim.tick)
+				_look_near(game, Vector3(at.x, at.y + 1.0, at.z), [20.0, -35.0, 50.0][n % 3], 10.0)
+				await _frames(4)
+				_save(out, "drive_%d" % n)
+				n += 1
+	for panel: Node in game.find_children("*", "BuildingPanel", true, false):
+		(panel as BuildingPanel).show_building(shed.id)
+	await _frames(12)
+	_save(out, "panel_shed")
 
 
 ## A horse on its way to the forge, being shod, with and without a hat, and the carts at their shed.

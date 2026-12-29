@@ -296,7 +296,7 @@ static func stowed(pieces: Array[StringName]) -> ArrayMesh:
 		return st.commit()
 	var high: Array[float] = [HOLD_FLOOR, HOLD_FLOOR, HOLD_FLOOR, HOLD_FLOOR]
 	for i: int in pieces.size():
-		var mesh := CitizenMeshes.load_of(pieces[i])
+		var mesh := CitizenMeshes.piece_of(pieces[i])
 		var box := mesh.get_aabb()
 		var row := 0
 		for r: int in ROWS:

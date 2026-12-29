@@ -1,12 +1,13 @@
 class_name FarmHerd
 extends RefCounted
-## The sheep or cows of one pasture, or the pigs of a pen, and how things stand there (data only; what happens:
+## The sheep, cows or horses of one pasture, or the pigs of a pen, and how things stand there (data only; what happens:
 ## Shepherding, PigKeeping, CowKeeping).
 
 ## What the shepherd is doing on the pasture. RAKE: dung for the fields; CLOSE: counting the sheep in the evening.
 ## With pigs: emptying the pail into their trough, water for the mud, scratching a back. With cows: milking one,
-## and tugging at one that does not want to go.
-enum Chore { NONE, WATER, HAY, MOW, SHEAR, WATCH, RAKE, CLOSE, FEED, WET, SCRATCH, MILK, TUG }
+## and tugging at one that does not want to go. With horses: brushing one, looking at a hoof, and letting a young one
+## go around on a long rope.
+enum Chore { NONE, WATER, HAY, MOW, SHEAR, WATCH, RAKE, CLOSE, FEED, WET, SCRATCH, MILK, TUG, BRUSH, HOOF, LUNGE }
 ## The first sheep: ordered with the next ship, walking down the gangway, waiting in a cell, behind the shepherd, here.
 enum Coming { NONE, AT_SEA, LANDING, WAITING, LED, HOME }
 
@@ -28,6 +29,8 @@ var sheep: Array[Sheep] = []
 var next_id := 1
 ## Grown sheep the player wants to keep (0 = as many as there is room for).
 var limit := 0
+## Mouths beyond that number that want hay too (HorseKeeping).
+var guests := 0
 ## Portions of hay on the stack: one is for one sheep and day.
 var hay := 0
 ## Ticks until a young one is grown.
@@ -100,7 +103,7 @@ func to_dict() -> Dictionary:
 	for s: Sheep in sheep:
 		list.append([s.id, s.ram, s.born, s.wool, s.thin, s.mother, s.last_lamb])
 	return {"sheep": list, "next": next_id, "limit": limit, "hay": [hay, fed_until, fed_slot], "lamb": next_lamb, "dung": dung,
-		"days": [watered_day, closed_day, watch_slot], "chore": [chore, chore_from, chore_until, target], "shorn": [shorn, shorn_tick],
+		"days": [watered_day, closed_day, watch_slot], "chore": [chore, chore_from, chore_until, target], "shorn": [shorn, shorn_tick], "guests": guests,
 		"coming": [coming, land_tick, cell], "pigs": [grow, pail, int(well_fed), wet_until]}
 
 
@@ -113,6 +116,7 @@ static func from_dict(d: Dictionary) -> FarmHerd:
 		s.last_lamb = int(a[6])
 	h.next_id = int(d.get("next", h.next_id))
 	h.limit = int(d.get("limit", 0))
+	h.guests = int(d.get("guests", 0))
 	h.next_lamb = int(d.get("lamb", 0))
 	h.dung = int(d.get("dung", 0))
 	var a: Array = d.get("hay", [0, 0, -1])

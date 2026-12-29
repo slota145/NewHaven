@@ -27,6 +27,9 @@ func _only_in_the_woods() -> void:
 		for id: StringName in defs.buildings:
 			for way: Array in defs.buildings[id].recipes():
 				uses += 1 if (way[0] as Dictionary).has(one[0]) else 0
+		if one[0] == HorseKeeping.HORSE:
+			# nothing is made of a horse: it pulls a cart or goes over the sea
+			uses += int(HorseTeams.MORE > 1.0) + int(defs.balance.trade_values.has(one[0]))
 		check(uses >= 2, "%s: at least two things are made of %s" % [land, one[0]])
 	var sim := _sim(4, 0)
 	for land: StringName in GameSetup.LANDS:

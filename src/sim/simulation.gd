@@ -64,6 +64,9 @@ var pig_keeping: PigKeeping
 var truffles: Truffles
 var amber: Amber
 var cow_keeping: CowKeeping
+var horse_keeping: HorseKeeping
+## Horses that go to a new home, and carts with two of them.
+var horse_teams: HorseTeams
 ## What families have made of goods from far away.
 var comforts: HomeComforts
 var weather: Weather
@@ -151,6 +154,8 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	truffles = Truffles.new(self)
 	amber = Amber.new(self)
 	cow_keeping = CowKeeping.new(self)
+	horse_keeping = HorseKeeping.new(self)
+	horse_teams = HorseTeams.new(self)
 	weather = Weather.new(self)
 	stockpile.add_all(setup.starting_goods)
 	if setup.founded == 0:  # else they come from another settlement (Realm)
@@ -231,6 +236,8 @@ func step() -> void:
 	truffles.step()
 	amber.step()
 	cow_keeping.step()
+	horse_teams.step()
+	horse_keeping.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
 		var day := calendar.day(tick)
@@ -291,6 +298,8 @@ func to_dict() -> Dictionary:
 		"truffles": truffles.to_dict(),
 		"amber": amber.to_dict(),
 		"cow_keeping": cow_keeping.to_dict(),
+		"horse_keeping": horse_keeping.to_dict(),
+		"horse_teams": horse_teams.to_dict(),
 		"weather": weather.to_dict(),
 		"wear": paths.to_dict(),
 		"walked": paths.walked.keys(),
@@ -386,6 +395,8 @@ func from_dict(d: Dictionary) -> void:
 	truffles.from_dict(d.get("truffles", {}))
 	amber.from_dict(d.get("amber", {}))
 	cow_keeping.from_dict(d.get("cow_keeping", {}))
+	horse_keeping.from_dict(d.get("horse_keeping", {}))
+	horse_teams.from_dict(d.get("horse_teams", {}))
 	weather.from_dict(d.get("weather", {}))
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
@@ -397,4 +408,4 @@ func from_dict(d: Dictionary) -> void:
 
 ## Whoever looks after the herd of such a building (null = there is none).
 func herder(def: BuildingDef) -> Shepherding:
-	return pig_keeping if PigKeeping.pigs(def) else cow_keeping if CowKeeping.cows(def) else shepherding if Shepherding.keeps(def) else null
+	return pig_keeping if PigKeeping.pigs(def) else cow_keeping if CowKeeping.cows(def) else horse_keeping if HorseKeeping.horses(def) else shepherding if Shepherding.keeps(def) else null

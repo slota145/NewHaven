@@ -8,6 +8,8 @@ extends RefCounted
 const IRON := &"iron"
 const FORGE := &"forge"
 const FASTER := 1.25
+## What the shoes of a second horse in front of the same cart add.
+const SECOND_FASTER := 0.1
 const LASTS := 12 * GameCalendar.MINUTES_PER_DAY
 ## The next shoes are due so long before the old ones are worn out.
 const AHEAD := GameCalendar.MINUTES_PER_DAY
@@ -70,6 +72,15 @@ static func name_of(shed: int, horse: int) -> String:
 	return list[(shed / 4 + horse / 4 + shed) % list.size()]
 
 
+## Of any horse of a shed, the second one of a cart too (HorseTeams.SECOND).
+func look_at(shed: int, horse: int) -> int:
+	return HorseKeeping.coat(_sim.horse_teams.look(shed, horse - HorseTeams.SECOND)) if horse >= HorseTeams.SECOND else coat(shed, horse)
+
+
+func called(shed: int, horse: int) -> String:
+	return HorseKeeping.name_of(_sim.horse_teams.look(shed, horse - HorseTeams.SECOND)) if horse >= HorseTeams.SECOND else name_of(shed, horse)
+
+
 func shod(shed: int, horse: int) -> bool:
 	return until.get(key(shed, horse), 0) > _sim.tick
 
@@ -81,7 +92,9 @@ func days_left(shed: int, horse: int) -> int:
 ## How fast the cart of this driver is against the others.
 func pace(c: Citizen) -> float:
 	var h: Vector2i = riders.get(c.id, Vector2i(0, -1))
-	return FASTER if h.y >= 0 and shod(h.x, h.y) else 1.0
+	if h.y < 0:
+		return 1.0
+	return (FASTER if shod(h.x, h.y) else 1.0) + (SECOND_FASTER if shod(h.x, h.y + HorseTeams.SECOND) else 0.0)
 
 
 ## Smiths of this forge who are at a horse now.
@@ -161,7 +174,9 @@ func set_out(c: Citizen, shed: Building) -> bool:
 		return false
 	var h := riders[c.id]
 	if until.get(key(h.x, h.y), 0) - _sim.tick > AHEAD:
-		return false
+		h.y += HorseTeams.SECOND
+		if not _sim.horse_teams.has(h.x, h.y - HorseTeams.SECOND) or until.get(key(h.x, h.y), 0) - _sim.tick > AHEAD:
+			return false
 	for who: int in visits:
 		if visits[who].shed == shed.id:
 			return false
@@ -254,7 +269,7 @@ func _done(v: Visit) -> void:
 func _once(kind: StringName, v: Visit) -> void:
 	if not _told.has(kind):
 		_told[kind] = true
-		_sim.chronicle.add(kind, [name_of(v.shed, v.horse)])
+		_sim.chronicle.add(kind, [called(v.shed, v.horse)])
 
 
 # --- save ---------------------------------------------------------------------------------------------------

@@ -112,7 +112,7 @@ Row 5, people, all fully covered in long linen bathing robes and headwraps, fron
 Plain light grey background, even soft lighting, no animals, no text.
 ```
 
-## 10. Stadnina i stajnia (konie, skarb zwyczajnej krainy)
+## 10. ✅ Stadnina i stajnia (konie, skarb zwyczajnej krainy)
 ```
 Voxel art reference sheet of a horse stable with a paddock for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, timber framing, stone and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Row 1, horses in a friendly blocky style with simple small eyes, side, front and 3/4 view: a sturdy brown draft horse with pale feathered feet, a chestnut horse with a white blaze, a dapple grey horse, a dark bay horse, a foal; next to one of them an adult settler for scale.

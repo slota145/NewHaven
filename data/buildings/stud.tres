@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_ryy55"]
+
+[resource]
+script = ExtResource("1_ryy55")
+id = &"stud"
+display_name = "Stadnina"
+description = "Skarb zwyczajnej krainy: konie. Obrysuj duży kawałek łąki, a stajnia z podwórkiem, płot i paśnik powstaną same. Źrebaki rosną powoli i uczą się chodzić na długiej linie. Wyszkolony koń staje jako drugi do zaprzęgu, a wóz bierze wtedy o połowę więcej. Można go też wysłać za morze: jest wart fortunę, a wcale o tym nie wie."
+category = &"food"
+footprint = Vector2i(18, 14)
+build_cost = Dictionary[StringName, int]({
+&"planks": 20,
+&"stone": 24,
+&"wood": 24
+})
+build_time = 460
+land = &"plain"
+max_cut = 4
+max_fill = 4
+workers = 1
+job_male = "stajenny"
+job_female = "stajenna"
+recipe_outputs = Dictionary[StringName, int]({
+&"horse": 1
+})
+recipe_time = 60
+harvest = &"horses"
+wall_color = Color(0.45, 0.58, 0.3, 1)
+roof_color = Color(0.86, 0.7, 0.36, 1)
+wall_height = 2.6
+field = true
+pasture = true
+least_cells = 150
+work_spots = Array[Vector3]([Vector3(0, 0, 0)])
+work_poses = Array[String](["stand"])

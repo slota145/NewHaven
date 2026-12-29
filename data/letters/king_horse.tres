@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_gk3lq"]
+
+[resource]
+script = ExtResource("1_gk3lq")
+id = &"king_horse"
+writer = &"king"
+text = "Mój koń ma dwadzieścia sześć lat i zasypia w pochodach. Ostatnio zasnąłem razem z nim i procesja poszła dalej bez nas. Znajdzie się u Was młodszy?"
+thanks = "Nowy koń jest wspaniały. Stary jeździ teraz z tyłu, w powozie, i patrzy z góry."
+wants = Dictionary[StringName, int]({
+&"horse": 1
+})
+reward = Dictionary[StringName, int]({
+&"gold": 16
+})

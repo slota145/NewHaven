@@ -213,6 +213,18 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwsze wiadro mleka! Krowa patrzyła, jakby to był jej pomysł."
 		"first_calf":
 			return "Urodziło się pierwsze cielę! Nogi ma na razie dłuższe niż plany."
+		"horses_landed":
+			return "Ze statku „%s” zeszły po trapie konie. Kapitan przez całą drogę opowiadał im o morzu. Udawały, że słuchają." % a
+		"horses_left":
+			return "Wędrowny handlarz zostawił nam konie. Źrebak zostawił mu w zamian pogryziony rękaw."
+		"first_horses":
+			return "Konie zamieszkały w stadninie. Obiegły całe pastwisko trzy razy i dopiero wtedy się przywitały."
+		"first_foal":
+			return "W stadninie urodził się pierwszy źrebak! Wstał, przewrócił się, wstał i już biegnie."
+		"first_trained":
+			return "%s umie już wszystko, co koń umieć powinien. Teraz szuka wozu do towarzystwa." % a
+		"first_team":
+			return "%s i %s ciągną odtąd jeden wóz. Pierwszego dnia szli w dwie różne strony." % [a, b]
 		"first_dung":
 			return "Pasterz zaniósł nawóz na pole. Pachnie wsią, a plony będą większe."
 		"first_net":
@@ -261,6 +273,8 @@ static func symbol(kind: String) -> String:
 			return "pig"
 		"cows_landed", "cows_left", "first_cows", "first_milk", "first_calf":
 			return "cow"
+		"horses_landed", "horses_left", "first_horses", "first_foal", "first_trained", "first_team":
+			return "horse"
 		"feast_today", "feast", "feast_barrel":
 			return "bell"
 		"letter_came", "letters_came", "letter_done", "privilege", "mail_back":

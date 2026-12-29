@@ -82,7 +82,7 @@ func beam(a: Vector3, b: Vector3, thick: float, color: Color) -> void:
 	quad(b + side + up, b - side + up, b - side - up, b + side - up, ahead, dark)
 
 
-## Adds another builder's faces, moved and turned.
+## Adds another builder's faces, moved and turned (or mirrored).
 func append(other: MeshBuilder, at: Transform3D) -> void:
 	var start := vertices.size()
 	for v: Vector3 in other.vertices:
@@ -90,6 +90,11 @@ func append(other: MeshBuilder, at: Transform3D) -> void:
 	for n: Vector3 in other.normals:
 		normals.append(at.basis * n)
 	colors.append_array(other.colors)
+	if at.basis.determinant() < 0.0:
+		# seen from the other side: every triangle the other way round
+		for i: int in other.indices.size():
+			indices.append(start + other.indices[i - i % 3 + 2 - i % 3])
+		return
 	for i: int in other.indices:
 		indices.append(start + i)
 

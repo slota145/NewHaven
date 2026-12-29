@@ -7,6 +7,11 @@ extends FieldNode
 ## Metres from the shearing place within which the shepherd watches and mows.
 const WORK_REACH := 9.0
 
+## Half the width of the shed, and where the nook begins (its roof covers x or z less than that).
+var half := 2.5
+var nook_from := -0.5
+## Steps of the ground (0.25 m) that a shed can bridge.
+var uneven := 2
 ## Where the shed stands (its space: PastureModels), if there was room for one.
 var shed := Transform3D.IDENTITY
 var has_shed := false
@@ -183,33 +188,43 @@ func _place_shed() -> void:
 	var map := _sim.region
 	var middle := Vector2(_b.origin) + Vector2(_b.size) * 0.5
 	var best := INF
-	for z: int in range(_b.origin.y, _b.origin.y + _b.size.y - 4):
-		for x: int in range(_b.origin.x, _b.origin.x + _b.size.x - 4):
+	var wide := roundi(half * 2.0)
+	for z: int in range(_b.origin.y, _b.origin.y + _b.size.y - wide + 1):
+		for x: int in range(_b.origin.x, _b.origin.x + _b.size.x - wide + 1):
 			var lo := 1000
 			var hi := -1000
 			var fits := true
-			for i: int in 25:
-				var cell := map.index(x + i % 5, z + i / 5)
+			for i: int in wide * wide:
+				var cell := map.index(x + i % wide, z + i / wide)
 				if not _own.has(cell):
 					fits = false
 					break
 				lo = mini(lo, map.heights[cell])
 				hi = maxi(hi, map.heights[cell])
-			var centre := Vector2(x + 2.5, z + 2.5)
-			if not fits or hi - lo > 2 or centre.distance_to(inside) < 3.9:
+			var centre := Vector2(x + half, z + half)
+			if not fits or hi - lo > uneven or centre.distance_to(inside) < half + 1.4:
 				continue
 			for r: int in 4:
 				var nook := Vector2(1, 1).rotated(-r * PI * 0.5)
 				var score := centre.distance_to(inside) * 0.5 + (hi - lo) * 3.0 - nook.normalized().dot((middle - centre).normalized() if middle != centre else Vector2.ZERO) * 3.0
-				for i: int in 5:
+				for i: int in wide:
 					# cells behind the two outer walls
-					for q: Vector2 in [centre - nook * 3.0 + Vector2(nook.x, 0) * (i + 0.5), centre - nook * 3.0 + Vector2(0, nook.y) * (i + 0.5)]:
+					for q: Vector2 in [centre - nook * (half + 0.5) + Vector2(nook.x, 0) * (i + 0.5), centre - nook * (half + 0.5) + Vector2(0, nook.y) * (i + 0.5)]:
 						if _own.has(_cell(q)):
 							score += 0.5
 				if score < best:
 					best = score
 					has_shed = true
 					shed = Transform3D(Basis(Vector3.UP, r * PI * 0.5), Vector3(centre.x, hi * RegionMap.HEIGHT_STEP, centre.y))
+
+
+## A kind of pasture may have places of its own for these two. True = done.
+func _place_rack() -> bool:
+	return false
+
+
+func _place_trough() -> bool:
+	return false
 
 
 ## Then the smaller things around it.
@@ -228,17 +243,17 @@ func _place_things() -> void:
 	for cell: int in open_cells:
 		if has_shed:
 			var local := shed.affine_inverse() * Vector3(_middle(cell).x, shed.origin.y, _middle(cell).y)
-			if absf(local.x) < 2.5 and absf(local.z) < 2.5:
+			if absf(local.x) < half and absf(local.z) < half:
 				roofed[cell] = true
 	for e: Array in _edges():
 		at_edge[_sim.region.index((e[0] as Vector2i).x, (e[0] as Vector2i).y)] = true
 	# the shed's outer walls stand at its edge: sheep go in and out over the nook only (SheepView._clear)
-	if has_shed:
+	if not _place_rack() and has_shed:
 		rack = _put(_cell2(shed * Vector3(0.0, 0, 0.0)), atan2(shed.basis.x.x, shed.basis.x.z) - PI * 0.25)
-	else:
+	elif not has_shed:
 		rack = _put(open_cells[mini(6, open_cells.size() - 1)], 0.0)
 	solid[_cell2(rack.origin)] = true
-	var found := 0
+	var found := 1 if _place_trough() else 0
 	for cell: int in open_cells:
 		if found == 2:
 			break
@@ -273,7 +288,7 @@ func _place_things() -> void:
 				found += 1
 	var best := INF
 	shearing = inside
-	var wish := shed * Vector3(2.6, 0, 2.6) if has_shed else Vector3(inside.x, 0, inside.y)
+	var wish := shed * Vector3(half + 0.1, 0, half + 0.1) if has_shed else Vector3(inside.x, 0, inside.y)
 	for cell: int in open_cells:
 		var c := _middle(cell)
 		var way := c.distance_to(Vector2(wish.x, wish.z))
@@ -304,7 +319,7 @@ func _by_shed(p: Vector2) -> float:
 	if not has_shed:
 		return INF
 	var local := shed.affine_inverse() * Vector3(p.x, shed.origin.y, p.y)
-	return Vector2(maxf(absf(local.x) - 2.5, 0.0), maxf(absf(local.z) - 2.5, 0.0)).length() + 0.5
+	return Vector2(maxf(absf(local.x) - half, 0.0), maxf(absf(local.z) - half, 0.0)).length() + 0.5
 
 
 func _cell2(p: Vector3) -> int:
@@ -413,7 +428,11 @@ func bale(i: int) -> Transform3D:
 
 func _face(j: Job, at: Vector2, to: Vector2) -> void:
 	var way := to - at
-	j.at = Vector4(at.x, _sim.region.height_m(floori(at.x), floori(at.y)), at.y, atan2(way.x, way.y) if way.length() > 0.05 else 0.0)
+	j.at = Vector4(at.x, _floor(at), at.y, atan2(way.x, way.y) if way.length() > 0.05 else 0.0)
+
+
+func _floor(p: Vector2) -> float:
+	return _sim.region.height_m(floori(p.x), floori(p.y))
 
 
 ## So far from a thing, on the side where there is room, towards the shearing place.

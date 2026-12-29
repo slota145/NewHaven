@@ -105,6 +105,11 @@ func _initialize() -> void:
 		Color(0.47, 0.6, 0.3), Color(0.82, 0.66, 0.36), 2.4, false,
 		{"workers": 1, "outputs": {&"milk": 2, &"meat": 1, &"hide": 1}, "time": 60, "harvest": &"cows", "jobs": ["krowiarz", "krowiarka"]}, [],
 		{"field": true, "pasture": true, "least": 100, "cut": 4, "fill": 4, "spots": [Vector3(0, 0, 0)], "poses": ["stand"]})
+	_building(&"stud", "Stadnina", &"food", Vector2i(18, 14), {&"wood": 24, &"stone": 24, &"planks": 20}, 460,
+		"Skarb zwyczajnej krainy: konie. Obrysuj duży kawałek łąki, a stajnia z podwórkiem, płot i paśnik powstaną same. Źrebaki rosną powoli i uczą się chodzić na długiej linie. Wyszkolony koń staje jako drugi do zaprzęgu, a wóz bierze wtedy o połowę więcej. Można go też wysłać za morze: jest wart fortunę, a wcale o tym nie wie.",
+		Color(0.45, 0.58, 0.3), Color(0.86, 0.7, 0.36), 2.6, false,
+		{"workers": 1, "outputs": {&"horse": 1}, "time": 60, "harvest": &"horses", "land": &"plain", "jobs": ["stajenny", "stajenna"]}, [],
+		{"field": true, "pasture": true, "least": 150, "cut": 4, "fill": 4, "spots": [Vector3(0, 0, 0)], "poses": ["stand"]})
 	_building(&"dairy", "Serowarnia", &"food", Vector2i(9, 9), {&"wood": 10, &"stone": 10, &"planks": 10}, 380,
 		"Serowar grzeje mleko w miedzianym kotle, wlewa je do form, wyciska prasą i układa żółte kręgi na półkach. Ser syci bardziej niż mleko, z którego powstał, nie boi się zimy, a kupiec chętnie za niego płaci. Ze szczyptą soli z tej samej ilości mleka wychodzi go więcej.",
 		Color(0.94, 0.9, 0.82), Color(0.42, 0.33, 0.22), 2.6, true,
@@ -354,6 +359,10 @@ func _initialize() -> void:
 		"Teraz pracuje dziewięciu, a nie doradza nikt. Ta cisza jest trochę niepokojąca.", {&"tools": 14}, {&"stone": 30})
 	_letter(&"admiral_fittings", &"admiral", "Mój nowy okręt trzyma się na gwoździach, linach i dobrym słowie. Dobre słowo właśnie nam się skończyło. Macie okucia?",
 		"Okręt trzyma się znakomicie. Dobre słowo zachowam na następny sztorm.", {&"fittings": 14}, {&"planks": 20})
+	_letter(&"king_horse", &"king", "Mój koń ma dwadzieścia sześć lat i zasypia w pochodach. Ostatnio zasnąłem razem z nim i procesja poszła dalej bez nas. Znajdzie się u Was młodszy?",
+		"Nowy koń jest wspaniały. Stary jeździ teraz z tyłu, w powozie, i patrzy z góry.", {&"horse": 1})
+	_letter(&"admiral_horse", &"admiral", "Potrzebuję konia. Wiem, że jestem admirałem. Do portu mam jednak dwie godziny pod górę, a okręt tam nie wjeżdża, sprawdzałem.",
+		"Koń zapoznał się z okrętem i uważa, że za bardzo się buja. Doszliśmy do porozumienia.", {&"horse": 1}, {&"planks": 20})
 	_letter(&"scholar_ore", &"scholar", "Twierdzę, że ruda żelaza pamięta, gdzie leżała, i zawsze próbuje wrócić do domu. Potrzebuję próbek. Tylko proszę je dobrze zawiązać!",
 		"Ruda leży na biurku i od tygodnia nigdzie nie uciekła. Podejrzewam, że udaje.", {&"ore": 25})
 	_letter(&"king_wine", &"king", "Poseł z sąsiedniego królestwa przywiózł swoje wino i patrzył, czy się skrzywię. Nie skrzywiłem się, ale oko mi drgnęło. Przyślijcie coś, żeby teraz drgnęło jemu!",
@@ -401,6 +410,7 @@ func _guests() -> void:
 	_good(&"iron", "Żelazo", &"goods", Color(0.5, 0.54, 0.58))
 	_good(&"tools", "Narzędzia", &"goods", Color(0.66, 0.55, 0.38))
 	_good(&"fittings", "Okucia", &"goods", Color(0.42, 0.45, 0.5))
+	_good(&"horse", "Koń", &"goods", Color(0.5, 0.31, 0.18))
 	_good(&"coal", "Węgiel drzewny", &"raw", Color(0.2, 0.19, 0.2))
 	_good(&"tar", "Smoła", &"goods", Color(0.16, 0.13, 0.12))
 	_good(&"salted_fish", "Solone ryby", &"food", Color(0.6, 0.67, 0.72))

@@ -34,7 +34,7 @@
 //   240..241 = an ear at the kiln, 242..243 = a boot stuck in tar (TarWork),
 //   244..245 = a grape and an innocent face, 246..249 = treading grapes with the right (left) arm around the other one (WineWork),
 //   250..251 = on one knee, toasting bread on a long fork (IronWork),
-//   252..253 = shoeing a horse, 254..255 = at the lever of the bellows (ForgeWork),
+//   252..253 = shoeing a horse, 254..255 = at the lever of the bellows (ForgeWork), 256..257 = brushing a horse (StudNode),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -179,6 +179,18 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 255.5) {
+		// long strokes of a brush along the flank of a horse, the other hand on its back; now and then a pat
+		float t = fract(pose);
+		float s = sin(t * TAU * 3.0);
+		float pat = smoothstep(0.76, 0.82, t) * (1.0 - smoothstep(0.96, 1.0, t));
+		arm = vec2(-1.5 - 0.12 * pat * abs(sin(t * 60.0)), -1.18 + 0.22 * cos(t * TAU * 3.0) * (1.0 - pat));
+		elbow = vec2(-0.12, -0.35);
+		spread = vec2(0.12, 0.05 + 0.5 * s * (1.0 - pat));
+		grip = 0.4;
+		lean = 0.07 * s * (1.0 - pat);
+		bend = 0.12;
+		nod = 0.08 * (1.0 - pat);
 	} else if (pose > 253.5) {
 		// both hands on the lever of the bellows: high up, then down with all the weight (PersonPose.pump)
 		float t = pose - 254.0;

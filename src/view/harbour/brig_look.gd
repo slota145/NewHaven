@@ -106,7 +106,7 @@ static func stacked(pieces: Array[StringName], piles: Array[Vector3], chest: Vec
 	for p: Vector3 in piles:
 		high.append(p.y)
 	for i: int in pieces.size():
-		var mesh := CitizenMeshes.load_of(pieces[i])
+		var mesh := CitizenMeshes.piece_of(pieces[i])
 		var box := mesh.get_aabb()
 		var p := i % piles.size()
 		var fit := minf(1.0, 0.95 / maxf(box.size.x, box.size.z))

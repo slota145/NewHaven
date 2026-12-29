@@ -124,7 +124,7 @@ func hungry(h: FarmHerd) -> bool:
 
 
 static func hay_wanted(h: FarmHerd) -> int:
-	return h.limit * HAY_DAYS
+	return (h.limit + h.guests) * HAY_DAYS
 
 
 # --- the sheep ----------------------------------------------------------------------------------------------

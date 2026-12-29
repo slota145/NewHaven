@@ -245,6 +245,8 @@ func _decide(c: Citizen) -> void:
 		return
 	if _sim.horse_shoes.visits.has(c.id) and _sim.horse_shoes.next(c):
 		return
+	if _sim.horse_teams.fetching.has(c.id) and _sim.horse_teams.next(c):
+		return
 	if _sim.logistics.hauls.has(c.id) and _carry(c):
 		return
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
@@ -341,7 +343,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	if def.food_only and c.act == Citizen.Act.HAUL and _pick(c, 9, 2) == 0:
 		_go(c, Citizen.Act.WORK, door, mini(KEEP_TICKS + _pick(c, 10, 30), left), work.id)
 		return
-	if def.carts and _sim.horse_shoes.set_out(c, work):
+	if def.carts and (_sim.horse_teams.set_out(c, work) or _sim.horse_shoes.set_out(c, work)):
 		return
 	if def.store or def.carts:
 		if (def.carts and c.cell != door) or not _new_haul(c, 0, def.carts, def.food_only):

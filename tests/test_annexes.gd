@@ -207,6 +207,11 @@ func _stock() -> void:
 		var box := (thing[1] as Transform3D) * CitizenMeshes.load_of(thing[0]).get_aabb()
 		var x0 := minf(absf(box.position.x), absf(box.end.x))
 		var x1 := maxf(absf(box.position.x), absf(box.end.x))
+		if thing[0] == &"horse":
+			# not in a shed, but in the yard between them
+			check(x1 < StoreWings.X0 + 0.1 and box.position.z > 4.2 and box.end.z < StoreWings.Z1, "a horse stands in the yard (%s)" % box)
+			boxes.append(box)
+			continue
 		if x0 < StoreWings.X0 or x1 > StoreWings.X1 - 0.08 or box.position.z < StoreWings.Z0 + 0.08 or box.end.z > StoreWings.Z1 or box.position.y < BuildingModels.FLOOR_Y or box.end.y > StoreWings.TOP + 0.05:
 			ok = false
 			print(thing[0], box)

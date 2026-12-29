@@ -12,7 +12,7 @@ const GROUPS: Array[Array] = [
 	["house", "Domy", [&"housing"], []],
 	["bread", "Jedzenie", [&"food"], []],
 	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard"]],
-	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"apiary"]],
+	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"stud", &"dairy", &"apiary"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
 	["anchor", "Nabrzeża i pomosty", [], []],
@@ -373,7 +373,7 @@ func _refresh_field() -> void:
 		_info.text = "%s: %s — obrysuj grządki palcem albo przeciągnij na skos" % [def.display_name, CropPicker.name_of(_fields.crop).to_lower()]
 		return
 	if p == null and def.pasture:
-		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, %s i koryto powstaną same" % [def.display_name, "chlew, błotko" if PigKeeping.pigs(def) else "obora, paśnik" if CowKeeping.cows(def) else "wiata"]
+		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, %s i koryto powstaną same" % [def.display_name, "chlew, błotko" if PigKeeping.pigs(def) else "obora, paśnik" if CowKeeping.cows(def) else "stajnia z podwórkiem, paśnik" if HorseKeeping.horses(def) else "wiata"]
 		return
 	if p == null and def.perennial():
 		_info.text = "%s — obrysuj palcem kawałek łąki. %s" % [def.display_name, "Drzewka rosną do jesieni przyszłego roku, potem owocują co roku" if def.orchard else "Może być na zboczu, gdzie nic innego nie chce rosnąć: słoneczny stok daje +%d%%" % LandGifts.SUNNY if def.vines else "Sadzi się raz, a szyszki dojrzewają co roku pod koniec lata"]
@@ -384,7 +384,7 @@ func _refresh_field() -> void:
 	var parts: PackedStringArray = ["%s — %d m²" % [def.display_name, p.cells.size()]]
 	if p.problem == BuildingSystem.Problem.NONE or p.problem == BuildingSystem.Problem.COST:
 		if def.pasture:
-			parts.append("%s: do %d · %s: 1 (wolne ręce: %d)" % ["świnie" if PigKeeping.pigs(def) else "krowy" if CowKeeping.cows(def) else "owce", _sim.herder(def).most(p.cells.size()), "świniarz" if PigKeeping.pigs(def) else "krowiarz" if CowKeeping.cows(def) else "pasterz", _sim.workforce.unemployed()])
+			parts.append("%s: do %d · %s: 1 (wolne ręce: %d)" % ["świnie" if PigKeeping.pigs(def) else "krowy" if CowKeeping.cows(def) else "konie" if HorseKeeping.horses(def) else "owce", _sim.herder(def).most(p.cells.size()), "świniarz" if PigKeeping.pigs(def) else "krowiarz" if CowKeeping.cows(def) else "stajenny" if HorseKeeping.horses(def) else "pasterz", _sim.workforce.unemployed()])
 		else:
 			_farm_parts(parts, p, def)
 		if not _sim.setup.free_building:

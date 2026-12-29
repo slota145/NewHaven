@@ -23,6 +23,16 @@ static func _plain(b: MeshBuilder) -> void:
 
 
 ## What somebody carries in their arms, around the middle of the load.
+## How a load of a good stands on a quay or a deck: a horse travels in a box and looks out of it.
+static func piece_of(good: StringName) -> ArrayMesh:
+	return load_of(&"horse_box" if good == HorseKeeping.HORSE else good)
+
+
+## So many pieces for so much of a good.
+static func pieces_of(good: StringName, n: int) -> int:
+	return n if good == HorseKeeping.HORSE else ceili(n / float(CargoView.PER_LOAD))
+
+
 static func load_of(good: StringName) -> ArrayMesh:
 	var b := MeshBuilder.new()
 	match good:
@@ -381,6 +391,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			TruffleWork.thing(b, good)
 		&"swill", &"peelings", &"scrap_0", &"scrap_1", &"scrap_2", &"mud_drop":
 			StyModels.thing(b, good)
+		&"horse", &"horse_box", &"carrot", &"team_harness":
+			StudModels.thing(b, good)
 		&"milk", &"milk_can", &"milk_stool", &"milk_pail", &"milk_stream", &"milk_drop", &"hay_wisp":
 			CowModels.thing(b, good)
 		&"cheese", &"cheese_wheel", &"cheese_raw", &"cheese_cut", &"cheese_mould", &"curd", &"kettle_milk", &"press_board":

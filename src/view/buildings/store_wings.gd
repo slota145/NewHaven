@@ -195,6 +195,10 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 	for pair: Array in [[&"iron", &"bricks"], [&"ore", &"clay"], [&"coal", &"tar"], [&"tools", &"salt"], [&"fittings", &"pots"]]:
 		if stock.get(pair[0], 0) > 0:
 			out.append([pair[0], Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + (0.63 if stock.get(pair[1], 0) > 0 else 0.18), 0.42 + FROM_AFAR.find(pair[1]) * 0.49))])
+	for i: int in bundles(stock, &"horse", 1, 2):
+		# horses from another settlement, tied to a post of the yard until somebody comes for them
+		var side := 1.0 if i == 0 else -1.0
+		out.append([&"horse", Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(side * 2.05, BuildingModels.FLOOR_Y, 5.75))])
 	for i: int in bundles(stock, &"grain", SACK, SACKS_MOST):
 		out.append([&"grain_sack", _sack(i, 4.95, 0.3)])
 	for i: int in bundles(stock, &"flour", SACK, SACKS_MOST):

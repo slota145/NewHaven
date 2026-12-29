@@ -27,6 +27,8 @@ const GROWN_CHILD_SIZE := 0.85
 const DETAIL_DISTANCE := 42.0
 ## Where the hands of somebody with a rod are, and the middle of a load in the arms, from the feet.
 const ROD_HANDS := Vector3(0.0, 0.84, 0.38)
+## With a brush at the flank of a horse.
+const BRUSHING := 256.0
 ## Poses of citizen.gdshader for the keeper of cows.
 const MILKING := 158.0
 const TUGGING := 160.0
@@ -371,6 +373,8 @@ func _process(delta: float) -> void:
 				var how := _horses.driver(c, time, passed, place)
 				place = how[0]
 				unload_pose = how[1]
+			if _sim.horse_teams.led.has(id):
+				_horses.lead(id, place, passed)
 			if c.act == Citizen.Act.WELCOME and c.walk == null:
 				var gangway := _ship_at(_sim.office.welcomes(c), time)
 				if gangway != Vector2.INF:
@@ -557,6 +561,9 @@ func _process(delta: float) -> void:
 					steps = c.until_tick - time
 				pose = 15.0 + fmod(steps / STEP_LENGTH, 1.0)
 				_show_load(&"bundle", Transform3D(basis, pos + basis * LOAD))
+			elif haul and haul.loaded and haul.good == HorseKeeping.HORSE:
+				pose = TruffleWork.LEASH + (fposmod(c.walk.progress(time) / STEP_LENGTH, 1.0) * 0.998 if c.walk else 0.0)
+				_horses.rope(c, Transform3D(basis, pos), pose)
 			elif haul and _barrows(c, haul):
 				pose = PUSHING if c.walk == null or _on_water(pos) else PUSHING + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) * 0.999
 				var barrow := Transform3D(basis, pos)
@@ -914,14 +921,19 @@ func _drive(c: Citizen, time: float, passed: float, turn: float) -> void:
 	var gone: float = _driven.get(c.id, 0.0) + (passed * 0.9 if c.walk else 0.0)
 	_driven[c.id] = fmod(gone, 1000.0)
 	_show_cart(Transform3D(basis, pos), _driven[c.id], _horses.coat_of(c))
+	var pair: Vector2i = _sim.horse_shoes.riders.get(c.id, Vector2i(0, -1))
+	if pair.y >= 0 and _sim.horse_teams.has(pair.x, pair.y):
+		var on := Vector2(pos.x, pos.z)
+		if c.walk:
+			on = c.walk.point(minf(c.walk.progress(time) + 5.4, c.walk.cells.size() - 1.0), size) + Vector2(-dir.y, dir.x) * right
+		_horses.tandem(c.id, pair, Transform3D(basis, pos), on, _driven[c.id], passed)
 	if c.walk:
 		rolling[c.id] = pos
 	_show_person(c, Transform3D(basis, pos + basis * CartMesh.SEAT), 11.0, Indoors.NO)
 	var haul: Haul = _sim.logistics.hauls.get(c.id)
 	if haul and haul.loaded:
-		for i: int in clampi(ceili(haul.count / 8.0), 1, 4):
-			@warning_ignore("integer_division")
-			var spot := CartMesh.BED + Vector3(0.0, 0.3 * (i / 3), [-0.55, 0.0, 0.32, -0.3][i])
+		for i: int in clampi(ceili(haul.count / 8.0), 1, 6):
+			var spot := CartMesh.BED + Vector3(0.0, 0.3 * [0, 0, 0, 1, 1, 2][i], [-0.55, 0.0, 0.32, -0.3, 0.12, -0.1][i])
 			_show_load(haul.good, Transform3D(basis * Basis.from_scale(Vector3(0.75, 0.9, 1.0)), pos + basis * spot))
 
 
@@ -944,9 +956,12 @@ func _park(passed: float) -> void:
 		for i: int in def.workers:
 			if i in out:
 				_horses.forget(shed.id, i)
+				_horses.forget(shed.id, i + HorseTeams.SECOND)
 				continue
+			if _sim.horse_teams.has(shed.id, i):
+				_horses.second(shed, i + HorseTeams.SECOND, passed)
 			var at := HorsesView.stall(shed, i)
-			if _horses.away(shed, i, at, passed):
+			if _horses.away(shed, i, HorsesView.stand(shed, i), passed):
 				_horses.show_cart(at)
 			else:
 				_show_cart(at, 0.0, HorseShoes.coat(shed.id, i))
@@ -1630,7 +1645,7 @@ func _stacks() -> void:
 ## Dockers have a barrow with them wherever they take goods to a ship or from it.
 func _barrows(c: Citizen, h: Haul) -> bool:
 	var work: Building = _sim.buildings.buildings.get(c.workplace_id)
-	return work != null and work.def_id == DockModels.STORE and (h.building_id < 0 or h.loaded and h.count > _sim.balance.carry_capacity)
+	return work != null and work.def_id == DockModels.STORE and h.good != HorseKeeping.HORSE and (h.building_id < 0 or h.loaded and h.count > _sim.balance.carry_capacity)
 
 
 ## What the settlement has to sell waits on the platforms of the harbour warehouses.
@@ -1641,8 +1656,9 @@ func _platforms() -> void:
 			continue
 		var i := 0
 		for good: StringName in _sim.fleet.trade.sale:
+			# horses wait on the pasture
 			var n := mini(ceili(_sim.fleet.trade.surplus(good) / float(_sim.balance.carry_capacity)), 4)
-			if n <= 0 or i >= DockModels.PILES.size():
+			if n <= 0 or good == HorseKeeping.HORSE or i >= DockModels.PILES.size():
 				continue
 			var box := CitizenMeshes.load_of(good).get_aabb()
 			var fit := minf(1.0, 1.05 / maxf(box.size.x, box.size.z))
@@ -1675,6 +1691,8 @@ func _store_stock() -> Dictionary[StringName, int]:
 		var b: Building = _sim.buildings.buildings.get(id)
 		n += 1 if b and b.done else 0
 	for good: StringName in _sim.stockpile.amounts:
+		if good == HorseKeeping.HORSE and _sim.horse_keeping.gate_near(_sim.routine.camp()) >= 0:
+			continue  # they graze at the stud
 		if not (granary and _sim.logistics.is_food(good)):
 			_shared[good] = ceili(float(_sim.stockpile.amounts[good]) / maxi(n, 1))
 	return _shared
@@ -1706,7 +1724,10 @@ func _storehouses(time: float) -> void:
 			lies.origin = lies.origin.lerp((porter[1] as Transform3D) * LOAD, r.y)
 			_show_load(m.good, lies)
 		for thing: Array in things:
-			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+			var lies := BuildingModels.within(b, thing[1] as Transform3D)
+			if thing[0] == HorseKeeping.HORSE:
+				lies.origin.y = _ground(Vector2(lies.origin.x, lies.origin.z))  # the yard is a piece of meadow
+			_show_load(thing[0], lies)
 		var cat := StoreWork.cat(b, time, _seconds, petted, stock)
 		_show_cat(PortCats.number(id, 0), cat[0], BuildingModels.within(b, cat[1] as Transform3D))
 	_handling.clear()
@@ -2343,6 +2364,20 @@ func _shepherd_pose(c: Citizen, b: Building, beat: float, chop: float, at: Trans
 			return TUGGING + t * 0.998
 		&"think":
 			return 84.0 + clampf((job.step - CowPastureNode.GIVES_UP) / (CowPastureNode.LURES - CowPastureNode.GIVES_UP), 0.0, 0.998)
+		&"brush":
+			return BRUSHING + fposmod(_seconds / 5.4, 1.0) * 0.998
+		&"hoof":
+			return ForgeWork.SHOE + fposmod(_seconds / 3.4, 1.0) * 0.998
+		&"lunge":
+			var on := node as StudNode
+			var middle := Vector2(on.cow.x, on.cow.y)
+			var out := (on.round_at - middle).normalized()
+			var halter := on.round_at + Vector2(-out.y, out.x) * 1.0
+			_show_load(&"rope", GranaryWork.between(at * TruffleWork.hand(TruffleWork.LEASH), Vector3(halter.x, _ground(on.round_at) + 1.42, halter.y)))
+			return TruffleWork.LEASH
+		&"carrot":
+			_show_load(&"carrot", Transform3D(at.basis * Basis(Vector3.UP, PI), at * (LOAD + Vector3(0, 0.0, 0.1))))
+			return 15.0 + fposmod(job.step / STEP_LENGTH, 1.0) * 0.998
 		&"lure":
 			_show_load(&"hay_wisp", Transform3D(at.basis * Basis(Vector3.UP, PI), at * (LOAD + Vector3(0, -0.12, -0.02))))
 			return 15.0 + fposmod(job.step / STEP_LENGTH, 1.0) * 0.998
@@ -2367,8 +2402,9 @@ func _show_rope(node: PastureNode, at: Transform3D, t: float) -> void:
 		return
 	var a := PersonPose.tug(t)
 	var hands := at * ((PersonPose.hand(0, a) + PersonPose.hand(1, a)) * 0.5)
-	var ahead := Vector2(sin(on.cow.z), cos(on.cow.z)) * 1.15
-	_show_load(&"rope", GranaryWork.between(hands, Vector3(on.cow.x + ahead.x, at.origin.y + 1.03, on.cow.y + ahead.y)))
+	var tall := on is StudNode
+	var ahead := Vector2(sin(on.cow.z), cos(on.cow.z)) * (1.2 if tall else 1.15)
+	_show_load(&"rope", GranaryWork.between(hands, Vector3(on.cow.x + ahead.x, at.origin.y + (1.6 if tall else 1.03), on.cow.y + ahead.y)))
 
 
 ## Scraps tumble out of the pail.
@@ -2544,7 +2580,7 @@ func _number_workers() -> void:
 		elif house.def_id == CoopModels.COOP:
 			_coop_ids.append(house.id)
 			_crafts[house.id] = []
-		elif house.def_id in [PastureModels.PASTURE, StyModels.PEN, CowModels.PASTURE]:
+		elif house.def_id in [PastureModels.PASTURE, StyModels.PEN, CowModels.PASTURE, StudModels.STUD]:
 			_pasture_ids.append(house.id)
 		elif house.def_id == SawmillModels.MILL:
 			_sawmills.append(house.id)
@@ -2892,6 +2928,10 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if pose >= BRUSHING:
+		return &"horse_brush"
+	if outfit == StudModels.STUD and floori(pose) == ForgeWork.SHOE:
+		return &"cobbler_hammer"
 	if pose >= PotteryWork.TREAD:
 		return &""
 	if c.act == Citizen.Act.LEAD:
@@ -2942,7 +2982,7 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if pose >= ANVIL:
 		return &"smith_hammer"
 	if pose >= GranaryWork.SHOVEL and pose < GranaryWork.LAST:
-		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit in [PastureModels.PASTURE, StyModels.PEN, CowModels.PASTURE] else &"grain_shovel"
+		return &"" if pose >= GranaryWork.PULL else &"pitchfork" if outfit in [PastureModels.PASTURE, StyModels.PEN, CowModels.PASTURE, StudModels.STUD] else &"grain_shovel"
 	if outfit == ApiaryModels.APIARY and floori(pose) == ApiaryWork.BUSY:
 		return &"smoker"
 	if outfit in [DairyModels.DAIRY, ApiaryModels.APIARY] and pose >= 140.0 and pose < 142.0:

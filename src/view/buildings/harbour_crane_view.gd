@@ -110,7 +110,7 @@ func _begin() -> void:
 	at = at.rotated(_b.rotation * PI * 0.5) - Vector2(0, DockModels.MAST_Z)
 	_ship_turn = clampf(atan2(at.x, at.y), -1.0, 1.0)
 	_deck_y = float(job["deck"]) - _b.base_height * RegionMap.HEIGHT_STEP
-	var mesh := CitizenMeshes.load_of(job["good"])
+	var mesh := CitizenMeshes.piece_of(job["good"])
 	var box := mesh.get_aabb()
 	var fit := minf(1.0, 0.8 / maxf(box.size.x, box.size.z))
 	for i: int in PIECES:

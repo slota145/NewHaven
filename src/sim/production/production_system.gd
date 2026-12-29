@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP, NO_PIGS, NO_COWS, WINTERING }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP, NO_PIGS, NO_COWS, WINTERING, NO_HORSES }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -31,6 +31,7 @@ const STATUS_TEXT := {
 	Status.NO_SHEEP: "Czeka na pierwsze owce",
 	Status.NO_PIGS: "Czeka na pierwsze świnie",
 	Status.NO_COWS: "Czeka na pierwsze krowy",
+	Status.NO_HORSES: "Czeka na pierwsze konie",
 	Status.WINTERING: "Pszczoły zimują w ulach",
 }
 ## Statuses that need the player's attention (the view marks the building).

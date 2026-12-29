@@ -27,7 +27,7 @@ func _models() -> Array[AnimalMeshes.Model]:
 
 
 func _mine(node: PastureNode) -> bool:
-	return node is CowPastureNode
+	return node is CowPastureNode and not node is StudNode
 
 
 func _voice(lamb: bool) -> StringName:
@@ -36,7 +36,7 @@ func _voice(lamb: bool) -> StringName:
 
 func _graze(b: Building, node: PastureNode, time: float, passed: float) -> void:
 	var h := b.herd
-	if h.chore != FarmHerd.Chore.MILK and h.chore != FarmHerd.Chore.TUG or h.find(h.target) == null:
+	if h.chore not in [FarmHerd.Chore.MILK, FarmHerd.Chore.TUG, FarmHerd.Chore.BRUSH, FarmHerd.Chore.HOOF, FarmHerd.Chore.LUNGE] or h.find(h.target) == null:
 		(node as CowPastureNode).cow = Vector3.INF
 	super(b, node, time, passed)
 

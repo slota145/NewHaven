@@ -19,13 +19,13 @@ const ELDER := &"elder"
 const SAILOR := &"sailor"
 ## Not a trade: whoever lights the lanterns puts it on for the round.
 const LAMPLIGHTER := &"lamplighter"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"stud"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"stud"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -265,6 +265,15 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.bib = true
 			c.boots = Color("#54371f")
 			c.hat = &"blue_scarf" if female else &"white_cap"
+		&"stud":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#f0e6cc")
+			c.vest = Color("#5f7140")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#54483a") if female else Color("#4a4238")
+			c.gloves = Color("#8a5c36")
+			c.boots = Color("#5a3a22")
+			c.hat = &"moss_cap"
 		&"tavern":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#f1e6cc")
@@ -1138,8 +1147,8 @@ func _hat(hat: StringName) -> void:
 			_round(f, _light(c, 1.06), 4.95, 32.0, 34.2, 0.8, 0.0, false)
 			_round(f, c, 4.2, 34.2, 35.5, 1.0)
 			_b(h, f, _dark(c, 0.85), -0.3, 32.0, -5.05, 0.3, 35.6, 5.05)
-		&"flat", &"khaki_cap", &"brown_cap", &"red_cap", &"white_cap", &"ochre_cap", &"copper_cap":
-			var c := Color("#c2673a") if hat == &"copper_cap" else Color("#b8472f") if hat == &"red_cap" else Color("#c98a35") if hat == &"ochre_cap" else Color("#f1ece0") if hat == &"white_cap" else Color("#e2d6ba") if hat == &"flat" else Color("#6e4a2e") if hat == &"brown_cap" else Color("#9c8b66")
+		&"flat", &"khaki_cap", &"brown_cap", &"red_cap", &"white_cap", &"ochre_cap", &"copper_cap", &"moss_cap":
+			var c := Color("#66783f") if hat == &"moss_cap" else Color("#c2673a") if hat == &"copper_cap" else Color("#b8472f") if hat == &"red_cap" else Color("#c98a35") if hat == &"ochre_cap" else Color("#f1ece0") if hat == &"white_cap" else Color("#e2d6ba") if hat == &"flat" else Color("#6e4a2e") if hat == &"brown_cap" else Color("#9c8b66")
 			_round(f, _dark(c, 0.88), 4.8, 31.4, 32.6, 0.7, 0.0)
 			_round(f, c, 5.6, 32.6, 34.4, 1.3, 0.2, false)
 			_round(f, _light(c, 1.05), 4.5, 34.4, 35.2, 1.4, 0.0)
@@ -1465,6 +1474,10 @@ func _tool(what: StringName) -> void:
 			_b(t, f, LEATHER_LIGHT, X - 1.1, Y - 2.2, 4.8, X + 1.1, Y + 2.2, 7.0)
 			_b(Bone.FOREARM_L, f, IRON, -X - 0.35, Y - 4.4, -0.35, -X + 0.35, Y + 1.0, 0.35)
 			_b(Bone.FOREARM_L, f, STRAW, -X - 0.6, Y - 3.6, -0.6, -X + 0.6, Y - 2.4, 0.6)
+		&"horse_brush":
+			_b(t, f, HANDLE, X - 1.5, Y - 1.5, -1.6, X + 1.5, Y - 0.6, 2.6)
+			_b(t, f, STRAW_DARK, X - 1.3, Y - 2.7, -1.3, X + 1.3, Y - 1.5, 2.3)
+			_b(t, f, LEATHER, X - 1.7, Y - 1.4, 0.0, X + 1.7, Y + 0.7, 1.0)
 		&"brush":
 			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -8.0, X + 0.35, Y + 0.35, 15.0)
 			_b(t, f, LEATHER_DARK, X - 1.2, Y - 0.7, 15.0, X + 1.2, Y + 0.7, 16.2)

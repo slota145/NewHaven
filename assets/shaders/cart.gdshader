@@ -1,5 +1,5 @@
 // A horse with a cart, one mesh in a MultiMesh. COLOR.rgb = colour; COLOR.a = how the part moves:
-//   1 not, 0.875 the neck and head (coat too, turn and nod), 0.75 the horse's coat (tinted for each horse), 0.5 a leg (coat too, swings at the hip), 0.25 a wheel.
+//   1 not, 0.875 the neck and head (coat too, turn and nod), 0.75 the horse's coat (tinted for each horse), 0.625 white hair on the head or a leg (not tinted; dark on the feet of dark horses), 0.5 a leg (coat too, swings at the hip), 0.25 a wheel.
 // INSTANCE_CUSTOM = (metres driven, coat number 0..3 + 0.45 × how far a forefoot is lifted + 0.5 when it is the left one, head turned (radians), head lowered)
 shader_type spatial;
 render_mode cull_back;
@@ -23,9 +23,17 @@ void vertex() {
 	local_pos = VERTEX;
 	int part = int(round(COLOR.a * 8.0));
 	bool head = part == 7;
+	bool pale = part == 5;
+	head = head || pale && VERTEX.y > 1.0;
 	part /= 2;
 	float look = INSTANCE_CUSTOM.y + 0.001;
 	tint = part == 3 || part == 2 ? COLOR.rgb * COATS[clamp(int(floor(look)), 0, 3)] : COLOR.rgb;
+	int coat = clamp(int(floor(look)), 0, 3);
+	if (pale) {
+		tint = coat == 1 && !head ? vec3(0.23, 0.18, 0.15) : COLOR.rgb;
+	} else if (coat == 2 && part >= 2 && abs(COLOR.r - 0.45) < 0.06 && COLOR.g < 0.42 && COLOR.g > 0.3) {
+		tint = vec3(0.92, 0.85, 0.69) * (COLOR.r / 0.45);  // light horses have light manes
+	}
 	float lift = fract(look);
 	float side = lift > 0.49 ? 1.0 : -1.0;
 	lift = clamp((lift > 0.49 ? lift - 0.5 : lift) / 0.45, 0.0, 1.0);
@@ -53,14 +61,14 @@ void vertex() {
 		angle = driven / AXLE;
 	}
 	if (head) {
-		vec3 d = VERTEX - vec3(0.0, 1.3, 2.75);
+		vec3 d = VERTEX - vec3(0.0, 1.25, 2.72);
 		float c = cos(INSTANCE_CUSTOM.w);
 		float s = sin(INSTANCE_CUSTOM.w);
 		d = vec3(d.x, d.y * c - d.z * s, d.y * s + d.z * c);
 		NORMAL = vec3(NORMAL.x, NORMAL.y * c - NORMAL.z * s, NORMAL.y * s + NORMAL.z * c);
 		c = cos(INSTANCE_CUSTOM.z);
 		s = sin(INSTANCE_CUSTOM.z);
-		VERTEX = vec3(d.x * c + d.z * s, d.y, d.z * c - d.x * s) + vec3(0.0, 1.3, 2.75);
+		VERTEX = vec3(d.x * c + d.z * s, d.y, d.z * c - d.x * s) + vec3(0.0, 1.25, 2.72);
 		NORMAL = vec3(NORMAL.x * c + NORMAL.z * s, NORMAL.y, NORMAL.z * c - NORMAL.x * s);
 	}
 	if (angle != 0.0) {

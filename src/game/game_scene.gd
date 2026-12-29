@@ -33,6 +33,7 @@ var hens: HensView
 var sheep: SheepView
 var pigs: PigsView
 var cows: CowsView
+var stud: StudView
 var rain: RainView
 var forage: ForageView
 var amber: AmberView
@@ -310,6 +311,14 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	cows.buildings = buildings_view
 	cows.ships = ship_view
 	cows.process_priority = 1
+	stud = StudView.new()
+	stud.name = "Stud"
+	world.add_child(stud)
+	stud.setup(sim, runner.clock)
+	stud.citizens = citizens_view
+	stud.buildings = buildings_view
+	stud.ships = ship_view
+	stud.process_priority = 1
 	rain = RainView.new()
 	rain.name = "Rain"
 	world.add_child(rain)
@@ -371,6 +380,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	sheep.rig = rig
 	pigs.rig = rig
 	cows.rig = rig
+	stud.rig = rig
 	rain.rig = rig
 	citizens_view.buildings = buildings_view
 	buildings_view.rig = rig
@@ -402,6 +412,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	sheep.ears = sounds
 	pigs.ears = sounds
 	cows.ears = sounds
+	stud.ears = sounds
 	buildings_view.clock = runner.clock
 	saver = GameSaver.new()
 	saver.runner = runner

@@ -1,7 +1,8 @@
 // Animals (AnimalMeshes) in MultiMeshes. Like people they have no skeletons: the vertices know their bone and the
 // movement comes from the instance's data. Everything looks towards +z.
 // COLOR.a = bone / 16 (0 body, 1 neck, 2 head, 3/4 forelegs, 5/6 hind legs, 7 tail, 8 inner wing, 9 outer wing); 3, 5 = the left one.
-// INSTANCE_CUSTOM = (gait: 0 standing, 1..2 walking at that phase, 3..4 leaping, 5..6 flying; head down 0..1;
+// INSTANCE_CUSTOM = (gait: 0 standing, 1..2 walking at that phase, 3..4 leaping, 5..6 flying, 7..8 and 9..10 standing
+//   with the left or the right forefoot lifted that far; head down 0..1;
 //   lying 0..1; fallen on its side 0..1)
 shader_type spatial;
 render_mode cull_back;
@@ -80,6 +81,13 @@ void vertex() {
 		pitch = 0.13 * cos((gait - 3.0) * TAU);
 		up = leap * max(sin((gait - 3.0) * TAU), 0.0);
 		nod += 0.25 - pitch;
+	} else if (gait > 6.5) {
+		// the foot in the lap of whoever looks at it
+		float lift = gait > 8.5 ? gait - 9.0 : gait - 7.0;
+		if (front && left == (gait < 8.5)) {
+			hip = -0.4 * lift;
+			knee = 1.75 * lift;
+		}
 	} else if (gait > 4.5) {
 		hip = 0.9;
 		knee = 0.3;
@@ -124,7 +132,7 @@ void vertex() {
 	} else if (bone >= 8) {
 		float side = sign(v.x);
 		float out_x = max(abs(v.x) - side_width, 0.0);
-		bool flies = gait > 4.5;
+		bool flies = gait > 4.5 && gait < 6.5;
 		if (flies) {
 			float beat = sin((gait - 5.0) * TAU);
 			float a = beat * 0.9 + 0.15;

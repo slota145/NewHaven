@@ -23,7 +23,7 @@ const MODELS: Array[AnimalMeshes.Model] = [AnimalMeshes.Model.SHEEP, AnimalMeshe
 	AnimalMeshes.Model.RAM_SHORN, AnimalMeshes.Model.LAMB]
 const LAMB := 4
 
-enum Does { STAND, GRAZE, REST, EAT, WALLOW }
+enum Does { STAND, GRAZE, REST, EAT, WALLOW, DRINK }
 
 var rig: CameraRig
 var citizens: CitizensView
@@ -287,7 +287,7 @@ func _graze(b: Building, node: PastureNode, time: float, passed: float) -> void:
 			node.gate_wanted = true
 		one.moves = false
 		if passed > 0.0:
-			if h.chore in [FarmHerd.Chore.SHEAR, FarmHerd.Chore.SCRATCH, FarmHerd.Chore.MILK, FarmHerd.Chore.TUG] and h.target == s.id:
+			if h.chore in [FarmHerd.Chore.SHEAR, FarmHerd.Chore.SCRATCH, FarmHerd.Chore.MILK, FarmHerd.Chore.TUG, FarmHerd.Chore.BRUSH, FarmHerd.Chore.HOOF, FarmHerd.Chore.LUNGE] and h.target == s.id:
 				_shorn(node, h, one, time, passed)
 			elif bed:
 				_to_bed(b, node, one, i)
@@ -310,7 +310,7 @@ func _new(b: Building, node: PastureNode, s: FarmHerd.Sheep, one: Beast, i: int,
 		one.at = mother.at + Vector2.from_angle(_rng.randf() * TAU) * 0.5
 	else:
 		one.at = _near_middle(b, node)
-	one.y = _ground(one.at)
+	one.y = _level(node, one.at)
 
 
 ## The herd moves on slowly, all over the pasture; in winter it stays by the rack.
@@ -470,7 +470,7 @@ func own_bed(node: PastureNode, i: int) -> Vector2i:
 
 func _roofed(node: PastureNode, p: Vector2) -> bool:
 	var at := node.shed.affine_inverse() * Vector3(p.x, node.shed.origin.y, p.y)
-	return absf(at.x) < 2.5 and absf(at.z) < 2.5 and (at.x < -0.5 or at.z < -0.5)
+	return absf(at.x) < node.half and absf(at.z) < node.half and (at.x < node.nook_from or at.z < node.nook_from)
 
 
 func _room(node: PastureNode, p: Vector2) -> bool:
@@ -481,13 +481,13 @@ func _room(node: PastureNode, p: Vector2) -> bool:
 ## Straight from one place to the other without the fence, things that stand there, walls of the shed or high steps.
 func _clear(node: PastureNode, from: Vector2, to: Vector2) -> bool:
 	var n := ceili(from.distance_to(to) / 0.25)
-	var last := _ground(from)
+	var last := _level(node, from)
 	var under := node.has_shed and _roofed(node, from)
 	for i: int in range(1, n + 1):
 		var p := from.lerp(to, float(i) / n)
 		if not node.free_at(p):
 			return false
-		var y := _ground(p)
+		var y := _level(node, p)
 		if absf(y - last) > 0.6:
 			return false
 		last = y
@@ -496,7 +496,8 @@ func _clear(node: PastureNode, from: Vector2, to: Vector2) -> bool:
 			if now != under:
 				# in and out on the side of the nook only
 				var at := node.shed.affine_inverse() * Vector3(p.x, node.shed.origin.y, p.y)
-				if at.x < -2.2 or at.z < -2.2 or at.x > 2.2 and at.z < -0.5 or at.z > 2.2 and at.x < -0.5:
+				var rim := node.half - 0.3
+				if at.x < -rim or at.z < -rim or at.x > rim and at.z < node.nook_from or at.z > rim and at.x < node.nook_from:
 					return false
 			under = now
 	return true
@@ -585,11 +586,16 @@ func _move(node: PastureNode, one: Beast, passed: float) -> void:
 			one.yaw = lerp_angle(one.yaw, atan2(r.x, r.y), minf(passed * 3.0, 1.0))
 	one.head = move_toward(one.head, down, passed * 1.8)
 	one.lie = move_toward(one.lie, 1.0 if one.does == Does.REST and one.way.is_empty() else 0.0, passed * 1.4)
-	one.y = _smooth(one.y, _ground(one.at) + (0.05 if node.has_shed and _roofed(node, one.at) else 0.0), passed)
+	one.y = _smooth(one.y, _level(node, one.at) + (0.05 if node.has_shed and _roofed(node, one.at) else 0.0), passed)
 
 
 func _ground(p: Vector2) -> float:
 	return citizens.ground_at(p) if citizens else _sim.region.surface_m(floori(p.x), floori(p.y))
+
+
+## The ground of the pasture, or the floor of what stands there.
+func _level(_node: PastureNode, p: Vector2) -> float:
+	return _ground(p)
 
 
 func _call(what: StringName, one: Beast) -> void:

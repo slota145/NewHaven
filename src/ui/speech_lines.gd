@@ -235,6 +235,15 @@ const LINES: Dictionary[StringName, Array] = {
 		"Mleko prosto od krowy. Bliżej się nie da.",
 		"Cielę zjadło mi wstążkę od fartucha. Smakowała.",
 	],
+	&"stud": [
+		"Kto zjadł moją marchewkę? Nie patrz na mnie, patrz na niego.",
+		"Czeszę go pół godziny, a on idzie i tarza się w trawie.",
+		"Źrebak ma cztery nogi i na każdą inny pomysł.",
+		"Mam ładniej uczesane konie niż włosy.",
+		"Stoi i śpi. Też bym tak chciał[|a].",
+		"On nie jest uparty. On się namyśla.",
+		"W kółko, w kółko. Mnie też się już kręci w głowie.",
+	],
 	&"dairy": [
 		"Mieszam w lewo. W prawo wychodzi kwaśny.",
 		"Dziury w serze? U nas pełny ser. Dziury są w drodze.",
@@ -305,6 +314,12 @@ const LINES: Dictionary[StringName, Array] = {
 		"Dziś on nie ciągnie wozu, tylko mnie.",
 		"Prowadzę konia. Albo on mnie. Ustalamy to po drodze.",
 		"Nie gryź mi rękawa. Zaraz będzie kapelusz kowala.",
+	],
+	&"new_horse": [
+		"To jest twój nowy dom. Tylko nie jedz go.",
+		"Będzie was dwoje. On zajmuje lewą stronę, uprzedzam.",
+		"Idziemy powoli. Muszę mu wszystkich przedstawić.",
+		"Prowadzę konia, a czuję się, jakbym prowadził[|a] paradę.",
 	],
 	&"hat_eaten": [
 		"Zjadł kapelusz. Z rondem. I patrzy, czy jest drugi.",
@@ -897,7 +912,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"orchard": ["sadownik", "sadowniczka"], &"hop_garden": ["chmielarz", "chmielarka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
-	&"bakery": ["piekarz", "piekarka"], &"ore_mine": ["górnik", "górniczka"], &"iron_works": ["hutnik", "hutniczka"], &"forge": ["kowal", "kowalka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"apiary": ["pszczelarz", "pszczelarka"], &"dairy": ["serowar", "serowarka"], &"salt_works": ["warzelnik", "warzelniczka"], &"tar_yard": ["smolarz", "smolarka"], &"vineyard": ["winiarz", "winiarka"], &"winery": ["winiarz", "winiarka"], &"pottery": ["garncarz", "garncarka"], &"brewery": ["piwowar", "piwowarka"], &"tavern": ["karczmarz", "karczmarka"], &"fish_market": ["sprzedawca ryb", "sprzedawczyni ryb"], &"harbour_office": ["kapitan portu", "kapitanka portu"], &"inn": ["gospodarz", "gospodyni"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"bakery": ["piekarz", "piekarka"], &"ore_mine": ["górnik", "górniczka"], &"iron_works": ["hutnik", "hutniczka"], &"forge": ["kowal", "kowalka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"stud": ["stajenny", "stajenna"], &"apiary": ["pszczelarz", "pszczelarka"], &"dairy": ["serowar", "serowarka"], &"salt_works": ["warzelnik", "warzelniczka"], &"tar_yard": ["smolarz", "smolarka"], &"vineyard": ["winiarz", "winiarka"], &"winery": ["winiarz", "winiarka"], &"pottery": ["garncarz", "garncarka"], &"brewery": ["piwowar", "piwowarka"], &"tavern": ["karczmarz", "karczmarka"], &"fish_market": ["sprzedawca ryb", "sprzedawczyni ryb"], &"harbour_office": ["kapitan portu", "kapitanka portu"], &"inn": ["gospodarz", "gospodyni"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"harbour_store": ["doker", "dokerka"], &"harbour_crane": ["dźwigowy", "dźwigowa"],
 	&"shipyard": ["szkutnik", "szkutniczka"], &"big_shipyard": ["okrętmistrz", "okrętmistrzyni"],
 }

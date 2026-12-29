@@ -348,7 +348,7 @@ func _stow(boat: Boat, s: Ship3D) -> void:
 	s.level = state
 	var pieces: Array[StringName] = []
 	for good: StringName in boat.cargo:
-		for i: int in 1 if good == Letters.GOLD else ceili(boat.cargo[good] / float(CargoView.PER_LOAD)):
+		for i: int in 1 if good == Letters.GOLD else CitizenMeshes.pieces_of(good, boat.cargo[good]):
 			pieces.append(good)
 	s.fish.mesh = null if pieces.is_empty() else s.look.cargo(pieces)
 

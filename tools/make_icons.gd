@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -114,6 +114,7 @@ func _run() -> void:
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.SHEEP))], out.path_join("symbol_sheep.png"), -62.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.PIG))], out.path_join("symbol_pig.png"), -62.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.COW))], out.path_join("symbol_cow.png"), -62.0, 12.0)
+	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.HORSE_BROWN))], out.path_join("symbol_horse.png"), -62.0, 12.0)
 	# the brig of the harbour panel
 	var brig: Array[ArrayMesh] = [ShipMesh.hull(), ShipMesh.rigging()]
 	_offsets = [Vector3.ZERO]
@@ -365,6 +366,8 @@ static func _good(id: StringName) -> ArrayMesh:
 			m.box(Vector3(0.12, 0.42, 0.2), Vector3(0.26, 0.66, 0.35), Color("#fffaf0"))
 			for part: Array in [[0.12, 0.2, 0.28, 0.42], [0.2, 0.44, 0.4, 0.5], [0.4, 0.5, 0.28, 0.42]]:
 				m.box(Vector3(0.28, part[0], -0.05), Vector3(part[3] + 0.06, part[1], 0.05), Color("#8f5e30")) if part[0] != 0.2 else m.box(Vector3(0.46, 0.12, -0.05), Vector3(0.56, 0.5, 0.05), Color("#8f5e30"))
+		&"horse":
+			StudModels.thing(m, &"horse")
 		&"milk":
 			CowModels.thing(m, &"milk_can")
 		&"cheese":
@@ -630,6 +633,7 @@ static func _garden() -> ArrayMesh:
 static func _pasture(def: BuildingDef) -> ArrayMesh:
 	var pigs := PigKeeping.pigs(def)
 	var cows := CowKeeping.cows(def)
+	var stud := HorseKeeping.horses(def)
 	var m := MeshBuilder.new()
 	m.box(Vector3(0, -0.3, 0), Vector3(9, 0.0, 8), Color("#7fa848"))
 	var one := MeshBuilder.new()
@@ -641,11 +645,13 @@ static func _pasture(def: BuildingDef) -> ArrayMesh:
 				var far := p.distance_to(Vector2(6.0, 5.8)) + 0.12 * sin(x * 2.1 + z)
 				if far < 1.95:
 					m.box(Vector3(p.x, 0, p.y), Vector3(p.x + 0.25, 0.02, p.y + 0.25), PigPenNode.MUD[1 if far > 1.6 else 2 if far > 0.9 else 3])
+	elif stud:
+		StudModels.stable(one, 0.0, 1.0)
 	elif cows:
 		CowModels.barn(one, 0.0, 1.0)
 	else:
 		PastureModels.shed(one, 0.0, 1.0)
-	m.append(one, Transform3D(Basis(), Vector3(2.9, 0, 2.9)))
+	m.append(one, Transform3D(Basis().scaled(Vector3.ONE * (0.72 if stud else 1.0)), Vector3(3.0, 0, 3.0) if stud else Vector3(2.9, 0, 2.9)))
 	for x: int in 9:
 		PastureModels.fence(m, Vector3(x, 0, 7.9), Vector3.RIGHT, x)
 	for z: int in 8:
@@ -653,6 +659,8 @@ static func _pasture(def: BuildingDef) -> ArrayMesh:
 	var herd: Array[Array] = [[AnimalMeshes.Model.PIG, Vector3(7.0, 0, 6.2), 1.0], [AnimalMeshes.Model.PINK_PIGLET, Vector3(5.2, 0, 7.0), 0.4], [AnimalMeshes.Model.PIG_MUDDY, Vector3(5.1, 0, 5.2), -1.9]]
 	if cows:
 		herd = [[AnimalMeshes.Model.COW, Vector3(6.4, 0, 6.2), 0.9], [AnimalMeshes.Model.CALF, Vector3(4.4, 0, 6.9), 0.4]]
+	elif stud:
+		herd = [[AnimalMeshes.Model.HORSE_BROWN, Vector3(6.7, 0, 6.0), 0.9], [AnimalMeshes.Model.FOAL_GREY, Vector3(4.0, 0, 6.8), 0.4]]
 	elif not pigs:
 		herd = [[AnimalMeshes.Model.SHEEP, Vector3(6.6, 0, 6.3), 1.0], [AnimalMeshes.Model.LAMB, Vector3(5.1, 0, 7.0), 0.4], [AnimalMeshes.Model.SHEEP, Vector3(4.6, 0, 5.4), -1.9]]
 	for s: Array in herd:
@@ -662,7 +670,7 @@ static func _pasture(def: BuildingDef) -> ArrayMesh:
 		part.normals = a[Mesh.ARRAY_NORMAL]
 		part.colors = a[Mesh.ARRAY_COLOR]
 		part.indices = a[Mesh.ARRAY_INDEX]
-		m.append(part, Transform3D(Basis(Vector3.UP, s[2]).scaled(Vector3.ONE * (1.1 if cows else 1.35)), s[1]))
+		m.append(part, Transform3D(Basis(Vector3.UP, s[2]).scaled(Vector3.ONE * (1.55 if stud else 1.1 if cows else 1.35)), s[1]))
 	for i: int in m.colors.size():
 		m.colors[i].a = 1.0
 	return m.build()

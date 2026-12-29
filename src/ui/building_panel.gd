@@ -14,7 +14,7 @@ signal board_wanted
 signal annex_wanted(building_id: int, flip: bool)
 
 ## What people of these bring has no fixed pace.
-const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST, Shepherding.HARVEST, PigKeeping.PIGS, CowKeeping.COWS]
+const OWN_PACE: Array[StringName] = [&"fish", SeaFishing.HARVEST, Hunting.HARVEST, ForageSystem.HARVEST, Poultry.HARVEST, Shepherding.HARVEST, PigKeeping.PIGS, CowKeeping.COWS, HorseKeeping.HORSES]
 ## By Animal.Kind.
 const GAME_NAMES: Array[String] = ["jeleń", "dzik", "zając", "bażant"]
 
@@ -31,7 +31,7 @@ var _bar: ProgressBar
 var _pause: Button
 var _places: Stepper
 var _priority: Stepper
-## How many hens, sheep, pigs or cows to keep.
+## How many hens, sheep, pigs, cows or horses to keep.
 var _flock: Stepper
 ## What grows in a vegetable garden.
 var _crops: CropPicker
@@ -448,6 +448,8 @@ func _refresh() -> void:
 		recipe = "Dużo mięsa i trochę skór z nadwyżki stada. Świniarz karmi raz dziennie: warzywami, gdy jest ich w osadzie z zapasem, a inaczej obierkami. Jesienią i zimą szuka też trufli w lesie."
 	elif CowKeeping.cows(def):
 		recipe = "Mleko przez cały rok, a z nadwyżki stada mięso i skóry. Krowiarz doi rano i po południu; latem kosi siano na zimę."
+	elif HorseKeeping.horses(def):
+		recipe = "Konie do zaprzęgu. Źrebak rośnie dziesięć dni, a zanim dorośnie, trzy razy ćwiczy na długiej linie. Potem czeka tu na woźnicę: wóz z dwoma końmi bierze o połowę więcej. Możesz też wpisać konie na listę statku kupieckiego."
 	elif Shepherding.keeps(def):
 		recipe = "Wełna ze strzyżenia wiosną i jesienią, a z nadwyżki stada trochę mięsa. Latem pasterz kosi siano na zimę."
 	elif not def.second_outputs.is_empty():
@@ -523,6 +525,8 @@ func _refresh() -> void:
 		_add_hens(lines, b)
 	elif CowKeeping.cows(def):
 		_add_cows(lines, b)
+	elif HorseKeeping.horses(def):
+		_add_horses(lines, b)
 	elif Shepherding.keeps(def):
 		_add_sheep(lines, b)
 	elif PigKeeping.pigs(def):
@@ -540,7 +544,7 @@ func _refresh() -> void:
 	if def.id == HorseShoes.FORGE:
 		var visit := _sim.horse_shoes.at_forge(b.id)
 		if visit:
-			lines.append("%s: %s" % [HorseShoes.name_of(visit.shed, visit.horse), "ma już nowe podkowy" if visit.shod else "właśnie dostaje nowe podkowy" if visit.since >= 0 else "idzie po nowe podkowy"])
+			lines.append("%s: %s" % [_sim.horse_shoes.called(visit.shed, visit.horse), "ma już nowe podkowy" if visit.shod else "właśnie dostaje nowe podkowy" if visit.since >= 0 else "idzie po nowe podkowy"])
 	if _any(b.output):
 		lines.append("Czeka na odbiór: %s" % UiStyle.goods_text(b.output, _goods))
 	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b), _sim.logistics.makes_food(b))
@@ -880,6 +884,42 @@ func _set_places(b: Building, def: BuildingDef) -> void:
 	_priority.set_value(b.priority)
 
 
+## Who lives at the stud, who is taught and who waits for a cart.
+func _add_horses(lines: PackedStringArray, b: Building) -> void:
+	var keeping := _sim.horse_keeping
+	var h := keeping.herd(b)
+	_flock.set_value(h.limit)
+	match h.coming:
+		FarmHerd.Coming.NONE:
+			lines.append("Pierwsze konie się zapowiedziały. Zaraz ktoś je przyprowadzi.")
+		FarmHerd.Coming.AT_SEA:
+			lines.append("Pierwsze konie płyną statkiem. Zejdą po trapie zaraz za osadnikami.")
+		FarmHerd.Coming.LANDING:
+			lines.append("Konie schodzą po trapie!")
+		FarmHerd.Coming.WAITING:
+			lines.append("Pierwsze konie czekają. Stajenny musi po nie pójść!")
+		FarmHerd.Coming.LED:
+			lines.append("Stajenny prowadzi konie do domu.")
+	if h.coming != FarmHerd.Coming.HOME:
+		return
+	var n := h.count(_sim.tick)
+	lines.append("Klacze: %d · ogiery: %d · źrebaki: %d" % [n.x, n.y, n.z])
+	var ready: Array[String] = []
+	for s: FarmHerd.Sheep in h.sheep:
+		if s.thin:
+			ready.append(HorseKeeping.name_of(HorseKeeping.look_of(b.id, s.id)))
+	for s: FarmHerd.Sheep in keeping.pupils(h):
+		lines.append("%s uczy się na lonży (lekcje: %d z %d)" % [HorseKeeping.name_of(HorseKeeping.look_of(b.id, s.id)), mini(s.wool, HorseKeeping.LESSONS), HorseKeeping.LESSONS]
+			if s.wool < HorseKeeping.LESSONS else "%s umie już wszystko, tylko jeszcze trochę podrośnie" % HorseKeeping.name_of(HorseKeeping.look_of(b.id, s.id)))
+	if not ready.is_empty():
+		lines.append("Czekają na nowy dom: %s" % ", ".join(ready))
+		var free := _sim.horse_teams.wanting()
+		lines.append("Wozy, które wezmą drugiego konia: %d" % free if free else "Wszystkie wozy mają już po dwa konie. Reszta może popłynąć za morze." if not _sim.logistics.sheds().is_empty() else "Postaw wozownię, a woźnica przyjdzie po konia.")
+	lines.append("Siano na zimę: %d z %d" % [h.hay, Shepherding.hay_wanted(h)])
+	if keeping.hungry(h):
+		lines.append(UiTheme.colored("Brakuje siana: nie będzie nowych źrebaków, aż trawa odrośnie", UiTheme.RED))
+
+
 ## Who the porters are and what each carries now.
 func _add_porters(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
 	_set_places(b, def)
@@ -894,6 +934,8 @@ func _add_porters(lines: PackedStringArray, b: Building, def: BuildingDef) -> vo
 		var visit: HorseShoes.Visit = _sim.horse_shoes.visits.get(c.id)
 		if visit:
 			doing = "wraca z kuźni z koniem" if visit.shod or visit.forge == 0 else "prowadzi konia do kuźni" if visit.came < 0 else "trzyma konia w kuźni"
+		elif _sim.horse_teams.fetching.has(c.id):
+			doing = "prowadzi do wozowni nowego konia: %s" % HorseKeeping.name_of(_sim.horse_teams.led[c.id]) if _sim.horse_teams.led.has(c.id) else "idzie do stadniny po drugiego konia"
 		elif not _sim.logistics.working_hours() and h == null:
 			doing = "po pracy"
 		elif h:
@@ -907,6 +949,9 @@ func _add_porters(lines: PackedStringArray, b: Building, def: BuildingDef) -> vo
 		for i: int in def.workers:
 			var left := _sim.horse_shoes.days_left(b.id, i)
 			lines.append("%s: %s" % [HorseShoes.name_of(b.id, i), "podkuty, ciągnie o 1/4 szybciej (jeszcze %s)" % days_text(left) if left > 0 else "bez podków"])
+			if _sim.horse_teams.has(b.id, i):
+				left = _sim.horse_shoes.days_left(b.id, i + HorseTeams.SECOND)
+				lines.append("Drugi koń, %s: wóz bierze o połowę więcej%s" % [_sim.horse_shoes.called(b.id, i + HorseTeams.SECOND), ", podkuty (jeszcze %s)" % days_text(left) if left > 0 else ", bez podków"])
 
 
 static func days_text(n: int) -> String:

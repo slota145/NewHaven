@@ -92,7 +92,7 @@ func _look() -> void:
 	var kinds := _sim.letters.quay.keys()
 	for good: StringName in kinds:
 		if not _meshes.has(good):
-			_meshes[good] = CitizenMeshes.load_of(good)
+			_meshes[good] = CitizenMeshes.piece_of(good)
 	# broad things below, small ones on top
 	kinds.sort_custom(func(a: StringName, b: StringName) -> bool:
 		var wide := _meshes[a].get_aabb().size
@@ -100,7 +100,7 @@ func _look() -> void:
 		return wide.x * wide.z > narrow.x * narrow.z if not is_equal_approx(wide.x * wide.z, narrow.x * narrow.z) else String(a) < String(b))
 	_pallet.visible = not kinds.is_empty()
 	for good: StringName in kinds:
-		for k: int in ceili(_sim.letters.quay[good] / float(PER_LOAD)):
+		for k: int in CitizenMeshes.pieces_of(good, _sim.letters.quay[good]):
 			if i >= MOST:
 				break
 			if i >= _loads.size():
