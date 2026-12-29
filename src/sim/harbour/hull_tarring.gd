@@ -48,6 +48,8 @@ class Hand:
 var ship := 0
 var hands: Array[Hand] = []
 var since := 0
+## What they fetch.
+var good := TAR
 var _sim: Simulation
 
 
@@ -58,6 +60,25 @@ func _init(sim: Simulation) -> void:
 ## Barrels for a hull.
 func needs(boat: Boat) -> int:
 	return _sim.fleet.def_of(boat.kind).tar
+
+
+## Barrels on board that were not used yet.
+func on_board(boat: Boat) -> int:
+	return boat.tar
+
+
+func _store(boat: Boat, n: int) -> void:
+	boat.tar += n
+
+
+## Nothing to do on this hull now.
+func _has_it(boat: Boat) -> bool:
+	return tarred(boat)
+
+
+## Somebody else is busy at a ship: one job at a time.
+func _others() -> bool:
+	return _sim.fitting.ship != 0
 
 
 func tarred(boat: Boat) -> bool:
@@ -107,14 +128,14 @@ func step() -> void:
 			hands.remove_at(i)
 	if hands.is_empty() or _late() and hands.all(func(h: Hand) -> bool: return h.phase == Phase.READY):
 		_end()
-	elif boat.tar >= needs(boat) and hands.all(func(h: Hand) -> bool: return h.phase == Phase.READY):
-		boat.tar -= needs(boat)
+	elif on_board(boat) >= needs(boat) and hands.all(func(h: Hand) -> bool: return h.phase == Phase.READY):
+		_store(boat, -needs(boat))
 		since = _sim.tick
 
 
 func _begin() -> void:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
-	if minute < FROM or minute >= TO or _sim.weather.raining():
+	if minute < FROM or minute >= TO or _sim.weather.raining() or _others():
 		return
 	var ships := _sim.tavern.ships_in()
 	for id: int in ships:
@@ -122,7 +143,7 @@ func _begin() -> void:
 		if boat == null or not wants(boat):
 			continue
 		var from: int = ships[id][0]
-		var store := _sim.logistics.store_near(from, TAR)
+		var store := _sim.logistics.store_near(from, good)
 		if store < 0:
 			continue
 		var way := _sim.paths.route(from, store)
@@ -145,8 +166,8 @@ func _late() -> bool:
 ## Our own ship, not tarred this year, and there is enough for all of it.
 func wants(boat: Boat) -> bool:
 	var def := _sim.fleet.def_of(boat.kind)
-	return def.tar > 0 and not def.foreign and not boat.visitor and not boat.leaving and not tarred(boat) \
-		and boat.tar + _sim.stockpile.amount(TAR) >= def.tar
+	return needs(boat) > 0 and not def.foreign and not boat.visitor and not boat.leaving and not _has_it(boat) \
+		and on_board(boat) + _sim.stockpile.amount(good) >= needs(boat)
 
 
 ## False = back on board for good.
@@ -161,13 +182,13 @@ func _go_on(h: Hand, boat: Boat, foot: int) -> bool:
 			Phase.HOME:
 				return false
 			Phase.FETCH:
-				var there := _sim.stockpile.amount(TAR) > 0
+				var there := _sim.stockpile.amount(good) > 0
 				if there:
-					_sim.stockpile.add(TAR, -1)
+					_sim.stockpile.add(good, -1)
 				h.phase = Phase.BRING if there else Phase.HOME
 				return _walk(h, foot, h.number * 4)
 			Phase.BRING:
-				boat.tar += 1
+				_store(boat, 1)
 				h.phase = Phase.READY
 	if h.phase != Phase.READY:
 		return false
@@ -175,11 +196,11 @@ func _go_on(h: Hand, boat: Boat, foot: int) -> bool:
 		return true
 	# another barrel, unless those here and on the way are enough
 	var coming := hands.filter(func(o: Hand) -> bool: return o.phase in [Phase.FETCH, Phase.BRING]).size()
-	if boat.tar + coming < needs(boat):
-		if _sim.stockpile.amount(TAR) == 0:
+	if on_board(boat) + coming < needs(boat):
+		if _sim.stockpile.amount(good) == 0:
 			return false
 		h.phase = Phase.FETCH
-		return _walk(h, _sim.logistics.store_near(h.cell, TAR), 2 + h.number * 5)
+		return _walk(h, _sim.logistics.store_near(h.cell, good), 2 + h.number * 5)
 	return true
 
 
@@ -188,7 +209,7 @@ func _walk(h: Hand, to: int, wait: int) -> bool:
 	var way := _sim.paths.route(h.cell, to) if to >= 0 else PackedInt32Array()
 	if way.is_empty():
 		if h.phase == Phase.BRING:
-			_sim.stockpile.add(TAR, 1)
+			_sim.stockpile.add(good, 1)
 		return false
 	h.walk = _sim.paths.walk(way, _sim.tick + wait, 1.0)
 	return true
@@ -205,7 +226,7 @@ func _done(boat: Boat) -> void:
 func _end() -> void:
 	for h: Hand in hands:
 		if h.phase == Phase.BRING:
-			_sim.stockpile.add(TAR, 1)
+			_sim.stockpile.add(good, 1)
 	ship = 0
 	since = 0
 	hands.clear()

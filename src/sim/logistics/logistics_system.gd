@@ -457,6 +457,7 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 	var late := _sim.calendar.minute_of_day(_sim.tick) >= TIDY_FROM
 	var capacity := _sim.balance.cart_capacity if cart else _sim.balance.carry_capacity
 	var least := CART_MIN_LOAD if cart else MIN_LOAD
+	var tools := _sim.stockpile.amount(ToolKits.GOOD) >= ToolKits.SET
 	# within a tick others only take jobs, so a building with nothing left to carry can be skipped
 	var fresh := _open_tick != _sim.tick
 	var left: Array[int] = []
@@ -478,6 +479,9 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 			if deliver and (b.paused or b.wanted_workers <= 0) or not deliver and not _holds(b):
 				continue
 			var recipe := ProductionSystem.needs(b, def) if deliver else ProductionSystem.made(b, def)
+			var kit: int = _sim.tool_kits.wanted(b) if deliver and tools and not cart else 0
+			if kit:
+				recipe = recipe.merged({ToolKits.GOOD: kit} as Dictionary[StringName, int])
 			for good: StringName in recipe:
 				var food := is_food(good)
 				if food_only and not food:
@@ -487,7 +491,7 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 				if deliver:
 					var coming: int = b.input.get(good, 0) + _promised(id, good, true)
 					urgent = coming < recipe[good] and def.recipe_inputs.has(good) and b.flock == null
-					count = mini(ProductionSystem.wanted(b, def, good) - coming,
+					count = mini((kit if good == ToolKits.GOOD else ProductionSystem.wanted(b, def, good)) - coming,
 						to_spare(def, good) - _booked.get(good, 0))
 				else:
 					count = b.output.get(good, 0) - _promised(id, good, false)
@@ -498,14 +502,17 @@ func _best(from: int, only: int, cart := false, food_only := false) -> Haul:
 							count -= _sim.coats.kept_back(b)
 				if count <= 0:
 					continue
-				var served := not cart and not only and _is_served(b, food)
+				var by_hand := deliver and good == ToolKits.GOOD
+				if by_hand and count < kit:
+					continue
+				var served := not by_hand and not cart and not only and _is_served(b, food)
 				if not deliver:
 					urgent = b.status == ProductionSystem.Status.OUTPUT_FULL \
 						or (served and b.output.get(good, 0) >= ProductionSystem.buffer_limit(def, recipe, good) * CROWDED)
 				count = mini(count, capacity)
 				if served and not urgent and not b.paused:
 					continue
-				if count < least and not urgent and not (late and not deliver) and not b.paused:
+				if count < least and not by_hand and not urgent and not (late and not deliver) and not b.paused:
 					continue
 				var way := _way_of(b, food)
 				if not seen:
@@ -580,6 +587,10 @@ func _move_all() -> void:
 			b.output[good] = 0
 		if b.paused:
 			continue
+		var kit: int = _sim.tool_kits.wanted(b) - b.input.get(ToolKits.GOOD, 0)
+		if kit > 0 and stock.amount(ToolKits.GOOD) >= kit:
+			stock.add(ToolKits.GOOD, -kit)
+			b.input[ToolKits.GOOD] = b.input.get(ToolKits.GOOD, 0) + kit
 		for good: StringName in ProductionSystem.needs(b, def):
 			var want: int = ProductionSystem.wanted(b, def, good) - b.input.get(good, 0)
 			var part := clampi(want, 0, stock.amount(good))

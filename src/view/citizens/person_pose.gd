@@ -128,3 +128,13 @@ static func shake(t: float) -> Angles:
 	a.elbow = Vector2.ONE * (-0.55 - 0.2 * s)
 	a.spread = Vector2.ONE * 0.02
 	return a
+
+
+## Both hands on the lever of a pair of bellows; down: 0 high up, 1 pressed.
+static func pump(down: float) -> Angles:
+	var a := Angles.new()
+	a.arm = Vector2.ONE * lerpf(-1.95, -0.95, down)
+	a.elbow = Vector2.ONE * lerpf(-0.35, -0.5, down)
+	a.grip = 0.5
+	a.bend = lerpf(-0.04, 0.34, down)
+	return a

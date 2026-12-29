@@ -407,6 +407,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			MineWork.thing(b, good)
 		&"iron", &"iron_bar", &"iron_fire", &"iron_hot", &"iron_warm", &"iron_set", &"iron_stream", &"iron_wheel", &"iron_bellows", &"iron_folds", &"iron_rod", &"iron_charge", &"toast_fork", &"toast", &"toast_done":
 			IronWork.thing(b, good)
+		&"tools", &"fittings", &"new_axe", &"new_spade", &"new_saw", &"new_hammer", &"new_axe_head", &"new_ring", &"horseshoe", &"forge_embers", &"forge_flame", &"forge_tongs", &"forge_spark", &"forge_steam", &"forge_nail", &"straw_hat":
+			ForgeWork.thing(b, good)
 		&"cider", &"beer", &"mead", &"cask_mead", &"cask_cider", &"cask_beer", &"apple_bar", &"apple_stone", &"mill_apples", &"mill_pulp", &"pulp_pail", &"tub_pulp", &"cider_press", &"juice_drop", &"wort_drop", &"mash", &"hop_bit":
 			BreweryWork.thing(b, good)
 		&"tray":

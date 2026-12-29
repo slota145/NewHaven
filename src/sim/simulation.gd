@@ -48,6 +48,9 @@ var tavern: TavernLife
 ## The lamplighter, and who mends nets and sails on the quays.
 var chores: HarbourChores
 var tarring: HullTarring
+var fitting: HullFitting
+var horse_shoes: HorseShoes
+var tool_kits: ToolKits
 ## Who fetches fish at the market.
 var market: FishMarket
 ## The harbour master and the board of ships.
@@ -135,6 +138,9 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	tavern = TavernLife.new(self)
 	chores = HarbourChores.new(self)
 	tarring = HullTarring.new(self)
+	fitting = HullFitting.new(self)
+	horse_shoes = HorseShoes.new(self)
+	tool_kits = ToolKits.new(self)
 	market = FishMarket.new(self)
 	office = HarbourOffice.new(self)
 	explorers = Explorers.new(self)
@@ -212,6 +218,9 @@ func step() -> void:
 	tavern.step()
 	chores.step()
 	tarring.step()
+	fitting.step()
+	horse_shoes.step()
+	tool_kits.step()
 	market.step()
 	office.step()
 	explorers.step()
@@ -268,6 +277,9 @@ func to_dict() -> Dictionary:
 		"tavern": tavern.to_dict(),
 		"chores": chores.to_dict(),
 		"tarring": tarring.to_dict(),
+		"fitting": fitting.to_dict(),
+		"horse_shoes": horse_shoes.to_dict(),
+		"tool_kits": tool_kits.to_dict(),
 		"market": market.to_dict(),
 		"office": office.to_dict(),
 		"explorers": explorers.to_dict(),
@@ -362,6 +374,9 @@ func from_dict(d: Dictionary) -> void:
 	tavern.from_dict(d.get("tavern", {}))
 	chores.from_dict(d.get("chores", {}))
 	tarring.from_dict(d.get("tarring", {}))
+	fitting.from_dict(d.get("fitting", {}))
+	horse_shoes.from_dict(d.get("horse_shoes", {}))
+	tool_kits.from_dict(d.get("tool_kits", {}))
 	market.from_dict(d.get("market", {}))
 	office.from_dict(d.get("office", {}))
 	explorers.from_dict(d.get("explorers", {}))

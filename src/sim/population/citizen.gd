@@ -24,7 +24,7 @@ enum Stage { CHILD, ADULT, ELDER }
 ## BEACH: looking for amber on the shore after a storm, or bringing it to a store (Amber).
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
 ## hens on the way to their crate and back with it (Poultry).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD }
 
 var id: int
 var given_name: String

@@ -292,6 +292,9 @@ func _tar(boat: Boat, s: Ship3D, time: float) -> void:
 	var done := _sim.tarring.painted(boat.id, time)
 	var left := clampf((boat.tarred_until - time) / (3.0 * GameCalendar.MINUTES_PER_DAY), 0.0, 1.0)
 	s.wood.set_shader_parameter("tar", 1.0 if done > 0.0 else left)
+	# iron bands, one after the other under the hammers
+	var fits := _sim.fitting.painted(boat.id, time)
+	s.wood.set_shader_parameter("bands", (_sim.fleet.def_of(boat.kind).half_long + 2.0) * (1.0 if boat.fitted else fits))
 	s.wood.set_shader_parameter("tar_top", s.look.tar_top)
 	s.wood.set_shader_parameter("tar_reach", done * (_sim.fleet.def_of(boat.kind).half_long + 2.0) if done > 0.0 else 99.0)
 

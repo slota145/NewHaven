@@ -154,6 +154,7 @@ var _loads: Dictionary[StringName, MultiMesh] = {}
 var _load_counts: Dictionary[StringName, int] = {}
 ## Horses with carts: on the road and waiting in the sheds. Metres each driver has gone, for legs and wheels.
 var _carts: MultiMesh
+var _horses: HorsesView
 var _driven: Dictionary[int, float] = {}
 var _right: Dictionary[int, float] = {}
 var carts_shown := 0
@@ -239,6 +240,7 @@ func setup(sim: Simulation, clock: SimClock, wood_material: Material) -> void:
 	var cart_material := ShaderMaterial.new()
 	cart_material.shader = CART_SHADER
 	_carts = _multimesh(CartMesh.build(), cart_material, true)
+	_horses = HorsesView.new(sim, self, _multimesh(CartMesh.build(true, false), cart_material, true), _multimesh(CartMesh.build(false, true), cart_material, true))
 	add_child(_camp)
 	sim.events.workforce_changed.connect(func() -> void: _stations_old = true)
 
@@ -265,6 +267,7 @@ func _process(delta: float) -> void:
 	_out.clear()
 	_leaders.clear()
 	carts_shown = 0
+	_horses.begin()
 	heads.clear()
 	cats.clear()
 	var step := delta if _clock == null or not _clock.paused else 0.0
@@ -364,6 +367,10 @@ func _process(delta: float) -> void:
 				unload_pose = how[1]
 				_places.erase(id)
 				_behind.erase(id)
+			if c.act == Citizen.Act.LEAD and _sim.horse_shoes.visits.has(id):
+				var how := _horses.driver(c, time, passed, place)
+				place = how[0]
+				unload_pose = how[1]
 			if c.act == Citizen.Act.WELCOME and c.walk == null:
 				var gangway := _ship_at(_sim.office.welcomes(c), time)
 				if gangway != Vector2.INF:
@@ -618,6 +625,10 @@ func _process(delta: float) -> void:
 				# from the door to the block, still with the logs
 				pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
 				_show_load(&"wood", Transform3D(basis, pos + basis * LOAD))
+			if c.act == Citizen.Act.LEAD:
+				if behind.length_squared() >= 0.01:
+					pose = TruffleWork.LEASH + fposmod(-behind.length() / STEP_LENGTH, 1.0) * 0.998
+				_horses.rope(c, Transform3D(basis, pos), pose)
 			if hunt:
 				_show_hunt(c, hunt, Transform3D(basis.orthonormalized(), pos), time)
 			if pose == 0.0 and not afloat and (inside == Indoors.NO or inside == Indoors.WORK) and _shows_gestures(id, pos):
@@ -640,7 +651,7 @@ func _process(delta: float) -> void:
 			elif before:
 				_drawn.erase(id)
 		_tape = null
-		_park()
+		_park(passed)
 		_moor()
 		_bakeries(time)
 		_leather()
@@ -662,6 +673,7 @@ func _process(delta: float) -> void:
 		_show_trays()
 	_levels_hold = false
 	_carts.visible_instance_count = carts_shown
+	_horses.finish()
 	for key: int in _pieces:
 		_pieces[key].visible_instance_count = _piece_counts.get(key, 0)
 		_piece_nodes[key].visible = _piece_counts.has(key)
@@ -901,7 +913,7 @@ func _drive(c: Citizen, time: float, passed: float, turn: float) -> void:
 	var pos := Vector3(here.x, lerpf(y0, y1, 0.28), here.y)
 	var gone: float = _driven.get(c.id, 0.0) + (passed * 0.9 if c.walk else 0.0)
 	_driven[c.id] = fmod(gone, 1000.0)
-	_show_cart(Transform3D(basis, pos), _driven[c.id], c.appearance_seed)
+	_show_cart(Transform3D(basis, pos), _driven[c.id], _horses.coat_of(c))
 	if c.walk:
 		rolling[c.id] = pos
 	_show_person(c, Transform3D(basis, pos + basis * CartMesh.SEAT), 11.0, Indoors.NO)
@@ -921,18 +933,23 @@ func _show_cart(at: Transform3D, driven: float, look: int) -> void:
 
 
 ## Carts that are not out stand in front of their shed.
-func _park() -> void:
+func _park(passed: float) -> void:
 	for shed: Building in _sim.logistics.sheds():
 		var def: BuildingDef = _sim.building_defs[shed.def_id]
-		var out := 0
+		var out: Array[int] = []
 		for id: int in _sim.logistics.carts:
-			out += 1 if _sim.population.citizens[id].workplace_id == shed.id else 0
-		var turn := Basis(Vector3.UP, shed.rotation * PI * 0.5)
-		var centre := ProductionSystem.centre(shed)
-		for i: int in range(out, def.workers):
-			var spot := turn * Vector3(-2.2 if i % 2 == 0 else 2.2, 0.0, 0.9)
-			_show_cart(Transform3D(turn, Vector3(centre.x + spot.x, shed.base_height * RegionMap.HEIGHT_STEP + BuildingModels.FLOOR_Y,
-				centre.y + spot.z)), 0.0, shed.id + i)
+			var h: Vector2i = _sim.horse_shoes.riders.get(id, Vector2i(0, -1))
+			if h.x == shed.id:
+				out.append(h.y)
+		for i: int in def.workers:
+			if i in out:
+				_horses.forget(shed.id, i)
+				continue
+			var at := HorsesView.stall(shed, i)
+			if _horses.away(shed, i, at, passed):
+				_horses.show_cart(at)
+			else:
+				_show_cart(at, 0.0, HorseShoes.coat(shed.id, i))
 
 
 # --- fishers ------------------------------------------------------------------------------------------------
@@ -1333,7 +1350,10 @@ func _ship_at(id: int, time: float) -> Vector2:
 
 ## The boot and the thread in the shoemaker's hands.
 func _show_craft(c: Citizen, pose: float, at: Transform3D) -> void:
-	for thing: Array in LeatherWork.in_hands(_progress(_sim.buildings.buildings[c.building_id]), pose):
+	var b: Building = _sim.buildings.buildings[c.building_id]
+	if b.def_id == ForgeModels.FORGE:
+		return
+	for thing: Array in LeatherWork.in_hands(_progress(b), pose):
 		_show_load(thing[0], at * (thing[1] as Transform3D))
 
 
@@ -1351,7 +1371,14 @@ func _leather() -> void:
 			var c: Citizen = _sim.population.citizens.get(who)
 			if c and _turn_of(c, id) == 0:
 				walking = _behind.has(who) and _behind[who].length_squared() >= 0.01 and _craft_load(c) != &""
+		var at_horse := false
+		if b.def_id == ForgeModels.FORGE:
+			var visit := _sim.horse_shoes.at_forge(id)
+			at_horse = visit != null and visit.since >= 0 and not visit.shod and _sim.population.citizens.has(visit.smith) and _turn_of(_sim.population.citizens[visit.smith], id) == 0
+			_horses.post(b, visit, _sim.tick + _part_of_tick(), _seconds)
 		for thing: Array in LeatherWork.things(b, _progress(b), walking, _seconds):
+			if at_horse and ForgeWork.is_of_the_first(thing[0]):
+				continue
 			if thing[0] == &"bees" and _sim.weather.raining():
 				continue  # no bee likes to get wet
 			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
@@ -1864,7 +1891,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.market or def.office:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -2014,6 +2041,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and def.market:
 		local = MarketWork.place(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 		up = MarketWork.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
+		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and b.def_id == ForgeModels.FORGE and _sim.horse_shoes.job_of(c.id):
+		local = ForgeWork.AT_HOOF
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
 		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second, b.recipe)
@@ -2445,6 +2475,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return FishWork.MENDS + beat if b.status != ProductionSystem.Status.OFF_HOURS else 0.0
 	if def.slip:
 		return _ship_pose(c, b, def, chop, at, yaw)
+	if b.def_id == ForgeModels.FORGE and _sim.horse_shoes.job_of(c.id):
+		return ForgeWork.SHOE + fposmod(_seconds / 3.4, 1.0) * 0.998
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
 		return _lodge_pose(b, spot, beat, at)
 	if def.pasture:
@@ -2466,7 +2498,7 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
 		# at the brewery two push the same bar
-		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, MineModels.MINE, IronModels.WORKS] else c.id * 1.7), b.second, b.recipe)
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE] else c.id * 1.7), b.second, b.recipe)
 	if _cranks(c, b):
 		_cranking[b.id] = at
 		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)
@@ -2862,6 +2894,10 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if pose >= PotteryWork.TREAD:
 		return &""
+	if c.act == Citizen.Act.LEAD:
+		return &""  # the rope is in the hand
+	if outfit == ForgeModels.FORGE and c.act == Citizen.Act.WORK:
+		return ForgeWork.tool_of(pose)
 	if outfit == IronModels.WORKS and c.act == Citizen.Act.WORK:
 		if pose >= IronWork.LADLE and pose < IronWork.LADLE + 2.0:
 			return &"iron_ladle"

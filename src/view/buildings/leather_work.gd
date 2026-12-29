@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, MineModels.MINE, IronModels.WORKS, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -61,6 +61,8 @@ static func place(id: StringName, turn: int, p: float, second := false, recipe :
 		return MineWork.place(turn, p)
 	if id == IronModels.WORKS:
 		return IronWork.place(turn, p)
+	if id == ForgeModels.FORGE:
+		return ForgeWork.place(turn, p)
 	if id == TailorModels.TAILOR:
 		return TailorWork.place(turn)
 	if id == LeatherModels.SHOEMAKER:
@@ -90,6 +92,8 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 		return MineWork.pose(turn, p, time)
 	if id == IronModels.WORKS:
 		return IronWork.pose(turn, p, time)
+	if id == ForgeModels.FORGE:
+		return ForgeWork.pose(turn, p, time)
 	if id == TailorModels.TAILOR:
 		return TailorWork.pose(turn, p, time)
 	if id == LeatherModels.SHOEMAKER:
@@ -134,7 +138,7 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 		return TarWork.carries(turn, p)
 	if id == WineryModels.WINERY:
 		return WineWork.carries(turn, p, recipe)
-	if id in [MineModels.MINE, IronModels.WORKS]:
+	if id in [MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE]:
 		return &""
 	return &"" if id != LeatherModels.TANNERY or turn else &"hide" if p < SCRAPED else &"wet_hide"
 
@@ -160,6 +164,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		return MineWork.things(b, p, time)
 	if b.def_id == IronModels.WORKS:
 		return IronWork.things(b, p, time)
+	if b.def_id == ForgeModels.FORGE:
+		return ForgeWork.things(b, p, time)
 	if b.def_id == BreweryModels.BREWERY:
 		return BreweryWork.things(b, p, walking, time)
 	if b.def_id == TailorModels.TAILOR:

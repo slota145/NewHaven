@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_kyu00"]
+
+[resource]
+script = ExtResource("1_kyu00")
+id = &"builder_tools"
+writer = &"builder"
+text = "Moi robotnicy mają jeden młotek na dziewięciu. Codziennie rano losujemy, kto dziś pracuje, a reszta mu doradza. Przyślijcie narzędzi, bo od rad wieża się chwieje!"
+thanks = "Teraz pracuje dziewięciu, a nie doradza nikt. Ta cisza jest trochę niepokojąca."
+wants = Dictionary[StringName, int]({
+&"tools": 14
+})
+reward = Dictionary[StringName, int]({
+&"gold": 22,
+&"stone": 30
+})

@@ -57,6 +57,7 @@ func sail(boat: Boat) -> bool:
 	var drinking := _sim.tavern.recall(boat.id)
 	var cooking := _sim.market.recall(boat.id)
 	var tarring := _sim.tarring.recall(boat.id)
+	tarring = _sim.fitting.recall(boat.id) or tarring
 	if _sim.chores.recall(boat.id) or drinking or cooking or tarring:
 		return false
 	var here := boat.pose(_sim.tick)

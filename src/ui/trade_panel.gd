@@ -330,9 +330,12 @@ static func survey_text(sim: Simulation, e: Expedition) -> String:
 static func hull_text(sim: Simulation, boat: Boat) -> String:
 	if sim.tarring.ship == boat.id:
 		return "\nZałoga smołuje kadłub" if sim.tarring.since else "\nZałoga nosi smołę: %d z %d" % [boat.tar, sim.tarring.needs(boat)]
+	var fitted := "\nOkuty: zabiera o 1/4 więcej" if boat.fitted else ""
+	if sim.fitting.ship == boat.id:
+		return "\nZałoga przybija okucia" if sim.fitting.since else "\nZałoga nosi okucia: %d z %d" % [boat.fittings, sim.fitting.needs(boat)]
 	if not sim.tarring.tarred(boat):
-		return ""
-	return "\nKadłub nasmołowany (jeszcze %d dni)" % ceili((boat.tarred_until - sim.tick) / float(GameCalendar.MINUTES_PER_DAY))
+		return fitted
+	return fitted + "\nKadłub nasmołowany (jeszcze %d dni)" % ceili((boat.tarred_until - sim.tick) / float(GameCalendar.MINUTES_PER_DAY))
 
 
 ## What one of our merchant ships is doing.

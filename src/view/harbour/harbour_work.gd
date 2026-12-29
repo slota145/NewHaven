@@ -84,6 +84,10 @@ static func suds(places: Array[Vector3]) -> ArrayMesh:
 	return m.build()
 
 
+## A mallet against what is in front (citizen.gdshader).
+const NAILING := 40.0
+
+
 # --- tar on a hull (HullTarring) ------------------------------------------------------------------------------
 
 ## Metres along the quay painted from one place, and the part of it spent on the step to the next.

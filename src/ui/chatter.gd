@@ -193,6 +193,14 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 		out[work.def_id] = 5.0 if c.act != Citizen.Act.STROLL else 2.0
 	if c.basket_good == Truffles.LEASH and _sim.truffles.outings.has(c.id):
 		out[&"truffle_eaten" if _sim.truffles.outings[c.id].last == 0 else &"truffle_walk"] = 14.0
+	var visit: HorseShoes.Visit = _sim.horse_shoes.visits.get(c.id)
+	if visit:
+		var eaten := visit.hat and (visit.shod or visit.since >= 0 and _sim.tick - visit.since > HorseShoes.WORK * 0.6)
+		out[&"hat_eaten" if eaten else &"leading_horse"] = 14.0
+	if _sim.horse_shoes.job_of(c.id):
+		out[&"shoeing"] = 14.0
+	if _sim.tool_kits.sharp(work.id):
+		out[&"new_tools"] = 1.5
 	if work.def_id == &"net_house":
 		var boat := _sim.fleet.fishing.boat_of(work.id)
 		if boat and boat.name != "":

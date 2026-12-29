@@ -34,6 +34,7 @@
 //   240..241 = an ear at the kiln, 242..243 = a boot stuck in tar (TarWork),
 //   244..245 = a grape and an innocent face, 246..249 = treading grapes with the right (left) arm around the other one (WineWork),
 //   250..251 = on one knee, toasting bread on a long fork (IronWork),
+//   252..253 = shoeing a horse, 254..255 = at the lever of the bellows (ForgeWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -178,6 +179,29 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 253.5) {
+		// both hands on the lever of the bellows: high up, then down with all the weight (PersonPose.pump)
+		float t = pose - 254.0;
+		float d = smoothstep(0.05, 0.4, t) * (1.0 - smoothstep(0.5, 0.95, t));
+		arm = vec2(mix(-1.95, -0.95, d));
+		elbow = vec2(mix(-0.35, -0.5, d));
+		grip = 0.5;
+		bend = mix(-0.04, 0.34, d);
+		nod = mix(-0.15, 0.05, d);
+	} else if (pose > 251.5) {
+		// bent over the hoof of a horse between the knees: a few small taps, then a look at what has become of it
+		float t = pose - 252.0;
+		float taps = 1.0 - smoothstep(0.62, 0.68, t);
+		float s = taps * abs(sin(t / 0.62 * PI * 4.0));
+		hip = vec2(-0.75, -0.6);
+		knee = vec2(0.8, 0.75);
+		bend = 0.85;
+		arm = vec2(-0.55, -0.5 - 0.35 * s);
+		elbow = vec2(-0.55, -0.6 - 0.65 * s);
+		wrist = 1.3 - 0.4 * s;
+		grip = 0.45;
+		nod = 0.25 - 0.12 * (1.0 - taps);
+		turned = 0.2 * (1.0 - taps) * sin(t * 30.0);
 	} else if (pose > 249.5) {
 		// on one knee before a fire with a slice on a long fork; then it is held up, looked at from both sides and blown at
 		float t = pose - 250.0;
@@ -1015,10 +1039,11 @@ void vertex() {
 		// the left hand holds the iron on the anvil with tongs, the right one lets the hammer fall on it
 		float t = pose - 162.0;
 		float lift = t < 0.55 ? smoothstep(0.0, 0.55, t) : 1.0 - smoothstep(0.56, 0.7, t);
-		arm = vec2(-0.72, -0.62 - 1.25 * lift);
-		elbow = vec2(-0.72, -0.55 - 1.0 * lift);
-		wrist = 1.2 - 0.75 * lift;
-		swing = 0.16;
+		arm = vec2(-0.75, -0.62 - 1.25 * lift);
+		elbow = vec2(-1.15, -0.7 - 0.85 * lift);
+		wrist = 1.3 - 0.75 * lift;
+		turned = 0.4;
+		swing = 0.3;
 		bend = 0.3 - 0.16 * lift;
 		nod = 0.12;
 		twist = -0.12 * lift;

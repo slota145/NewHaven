@@ -192,7 +192,7 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 	if stock.get(&"wine", 0) > 0:
 		# on the cider, or in its place
 		out.append([&"wine", Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + (0.63 if stock.get(&"cider", 0) > 0 else 0.18), 0.42 + FROM_AFAR.find(&"cider") * 0.49))])
-	for pair: Array in [[&"iron", &"bricks"], [&"ore", &"clay"], [&"coal", &"tar"]]:
+	for pair: Array in [[&"iron", &"bricks"], [&"ore", &"clay"], [&"coal", &"tar"], [&"tools", &"salt"], [&"fittings", &"pots"]]:
 		if stock.get(pair[0], 0) > 0:
 			out.append([pair[0], Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + (0.63 if stock.get(pair[1], 0) > 0 else 0.18), 0.42 + FROM_AFAR.find(pair[1]) * 0.49))])
 	for i: int in bundles(stock, &"grain", SACK, SACKS_MOST):

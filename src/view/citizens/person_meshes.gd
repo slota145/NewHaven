@@ -19,10 +19,10 @@ const ELDER := &"elder"
 const SAILOR := &"sailor"
 ## Not a trade: whoever lights the lanterns puts it on for the round.
 const LAMPLIGHTER := &"lamplighter"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"vineyard", &"winery"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"vineyard", &"winery"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug",
 	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade"]
@@ -353,6 +353,13 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.gloves = Color("#6b4527")
 			c.boots = Color("#2b231e")
 			c.hat = &"brown_felt"
+		&"forge":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#ece0c4")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#6b6a48") if female else Color("#5b4a38")
+			c.apron = Color("#5a3a26")
+			c.boots = Color("#4a3020")
 		&"tar_yard":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#6f6d6a")
@@ -809,6 +816,15 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				_b(t, Tint.FIXED, IRON, 4.5, 10.8, 0.4, 6.1, 11.3, 2.4)
 				_b(t, Tint.GLOW, Color("#ffc04a"), 4.7, 11.3, 0.6, 5.9, 12.8, 2.2)
 				_b(t, Tint.FIXED, IRON, 4.5, 12.8, 0.4, 6.1, 13.4, 2.4)
+		&"forge":
+			# the bib of the apron, its straps, and soot
+			var bib := Color("#5a3a26")
+			_b(t, Tint.FIXED, bib, -3.0, 13.6, 3.0, 3.0, 21.4, 3.35)
+			_b(t, Tint.FIXED, _dark(bib), -4.7, 13.6, -3.05, 4.7, 14.6, 3.4)
+			for s: int in [-1, 1]:
+				_b(t, Tint.FIXED, _dark(bib), minf(s * 2.0, s * 3.0), 21.0, -3.1, maxf(s * 2.0, s * 3.0), 24.2, 3.3)
+			for i: int in 4 if _detail else 0:
+				_b(t, Tint.FIXED, Color("#33231a"), -2.4 + (i * 5) % 5, 15.4 + (i * 7) % 5, 3.33, -1.7 + (i * 5) % 5, 16.0 + (i * 7) % 5, 3.4)
 		&"iron_works":
 			# a scarf against the sparks, and what the sparks have done to the apron
 			_b(t, Tint.FIXED, Color("#a8452f"), -3.4, 22.0, -3.2, 3.4, 23.9, 3.5)

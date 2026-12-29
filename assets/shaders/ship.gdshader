@@ -14,6 +14,8 @@ uniform float tar = 0.0;
 uniform float tar_reach = 0.0;
 uniform float tar_top = 0.7;
 uniform float tar_side = 3.0;
+// Iron bands on the sides (HullFitting): how far they reach from the middle to both ends (m).
+uniform float bands = 0.0;
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -52,6 +54,15 @@ void fragment() {
 		float bare = step(COLOR.g * 1.32, COLOR.r) * step(COLOR.b * 1.1, COLOR.g) * step(abs(local_normal.y), 0.5) * step(local_pos.y, tar_side) * step(0.9, abs(local_pos.x));
 		col = mix(col, vec3(0.115, 0.095, 0.09) * (0.8 + 0.5 * h), max(on * 0.88, there * bare * 0.62));
 		shine = max(on, there * bare * 0.6);
+	}
+	if (bands > 0.0 && COLOR.a < 0.1 && abs(local_normal.y) < 0.6 && abs(local_pos.x) > 0.9 && local_pos.y < tar_side && abs(local_pos.z) < bands) {
+		float along = abs(mod(local_pos.z + 0.75, 1.5) - 0.75);
+		if (along < 0.09) {
+			// black iron with a bright nail now and then
+			bool nail = along < 0.035 && mod(local_pos.y, 0.4) < 0.07;
+			col = nail ? vec3(0.68, 0.7, 0.72) : vec3(0.27, 0.285, 0.31) * (0.9 + 0.2 * h);
+			shine = 0.7;
+		}
 	}
 	float under = water_y - world_y;
 	if (under > 0.0) {

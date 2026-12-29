@@ -503,7 +503,7 @@ func _choose(e: Expedition) -> void:
 func _idle(c: Citizen) -> bool:
 	if c.bundle or c.wood or c.fish or c.basket or c.errand != &"" or c.plant >= 0 or c.cell < 0:
 		return false
-	if _sim.logistics.hauls.has(c.id) or _sim.logistics.carts.has(c.id) or _sim.hunting.hunt_of(c) or _sim.fleet.fishing.ship_of(c):
+	if _sim.logistics.hauls.has(c.id) or _sim.logistics.carts.has(c.id) or _sim.hunting.hunt_of(c) or _sim.fleet.fishing.ship_of(c) or _sim.horse_shoes.job_of(c.id):
 		return false
 	return c.act in [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.STROLL, Citizen.Act.WATCH, Citizen.Act.REST]
 

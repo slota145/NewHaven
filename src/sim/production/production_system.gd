@@ -192,10 +192,10 @@ func _build_ship(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 
 
 ## Those out carrying goods do not work meanwhile, in winter some have to blow into their hands, and who had
-## a merry evening gets on a little faster.
+## a merry evening gets on a little faster, just as those with good tools do (ToolKits). A smith who shoes a horse does nothing else.
 func _hands(b: Building, def: BuildingDef) -> int:
-	var out := maxi(b.workers - _away.get(b.id, 0) - _sim.coats.numb(b, def), 0)
-	return out + mini(_sim.tavern.brisk(b), out)
+	var out := maxi(b.workers - _away.get(b.id, 0) - _sim.coats.numb(b, def) - _sim.horse_shoes.busy(b.id), 0)
+	return out + mini(_sim.tavern.brisk(b), out) + _sim.tool_kits.extra(b, out)
 
 
 func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:

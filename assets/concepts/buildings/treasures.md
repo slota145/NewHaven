@@ -1,6 +1,6 @@
 # Skarby krain i żyzności: prompty do Gemini (2026-12-29)
 
-Obrazki od autora (2026-12-29), w tym samym folderze: `salt_works_v01.jpg` (✅ zrobione), `pottery_v01.jpg` (✅ zrobione), `mine_forge_v01.jpg` (✅ kopalnia zrobiona, kuźnia następna), `iron_works_v01.jpg` (✅ zrobione),
+Obrazki od autora (2026-12-29), w tym samym folderze: `salt_works_v01.jpg` (✅ zrobione), `pottery_v01.jpg` (✅ zrobione), `mine_forge_v01.jpg` (✅ zrobione), `iron_works_v01.jpg` (✅ zrobione),
 `vineyard_v01.jpg`, `olive_grove_v01.jpg`, `spice_garden_v01.jpg`, `tar_yard_v01.jpg`, `dye_house_v01.jpg`, `bathhouse_v01.jpg`, `stable_v01.jpg`.
 
 Pasieka (skarb puszczy) już stoi w grze, powstała bez obrazka. Załącz do każdego promptu `house_medium_v01` i `brewery_v01`,
@@ -28,7 +28,7 @@ Row 4, people, front and 3/4 view: a potter woman and man in a rust-red shirt, c
 Plain light grey background, even soft lighting, no animals, no text.
 ```
 
-## 3. Kopalnia i kuźnia (kamienista kraina)
+## 3. ✅ Kopalnia i kuźnia (kamienista kraina)
 ```
 Voxel art reference sheet of an ore mine at a rock face with a small smelter and forge for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, timber framing, stone and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Building A, the mine, about 10 m x 9 m, its back against a grey cliff: a timber-framed tunnel entrance with lanterns, short wooden rails with a small ore cart, a hand winch over a shaft under a little shingled roof, a heap of dark ore with rusty and coppery specks, a tool shed at one side.

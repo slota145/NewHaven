@@ -99,6 +99,14 @@ static func line(entry: Dictionary) -> String:
 			return "Stoi pierwsza kamienica! Dwie rodziny już się kłócą, kto pierwszy będzie trzepał dywan."
 		"ship_tarred":
 			return "„%s” ma świeżo smołowany kadłub. Pływa teraz szybciej, a mewy siadają ostrożniej." % a
+		"ship_fitted":
+			return "„%s” ma żelazne okucia. Do ładowni wchodzi więcej, a załoga puka w burty i kiwa głowami." % a
+		"first_tools":
+			return "%s: pierwsi w osadzie pracują narzędziami z własnej kuźni. Teraz wszyscy chcą je potrzymać." % a
+		"first_shod":
+			return "%s ma nowe podkowy, jako pierwszy koń w osadzie. Stuka nimi głośniej, niż trzeba." % a
+		"hat_eaten":
+			return "%s zjada w kuźni kapelusz kowala. Kapelusz był ze słomy, więc koń uważa sprawę za zamkniętą." % a
 		"first_pots":
 			return "Rodzina %s je z własnych garnków! Zupa podobno od razu gęstsza, a kłótni o łyżkę dwa razy mniej." % a
 		"first_roof":
@@ -257,7 +265,7 @@ static func symbol(kind: String) -> String:
 			return "bell"
 		"letter_came", "letters_came", "letter_done", "privilege", "mail_back":
 			return "letter"
-		"built", "extended":
+		"built", "extended", "first_tools", "first_shod", "hat_eaten":
 			return "hammer"
 		"scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony":
 			return "road"

@@ -180,7 +180,16 @@ func _run() -> void:
 	if part.begins_with("town_"):
 		await _town_houses(game, out, part)
 		return
-	if part.begins_with("mine_") or part.begins_with("iron_"):
+	if part == "forge_horse":
+		await _forge_horse(game, out)
+		quit()
+		return
+	if part == "fit_ship":
+		game.runner.simulation.setup.free_building = true
+		await _tar_ship(game, out, part)
+		quit()
+		return
+	if part.begins_with("mine_") or part.begins_with("iron_") or part.begins_with("forge_"):
 		await _ore(game, out, part)
 		quit()
 		return
@@ -6312,8 +6321,8 @@ func _ore(game: Node, out: String, part: String) -> void:
 	sim.population.add_settlers(3, 0)
 	sim.stockpile.add(&"bread", 90)
 	var size := sim.region.size
-	var id := MineModels.MINE if part.begins_with("mine_") else IronModels.WORKS
-	var gives := &"ore" if id == MineModels.MINE else &"iron"
+	var id := ForgeModels.FORGE if part.begins_with("forge_") else MineModels.MINE if part.begins_with("mine_") else IronModels.WORKS
+	var gives := &"tools" if id == ForgeModels.FORGE else &"ore" if id == MineModels.MINE else &"iron"
 	var what := part.get_slice("_", 1)
 	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
 	var o := Vector2i.ZERO
@@ -6346,6 +6355,10 @@ func _ore(game: Node, out: String, part: String) -> void:
 			b.input[&"wood"] = 6
 			b.input[&"coal"] = 3
 			b.input[&"ore"] = 17
+		elif id == ForgeModels.FORGE:
+			b.input[&"iron"] = 13
+			b.input[&"wood"] = 3
+			b.output[&"fittings"] = 7
 	fill.call()
 	b.output[gives] = 15
 	if what == "look":
@@ -6370,10 +6383,12 @@ func _ore(game: Node, out: String, part: String) -> void:
 	var shots: Array[Array] = [[0.15, 0, 60.0], [0.2, 1, 30.0], [0.55, 0, 40.0], [0.72, 0, 20.0], [0.9, 1, 60.0], [0.97, 1, 30.0]]
 	if id == IronModels.WORKS:
 		shots = [[0.1, 0, 20.0], [0.29, 0, 75.0], [0.4, 0, 60.0], [0.3, 1, 30.0], [0.62, 0, 40.0], [0.7, 0, 30.0], [0.85, 0, 160.0], [0.85, 1, -35.0], [0.94, 1, -75.0]]
+	if id == ForgeModels.FORGE:
+		shots = [[0.05, 0, 40.0], [0.2, 0, 20.0], [0.3, 0, -30.0], [0.8, 0, 30.0], [0.93, 0, 20.0], [0.2, 1, -40.0], [0.7, 1, 0.0]]
 	for shot: Array in shots:
 		b.work = roundi((shot[0] as float) * ProductionSystem.cycle_work(b, def))
 		var at := LeatherWork.place(id, shot[1], shot[0])
-		_look_at(game, b, Vector3(at.x, 0.9 + (IronModels.floor_at(Vector2(at.x, at.y)) if id == IronModels.WORKS else 0.0), at.y), shot[2], 7.0)
+		_look_at(game, b, Vector3(at.x, 0.9 + (IronModels.floor_at(Vector2(at.x, at.y)) if id == IronModels.WORKS else 0.0), at.y), shot[2], 5.0 if id == ForgeModels.FORGE else 7.0)
 		game.citizens_view._process(0.0)
 		_arrive(game)
 		await _frames(16)
@@ -6382,6 +6397,90 @@ func _ore(game: Node, out: String, part: String) -> void:
 		_look(game, middle, yaw, 21.0)
 		await _frames(20)
 		_save(out, "work_wide_%d" % roundi(yaw))
+
+
+## A horse on its way to the forge, being shod, with and without a hat, and the carts at their shed.
+func _forge_horse(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(4, 0)
+	sim.stockpile.add(&"bread", 300)
+	var size := sim.region.size
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var made: Array[Building] = []
+	for id: StringName in [ForgeModels.FORGE, &"cart_shed"]:
+		var o := Vector2i.ZERO
+		for r: int in range(0, 60, 3):
+			for x: int in range(-r, r + 1, 3):
+				for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+					if o == Vector2i.ZERO and sim.buildings.check(id, camp + Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+						o = camp + Vector2i(x, z)
+			if o != Vector2i.ZERO:
+				break
+		var b: Building = sim.buildings.buildings[sim.buildings.place(id, o, 0)]
+		sim.scheduler.cancel(b.finish_event)
+		sim.buildings._on_finished({"data": {"id": b.id}})
+		_clear_around(game, size * int(b.middle().y) + int(b.middle().x), 12.0)
+		made.append(b)
+	var forge := made[0]
+	var shed := made[1]
+	_hour(sim, 7)
+	forge.input[&"iron"] = 12
+	forge.input[&"wood"] = 4
+	game.citizens_view._stations_old = true
+	var shoes := sim.horse_shoes
+	var before := false
+	for i: int in 2400:
+		sim.step()
+		if not before and sim.calendar.minute_of_day(sim.tick) > 440 and sim.calendar.minute_of_day(sim.tick) < 460:
+			before = true
+			_look_at(game, shed, Vector3(0, 0.8, 3.0), 25.0, 14.0)
+			await _frames(12)
+			_save(out, "shed_before")
+		if not shoes.visits.is_empty():
+			break
+	if shoes.visits.is_empty():
+		print("nobody sets out")
+		return
+	var who: int = shoes.visits.keys()[0]
+	var v := shoes.visits[who]
+	var c: Citizen = sim.population.citizens[who]
+	var n := 0
+	for i: int in 900:
+		sim.step()
+		# the view goes along with the rope
+		game.citizens_view._process(0.05)
+		if c.walk and i % 11 == 0 and n < 3:
+			var at: Vector4 = game.citizens_view.position_of(c, sim.tick)
+			_look_near(game, Vector3(at.x, at.y + 1.0, at.z), 20.0 + 120.0 * n, 7.0)
+			await _frames(4)
+			_save(out, "lead_%d" % n)
+			n += 1
+		if v.since >= 0:
+			break
+	v.hat = true
+	var begun := v.since
+	for q: float in [0.05, 0.3, 0.45, 0.62, 0.79]:
+		while sim.tick < begun + roundi(q * HorseShoes.WORK):
+			sim.step()
+			game.citizens_view._process(0.05)
+		game.runner.clock.set_paused(true)
+		for k: int in 60:
+			game.citizens_view._process(0.05)
+		_look_at(game, forge, Vector3(3.4, 1.0, 1.9), 60.0 if q == 0.3 else 25.0 if q != 0.45 else -50.0, 6.0)
+		await _frames(14)
+		_save(out, "shoe_%d" % roundi(q * 100.0))
+	_look_at(game, forge, Vector3(0, 1.0, 0), 25.0, 20.0)
+	await _frames(12)
+	_save(out, "shoe_wide")
+	_look_at(game, shed, Vector3(0, 0.8, 3.0), 25.0, 14.0)
+	await _frames(12)
+	_save(out, "shed_without")
+	for b: Building in [shed, forge]:
+		for panel: Node in game.find_children("*", "BuildingPanel", true, false):
+			(panel as BuildingPanel).show_building(b.id)
+		await _frames(12)
+		_save(out, "panel_%s" % b.def_id)
 
 
 ## The pottery: from all sides, being built, open, at work by each recipe, and what becomes of its goods in the houses.
@@ -6473,6 +6572,7 @@ func _tar(game: Node, out: String, part: String) -> void:
 func _tar_ship(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	var big := part == "tar_quay"
+	var job: HullTarring = sim.fitting if part == "fit_ship" else sim.tarring
 	sim.stockpile.add(&"bread", 900)
 	var size := sim.region.size
 	for dx: int in range(0, 90, 4):
@@ -6485,38 +6585,38 @@ func _tar_ship(game: Node, out: String, part: String) -> void:
 		if plan.problem == RoadSystem.Problem.NONE:
 			sim.roads.build(plan.from, plan.to, kind)
 			break
-	sim.stockpile.add(&"tar", 20)
+	sim.stockpile.add(job.good, 20)
 	var boat := sim.fleet.appear(&"brig" if big else &"cog", "Duma Portu" if big else "Pękata Berta")
 	if boat == null:
 		print("no pier for the ship")
 		return
 	for i: int in 9000:
 		sim.step()
-		if sim.tarring.hands.any(func(h: HullTarring.Hand) -> bool: return h.phase == HullTarring.Phase.BRING and h.walk.progress(sim.tick) > 6.0):
+		if job.hands.any(func(h: HullTarring.Hand) -> bool: return h.phase == HullTarring.Phase.BRING and h.walk.progress(sim.tick) > 6.0):
 			break
 	if not big:
-		sim.fleet.trade.set_sale(&"tar", true, 10)
+		sim.fleet.trade.set_sale(job.good, true, 10)
 		game.trade_panel.open()
-		game.trade_panel.choose(&"tar")
+		game.trade_panel.choose(job.good)
 		await _frames(14)
 		_save(out, "panel")
 		game.trade_panel.hide()
-	print("ship ", boat.phase, " foot ", sim.fleet.voyage.foot(boat), " tarring ", sim.tarring.ship)
+	print("ship ", boat.phase, " foot ", sim.fleet.voyage.foot(boat), " tarring ", job.ship)
 	game.runner.clock.set_paused(true)
-	if sim.tarring.ship:
-		var h := sim.tarring.hands[0]
+	if job.ship:
+		var h := job.hands[0]
 		var c := h.walk.cells[roundi(h.walk.progress(sim.tick))] if h.walk else h.cell
 		_look(game, c, 30.0, 8.0)
 		await _frames(14)
 		_save(out, "bring")
 	for i: int in 3000:
-		if sim.tarring.since:
+		if job.since:
 			break
 		sim.step()
 	var foot := sim.fleet.voyage.foot(boat)
 	for share: float in [0.02, 0.4, 0.8]:
 		for i: int in 600:
-			if sim.tarring.painted(boat.id, sim.tick) >= share or not sim.tarring.since:
+			if job.painted(boat.id, sim.tick) >= share or not job.since:
 				break
 			sim.step()
 		var turn := rad_to_deg(atan2(float(boat.out.x), float(boat.out.y)))

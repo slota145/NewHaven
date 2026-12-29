@@ -50,6 +50,8 @@ func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
 	var treat := MeshBuilder.new()
 	TruffleWork.thing(treat, &"plate_truffles")
 	_things[&"plate_truffles"] = _many(treat.build(), _wood, false)
+	for what: StringName in [HullFitting.FITTINGS, &"new_ring"]:
+		_things[what] = _many(CitizenMeshes.load_of(what), _wood, false)
 	for what: StringName in [&"tar_barrel", &"tar_barrel_open", &"tar_bucket"]:
 		var m := MeshBuilder.new()
 		TarWork.thing(m, what)
@@ -112,7 +114,8 @@ func update(delta: float) -> void:
 		_sailor(g, time, inside)
 	for h: HarbourChores.Hand in _sim.chores.hands:
 		_hand(h, time)
-	_tarring(time)
+	_tarring(_sim.tarring, time)
+	_tarring(_sim.fitting, time)
 	for c: FishMarket.Cook in _sim.market.cooks:
 		_cook(c, time)
 	for id: int in tavern.evening:
@@ -353,8 +356,10 @@ func _hand(h: HarbourChores.Hand, time: float) -> void:
 
 
 ## Two sailors who tar the hull of their ship: with barrels on the way, then along the quay with brushes (HullTarring).
-func _tarring(time: float) -> void:
-	var job := _sim.tarring
+## Those who nail fittings on do the same with boxes and hammers (HullFitting).
+func _tarring(job: HullTarring, time: float) -> void:
+	var iron := job is HullFitting
+	var what := HullFitting.FITTINGS if iron else &"tar_barrel"
 	var boat: Boat = _sim.fleet.boats.get(job.ship)
 	if boat == null or not boat.has_place:
 		return
@@ -363,8 +368,8 @@ func _tarring(time: float) -> void:
 		return
 	var need := job.needs(boat)
 	var done := job.painted(boat.id, time)
-	for i: int in ceili(need * (1.0 - done)) if job.since else mini(boat.tar, need):
-		_put(&"tar_barrel_open" if job.since and i == 0 else &"tar_barrel", HarbourWork.tar_barrel(_sim, boat, i))
+	for i: int in ceili(need * (1.0 - done)) if job.since else mini(job.on_board(boat), need):
+		_put(&"tar_barrel_open" if job.since and i == 0 and not iron else what, HarbourWork.tar_barrel(_sim, boat, i) * Transform3D(Basis.IDENTITY, Vector3(0, 0.17 if iron else 0.0, 0)))
 	for h: HullTarring.Hand in job.hands:
 		var number := h.number + 6  # other faces than those at the sails
 		if h.walk:
@@ -372,11 +377,14 @@ func _tarring(time: float) -> void:
 			var loaded := h.phase == HullTarring.Phase.BRING
 			_person(job.ship, number, at, _step(h.walk, time) + (14.0 if loaded else 0.0))
 			if loaded and _near(at.origin):
-				_put(&"tar_barrel", at * Transform3D(Basis.IDENTITY, CitizensView.LOAD + Vector3(0, -0.2, 0.02)))
+				_put(what, at * Transform3D(Basis.IDENTITY, CitizensView.LOAD + (Vector3.ZERO if iron else Vector3(0, -0.2, 0.02))))
 		elif job.since:
 			var how := HarbourWork.tarring(_sim, boat, h.number, done, job.paint_ticks(boat), _seconds)
-			_person(job.ship, number, how[0], how[1], &"", &"brush" if (how[1] as float) >= HarbourWork.MOP else &"")
-			_put(&"tar_bucket", how[2])
+			var works := (how[1] as float) >= HarbourWork.MOP
+			if iron and works:
+				how[1] = HarbourWork.NAILING + fposmod(_seconds / 0.9 + h.number * 0.41, 1.0) * 0.998
+			_person(job.ship, number, how[0], how[1], &"", (&"mallet" if iron else &"brush") if works else &"")
+			_put(&"new_ring" if iron else &"tar_bucket", how[2])
 		else:
 			_person(job.ship, number, HarbourWork.tar_place(_sim, boat, h.number, 0.0), 0.0)
 

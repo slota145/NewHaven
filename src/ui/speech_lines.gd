@@ -284,6 +284,37 @@ const LINES: Dictionary[StringName, Array] = {
 		"Schował[em|am] kanapkę w kopalni. Teraz szukam żyły z serem.",
 		"Mewa zajrzała do szybu i powiedziała coś brzydkiego.",
 	],
+	&"forge": [
+		"Kuj żelazo, póki gorące. Potem też kuj, tylko głośniej.",
+		"Ten gwóźdź jest idealnie prosty. Szkoda go wbijać.",
+		"Koń patrzył na mój kapelusz. Znam to spojrzenie.",
+		"To już mój czwarty kapelusz w tym roku. Konie mają gust.",
+		"Co? Mów głośniej! Pracuję w kuźni!",
+		"Zrobił[em|am] siekierę. Drwal się wzruszył. Drzewa mniej.",
+		"Podkowa przynosi szczęście. Zwłaszcza koniowi.",
+		"Iskry są ładne, dopóki nie wpadną za kołnierz.",
+	],
+	&"shoeing": [
+		"Spokojnie, mały. Po prostu manicure.",
+		"Cztery buty naraz. Szewc by się rozpłakał ze szczęścia.",
+		"Nie opieraj się na mnie. Ty ważysz pół tony, ja nie.",
+		"Kto tu jest ładny? Ty jesteś ładny. I ciężki.",
+	],
+	&"leading_horse": [
+		"Idziemy po nowe buty. On, nie ja.",
+		"Dziś on nie ciągnie wozu, tylko mnie.",
+		"Prowadzę konia. Albo on mnie. Ustalamy to po drodze.",
+		"Nie gryź mi rękawa. Zaraz będzie kapelusz kowala.",
+	],
+	&"hat_eaten": [
+		"Zjadł kapelusz. Z rondem. I patrzy, czy jest drugi.",
+		"To był bardzo ładny kapelusz. Koń potwierdza.",
+		"Udajemy, że nic się nie stało. Nikt nic nie widział.",
+	],
+	&"new_tools": [
+		"Nowe narzędzia! Aż chce się pracować. Prawie.",
+		"To jest teraz tak ostre, że boję się na to patrzeć.",
+	],
 	&"iron_works": [
 		"Ciepło? To jeszcze nic. Poczekaj, aż otworzę drzwiczki.",
 		"Idę i idę w tym kole, a widok ciągle ten sam.",
@@ -866,7 +897,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"orchard": ["sadownik", "sadowniczka"], &"hop_garden": ["chmielarz", "chmielarka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
-	&"bakery": ["piekarz", "piekarka"], &"ore_mine": ["górnik", "górniczka"], &"iron_works": ["hutnik", "hutniczka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"apiary": ["pszczelarz", "pszczelarka"], &"dairy": ["serowar", "serowarka"], &"salt_works": ["warzelnik", "warzelniczka"], &"tar_yard": ["smolarz", "smolarka"], &"vineyard": ["winiarz", "winiarka"], &"winery": ["winiarz", "winiarka"], &"pottery": ["garncarz", "garncarka"], &"brewery": ["piwowar", "piwowarka"], &"tavern": ["karczmarz", "karczmarka"], &"fish_market": ["sprzedawca ryb", "sprzedawczyni ryb"], &"harbour_office": ["kapitan portu", "kapitanka portu"], &"inn": ["gospodarz", "gospodyni"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"bakery": ["piekarz", "piekarka"], &"ore_mine": ["górnik", "górniczka"], &"iron_works": ["hutnik", "hutniczka"], &"forge": ["kowal", "kowalka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"apiary": ["pszczelarz", "pszczelarka"], &"dairy": ["serowar", "serowarka"], &"salt_works": ["warzelnik", "warzelniczka"], &"tar_yard": ["smolarz", "smolarka"], &"vineyard": ["winiarz", "winiarka"], &"winery": ["winiarz", "winiarka"], &"pottery": ["garncarz", "garncarka"], &"brewery": ["piwowar", "piwowarka"], &"tavern": ["karczmarz", "karczmarka"], &"fish_market": ["sprzedawca ryb", "sprzedawczyni ryb"], &"harbour_office": ["kapitan portu", "kapitanka portu"], &"inn": ["gospodarz", "gospodyni"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"harbour_store": ["doker", "dokerka"], &"harbour_crane": ["dźwigowy", "dźwigowa"],
 	&"shipyard": ["szkutnik", "szkutniczka"], &"big_shipyard": ["okrętmistrz", "okrętmistrzyni"],
 }

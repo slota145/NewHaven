@@ -19,7 +19,7 @@ const MOST_KEPT := 500
 const FASHIONS: Array[Array] = [
 	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide", &"hops"],
 	[&"fish", &"meat", &"berries", &"mushrooms", &"nuts", &"apples", &"grapes", &"raisins", &"eggs", &"bread", &"carrots", &"beans", &"pumpkins", &"salted_fish", &"sauerkraut"],
-	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"wine", &"gingerbread", &"truffles", &"amber", &"salt", &"pots", &"bricks", &"iron", &"spices", &"glass", &"seedlings"]]
+	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"wine", &"gingerbread", &"truffles", &"amber", &"salt", &"pots", &"bricks", &"iron", &"tools", &"fittings", &"spices", &"glass", &"seedlings"]]
 
 ## Goods for sale -> how many always stay in the stores.
 var sale: Dictionary[StringName, int] = {}
@@ -228,7 +228,7 @@ func ships() -> Array[Boat]:
 
 
 func hold_of(boat: Boat) -> int:
-	return _fleet.def_of(boat.kind).hold
+	return _sim.fitting.hold(boat)
 
 
 ## Goods for sale on board.

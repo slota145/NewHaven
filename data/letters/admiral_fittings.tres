@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_olcdc"]
+
+[resource]
+script = ExtResource("1_olcdc")
+id = &"admiral_fittings"
+writer = &"admiral"
+text = "Mój nowy okręt trzyma się na gwoździach, linach i dobrym słowie. Dobre słowo właśnie nam się skończyło. Macie okucia?"
+thanks = "Okręt trzyma się znakomicie. Dobre słowo zachowam na następny sztorm."
+wants = Dictionary[StringName, int]({
+&"fittings": 14
+})
+reward = Dictionary[StringName, int]({
+&"gold": 28,
+&"planks": 20
+})

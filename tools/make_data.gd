@@ -135,6 +135,11 @@ func _initialize() -> void:
 		Color(0.5, 0.34, 0.2), Color(0.38, 0.43, 0.48), 2.6, true,
 		{"workers": 2, "inputs": {&"ore": 4, &"wood": 2}, "outputs": {&"iron": 3}, "second": [{&"ore": 4, &"coal": 1}, {&"iron": 4}], "time": 160, "land": &"stony", "buffer": 6, "jobs": ["hutnik", "hutniczka"]}, [],
 		{"spots": [Vector3(4.05, 1.65, 125), Vector3(-5.25, -1.2, 0)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 3, 3), Rect2i(11, 9, 3, 3)], "door": Vector2i(8, 12), "fill": 8})
+	_building(&"forge", "Kuźnia", &"production", Vector2i(13, 11), {&"wood": 22, &"planks": 14, &"stone": 36}, 540,
+		"Z żelaza wykuwa narzędzia i okucia, na zmianę. Z narzędziami drwale, tracze, kamieniarze, górnicy, garncarze, smolarze i szkutnicy pracują o 1/5 szybciej, a okuty statek kupiecki zabiera o 1/4 więcej towarów. Woźnice prowadzą tu konie z wozowni do podkucia: podkuty koń ciągnie wóz o 1/4 szybciej. Kapelusze proszę wieszać wysoko. Żelazo daje huta w kamienistej krainie.",
+		Color(0.6, 0.56, 0.48), Color(0.27, 0.3, 0.34), 2.5, true,
+		{"workers": 2, "inputs": {&"iron": 2, &"wood": 1}, "outputs": {&"tools": 2}, "second": [{&"iron": 2, &"wood": 1}, {&"fittings": 2}], "time": 150, "buffer": 6, "jobs": ["kowal", "kowalka"]}, [],
+		{"spots": [Vector3(-1.62, 1.33, 0), Vector3(1.7, -3.1, 0)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 8, 3, 3), Rect2i(11, 0, 2, 4)], "door": Vector2i(7, 11), "fill": 8})
 	_building(&"salt_works", "Warzelnia soli", &"food", Vector2i(14, 12), {&"wood": 20, &"planks": 14, &"stone": 24}, 480,
 		"Skarb wysp: sól z morza. Wiatrak i koło pompują wodę do płytkich stawków, słońce ją zagęszcza, a resztę załatwia ogień pod wielką patelnią. Gdy są ryby albo kapusta, warzelnicy solą je w beczkach i garnkach: wychodzi więcej jedzenia, na zapas. Sól przyda się też serowarom, także za morzem. Musi stać tuż przy morzu.",
 		Color(0.55, 0.38, 0.25), Color(0.42, 0.29, 0.18), 2.6, true,
@@ -270,17 +275,17 @@ func _initialize() -> void:
 		_privilege(page[0], page[1], page[2], page[3], "", "", "", page[4])
 	_ship(&"cutter", "Kuter rybacki", "Zamów kuter", "Pływa z załogą sieciarni na głęboką wodę po ryby.", {&"wood": 4, &"planks": 6}, 48, 2.1, &"fish", FleetSystem.NAMES)
 	_ship(&"cog", "Koga kupiecka", "Zamów kogę", "Mała, pękata i dzielna. Zabiera do 60 sztuk towarów na Stary Kontynent i wraca ze złotem.", {&"wood": 5, &"planks": 9}, 60, 2.4, &"goods",
-		["Łupinka", "Pękata Berta", "Złota Rybka", "Grosik", "Dukat", "Orzeszek", "Dobry Interes", "Baryłka", "Pani Kasztelanowa", "Bułeczka", "Zielony Groszek", "Kaczuszka", "Reszta Się Należy", "Trzy Dukaty"], 1.0, false, {"tar": 4})
+		["Łupinka", "Pękata Berta", "Złota Rybka", "Grosik", "Dukat", "Orzeszek", "Dobry Interes", "Baryłka", "Pani Kasztelanowa", "Bułeczka", "Zielony Groszek", "Kaczuszka", "Reszta Się Należy", "Trzy Dukaty"], 1.0, false, {"tar": 4, "fittings": 4})
 	_ship(&"caravel", "Karawelka pocztowa", "Zamów karawelkę", "Szybka jak plotka. Co dwa dni przywozi list, zwykle o to, czego mamy pod dostatkiem, i wieści, co będzie szukane w następnej porze roku.",
 		{&"wood": 4, &"planks": 8}, 0, 2.2, &"mail",
 		["Jaskółka", "Poczta Pantoflowa", "Znaczek", "Polecona", "Zwrot do Nadawcy", "Pieczątka", "Szybki Liścik", "Gołąbek", "Bardzo Pilne", "Plotkara", "Dobra Nowina", "Ptasia Poczta"], 1.5, false, {"lookout": 260.0, "tar": 3})
 	_ship(&"brig", "Bryg handlowy", "Zamów bryg", "Dwa maszty i ładownia jak stodoła: 240 sztuk towarów w jednym rejsie na Stary Kontynent. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
 		{&"wood": 14, &"planks": 26}, 240, 3.4, &"goods",
-		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true, {"lookout": 290.0, "tar": 6})
+		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true, {"lookout": 290.0, "tar": 6, "fittings": 6})
 	_ship(&"galleon", "Galeon królewski", "Zamów galeon", "Duma floty: 420 sztuk towarów, a kupcy na jego widok płacą o 1/5 więcej. Cumuje przy wysokim nabrzeżu z 33 m głębokiej wody.",
 		{&"wood": 24, &"planks": 44, &"wool": 5, &"gold": 7}, 420, 4.2, &"goods",
 		["Złoty Konik", "Królowa Mórz", "Jego Wielkość", "Słońce Osady", "Nie Ma Mocnych", "Pani Admirałowa", "Wielka Ciotka", "Szczyt Skromności", "Trzy Maszty Radości", "Złota Korona", "Duma Króla", "Morski Pałac"], 1.0, true,
-		{"half_long": 15, "seaward": 7.2, "privilege": &"ship_plan", "renown": 1.2, "lookout": 360.0, "tar": 8})
+		{"half_long": 15, "seaward": 7.2, "privilege": &"ship_plan", "renown": 1.2, "lookout": 360.0, "tar": 8, "fittings": 10})
 	_letter(&"king_first", &"king", "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem.",
 		"Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!", {&"wood": 30}, {&"planks": 10}, 0, true)
 	_letter(&"king_feast", &"king", "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła.",
@@ -345,6 +350,10 @@ func _initialize() -> void:
 		"Piec znowu huczy! Zupa też huczy, ale to podobno tak ma być.", {&"coal": 16})
 	_letter(&"king_iron", &"king", "Drzwi do skarbca tak skrzypią, że budzą całe królestwo, gdy w nocy idę policzyć złoto. To znaczy: gdy idę po ciastko. Kowal chce zrobić nowe, tylko nie ma z czego. Przyślecie żelazo?",
 		"Nowe drzwi zamykają się bezszelestnie. Niestety ciastka dalej chrupią.", {&"iron": 20})
+	_letter(&"builder_tools", &"builder", "Moi robotnicy mają jeden młotek na dziewięciu. Codziennie rano losujemy, kto dziś pracuje, a reszta mu doradza. Przyślijcie narzędzi, bo od rad wieża się chwieje!",
+		"Teraz pracuje dziewięciu, a nie doradza nikt. Ta cisza jest trochę niepokojąca.", {&"tools": 14}, {&"stone": 30})
+	_letter(&"admiral_fittings", &"admiral", "Mój nowy okręt trzyma się na gwoździach, linach i dobrym słowie. Dobre słowo właśnie nam się skończyło. Macie okucia?",
+		"Okręt trzyma się znakomicie. Dobre słowo zachowam na następny sztorm.", {&"fittings": 14}, {&"planks": 20})
 	_letter(&"scholar_ore", &"scholar", "Twierdzę, że ruda żelaza pamięta, gdzie leżała, i zawsze próbuje wrócić do domu. Potrzebuję próbek. Tylko proszę je dobrze zawiązać!",
 		"Ruda leży na biurku i od tygodnia nigdzie nie uciekła. Podejrzewam, że udaje.", {&"ore": 25})
 	_letter(&"king_wine", &"king", "Poseł z sąsiedniego królestwa przywiózł swoje wino i patrzył, czy się skrzywię. Nie skrzywiłem się, ale oko mi drgnęło. Przyślijcie coś, żeby teraz drgnęło jemu!",
@@ -390,6 +399,8 @@ func _guests() -> void:
 	_good(&"bricks", "Cegły i dachówka", &"goods", Color(0.72, 0.29, 0.2))
 	_good(&"ore", "Ruda żelaza", &"raw", Color(0.62, 0.33, 0.2))
 	_good(&"iron", "Żelazo", &"goods", Color(0.5, 0.54, 0.58))
+	_good(&"tools", "Narzędzia", &"goods", Color(0.66, 0.55, 0.38))
+	_good(&"fittings", "Okucia", &"goods", Color(0.42, 0.45, 0.5))
 	_good(&"coal", "Węgiel drzewny", &"raw", Color(0.2, 0.19, 0.2))
 	_good(&"tar", "Smoła", &"goods", Color(0.16, 0.13, 0.12))
 	_good(&"salted_fish", "Solone ryby", &"food", Color(0.6, 0.67, 0.72))
@@ -397,16 +408,16 @@ func _guests() -> void:
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar", &"iron"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar", &"iron", &"fittings"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
 	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"raisins", &"salt", &"bricks"], 0.8,
 		"Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?",
 		"Odpływamy na palcach. Dziękujemy!")
-	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"salt", &"pots"], 0.8,
+	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"salt", &"pots", &"tools"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"ore", &"iron"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 

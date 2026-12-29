@@ -50,6 +50,9 @@ var sun := false
 ## Until when tar on its hull lasts (HullTarring; 0 = never had any), and barrels of it on board that wait to be used.
 var tarred_until := 0
 var tar := 0
+## It has iron fittings (HullFitting), and pieces on board that wait to be nailed on.
+var fitted := false
+var fittings := 0
 ## It belongs to another of our settlements (Ferries).
 var visitor := false
 
@@ -109,6 +112,8 @@ func to_dict() -> Dictionary:
 		d["sun"] = true
 	if tarred_until or tar:
 		d["tar"] = [tarred_until, tar]
+	if fitted or fittings:
+		d["fit"] = [fitted, fittings]
 	return d
 
 
@@ -150,4 +155,7 @@ static func from_dict(d: Dictionary) -> Boat:
 	var tarred: Array = d.get("tar", [0, 0])
 	b.tarred_until = int(tarred[0])
 	b.tar = int(tarred[1])
+	var fit: Array = d.get("fit", [false, 0])
+	b.fitted = bool(fit[0])
+	b.fittings = int(fit[1])
 	return b

@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"grapes", &"wine", &"raisins"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -96,6 +96,10 @@ func _run() -> void:
 			_offsets = [Vector3(MineModels.MOUTH, BuildingModels.FLOOR_Y + 0.11, 1.4), Vector3(MineModels.MOUTH, BuildingModels.FLOOR_Y + 0.11, 1.4), MineModels.SHAFT, MineModels.HEAP + Vector3(0, BuildingModels.FLOOR_Y, 0)]
 			for part: StringName in [&"mine_cart", &"mine_load", &"mine_drum", &"ore_big"]:
 				looks.append(CitizenMeshes.load_of(part) if part != &"ore_big" else _good(&"ore"))
+		if id == ForgeModels.FORGE:
+			_offsets = [ForgeModels.BELLOWS + Vector3(0.75, 0.05, 0), Vector3.ZERO, ForgeModels.POST]
+			for part: StringName in [&"iron_bellows", &"forge_embers", &"straw_hat"]:
+				looks.append(CitizenMeshes.load_of(part))
 		if id == IronModels.WORKS:
 			_offsets = [IronModels.WHEEL, Vector3.ZERO, Vector3.ZERO, IronModels.BELLOWS + Vector3(0.75, 0.05, 0), IronModels.HEAP + Vector3(0, BuildingModels.FLOOR_Y, 0)]
 			for part: StringName in [&"iron_wheel", &"iron_fire", &"iron_stream", &"iron_bellows"]:
@@ -379,6 +383,10 @@ static func _good(id: StringName) -> ArrayMesh:
 			MineWork.thing(m, &"ore_big")
 		&"iron":
 			IronWork.thing(m, &"iron_big")
+		&"tools":
+			ForgeWork.thing(m, &"tools_big")
+		&"fittings":
+			ForgeWork.thing(m, &"fittings_big")
 		&"clay", &"pots", &"bricks":
 			PotteryWork.thing(m, StringName(id + "_big"))
 		&"salt", &"salted_fish", &"sauerkraut":

@@ -219,6 +219,8 @@ func _decide(c: Citizen) -> void:
 	if _sim.explorers.party_of(c):
 		c.until_tick = SeaFishing.FAR  # and Explorers
 		return
+	if _sim.horse_shoes.holds(c):
+		return
 	if c.cell < 0:
 		c.cell = home_cell(c)
 	if c.bundle:
@@ -240,6 +242,8 @@ func _decide(c: Citizen) -> void:
 	elif c.errand != &"" and _sim.comforts.go_on(c):
 		return
 	if c.basket_good == Amber.GOOD and _sim.amber.go_on(c):
+		return
+	if _sim.horse_shoes.visits.has(c.id) and _sim.horse_shoes.next(c):
 		return
 	if _sim.logistics.hauls.has(c.id) and _carry(c):
 		return
@@ -336,6 +340,8 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	var left := end - minute
 	if def.food_only and c.act == Citizen.Act.HAUL and _pick(c, 9, 2) == 0:
 		_go(c, Citizen.Act.WORK, door, mini(KEEP_TICKS + _pick(c, 10, 30), left), work.id)
+		return
+	if def.carts and _sim.horse_shoes.set_out(c, work):
 		return
 	if def.store or def.carts:
 		if (def.carts and c.cell != door) or not _new_haul(c, 0, def.carts, def.food_only):
@@ -711,7 +717,7 @@ func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) 
 		if way.is_empty():
 			way = _on_foot(c.cell, cell)
 		if not way.is_empty():
-			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace if cart else pace(c) * (RAIN_PACE if act == Citizen.Act.HOME and _sim.weather.raining() else 1.0))
+			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace * _sim.horse_shoes.pace(c) if cart else pace(c) * (RAIN_PACE if act == Citizen.Act.HOME and _sim.weather.raining() else 1.0))
 			c.until_tick = c.walk.arrive_tick
 			return
 		c.cell = cell  # no way there (walled in): just be there

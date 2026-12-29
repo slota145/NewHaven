@@ -531,6 +531,16 @@ func _refresh() -> void:
 		_add_hunt(lines, b, def)
 	if not def.recipe_inputs.is_empty() or not def.second_inputs.is_empty():
 		lines.append("W budynku: %s" % (UiStyle.goods_text(b.input, _goods) if _any(b.input) else "nic"))
+	if ToolKits.uses(def):
+		var sharp := _sim.tool_kits.days_left(b.id)
+		if sharp > 0:
+			lines.append("Narzędzia z kuźni: praca o 1/5 szybsza, jeszcze %s" % days_text(sharp))
+		elif _sim.stockpile.amount(ToolKits.GOOD) > 0:
+			lines.append("Narzędzia z kuźni są już w drodze")
+	if def.id == HorseShoes.FORGE:
+		var visit := _sim.horse_shoes.at_forge(b.id)
+		if visit:
+			lines.append("%s: %s" % [HorseShoes.name_of(visit.shed, visit.horse), "ma już nowe podkowy" if visit.shod else "właśnie dostaje nowe podkowy" if visit.since >= 0 else "idzie po nowe podkowy"])
 	if _any(b.output):
 		lines.append("Czeka na odbiór: %s" % UiStyle.goods_text(b.output, _goods))
 	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b), _sim.logistics.makes_food(b))
@@ -881,7 +891,10 @@ func _add_porters(lines: PackedStringArray, b: Building, def: BuildingDef) -> vo
 	for c: Citizen in team:
 		var h: Haul = _sim.logistics.hauls.get(c.id)
 		var doing := "dogląda zboża i kota" if def.food_only and c.act == Citizen.Act.WORK else "czeka na towar"
-		if not _sim.logistics.working_hours() and h == null:
+		var visit: HorseShoes.Visit = _sim.horse_shoes.visits.get(c.id)
+		if visit:
+			doing = "wraca z kuźni z koniem" if visit.shod or visit.forge == 0 else "prowadzi konia do kuźni" if visit.came < 0 else "trzyma konia w kuźni"
+		elif not _sim.logistics.working_hours() and h == null:
 			doing = "po pracy"
 		elif h:
 			var good: GoodDef = _goods.get(h.good)
@@ -890,6 +903,14 @@ func _add_porters(lines: PackedStringArray, b: Building, def: BuildingDef) -> vo
 		lines.append("%s — %s" % [c.given_name, doing])
 	if def.food_only:
 		_add_food(lines)
+	if def.carts:
+		for i: int in def.workers:
+			var left := _sim.horse_shoes.days_left(b.id, i)
+			lines.append("%s: %s" % [HorseShoes.name_of(b.id, i), "podkuty, ciągnie o 1/4 szybciej (jeszcze %s)" % days_text(left) if left > 0 else "bez podków"])
+
+
+static func days_text(n: int) -> String:
+	return "1 dzień" if n == 1 else "%d dni" % n
 
 
 ## What a granary holds; the stock is the settlement's, however many granaries there are.
