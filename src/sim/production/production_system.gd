@@ -273,10 +273,10 @@ func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 			for i: int in range(1, all_ways.size() + 1):
 				var next := (b.recipe + i) % all_ways.size()
 				recipe = all_ways[next][0]
-				if _enough(b, recipe):
+				if _enough(b, recipe) and not _dug_enough(b, def, recipe, all_ways[next][1]):
 					b.recipe = next
 					break
-		if not _enough(b, recipe):
+		if not _enough(b, recipe) or not def.second_inputs.is_empty() and _dug_enough(b, def, recipe, outputs(b, def)):
 			return Status.NO_INPUT
 		if not _output_room(b, def):
 			return Status.OUTPUT_FULL
@@ -298,6 +298,17 @@ func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.OUTPUT_FULL
 	_finish(b, def)
 	return Status.WORKING
+
+
+## What costs nothing and is only used up there (clay) is not dug for a store: enough of it lies ready.
+static func _dug_enough(b: Building, def: BuildingDef, recipe: Dictionary[StringName, int], gives: Dictionary[StringName, int]) -> bool:
+	if not recipe.is_empty():
+		return false
+	var own := needs(b, def)
+	for good: StringName in gives:
+		if not own.has(good) or b.input.get(good, 0) < wanted(b, def, good):
+			return false
+	return true
 
 
 static func _enough(b: Building, recipe: Dictionary[StringName, int]) -> bool:

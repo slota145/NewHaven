@@ -389,6 +389,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			ApiaryWork.thing(b, good)
 		&"salt", &"salted_fish", &"sauerkraut", &"salt_barrel", &"salt_barrel_open", &"salt_crock", &"salt_crock_open", &"salt_cone", &"salt_yoke", &"salt_heap", &"salt_bowl", &"salt_fish", &"salt_cabbage", &"salt_drop", &"salt_crust", &"salt_wheel", &"salt_sails":
 			SaltWork.thing(b, good)
+		&"clay", &"clay_heap", &"clay_lump", &"clay_mash", &"pots", &"pot_tray", &"pot_jug", &"pot_raw", &"pot_bowl", &"pot_plates", &"pot_plate", &"pot_plain", &"pot_paints", &"pot_crooked", &"pot_wheel", &"bricks", &"brick_tray", &"brick_pile", &"tile_pile", &"brick_raw", &"brick_mould":
+			PotteryWork.thing(b, good)
 		&"cider", &"beer", &"mead", &"cask_mead", &"cask_cider", &"cask_beer", &"apple_bar", &"apple_stone", &"mill_apples", &"mill_pulp", &"pulp_pail", &"tub_pulp", &"cider_press", &"juice_drop", &"wort_drop", &"mash", &"hop_bit":
 			BreweryWork.thing(b, good)
 		&"tray":

@@ -52,6 +52,10 @@ var _annex_text: RichTextLabel
 var _annex_row: HBoxContainer
 var _other_side: Button
 var _build_annex: Button
+## A roof of glazed tiles for a house: what there is to say about it, and a button for each colour (HomeComforts.ROOFS).
+var _roof_text: RichTextLabel
+var _roof_row: HBoxContainer
+const ROOF_NAMES: Array[String] = ["Czerwony", "Granatowy", "Zielony"]
 var _asking := false
 var _flip := false
 
@@ -140,6 +144,7 @@ func _ready() -> void:
 	_board.pressed.connect(board_wanted.emit)
 	stack.add_child(_board)
 	_add_annex_rows(stack)
+	_add_roof_rows(stack)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	stack.add_child(row)
@@ -198,6 +203,39 @@ func _add_annex_rows(stack: VBoxContainer) -> void:
 	var no := UiStyle.button("Nie", Vector2(60, 48), 18)
 	no.pressed.connect(func() -> void: _ask_annex(false))
 	_annex_row.add_child(no)
+
+
+func _add_roof_rows(stack: VBoxContainer) -> void:
+	_roof_text = UiTheme.lines(WIDTH)
+	stack.add_child(_roof_text)
+	_roof_row = HBoxContainer.new()
+	_roof_row.add_theme_constant_override("separation", 8)
+	stack.add_child(_roof_row)
+	for i: int in ROOF_NAMES.size():
+		var one := UiStyle.button(ROOF_NAMES[i], Vector2(96, 48), 17)
+		one.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		one.pressed.connect(func() -> void:
+			_sim.submit(TileRoofCommand.new(_id, -1 if _sim.comforts.ordered.get(_id, -1) == i else i)))
+		_roof_row.add_child(one)
+
+
+func _refresh_roof(b: Building) -> void:
+	var c := _sim.comforts
+	var can := b.done and not b.adding and not _sim.population.dwellings_of(b.id).is_empty() and c.knows_tiles()
+	_roof_row.visible = can
+	_roof_text.visible = can
+	if not can:
+		return
+	var waits: int = c.ordered.get(b.id, -1)
+	var text := "Dach z glazurowanej dachówki: %s. Pod nim jest cieplej w chłodne poranki." % UiStyle.goods_text({HomeComforts.BRICKS: HomeComforts.ROOF} as Dictionary[StringName, int], _goods)
+	if waits >= 0:
+		text = "Rodzina znosi dachówkę: %d z %d. Dotknij koloru jeszcze raz, żeby zrezygnować." % [c.brought.get(b.id, 0), HomeComforts.ROOF]
+	if text != _roof_text.text:
+		_roof_text.text = text
+	for i: int in ROOF_NAMES.size():
+		var one := _roof_row.get_child(i) as Button
+		one.disabled = c.roofs.get(b.id, -1) == i
+		one.text = ROOF_NAMES[i] + ("…" if waits == i else "")
 
 
 ## Opens or closes the question; first the side where there is room.
@@ -347,6 +385,7 @@ func _refresh() -> void:
 		_drawn = b.def_id
 		_picture.texture = UiTheme.icon("build_" + b.def_id)
 	_refresh_annex(b, def)
+	_refresh_roof(b)
 	var producer := def != null and def.works()
 	_board.visible = b.done and def != null and def.office
 	_order_row.visible = b.done and def != null and def.slip and b.order == null
@@ -384,6 +423,8 @@ func _refresh() -> void:
 				lines.append(UiTheme.inline("symbols/people") + " " + PopulationPanel.family_text(_sim, _sim.population.households[w.household_id]))
 			else:
 				lines.append(UiTheme.inline("symbols/house") + " Wolne mieszkanie (%d miejsc) — zamieszka tu nowa para albo rodzina z obozu." % w.capacity)
+		if _sim.comforts.dishes.has(b.id):
+			lines.append(UiTheme.inline("icons/good_pots") + " Własne naczynia: jedzenie starcza tu na dłużej.")
 		_write(lines)
 		_bar.visible = false
 		return
@@ -412,7 +453,7 @@ func _refresh() -> void:
 	elif not def.second_outputs.is_empty():
 		var ways: Array[String] = []
 		for way: Array in def.recipes():
-			ways.append("%s  →  %s" % [UiStyle.goods_text(way[0], _goods), UiStyle.goods_text(way[1], _goods)])
+			ways.append("%s  →  %s" % [UiStyle.goods_text(way[0], _goods) if not (way[0] as Dictionary).is_empty() else "z dołu", UiStyle.goods_text(way[1], _goods)])
 		recipe = "\nalbo  ".join(ways)
 	elif def.harvest == ProductionSystem.BEES:
 		recipe = "Od wiosny do jesieni miód, zimą pszczoły śpią w ulach. Z miodu piwowar robi miód pitny, a piekarz pierniki."
@@ -486,7 +527,7 @@ func _refresh() -> void:
 		_add_pigs(lines, b)
 	elif Hunting.hunts_here(def):
 		_add_hunt(lines, b, def)
-	if not def.recipe_inputs.is_empty():
+	if not def.recipe_inputs.is_empty() or not def.second_inputs.is_empty():
 		lines.append("W budynku: %s" % (UiStyle.goods_text(b.input, _goods) if _any(b.input) else "nic"))
 	if _any(b.output):
 		lines.append("Czeka na odbiór: %s" % UiStyle.goods_text(b.output, _goods))

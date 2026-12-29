@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_r42qe"]
+
+[resource]
+script = ExtResource("1_r42qe")
+id = &"aunt_pots"
+writer = &"aunt"
+text = "Sąsiadka przyszła na herbatę i od śmiechu spadł nam ze stołu cały serwis. Żart był dobry, ale pić nie ma z czego. Przyślecie naczynia?"
+thanks = "Naczynia przepiękne! Jeden dzbanek jest krzywy i to on jest teraz moim ulubionym."
+wants = Dictionary[StringName, int]({
+&"pots": 16
+})
+reward = Dictionary[StringName, int]({
+&"gold": 13
+})

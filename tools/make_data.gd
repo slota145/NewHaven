@@ -112,6 +112,11 @@ func _initialize() -> void:
 		Color(0.73, 0.52, 0.28), Color(0.85, 0.7, 0.35), 2.5, false,
 		{"workers": 1, "outputs": {&"honey": 2}, "time": 120, "radius": 40, "harvest": &"bees", "land": &"woods", "buffer": 6, "jobs": ["pszczelarz", "pszczelarka"]}, [],
 		{"spots": [Vector3(1.9, 0.3, 0)], "poses": ["stand"], "gaps": [Rect2i(7, 6, 3, 3)], "door": Vector2i(6, 9)})
+	_building(&"pottery", "Garncarnia", &"production", Vector2i(13, 11), {&"wood": 22, &"planks": 16, &"stone": 26}, 480,
+		"Skarb pojezierza: glina. Garncarz sam ją wykopuje i ugniata stopami, a potem robi naczynia i cegły z dachówką. Rodziny zabierają naczynia do domów, bo w dobrym garnku jedzenie starcza na dłużej. Z dachówki możesz położyć na dowolnym domu nowy dach w wybranym kolorze. Jedno i drugie chętnie kupią też za morzem.",
+		Color(0.91, 0.86, 0.76), Color(0.72, 0.29, 0.2), 2.6, true,
+		{"workers": 2, "inputs": {}, "outputs": {&"clay": 6}, "second": [{&"clay": 3, &"wood": 1}, {&"pots": 4}], "third": [{&"clay": 3, &"wood": 1}, {&"bricks": 6}], "time": 90, "land": &"lakes", "buffer": 6, "jobs": ["garncarz", "garncarka"]}, [],
+		{"spots": [Vector3(1.0, -1.8, 0), Vector3(4.15, 0.9, -90)], "poses": ["stand", "stand"], "gaps": [Rect2i(9, 8, 4, 3)], "door": Vector2i(7, 11), "fill": 8})
 	_building(&"salt_works", "Warzelnia soli", &"food", Vector2i(14, 12), {&"wood": 20, &"planks": 14, &"stone": 24}, 480,
 		"Skarb wysp: sól z morza. Wiatrak i koło pompują wodę do płytkich stawków, słońce ją zagęszcza, a resztę załatwia ogień pod wielką patelnią. Gdy są ryby albo kapusta, warzelnicy solą je w beczkach i garnkach: wychodzi więcej jedzenia, na zapas. Sól przyda się też serowarom, także za morzem. Musi stać tuż przy morzu.",
 		Color(0.55, 0.38, 0.25), Color(0.42, 0.29, 0.18), 2.6, true,
@@ -303,6 +308,10 @@ func _initialize() -> void:
 		"Sól stoi po lewej, cukier po prawej. Albo odwrotnie. Zaraz spróbuję.", {&"salt": 20})
 	_letter(&"captain_salted", &"captain", "Płyniemy daleko, a świeża ryba na trzeci dzień zaczyna mieć własne zdanie. Beczka solonych milczy przez cały rok. Macie takie?",
 		"Beczki milczą, załoga je. Tylko pić się wszystkim chce.", {&"salted_fish": 25})
+	_letter(&"builder_bricks", &"builder", "Wieża stoi już prosto! To znaczy: krzywo, ale tym razem w drugą stronę, więc średnio jest prosta. Na podporę potrzebuję cegieł. Dużo cegieł.",
+		"Podpora stoi. Wieża się na niej opiera, a ja na wieży. Nikt się nie rusza.", {&"bricks": 30})
+	_letter(&"aunt_pots", &"aunt", "Sąsiadka przyszła na herbatę i od śmiechu spadł nam ze stołu cały serwis. Żart był dobry, ale pić nie ma z czego. Przyślecie naczynia?",
+		"Naczynia przepiękne! Jeden dzbanek jest krzywy i to on jest teraz moim ulubionym.", {&"pots": 16})
 	_letter(&"builder_glass", &"builder", "Moja wieża ma już czterdzieści okien i ani jednej szyby. Wiatr gra na niej jak na flecie. Pilnie potrzebuję szkła!",
 		"Szyby wstawione, wieża zamilkła. Sąsiedzi pytają, kiedy następny koncert.", {&"glass": 8}, {&"stone": 15})
 	_letter(&"scholar_seedlings", &"scholar", "Chcę wyhodować drzewo, na którym rosną gotowe konfitury. Na początek wystarczą mi sadzonki z dalekich stron.",
@@ -334,21 +343,24 @@ func _guests() -> void:
 	_good(&"truffles", "Trufle", &"goods", Color(0.27, 0.19, 0.14))
 	_good(&"amber", "Bursztyn", &"goods", Color(0.95, 0.6, 0.12))
 	_good(&"salt", "Sól", &"goods", Color(0.93, 0.95, 0.96))
+	_good(&"clay", "Glina", &"raw", Color(0.66, 0.36, 0.24))
+	_good(&"pots", "Naczynia", &"goods", Color(0.76, 0.42, 0.27))
+	_good(&"bricks", "Cegły i dachówka", &"goods", Color(0.72, 0.29, 0.2))
 	_good(&"salted_fish", "Solone ryby", &"food", Color(0.6, 0.67, 0.72))
 	_good(&"sauerkraut", "Kiszona kapusta", &"food", Color(0.72, 0.42, 0.28))
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
-	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"salt"], 0.8,
+	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"salt", &"bricks"], 0.8,
 		"Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?",
 		"Odpływamy na palcach. Dziękujemy!")
-	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"salt"], 0.8,
+	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"salt", &"pots"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"amber", &"salt", &"sauerkraut"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"amber", &"salt", &"sauerkraut", &"bricks"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 

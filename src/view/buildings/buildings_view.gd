@@ -31,6 +31,7 @@ var _marks: Dictionary[int, Label3D] = {}
 var _winter := false
 var _old_look: Array[int] = []
 var _glazed: Dictionary[int, bool] = {}
+var _tiled: Dictionary[int, int] = {}
 var _mark_timer := 0.0
 var _stuck_since: Dictionary[int, int] = {}
 ## Turning sails of the windmills.
@@ -61,6 +62,7 @@ func setup(sim: Simulation, p_material: Material) -> void:
 	_winter = sim.calendar.season(sim.tick) == 3
 	HouseModels.winter = _winter
 	HouseModels.glazed = sim.comforts.glazed
+	HouseModels.tiled = sim.comforts.roofs
 	sim.events.building_placed.connect(_refresh)
 	sim.events.building_completed.connect(_refresh)
 	sim.events.building_changed.connect(_on_changed)
@@ -132,6 +134,10 @@ func _follow_season() -> void:
 	for id: int in _sim.comforts.glazed:
 		if not _glazed.has(id):
 			_glazed[id] = true
+			_old_look.append(id)
+	for id: int in _sim.comforts.roofs:
+		if _tiled.get(id, -1) != _sim.comforts.roofs[id]:
+			_tiled[id] = _sim.comforts.roofs[id]
 			_old_look.append(id)
 	for i: int in mini(2, _old_look.size()):
 		var id: int = _old_look.pop_back()

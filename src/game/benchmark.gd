@@ -18,13 +18,13 @@ const MORE: Array[Array] = [
 	[&"granary", &"coop", &"garden", &"sheep_pasture", &"hunter_lodge", &"tannery"],
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
-	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works"]]
+	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works", &"pottery"]]
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 12
+const TEST := 13
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -337,7 +337,7 @@ func _animals() -> int:
 func _supply() -> void:
 	var sim := runner.simulation
 	for b: Building in sim.buildings.buildings.values():
-		for good: StringName in sim.building_defs[b.def_id].recipe_inputs:
+		for good: StringName in ProductionSystem.needs(b, sim.building_defs[b.def_id]):
 			b.input[good] = maxi(b.input.get(good, 0), FULL_LOAD)
 
 

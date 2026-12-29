@@ -19,13 +19,13 @@ const ELDER := &"elder"
 const SAILOR := &"sailor"
 ## Not a trade: whoever lights the lanterns puts it on for the round.
 const LAMPLIGHTER := &"lamplighter"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -312,6 +312,15 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.bib = true
 			c.boots = Color("#5a3f28")
 			c.hat = &"straw_veil"
+		&"pottery":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#a8452f")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#57564f") if female else Color("#5c5a55")
+			c.apron = Color("#b8afa0") if female else Color("#aea596")
+			c.bib = true
+			c.boots = Color("#6b4429")
+			c.hat = &"green_scarf" if female else &"brown_cap"
 		&"salt_works":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#efe4c8")
@@ -1002,8 +1011,8 @@ func _hat(hat: StringName) -> void:
 			_b(h, f, LINEN, -1.0, 30.6, -5.6, 1.0, 32.4, -4.8)
 			_b(h, f, _dark(LINEN, 0.92), 0.4, 28.2, -5.5, 1.5, 30.8, -5.0)
 			_b(h, f, _dark(LINEN, 0.92), -1.5, 28.8, -5.5, -0.4, 30.8, -5.0)
-		&"kerchief", &"white_scarf", &"linen_scarf", &"khaki_scarf", &"yellow_scarf", &"blue_scarf", &"ochre_scarf", &"coral_scarf":
-			var c := Color("#d9694f") if hat == &"coral_scarf" else Color("#e0a92f") if hat == &"yellow_scarf" else Color("#c98a35") if hat == &"ochre_scarf" else Color("#4274a6") if hat == &"blue_scarf" else Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#a3936c") if hat == &"khaki_scarf" else Color("#b3a488")
+		&"kerchief", &"white_scarf", &"linen_scarf", &"khaki_scarf", &"yellow_scarf", &"blue_scarf", &"ochre_scarf", &"coral_scarf", &"green_scarf":
+			var c := Color("#d9694f") if hat == &"coral_scarf" else Color("#5f7f4a") if hat == &"green_scarf" else Color("#e0a92f") if hat == &"yellow_scarf" else Color("#c98a35") if hat == &"ochre_scarf" else Color("#4274a6") if hat == &"blue_scarf" else Color("#8d8a86") if hat == &"kerchief" else WHITE if hat == &"white_scarf" else Color("#a3936c") if hat == &"khaki_scarf" else Color("#b3a488")
 			_round(f, c, 4.9, 31.0, 34.0, 0.7, -0.2, false)
 			_round(f, _light(c, 1.06), 4.2, 34.0, 35.2, 0.9, -0.2)
 			_b(h, f, _dark(c, 0.9), -4.9, 31.0, 4.4, 4.9, 31.8, 4.95)
@@ -1380,6 +1389,11 @@ func _tool(what: StringName) -> void:
 			_b(t, f, Color("#8b9096"), X - 1.3, Y - 1.6, 1.4, X + 1.3, Y + 1.9, 4.2)
 			_b(t, f, Color("#6d7278"), X - 0.8, Y + 1.9, 2.4, X + 0.8, Y + 2.7, 5.2)
 			_b(t, f, Color("#a8602f"), X - 1.2, Y - 1.4, -0.6, X + 1.2, Y + 1.4, 1.4)
+		&"spade":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 12.0)
+			_b(t, f, _dark(HANDLE), X - 1.4, Y - 0.5, -10.0, X + 1.4, Y + 0.5, -9.0)
+			_b(t, f, IRON, X - 1.7, Y - 0.3, 12.0, X + 1.7, Y + 0.3, 17.0)
+			_b(t, f, IRON, X - 1.1, Y - 0.29, 17.0, X + 1.1, Y + 0.29, 17.9)
 		&"salt_rake":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 20.0)
 			_b(t, f, _dark(HANDLE), X - 4.6, Y - 1.9, 19.6, X + 4.6, Y + 1.2, 20.5)

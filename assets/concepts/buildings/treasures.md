@@ -1,6 +1,6 @@
 # Skarby krain i żyzności: prompty do Gemini (2026-12-29)
 
-Obrazki od autora (2026-12-29), w tym samym folderze: `salt_works_v01.jpg` (✅ zrobione), `pottery_v01.jpg`, `mine_forge_v01.jpg`, `iron_works_v01.jpg`,
+Obrazki od autora (2026-12-29), w tym samym folderze: `salt_works_v01.jpg` (✅ zrobione), `pottery_v01.jpg` (✅ zrobione), `mine_forge_v01.jpg`, `iron_works_v01.jpg`,
 `vineyard_v01.jpg`, `olive_grove_v01.jpg`, `spice_garden_v01.jpg`, `tar_yard_v01.jpg`, `dye_house_v01.jpg`, `bathhouse_v01.jpg`, `stable_v01.jpg`.
 
 Pasieka (skarb puszczy) już stoi w grze, powstała bez obrazka. Załącz do każdego promptu `house_medium_v01` i `brewery_v01`,

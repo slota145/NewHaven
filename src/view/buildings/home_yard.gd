@@ -195,6 +195,11 @@ static func things(sim: Simulation, b: Building, def: BuildingDef, h: Household)
 		out.append([pot, _against(def, 2, mark - step - 0.17, floor_y, 0.2)])
 		if season == 2:
 			out.append([&"pumpkin", _against(def, 2, half - 0.14, HouseModels.SLAB, 0.24)])
+	if sim.comforts.dishes.has(b.id):
+		# jugs and a bowl by the wall, washed and drying
+		out.append([&"dishes", _against(def, 0, BuildingModels.covered(def).size.y * 0.5 - 0.75, HouseModels.SLAB, 0.22)])
+	for i: int in ceili(sim.comforts.brought.get(b.id, 0) / 4.0):
+		out.append([&"tiles", _against(def, 1, BuildingModels.covered(def).size.y * 0.5 - 0.5 - i * 0.62, HouseModels.SLAB, 0.24)])
 	if days >= HomeLife.BARREL:
 		out.append([&"rain_barrel", _against(def, 0, -BuildingModels.covered(def).size.y * 0.5 + 0.3, HouseModels.SLAB, 0.23)])
 	for id: int in h.children:
@@ -344,6 +349,16 @@ static func model(what: StringName) -> ArrayMesh:
 				m.box(Vector3(x, 0, -0.15), Vector3(x + 0.08, SEAT - 0.05, 0.15), HouseModels.WOOD)
 			for z: float in [-0.17, 0.01]:
 				m.box(Vector3(-0.6, SEAT - 0.06, z), Vector3(0.6, SEAT, z + 0.16), HouseModels.WOOD_LIGHT, true)
+		&"dishes":
+			m.box(Vector3(-0.42, 0.3, -0.14), Vector3(0.42, 0.35, 0.14), HouseModels.WOOD_LIGHT, true)
+			for x: float in [-0.38, 0.32]:
+				m.box(Vector3(x, 0, -0.1), Vector3(x + 0.06, 0.3, 0.1), HouseModels.WOOD)
+			PotteryWork.jug(m, Vector3(-0.26, 0.35, 0), 0.75, PotteryModels.FIRED)
+			PotteryWork.bowl(m, Vector3(0.04, 0.35, 0), 0.85, WorkshopModels._tint(PotteryModels.FIRED, 0.93))
+			PotteryWork.jug(m, Vector3(0.29, 0.35, 0), 0.6, WorkshopModels._tint(PotteryModels.FIRED, 1.08))
+		&"tiles":
+			PotteryWork._bricks(m, Vector3.ZERO, 1.0, 3)
+			PotteryWork._tiles(m, Vector3(0, 0.235, 0), 1.1, 5)
 		&"rain_barrel":
 			WorkshopModels._barrel(m, Vector3.ZERO, 0.2, 0.66)
 		&"pumpkin":

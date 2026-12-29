@@ -84,6 +84,7 @@ func _meal() -> void:
 		return a.hungry_days > b.hungry_days if a.hungry_days != b.hungry_days else a.id < b.id)
 	var have := stock() * 2 + leftover
 	var eaten := 0
+	var in_pots := 0
 	for h: Household in table:
 		var need := need_of(h)
 		# first what somebody has brought from the market
@@ -92,11 +93,13 @@ func _meal() -> void:
 		need -= own
 		if need <= have - eaten:
 			eaten += need
+			in_pots += need if _sim.comforts.cooks(h) else 0
 			h.hungry_days = 0
 		else:
 			eaten = have  # they share what is left
 			h.hungry_days += 1
-	_take(eaten - _season(eaten))
+	# in dishes of their own nothing sticks and nothing is left
+	_take(maxi(eaten - _season(eaten) - _sim.comforts.saved(in_pots), 0))
 	var hungry := hungry_families()
 	if hungry > 0 and before == 0:
 		_sim.chronicle.add(&"hunger", [str(hungry)])

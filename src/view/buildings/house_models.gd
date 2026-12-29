@@ -152,6 +152,9 @@ static func _look_with(def: BuildingDef, b: Building) -> Look:
 	var s := look(def, look_of(b))
 	if AnnexModels.has(def, b):
 		s.annex = def.id
+	if tiled.has(b.id):
+		s.roof.assign(TILES[tiled[b.id]])
+		s.thatch = false
 	return s
 
 
@@ -160,12 +163,19 @@ static var winter := false
 ## Houses with coloured glass in their windows (the same dictionary as HomeComforts.glazed).
 static var glazed: Dictionary[int, bool] = {}
 static var _coloured := false
+## Houses under a roof of glazed tiles, and its colour (the same dictionary as HomeComforts.roofs); TILES: in the order of HomeComforts.ROOFS.
+static var tiled: Dictionary[int, int] = {}
+const TILES: Array[Array] = [[Color("#c8452e", 0.0), Color("#d5553a", 0.0), Color("#b93a27", 0.0), Color("#dd6a48", 0.0)],
+	[Color("#26436f", 0.0), Color("#2f5080", 0.0), Color("#203a61", 0.0), Color("#3a5f92", 0.0)],
+	[Color("#3f7d5c", 0.0), Color("#4c8d69", 0.0), Color("#356c4f", 0.0), Color("#5d9e79", 0.0)]]
 const PANES: Array[Color] = [Color("#5fb6b9", GLASS), Color("#e0a94a", GLASS), Color("#cf7a5e", GLASS), Color("#8fc4a4", GLASS)]
 
 
 ## The finished house as one mesh, shared by all that look the same.
 static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0) -> ArrayMesh:
 	var key := "%s %s %d %d %s %.1f" % [def.id, AnnexModels.has(def, b), look_of(b), b.base_height - b.ground_low, detail, alpha]
+	if tiled.has(b.id):
+		key += " tiles%d" % tiled[b.id]
 	if winter:
 		key += " winter"
 	_coloured = glazed.has(b.id)

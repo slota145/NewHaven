@@ -177,6 +177,9 @@ func _run() -> void:
 		await _tavern(game, out, part)
 		quit()
 		return
+	if part.begins_with("pottery_"):
+		await _pottery(game, out, part)
+		return
 	if part.begins_with("salt_"):
 		await _salt(game, out, part)
 		quit()
@@ -6280,3 +6283,137 @@ func _office(game: Node, out: String, part: String) -> void:
 		_look_at(game, b, v[1], v[2], v[3])
 		await _frames(12)
 		_save(out, v[0])
+
+
+## The pottery: from all sides, being built, open, at work by each recipe, and what becomes of its goods in the houses.
+func _pottery(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.gifts.land = &"lakes"
+	sim.population.add_settlers(3, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	if part == "pottery_home":
+		await _tiled_homes(game, out)
+		return
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var o := Vector2i.ZERO
+	for r: int in range(0, 60, 3):
+		for x: int in range(-r, r + 1, 3):
+			for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+				var at := camp + Vector2i(x, z)
+				if o == Vector2i.ZERO and sim.buildings.check(&"pottery", at, 0) == BuildingSystem.Problem.NONE:
+					o = at
+		if o != Vector2i.ZERO:
+			break
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"pottery", o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * int(b.middle().y) + int(b.middle().x)
+	_clear_around(game, middle, 14.0)
+	_hour(sim, 10)
+	if part == "pottery_site":
+		for p: float in [0.1, 0.3, 0.45, 0.6, 0.75, 0.93]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 25.0, 17.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	_hour(sim, 9)
+	var recipe := 1 if part == "pottery_jugs" else 2 if part == "pottery_bricks" else 0
+	b.input[&"wood"] = 6
+	b.input[&"clay"] = 5
+	b.output[&"pots"] = 19
+	b.output[&"bricks"] = 44
+	if part == "pottery_look":
+		for yaw: float in [25.0, 335.0, 70.0, 180.0]:
+			_look(game, middle, yaw, 16.0)
+			await _frames(12)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, 25.0, 60.0)
+		await _frames(10)
+		_save(out, "far")
+		return
+	if part == "pottery_open":
+		sim.stockpile.add(&"pots", 24)
+		sim.stockpile.add(&"bricks", 40)
+		sim.fleet.trade.set_sale(&"pots", true, 10)
+		sim.fleet.trade.set_sale(&"stone", true, 10)
+		game.trade_panel.open()
+		game.trade_panel.choose(&"pots")
+		await _frames(12)
+		_save(out, "trade")
+		game.trade_panel.hide()
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, 25.0, 14.0)
+		await _frames(30)
+		_save(out, "open")
+		return
+	var def: BuildingDef = sim.building_defs[&"pottery"]
+	for i: int in 400:
+		sim.step()
+		b.input[&"wood"] = 6
+		b.input[&"clay"] = 5
+		var who := sim.workforce.workers_of(b.id)
+		if who.size() > 1 and who.all(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null) and b.status == ProductionSystem.Status.WORKING:
+			break
+	game.runner.clock.set_paused(true)
+	b.cycle_active = true
+	b.recipe = recipe
+	b.output[&"pots"] = 19
+	b.output[&"bricks"] = 44
+	var goals: Array[float] = [0.2, 0.32, 0.75, 0.9]
+	if recipe == 1:
+		goals = [0.15, 0.55, 0.72, 0.92]
+	for n: int in goals.size():
+		b.work = roundi(goals[n] * ProductionSystem.cycle_work(b, def))
+		for one: int in 2:
+			var at := PotteryWork.place(one, goals[n], recipe)
+			_look_at(game, b, Vector3(at.x, 0.7, at.y), 15.0 if one == 0 else -25.0, 6.5)
+			game.citizens_view._process(0.0)
+			_arrive(game)
+			await _frames(20)
+			_save(out, "work_%d_%d" % [n, one])
+
+
+func _tiled_homes(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var homes: Array[int] = []
+	var size := sim.region.size
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	for i: int in 4:
+		for r: int in range(4, 60, 2):
+			var found := false
+			for x: int in range(-r, r + 1, 2):
+				var at := camp + Vector2i(x, r)
+				if sim.buildings.check(&"house_small", at, 0) == BuildingSystem.Problem.NONE:
+					var id := sim.buildings.place(&"house_small", at, 0)
+					sim.scheduler.cancel((sim.buildings.buildings[id] as Building).finish_event)
+					sim.buildings._on_finished({"data": {"id": id}})
+					homes.append(id)
+					found = true
+					break
+			if found:
+				break
+	_hour(sim, 10)
+	sim.stockpile.add(&"bricks", 30)
+	for i: int in homes.size():
+		sim.comforts.dishes[homes[i]] = sim.tick + 30000
+		if i < 3:
+			sim.comforts.roofs[homes[i]] = i
+	sim.comforts.order_roof(homes[3], 1)
+	sim.comforts.brought[homes[3]] = 8
+	var b: Building = sim.buildings.buildings[homes[0]]
+	var last: Building = sim.buildings.buildings[homes[3]]
+	var middle := size * int((b.middle().y + last.middle().y) * 0.5) + int((b.middle().x + last.middle().x) * 0.5)
+	_clear_around(game, middle, 20.0)
+	for yaw: float in [325.0]:
+		_look(game, middle, yaw, 24.0)
+		await _frames(30)
+		_save(out, "homes_%d" % roundi(yaw))
+	game.build_tool.selected.emit(homes[3])
+	await _frames(20)
+	_save(out, "panel")

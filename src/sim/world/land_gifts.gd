@@ -26,6 +26,7 @@ const KNOWN_FOR: Dictionary[StringName, Array] = {
 const TREASURE: Dictionary[StringName, Array] = {
 	&"woods": [&"honey", &"apiary"],
 	&"islands": [&"salt", &"salt_works"],
+	&"lakes": [&"clay", &"pottery"],
 }
 
 ## The kind of this land.

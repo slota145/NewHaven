@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -51,6 +51,8 @@ static func place(id: StringName, turn: int, p: float, second := false, recipe :
 		return ApiaryWork.place(p)
 	if id == SaltModels.WORKS:
 		return SaltWork.place(turn, p, recipe)
+	if id == PotteryModels.WORKS:
+		return PotteryWork.place(turn, p, recipe)
 	if id == TailorModels.TAILOR:
 		return TailorWork.place(turn)
 	if id == LeatherModels.SHOEMAKER:
@@ -70,6 +72,8 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 		return ApiaryWork.pose(p, time)
 	if id == SaltModels.WORKS:
 		return SaltWork.pose(turn, p, time, recipe)
+	if id == PotteryModels.WORKS:
+		return PotteryWork.pose(turn, p, time, recipe)
 	if id == TailorModels.TAILOR:
 		return TailorWork.pose(turn, p, time)
 	if id == LeatherModels.SHOEMAKER:
@@ -90,7 +94,7 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 
 
 static func sits(pose_now: float) -> bool:
-	return pose_now >= HAMMER and pose_now < TRY_ON or TailorWork.crossed(pose_now)
+	return pose_now >= HAMMER and pose_now < TRY_ON or pose_now >= PotteryWork.THROW and pose_now < PotteryWork.PUZZLED or TailorWork.crossed(pose_now)
 
 
 ## How much higher than the floor somebody's hips are when they sit so, with their legs as they are.
@@ -108,6 +112,8 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 		return ApiaryWork.carries(p)
 	if id == SaltModels.WORKS:
 		return SaltWork.carries(turn, p, recipe)
+	if id == PotteryModels.WORKS:
+		return PotteryWork.carries(turn, p, recipe)
 	return &"" if id != LeatherModels.TANNERY or turn else &"hide" if p < SCRAPED else &"wet_hide"
 
 
@@ -122,6 +128,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		return ApiaryWork.things(b, p, walking, time)
 	if b.def_id == SaltModels.WORKS:
 		return SaltWork.things(b, p, walking, time)
+	if b.def_id == PotteryModels.WORKS:
+		return PotteryWork.things(b, p, walking, time)
 	if b.def_id == BreweryModels.BREWERY:
 		return BreweryWork.things(b, p, walking, time)
 	if b.def_id == TailorModels.TAILOR:

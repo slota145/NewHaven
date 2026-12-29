@@ -3,11 +3,24 @@ extends RefCounted
 ## What families do with goods from far away: they glaze their windows and plant a fruit tree in the garden. Somebody of
 ## the family fetches the thing from the store and brings it home; in autumn they carry the apples of the tree to the store.
 ## In a house with glass windows it is so warm that people without a coat do not feel the cold until noon.
+## With goods from the pottery they do more: dishes of their own, in which supper goes further until the last jug is broken,
+## and a roof of glazed tiles, when the player chooses a colour (TileRoofCommand): the family carries the bricks and tiles
+## home, a few at a time. Under such a roof it is as warm as behind glass, and with both of them all day long.
 
 const GLASS := &"glass"
 const SEEDLINGS := &"seedlings"
 const FRUIT := &"apples"
 const PANES := 2
+const POTS := &"pots"
+const BRICKS := &"bricks"
+## Dishes for one house, days until they are broken, and the part of supper that no longer sticks to the pot.
+const DISHES := 2
+const DISH_DAYS := 24
+const SAVED := 6  # one portion in so many
+## Tiles for one roof, and how many somebody carries at once.
+const ROOF := 12
+const LOAD := 4
+const ROOFS: Array[StringName] = [&"red", &"blue", &"green"]
 const APPLES := 8
 ## Days until the tree bears, and ticks of work at home.
 const GROWS := 8
@@ -17,12 +30,21 @@ const UNTIL := 18 * 60
 ## So many at once at most, so that no crowd gathers at the store.
 const AT_ONCE := 2
 const WARM_UNTIL := 13 * 60
+const FIRST: Dictionary[StringName, StringName] = {GLASS: &"first_glass", SEEDLINGS: &"first_tree", POTS: &"first_pots", BRICKS: &"first_roof"}
 
 ## Houses with glass windows.
 var glazed: Dictionary[int, bool] = {}
 ## House -> when the tree was planted, and the year of its last harvest.
 var trees: Dictionary[int, int] = {}
 var picked: Dictionary[int, int] = {}
+## House -> when its dishes will be broken.
+var dishes: Dictionary[int, int] = {}
+## House -> the colour of its tiled roof (ROOFS); the same for roofs that are ordered, and how many tiles lie there already.
+var roofs: Dictionary[int, int] = {}
+var ordered: Dictionary[int, int] = {}
+var brought: Dictionary[int, int] = {}
+## What was saved in good pots and is not a whole portion yet, in parts of SAVED.
+var _left := 0
 var _told: Dictionary[StringName, bool] = {}
 var _sim: Simulation
 
@@ -42,13 +64,55 @@ func step() -> void:
 		if not _sim.gardens.plots.has(house):
 			trees.erase(house)
 			picked.erase(house)
+	for house: int in dishes.keys():
+		if dishes[house] <= _sim.tick or not _sim.buildings.buildings.has(house):
+			dishes.erase(house)
+	for list: Dictionary[int, int] in [roofs, ordered, brought] as Array[Dictionary]:
+		for house: int in list.keys():
+			if not _sim.buildings.buildings.has(house):
+				list.erase(house)
+
+
+## Whether this family cooks in pots of its own.
+func cooks(h: Household) -> bool:
+	return h.dwelling_id != 0 and dishes.has(_sim.population.dwellings[h.dwelling_id].building_id)
+
+
+## How much of `eaten` in such houses need not be taken from the store.
+func saved(eaten: int) -> int:
+	_left += eaten
+	@warning_ignore("integer_division")
+	var out := _left / SAVED
+	_left %= SAVED
+	return out
+
+
+## Whether the settlement has anything to do with tiles yet.
+func knows_tiles() -> bool:
+	return _sim.stockpile.amount(BRICKS) > 0 or not roofs.is_empty() or not ordered.is_empty()
+
+
+func order_roof(house: int, colour: int) -> void:
+	var b: Building = _sim.buildings.buildings.get(house)
+	if b == null or not b.done or _sim.population.dwellings_of(house).is_empty() or colour >= ROOFS.size():
+		return
+	if colour >= 0 and roofs.get(house, -1) != colour:
+		ordered[house] = colour
+		return
+	# no longer wanted: what was brought goes back
+	_sim.stockpile.add(BRICKS, brought.get(house, 0))
+	ordered.erase(house)
+	brought.erase(house)
 
 
 func warm(c: Citizen) -> bool:
-	if glazed.is_empty() or _sim.calendar.minute_of_day(_sim.tick) >= WARM_UNTIL:
+	if glazed.is_empty() and roofs.is_empty():
 		return false
 	var home := _sim.population.home_of(c)
-	return home != null and glazed.has(home.id)
+	if home == null:
+		return false
+	var good := int(glazed.has(home.id)) + int(roofs.has(home.id))
+	return good == 2 or good == 1 and _sim.calendar.minute_of_day(_sim.tick) < WARM_UNTIL
 
 
 ## How far a tree has grown (0..1), -1 = none.
@@ -66,7 +130,8 @@ func ripe(house: int) -> bool:
 func fetch(c: Citizen, minute: int) -> bool:
 	if c.stage == Citizen.Stage.CHILD or minute < FROM or minute >= UNTIL:
 		return false
-	if _sim.stockpile.amount(GLASS) < PANES and _sim.stockpile.amount(SEEDLINGS) < 1 and trees.is_empty():
+	if _sim.stockpile.amount(GLASS) < PANES and _sim.stockpile.amount(SEEDLINGS) < 1 and trees.is_empty() \
+			and _sim.stockpile.amount(POTS) < DISHES and (ordered.is_empty() or _sim.stockpile.amount(BRICKS) < 1):
 		return false
 	var home := _sim.population.home_of(c)
 	if home == null or not home.done or home.adding or not _sim.shoes._free(c):
@@ -88,6 +153,10 @@ func fetch(c: Citizen, minute: int) -> bool:
 func _wish(home: Building) -> StringName:
 	if ripe(home.id):
 		return FRUIT
+	if ordered.has(home.id) and _sim.stockpile.amount(BRICKS) > 0:
+		return BRICKS
+	if not dishes.has(home.id) and _sim.stockpile.amount(POTS) >= DISHES:
+		return POTS
 	if not glazed.has(home.id) and _sim.stockpile.amount(GLASS) >= PANES:
 		return GLASS
 	if _sim.gardens.plots.has(home.id) and not trees.has(home.id) and _sim.calendar.season(_sim.tick) != 3 and _sim.stockpile.amount(SEEDLINGS) > 0:
@@ -109,7 +178,7 @@ func go_on(c: Citizen) -> bool:
 ## Where the thing is fetched (first) and where it goes (then).
 func _next(c: Citizen, home: Building) -> bool:
 	var at_home := _sim.routine.door_cell(home)
-	if c.errand != GLASS:
+	if c.errand in [FRUIT, SEEDLINGS]:
 		if not _sim.gardens.plots.has(home.id):
 			_give_back(c)
 			return false
@@ -137,25 +206,45 @@ func _take(c: Citizen, home: Building) -> bool:
 		picked[home.id] = _sim.calendar.year(_sim.tick)
 		c.errand_n = APPLES
 	else:
-		c.errand_n = PANES if c.errand == GLASS else 1
+		match c.errand:
+			GLASS:
+				c.errand_n = PANES
+			POTS:
+				c.errand_n = DISHES
+			BRICKS:
+				c.errand_n = mini(mini(LOAD, ROOF - brought.get(home.id, 0)), _sim.stockpile.amount(BRICKS))
+			_:
+				c.errand_n = 1
 		_sim.stockpile.add(c.errand, -c.errand_n)
 	return true
 
 
 func _arrived(c: Citizen, home: Building) -> bool:
 	var what := c.errand
-	if what == FRUIT:
+	if what == FRUIT or what == BRICKS and not ordered.has(home.id):
 		_give_back(c)
 		return false
+	var n := c.errand_n
 	c.errand = &""
 	c.errand_n = 0
-	if what == GLASS:
-		glazed[home.id] = true
-	else:
-		trees[home.id] = _sim.tick
-	if not _told.has(what):
+	var whole := true
+	match what:
+		GLASS:
+			glazed[home.id] = true
+		POTS:
+			dishes[home.id] = _sim.tick + DISH_DAYS * GameCalendar.MINUTES_PER_DAY
+		BRICKS:
+			brought[home.id] = brought.get(home.id, 0) + n
+			whole = brought[home.id] >= ROOF
+			if whole:
+				roofs[home.id] = ordered[home.id]
+				ordered.erase(home.id)
+				brought.erase(home.id)
+		_:
+			trees[home.id] = _sim.tick
+	if whole and not _told.has(what):
 		_told[what] = true
-		_sim.chronicle.add(&"first_glass" if what == GLASS else &"first_tree", [c.family_name])
+		_sim.chronicle.add(FIRST[what], [c.family_name])
 	_sim.routine.stay(c, Citizen.Act.ERRAND, c.cell, WORK_TICKS, home.id)
 	return true
 
@@ -172,7 +261,17 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for house: int in trees:
 		list.append([house, trees[house], picked.get(house, -1)])
-	return {"glazed": glazed.keys(), "trees": list, "told": _told.keys()}
+	var tiles: Array = []
+	for house: int in ordered:
+		tiles.append([house, ordered[house], brought.get(house, 0)])
+	return {"glazed": glazed.keys(), "trees": list, "told": _told.keys(), "dishes": _pairs(dishes), "roofs": _pairs(roofs), "tiles": tiles, "left": _left}
+
+
+static func _pairs(of: Dictionary[int, int]) -> Array:
+	var out: Array = []
+	for house: int in of:
+		out.append([house, of[house]])
+	return out
 
 
 func from_dict(d: Dictionary) -> void:
@@ -180,6 +279,19 @@ func from_dict(d: Dictionary) -> void:
 	trees.clear()
 	picked.clear()
 	_told.clear()
+	_left = int(d.get("left", 0))
+	dishes.clear()
+	roofs.clear()
+	ordered.clear()
+	brought.clear()
+	for e: Array in d.get("dishes", []):
+		dishes[int(e[0])] = int(e[1])
+	for e: Array in d.get("roofs", []):
+		roofs[int(e[0])] = int(e[1])
+	for e: Array in d.get("tiles", []):
+		ordered[int(e[0])] = int(e[1])
+		if int(e[2]):
+			brought[int(e[0])] = int(e[2])
 	for id: Variant in d.get("glazed", []):
 		glazed[int(id)] = true
 	for e: Array in d.get("trees", []):

@@ -1,12 +1,13 @@
 class_name TradePanel
 extends PanelContainer
 ## Selling to the Old Continent with our own ships: every good on its card (what lies in the stores, what it is worth, what
-## is wanted this season); a tapped one is put up for sale and says how much of it stays. Below: where our ships are.
+## is wanted this season), one group at a time; a tapped one is put up for sale and says how much of it stays. Below: where our ships are.
 
 signal boat_wanted(id: int)
 
 const CARD := Vector2(84, 88)
 const COLUMNS := 7
+const GROUPS: Array[String] = ["Surowce", "Jedzenie", "Wyroby"]
 const SIDE := 320.0
 ## How much stays when a good is first put up for sale.
 const KEEP := 30
@@ -19,6 +20,8 @@ var chosen: StringName
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _cards: Dictionary[StringName, Button] = {}
+var _tabs: Array[Button] = []
+var _open := 0
 var _picture: TextureRect
 var _name: Label
 var _text: RichTextLabel
@@ -45,7 +48,7 @@ func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 		var card := _card(id)
 		grid.add_child(card)
 		_cards[id] = card
-	chosen = ids[0]
+	choose(ids[0])
 
 
 ## 0 = for building and for the workshops, 1 = food, 2 = finished goods.
@@ -73,13 +76,25 @@ func _ready() -> void:
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 20)
 	stack.add_child(body)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
+	body.add_child(left)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	left.add_child(tabs)
+	for g: int in GROUPS.size():
+		var tab := UiStyle.button(GROUPS[g], Vector2((CARD.x * COLUMNS + 5.0 * (COLUMNS - 1) - 12.0) / 3.0, 48), 19)
+		tab.toggle_mode = true
+		tab.pressed.connect(_show_group.bind(g))
+		tabs.add_child(tab)
+		_tabs.append(tab)
 	var grid := GridContainer.new()
 	grid.name = "Cards"
 	grid.columns = COLUMNS
 	grid.add_theme_constant_override("h_separation", 5)
 	grid.add_theme_constant_override("v_separation", 5)
 	grid.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	body.add_child(grid)
+	left.add_child(grid)
 	grid.owner = self
 	grid.unique_name_in_owner = true
 	var side := VBoxContainer.new()
@@ -132,7 +147,17 @@ func open() -> void:
 
 func choose(good: StringName) -> void:
 	chosen = good
+	_open = _group(good)
 	_refresh()
+
+
+## The first good of a group that there is any of is chosen with it.
+func _show_group(g: int) -> void:
+	var first: StringName = &""
+	for id: StringName in _cards:
+		if _group(id) == g and (first == &"" or _sim.stockpile.amount(first) == 0 and _sim.stockpile.amount(id) > 0):
+			first = id
+	choose(first)
 
 
 func _card(id: StringName) -> Button:
@@ -186,8 +211,13 @@ func _refresh() -> void:
 		_hint.text = "Wieści z poczty: następna pora roku szuka: " + ", ".join(names)
 	else:
 		_hint.text = "Dotknij towaru i wystaw nadwyżkę na sprzedaż"
+	for g: int in _tabs.size():
+		var offered := trade.sale.keys().filter(func(id: StringName) -> bool: return _group(id) == g).size()
+		_tabs[g].text = GROUPS[g] + (" (%d)" % offered if offered else "")
+		_tabs[g].set_pressed_no_signal(g == _open)
 	for id: StringName in _cards:
 		var card := _cards[id]
+		card.visible = _group(id) == _open
 		var amount := _sim.stockpile.amount(id)
 		card.set_pressed_no_signal(id == chosen)
 		(card.get_child(0) as Control).modulate.a = 1.0 if amount or trade.sale.has(id) else 0.45

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_h7k48"]
+
+[resource]
+script = ExtResource("1_h7k48")
+id = &"builder_bricks"
+writer = &"builder"
+text = "Wieża stoi już prosto! To znaczy: krzywo, ale tym razem w drugą stronę, więc średnio jest prosta. Na podporę potrzebuję cegieł. Dużo cegieł."
+thanks = "Podpora stoi. Wieża się na niej opiera, a ja na wieży. Nikt się nie rusza."
+wants = Dictionary[StringName, int]({
+&"bricks": 30
+})
+reward = Dictionary[StringName, int]({
+&"gold": 16
+})

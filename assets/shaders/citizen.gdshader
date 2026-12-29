@@ -30,6 +30,7 @@
 //   220..221 = writing on a board with chalk, 222..223 = a hand to the hat, 224..225 = writing into a book (OfficeView),
 //   226..227 = with a pig on a leash, .0 = standing (TruffleWork),
 //   228..229 = turning a crank, 230..231 = tasting salt and regretting it, 232..233 = walking with a yoke (SaltWork),
+//   234..235 = treading clay, 236..237 = sitting, a jug between the hands, 238..239 = puzzled by a crooked one (PotteryWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -170,6 +171,42 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 237.5) {
+		// holds it out in the left hand, the right one scratches the head; the head tilts until the jug looks straight
+		float t = pose - 238.0;
+		float e = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.92, 1.0, t));
+		float over = sin(t * TAU);
+		arm = vec2(-1.0 - 0.1 * over, -2.15 * e);
+		elbow = vec2(-0.55, -0.15 - 1.75 * e);
+		spread = vec2(0.02, 0.1);
+		swing = (0.2 + 0.12 * sin(t * 70.0)) * e;
+		lean = 0.13 * over;
+		nod = 0.05 * over;
+		turned = 0.2;
+		hip = vec2(-0.08, 0.08) * over;
+	} else if (pose > 235.5) {
+		// at the wheel: a foot kicks, the hands draw the clay up
+		float t = pose - 236.0;
+		float up = smoothstep(0.1, 0.75, t) * (1.0 - smoothstep(0.85, 1.0, t));
+		feet_down = false;
+		hip = vec2(-1.47, -1.4);
+		knee = vec2(1.4, 1.15 + 0.28 * sin(t * TAU * 4.0));
+		arm = vec2(-0.62 - 0.2 * up);
+		elbow = vec2(-0.72 - 0.12 * up);
+		grip = 0.5;
+		bend = 0.26 - 0.08 * up;
+		nod = 0.16;
+	} else if (pose > 233.5) {
+		// barefoot in the clay, high knees, hands on the hips
+		float s = sin((pose - 234.0) * TAU);
+		hip = vec2(-0.85) * vec2(max(s, 0.0), max(-s, 0.0));
+		knee = vec2(1.35) * vec2(max(s, 0.0), max(-s, 0.0));
+		arm = vec2(0.42);
+		elbow = vec2(-1.5);
+		grip = 0.75;
+		spread = vec2(1.96);
+		lean = 0.07 * s;
+		nod = 0.08;
 	} else if (pose > 231.5) {
 		// arms along the yoke; short steps, so that nothing is spilled
 		float t = pose - 232.0;

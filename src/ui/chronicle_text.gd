@@ -95,6 +95,10 @@ static func line(entry: Dictionary) -> String:
 			return "„%s” odpływa w dalszą drogę." % b
 		"first_glass":
 			return "Rodzina %s wstawiła pierwsze szklane szyby. Sąsiedzi przychodzą się w nich przeglądać." % a
+		"first_pots":
+			return "Rodzina %s je z własnych garnków! Zupa podobno od razu gęstsza, a kłótni o łyżkę dwa razy mniej." % a
+		"first_roof":
+			return "Rodzina %s ma dach z glazurowanej dachówki. Sąsiedzi chodzą z głowami w górze i wpadają na siebie." % a
 		"first_tree":
 			return "Rodzina %s posadziła w ogródku drzewko z dalekich stron." % a
 		"first_spices":
@@ -230,6 +234,8 @@ static func symbol(kind: String) -> String:
 		"couple":
 			return "rings"
 		"moved_in", "to_camp", "founded":
+			return "house"
+		"first_pots", "first_roof":
 			return "house"
 		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm", "first_lamplighter":
 			return "people"
