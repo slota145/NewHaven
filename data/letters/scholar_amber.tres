@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_7ww1b"]
+
+[resource]
+script = ExtResource("1_7ww1b")
+id = &"scholar_amber"
+writer = &"scholar"
+text = "Podobno po sztormie morze wyrzuca u Was bursztyn. Szukam takiego z muchą w środku. Mam do niej kilka pytań."
+thanks = "Mucha milczy od tysięcy lat, ale robi świetne wrażenie. Dziękuję!"
+wants = Dictionary[StringName, int]({
+&"amber": 6
+})
+reward = Dictionary[StringName, int]({
+&"gold": 16
+})

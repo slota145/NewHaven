@@ -16,6 +16,7 @@ var material: Material
 ## The same with shining windows (null: windows stay dark).
 var lit_material: Material
 var _smoke := MultiMesh.new()
+var _smoke_material := ShaderMaterial.new()
 var _smoking: Array[int] = []
 var _life_timer := 0.0
 ## Buildings in their simple form, shown from far away.
@@ -330,12 +331,16 @@ func _add_crane(b: Building, def: BuildingDef) -> void:
 	_cranes[b.id] = crane
 
 
+## How hard a storm blows (0..1), for the smoke.
+func set_gale(gale: float) -> void:
+	_smoke_material.set_shader_parameter("gale", gale)
+
+
 func _add_smoke() -> void:
 	var puff := BoxMesh.new()
 	puff.size = Vector3.ONE * 0.38
-	var look := ShaderMaterial.new()
-	look.shader = SMOKE_SHADER
-	puff.material = look
+	_smoke_material.shader = SMOKE_SHADER
+	puff.material = _smoke_material
 	_smoke.transform_format = MultiMesh.TRANSFORM_3D
 	_smoke.use_custom_data = true
 	_smoke.mesh = puff

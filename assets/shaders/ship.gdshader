@@ -1,5 +1,5 @@
 // Ships: like terrain.gdshader, but the 10 cm voxel pattern belongs to the ship and moves with it.
-// COLOR.a: 0 = wood and other things, 0.5 = shines at night (windows, lanterns), 1 = cloth (sails and flags)
+// COLOR.a: 0 = wood and other things, 0.5 = shines at night (windows, lanterns), 0.65 = shines in its own colour (amber), 1 = cloth (sails and flags)
 shader_type spatial;
 render_mode cull_disabled;
 
@@ -44,7 +44,7 @@ void fragment() {
 	}
 	ALBEDO = to_linear(col);
 	if (shines) {
-		EMISSION = to_linear(vec3(1.0, 0.76, 0.38)) * night * 1.6;
+		EMISSION = (COLOR.a > 0.57 ? to_linear(col) * 0.75 : to_linear(vec3(1.0, 0.76, 0.38)) * 1.6) * night;
 	}
 	if (COLOR.a > 0.9) {
 		// the sun shines through the cloth

@@ -19,6 +19,8 @@ var region_view: RegionView
 ## What is shown now, 0..1.
 var rain := 0.0
 var wet := 0.0
+## How hard a storm blows now, 0..1: for ships, boats and gulls.
+static var gale := 0.0
 
 var _sim: Simulation
 var _clock: SimClock
@@ -36,6 +38,7 @@ var _count := 0
 func setup(sim: Simulation, clock: SimClock, ground: Material) -> void:
 	_sim = sim
 	_clock = clock
+	gale = 0.0
 	_material.shader = SHADER
 	_node.mesh = _streaks()
 	_node.material_override = _material
@@ -82,6 +85,14 @@ func _process(delta: float) -> void:
 	wet = move_toward(wet, _sim.weather.wet_at(time), step)
 	if region_view:
 		region_view.set_rain(wet, rain)
+	var blows := move_toward(gale, _sim.weather.gale_at(time), delta / FOLLOWS if _sim.weather.forced_gale < 0.0 else 1.0)
+	if blows != gale:
+		gale = blows
+		_material.set_shader_parameter("gale", gale)
+		if region_view:
+			region_view.set_gale(gale)
+		if buildings:
+			buildings.set_gale(gale)
 	_fall()
 	_splash(delta)
 

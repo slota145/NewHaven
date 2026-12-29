@@ -11,6 +11,8 @@ instance uniform float growth = 0.0;
 instance uniform float stubble = 0.0;
 uniform float season = 1.0;
 uniform float wet = 0.0;
+// a storm, 0..1
+uniform float gale = 0.0;
 uniform vec3 sprout = vec3(0.49, 0.66, 0.23);
 uniform vec3 snow_color = vec3(0.94, 0.95, 0.97);
 // as in Farming
@@ -48,6 +50,7 @@ void vertex() {
 	facing = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// the wind goes over the field in waves
 	float wind = sin(TIME * 1.3 + at.x * 0.35 + at.z * 0.22) * 0.6 + sin(TIME * 2.9 + at.x * 1.1 - at.z * 0.7) * 0.25;
+	wind *= 1.0 + 1.6 * gale;
 	float sway = UV.y > 0.5 ? 0.0 : up * size * 0.09 * wind;
 	VERTEX.xz += (inverse(MODEL_MATRIX) * vec4(sway, 0.0, sway * 0.5, 0.0)).xz;
 }

@@ -157,6 +157,7 @@ func _process(_delta: float) -> void:
 ## How waves move the ship: rolling, pitching and heaving, much more at sea than at the wall. Waves of different
 ## lengths meet, so it never looks like a clock. Full sails also make it lean a little.
 static func rocking(now: float, speed: float, sails: float) -> Transform3D:
+	speed += 0.75 * RainView.gale * (1.0 - 0.4 * speed)
 	var roll := (sin(now * 0.95) + 0.45 * sin(now * 0.57 + 1.3)) * lerpf(0.02, 0.055, speed) + 0.03 * sails
 	var pitch := (sin(now * 1.15 + 0.7) + 0.4 * sin(now * 0.71)) * lerpf(0.005, 0.028, speed)
 	var heave := (sin(now * 1.05 + 2.0) + 0.4 * sin(now * 0.63)) * lerpf(0.06, 0.16, speed)

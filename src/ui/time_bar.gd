@@ -126,7 +126,7 @@ func _process(_delta: float) -> void:
 	_season.text = "%s %d/%d, rok %d" % [cal.season_name(t), cal.day_of_season(t) + 1, cal.days_per_season, cal.year(t) + 1]
 	var hour := cal.hour(t)
 	var rains := _sim.weather.raining()
-	_picture.tooltip_text = "Pada deszcz: pola rosną szybciej" if rains else ""
+	_picture.tooltip_text = "Sztorm: statki czekają w porcie do rana" if _sim.weather.stormy() else "Pada deszcz: pola rosną szybciej" if rains else ""
 	var symbol := "rain" if rains else "moon" if hour >= 21 or hour < 5 else SEASON_SYMBOLS[cal.season(t)]
 	if symbol != _shown:
 		_shown = symbol

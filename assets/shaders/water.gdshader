@@ -11,6 +11,8 @@ uniform sampler2D sea_map : filter_linear, repeat_disable, hint_default_white;
 uniform float region_size = 1.0;
 // how hard it rains, 0..1
 uniform float rain = 0.0;
+// a storm, 0..1: high dark waves with white crests on the open water, broad surf
+uniform float gale = 0.0;
 
 varying vec3 world_pos;
 
@@ -35,6 +37,11 @@ void vertex() {
 	float calm = clamp(min(d.x, d.y) / 6.0, 0.0, 1.0);
 	VERTEX.y += (sin(TIME * 1.3 + world_pos.x * 0.8 + world_pos.z * 0.55) * wave_height
 		+ sin(TIME * 0.9 - world_pos.z * 0.9) * wave_height * 0.5) * calm;
+	if (gale > 0.0) {
+		// where there is room for them: not in the river nor right by a wall
+		float room = smoothstep(0.25, 1.0, textureLod(sea_map, at, 0.0).g);
+		VERTEX.y += (sin(TIME * 1.7 - world_pos.z * 0.62 + world_pos.x * 0.21) * 0.2 + sin(TIME * 2.3 - world_pos.z * 0.4 - world_pos.x * 0.5) * 0.12) * gale * room * calm;
+	}
 }
 
 void fragment() {
@@ -59,6 +66,14 @@ void fragment() {
 	float gusts = sin(voxel.x * 0.071 + voxel.y * 0.043 + TIME * 0.11) * sin(voxel.y * 0.057 - voxel.x * 0.029 - TIME * 0.07)
 		+ 0.35 * sin(voxel.x * 0.9 + voxel.y * 0.37);
 	float crest = step(0.9, swell) * step(0.62, h) * step(0.35, gusts) * smoothstep(2.5, 5.0, depth);
+	if (gale > 0.0) {
+		// rollers one behind the other, their tops torn into foam
+		float row = sin((voxel.y + bend * 1.6) * 0.62 - TIME * 1.7) + 0.55 * sin(voxel.x * 0.23 + voxel.y * 0.15 - TIME * 0.8) + 0.4 * sin(voxel.x * 0.51 - TIME * 0.6);
+		col = mix(col, col * vec3(0.50, 0.62, 0.66) + vec3(0.02, 0.035, 0.035), gale * 0.85);
+		col *= 1.0 + 0.16 * row * gale;
+		float torn = step(1.22 - 0.35 * h, row) * step(0.28, hash(voxel + floor(TIME * 3.0)));
+		crest = max(crest, torn * smoothstep(1.2, 3.0, depth) * step(1.02 - gale, h) * 1.4);
+	}
 	// glints
 	float glint = sin(TIME * 2.0 + voxel.x * 3.1 + voxel.y * 2.3) * sin(TIME * 1.7 - voxel.y * 2.7);
 	col += vec3(0.05) * smoothstep(0.6, 1.0, glint) * near;
@@ -81,6 +96,9 @@ void fragment() {
 	float foam = mix(1.0 - step(0.75 + ragged * 0.6, shore), step(0.42, shore) * (1.0 - step(0.62 + ragged * 0.25, shore)), step(0.5, deep));
 	float surf = fract((shore + TIME * 0.35 + 0.3 * sin(voxel.x * 0.4 + voxel.y * 0.3)) / 3.2);
 	foam = max(foam, step(surf, 0.1) * step(0.35, h) * (1.0 - smoothstep(3.0, 6.0, shore)) * step(0.3, depth) * (1.0 - deep) * 0.8);
+	if (gale > 0.0) {
+		foam = max(foam, step(surf, 0.1 + 0.3 * gale) * step(0.25, h) * (1.0 - smoothstep(4.0, 7.5, shore)) * step(0.2, depth) * (1.0 - deep) * gale);
+	}
 	foam = max(foam, crest * 0.6);
 	col = mix(col, vec3(0.90, 0.96, 0.95), foam * 0.8);
 

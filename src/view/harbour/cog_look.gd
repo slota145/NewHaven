@@ -28,6 +28,8 @@ func _init() -> void:
 	rail = 1.85
 	wake = Vector2(0.65, 0.5)
 	tall = 1.0
+	sun = Vector3(0, 2.0, 6.95)
+	sun_size = 0.75
 
 
 func bow_at(y: float) -> float:

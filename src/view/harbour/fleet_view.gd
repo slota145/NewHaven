@@ -40,6 +40,7 @@ class Ship3D:
 	## On big ships: the capstan and the lookout's spyglass; pennants for the launch.
 	var capstan := MeshInstance3D.new()
 	var glass := MeshInstance3D.new()
+	var sun: MeshInstance3D
 	var dressing: Array[MeshInstance3D] = []
 	var level := -1
 
@@ -254,6 +255,14 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		_stow(boat, s)
 	else:
 		_fill(boat, s, part)
+	if boat.sun and s.sun == null:
+		s.sun = MeshInstance3D.new()
+		var m := MeshBuilder.new()
+		AmberView.thing(m, &"amber_sun")
+		s.sun.mesh = m.build()
+		s.sun.material_override = s.wood
+		s.sun.transform = Transform3D(Basis.from_scale(Vector3.ONE * s.look.sun_size), s.look.sun)
+		s.hull.add_child(s.sun)
 	s.wood.set_shader_parameter("night", night)
 	s.light.visible = night > 0.05
 	s.light.light_energy = 1.2 * night

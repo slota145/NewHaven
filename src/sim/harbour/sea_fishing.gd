@@ -176,7 +176,7 @@ func wants_out(boat: Boat, b: Building) -> bool:
 
 
 func _time_left() -> int:
-	return _sim.balance.work_end_minute - HOME_BEFORE - _sim.calendar.minute_of_day(_sim.tick)
+	return mini(_sim.balance.work_end_minute - HOME_BEFORE, _sim.weather.back_by() - 20) - _sim.calendar.minute_of_day(_sim.tick)
 
 
 func board(boat: Boat, c: Citizen) -> void:

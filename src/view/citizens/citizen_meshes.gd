@@ -369,6 +369,11 @@ static func load_of(good: StringName) -> ArrayMesh:
 			CoopWork.thing(b, good)
 		&"wool", &"wool_heap", &"wool_tuft", &"hay_load", &"rack_hay", &"dung", &"heap_dung":
 			PastureModels.thing(b, good)
+		&"amber":
+			b = PortMeshes.basket_shape()
+			AmberView.thing(b, good)
+		&"amber_lump", &"pebble", &"heap_amber":
+			AmberView.thing(b, good)
 		&"truffle", &"truffle_hole", &"heap_truffles":
 			TruffleWork.thing(b, good)
 		&"truffles":

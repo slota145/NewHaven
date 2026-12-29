@@ -22,6 +22,7 @@ class Around:
 	var night := 0.0
 	var season := 0
 	var rain := 0.0
+	var gale := 0.0
 	## Distance of the camera (m).
 	var distance := 40.0
 
@@ -80,6 +81,9 @@ static func mix(a: Around) -> Dictionary[StringName, float]:
 	for key: StringName in [&"forest", &"meadow", &"night"]:
 		out[key] *= 1.0 - 0.75 * a.rain
 	out[&"rain"] = sqrt(a.rain) * (1.0 - 0.45 * high)
+	# in a storm the wind howls and the sea is heard far inland
+	out[&"winter"] = maxf(out[&"winter"], a.gale)
+	out[&"sea"] = maxf(out[&"sea"], a.gale * (0.35 + 0.65 * smoothstep(0.0, 0.12, a.sea)))
 	for key: StringName in out:
 		out[key] = clampf(out[key], 0.0, 1.0)
 	return out
@@ -123,6 +127,7 @@ static func look(sim: Simulation, at: Vector2) -> Around:
 	a.houses = smoothstep(0.0, 7.0, houses)
 	a.season = sim.calendar.season(sim.tick)
 	a.rain = sim.weather.level
+	a.gale = sim.weather.gale_at(sim.tick)
 	a.night = PortLifeView.night_of(sim)
 	return a
 

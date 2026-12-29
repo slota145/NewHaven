@@ -254,6 +254,17 @@ const LINES: Dictionary[StringName, Array] = {
 		"W tej kłodzie mieszkały pierwsze. To one nas przyjęły, nie my je.",
 		"Kto wyjada z garnka? Niedźwiedź nie. Niedźwiedź by zapytał.",
 	],
+	&"storm": [
+		"Wieje tak, że kapelusz ma już własne plany.", "Trzymam się płotu. Płot trzyma się mnie.", "Mewy schowane. To ja też bym się schował.",
+		"Morze dziś w złym humorze. Nie zaczepiam.", "Deszcz pada w bok! Kto to widział?", "Statki w porcie, a ja na dworze. Kto tu jest mądrzejszy?",
+		"W taką pogodę nawet zupa faluje.", "Rano pójdę na plażę. Po sztormie zawsze coś leży."],
+	&"amber_seek": [
+		"Szukam bursztynu! Na razie mam piasek w bucie.", "To kamyk. To też kamyk. O! …kamyk.", "Jak znajdę z muchą, dam jej imię.",
+		"Morze zgubiło, ja znalazłem!", "Świeci! Świeci! To MOJE!", "Mama mówi, że to żywica. A ja mówię, że skarb.",
+		"Bucik mokry, ale bursztyn suchy!", "Ten wygląda jak pierniczek. Nie jest."],
+	&"amber_home": [
+		"Niosę kawałek słońca. Proszę się odsunąć!", "Trzy bursztyny! Czwarty był kamykiem, ale ładnym.", "Uwaga, idzie skarb!",
+		"W środku siedzi komar. Śpi już bardzo długo."],
 	&"truffle_walk": [
 		"Kto tu kogo prowadzi na spacer? No właśnie.",
 		"Szukaj, malutka, szukaj! No dobrze… szukaj, duża.",

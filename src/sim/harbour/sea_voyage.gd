@@ -44,11 +44,11 @@ func at_pier(boat: Boat) -> bool:
 	return false
 
 
-## By day, and when no big ship is manoeuvring.
+## By day, in no storm, and when no big ship is manoeuvring.
 func may_sail() -> bool:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var visitor := _sim.harbour.ship
-	return minute >= OUT_FROM and minute < OUT_TO and (visitor == null or visitor.phase == Ship.Phase.MOORED)
+	return minute >= OUT_FROM and minute < OUT_TO and not _sim.weather.rough() and (visitor == null or visitor.phase == Ship.Phase.MOORED)
 
 
 ## Sets sail for the horizon; false = there is no way out now.

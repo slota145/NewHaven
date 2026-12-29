@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -355,6 +355,8 @@ static func _good(id: StringName) -> ArrayMesh:
 			m.append(one, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0, 0.3, 0)))
 			for x: float in [-0.13, 0.13]:
 				m.box(Vector3(x - 0.05, -0.02, -0.26), Vector3(x + 0.05, 0.12, 0.26), Color("#7a5232"))
+		&"amber":
+			AmberView.thing(m, &"amber_big")
 		&"truffles":
 			TruffleWork.thing(m, &"truffles_big")
 		&"gingerbread":

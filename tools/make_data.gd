@@ -292,6 +292,8 @@ func _initialize() -> void:
 		"Król kichnął dwanaście razy i poprosił o dokładkę. Dziękuję!", {&"spices": 6})
 	_letter(&"cook_truffles", &"cook", "Hrabia Pulpet zapowiedział wizytę i będzie kręcił nosem. Chcę, żeby kręcił nim z zachwytu. Macie trufle? Ja mam tylko masło i nadzieję.",
 		"Hrabia zjadł, zamilkł i zapłakał. Potem poprosił o adres świni.", {&"truffles": 6})
+	_letter(&"scholar_amber", &"scholar", "Podobno po sztormie morze wyrzuca u Was bursztyn. Szukam takiego z muchą w środku. Mam do niej kilka pytań.",
+		"Mucha milczy od tysięcy lat, ale robi świetne wrażenie. Dziękuję!", {&"amber": 6})
 	_letter(&"builder_glass", &"builder", "Moja wieża ma już czterdzieści okien i ani jednej szyby. Wiatr gra na niej jak na flecie. Pilnie potrzebuję szkła!",
 		"Szyby wstawione, wieża zamilkła. Sąsiedzi pytają, kiedy następny koncert.", {&"glass": 8}, {&"stone": 15})
 	_letter(&"scholar_seedlings", &"scholar", "Chcę wyhodować drzewo, na którym rosną gotowe konfitury. Na początek wystarczą mi sadzonki z dalekich stron.",
@@ -321,10 +323,11 @@ func _guests() -> void:
 	_good(&"mead", "Miód pitny", &"goods", Color(0.85, 0.62, 0.2))
 	_good(&"gingerbread", "Pierniki", &"food", Color(0.56, 0.31, 0.15))
 	_good(&"truffles", "Trufle", &"goods", Color(0.27, 0.19, 0.14))
+	_good(&"amber", "Bursztyn", &"goods", Color(0.95, 0.6, 0.12))
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"honey", &"gingerbread", &"truffles"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"honey", &"gingerbread", &"truffles", &"amber"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
 	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread"], 0.8,
@@ -333,7 +336,7 @@ func _guests() -> void:
 	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"amber"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 

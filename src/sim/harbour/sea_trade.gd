@@ -11,12 +11,15 @@ const WANTED_RATE := 0.9
 const LEAST := 10
 const WAIT := 5 * 60
 const AWAY_DAYS := 2
+## A sun of amber on the bow: what it costs, once, and how much more is paid over there to a ship that has one.
+const SUN_COSTS: Dictionary[StringName, int] = {&"amber": 8}
+const SUN_RENOWN := 1.1
 const MOST_KEPT := 500
 ## One of each of these is wanted, others every season.
 const FASHIONS: Array[Array] = [
 	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide", &"hops"],
 	[&"fish", &"meat", &"berries", &"mushrooms", &"nuts", &"apples", &"eggs", &"bread", &"carrots", &"beans", &"pumpkins"],
-	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"spices", &"glass", &"seedlings"]]
+	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"spices", &"glass", &"seedlings"]]
 
 ## Goods for sale -> how many always stay in the stores.
 var sale: Dictionary[StringName, int] = {}
@@ -163,6 +166,30 @@ func price(good: StringName) -> float:
 	return values.get(good, 0) * (WANTED_RATE if good in wanted() else RATE) / values[Letters.GOLD]
 
 
+## How gladly they buy from this ship.
+func renown_of(boat: Boat) -> float:
+	return _fleet.def_of(boat.kind).renown * (SUN_RENOWN if boat.sun else 1.0)
+
+
+## It has no sun yet, and there has been amber here.
+func may_adorn(boat: Boat) -> bool:
+	return boat != null and not boat.sun and not boat.visitor and boat.phase == Boat.Phase.MOORED and trades(boat) and _sim.amber.found > 0
+
+
+## The player gives a ship its sun. It stays there for good.
+func adorn(boat_id: int) -> bool:
+	var boat: Boat = _fleet.boats.get(boat_id)
+	if not may_adorn(boat):
+		return false
+	if not _sim.stockpile.take_all(SUN_COSTS):
+		_sim.events.command_failed.emit("Na bursztynowe słońce potrzeba %d bursztynu" % SUN_COSTS[&"amber"])
+		return false
+	boat.sun = true
+	_sim.chronicle.add(&"ship_sun", [boat.name])
+	_sim.events.fleet_changed.emit()
+	return true
+
+
 func worth(cargo: Dictionary[StringName, int], renown := 1.0) -> int:
 	var sum := 0.0
 	for good: StringName in cargo:
@@ -254,7 +281,7 @@ func step() -> void:
 			continue
 		if boat.phase == Boat.Phase.MOORED:
 			if voyage.at_pier(boat) and _ready_to_go(boat) and voyage.sail(boat):
-				boat.earned = worth(boat.cargo, _fleet.def_of(boat.kind).renown)
+				boat.earned = worth(boat.cargo, renown_of(boat))
 				_sim.chronicle.add(&"trade_left", [boat.name])
 		elif boat.phase == Boat.Phase.AWAY and voyage.come_back(boat):
 			# gold where the goods were

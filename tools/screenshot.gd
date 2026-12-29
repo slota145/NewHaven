@@ -188,6 +188,10 @@ func _run() -> void:
 		await _dairy(game, out, part)
 		quit()
 		return
+	if part.begins_with("storm_"):
+		await _storm(game, out, part)
+		quit()
+		return
 	if part.begins_with("truffles"):
 		await _truffles(game, out, part)
 		return
@@ -1408,6 +1412,131 @@ func _harbour(game: Node, out: String) -> void:
 	game.rig.snap()
 	await _frames(12)
 	_save(out, "port_draw")
+
+
+## A storm over the port (port), gulls on roofs (gulls), the beach the morning after and children there (beach), ships with
+## a sun of amber on the bow (sun) and the panel where it is bought (panel).
+func _storm(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 8)
+	sim.stockpile.add_all({&"bread": 3000, &"planks": 300} as Dictionary[StringName, int])
+	sim.weather.forced = 0.0
+	var shape := RegionShape.of(map)
+	var x := roundi(shape.bay_x)
+	var z := roundi(shape.coast_z(x)) - 6
+	while not map.is_water(x, z + 1):
+		z += 1
+	if part != "storm_beach":
+		for wide: int in [22, 18, 14]:
+			if sim.roads.plan(Vector2i(x - wide, z - 1), Vector2i(x + wide, z + 19), RoadSystem.Kind.QUAY_HIGH).problem == RoadSystem.Problem.NONE:
+				sim.roads.build(Vector2i(x - wide, z - 1), Vector2i(x + wide, z + 19), RoadSystem.Kind.QUAY_HIGH)
+				break
+		map.remove_trees_in(Rect2i(x - 18, z - 22, 36, 22))
+		game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+		for k: int in 3:
+			for dz: int in range(3, 24):
+				var id := sim.buildings.place([&"house_medium", &"house_large", &"house_small"][k] as StringName, Vector2i(x - 16 + k * 12, z - dz - 8), 0)
+				if id:
+					_done_at_once(sim, sim.buildings.buildings[id])
+					break
+		var i := 0
+		for kind: StringName in [&"cog", &"brig", &"galleon"]:
+			var boat := Boat.new()
+			boat.id = 70 + i
+			boat.kind = kind
+			boat.name = ["Pękata Berta", "Jaskółka", "Złota Rybka"][i]
+			var at := Vector2(x - 17 + i * 17, z + 34 + i * 2)
+			boat.add_key(0.0, at, 0.0)
+			boat.place = Vector3i(roundi(at.x * 100), roundi(at.y * 100), 0)
+			boat.has_place = true
+			boat.phase = Boat.Phase.MOORED
+			boat.out = Vector2i(0, 1)
+			boat.sun = part == "storm_sun"
+			sim.fleet.boats[boat.id] = boat
+			i += 1
+		sim.fleet.refresh()
+	_hour(sim, 6)
+	_hour(sim, 15)
+	if part in ["storm_port", "storm_gulls"]:
+		if part == "storm_port":
+			_look(game, map.index(x, z + 14), 30.0, 52.0)
+			await _frames(20)
+			_save(out, "before")
+		sim.weather.forced = 1.0
+		sim.weather.forced_gale = 1.0
+		sim.weather.level = 0.0
+		for i: int in 60:
+			sim.step()
+		if part == "storm_port":
+			for view: Array in [["storm", 30.0, 52.0, 14], ["low", -30.0, 26.0, 24], ["far", 10.0, 130.0, 20]]:
+				_look(game, map.index(x, z + int(view[3])), view[1], view[2])
+				await _frames(24)
+				_save(out, view[0])
+			return
+		_look(game, map.index(x, z - 8), 25.0, 34.0)
+		await _frames(12)
+		for k: int in 900:
+			game.port_life._process(0.05)
+		await _frames(8)
+		_save(out, "gulls")
+		for g: PortLifeView.Gull in game.port_life.gulls:
+			print("gull ", g.at, " ", g.state, " ", g.perch)
+		_look(game, map.index(x - 2, z - 6), 25.0, 17.0)
+		game.rig.target.y = 8.0
+		await _frames(10)
+		_save(out, "roof")
+		return
+	if part in ["storm_sun", "storm_panel"]:
+		sim.stockpile.add(&"amber", 12)
+		sim.amber.found = 12
+		if part == "storm_panel":
+			game.trade_panel.open()
+			await _frames(30)
+			_save(out, "panel")
+			return
+		for i: int in 3:
+			await _frames(4)
+			var sun: MeshInstance3D = game.fleet_view._nodes[70 + i].sun
+			var to: Vector3 = sun.global_basis.z
+			game.rig.target = sun.global_position
+			game.rig.yaw = atan2(to.x, to.z) + 0.6
+			game.rig.distance = 11.0 if i < 2 else 19.0
+			game.rig.snap()
+			game.rig.target.y = sun.global_position.y
+			await _frames(24)
+			_save(out, "sun_%d" % i)
+		_hour(sim, 22)
+		game.rig.distance = 22.0
+		game.rig.snap()
+		await _frames(24)
+		_save(out, "sun_night")
+		return
+	# the beach
+	_hour(sim, 5)
+	sim.amber.wash_up()
+	print("lumps ", sim.amber.lumps.size())
+	var shown := 0
+	for i: int in 700:
+		sim.step()
+		if i == 80:
+			_look(game, sim.amber.lumps.keys()[0], 30.0, 14.0)
+			await _frames(60)
+			_save(out, "lumps")
+		for c: Citizen in sim.population.citizens.values():
+			var u := sim.amber.part(c, sim.tick)
+			if u >= 0.0 and shown < 4 and (u > 0.7) == (shown % 2 == 1):
+				_look(game, c.cell, 30.0 + shown * 40.0, 8.0)
+				await _frames(30)
+				_save(out, "seek_%d" % shown)
+				shown += 1
+			elif shown >= 4 and c.basket > 1 and c.basket_good == &"amber" and c.walk and c.outside():
+				_arrive(game)
+				_look(game, sim.routine.cell_now(c), rad_to_deg(game.citizens_view._yaw.get(c.id, 0.0)) + 20.0, 9.0)
+				await _frames(20)
+				_save(out, "carry")
+				return
 
 
 ## The bay, the open sea, the edge of the region and a quarry on the crag.

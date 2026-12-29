@@ -45,6 +45,8 @@ var back_tick := 0
 var leaving := false
 ## Letters in its bag.
 var mail := 0
+## A sun of amber shines on its bow (SeaTrade).
+var sun := false
 ## It belongs to another of our settlements (Ferries).
 var visitor := false
 
@@ -100,6 +102,8 @@ func to_dict() -> Dictionary:
 		d["trade"] = {"cargo": cargo.duplicate(), "earned": earned, "load": load_tick, "back": back_tick, "leaving": leaving, "mail": mail}
 	if visitor:
 		d["visitor"] = true
+	if sun:
+		d["sun"] = true
 	return d
 
 
@@ -137,4 +141,5 @@ static func from_dict(d: Dictionary) -> Boat:
 	b.leaving = bool(t.get("leaving", false))
 	b.mail = int(t.get("mail", 0))
 	b.visitor = bool(d.get("visitor", false))
+	b.sun = bool(d.get("sun", false))
 	return b

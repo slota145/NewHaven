@@ -152,7 +152,7 @@ func step() -> void:
 			_sim.chronicle.add(&"port_ready")
 			_sim.events.harbour_changed.emit()
 		var minute := _sim.calendar.minute_of_day(_sim.tick)
-		if _sim.tick >= next_tick and minute >= SIGHTING_MINUTE and minute < SIGHTING_MINUTE + 4 * 60:
+		if _sim.tick >= next_tick and minute >= SIGHTING_MINUTE and minute < SIGHTING_MINUTE + 4 * 60 and not _sim.weather.rough():
 			_arrive()
 
 
@@ -168,7 +168,7 @@ func _sail() -> void:
 			while not ship.unloading.is_empty() and tick >= ship.unloading[0]["at"]:
 				var lot: Dictionary = ship.unloading.pop_front()
 				_sim.stockpile.add(lot["good"], lot["n"])
-			if tick >= ship.leave_tick and ship.unloading.is_empty() and not _sim.letters.busy():
+			if tick >= ship.leave_tick and ship.unloading.is_empty() and not _sim.letters.busy() and _may_leave():
 				var drinking := _sim.tavern.recall(0)
 				var cooking := _sim.market.recall(0)
 				if not _sim.chores.recall(0) and not drinking and not cooking:
@@ -180,6 +180,12 @@ func _sail() -> void:
 				_known = false
 				_arrange()
 				_sim.events.harbour_changed.emit()
+
+
+## It waits for the end of a storm, and then for daylight.
+func _may_leave() -> bool:
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	return not _sim.weather.rough() and minute >= SIGHTING_MINUTE and minute < 20 * 60
 
 
 # --- a visit ----------------------------------------------------------------------------------------------

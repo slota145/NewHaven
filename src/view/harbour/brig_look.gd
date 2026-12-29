@@ -21,6 +21,8 @@ func _init() -> void:
 	bow_hand = Vector3(1.3, ShipMesh.DECK, 4.9)
 	more_hands = [Vector3(-1.3, ShipMesh.DECK, 5.4), Vector3(1.5, ShipMesh.DECK, -3.4)]
 	lantern = Vector3(0, 5.6, -9.0)
+	sun = Vector3(0, 2.55, 10.65)
+	sun_size = 1.15
 	rail = 2.9
 	tie_ends = Vector2(7.6, -8.0)
 	wake = Vector2(1.0, 1.0)

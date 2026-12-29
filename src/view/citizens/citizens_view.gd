@@ -57,7 +57,7 @@ const LEVELS_FRAMES := 120
 ## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
 const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
 	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
-	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS]
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH]
 
 
 ## What was drawn of somebody far away, to be drawn again a little further on.
@@ -499,6 +499,17 @@ func _process(delta: float) -> void:
 				basis = Basis(Vector3.UP, how[1]).scaled(Vector3.ONE * tall)
 				pos = how[2]
 				_yaw[id] = how[1]
+			elif c.act == Citizen.Act.BEACH and c.walk == null:
+				var u := _sim.amber.part(c, time)
+				if u >= 0.0:
+					# kneels at the lump, then holds it up against the light
+					var away := basis * Vector3(0, 0, 0.55)
+					pos -= Vector3(away.x, 0, away.z)
+					pos.y = _ground(Vector2(pos.x, pos.z))
+					pose = 60.0 + fposmod(_seconds * 0.7 + id * 0.37, 1.0) * 0.99
+					if u > AmberView.HELD:
+						pose = 15.0
+						_show_load(&"pebble" if Amber.worth(c.cell) == 0 else &"amber_lump", Transform3D(basis, pos + basis * (LOAD + Vector3(0, -0.06, -0.06))))
 			elif c.act == Citizen.Act.SHOES:
 				pose = LeatherWork.TRY_ON + clampf(1.0 - (c.until_tick - time) / ShoeSystem.TRY_ON, 0.0, 0.998)
 			elif c.act == Citizen.Act.COAT:
@@ -586,6 +597,8 @@ func _process(delta: float) -> void:
 				var arms := Transform3D(basis, pos + basis * LOAD)
 				if c.basket_good == Poultry.CRATE:
 					_show_load(Poultry.CRATE, arms)
+				elif c.basket_good == Amber.GOOD:
+					_show_load(&"heap_amber" if c.basket > 1 else &"amber_lump", arms)
 				else:
 					_show_load(&"basket", arms)
 					_show_load(StringName("heap_" + c.basket_good), arms)

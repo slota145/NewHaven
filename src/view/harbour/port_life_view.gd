@@ -10,6 +10,9 @@ const GLASS_SHADER := preload("res://assets/shaders/lamp_glass.gdshader")
 const POOL := 4.5
 const REAL_LIGHTS := 4
 const MAX_GULLS := 14
+## Roofs they sit on in a storm, and how far from the port those may be (m).
+const ROOFS := 6
+const ROOF_REACH := 60.0
 ## Heights for the gulls (m): where new ones come from, trees, roofs, and the top of a ship.
 const SKY := 16.0
 ## How far from the port or the first hut gulls still visit the deck of a fishers' hut (m).
@@ -50,6 +53,11 @@ var _flame := OmniLight3D.new()
 var _perches: Array[Vector3] = []
 ## So many of them belong to the port, the others to fishers' huts near it.
 var _port_perches := 0
+## In a storm the gulls sit on roofs: their places, from which number on they are in _perches, and the houses still to be looked at.
+var _roofs: Array[Vector3] = []
+var _first_roof := 0
+var _houses: Array[Building] = []
+var _hiding := false
 var _lights: Array[OmniLight3D] = []
 var _layout: PortLayout
 var _centre := Vector3.ZERO
@@ -185,6 +193,7 @@ func _process(delta: float) -> void:
 	for i: int in _boat_places.size():
 		var phase := i * 2.1
 		_boats.set_instance_transform(i, _boat_places[i] * boat_rocking(now, phase))
+	_hide()
 	_fly(minf(delta, 0.1), now, night)
 
 
@@ -217,8 +226,9 @@ func how_near(at: Vector3) -> float:
 
 
 static func boat_rocking(now: float, phase: float) -> Transform3D:
-	return Transform3D(Basis(Vector3.BACK, sin(now * 1.3 + phase) * 0.055) * Basis(Vector3.RIGHT, sin(now * 0.9 + phase) * 0.015),
-		Vector3(sin(now * 0.5 + phase) * 0.06, sin(now * 1.1 + phase) * 0.04, 0))
+	var much := 1.0 + 1.5 * RainView.gale
+	return Transform3D(Basis(Vector3.BACK, sin(now * 1.3 + phase) * 0.055 * much) * Basis(Vector3.RIGHT, sin(now * 0.9 + phase) * 0.015),
+		Vector3(sin(now * 0.5 + phase) * 0.06, sin(now * 1.1 + phase) * 0.04 * much, 0))
 
 
 ## 0 by day, 1 at night: when lanterns burn.
@@ -413,6 +423,8 @@ func _gather() -> void:
 		# not to a hut at the other end of the land
 		if ProductionSystem.centre(b).distance_to(sum) < _spread + DECK_REACH:
 			_perches.append_array(FisherModels.perches(b))
+	_first_roof = _perches.size()
+	_perches.append_array(_roofs)
 	if gulls.is_empty():
 		_centre = _home
 	@warning_ignore("integer_division")
@@ -469,14 +481,70 @@ func gull_places() -> Array[Vector3]:
 func _free_perch(g: Gull, seed_no: int) -> int:
 	if _perches.is_empty():
 		return -1
-	for i: int in 6:
-		var p := absi(hash(Vector2i(seed_no, i))) % _perches.size()
+	var roofs := _perches.size() - _first_roof if _hiding else 0
+	for i: int in 12:
+		var p := absi(hash(Vector2i(seed_no, i))) % (roofs if roofs else _first_roof if _first_roof else _perches.size()) + (_first_roof if roofs else 0)
 		var free := _perch_clear(p)
 		for other: Gull in gulls:
 			free = free and (other == g or other.perch != p)
 		if free:
 			return p
 	return -1
+
+
+## Before a storm the gulls look for a roof, one house after another; after it they are off again.
+func _hide() -> void:
+	var hides := RainView.gale > 0.25
+	if hides != _hiding:
+		_hiding = hides
+		_roofs.clear()
+		_houses.clear()
+		if hides:
+			for b: Building in _sim.buildings.buildings.values():
+				if b.done and b.cells.is_empty() and ProductionSystem.centre(b).distance_to(Vector2(_home.x, _home.z)) < _spread + ROOF_REACH:
+					_houses.append(b)
+			_houses.sort_custom(func(a: Building, b: Building) -> bool:
+				return ProductionSystem.centre(a).distance_squared_to(Vector2(_home.x, _home.z)) < ProductionSystem.centre(b).distance_squared_to(Vector2(_home.x, _home.z)))
+			_houses.resize(mini(_houses.size(), ROOFS))
+		_gather()
+	elif not _houses.is_empty():
+		var b: Building = _houses.pop_front()
+		if _sim.buildings.buildings.has(b.id):
+			_roofs.append_array(on_roof(BuildingModels.finished(_sim.building_defs[b.def_id], b, false), BuildingModels.place(b)))
+		if _houses.is_empty():
+			_gather()
+
+
+## Up to three places on the highest parts of a building.
+static func on_roof(mesh: ArrayMesh, at: Transform3D) -> Array[Vector3]:
+	var flat: Array[Vector3] = []
+	for s: int in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var ids := PackedInt32Array()
+		if arrays[Mesh.ARRAY_INDEX] != null:
+			ids = arrays[Mesh.ARRAY_INDEX]
+		else:
+			ids = PackedInt32Array(range(points.size()))
+		for i: int in range(0, ids.size() - 2, 3):
+			var a := points[ids[i]]
+			var b := points[ids[i + 1]]
+			var c := points[ids[i + 2]]
+			var up := (b - a).cross(c - a)
+			if absf(up.y) > 0.5 * up.length() and up.length() > 0.01:
+				# near the upper edge, where nothing is above it
+				var top := a if a.y > b.y and a.y > c.y else b if b.y > c.y else c
+				flat.append(top.lerp((a + b + c) / 3.0, 0.12))
+	flat.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y > b.y)
+	var out: Array[Vector3] = []
+	var local: Array[Vector3] = []
+	for p: Vector3 in flat:
+		if local.size() == 3 or local.size() and p.y < local[0].y - 0.8:
+			break
+		if local.all(func(o: Vector3) -> bool: return o.distance_to(p) > 1.1):
+			local.append(p)
+			out.append(at * p + Vector3(0, 0.02, 0))
+	return out
 
 
 func _fly(delta: float, now: float, night: float) -> void:
@@ -535,7 +603,9 @@ func _move(g: Gull, i: int, delta: float, now: float, night: float, wide: float)
 	g.angle = fposmod(g.angle + g.way * delta * 5.5 / round_trip, TAU)
 	var target := _centre + Vector3(cos(g.angle) * round_trip, g.height + sin(now * 0.4 + i) * 1.2, sin(g.angle) * round_trip * 0.8)
 	var has_perch := g.perch >= 0 and g.perch < _perches.size() and _perch_clear(g.perch)
-	var tired := night > 0.6 or now > g.change
+	var tired := night > 0.6 or now > g.change or _hiding
+	if _hiding and g.state == Gull.State.SIT and g.perch < _first_roof and _first_roof < _perches.size():
+		has_perch = false  # to a roof
 	match g.state:
 		Gull.State.FLY:
 			if tired:
@@ -556,7 +626,7 @@ func _move(g: Gull, i: int, delta: float, now: float, night: float, wide: float)
 					g.speed = Vector3.ZERO
 					g.change = now + 10.0 + absi(hash(Vector2i(i, floori(now)))) % 20
 		Gull.State.SIT:
-			if not has_perch or (now > g.change and night < 0.4):
+			if not has_perch or (now > g.change and night < 0.4 and not _hiding):
 				g.state = Gull.State.RISE
 			else:
 				g.at = _perches[g.perch]

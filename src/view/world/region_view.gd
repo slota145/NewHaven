@@ -649,6 +649,12 @@ func set_rain(wet: float, rain: float) -> void:
 	GardenNode.garden_material().set_shader_parameter("wet", wet)
 
 
+## How hard a storm blows, 0..1.
+func set_gale(gale: float) -> void:
+	for m: ShaderMaterial in [water_material, tree_material, FieldNode.crop_material()]:
+		m.set_shader_parameter("gale", gale)
+
+
 ## What puddles mirror.
 func set_sky(color: Color) -> void:
 	if _wet > 0.0 and color != _sky:

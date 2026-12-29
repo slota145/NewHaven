@@ -24,6 +24,8 @@ const HOLD_FLOOR := 1.3
 
 func _init() -> void:
 	foot = -2.95
+	sun = Vector3(0, 5.75, 15.6)
+	sun_size = 1.2
 	keel = -2.7
 	stern_end = -13.9
 	bow_end = 12.6

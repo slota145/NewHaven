@@ -12,6 +12,8 @@ const SIDE := 320.0
 const KEEP := 30
 const GREEN := Color("#3f6b34")
 
+## Which of the ships without a sun it is offered to.
+var _sun_for := 0
 var chosen: StringName
 
 var _sim: Simulation
@@ -171,7 +173,7 @@ func _refresh() -> void:
 	var wanted := trade.wanted()
 	var ships: PackedStringArray = []
 	for boat: Boat in trade.ships():
-		ships.append(boat.name + ship_text(_sim, boat, _goods) + str(boat.leaving))
+		ships.append(boat.name + ship_text(_sim, boat, _goods) + str(boat.leaving) + str(trade.may_adorn(boat)))
 	var news := trade.known > trade.season()
 	var state := "%s %s %s %s %s %s %d" % [news, chosen, _sim.stockpile.amounts, trade.sale, wanted, ships, trade.surplus(chosen)]
 	if state == _state:
@@ -250,6 +252,34 @@ func _list_ships(trade: SeaTrade) -> void:
 		_ships.add_child(UiTheme.ink("…i jeszcze %d na morzu lub w porcie" % (fleet.size() - 3), 17))
 	if trade.income:
 		_ships.add_child(UiTheme.ink("Zarobione dotąd złoto: %d" % trade.income, 17))
+	_offer_sun(fleet.filter(trade.may_adorn))
+
+
+## A sun of amber for one of these ships; with more of them the arrow goes on to the next.
+func _offer_sun(plain: Array[Boat]) -> void:
+	if plain.is_empty():
+		return
+	var boat := plain[_sun_for % plain.size()]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_ships.add_child(row)
+	var costs := SeaTrade.SUN_COSTS[Amber.GOOD]
+	var sun := UiStyle.button("%d na słońce „%s”" % [costs, UiTheme.plain(boat.name)], Vector2(SIDE - (60.0 if plain.size() > 1 else 0.0), 48), 16)
+	sun.icon = UiTheme.icon("good_amber")
+	sun.expand_icon = true
+	sun.add_theme_constant_override("icon_max_width", 34)
+	sun.clip_text = true
+	sun.tooltip_text = "Bursztynowe słońce na dziób „%s”. Świeci w nocy, a kupcy na kontynencie płacą temu statkowi o 10%% więcej. Raz na zawsze." % UiTheme.plain(boat.name)
+	sun.disabled = _sim.stockpile.amount(Amber.GOOD) < costs
+	sun.pressed.connect(func() -> void: _sim.submit(AdornShipCommand.new(boat.id)))
+	row.add_child(sun)
+	if plain.size() > 1:
+		var next := UiStyle.button("›", Vector2(52, 48), 24)
+		next.tooltip_text = "Następny statek"
+		next.pressed.connect(func() -> void:
+			_sun_for += 1
+			_list_ships(_sim.fleet.trade))
+		row.add_child(next)
 
 
 ## 3.6 -> "3,6"
@@ -288,8 +318,10 @@ static func ship_text(sim: Simulation, boat: Boat, goods: Dictionary[StringName,
 		return "stoi na kotwicy. " + UiTheme.colored("Potrzebuje wolnego pomostu, do którego tragarze dojdą z magazynu", UiTheme.RED)
 	if boat.cargo.has(Letters.GOLD):
 		return "stoi przy pomoście. Tragarze znoszą złoto: %d" % boat.cargo[Letters.GOLD]
+	if sim.weather.rough():
+		return "czeka w porcie, aż sztorm minie"
 	var n := trade.loaded(boat)
 	if n == 0:
 		return "czeka na towar" if not trade.sale.is_empty() else "czeka. Wybierz, co sprzedajemy!"
 	return "%s\nŁadownia: %d z %d (%s), warte %s %d" % ["zaraz wypłynie, a w nocy poczeka do rana" if boat.leaving else "zabiera towar", n, trade.hold_of(boat),
-		UiStyle.goods_text(boat.cargo, goods), UiTheme.inline("symbols/gold"), trade.worth(boat.cargo, sim.fleet.def_of(boat.kind).renown)]
+		UiStyle.goods_text(boat.cargo, goods), UiTheme.inline("symbols/gold"), trade.worth(boat.cargo, trade.renown_of(boat))]

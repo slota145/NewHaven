@@ -23,6 +23,9 @@ uniform float water_y = 1.9;
 uniform float glow = 0.0;
 uniform vec3 snow_color : source_color = vec3(0.94, 0.95, 0.97);
 
+// trees only: a storm, 0..1
+uniform float gale = 0.0;
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -48,6 +51,14 @@ void vertex() {
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (gale > 0.0) {
+		// trees bend away from the sea and shake; the pattern on them stays where it is
+		float high = max(VERTEX.y - 0.8, 0.0);
+		vec3 root = MODEL_MATRIX[3].xyz;
+		float gust = 0.6 + 0.4 * sin(TIME * 0.9 + root.x * 0.07 - root.z * 0.09);
+		float lean = high * high * 0.016 * gale * (gust + 0.35 * sin(TIME * 5.0 + root.x * 1.3 + root.z * 0.7));
+		VERTEX += (inverse(MODEL_MATRIX) * vec4(-lean * 0.75, 0.0, -lean * 0.65, 0.0)).xyz;
+	}
 }
 
 void fragment() {

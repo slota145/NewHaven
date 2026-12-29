@@ -239,6 +239,8 @@ func _decide(c: Citizen) -> void:
 			return
 	elif c.errand != &"" and _sim.comforts.go_on(c):
 		return
+	if c.basket_good == Amber.GOOD and _sim.amber.go_on(c):
+		return
 	if _sim.logistics.hauls.has(c.id) and _carry(c):
 		return
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
@@ -504,7 +506,7 @@ func _fisher(c: Citizen, work: Building, left: int) -> void:
 		return
 	var g := grounds(work)
 	var rank := rank_of(c)
-	if left > BOAT_TICKS * 2 and boat_of(rank, g) >= 0:
+	if left > BOAT_TICKS * 2 and boat_of(rank, g) >= 0 and _sim.calendar.minute_of_day(_sim.tick) + BOAT_TICKS * 2 < _sim.weather.back_by():
 		var shore := _sim.region.index(g.landing.x, g.landing.y)
 		if c.cell != shore:
 			_go(c, Citizen.Act.BOAT, shore, 1, work.id)
@@ -631,6 +633,8 @@ func _leisure(c: Citizen, minute: int) -> void:
 		else:
 			_home(c, mini(left, _sim.weather.left() + _pick(c, 67, 25) if child else left))
 		return
+	if not (child and c.age_days(_sim.tick) < 1.0) and _sim.amber.set_out(c):
+		return
 	# babies stay at home
 	if (child and c.age_days(_sim.tick) < 1.0) or _pick(c, 6, 4) == 0:
 		_home(c, mini(30 + _pick(c, 7, 60), left))
@@ -654,7 +658,7 @@ func _leisure(c: Citizen, minute: int) -> void:
 
 ## Whether this child plays in the puddles instead of going home (by turns, another one in every shower).
 func splashes(c: Citizen) -> bool:
-	return c.stage == Citizen.Stage.CHILD and c.age_days(_sim.tick) >= 1.0 and (c.id + _sim.calendar.day(_sim.tick)) % PUDDLES == 0
+	return c.stage == Citizen.Stage.CHILD and not _sim.weather.stormy() and c.age_days(_sim.tick) >= 1.0 and (c.id + _sim.calendar.day(_sim.tick)) % PUDDLES == 0
 
 
 ## Sits down before the own house for a while, if there is a bench with room on it (HomeLife).

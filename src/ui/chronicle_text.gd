@@ -177,6 +177,14 @@ static func line(entry: Dictionary) -> String:
 			return "%s wywąchała pod drzewem pierwszą truflę! Świniarz był szybszy. O włos." % a
 		"truffle_eaten":
 			return "%s znalazła truflę i od razu ją zjadła. Twierdzi, że żadnej trufli nie było." % a
+		"storm":
+			return "Od morza idzie sztorm! Mewy już siedzą na dachach. Mewy zawsze wiedzą pierwsze."
+		"amber_shore":
+			return "Sztorm przeszedł, a morze zostawiło coś na plaży. Dzieci już szukają butów."
+		"first_amber":
+			return "%s: pierwszy bursztyn z naszej plaży! Świeci jak małe słońce i ma w środku komara." % a
+		"ship_sun":
+			return "Na dziobie statku „%s” świeci bursztynowe słońce. Kapitan poleruje je rękawem, gdy nikt nie patrzy." % a
 		"cows_landed":
 			return "Ze statku „%s” zeszły po trapie krowy. Powoli. Bardzo powoli. Kapitan zdążył zjeść obiad." % a
 		"cows_left":

@@ -33,6 +33,9 @@ var seaward := 0.0
 var wake := Vector2(0.55, 0.5)
 ## How much higher its mast is than a cutter's (m), for the gulls.
 var tall := 0.0
+## Where a sun of amber sits on the bow, and its size (SeaTrade; only merchant ships get one).
+var sun := Vector3(0, 2.1, 6.0)
+var sun_size := 0.7
 ## Room for the name on the bow (m).
 var name_width := 1.75
 var _meshes: Dictionary[StringName, ArrayMesh] = {}
