@@ -126,7 +126,7 @@ func _butcher(b: Building, h: FarmHerd) -> void:
 		if meat_full(b):
 			return
 		h.sheep.erase(s)
-		b.output[MEAT] = b.output.get(MEAT, 0) + (MEAT_PER_LEAN_PIG if s.thin else MEAT_PER_PIG)
+		b.output[MEAT] = b.output.get(MEAT, 0) + _sim.gifts.add(b, MEAT_PER_LEAN_PIG if s.thin else MEAT_PER_PIG)
 		b.output[HIDE] = b.output.get(HIDE, 0) + 1
 
 

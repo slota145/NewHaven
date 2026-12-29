@@ -58,6 +58,8 @@ func populate() -> void:
 	var area := float(_sim.region.size * _sim.region.size) / 65536.0
 	if area > 1.0:
 		area = sqrt(area)  # big regions have more game, but every herd is work for the simulation
+	if _sim.gifts.percent(&"hunter_lodge"):
+		area *= 1.4  # deep woods are full of them
 	for kind: int in Animal.Kind.size():
 		for i: int in maxi(roundi(HERDS[kind] * area), 1):
 			var spot := _home(kind, i)

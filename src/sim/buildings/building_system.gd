@@ -471,7 +471,7 @@ func plan_field(def_id: StringName, wanted: PackedInt32Array, crop := Crops.MIXE
 	p.cost = cost_of(def, p.cells.size())
 	if not p.cells.is_empty():
 		p.workers = ProductionSystem.staff(b, def)
-		p.harvest = ProductionSystem.outputs(b, def)
+		p.harvest = _sim.gifts.harvest(b, def)
 	if p.cells.size() < def.least_cells:
 		p.problem = Problem.TOO_SMALL
 		for why: int in reasons:

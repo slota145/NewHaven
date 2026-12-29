@@ -46,6 +46,31 @@ func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int
 		row.add_child(UiTheme.ink(note, 15))
 
 
+## A little tag in the corner: this land gives more there.
+func praise(text: String) -> void:
+	var tag := PanelContainer.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var look := StyleBoxFlat.new()
+	look.bg_color = GiftRow.GREEN
+	look.border_color = UiTheme.OUTLINE
+	look.set_border_width_all(2)
+	look.set_corner_radius_all(8)
+	look.content_margin_left = 6
+	look.content_margin_right = 6
+	tag.add_theme_stylebox_override("panel", look)
+	var l := UiTheme.ink(text, 15)
+	l.add_theme_color_override("font_color", Color("#fff3d0"))
+	tag.add_child(l)
+	add_child(tag)
+	tag.anchor_left = 1.0
+	tag.anchor_right = 1.0
+	tag.offset_left = -6
+	tag.offset_right = -6
+	tag.offset_top = 6
+	tag.offset_bottom = 6
+	tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+
+
 ## A little narrower among many cards; a long name gets smaller letters then.
 func widen(width: float) -> void:
 	custom_minimum_size.x = width

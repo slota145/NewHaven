@@ -14,6 +14,7 @@ var _people: Label
 var _food: Label
 var _text: Label
 var _lines: VBoxContainer
+var _gifts: GiftRow
 var _shown := ""
 
 
@@ -49,6 +50,8 @@ func _ready() -> void:
 			_people = n
 		else:
 			_food = n
+	_gifts = GiftRow.new(30.0)
+	row.add_child(_gifts)
 	_text = UiTheme.ink("", 17)
 	_text.custom_minimum_size.x = 470
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -97,6 +100,7 @@ func _fill() -> void:
 	_people.text = str(sim.population.count())
 	_food.text = str(sim.food.stock())
 	_text.text = state_text(sim)
+	_gifts.show_land(sim.gifts.land)
 	var found: Array[Array] = lines_between(_realm.active, sim)
 	var state := str(site)
 	for one: Array in found:

@@ -315,7 +315,7 @@ func _gather(b: Building, def: BuildingDef) -> void:
 	var here := clampi(floori((progress(b, def) - GATHER_FROM) / (1.0 - GATHER_FROM) * n + 0.001), 0, n)
 	if here <= b.gathered:
 		return
-	var made := ProductionSystem.outputs(b, def).duplicate()
+	var made := _sim.gifts.harvest(b, def)
 	if b.manured:
 		for good: StringName in made:
 			made[good] = roundi(made[good] * DUNG_GIVES)

@@ -317,6 +317,8 @@ func _build_name() -> void:
 	text.text = UiTheme.plain(EMPTY[d.kind] if EMPTY.has(d.kind) and not d.full else about[1])
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(text)
+	if d.kind == &"site":
+		_stack.add_child(GiftRow.line(LandGifts.land_at(_sim.world_seed, d.site)))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
 	_stack.add_child(line)
@@ -359,6 +361,7 @@ func _build_settle() -> void:
 		close.call_deferred()
 		return
 	_head("Nowa osada: %s" % d.name)
+	_stack.add_child(GiftRow.line(LandGifts.land_at(_sim.world_seed, d.site)))
 	var ships := ex.ships()
 	if ships.is_empty():
 		var none := UiTheme.lines(520.0, 18)

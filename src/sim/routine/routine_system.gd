@@ -546,7 +546,7 @@ func _pull_in(c: Citizen, def: BuildingDef) -> void:
 
 ## The catch is in the hut: only now there is more fish.
 func _land(c: Citizen, work: Building) -> void:
-	work.output[&"fish"] = work.output.get(&"fish", 0) + c.fish
+	work.output[&"fish"] = work.output.get(&"fish", 0) + _sim.gifts.add(work, c.fish)
 	c.fish = 0
 
 

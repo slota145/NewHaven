@@ -22,6 +22,7 @@ func _sim(families := 3) -> Simulation:
 	setup.starting_families = families
 	setup.starting_children = 0
 	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	sim.gifts.land = &"none"  # what it gives everywhere: test_land_gifts is about the rest
 	sim.stockpile.add(&"bread", 9000)
 	return sim
 
@@ -198,6 +199,7 @@ func _save() -> void:
 			sim.step()
 		var text := JSON.stringify(sim.to_dict())
 		var other := Simulation.new(defs.balance, sim.setup, defs.buildings, defs.terrains, defs.names)
+		other.gifts.land = &"none"
 		other.from_dict(JSON.parse_string(text) as Dictionary)
 		for i: int in DAY:
 			sim.step()

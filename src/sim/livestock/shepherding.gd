@@ -395,7 +395,7 @@ func _done(b: Building, h: FarmHerd) -> void:
 		FarmHerd.Chore.SHEAR:
 			var s := h.find(h.target)
 			if s:
-				b.output[WOOL] = b.output.get(WOOL, 0) + (WOOL_PER_SHEEP if s.wool >= FLEECE and not s.thin else 1)
+				b.output[WOOL] = b.output.get(WOOL, 0) + _sim.gifts.add(b, WOOL_PER_SHEEP if s.wool >= FLEECE and not s.thin else 1)
 				s.wool = 0
 				s.thin = false
 				h.shorn = s.id
@@ -414,7 +414,7 @@ func _done(b: Building, h: FarmHerd) -> void:
 func _butcher(b: Building, h: FarmHerd) -> void:
 	for s: FarmHerd.Sheep in surplus(h):
 		h.sheep.erase(s)
-		b.output[MEAT] = b.output.get(MEAT, 0) + MEAT_PER_SHEEP
+		b.output[MEAT] = b.output.get(MEAT, 0) + _sim.gifts.add(b, MEAT_PER_SHEEP)
 
 
 # --- dung for the fields ------------------------------------------------------------------------------------

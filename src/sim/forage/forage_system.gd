@@ -59,7 +59,7 @@ func _grow() -> void:
 				continue
 			var cell := map.index(x, z)
 			var ground := map.terrain[cell]
-			var many := 60 if ground == RegionMap.FOREST else 34 if ground == RegionMap.MEADOW else 0
+			var many := (80 if _sim.gifts.percent(&"gatherer_hut") else 60) if ground == RegionMap.FOREST else 34 if ground == RegionMap.MEADOW else 0
 			if (h >> 12) % 100 >= many or trees.has(cell) or map.is_crag(cell):
 				continue
 			# the same kinds grow together
@@ -165,7 +165,7 @@ func arrive(c: Citizen) -> void:
 
 ## The basket is at the hut: only now there is more food.
 func land(c: Citizen, hut: Building) -> void:
-	hut.output[c.basket_good] = hut.output.get(c.basket_good, 0) + c.basket
+	hut.output[c.basket_good] = hut.output.get(c.basket_good, 0) + _sim.gifts.add(hut, c.basket)
 	c.basket = 0
 	if not _begun:
 		_begun = true

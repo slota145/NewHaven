@@ -329,11 +329,12 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
 **Świat i przygoda**
 - **Mapa kontynentu jak pergamin kartografa** — zwiadowcy i statki dorysowują ziemie; nazwy nadaje gracz.
   Plan „duża mapa i kontynent” (przyjęty 2026-12-27; prompty: `assets/concepts/map/continent_map.md`):
-  1. ✅ technika: region 512 m, daleki teren prościej, szybsze drogi, ekran wczytywania (✅ 1024 m od 2026-12-29, do sprawdzenia na telefonie);
+  1. ✅ technika: region 512 m, daleki teren prościej, szybsze drogi, ekran wczytywania (✅ 1024 m od 2026-12-29, sprawdzone na telefonie: płynnie do 180 osób);
   2. ✅ ciekawsza kraina: kilka zatok, wyspy, jeziora, ośnieżone góry i lasy jako wycinek kontynentu; obóz bliżej morza; pięć rodzajów krain do wyboru; jedna duża skała w zwykłej krainie, dużo w kamienistej;
   3. mapa kontynentu: ✅ w nowej grze wybiera się miejsce na osadę (stół kapitana, pinezki, mewa i herbatnik); ✅ w grze oddalanie zamienia osadę w rysunek na pergaminie, a dalej jest mgła (odkrywanie jej to krok 4);
   4. ✅ zwiadowcy i statki (każdy nasz oprócz kutra) dorysowują ziemie, znajdują osobliwości i miejsca na osady, gracz je nazywa;
   5. druga osada: ✅ statek (każdy oprócz kutra) wiezie rodziny i zapasy na odkryte miejsce, obie osady żyją równocześnie, na mapie przechodzi się z jednej do drugiej; ✅ stałe rejsy między osadami z towarami i rodzinami.
+  6. ✅ krainy z charakterem: każda ma swoje dary (więcej kamienia, ryb, drewna albo plonów), nigdy mniej niż zwykle.
   Istniejące osady zostają takie, jakie są; mniejsze mapy pozostają do wyboru.
 - **Listy ze Starego Kontynentu** — zamówienia („prześlijcie 200 desek”), w zamian osadnicy, technologie, rzadkie towary.
 - **Flaga i herb osady do zaprojektowania** z gotowych elementów (fikcyjne, decyzja D17).

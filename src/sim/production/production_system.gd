@@ -313,7 +313,7 @@ func _output_room(b: Building, def: BuildingDef) -> bool:
 func _finish(b: Building, def: BuildingDef) -> void:
 	var made := outputs(b, def)
 	for good: StringName in made:
-		b.output[good] = b.output.get(good, 0) + made[good]
+		b.output[good] = b.output.get(good, 0) + _sim.gifts.add(b, made[good])
 	b.cycle_active = false
 	b.work = 0
 
@@ -337,7 +337,7 @@ func _cut(b: Building, def: BuildingDef, all: int) -> Status:
 		return Status.OUTPUT_FULL
 	var c := _at_tree(b, b.target)
 	if c:
-		c.wood = outputs(b, def)[&"wood"]
+		c.wood = _sim.gifts.add(b, outputs(b, def)[&"wood"])
 		b.cycle_active = false
 		b.work = 0
 		release(b)

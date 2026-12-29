@@ -391,7 +391,8 @@ func _refresh() -> void:
 	if def.slip:
 		_show_yard(lines, b, def)
 		return
-	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods)
+	# one tree gives whole logs, so what the land adds is only told there
+	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def) if def.harvest == &"tree" else _sim.gifts.harvest(b, def), _goods)
 	if def.inn:
 		recipe = "Wieczorem potańcówka albo kręgle, a kto na starość nie pracuje, już po południu gra w warcaby. Osadnicy mają wszystko za darmo: dorośli piwo i cydr, dzieci sok z jabłek, a do tego ser i szarlotkę. Płacą tylko marynarze. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
 	elif def.tavern:
@@ -425,10 +426,13 @@ func _refresh() -> void:
 		recipe = "Załoga kutra przynosi to, co złowi w sieć"
 	var time := roundi(float(ProductionSystem.cycle_work(b, def)) / ProductionSystem.staff(b, def))
 	@warning_ignore("integer_division")
+	var gift := GiftRow.text(_sim, def.id)
 	if def.sown():
 		_add_field(lines, b, def)
 	else:
 		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.market or def.office else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+	if gift != "":
+		lines.append(gift)
 	if not b.cells.is_empty():
 		lines.append("Powierzchnia: %d m²" % b.cells.size())
 	var status := b.status as ProductionSystem.Status
@@ -640,7 +644,7 @@ func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 	if def.perennial():
 		_add_perennial(lines, b, def)
 		return
-	lines.append("Zbiór raz w roku: %s" % UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods))
+	lines.append("Zbiór raz w roku: %s" % UiStyle.goods_text(_sim.gifts.harvest(b, def), _goods))
 	match _sim.farming.stage(b, def):
 		Farming.Stage.FALLOW:
 			lines.append("Siew zacznie się latem (za %s), a żniwa będą w następne lato" % _days(_sim.farming.days_to_sowing()))
@@ -659,7 +663,7 @@ func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 
 ## Apple trees or hops: planted once, then a harvest every year.
 func _add_perennial(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
-	lines.append(("Zbiór co jesień: %s" if def.orchard else "Zbiór co roku pod koniec lata: %s") % UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods))
+	lines.append(("Zbiór co jesień: %s" if def.orchard else "Zbiór co roku pod koniec lata: %s") % UiStyle.goods_text(_sim.gifts.harvest(b, def), _goods))
 	match _sim.farming.stage(b, def):
 		Farming.Stage.FALLOW:
 			lines.append("Ziemia zmarzła. Sadzenie wiosną (za %s)" % _days(_sim.farming.days_to_planting()))
@@ -682,7 +686,7 @@ func _add_perennial(lines: PackedStringArray, b: Building, def: BuildingDef) -> 
 ## A vegetable garden: what grows, when it is picked and what comes after it.
 func _add_garden(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
 	var grows := CropPicker.name_of(b.planted if b.planted != &"" else b.crop).to_lower()
-	lines.append("Jeden zbiór: %s" % UiStyle.goods_text(ProductionSystem.outputs(b, def), _goods))
+	lines.append("Jeden zbiór: %s" % UiStyle.goods_text(_sim.gifts.harvest(b, def), _goods))
 	if Crops.fresh(b):
 		lines.append(UiTheme.colored("Nowa uprawa: plon większy o %d%%" % Crops.FRESH, Color("#3f7a2c")))
 	match _sim.farming.stage(b, def):

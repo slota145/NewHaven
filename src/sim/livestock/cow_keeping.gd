@@ -91,8 +91,8 @@ func _buy(h: FarmHerd) -> void:
 func _butcher(b: Building, h: FarmHerd) -> void:
 	for s: FarmHerd.Sheep in surplus(h):
 		h.sheep.erase(s)
-		b.output[MEAT] = b.output.get(MEAT, 0) + MEAT_PER_COW
-		b.output[HIDE] = b.output.get(HIDE, 0) + HIDES_PER_COW
+		b.output[MEAT] = b.output.get(MEAT, 0) + _sim.gifts.add(b, MEAT_PER_COW)
+		b.output[HIDE] = b.output.get(HIDE, 0) + _sim.gifts.add(b, HIDES_PER_COW)
 
 
 ## The next cow to milk, the one that waits longest (null = none now).
@@ -132,7 +132,7 @@ func _done(b: Building, h: FarmHerd) -> void:
 		FarmHerd.Chore.MILK:
 			var s := h.find(h.target)
 			if s:
-				b.output[MILK] = b.output.get(MILK, 0) + (1 if s.thin else MILK_PER_COW)
+				b.output[MILK] = b.output.get(MILK, 0) + _sim.gifts.add(b, 1 if s.thin else MILK_PER_COW)
 				s.wool = 0
 				s.thin = false
 				_once(&"first_milk")

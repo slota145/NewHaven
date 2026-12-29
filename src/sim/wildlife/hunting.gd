@@ -211,9 +211,9 @@ func _run(h: Hunt) -> void:
 			if not _at_door(h, b):
 				_go_home(h, b, Citizen.Act.GAME)
 				return
-			b.output[MEAT] = b.output.get(MEAT, 0) + MEAT_OF[h.kind]
+			b.output[MEAT] = b.output.get(MEAT, 0) + _sim.gifts.add(b, MEAT_OF[h.kind])
 			if HIDE_OF[h.kind]:
-				b.output[HIDE] = b.output.get(HIDE, 0) + HIDE_OF[h.kind]
+				b.output[HIDE] = b.output.get(HIDE, 0) + _sim.gifts.add(b, HIDE_OF[h.kind])
 			brought += 1
 			if brought == 1:
 				_sim.chronicle.add(&"first_game", [])

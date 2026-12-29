@@ -139,6 +139,8 @@ func _fill() -> void:
 		var note := "za darmo" if free else "/ %d m²" % (def.footprint.x * def.footprint.y) if def.field else ""
 		var card := BuildCard.new(UiTheme.icon("build_" + id), def.display_name, FREE if free else def.build_cost, note)
 		card.tooltip_text = def.description
+		if _sim.gifts.percent(id):
+			card.praise("+%d%%" % _sim.gifts.percent(id))
 		card.pressed.connect(func() -> void:
 			if def.field:
 				_fields.start(id)

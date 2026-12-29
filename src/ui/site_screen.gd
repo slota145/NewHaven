@@ -48,6 +48,7 @@ var _window := Rect2()
 var _pins: Array[Button] = []
 var _texts: Array[Label] = []
 var _kind: Label
+var _gifts: PanelContainer
 var _buttons: VBoxContainer
 var _drawing: Label
 var _coast: CoastChart
@@ -136,6 +137,15 @@ func _build_card() -> void:
 	_kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_kind.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_kind)
+	_gifts = PanelContainer.new()
+	_gifts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var band := StyleBoxFlat.new()
+	band.bg_color = Color("#f3e6c8e0")
+	band.border_color = Color(UiTheme.OUTLINE, 0.6)
+	band.border_width_top = 2
+	_gifts.add_theme_stylebox_override("panel", band)
+	_gifts.add_child(GiftRow.new(24.0))
+	add_child(_gifts)
 	for i: int in ROWS.size():
 		var l := UiTheme.ink("", 17)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -202,6 +212,7 @@ func pick(which: int) -> void:
 	site = clampi(which, 0, CoastChart.SITES - 1)
 	_wanted = Vector3i(world_seed, site, region_size)
 	_kind.text = KINDS[CoastSites.land_of(world_seed, site)]
+	(_gifts.get_child(0) as GiftRow).show_land(land())
 	_things.queue_redraw()
 
 
@@ -325,6 +336,7 @@ func _place() -> void:
 	var spare := size - PICTURE * k
 	_stage.position = Vector2(spare.x * 0.5, spare.y * (0.35 if spare.y < 0.0 else 0.5))
 	_put(_kind, Rect2(CARD_PICTURE.position + Vector2(0, 4), Vector2(CARD_PICTURE.size.x, 50)))
+	_put(_gifts, Rect2(CARD_PICTURE.position + Vector2(0, CARD_PICTURE.size.y - 72.0), Vector2(CARD_PICTURE.size.x, 72.0)))
 	for i: int in ROWS.size():
 		_put(_texts[i], ROWS[i])
 	_put(_buttons, BUTTONS)
@@ -409,6 +421,7 @@ func _draw_pin(i: int) -> void:
 		from.x = maxf(from.x, 222.0)
 		_things.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 9, Color("#f3e6c8d8"))
 		_things.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, UiTheme.INK)
+		_draw_gifts(i, from + Vector2(wide * 0.5, 14))
 		return
 	var gold := Color("#c8962e")
 	var half := Vector2(86, 80)
@@ -428,6 +441,17 @@ func _draw_pin(i: int) -> void:
 	band.position.x = maxf(band.position.x, 214.0)
 	_things.draw_texture_rect(ribbon, band, false)
 	_things.draw_string(font, band.position + Vector2((width - long) * 0.5, 56), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, UiTheme.INK)
+	_draw_gifts(i, band.position + Vector2(width * 0.5, 96))
+
+
+## What the land there is known for, under its name.
+func _draw_gifts(which: int, top: Vector2) -> void:
+	var goods := LandGifts.KNOWN_FOR[LandGifts.land_at(world_seed, which)]
+	for k: int in goods.size():
+		var id := "good_" + String(goods[k][0])
+		if not _textures.has(id):
+			_textures[id] = UiTheme.icon(id)
+		_things.draw_texture_rect(_textures[id], Rect2(top + Vector2((k - goods.size() * 0.5) * 60.0, 0), Vector2(56, 56)), false)
 
 
 ## A drawn thing standing at a place on the table.

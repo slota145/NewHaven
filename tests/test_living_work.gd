@@ -18,6 +18,7 @@ func _sim() -> Simulation:
 	setup.region_size = 128
 	setup.free_building = true
 	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	sim.gifts.land = &"none"  # what it gives everywhere: test_land_gifts is about the rest
 	sim.stockpile.add(&"bread", 500)
 	return sim
 

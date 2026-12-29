@@ -60,6 +60,8 @@ var cow_keeping: CowKeeping
 ## What families have made of goods from far away.
 var comforts: HomeComforts
 var weather: Weather
+## What this land is known for.
+var gifts: LandGifts
 var chronicle: Chronicle
 ## Every random choice of the game comes from here (seeded from the world seed, saved with the game).
 var rng := RandomNumberGenerator.new()
@@ -101,6 +103,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	world_seed = setup.world_seed
 	region = RegionGenerator.generate(world_seed, setup.region_size, setup.land_version if setup.land_version else RegionShape.LATEST,
 		setup.site if setup.founded else CoastSites.site_with(world_seed, setup.land))
+	gifts = LandGifts.new(region)
 	buildings = BuildingSystem.new(self)
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
@@ -291,6 +294,7 @@ func from_dict(d: Dictionary) -> void:
 	if saved_version != region.version or saved_site != region.site or saved_seed != world_seed or saved_size != region.size or not region.height_edits.is_empty():
 		world_seed = saved_seed
 		region = RegionGenerator.generate(world_seed, saved_size, saved_version, saved_site)
+		gifts = LandGifts.new(region)
 		fleet.forget_charts()
 		buildings = BuildingSystem.new(self)
 		roads = RoadSystem.new(self)

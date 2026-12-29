@@ -25,6 +25,7 @@ var _children: Stepper
 var _goods: Dictionary[StringName, Stepper] = {}
 var _size: Stepper
 var _land: Stepper
+var _gifts: GiftRow
 var _build: Stepper
 var _growth: Stepper
 var _day: Stepper
@@ -169,6 +170,9 @@ func _build_settings(parent: Control) -> void:
 	_land = _stepper("Kraina", 0, GameSetup.LANDS.size() - 1, 1,
 		func(v: int) -> String: return LAND_NAMES[v],
 		func(v: int) -> void: setup.land = GameSetup.LANDS[v])
+	_gifts = GiftRow.new(28.0, Color("#c9ec9a"))
+	_gifts.alignment = BoxContainer.ALIGNMENT_END
+	_list.add_child(_gifts)
 	_build = _choices("Budowa", BUILD_SPEEDS, func(m: float) -> void: setup.build_time_multiplier = m)
 	_growth = _choices("Dorastanie i narodziny", GROWTH_SPEEDS,
 		func(m: float) -> void: setup.growth_time_multiplier = m)
@@ -270,6 +274,7 @@ func _refresh() -> void:
 			current = id
 	_about.text = DefDatabase.setup(current).description if current != &"" else "Własne ustawienia."
 	preview.show_region(maxi(setup.world_seed, 1), setup.region_size, setup.land)
+	_gifts.show_land(setup.land)
 	_start.disabled = setup.world_seed <= 0
 	_map.disabled = _start.disabled
 

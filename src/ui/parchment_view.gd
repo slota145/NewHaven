@@ -503,10 +503,11 @@ func _draw_signs() -> void:
 		_signs.draw_texture_rect(_map_part("ribbon_long"), band, false, Color(1, 1, 1, far))
 		_signs.draw_string(font, band.position + Vector2((band.size.x - long) * 0.5, 32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color(UiTheme.INK, far))
 		_emblem = _emblem.merge(band)
+		_emblem = _emblem.merge(_draw_gifts(_sim.gifts.land, Vector2(at.x, band.end.y - 4.0), 27.0, far))
 	if _bay != "":
 		# out on the water, clear of the settlement's own name
 		var sea := on_screen(Vector2(chart.camp.x, chart.camp.y + 34.0))
-		var spot := Vector2(sea.x, maxf(sea.y + 118.0, lerpf(sea.y, at.y + EMBLEM_TALL[stage] * 0.3 + 86.0, far)))
+		var spot := Vector2(sea.x, maxf(sea.y + 118.0, lerpf(sea.y, at.y + EMBLEM_TALL[stage] * 0.3 + 116.0, far)))
 		var long := font.get_string_size(_bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		_signs.draw_string_outline(font, spot - Vector2(long * 0.5, 0), _bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("#e6ead8b0"))
 		_signs.draw_string(font, spot - Vector2(long * 0.5, 0), _bay, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#3d5a63"))
@@ -565,7 +566,7 @@ func _draw_towns() -> Array[Rect2]:
 		var band := Rect2(at + Vector2(-maxf(long / 0.6, 160.0) * 0.5, tall * 0.3 - 2.0), Vector2(maxf(long / 0.6, 160.0), 48))
 		_signs.draw_texture_rect(_map_part("ribbon_long"), band, false)
 		_signs.draw_string(font, band.position + Vector2((band.size.x - long) * 0.5, 27), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UiTheme.INK)
-		out.append(place.merge(band))
+		out.append(place.merge(band).merge(_draw_gifts(sim.gifts.land, Vector2(at.x, band.end.y - 4.0), 24.0)))
 		_spots.append([out[-1], town_tapped, sim.region.site])
 	return out
 
@@ -602,7 +603,7 @@ func _draw_found() -> void:
 		var long := font.get_string_size(d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 		var below := SIGHTS[d.kind] * small * 0.3 + 17.0 if SIGHTS.has(d.kind) else 26.0 if d.kind == &"mountain" else 6.0 if d.kind != &"island" else d.radius / _metre + 20.0
 		var spot := at + Vector2(-long * 0.5, below)
-		var band := Rect2(spot - Vector2(4, big), Vector2(long + 8, big + 6))
+		var band := Rect2(spot - Vector2(4, big), Vector2(long + 8, big + (28 if d.kind == &"site" else 6)))
 		var mine: Rect2 = own.get(d.id, Rect2())
 		if taken.any(func(other: Rect2) -> bool: return other != mine and other.intersects(band)):
 			continue
@@ -611,6 +612,20 @@ func _draw_found() -> void:
 		var wet := d.kind in [&"bay", &"lake", &"wreck", &"whirlpool"]
 		_signs.draw_string_outline(font, spot, d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 6, Color("#e6ead8c0") if wet else Color("#f3e8c8c8"))
 		_signs.draw_string(font, spot, d.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("#3d5a63") if wet else Color("#5b3a22"))
+		if d.kind == &"site":
+			_draw_gifts(LandGifts.land_at(_sim.world_seed, d.site), Vector2(at.x, spot.y + 5.0), 22.0)
+
+
+## Pictures of what a land is known for, in a row below its name. Returns the place they take.
+func _draw_gifts(land: StringName, top: Vector2, tall: float, clear := 1.0) -> Rect2:
+	var goods := LandGifts.KNOWN_FOR[land]
+	var place := Rect2(top - Vector2(goods.size() * (tall + 2.0) * 0.5, 0), Vector2(goods.size() * (tall + 2.0), tall))
+	for i: int in goods.size():
+		var id := "good_" + String(goods[i][0])
+		if not _textures.has(id):
+			_textures[id] = _smooth(UiTheme.icon(id))
+		_signs.draw_texture_rect(_textures[id], Rect2(place.position + Vector2(i * (tall + 2.0), 0), Vector2(tall, tall)), false, Color(1, 1, 1, clear))
+	return place
 
 
 static func _weight(d: Discovery) -> float:

@@ -19,6 +19,7 @@ func _sim(families := 8, children := 0) -> Simulation:
 	var balance := defs.balance.duplicate(true) as BalanceConfig
 	balance.foods = [&"bread"] as Array[StringName]  # so that nobody eats what is counted here
 	var sim := Simulation.new(balance, setup, defs.buildings, defs.terrains, defs.names)
+	sim.gifts.land = &"none"  # what it gives everywhere: test_land_gifts is about the rest
 	sim.weather.forced = 0.0  # the days are counted here; test_rain has the rain
 	sim.stockpile.add(&"bread", 5000)
 	return sim

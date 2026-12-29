@@ -85,6 +85,8 @@ var herd: FarmHerd
 var manured := false
 ## The cycle going on (or the last one) is of the other recipe (BuildingDef.second_inputs).
 var second := false
+## Hundredths of a good the land has added so far (LandGifts).
+var spare := 0
 ## ProductionSystem.Status, for the UI.
 var status := 0
 
@@ -155,6 +157,8 @@ func to_dict() -> Dictionary:
 		d["manured"] = true
 	if second:
 		d["second"] = true
+	if spare:
+		d["spare"] = spare
 	if face:
 		d["face"] = true
 	if not wet.is_empty():
@@ -242,5 +246,6 @@ static func from_dict(d: Dictionary) -> Building:
 	if d.has("herd"):
 		b.herd = FarmHerd.from_dict(d["herd"])
 	b.manured = bool(d.get("manured", false))
+	b.spare = int(d.get("spare", 0))
 	b.second = bool(d.get("second", false))
 	return b
