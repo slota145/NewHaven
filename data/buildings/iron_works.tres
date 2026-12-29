@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_hbimr"]
+
+[resource]
+script = ExtResource("1_hbimr")
+id = &"iron_works"
+display_name = "Huta żelaza"
+description = "Wielki piec topi rudę na żelazo. Pali się w nim drewnem, a na węglu drzewnym ze smolarni żelaza wychodzi więcej. Jedno wtacza rudę po rampie, drugie maszeruje w kole, które porusza miechy, a potem świecące żelazo płynie do form. Przy takim piecu wychodzą też najlepsze grzanki w okolicy. Żelazo chętnie kupują za morzem."
+category = &"production"
+footprint = Vector2i(14, 12)
+gaps = Array[Rect2i]([Rect2i(0, 0, 3, 3), Rect2i(11, 9, 3, 3)])
+door = Vector2i(8, 12)
+build_cost = Dictionary[StringName, int]({
+&"planks": 16,
+&"stone": 40,
+&"wood": 24
+})
+build_time = 600
+land = &"stony"
+max_fill = 8
+workers = 2
+job_male = "hutnik"
+job_female = "hutniczka"
+recipe_inputs = Dictionary[StringName, int]({
+&"ore": 4,
+&"wood": 2
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"iron": 3
+})
+recipe_time = 160
+second_inputs = Dictionary[StringName, int]({
+&"coal": 1,
+&"ore": 4
+})
+second_outputs = Dictionary[StringName, int]({
+&"iron": 4
+})
+buffer_cycles = 6
+wall_color = Color(0.5, 0.34, 0.2, 1)
+roof_color = Color(0.38, 0.43, 0.48, 1)
+wall_height = 2.6
+chimney = true
+work_spots = Array[Vector3]([Vector3(4.05, 1.65, 125), Vector3(-5.25, -1.2, 0)])
+work_poses = Array[String](["stand", "stand"])

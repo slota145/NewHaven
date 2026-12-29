@@ -19,13 +19,13 @@ const ELDER := &"elder"
 const SAILOR := &"sailor"
 ## Not a trade: whoever lights the lanterns puts it on for the round.
 const LAMPLIGHTER := &"lamplighter"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"vineyard", &"winery"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"vineyard", &"winery"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"vineyard", &"winery"]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"vineyard", &"winery"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -50,6 +50,7 @@ const STRAW := Color("#dcb556")
 const STRAW_DARK := Color("#b98d3a")
 const RED := Color("#b5412f")
 const NAVY := Color("#2f3f63")
+const MINER := Color("#6b4a30")
 const CLOAK := Color("#4c7a3a")
 const CAPE := Color("#e9dfc6")
 const ONE := Color.WHITE
@@ -85,6 +86,11 @@ class Clothes:
 ## What somebody wears: hats leave no room for full hair.
 static func has_hat(outfit: StringName) -> bool:
 	return clothes(outfit, false).hat not in [&"", &"band"]
+
+
+## A hood has no room for a bun either.
+static func hooded(outfit: StringName) -> bool:
+	return clothes(outfit, false).hat in [&"hood", &"miner_hood"]
 
 
 static func body(outfit: StringName, female: bool) -> ArrayMesh:
@@ -124,7 +130,7 @@ static func whole(outfit: StringName, female: bool, detail := false) -> ArrayMes
 		p._body(outfit, female)
 		var under := has_hat(outfit)
 		if female:
-			p._hair(&"under_bun" if under else HAIR_GIRL if outfit == CHILD else &"bun")
+			p._hair(&"under" if hooded(outfit) else &"under_bun" if under else HAIR_GIRL if outfit == CHILD else &"bun")
 		else:
 			p._hair(&"under" if under else &"short"))
 
@@ -330,6 +336,23 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.apron = Color("#e6dabd") if female or outfit == &"winery" else Color.TRANSPARENT
 			c.boots = Color("#6a3f24")
 			c.hat = &"straw_vine"
+		&"ore_mine":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#6d7148")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#5c4632") if female else Color("#54402e")
+			c.apron = Color("#7a5a3a") if female else Color.TRANSPARENT
+			c.boots = Color("#33261d")
+			c.hat = &"miner_hood"
+		&"iron_works":
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#e9dcbc")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#4a4038") if female else Color("#54463a")
+			c.apron = Color("#4b4a4d") if female else Color("#7a4d2c")
+			c.gloves = Color("#6b4527")
+			c.boots = Color("#2b231e")
+			c.hat = &"brown_felt"
 		&"tar_yard":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#6f6d6a")
@@ -775,6 +798,22 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				_b(t, Tint.SHIRT, ONE, -5.6, 19.6, -3.3, 5.6, 23.3, 3.3, false)
 				_b(t, Tint.SHIRT, _dark(ONE, 0.85), -3.4, 17.4, 3.0, 3.4, 19.8, 3.5)
 				_b(t, Tint.SHIRT, _dark(ONE, 0.85), -4.0, 16.6, -3.4, 4.0, 19.8, -2.8)
+		&"ore_mine":
+			# the cape of the hood over the shoulders, a belt with a lantern
+			_b(t, Tint.FIXED, MINER, -6.5, 20.4, -3.4, 6.5, 23.4, 3.4, false)
+			_b(t, Tint.FIXED, _light(MINER, 1.12), -4.6, 23.0, -3.3, 4.6, 24.4, 3.5)
+			for i: int in 5 if _detail else 0:
+				_b(t, Tint.FIXED, _dark(MINER, 0.85), -5.9 + i * 2.5, 19.6, -3.3, -4.4 + i * 2.5, 20.5, 3.35)
+			_b(t, Tint.FIXED, LEATHER_DARK, -4.7, 13.4, -3.0, 4.7, 14.5, 3.3)
+			if _detail:
+				_b(t, Tint.FIXED, IRON, 4.5, 10.8, 0.4, 6.1, 11.3, 2.4)
+				_b(t, Tint.GLOW, Color("#ffc04a"), 4.7, 11.3, 0.6, 5.9, 12.8, 2.2)
+				_b(t, Tint.FIXED, IRON, 4.5, 12.8, 0.4, 6.1, 13.4, 2.4)
+		&"iron_works":
+			# a scarf against the sparks, and what the sparks have done to the apron
+			_b(t, Tint.FIXED, Color("#a8452f"), -3.4, 22.0, -3.2, 3.4, 23.9, 3.5)
+			for i: int in 5 if _detail else 0:
+				_b(t, Tint.FIXED, Color("#2c2624"), -2.7 + (i * 5) % 6, 14.6 + (i * 7) % 6, 3.15, -2.2 + (i * 5) % 6, 15.1 + (i * 7) % 6, 3.22)
 		&"hunter_lodge":
 			# a cloak over the shoulders and down the back, a belt across the chest, the quiver
 			_b(t, Tint.FIXED, CLOAK, -6.6, 21.6, -3.4, 6.6, 23.5, 3.3, false)
@@ -1089,15 +1128,16 @@ func _hat(hat: StringName) -> void:
 			_round(f, c, 5.6, 32.6, 34.4, 1.3, 0.2, false)
 			_round(f, _light(c, 1.05), 4.5, 34.4, 35.2, 1.4, 0.0)
 			_b(h, f, _dark(c, 0.8), -3.4, 31.4, 4.4, 3.4, 32.0, 6.2)
-		&"hood":
-			_b(h, f, CLOAK, -4.9, 31.6, -5.0, 4.9, 34.6, 4.7, false)
-			_b(h, f, _light(CLOAK, 1.1), -4.0, 34.6, -4.6, 4.0, 35.8, 3.4)
-			_b(h, f, CLOAK, -5.0, 24.6, -5.5, 5.0, 33.6, -3.2 if _detail else 0.6, false)
-			_b(h, f, _dark(CLOAK, 0.9), -2.2, 30.4, -6.6, 2.2, 34.4, -5.4)
+		&"hood", &"miner_hood":
+			var c := CLOAK if hat == &"hood" else MINER
+			_b(h, f, c, -4.9, 31.6, -5.0, 4.9, 34.6, 4.7, false)
+			_b(h, f, _light(c, 1.1), -4.0, 34.6, -4.6, 4.0, 35.8, 3.4)
+			_b(h, f, c, -5.0, 24.6, -5.5, 5.0, 33.6, -3.2 if _detail else 0.6, false)
+			_b(h, f, _dark(c, 0.9), -2.2, 30.4, -6.6, 2.2, 34.4, -5.4)
 			for s: int in [-1, 1]:
-				_b(h, f, CLOAK, minf(s * 4.35, s * 5.1), 24.8, -3.4, maxf(s * 4.35, s * 5.1), 32.0, 3.6)
-				_b(h, f, _light(CLOAK, 1.14), minf(s * 4.1, s * 5.2), 25.4, 3.4, maxf(s * 4.1, s * 5.2), 32.4, 4.6)
-			_b(h, f, _light(CLOAK, 1.14), -5.0, 31.6, 4.4, 5.0, 33.0, 5.1)
+				_b(h, f, c, minf(s * 4.35, s * 5.1), 24.8, -3.4, maxf(s * 4.35, s * 5.1), 32.0, 3.6)
+				_b(h, f, _light(c, 1.14), minf(s * 4.1, s * 5.2), 25.4, 3.4, maxf(s * 4.1, s * 5.2), 32.4, 4.6)
+			_b(h, f, _light(c, 1.14), -5.0, 31.6, 4.4, 5.0, 33.0, 5.1)
 		LAMPLIGHTER:
 			# a tall hat with a copper band, dented by many low doors
 			var c := Color("#37342f")
@@ -1111,9 +1151,9 @@ func _hat(hat: StringName) -> void:
 			_round(f, WHITE, 4.8, 35.6, 36.8, 1.5, -0.2)
 			for i: int in 4:
 				_b(h, f, _dark(WHITE, 0.88), -4.2 + i * 2.6, 33.3, 5.6, -3.7 + i * 2.6, 35.4, 5.8)
-		&"grey_felt":
+		&"grey_felt", &"brown_felt":
 			# wide enough for rain and sun
-			var c := Color("#7d7a74")
+			var c := Color("#7d7a74") if hat == &"grey_felt" else Color("#6a4a30")
 			_round(f, c, 8.6, 31.4, 32.2, 2.4, 0.0, false)
 			_round(f, _dark(c, 0.62), 5.1, 32.2, 33.2, 0.8)
 			_round(f, _light(c, 1.1), 4.9, 32.2, 35.0, 1.0, 0.0, false)
@@ -1440,6 +1480,10 @@ func _tool(what: StringName) -> void:
 			_b(t, f, IRON, X - 1.2, Y - 0.38, 13.4, X + 1.2, Y + 0.38, 19.2)
 			for i: int in 4:
 				_b(t, f, _dark(IRON, 0.5), X - 1.2 + (i % 2) * 1.5, Y - 0.5, 14.8 + i * 0.9, X - 0.7 + (i % 2) * 1.5, Y + 0.5, 15.3 + i * 0.9)
+		&"iron_ladle":
+			_b(t, f, IRON, X - 0.3, Y - 0.3, -6.0, X + 0.3, Y + 0.3, 11.0)
+			_b(t, f, _light(IRON, 1.3), X - 1.7, Y - 1.6, 10.6, X + 1.7, Y + 0.6, 14.0)
+			_b(t, Tint.GLOW, Color("#ffb347"), X - 1.3, Y + 0.5, 11.0, X + 1.3, Y + 0.8, 13.6)
 		&"ladle":
 			_b(t, f, HANDLE, X - 0.3, Y - 0.3, -2.0, X + 0.3, Y + 0.3, 6.4)
 			_b(t, f, _dark(HANDLE), X - 1.0, Y - 0.7, 6.2, X + 1.0, Y + 0.7, 8.6)

@@ -397,6 +397,16 @@ static func load_of(good: StringName) -> ArrayMesh:
 			VineModels.thing(b, good)
 		&"wine", &"cask_wine", &"raisins", &"raisin_tray", &"grape_tray", &"tub_grapes", &"tub_must", &"press_must", &"must_drop":
 			WineWork.thing(b, good)
+		&"coal":
+			b = PortMeshes.basket_shape()
+			TarWork.thing(b, good)
+		&"ore":
+			b = PortMeshes.basket_shape()
+			MineWork.thing(b, good)
+		&"ore_lump", &"mine_cart", &"mine_load", &"mine_drum", &"mine_rope", &"mine_bucket", &"mine_bucket_empty":
+			MineWork.thing(b, good)
+		&"iron", &"iron_bar", &"iron_fire", &"iron_hot", &"iron_warm", &"iron_set", &"iron_stream", &"iron_wheel", &"iron_bellows", &"iron_folds", &"iron_rod", &"iron_charge", &"toast_fork", &"toast", &"toast_done":
+			IronWork.thing(b, good)
 		&"cider", &"beer", &"mead", &"cask_mead", &"cask_cider", &"cask_beer", &"apple_bar", &"apple_stone", &"mill_apples", &"mill_pulp", &"pulp_pail", &"tub_pulp", &"cider_press", &"juice_drop", &"wort_drop", &"mash", &"hop_bit":
 			BreweryWork.thing(b, good)
 		&"tray":
@@ -433,7 +443,7 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.022, -0.022, -0.17), Vector3(0.022, 0.022, 0.78), Color("#b98f5e", 0.0), true)
 			b.box(Vector3(-0.21, -0.02, 0.75), Vector3(0.21, 0.01, 1.3), Color("#d8b98a", 0.0), true)
 		&"glow":
-			b.box(Vector3(-0.02, 0.0, -0.3), Vector3(0.02, 0.34, 0.3), Color("#ff9a3c", 0.0), true)
+			b.box(Vector3(-0.02, 0.0, -0.3), Vector3(0.02, 0.34, 0.3), Color("#ff9a3c", HouseModels.GLOWS), true)
 		&"stone":
 			b.box(Vector3(-0.26, -0.16, -0.18), Vector3(0.26, 0.16, 0.18), Color("#b0aba2", 0.0), true)
 		_:

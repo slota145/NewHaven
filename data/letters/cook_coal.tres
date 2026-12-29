@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_0y2oi"]
+
+[resource]
+script = ExtResource("1_0y2oi")
+id = &"cook_coal"
+writer = &"cook"
+text = "Piec w pałacu zgasł i nikt nie chce się przyznać, że to przez moją zupę. Potrzebuję węgla drzewnego, zanim król zapyta o obiad!"
+thanks = "Piec znowu huczy! Zupa też huczy, ale to podobno tak ma być."
+wants = Dictionary[StringName, int]({
+&"coal": 16
+})
+reward = Dictionary[StringName, int]({
+&"gold": 9
+})

@@ -6,7 +6,7 @@
 script = ExtResource("1_ixn84")
 id = &"tar_yard"
 display_name = "Smolarnia"
-description = "W wielkim kopcu pod darnią powoli tli się żywiczne drewno, a rynną spływa z niego smoła. Marynarze sami przychodzą po beczki i smołują kadłuby naszych statków. Nasmołowany statek przez rok pływa szybciej, a kupiecki wraca z kontynentu o dzień wcześniej. Smołę kupią też inni żeglarze. Uwaga na buty!"
+description = "W wielkim kopcu pod darnią powoli tli się żywiczne drewno, a rynną spływa z niego smoła. Marynarze sami przychodzą po beczki i smołują kadłuby naszych statków. Nasmołowany statek przez rok pływa szybciej, a kupiecki wraca z kontynentu o dzień wcześniej. Smołę kupią też inni żeglarze. Przy okazji zostaje węgiel drzewny, na którym huta robi więcej żelaza. Uwaga na buty!"
 category = &"production"
 footprint = Vector2i(13, 11)
 gaps = Array[Rect2i]([Rect2i(0, 0, 3, 2), Rect2i(10, 8, 3, 3)])
@@ -25,6 +25,7 @@ recipe_inputs = Dictionary[StringName, int]({
 &"wood": 3
 })
 recipe_outputs = Dictionary[StringName, int]({
+&"coal": 1,
 &"tar": 2
 })
 recipe_time = 120

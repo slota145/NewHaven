@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_puxpo"]
+
+[resource]
+script = ExtResource("1_puxpo")
+id = &"iron"
+display_name = "Żelazo"
+category = &"goods"
+color = Color(0.5, 0.54, 0.58, 1)

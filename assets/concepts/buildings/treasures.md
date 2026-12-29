@@ -1,6 +1,6 @@
 # Skarby krain i żyzności: prompty do Gemini (2026-12-29)
 
-Obrazki od autora (2026-12-29), w tym samym folderze: `salt_works_v01.jpg` (✅ zrobione), `pottery_v01.jpg` (✅ zrobione), `mine_forge_v01.jpg`, `iron_works_v01.jpg`,
+Obrazki od autora (2026-12-29), w tym samym folderze: `salt_works_v01.jpg` (✅ zrobione), `pottery_v01.jpg` (✅ zrobione), `mine_forge_v01.jpg` (✅ kopalnia zrobiona, kuźnia następna), `iron_works_v01.jpg` (✅ zrobione),
 `vineyard_v01.jpg`, `olive_grove_v01.jpg`, `spice_garden_v01.jpg`, `tar_yard_v01.jpg`, `dye_house_v01.jpg`, `bathhouse_v01.jpg`, `stable_v01.jpg`.
 
 Pasieka (skarb puszczy) już stoi w grze, powstała bez obrazka. Załącz do każdego promptu `house_medium_v01` i `brewery_v01`,
@@ -125,7 +125,7 @@ Row 7, people, front and 3/4 view: a groom woman and man in a moss-green waistco
 Plain light grey background, even soft lighting, no weapons, no text.
 ```
 
-## 11. Huta żelaza (kraina kamienista, między kopalnią a kuźnią)
+## 11. ✅ Huta żelaza (kraina kamienista, między kopalnią a kuźnią)
 ```
 Voxel art reference sheet of an iron smelting works for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, timber framing, stone and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Footprint about 15 m x 12 m, an irregular stepped shape, NOT a plain rectangle: a tall tapering furnace tower of dark fieldstone with iron bands and a glowing arched opening at the foot; a sloping plank ramp on trestles leading to the top for ore and charcoal; at its side a timber-framed bellows house with a slate roof and two huge leather bellows driven by a big wooden treadwheel, no river needed; an open casting floor of sand with rows of glowing iron bars under a high roof on posts; a charcoal shed, a heap of ore, a heap of glassy grey-green slag.

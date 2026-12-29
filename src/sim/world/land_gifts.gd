@@ -27,6 +27,7 @@ const TREASURE: Dictionary[StringName, Array] = {
 	&"woods": [&"honey", &"apiary"],
 	&"islands": [&"salt", &"salt_works"],
 	&"lakes": [&"clay", &"pottery"],
+	&"stony": [&"ore", &"ore_mine"],
 }
 
 ## What the earth of a place is good for, whatever the kind of its land: every three sites in a row have all three.

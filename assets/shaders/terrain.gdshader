@@ -1,6 +1,6 @@
 // Ground, trees and (later) buildings: flat vertex colours with a 10 cm voxel pattern and the seasons.
 // COLOR.rgb = base colour, COLOR.a = how the season treats it (see TerrainDef.vegetation):
-//   0 = not alive, 0.1 = window or lantern (shines with `glow`), 0.25 = not alive and under a roof (no snow), 0.5 = evergreen (snow only), 0.75 = grass (mild), 1 = leaves (strong autumn colours).
+//   0 = not alive, 0.03 = red-hot (always shines), 0.1 = window or lantern (shines with `glow`), 0.25 = not alive and under a roof (no snow), 0.5 = evergreen (snow only), 0.75 = grass (mild), 1 = leaves (strong autumn colours).
 // For MultiMesh trees INSTANCE_CUSTOM.rgb tints the foliage of each tree.
 shader_type spatial;
 render_mode cull_back;
@@ -156,6 +156,7 @@ void fragment() {
 	float strong = max(COLOR.r, max(COLOR.g, COLOR.b));
 	vec3 fire = mix(vec3(1.0, 0.55, 0.16), COLOR.rgb * COLOR.rgb * 1.5, 0.75 * step(0.55, strong) * step(strong, 0.92));
 	EMISSION = fire * (0.75 + 0.35 * h) * lamp;
+	EMISSION += COLOR.rgb * COLOR.rgb * (0.65 + 0.3 * h) * step(0.02, COLOR.a) * step(COLOR.a, 0.045);
 	ROUGHNESS = mix(0.95, 0.55, shine);
 	SPECULAR = mix(0.2, 0.25, shine);
 }

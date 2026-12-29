@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_vwanc"]
+
+[resource]
+script = ExtResource("1_vwanc")
+id = &"ore_mine"
+display_name = "Kopalnia rudy"
+description = "Skarb kamienistej krainy: ruda żelaza. Górnicy wchodzą w skałę z kilofem, a wracają z pełnym wózkiem na torach. Resztę wyciąga się wiadrem z szybu, przy okazji rozmawiając z echem. Ruda się nie kończy, echo też nie. Potrzebuje jej huta żelaza, a nadwyżkę można sprzedać."
+category = &"production"
+footprint = Vector2i(13, 11)
+gaps = Array[Rect2i]([Rect2i(0, 0, 2, 2), Rect2i(10, 8, 3, 3)])
+door = Vector2i(8, 11)
+build_cost = Dictionary[StringName, int]({
+&"planks": 10,
+&"stone": 10,
+&"wood": 26
+})
+build_time = 420
+land = &"stony"
+max_fill = 8
+workers = 2
+job_male = "górnik"
+job_female = "górniczka"
+recipe_outputs = Dictionary[StringName, int]({
+&"ore": 4
+})
+recipe_time = 100
+buffer_cycles = 6
+wall_color = Color(0.55, 0.54, 0.52, 1)
+roof_color = Color(0.54, 0.38, 0.22, 1)
+wall_height = 2.4
+open_walls = true
+work_spots = Array[Vector3]([Vector3(1.15, -0.5, 180), Vector3(5.65, -0.6, -90)])
+work_poses = Array[String](["stand", "stand"])

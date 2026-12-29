@@ -66,6 +66,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 	var busy := b.cycle_active and b.status == ProductionSystem.Status.WORKING
 	for i: int in mini(b.output.get(TAR, 0), ON_RACK):
 		out.append([&"tar_barrel", Transform3D(Basis(Vector3.UP, i * 0.9), on_rack(i))])
+	for i: int in mini(b.output.get(&"coal", 0), 5):
+		out.append([&"coal", Transform3D(Basis(Vector3.UP, 0.2 * (i % 3 - 1)), Vector3(-3.55, y + 0.17, 3.0) + [Vector3(0.6, 0, -0.45), Vector3(1.25, 0, -0.4), Vector3(0.65, 0, 0.1), Vector3(1.3, 0, 0.15), Vector3(0.95, 0.3, -0.15)][i] as Vector3)])
 	for i: int in mini(b.input.get(&"wood", 0), 4):
 		@warning_ignore("integer_division")
 		out.append([&"wood", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(TarModels.SHED.position.x + 0.6, y + 0.2 + 0.36 * (i / 2), TarModels.SHED.get_center().y - 0.2 + 0.4 * (i % 2)))])
@@ -155,6 +157,17 @@ static func bucket(m: MeshBuilder, at: Vector3) -> void:
 	m.box(at + Vector3(0.03, 0.1, 0.12), at + Vector3(0.08, 0.242, 0.152), TarModels.TAR, true)
 
 
+## Pieces of charcoal lying across each other.
+static func _coals(m: MeshBuilder, at: Vector3, k: float) -> void:
+	for i: int in 9:
+		var one := MeshBuilder.new()
+		var c := WorkshopModels._tint(TarModels.COAL, 1.0 + 0.22 * (i % 3))
+		one.box(Vector3(-0.15, -0.05, -0.05) * k, Vector3(0.15, 0.05, 0.05) * k, c, true)
+		one.box(Vector3(0.15, -0.04, -0.04) * k, Vector3(0.16, 0.04, 0.04) * k, Color("#6d6763", 0.0), true)
+		var a := i * 2.4
+		m.append(one, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.BACK, 0.2 * (i % 3 - 1)), at + Vector3(cos(a) * 0.2, 0.05 * (i % 3), sin(a) * 0.14) * k))
+
+
 ## What is drawn by CitizenMeshes.load_of.
 static func thing(m: MeshBuilder, what: StringName) -> void:
 	match what:
@@ -162,6 +175,11 @@ static func thing(m: MeshBuilder, what: StringName) -> void:
 			barrel(m, Vector3(0, -0.2, 0.02), 0.86)
 		&"tar_big":
 			barrel(m, Vector3.ZERO, 1.9)
+		&"coal":
+			_coals(m, Vector3(0, 0.02, 0), 0.62)
+		&"coal_big":
+			_coals(m, Vector3(0, 0.12, 0), 2.1)
+			_coals(m, Vector3(0.05, 0.42, 0), 1.4)
 		&"tar_barrel":
 			barrel(m, Vector3.ZERO, 1.0)
 		&"tar_barrel_open":

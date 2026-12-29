@@ -7,6 +7,7 @@ extends RefCounted
 ## Vertex alpha for terrain.gdshader: 0 not alive, GLASS shines at night when somebody is up, LEAF turns with the seasons.
 
 const GLASS := 0.1
+const GLOWS := 0.03
 const LEAF := 1.0
 const LOOKS := 3
 const PLASTER := Color("#f5dfb3", 0.0)

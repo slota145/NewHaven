@@ -33,6 +33,7 @@
 //   234..235 = treading clay, 236..237 = sitting, a jug between the hands, 238..239 = puzzled by a crooked one (PotteryWork),
 //   240..241 = an ear at the kiln, 242..243 = a boot stuck in tar (TarWork),
 //   244..245 = a grape and an innocent face, 246..249 = treading grapes with the right (left) arm around the other one (WineWork),
+//   250..251 = on one knee, toasting bread on a long fork (IronWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -137,7 +138,7 @@ void vertex() {
 		bool shut = lying || (pose > 201.999 && pose < 203.5) || fract(TIME * 0.23 + seed) < 0.035;
 		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
 	}
-	if (pose > 245.5 && (slot == 7 || slot == 8 || bone == 8 || bone == 9)) {
+	if (pose > 245.5 && pose < 249.5 && (slot == 7 || slot == 8 || bone == 8 || bone == 9)) {
 		// barefoot, trousers rolled up, and purple to the calves
 		tint = mix(skin, vec3(0.40, 0.11, 0.32), 0.8 - 0.55 * smoothstep(0.1, 0.34, VERTEX.y));
 	}
@@ -177,6 +178,18 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 249.5) {
+		// on one knee before a fire with a slice on a long fork; then it is held up, looked at from both sides and blown at
+		float t = pose - 250.0;
+		float look = smoothstep(0.6, 0.68, t) * (1.0 - smoothstep(0.93, 1.0, t));
+		hip = vec2(-1.5, 0.05);
+		knee = vec2(1.5, 1.5);
+		arm = vec2(-0.75 - 0.35 * look, -0.95 - 0.3 * look);
+		elbow = vec2(-0.6 - 0.35 * look, -0.45 - 0.75 * look);
+		grip = 0.55;
+		bend = 0.2 - 0.12 * look + 0.04 * sin(t * 40.0) * (1.0 - look);
+		nod = -0.05 - 0.12 * look;
+		turned = -0.12 * (1.0 - look) + 0.25 * look * sin((t - 0.68) * 26.0);
 	} else if (pose > 245.5) {
 		// knees high in the tub, an arm around the other one, the free one in the air; both sway together
 		bool left = pose > 247.5;

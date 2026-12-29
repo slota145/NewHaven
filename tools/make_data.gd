@@ -121,10 +121,20 @@ func _initialize() -> void:
 		{"workers": 2, "inputs": {}, "outputs": {&"clay": 6}, "second": [{&"clay": 3, &"wood": 1}, {&"pots": 4}], "third": [{&"clay": 3, &"wood": 1}, {&"bricks": 6}], "time": 90, "land": &"lakes", "buffer": 6, "jobs": ["garncarz", "garncarka"]}, [],
 		{"spots": [Vector3(1.0, -1.8, 0), Vector3(4.15, 0.9, -90)], "poses": ["stand", "stand"], "gaps": [Rect2i(9, 8, 4, 3)], "door": Vector2i(7, 11), "fill": 8})
 	_building(&"tar_yard", "Smolarnia", &"production", Vector2i(13, 11), {&"wood": 24, &"planks": 8, &"stone": 8}, 420,
-		"W wielkim kopcu pod darnią powoli tli się żywiczne drewno, a rynną spływa z niego smoła. Marynarze sami przychodzą po beczki i smołują kadłuby naszych statków. Nasmołowany statek przez rok pływa szybciej, a kupiecki wraca z kontynentu o dzień wcześniej. Smołę kupią też inni żeglarze. Uwaga na buty!",
+		"W wielkim kopcu pod darnią powoli tli się żywiczne drewno, a rynną spływa z niego smoła. Marynarze sami przychodzą po beczki i smołują kadłuby naszych statków. Nasmołowany statek przez rok pływa szybciej, a kupiecki wraca z kontynentu o dzień wcześniej. Smołę kupią też inni żeglarze. Przy okazji zostaje węgiel drzewny, na którym huta robi więcej żelaza. Uwaga na buty!",
 		Color(0.45, 0.33, 0.22), Color(0.42, 0.47, 0.28), 2.2, true,
-		{"workers": 2, "inputs": {&"wood": 3}, "outputs": {&"tar": 2}, "time": 120, "buffer": 6, "jobs": ["smolarz", "smolarka"]}, [],
+		{"workers": 2, "inputs": {&"wood": 3}, "outputs": {&"tar": 2, &"coal": 1}, "time": 120, "buffer": 6, "jobs": ["smolarz", "smolarka"]}, [],
 		{"spots": [Vector3(-0.35, -0.2, 122), Vector3(-1.9, 0.75, 0)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 3, 2), Rect2i(10, 8, 3, 3)], "door": Vector2i(6, 11), "fill": 8})
+	_building(&"ore_mine", "Kopalnia rudy", &"production", Vector2i(13, 11), {&"wood": 26, &"planks": 10, &"stone": 10}, 420,
+		"Skarb kamienistej krainy: ruda żelaza. Górnicy wchodzą w skałę z kilofem, a wracają z pełnym wózkiem na torach. Resztę wyciąga się wiadrem z szybu, przy okazji rozmawiając z echem. Ruda się nie kończy, echo też nie. Potrzebuje jej huta żelaza, a nadwyżkę można sprzedać.",
+		Color(0.55, 0.54, 0.52), Color(0.54, 0.38, 0.22), 2.4, false,
+		{"workers": 2, "inputs": {}, "outputs": {&"ore": 4}, "time": 100, "land": &"stony", "buffer": 6, "jobs": ["górnik", "górniczka"]}, [],
+		{"open": true, "spots": [Vector3(1.15, -0.5, 180), Vector3(5.65, -0.6, -90)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 2, 2), Rect2i(10, 8, 3, 3)], "door": Vector2i(8, 11), "fill": 8})
+	_building(&"iron_works", "Huta żelaza", &"production", Vector2i(14, 12), {&"wood": 24, &"planks": 16, &"stone": 40}, 600,
+		"Wielki piec topi rudę na żelazo. Pali się w nim drewnem, a na węglu drzewnym ze smolarni żelaza wychodzi więcej. Jedno wtacza rudę po rampie, drugie maszeruje w kole, które porusza miechy, a potem świecące żelazo płynie do form. Przy takim piecu wychodzą też najlepsze grzanki w okolicy. Żelazo chętnie kupują za morzem.",
+		Color(0.5, 0.34, 0.2), Color(0.38, 0.43, 0.48), 2.6, true,
+		{"workers": 2, "inputs": {&"ore": 4, &"wood": 2}, "outputs": {&"iron": 3}, "second": [{&"ore": 4, &"coal": 1}, {&"iron": 4}], "time": 160, "land": &"stony", "buffer": 6, "jobs": ["hutnik", "hutniczka"]}, [],
+		{"spots": [Vector3(4.05, 1.65, 125), Vector3(-5.25, -1.2, 0)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 3, 3), Rect2i(11, 9, 3, 3)], "door": Vector2i(8, 12), "fill": 8})
 	_building(&"salt_works", "Warzelnia soli", &"food", Vector2i(14, 12), {&"wood": 20, &"planks": 14, &"stone": 24}, 480,
 		"Skarb wysp: sól z morza. Wiatrak i koło pompują wodę do płytkich stawków, słońce ją zagęszcza, a resztę załatwia ogień pod wielką patelnią. Gdy są ryby albo kapusta, warzelnicy solą je w beczkach i garnkach: wychodzi więcej jedzenia, na zapas. Sól przyda się też serowarom, także za morzem. Musi stać tuż przy morzu.",
 		Color(0.55, 0.38, 0.25), Color(0.42, 0.29, 0.18), 2.6, true,
@@ -331,6 +341,12 @@ func _initialize() -> void:
 		"Naczynia przepiękne! Jeden dzbanek jest krzywy i to on jest teraz moim ulubionym.", {&"pots": 16})
 	_letter(&"captain_tar", &"captain", "Mój okręt przecieka w tylu miejscach, że załoga nadała im imiona. Zośka jest największa. Przyślijcie smołę, zanim Zośka dorośnie!",
 		"Zośka zaklejona, dno suche, a mój lewy but został na pokładzie na zawsze.", {&"tar": 14}, {&"stone": 20})
+	_letter(&"cook_coal", &"cook", "Piec w pałacu zgasł i nikt nie chce się przyznać, że to przez moją zupę. Potrzebuję węgla drzewnego, zanim król zapyta o obiad!",
+		"Piec znowu huczy! Zupa też huczy, ale to podobno tak ma być.", {&"coal": 16})
+	_letter(&"king_iron", &"king", "Drzwi do skarbca tak skrzypią, że budzą całe królestwo, gdy w nocy idę policzyć złoto. To znaczy: gdy idę po ciastko. Kowal chce zrobić nowe, tylko nie ma z czego. Przyślecie żelazo?",
+		"Nowe drzwi zamykają się bezszelestnie. Niestety ciastka dalej chrupią.", {&"iron": 20})
+	_letter(&"scholar_ore", &"scholar", "Twierdzę, że ruda żelaza pamięta, gdzie leżała, i zawsze próbuje wrócić do domu. Potrzebuję próbek. Tylko proszę je dobrze zawiązać!",
+		"Ruda leży na biurku i od tygodnia nigdzie nie uciekła. Podejrzewam, że udaje.", {&"ore": 25})
 	_letter(&"king_wine", &"king", "Poseł z sąsiedniego królestwa przywiózł swoje wino i patrzył, czy się skrzywię. Nie skrzywiłem się, ale oko mi drgnęło. Przyślijcie coś, żeby teraz drgnęło jemu!",
 		"Poseł spróbował, usiadł i podpisał wszystko, co leżało na stole. Także jadłospis.", {&"wine": 12})
 	_letter(&"aunt_raisins", &"aunt", "Piekę babkę z rodzynkami. Rodzynki kupiłam wczoraj, a dziś została po nich tylko niewinna mina wuja. Przyślecie nowe? Schowam je w pudełku z napisem „Rachunki”.",
@@ -372,13 +388,16 @@ func _guests() -> void:
 	_good(&"clay", "Glina", &"raw", Color(0.66, 0.36, 0.24))
 	_good(&"pots", "Naczynia", &"goods", Color(0.76, 0.42, 0.27))
 	_good(&"bricks", "Cegły i dachówka", &"goods", Color(0.72, 0.29, 0.2))
+	_good(&"ore", "Ruda żelaza", &"raw", Color(0.62, 0.33, 0.2))
+	_good(&"iron", "Żelazo", &"goods", Color(0.5, 0.54, 0.58))
+	_good(&"coal", "Węgiel drzewny", &"raw", Color(0.2, 0.19, 0.2))
 	_good(&"tar", "Smoła", &"goods", Color(0.16, 0.13, 0.12))
 	_good(&"salted_fish", "Solone ryby", &"food", Color(0.6, 0.67, 0.72))
 	_good(&"sauerkraut", "Kiszona kapusta", &"food", Color(0.72, 0.42, 0.28))
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar", &"iron"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
 	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"raisins", &"salt", &"bricks"], 0.8,
@@ -387,7 +406,7 @@ func _guests() -> void:
 	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"salt", &"pots"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"ore", &"iron"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 

@@ -180,6 +180,10 @@ func _run() -> void:
 	if part.begins_with("town_"):
 		await _town_houses(game, out, part)
 		return
+	if part.begins_with("mine_") or part.begins_with("iron_"):
+		await _ore(game, out, part)
+		quit()
+		return
 	if part.begins_with("tar_"):
 		await _tar(game, out, part)
 		quit()
@@ -6298,6 +6302,86 @@ func _office(game: Node, out: String, part: String) -> void:
 		_look_at(game, b, v[1], v[2], v[3])
 		await _frames(12)
 		_save(out, v[0])
+
+
+## The ore mine (mine_…) and the iron works (iron_…): from all sides, being built, open and at work.
+func _ore(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.gifts.land = &"stony"
+	sim.population.add_settlers(3, 0)
+	sim.stockpile.add(&"bread", 90)
+	var size := sim.region.size
+	var id := MineModels.MINE if part.begins_with("mine_") else IronModels.WORKS
+	var gives := &"ore" if id == MineModels.MINE else &"iron"
+	var what := part.get_slice("_", 1)
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var o := Vector2i.ZERO
+	for r: int in range(0, 60, 3):
+		for x: int in range(-r, r + 1, 3):
+			for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+				if o == Vector2i.ZERO and sim.buildings.check(id, camp + Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+					o = camp + Vector2i(x, z)
+		if o != Vector2i.ZERO:
+			break
+	var b: Building = sim.buildings.buildings[sim.buildings.place(id, o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * int(b.middle().y) + int(b.middle().x)
+	_clear_around(game, middle, 14.0)
+	_hour(sim, 10)
+	if what == "site":
+		for p: float in [0.1, 0.3, 0.5, 0.65, 0.8, 0.95]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 25.0, 18.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	_hour(sim, 9)
+	var fill := func() -> void:
+		if id == IronModels.WORKS:
+			b.input[&"wood"] = 6
+			b.input[&"coal"] = 3
+			b.input[&"ore"] = 17
+	fill.call()
+	b.output[gives] = 15
+	if what == "look":
+		for yaw: float in [25.0, 335.0, 70.0, 180.0]:
+			_look(game, middle, yaw, 17.0)
+			await _frames(12)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, 25.0, 60.0)
+		await _frames(10)
+		_save(out, "far")
+		return
+	var def: BuildingDef = sim.building_defs[id]
+	for i: int in 400:
+		sim.step()
+		fill.call()
+		var who := sim.workforce.workers_of(b.id)
+		if who.size() > 1 and who.all(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null) and b.status == ProductionSystem.Status.WORKING:
+			break
+	game.runner.clock.set_paused(true)
+	b.cycle_active = true
+	b.output[gives] = 15
+	var shots: Array[Array] = [[0.15, 0, 60.0], [0.2, 1, 30.0], [0.55, 0, 40.0], [0.72, 0, 20.0], [0.9, 1, 60.0], [0.97, 1, 30.0]]
+	if id == IronModels.WORKS:
+		shots = [[0.1, 0, 20.0], [0.29, 0, 75.0], [0.4, 0, 60.0], [0.3, 1, 30.0], [0.62, 0, 40.0], [0.7, 0, 30.0], [0.85, 0, 160.0], [0.85, 1, -35.0], [0.94, 1, -75.0]]
+	for shot: Array in shots:
+		b.work = roundi((shot[0] as float) * ProductionSystem.cycle_work(b, def))
+		var at := LeatherWork.place(id, shot[1], shot[0])
+		_look_at(game, b, Vector3(at.x, 0.9 + (IronModels.floor_at(Vector2(at.x, at.y)) if id == IronModels.WORKS else 0.0), at.y), shot[2], 7.0)
+		game.citizens_view._process(0.0)
+		_arrive(game)
+		await _frames(16)
+		_save(out, "work_%d_%d" % [roundi((shot[0] as float) * 100.0), shot[1]])
+	for yaw: float in [20.0, -25.0]:
+		_look(game, middle, yaw, 21.0)
+		await _frames(20)
+		_save(out, "work_wide_%d" % roundi(yaw))
 
 
 ## The pottery: from all sides, being built, open, at work by each recipe, and what becomes of its goods in the houses.

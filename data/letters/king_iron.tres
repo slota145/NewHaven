@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_hdl7s"]
+
+[resource]
+script = ExtResource("1_hdl7s")
+id = &"king_iron"
+writer = &"king"
+text = "Drzwi do skarbca tak skrzypią, że budzą całe królestwo, gdy w nocy idę policzyć złoto. To znaczy: gdy idę po ciastko. Kowal chce zrobić nowe, tylko nie ma z czego. Przyślecie żelazo?"
+thanks = "Nowe drzwi zamykają się bezszelestnie. Niestety ciastka dalej chrupią."
+wants = Dictionary[StringName, int]({
+&"iron": 20
+})
+reward = Dictionary[StringName, int]({
+&"gold": 30
+})

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_6kjxn"]
+
+[resource]
+script = ExtResource("1_6kjxn")
+id = &"scholar_ore"
+writer = &"scholar"
+text = "Twierdzę, że ruda żelaza pamięta, gdzie leżała, i zawsze próbuje wrócić do domu. Potrzebuję próbek. Tylko proszę je dobrze zawiązać!"
+thanks = "Ruda leży na biurku i od tygodnia nigdzie nie uciekła. Podejrzewam, że udaje."
+wants = Dictionary[StringName, int]({
+&"ore": 25
+})
+reward = Dictionary[StringName, int]({
+&"gold": 14
+})

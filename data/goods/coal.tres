@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_ut3u1"]
+
+[resource]
+script = ExtResource("1_ut3u1")
+id = &"coal"
+display_name = "Węgiel drzewny"
+category = &"raw"
+color = Color(0.2, 0.19, 0.2, 1)

@@ -1864,7 +1864,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.market or def.office:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -2021,6 +2021,8 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 			up = PotteryModels.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
 		elif b.def_id == WineryModels.WINERY:
 			up = WineryModels.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
+		elif b.def_id == IronModels.WORKS:
+			up = IronModels.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
 		local = GranaryWork.AT[_keeps(c, b)]
@@ -2464,7 +2466,7 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
 		# at the brewery two push the same bar
-		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY] else c.id * 1.7), b.second, b.recipe)
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, MineModels.MINE, IronModels.WORKS] else c.id * 1.7), b.second, b.recipe)
 	if _cranks(c, b):
 		_cranking[b.id] = at
 		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)
@@ -2848,7 +2850,7 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 	var men := PersonMeshes.HAIR_M.size()
 	var h := hash(c.appearance_seed) >> 14
 	if PersonMeshes.has_hat(outfit):
-		return men + PersonMeshes.HAIR_F.size() - 1 if c.female else men - 1
+		return men + PersonMeshes.HAIR_F.size() - 1 if c.female and not PersonMeshes.hooded(outfit) else men - 1
 	if c.stage == Citizen.Stage.CHILD:
 		return men + PersonMeshes.HAIR_F.size() if c.female else h % 3
 	if c.female:
@@ -2860,6 +2862,11 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if pose >= PotteryWork.TREAD:
 		return &""
+	if outfit == IronModels.WORKS and c.act == Citizen.Act.WORK:
+		if pose >= IronWork.LADLE and pose < IronWork.LADLE + 2.0:
+			return &"iron_ladle"
+		if pose >= IronWork.DIG and pose < IronWork.DIG + 2.0:
+			return &"spade"
 	if outfit == TarModels.YARD and c.act == Citizen.Act.WORK:
 		if pose >= TarWork.RAKE:
 			return &"salt_rake"
