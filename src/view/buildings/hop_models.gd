@@ -139,7 +139,7 @@ static func mound(m: MeshBuilder, at: Vector3, along: Vector3) -> void:
 
 
 ## A metre of a low wall of grey stones laid without mortar, two rows and a cover.
-static func wall(m: MeshBuilder, a: Vector3, along: Vector3, salt: int) -> void:
+static func wall(m: MeshBuilder, a: Vector3, along: Vector3, salt: int, stones := STONES) -> void:
 	var out := (Vector3.ONE - along - Vector3.UP) * 0.15
 	for row: int in 3:
 		var shift := 0.17 if row % 2 else 0.0
@@ -149,7 +149,7 @@ static func wall(m: MeshBuilder, a: Vector3, along: Vector3, salt: int) -> void:
 		while x < 0.999:
 			var next := minf((i + 1) * 0.34 - shift, 1.0)
 			var h := absi(hash(Vector3i(salt, row, i)))
-			var c := STONES[h % 4]
+			var c := stones[h % 4]
 			var grow := out * (1.0 + 0.1 * ((h >> 4) % 3))
 			m.box(a + along * (x + 0.008) - grow + Vector3(0, y0, 0), a + along * (next - 0.008) + grow + Vector3(0, 0.22 * (row + 1) - 0.012 + 0.012 * ((h >> 6) % 3), 0), c)
 			x = next
@@ -157,9 +157,9 @@ static func wall(m: MeshBuilder, a: Vector3, along: Vector3, salt: int) -> void:
 
 
 ## The end of a wall where a path goes through.
-static func pillar(m: MeshBuilder, at: Vector3) -> void:
-	m.box(at + Vector3(-0.21, -0.3, -0.21), at + Vector3(0.21, 0.74, 0.21), STONES[1])
-	m.box(at + Vector3(-0.24, 0.74, -0.24), at + Vector3(0.24, 0.82, 0.24), STONES[2], true)
+static func pillar(m: MeshBuilder, at: Vector3, stones := STONES) -> void:
+	m.box(at + Vector3(-0.21, -0.3, -0.21), at + Vector3(0.21, 0.74, 0.21), stones[1])
+	m.box(at + Vector3(-0.24, 0.74, -0.24), at + Vector3(0.24, 0.82, 0.24), stones[2], true)
 
 
 # --- things -------------------------------------------------------------------------------------------------

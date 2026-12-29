@@ -209,7 +209,15 @@ func _run() -> void:
 		await _vines(game, out, part)
 		quit()
 		return
-	if part.begins_with("wine_"):
+	if part == "olive_home":
+		await _tiled_homes(game, out, true)
+		quit()
+		return
+	if part.begins_with("olive_"):
+		await _olives(game, out, part)
+		quit()
+		return
+	if part.begins_with("wine_") or part.begins_with("oil_"):
 		await _wine(game, out, part)
 		quit()
 		return
@@ -6947,7 +6955,7 @@ func _pottery(game: Node, out: String, part: String) -> void:
 			_save(out, "work_%d_%d" % [n, one])
 
 
-func _tiled_homes(game: Node, out: String) -> void:
+func _tiled_homes(game: Node, out: String, oily := false) -> void:
 	var sim: Simulation = game.runner.simulation
 	var homes: Array[int] = []
 	var size := sim.region.size
@@ -6957,6 +6965,8 @@ func _tiled_homes(game: Node, out: String) -> void:
 			var found := false
 			for x: int in range(-r, r + 1, 2):
 				var at := camp + Vector2i(x, r)
+				if oily:
+					at = camp + Vector2i(i * 11 - 16, r + 2)
 				if sim.buildings.check(&"house_small", at, 0) == BuildingSystem.Problem.NONE:
 					var id := sim.buildings.place(&"house_small", at, 0)
 					sim.scheduler.cancel((sim.buildings.buildings[id] as Building).finish_event)
@@ -6966,6 +6976,29 @@ func _tiled_homes(game: Node, out: String) -> void:
 					break
 			if found:
 				break
+	if oily:
+		# lamps by the door, and tubs of suds where they wash today
+		for house: int in homes:
+			sim.comforts.oils[house] = sim.tick + 30000
+			sim.comforts.soaps[house] = sim.tick + 30000
+			sim.comforts.dishes[house] = sim.tick + 30000
+		var one: Building = sim.buildings.buildings[homes[0]]
+		_clear_around(game, one.middle_cell(size) if one.has_method("middle_cell") else size * int(one.middle().y) + int(one.middle().x), 16.0)
+		for hour: int in [10, 21]:
+			_hour(sim, hour)
+			game.runner.clock.set_paused(true)
+			var lived := homes.filter(func(id: int) -> bool: return HomeLife.family(sim, sim.buildings.buildings[id]) != null)
+			if hour == 10 and not HomeComforts.wash_day(lived[0], sim.calendar.day(sim.tick), false):
+				sim.tick += GameCalendar.MINUTES_PER_DAY
+			for house: int in homes:
+				var h: Building = sim.buildings.buildings[house]
+				if hour == 21 and house != lived[0] or hour == 10 and house != lived[0]:
+					continue
+				_look_near(game, Vector3(h.middle().x + (3.2 if hour == 10 else 0.0), h.base_height * 0.25 + 1.0, h.middle().y + (1.2 if hour == 10 else 2.0)), 50.0 if hour == 10 else 5.0, 6.5 if hour == 10 else 9.0)
+				await _frames(40)
+				_save(out, "home_%d" % hour)
+				break
+		return
 	_hour(sim, 10)
 	sim.stockpile.add(&"bricks", 30)
 	for i: int in homes.size():
@@ -7161,10 +7194,115 @@ func _vines(game: Node, out: String, part: String) -> void:
 				break
 
 
+## An olive grove through the years (_look), at work (_work), the interface (_ui).
+func _olives(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.gifts.fertile = &"olives"
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	sim.stockpile.add(&"bread", 900)
+	var size := sim.region.size
+	var def: BuildingDef = sim.building_defs[&"olive_grove"]
+	var cells := PackedInt32Array()
+	var o := Vector2i.ZERO
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	for i: int in 900:
+		var at := camp + Vector2i((i % 30 - 15) * 4, (i / 30 - 15) * 4)
+		var plan := sim.buildings.plan_field(&"olive_grove", FieldPlan.rect_cells(Rect2i(at.x, at.y, 17, 13), size))
+		if plan.cells.size() > cells.size():
+			cells = plan.cells
+			o = at
+	var middle := sim.region.index(o.x + 8, o.y + 6)
+	_clear_around(game, middle, 20.0)
+	if part.ends_with("_ui"):
+		_hour(sim, 11)
+		game.build_bar.open(3)
+		_look(game, middle, 30.0, 30.0)
+		await _frames(20)
+		_save(out, "cards")
+		game.field_tool.start(&"olive_grove")
+		game.field_tool.draw_stroke([o, o + Vector2i(16, 12)] as Array[Vector2i])
+		await _frames(20)
+		_save(out, "drawing")
+		game.field_tool.cancel()
+	var b: Building = sim.buildings.buildings[sim.buildings.place_field(&"olive_grove", cells, &"")]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	await _frames(3)
+	var node: OliveNode = game.buildings_view.field(b.id)
+	print("olive trees ", node.crop.size())
+	b.wanted_workers = 0
+	if part.ends_with("_look"):
+		for goal: Array in [["young", 6.0, 0.4, 0], ["bloom", 28.8, 0.4, 1], ["green", 33.0, 0.4, 1], ["ripe", 39.0, 0.4, 1], ["half", 40.2, 0.72, 6], ["old", 40.0, 0.4, 6], ["winter", 45.0, 0.4, 6]]:
+			sim.tick = roundi((goal[1] as float) * GameCalendar.MINUTES_PER_DAY)
+			sim.tick += 660 - sim.calendar.minute_of_day(sim.tick)
+			b.harvests = goal[3]
+			b.harvested = b.harvests > 0
+			Farming.put(b, def, goal[2], sim.tick)
+			b.sown_tick = (41 if goal[0] == "winter" else 17 if b.harvested else 1) * GameCalendar.MINUTES_PER_DAY
+			_look(game, middle, 30.0, 21.0)
+			await _frames(45)
+			_save(out, "a_" + goal[0])
+			if goal[0] in ["ripe", "old", "half"]:
+				_look(game, middle, 170.0, 9.0)
+				await _frames(20)
+				_save(out, "b_" + goal[0])
+		return
+	b.wanted_workers = 2
+	b.harvested = true
+	b.harvests = 6
+	sim.tick = 40 * GameCalendar.MINUTES_PER_DAY
+	b.sown_tick = 17 * GameCalendar.MINUTES_PER_DAY
+	if part.ends_with("_ui"):
+		_hour(sim, 11)
+		game.build_tool.selected.emit(b.id)
+		for goal: Array in [["grows", 0.4], ["picking", 0.7]]:
+			Farming.put(b, def, goal[1], sim.tick)
+			await _frames(20)
+			_save(out, "panel_" + goal[0])
+		return
+	_hour(sim, 6)
+	_hour(sim, 9)
+	for k: int in 900:
+		Farming.put(b, def, 0.7, sim.tick)
+		var who := sim.workforce.workers_of(b.id)
+		var minute := sim.calendar.minute_of_day(sim.tick)
+		if who.size() >= 2 and who.all(func(c: Citizen) -> bool: return c.walk == null and c.act == Citizen.Act.WORK) and minute > 500 and minute < 1000:
+			break
+		sim.step()
+	game.runner.clock.set_paused(true)
+	var workers := sim.workforce.workers_of(b.id)
+	for does: StringName in [&"sheet_walk", &"comb", &"haul", &"bundle_walk", &"empty", &"carry", &"listen"]:
+		var from := 0.4 if does == &"listen" else 0.87 if does == &"carry" else 0.66
+		for i: int in 1500:
+			if does == &"listen":
+				node.now = i * 7.0
+			else:
+				Farming.put(b, def, from + i * 0.0001, sim.tick)
+			node.grow(sim.farming.progress(b, def), 0)
+			var j := node.job(game.citizens_view._station.get(workers[0].id, 0), from + i * 0.0001, 7)
+			if j.does == does and (j.step > 0.35 or does == &"listen"):
+				print(does, " at ", j.at, " step ", j.step)
+				_look_near(game, Vector3(j.at.x, j.at.y + 1.0, j.at.z), rad_to_deg(j.at.w) + 100.0, 6.5)
+				game.citizens_view._process(0.0)
+				_arrive(game)
+				await _frames(16)
+				_save(out, "work_" + does)
+				break
+	Farming.put(b, def, 0.7, sim.tick)
+	_look(game, middle, 30.0, 16.0)
+	await _frames(20)
+	_save(out, "work_wide")
+
+
 ## The press house: from all sides, being built, open, and at work by both recipes.
 func _wine(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
-	sim.gifts.fertile = &"grapes"
+	var oil := part.begins_with("oil_")
+	var id: StringName = &"oil_mill" if oil else &"winery"
+	var takes: StringName = &"olives" if oil else &"grapes"
+	var gives: StringName = &"oil" if oil else &"wine"
+	sim.gifts.fertile = takes
 	sim.setup.free_building = true
 	sim.population.add_settlers(3, 0)
 	sim.stockpile.add(&"bread", 90)
@@ -7175,16 +7313,16 @@ func _wine(game: Node, out: String, part: String) -> void:
 		for x: int in range(-r, r + 1, 3):
 			for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
 				var at := camp + Vector2i(x, z)
-				if o == Vector2i.ZERO and sim.buildings.check(&"winery", at, 0) == BuildingSystem.Problem.NONE:
+				if o == Vector2i.ZERO and sim.buildings.check(id, at, 0) == BuildingSystem.Problem.NONE:
 					o = at
 		if o != Vector2i.ZERO:
 			break
-	var b: Building = sim.buildings.buildings[sim.buildings.place(&"winery", o, 0)]
+	var b: Building = sim.buildings.buildings[sim.buildings.place(id, o, 0)]
 	sim.scheduler.cancel(b.finish_event)
 	var middle := size * int(b.middle().y) + int(b.middle().x)
 	_clear_around(game, middle, 14.0)
 	_hour(sim, 10)
-	if part == "wine_site":
+	if part.ends_with("_site"):
 		for p: float in [0.1, 0.3, 0.45, 0.6, 0.75, 0.93]:
 			b.started_tick = sim.tick - roundi(p * 1000.0)
 			b.finish_tick = b.started_tick + 1000
@@ -7196,9 +7334,9 @@ func _wine(game: Node, out: String, part: String) -> void:
 	sim.buildings._on_finished({"data": {"id": b.id}})
 	game.citizens_view._stations_old = true
 	_hour(sim, 9)
-	b.input[&"grapes"] = 20
-	b.output[&"wine"] = 9
-	if part == "wine_look":
+	b.input[takes] = 20
+	b.output[gives] = 9
+	if part.ends_with("_look"):
 		for yaw: float in [335.0, 25.0, 70.0, 180.0]:
 			_look(game, middle, yaw, 16.0)
 			await _frames(12)
@@ -7207,34 +7345,37 @@ func _wine(game: Node, out: String, part: String) -> void:
 		await _frames(10)
 		_save(out, "far")
 		return
-	if part == "wine_open":
+	if part.ends_with("_open"):
 		game.build_tool.selected.emit(b.id)
 		_look(game, middle, 335.0, 14.0)
 		await _frames(30)
 		_save(out, "open")
 		return
-	var def: BuildingDef = sim.building_defs[&"winery"]
+	var def: BuildingDef = sim.building_defs[id]
 	for i: int in 400:
 		sim.step()
-		b.input[&"grapes"] = 20
+		b.input[takes] = 20
 		var who := sim.workforce.workers_of(b.id)
 		if who.size() > 1 and who.all(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null) and b.status == ProductionSystem.Status.WORKING:
 			break
 	game.runner.clock.set_paused(true)
 	b.cycle_active = true
-	b.input[&"grapes"] = 20
-	b.output[&"wine"] = 9
-	var raisins := part == "wine_raisins"
+	b.input[takes] = 20
+	b.output[gives] = 9
+	var raisins := part in ["wine_raisins", "oil_soap"]
 	b.recipe = int(raisins)
 	if raisins:
-		b.output[&"raisins"] = 8
-	for goal: float in ([0.05, 0.25, 0.7] if raisins else [0.03, 0.12, 0.3, 0.5, 0.7, 0.88]):
+		b.output[&"soap" if oil else &"raisins"] = 17 if oil else 8
+		if oil:
+			b.input[&"olives"] = 12
+			b.input[&"wood"] = 3
+	for goal: float in ([0.05, 0.25, 0.7] if raisins else [0.05, 0.3, 0.6, 0.9] if oil else [0.03, 0.12, 0.3, 0.5, 0.7, 0.88]):
 		b.work = roundi(goal * ProductionSystem.cycle_work(b, def))
 		for one: int in 2:
-			if one == 1 and goal in [0.03, 0.12, 0.7]:
+			if not oil and one == 1 and goal in [0.03, 0.12, 0.7]:
 				continue
-			var at := WineWork.place(one, goal, raisins)
-			_look_at(game, b, Vector3(at.x, 0.9, at.y), -20.0 if one == 0 else 30.0, 6.0)
+			var at := OilWork.place(one, goal, raisins) if oil else WineWork.place(one, goal, raisins)
+			_look_at(game, b, Vector3(at.x, 0.9, at.y), (75.0 if one == 0 else 100.0) if oil and not raisins and goal > 0.8 else -20.0 if one == 0 else 30.0, 6.0)
 			game.citizens_view._process(0.0)
 			_arrive(game)
 			await _frames(20)

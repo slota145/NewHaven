@@ -93,12 +93,12 @@ func _meal() -> void:
 		need -= own
 		if need <= have - eaten:
 			eaten += need
-			in_pots += need if _sim.comforts.cooks(h) else 0
+			in_pots += need * _sim.comforts.kitchen(h)
 			h.hungry_days = 0
 		else:
 			eaten = have  # they share what is left
 			h.hungry_days += 1
-	# in dishes of their own nothing sticks and nothing is left
+	# in dishes of their own nothing sticks and nothing is left, and with oil it tastes twice as good
 	_take(maxi(eaten - _season(eaten) - _sim.comforts.saved(in_pots), 0))
 	var hungry := hungry_families()
 	if hungry > 0 and before == 0:

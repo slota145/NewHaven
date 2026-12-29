@@ -10,6 +10,8 @@ const TAKE_FROM := 20 * 60 + 45
 const HANG_TICKS := 4.0
 const TAKE_TICKS := 2.0
 const PACE := 0.6
+## When the lamp by the door is lit.
+const LAMP_FROM := 18 * 60 + 20
 ## Evenings on the bench.
 const SIT_FROM := 20 * 60 + 10
 const SIT_TO := 21 * 60 + 20
@@ -65,7 +67,7 @@ class Washing:
 
 ## Every other day; in winter seldom.
 static func wash_day(id: int, day: int, winter: bool) -> bool:
-	return posmod(day + absi(hash(Vector2i(id, 11))), 4 if winter else 2) == 0
+	return HomeComforts.wash_day(id, day, winter)
 
 
 ## rain: the minute at which it begins to rain that day (-1 = it stays dry): then it is taken in at once, and before a rainy
@@ -204,6 +206,13 @@ static func things(sim: Simulation, b: Building, def: BuildingDef, h: Household)
 	if sim.comforts.dishes.has(b.id):
 		# jugs and a bowl by the wall, washed and drying
 		out.append([&"dishes", _against(def, 3, -1.3, HouseModels.SLAB, 0.22) if town else _against(def, 0, BuildingModels.covered(def).size.y * 0.5 - 0.75, HouseModels.SLAB, 0.22)])
+	if sim.comforts.oils.has(b.id):
+		# a little lamp by the door, lit from dusk until everybody sleeps
+		var minute := sim.calendar.minute_of_day(sim.tick)
+		out.append([&"home_lamp_lit" if minute >= LAMP_FROM or minute < 6 * 60 else &"home_lamp", _against(def, 2, mark - step - 0.02, HouseModels.SLAB + 1.32, 0.1)])
+	if sim.comforts.soaps.has(b.id) and wash_day(b.id, sim.calendar.day(sim.tick), season == 3):
+		var side := _against(def, 0, BuildingModels.covered(def).size.y * 0.5 - 1.75, HouseModels.SLAB, 0.36)
+		out.append([&"wash_tub", _against(def, 3, 0.4, HouseModels.SLAB, 0.36) if town else side])
 	for i: int in ceili(sim.comforts.brought.get(b.id, 0) / 4.0):
 		out.append([&"tiles", _against(def, 2, TownModels.TILES_U - i * 0.62, HouseModels.SLAB, 0.3) if town else _against(def, 1, BuildingModels.covered(def).size.y * 0.5 - 0.5 - i * 0.62, HouseModels.SLAB, 0.24)])
 	if days >= HomeLife.BARREL:
@@ -362,6 +371,25 @@ static func model(what: StringName) -> ArrayMesh:
 			PotteryWork.jug(m, Vector3(-0.26, 0.35, 0), 0.75, PotteryModels.FIRED)
 			PotteryWork.bowl(m, Vector3(0.04, 0.35, 0), 0.85, WorkshopModels._tint(PotteryModels.FIRED, 0.93))
 			PotteryWork.jug(m, Vector3(0.29, 0.35, 0), 0.6, WorkshopModels._tint(PotteryModels.FIRED, 1.08))
+		&"home_lamp", &"home_lamp_lit":
+			m.box(Vector3(-0.14, -0.05, -0.1), Vector3(0.14, 0.0, 0.1), HouseModels.WOOD_LIGHT, true)
+			m.beam(Vector3(0, -0.24, -0.09), Vector3(0, -0.05, 0.06), 0.04, HouseModels.WOOD)
+			var one := MeshBuilder.new()
+			OilWork.lamp(one, 1.25, what == &"home_lamp_lit")
+			m.append(one, Transform3D(Basis(Vector3.UP, -PI * 0.3), Vector3(-0.02, 0, 0)))
+		&"wash_tub":
+			# suds up to the brim, a bar of soap on the edge
+			CowModels._staves(m, Vector3.ZERO, 0.24, 0.32)
+			CoopWork._round(m, Vector3(0, 0.27, 0), 0.21, 0.05, Color("#eef6f4", 0.0))
+			for i: int in 11:
+				var a := i * 2.4
+				var r := 0.04 + 0.014 * i
+				CoopWork._round(m, Vector3(cos(a) * r, 0.3, sin(a) * r), 0.05 + 0.02 * (i % 3), 0.05 + 0.03 * (i % 2), Color("#f6fbfa", 0.0))
+			OilWork.soap_bar(m, Vector3(0.0, 0.33, 0.23), 1.0, 0)
+			var bubble := MeshBuilder.new()
+			OilWork.thing(bubble, &"soap_bubble")
+			for i: int in 4:
+				m.append(bubble, Transform3D(Basis.from_scale(Vector3.ONE * (0.6 + 0.3 * (i % 3))), Vector3(-0.16 + 0.11 * i, 0.5 + 0.13 * ((i * 2) % 3), 0.1 - 0.07 * i)))
 		&"tiles":
 			PotteryWork._bricks(m, Vector3.ZERO, 1.0, 3)
 			PotteryWork._tiles(m, Vector3(0, 0.235, 0), 1.1, 5)

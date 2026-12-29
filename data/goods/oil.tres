@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_6kat4"]
+
+[resource]
+script = ExtResource("1_6kat4")
+id = &"oil"
+display_name = "Oliwa"
+category = &"goods"
+color = Color(0.82, 0.7, 0.2, 1)

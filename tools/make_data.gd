@@ -180,6 +180,15 @@ func _initialize() -> void:
 		Color(0.87, 0.74, 0.54), Color(0.71, 0.3, 0.2), 2.7, true,
 		{"workers": 2, "inputs": {&"grapes": 4}, "outputs": {&"wine": 2}, "second": [{&"grapes": 4}, {&"raisins": 6}], "time": 120, "fertile": &"grapes", "buffer": 6, "jobs": ["winiarz", "winiarka"]}, [],
 		{"luxury": true, "spots": [Vector3(-0.85, 4.0, -90), Vector3(-4.72, 1.0, -90)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 3, 3), Rect2i(9, 8, 4, 3)], "door": Vector2i(7, 11), "fill": 8})
+	_building(&"olive_grove", "Gaj oliwny", &"food", Vector2i(15, 12), {&"wood": 10, &"stone": 24}, 400,
+		"Tylko tam, gdzie udają się oliwki. Obrysuj kawałek suchej łąki, a staną na niej drzewka i kamienne murki. Zbiór jest co roku pod koniec jesieni: oliwki czesze się grabiami prosto na płachty. Drzewa oliwne lubią się starzeć, więc po każdym zbiorze dają trochę więcej.", Color(0.5, 0.42, 0.28), Color(0.5, 0.58, 0.42), 1.0, false,
+		{"workers": 2, "outputs": {&"olives": 270}, "time": 2160, "fertile": &"olives", "jobs": ["oliwiarz", "oliwiarka"]}, [],
+		{"field": true, "olive_trees": true, "least": 120, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
+	_building(&"oil_mill", "Olejarnia", &"food", Vector2i(12, 10), {&"wood": 18, &"planks": 18, &"stone": 40}, 540,
+		"Kamienne koło miażdży oliwki, prasa wyciska z nich oliwę, a potem ktoś przelewa ją cieniutką strużką i wtedy lepiej do niego nie mówić. Oliwa trafia do domowych kuchni i lampek, a z części oliwek gotuje się tu mydło. Oliwiarze biorą tylko nadwyżkę oliwek.",
+		Color(0.9, 0.84, 0.68), Color(0.76, 0.32, 0.22), 2.6, true,
+		{"workers": 2, "inputs": {&"olives": 4}, "outputs": {&"oil": 2}, "second": [{&"olives": 3, &"wood": 1}, {&"soap": 4}], "time": 120, "fertile": &"olives", "buffer": 6, "jobs": ["oliwiarz", "oliwiarka"]}, [],
+		{"luxury": true, "spots": [Vector3(1.1, 3.0, 0), Vector3(-2.92, 1.98, 209)], "poses": ["stand", "stand"], "gaps": [Rect2i(5, 0, 7, 2), Rect2i(0, 8, 5, 2)], "door": Vector2i(6, 10), "fill": 8})
 	_building(&"mill", "Młyn", &"food", Vector2i(6, 6), {&"wood": 14, &"planks": 14}, 480,
 		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na sześć pól.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,
 		{"workers": 1, "inputs": {&"grain": 6}, "outputs": {&"flour": 6}, "time": 35, "buffer": 6, "jobs": ["młynarz", "młynarka"]}, [],
@@ -369,6 +378,10 @@ func _initialize() -> void:
 		"Poseł spróbował, usiadł i podpisał wszystko, co leżało na stole. Także jadłospis.", {&"wine": 12})
 	_letter(&"aunt_raisins", &"aunt", "Piekę babkę z rodzynkami. Rodzynki kupiłam wczoraj, a dziś została po nich tylko niewinna mina wuja. Przyślecie nowe? Schowam je w pudełku z napisem „Rachunki”.",
 		"Babka wyrosła na pół kuchni! Wuj do dziś nie zajrzał do rachunków.", {&"raisins": 20})
+	_letter(&"cook_oil", &"cook", "Smażyłem dziś naleśniki na wodzie. Nie pytajcie. Król zjadł jeden, z uprzejmości, i poprosił o koc. Przyślecie prawdziwą oliwę?",
+		"Naleśniki wróciły do formy, a król do stołu. Koc zatrzymał.", {&"oil": 12})
+	_letter(&"aunt_soap", &"aunt", "Wuj twierdzi, że brud sam odpada, gdy jest go dość dużo. Czekamy już od wiosny. Przyślijcie mydło, proszę!",
+		"Pod spodem był całkiem przystojny! Kot go nie poznał i syczał do wieczora.", {&"soap": 16})
 	_letter(&"builder_glass", &"builder", "Moja wieża ma już czterdzieści okien i ani jednej szyby. Wiatr gra na niej jak na flecie. Pilnie potrzebuję szkła!",
 		"Szyby wstawione, wieża zamilkła. Sąsiedzi pytają, kiedy następny koncert.", {&"glass": 8}, {&"stone": 15})
 	_letter(&"scholar_seedlings", &"scholar", "Chcę wyhodować drzewo, na którym rosną gotowe konfitury. Na początek wystarczą mi sadzonki z dalekich stron.",
@@ -397,6 +410,9 @@ func _guests() -> void:
 	_good(&"grapes", "Winogrona", &"food", Color(0.45, 0.2, 0.45))
 	_good(&"wine", "Wino", &"goods", Color(0.5, 0.14, 0.24))
 	_good(&"raisins", "Rodzynki", &"food", Color(0.36, 0.2, 0.26))
+	_good(&"olives", "Oliwki", &"food", Color(0.45, 0.52, 0.2))
+	_good(&"oil", "Oliwa", &"goods", Color(0.82, 0.7, 0.2))
+	_good(&"soap", "Mydło", &"goods", Color(0.72, 0.83, 0.62))
 	_good(&"honey", "Miód", &"goods", Color(0.92, 0.6, 0.18))
 	_good(&"mead", "Miód pitny", &"goods", Color(0.85, 0.62, 0.2))
 	_good(&"gingerbread", "Pierniki", &"food", Color(0.56, 0.31, 0.15))
@@ -418,16 +434,16 @@ func _guests() -> void:
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar", &"iron", &"fittings"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"oil", &"soap", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar", &"iron", &"fittings"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
-	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"raisins", &"salt", &"bricks"], 0.8,
+	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"raisins", &"olives", &"soap", &"salt", &"bricks"], 0.8,
 		"Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?",
 		"Odpływamy na palcach. Dziękujemy!")
-	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"salt", &"pots", &"tools"], 0.8,
+	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"oil", &"salt", &"pots", &"tools"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"olives", &"oil", &"soap", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 
@@ -568,6 +584,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.orchard = look.get("orchard", false)
 	def.hops = look.get("hops", false)
 	def.vines = look.get("vines", false)
+	def.olive_trees = look.get("olive_trees", false)
 	def.pasture = look.get("pasture", false)
 	def.least_cells = look.get("least", def.least_cells)
 	def.pit = look.get("pit", false)

@@ -407,6 +407,10 @@ static func load_of(good: StringName) -> ArrayMesh:
 			TarWork.thing(b, good)
 		&"grapes", &"grapes_empty", &"grape_bunch", &"grape", &"vine_leaf", &"grape_hod", &"grape_hod_empty":
 			VineModels.thing(b, good)
+		&"olives", &"olive_sheet", &"olive_sheet_half", &"olive_sheet_full", &"olive_haul", &"olive_bundle", &"olive_roll", &"olive_rake", &"olive", &"olive_green", &"olive_leaf":
+			OliveModels.thing(b, good)
+		&"oil", &"amphora", &"soap", &"soap_bar_0", &"soap_bar_1", &"soap_bar_2", &"soap_block", &"soap_mash", &"soap_bubble", &"mill_olives", &"olive_pulp", &"olive_pail", &"press_mat", &"oil_press", &"oil_drop", &"oil_thread", &"oil_pool", &"oil_jug", &"oil_lamp", &"oil_lamp_lit":
+			OilWork.thing(b, good)
 		&"wine", &"cask_wine", &"raisins", &"raisin_tray", &"grape_tray", &"tub_grapes", &"tub_must", &"press_must", &"must_drop":
 			WineWork.thing(b, good)
 		&"coal":

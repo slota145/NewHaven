@@ -11,7 +11,7 @@ const GROUPS: Array[Array] = [
 	["road", "Drogi", [], []],
 	["house", "Domy", [&"housing"], []],
 	["bread", "Jedzenie", [&"food"], []],
-	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard"]],
+	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard", &"olive_grove"]],
 	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"stud", &"dairy", &"apiary"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
@@ -376,7 +376,7 @@ func _refresh_field() -> void:
 		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, %s i koryto powstaną same" % [def.display_name, "chlew, błotko" if PigKeeping.pigs(def) else "obora, paśnik" if CowKeeping.cows(def) else "stajnia z podwórkiem, paśnik" if HorseKeeping.horses(def) else "wiata"]
 		return
 	if p == null and def.perennial():
-		_info.text = "%s — obrysuj palcem kawałek łąki. %s" % [def.display_name, "Drzewka rosną do jesieni przyszłego roku, potem owocują co roku" if def.orchard else "Może być na zboczu, gdzie nic innego nie chce rosnąć: słoneczny stok daje +%d%%" % LandGifts.SUNNY if def.vines else "Sadzi się raz, a szyszki dojrzewają co roku pod koniec lata"]
+		_info.text = "%s — obrysuj palcem kawałek łąki. %s" % [def.display_name, "Drzewka rosną do jesieni przyszłego roku, potem owocują co roku" if def.orchard else "Może być na zboczu, gdzie nic innego nie chce rosnąć: słoneczny stok daje +%d%%" % LandGifts.SUNNY if def.vines else "Sadzi się raz, a oliwki zbiera co roku pod koniec jesieni. Im starsze drzewa, tym więcej dają" if def.olive_trees else "Sadzi się raz, a szyszki dojrzewają co roku pod koniec lata"]
 		return
 	if p == null:
 		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
@@ -409,8 +409,8 @@ func _refresh_field() -> void:
 ## Hands and harvest of a field or garden.
 func _farm_parts(parts: PackedStringArray, p: FieldPlan, def: BuildingDef) -> void:
 	if def.perennial():
-		parts.append("%s: %d (wolne ręce: %d)" % ["sadownicy" if def.orchard else "winiarze" if def.vines else "chmielarze", p.workers, _sim.workforce.unemployed()])
-		parts.append(("co jesień, od przyszłego roku: " if def.orchard else ("słoneczny stok +%d%%, " % LandGifts.SUNNY if _sim.gifts.sunny(def, p.cells) else "") + "co roku, gdy zaczyna się jesień: " if def.vines else "co roku pod koniec lata: ") + UiStyle.cost_text(p.harvest, _goods))
+		parts.append("%s: %d (wolne ręce: %d)" % ["sadownicy" if def.orchard else "winiarze" if def.vines else "oliwiarze" if def.olive_trees else "chmielarze", p.workers, _sim.workforce.unemployed()])
+		parts.append(("co jesień, od przyszłego roku: " if def.orchard else ("słoneczny stok +%d%%, " % LandGifts.SUNNY if _sim.gifts.sunny(def, p.cells) else "") + "co roku, gdy zaczyna się jesień: " if def.vines else "co roku pod koniec jesieni: " if def.olive_trees else "co roku pod koniec lata: ") + UiStyle.cost_text(p.harvest, _goods))
 		return
 	parts.append(("ogrodnicy: %d (wolne ręce: %d)" if def.garden else "rolnicy: %d (wolne ręce: %d)") % [p.workers, _sim.workforce.unemployed()])
 	parts.append(("plon latem i jesienią: " if def.garden else "plon raz w roku: ") + UiStyle.cost_text(p.harvest, _goods))

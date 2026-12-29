@@ -39,6 +39,8 @@ const ON_STILTS := 172.0
 const PRUNING := 174.0
 const ON_LADDER := 176.0
 const PULLING := 148.0
+## An ear at something (the kiln of the pottery, an old olive tree).
+const LISTENING := 240.0
 const ANVIL := 162.0
 const PUSHING := 164.0
 ## Where the load lies on a barrow.
@@ -1912,7 +1914,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.market or def.office:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == OilMillModels.MILL_HOUSE or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -2182,7 +2184,7 @@ func _farms(c: Citizen, b: Building, def: BuildingDef) -> FieldNode.Job:
 	@warning_ignore("integer_division")
 	var turn_no := (_sim.tick + c.id * 13) / FIELD_TURN
 	var field := buildings.field(b.id)
-	if def.orchard:
+	if def.orchard or def.olive_trees:
 		(field as OrchardNode).now = _sim.tick + _part_of_tick() + b.id * 17
 	elif def.hops or def.vines:
 		(field as HopNode).now = _sim.tick + _part_of_tick() + b.id * 17
@@ -2197,7 +2199,7 @@ func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: fl
 	if def.garden:
 		load_name = StringName("crate_" + (buildings.field(b.id) as GardenNode).kind)
 	elif def.perennial():
-		load_name = &"crate_apples" if def.orchard else &"grapes" if def.vines else &"hops"
+		load_name = &"crate_apples" if def.orchard else &"olives" if def.olive_trees else &"grapes" if def.vines else &"hops"
 		var special := _orchard_pose(c, job, beat, at)
 		if special > 0.0:
 			return special
@@ -2248,7 +2250,12 @@ func _orchard_pose(c: Citizen, job: FieldNode.Job, beat: float, at: Transform3D)
 	var phase := fposmod(beat * 0.5 + (c.id % 7) / 7.0, 0.999)
 	if job.own != Vector4.ZERO:
 		var place := Transform3D(Basis(Vector3.UP, job.own.w), Vector3(job.own.x, job.own.y, job.own.z))
-		_show_load(&"stool" if job.does == &"pluck" else &"ladder", place)
+		if job.does == &"stool":
+			_show_load(&"stool", place)
+		elif job.does in [&"spread", &"comb"]:
+			_show_load(&"olive_sheet" if job.step < 0.25 else &"olive_sheet_half" if job.step < 0.65 else &"olive_sheet_full", place)
+		else:
+			_show_load(&"stool" if job.does == &"pluck" else &"ladder", place)
 	if job.crop == VineNode.HOD:
 		_show_load(&"grape_hod" if job.does != &"tip" else &"grape_hod_empty", at)
 	match job.does:
@@ -2271,6 +2278,37 @@ func _orchard_pose(c: Citizen, job: FieldNode.Job, beat: float, at: Transform3D)
 			return TailorWork.CUT + phase
 		&"reach":
 			return 66.0 + phase
+		&"stool":
+			_fall_leaves(c.id, at * Vector3(0.0, 1.7, 0.5), &"olive_leaf")
+			return 66.0 + phase
+		&"sheet_walk":
+			_show_load(&"olive_roll", at * Transform3D(Basis.IDENTITY, Vector3(-0.34, 1.32, 0.0)))
+			_show_load(&"olive_rake", at * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0.42, 0.72, 0.05)))
+			return 54.0 + walked * 0.99
+		&"spread":
+			return 21.0 + phase
+		&"comb":
+			# down through the leaves, and up again
+			var stroke := fposmod(_seconds / 1.6 + c.id * 0.31, 1.0)
+			var pull := 0.24 + 0.6 * (smoothstep(0.0, 0.6, stroke) - smoothstep(0.65, 1.0, stroke))
+			var hands := (PersonPose.hand(0, PersonPose.pull(pull)) + PersonPose.hand(1, PersonPose.pull(pull))) * 0.5
+			_show_load(&"olive_rake", at * Transform3D(Basis(Vector3.RIGHT, 0.3), hands))
+			_fall_leaves(c.id, at * Vector3(0.05, 1.8, 0.7), &"olive_leaf")
+			for i: int in 7:
+				var u := fposmod(_seconds * 1.3 + i / 7.0, 1.0)
+				var h := hash(Vector2i(i, c.id + floori(_seconds * 1.3 + i / 7.0)))
+				_show_load(&"olive" if i % 3 else &"olive_green", Transform3D(Basis.IDENTITY, at * Vector3(((h & 15) / 15.0 - 0.5) * 0.9, 1.85 - 1.8 * u * u, 0.5 + (h >> 4 & 15) / 25.0)))
+			return PULLING + pull
+		&"haul":
+			var t := fposmod(_seconds / 1.7, 1.0)
+			var hands := (PersonPose.hand(0, PersonPose.tug(t)) + PersonPose.hand(1, PersonPose.tug(t))) * 0.5
+			_show_load(&"olive_haul", at * Transform3D(Basis.from_scale(Vector3(1.0, hands.y / 0.72, 1.0)), hands))
+			return 160.0 + t * 0.998
+		&"bundle_walk":
+			_show_load(&"olive_bundle", Transform3D(at.basis, at * LOAD))
+			return 15.002 + walked * 0.99
+		&"listen":
+			return LISTENING + phase
 		&"climb":
 			return ON_LADDER + phase
 		&"prune":
@@ -2280,7 +2318,7 @@ func _orchard_pose(c: Citizen, job: FieldNode.Job, beat: float, at: Transform3D)
 			# from the bag into the crate
 			for i: int in 3:
 				var u := fposmod(job.step * 5.0 + i / 3.0, 1.0)
-				_show_load(&"apple", Transform3D(at.basis, at * Vector3(-0.08 + 0.08 * i, 0.72 - 0.45 * u * u, 0.4 + 0.18 * u)))
+				_show_load(&"apple" if job.crop != &"olives" else &"olive", Transform3D(at.basis, at * Vector3(-0.08 + 0.08 * i, 0.72 - 0.45 * u * u, 0.4 + 0.18 * u)))
 			return 21.0 + fposmod(0.5 + 0.5 * sin(job.step * PI), 1.0) * 0.99
 		&"ladder_walk":
 			# on the right shoulder, the legs folded
@@ -2534,7 +2572,7 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
 		# at the brewery two push the same bar
-		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE] else c.id * 1.7), b.second, b.recipe)
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, OilMillModels.MILL_HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE] else c.id * 1.7), b.second, b.recipe)
 	if _cranks(c, b):
 		_cranking[b.id] = at
 		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)

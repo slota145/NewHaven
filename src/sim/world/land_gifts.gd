@@ -34,10 +34,13 @@ const TREASURE: Dictionary[StringName, Array] = {
 ## What the earth of a place is good for, whatever the kind of its land: every three sites in a row have all three.
 const FERTILE: Array[StringName] = [&"grapes", &"olives", &"spices"]
 ## Those somebody can already grow; the others are kept quiet about until then.
-const GROWN: Array[StringName] = [&"grapes"]
+const GROWN: Array[StringName] = [&"grapes", &"olives"]
 ## Vines like it warm: percent more where the vineyard climbs so many steps (0.25 m) from its lowest place to the highest.
 const SUNNY := 20
 const SLOPE := 6
+## Olive trees live for a thousand years and get better at it: percent more after every harvest, and the most of it.
+const OLDER := 5
+const OLDEST := 25
 
 ## The kind of this land, and what its earth is good for.
 var land: StringName
@@ -127,10 +130,15 @@ func sunny(def: BuildingDef, cells: PackedInt32Array) -> int:
 	return SUNNY if high - low >= SLOPE else 0
 
 
-## A whole harvest, with what the land, the sun and the bees near by add.
+## Percent more for old olive trees.
+static func aged(b: Building, def: BuildingDef) -> int:
+	return mini(b.harvests * OLDER, OLDEST) if def.olive_trees else 0
+
+
+## A whole harvest, with what the land, the sun, the years and the bees near by add.
 func harvest(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	var out := ProductionSystem.outputs(b, def).duplicate()
-	var more := percent(def.id) + sunny(def, b.cells) + (Pollination.percent(_sim, def, b.cells) if _sim else 0)
+	var more := percent(def.id) + sunny(def, b.cells) + aged(b, def) + (Pollination.percent(_sim, def, b.cells) if _sim else 0)
 	for good: StringName in out:
 		out[good] = roundi(out[good] * (100 + more) / 100.0)
 	return out

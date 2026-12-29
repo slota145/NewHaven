@@ -180,7 +180,7 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 		for i: int in bundles(stock, RACK[k], CRATE, 2):
 			out.append([RACK[k], on_rack(k * 2 + i)])
 	# one place is left for cheese, milk, eggs, pancakes and what was gathered: the first of them that there is
-	for good: StringName in [&"amber", &"truffles", &"cheese", &"milk", &"eggs", &"raisins", &"grapes", &"gingerbread", &"pancakes", &"salted_fish", &"sauerkraut"] + FORAGED:
+	for good: StringName in [&"amber", &"truffles", &"cheese", &"milk", &"eggs", &"raisins", &"grapes", &"olives", &"gingerbread", &"pancakes", &"salted_fish", &"sauerkraut"] + FORAGED:
 		if stock.get(good, 0) > 0:
 			out.append([good, on_rack(RACK.size() * 2)])
 			break
@@ -192,7 +192,7 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 	if stock.get(&"wine", 0) > 0:
 		# on the cider, or in its place
 		out.append([&"wine", Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + (0.63 if stock.get(&"cider", 0) > 0 else 0.18), 0.42 + FROM_AFAR.find(&"cider") * 0.49))])
-	for pair: Array in [[&"iron", &"bricks"], [&"ore", &"clay"], [&"coal", &"tar"], [&"tools", &"salt"], [&"fittings", &"pots"]]:
+	for pair: Array in [[&"iron", &"bricks"], [&"ore", &"clay"], [&"coal", &"tar"], [&"tools", &"salt"], [&"fittings", &"pots"], [&"oil", &"seedlings"], [&"soap", &"honey"]]:
 		if stock.get(pair[0], 0) > 0:
 			out.append([pair[0], Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + (0.63 if stock.get(pair[1], 0) > 0 else 0.18), 0.42 + FROM_AFAR.find(pair[1]) * 0.49))])
 	for i: int in bundles(stock, &"horse", 1, 2):

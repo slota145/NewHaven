@@ -12,5 +12,5 @@ wants = Dictionary[StringName, int]({
 &"horse": 1
 })
 reward = Dictionary[StringName, int]({
-&"gold": 16
+&"gold": 24
 })

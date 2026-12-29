@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_q1cwn"]
+
+[resource]
+script = ExtResource("1_q1cwn")
+id = &"cook_oil"
+writer = &"cook"
+text = "Smażyłem dziś naleśniki na wodzie. Nie pytajcie. Król zjadł jeden, z uprzejmości, i poprosił o koc. Przyślecie prawdziwą oliwę?"
+thanks = "Naleśniki wróciły do formy, a król do stołu. Koc zatrzymał."
+wants = Dictionary[StringName, int]({
+&"oil": 12
+})
+reward = Dictionary[StringName, int]({
+&"gold": 21
+})

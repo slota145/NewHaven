@@ -32,6 +32,12 @@ var trunks: Array[Vector3] = []
 var sides: Array[Array] = []
 ## The time for things that go by the clock (CitizensView sets it).
 var now := 0.0
+## From which part of the time for a tree its crate is full.
+var empties := EMPTIES
+## The distances of this kind of tree.
+var apart := APART
+var reach := REACH
+var margin := 1
 
 var _path: Dictionary[int, bool] = {}
 var _nodes: Dictionary[Vector3i, Array] = {}
@@ -56,17 +62,17 @@ func scarecrow_cell() -> int:
 ## The offset of the grid that gives room for the most trees; none too near to the fence or in the way at the gate.
 func _choose_places() -> void:
 	var best: Array[int] = []
-	for off: int in APART * APART:
+	for off: int in apart * apart:
 		@warning_ignore("integer_division")
-		var o := Vector2i(off % APART, off / APART)
+		var o := Vector2i(off % apart, off / apart)
 		var found: Array[int] = []
 		for cell: int in order:
 			var p := _pos(cell)
-			if posmod(p.x - _b.origin.x, APART) != o.x or posmod(p.y - _b.origin.y, APART) != o.y or yard.has(cell):
+			if posmod(p.x - _b.origin.x, apart) != o.x or posmod(p.y - _b.origin.y, apart) != o.y or yard.has(cell):
 				continue
 			var free := true
 			for d: Vector2i in PathGrid.NEIGHBOURS:
-				free = free and _mine(p.x + d.x, p.y + d.y)
+				free = free and _mine(p.x + d.x * margin, p.y + d.y * margin)
 			if free:
 				found.append(cell)
 		if found.size() > best.size():
@@ -82,7 +88,7 @@ func _choose_places() -> void:
 		var open: Array[Vector2] = []
 		for i: int in 4:
 			var way := Vector2.from_angle((i + floori(a)) * PI * 0.5 + 0.35)
-			var q := at + way * (REACH + 0.25)
+			var q := at + way * (reach + 0.25)
 			if _mine(floori(q.x), floori(q.y)):
 				open.append(way)
 		if open.is_empty():
@@ -181,28 +187,28 @@ func _size() -> float:
 func _plant() -> void:
 	_looks.resize(crop.size())
 	_looks.fill(Vector3i(-1, 0, 0))
-	for what: StringName in [&"petals", &"apples", &"leaves", &"flowers"]:
+	for what: StringName in _litters():
 		var cells: Array[Transform3D] = []
 		for cell: int in order:
 			var p := _pos(cell)
-			var h := absi(hash(Vector3i(cell, _b.id, hash(what))))
-			if _path.has(cell) or h % 100 >= (40 if what == &"flowers" else 30 if what == &"apples" else 85):
+			var h := absi(hash(Vector3i(cell, _b.id, hash(what.get_slice("_", 0)))))
+			if _path.has(cell) or h % 100 >= _litter_share(what):
 				continue
 			var near := INF
 			for t: Vector3 in trunks:
 				near = minf(near, Vector2(t.x, t.z).distance_to(Vector2(p) + Vector2(0.5, 0.5)))
-			if what != &"flowers" and near > 1.75 or near < 0.4:
+			if _under_trees(what) != (near < 1.75) and what not in [&"flowers", &"tufts"] or near < 0.4:
 				continue
 			cells.append(Transform3D(Basis(Vector3.UP, (h >> 8) % 4 * PI * 0.5), Vector3(p.x + 0.5, _sim.region.height_m(p.x, p.y) + 0.01, p.y + 0.5)))
-		var mm := _multimesh(OrchardModels.litter(what), cells.size())
+		var mm := _multimesh(_litter_mesh(what), cells.size())
 		for i: int in cells.size():
 			mm.set_instance_transform(i, cells[i])
 		_litter[what] = _show(mm, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		_litter[what].visibility_range_end = FAR * 0.7
-	_crates = _multimesh(CitizenMeshes.load_of(&"crate_apples"), _loads())
+	_crates = _multimesh(CitizenMeshes.load_of(waiting()), _loads())
 	_show(_crates, GeometryInstance3D.SHADOW_CASTING_SETTING_ON).visibility_range_end = FAR * 1.5
 	_crates.visible_instance_count = 0
-	_pile = _multimesh(CitizenMeshes.load_of(&"crate_apples"), yard.size() * 6)
+	_pile = _multimesh(CitizenMeshes.load_of(waiting()), yard.size() * 6)
 	for k: int in _pile.instance_count:
 		@warning_ignore("integer_division")
 		var q := _pos(yard[k / 6])
@@ -214,6 +220,28 @@ func _plant() -> void:
 	_show(_pile, GeometryInstance3D.SHADOW_CASTING_SETTING_ON).visibility_range_end = FAR * 2.0
 	lanes = 0
 	share_out(maxi(_b.workers, 1))
+
+
+func _litters() -> Array[StringName]:
+	return [&"petals", &"apples", &"leaves", &"flowers"]
+
+
+func _litter_mesh(what: StringName) -> ArrayMesh:
+	return OrchardModels.litter(what)
+
+
+func _under_trees(_what: StringName) -> bool:
+	return true
+
+
+## Percent of the cells where it lies.
+func _litter_share(what: StringName) -> int:
+	return 40 if what == &"flowers" else 30 if what == &"apples" else 85
+
+
+## What is picked, in crates or baskets.
+func waiting() -> StringName:
+	return &"crate_apples"
 
 
 func _show(mm: MultiMesh, shadows: GeometryInstance3D.ShadowCastingSetting) -> MultiMeshInstance3D:
@@ -254,6 +282,10 @@ func refresh() -> void:
 			changed = true
 	if changed:
 		_fill()
+	_show_litter()
+
+
+func _show_litter() -> void:
 	var season := _season()
 	var blooms := season > 0.5 and season < 1.25 and _size_shown >= GROWN_FROM
 	_litter[&"petals"].visible = blooms
@@ -335,7 +367,7 @@ func _fill() -> void:
 		if not _nodes.has(key):
 			var pair: Array[MultiMeshInstance3D] = []
 			for far: int in 2:
-				var node := _show(_multimesh(OrchardModels.tree(key.x, key.y as OrchardModels.Look, key.z, far == 1), 0), GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+				var node := _show(_multimesh(_tree_mesh(key, far == 1), 0), GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 				if far:
 					node.visibility_range_begin = FAR
 					node.visibility_range_begin_margin = 3.0
@@ -349,6 +381,10 @@ func _fill() -> void:
 			node.multimesh.instance_count = list.size()
 			for k: int in list.size():
 				node.multimesh.set_instance_transform(k, _tree_place(list[k] as int, key.x))
+
+
+func _tree_mesh(key: Vector3i, far: bool) -> ArrayMesh:
+	return OrchardModels.tree(key.x, key.y as OrchardModels.Look, key.z, far)
 
 
 func _tree_place(i: int, age: int) -> Transform3D:
@@ -391,7 +427,7 @@ func _show_crates() -> void:
 	var n := 0
 	for k: int in _loads():
 		var c := _crate_of(k)
-		if picked < _turn_of(c.x) + _turn_takes(c.x) * EMPTIES or taken > _taken(k):
+		if picked < _turn_of(c.x) + _turn_takes(c.x) * empties or taken > _taken(k):
 			continue
 		var way: Vector2 = sides[c.x][0]
 		_crates.set_instance_transform(n, Transform3D(Basis(Vector3.UP, -way.angle() + PI * 0.5 + 0.12 * (k % 3 - 1)), _crate_at(k)))
@@ -414,7 +450,7 @@ func _facing(j: Job, i: int, at: Vector2) -> void:
 
 
 ## Around the trunk rather than through it.
-func _step(j: Job, a: Vector2, b: Vector2, u: float, does: StringName) -> void:
+func _on_way(a: Vector2, b: Vector2, u: float) -> Vector2:
 	var at := a.lerp(b, u)
 	var way := b - a
 	var ahead := way.normalized()
@@ -431,6 +467,12 @@ func _step(j: Job, a: Vector2, b: Vector2, u: float, does: StringName) -> void:
 		var near := absf((at - trunk).dot(ahead)) / wide
 		if near < 1.0:
 			at += side * (PASS - absf(off)) * (1.0 if off >= 0.0 else -1.0) * (0.5 + 0.5 * cos(near * PI))
+	return at
+
+
+func _step(j: Job, a: Vector2, b: Vector2, u: float, does: StringName) -> void:
+	var at := _on_way(a, b, u)
+	var way := b - a
 	j.does = does
 	j.step = way.length() * u
 	j.at = Vector4(at.x, _on(at).y + 0.02, at.y, atan2(way.x, way.y))

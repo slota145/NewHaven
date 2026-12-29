@@ -73,6 +73,8 @@ var sown_tick := -1
 var rained := 0
 var grown := 0.0
 var harvested := false
+## How many harvests there have been (olive trees: the older, the more they bear).
+var harvests := 0
 ## Vegetable gardens (Crops): what the player wants there, what is planted now and what grew there before.
 var crop: StringName = &""
 var planted: StringName = &""
@@ -149,6 +151,8 @@ func to_dict() -> Dictionary:
 		d["sown"] = sown_tick
 	if rained:
 		d["rained"] = rained
+	if harvests:
+		d["harvests"] = harvests
 	if harvested:
 		d["stubble"] = true
 	if crop != &"":
@@ -240,6 +244,7 @@ static func from_dict(d: Dictionary) -> Building:
 	b.sown_tick = int(d.get("sown", -1))
 	b.rained = int(d.get("rained", 0))
 	b.harvested = bool(d.get("stubble", false))
+	b.harvests = int(d.get("harvests", 0))
 	b.status = int(d.get("status", 0))
 	var crops: Array = d.get("crop", ["", "", ""])
 	b.crop = StringName(crops[0])

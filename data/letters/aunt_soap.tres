@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_cv4jc"]
+
+[resource]
+script = ExtResource("1_cv4jc")
+id = &"aunt_soap"
+writer = &"aunt"
+text = "Wuj twierdzi, że brud sam odpada, gdy jest go dość dużo. Czekamy już od wiosny. Przyślijcie mydło, proszę!"
+thanks = "Pod spodem był całkiem przystojny! Kot go nie poznał i syczał do wieczora."
+wants = Dictionary[StringName, int]({
+&"soap": 16
+})
+reward = Dictionary[StringName, int]({
+&"gold": 19
+})

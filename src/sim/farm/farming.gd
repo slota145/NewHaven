@@ -7,7 +7,7 @@ extends RefCounted
 ## A vegetable garden (BuildingDef.garden) goes through the same stages twice a year: planted in spring, picked in
 ## summer after the grain, planted again and picked in autumn; it rests in winter.
 ## Apple trees and hops (BuildingDef.perennial) are planted once and stay: after every harvest they only wait for the next.
-## Hops are picked at the end of summer, grapes when autumn begins; apples in the middle of it, for the first time in the year after the planting.
+## Hops are picked at the end of summer, grapes when autumn begins; apples in the middle of it, for the first time in the year after the planting; olives come last, just before winter.
 ## Rain brings the harvest nearer, by at most a day.
 ## Building.work counts the worker-minutes of the year, Building.sown_tick says when the sowing was done.
 
@@ -33,6 +33,7 @@ const QUICKEST := 3
 const BASKET := 10
 const APPLE_CRATE := 12
 const GRAPE_CRATE := 8
+const OLIVE_CRATE := 10
 const ROOT_WORK := 0.3
 const PICK_WORK := 0.6
 const RIPE_SEASON := 1
@@ -110,14 +111,14 @@ func ripe_of(b: Building, def: BuildingDef) -> int:
 	return _garden_ripe(b) if def.garden else _yearly_ripe(b, def) if def.perennial() else ripe_tick(b)
 
 
-## Hops: two thirds into summer; grapes: on the first day of autumn; apples: in the middle of autumn. Never in the days right after a harvest or the planting.
+## Hops: two thirds into summer; grapes: on the first day of autumn; apples: in the middle of autumn; olives: when a third of it is left. Never in the days right after a harvest or the planting.
 @warning_ignore("integer_division")
 func _yearly_ripe(b: Building, def: BuildingDef) -> int:
 	var length := _sim.calendar.days_per_season
 	var year := _sim.calendar.days_per_year()
 	var day := _sim.calendar.day(b.sown_tick if b.sown_tick >= 0 else _sim.tick)
 	var start := day - day % year
-	var ripe := start + (length * 2 + length / 2 if def.orchard else length * 2 if def.vines else length + length * 2 / 3)
+	var ripe := start + (length * 2 + length / 2 if def.orchard else length * 2 if def.vines else length * 2 + length * 2 / 3 if def.olive_trees else length + length * 2 / 3)
 	if def.orchard and not b.harvested:
 		ripe += year
 	elif day + mini(QUICKEST, length) > ripe:
@@ -240,7 +241,7 @@ static func sheaves(b: Building, def: BuildingDef) -> int:
 
 ## Goods carried to the gate at once.
 static func load_size(def: BuildingDef) -> int:
-	return CRATE if def.garden else APPLE_CRATE if def.orchard else BASKET if def.hops else GRAPE_CRATE if def.vines else SHEAF
+	return CRATE if def.garden else APPLE_CRATE if def.orchard else BASKET if def.hops else GRAPE_CRATE if def.vines else OLIVE_CRATE if def.olive_trees else SHEAF
 
 
 # --- the work -----------------------------------------------------------------------------------------------
@@ -334,6 +335,7 @@ func _finish(b: Building, def: BuildingDef) -> void:
 	b.rained = 0
 	b.grown = 0.0
 	b.harvested = true
+	b.harvests += 1
 	b.manured = false
 	if def.perennial():
 		# it stays in the ground: only the next harvest is awaited

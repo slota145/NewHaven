@@ -98,6 +98,17 @@ static func tug(t: float) -> Angles:
 	return a
 
 
+## Both hands at a jug from which something is poured.
+static func pour(t: float) -> Angles:
+	var e := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.86, 0.97, t))
+	var a := Angles.new()
+	a.arm = Vector2.ONE * (-1.0 - 0.5 * e)
+	a.elbow = Vector2.ONE * (-0.75 + 0.25 * e)
+	a.grip = 0.5
+	a.bend = 0.1 + 0.16 * e
+	return a
+
+
 static func pull(t: float) -> Angles:
 	var down := smoothstep(0.25, 0.85, t) * (1.0 - smoothstep(0.9, 1.0, t))
 	var a := Angles.new()

@@ -50,7 +50,7 @@ Row 5, people, front and 3/4 view: a vintner woman and man in a plum-coloured wa
 Plain light grey background, even soft lighting, no animals, no text.
 ```
 
-## 5. Gaj oliwny i olejarnia (żyzność: oliwki)
+## 5. ✅ Gaj oliwny i olejarnia (żyzność: oliwki)
 ```
 Voxel art reference sheet of an olive grove and an oil mill for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, stone and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Row 1, olive trees with silvery grey-green crowns and thick twisted trunks: a sapling, a young tree, a mature tree in flower, a mature tree with green olives, with black olives, and a very old hollow tree.

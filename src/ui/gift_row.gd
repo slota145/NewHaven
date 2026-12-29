@@ -5,7 +5,8 @@ extends HBoxContainer
 
 const LANDS: Dictionary[StringName, String] = {&"plain": "zwyczajna kraina", &"stony": "kamienista kraina", &"lakes": "pojezierze",
 	&"islands": "kraina wysp", &"woods": "puszcza"}
-const FERTILE: Dictionary[StringName, String] = {&"grapes": "Żyzność tego miejsca: winogrona udają się tu jak marzenie.%s"}
+const FERTILE: Dictionary[StringName, String] = {&"grapes": "Żyzność tego miejsca: winogrona udają się tu jak marzenie.%s",
+	&"olives": "Żyzność tego miejsca: oliwki. Rosną powoli i niczym się nie martwią.%s"}
 const GREEN := Color("#3f7a2c")
 const GOLD := Color("#a8691a")
 
@@ -68,7 +69,7 @@ static func text(sim: Simulation, def_id: StringName) -> String:
 	if def and def.land != &"":
 		return UiTheme.colored("Skarb tej krainy (%s): nigdzie indziej go nie ma" % LANDS[def.land], GOLD)
 	if def and def.fertile != &"":
-		return UiTheme.colored(FERTILE[def.fertile] % (" Stok: +%d%%" % LandGifts.SUNNY if def.vines else ""), GREEN)
+		return UiTheme.colored(FERTILE[def.fertile] % (" Stok: +%d%%" % LandGifts.SUNNY if def.vines else " Po każdym zbiorze +%d%%, najwyżej +%d%%" % [LandGifts.OLDER, LandGifts.OLDEST] if def.olive_trees else ""), GREEN)
 	var percent := sim.gifts.percent(def_id)
 	if percent == 0:
 		return ""

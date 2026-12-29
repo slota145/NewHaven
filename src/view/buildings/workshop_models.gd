@@ -5,7 +5,7 @@ extends RefCounted
 ## a simple form for the distance and stages of construction. The ground of the plot is level with the floor here,
 ## because people work in front of the building. Things around them match the work stations in the definitions.
 
-const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, GranaryModels.GRANARY, CoopModels.COOP, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN]
+const IDS: Array[StringName] = [&"woodcutter", &"sawmill", &"mill", &"bakery", &"storehouse", &"cart_shed", &"fisher_hut", &"net_house", &"hunter_lodge", &"gatherer_hut", LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, GranaryModels.GRANARY, CoopModels.COOP, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, OilMillModels.MILL_HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN]
 const TIMBER := HouseModels.TIMBER
 const WOOD := HouseModels.WOOD
 const LIGHT := HouseModels.WOOD_LIGHT
@@ -130,6 +130,8 @@ static func look(def: BuildingDef, which: int) -> Look:
 		TarModels.look(s, which)
 	elif WineryModels.has(def):
 		WineryModels.look(s, which)
+	elif OilMillModels.has(def):
+		OilMillModels.look(s, which)
 	elif MineModels.has(def):
 		MineModels.look(s, which)
 	elif IronModels.has(def):
@@ -210,7 +212,7 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 			_kept.clear()
 		var m := MeshBuilder.new()
 		var s := look(def, look_of(def, b))
-		var plain := not GranaryModels.has(def) and not CoopModels.has(def) and not DairyModels.has(def) and not ApiaryModels.has(def) and not SaltModels.has(def) and not PotteryModels.has(def) and not TarModels.has(def) and not WineryModels.has(def) and not MineModels.has(def) and not IronModels.has(def) and not ForgeModels.has(def) and not BreweryModels.has(def) and not TavernModels.has(def) and not InnModels.has(def)
+		var plain := not GranaryModels.has(def) and not CoopModels.has(def) and not DairyModels.has(def) and not ApiaryModels.has(def) and not SaltModels.has(def) and not PotteryModels.has(def) and not TarModels.has(def) and not WineryModels.has(def) and not OilMillModels.has(def) and not MineModels.has(def) and not IronModels.has(def) and not ForgeModels.has(def) and not BreweryModels.has(def) and not TavernModels.has(def) and not InnModels.has(def)
 		if plain:
 			_ground(m, def, b, detail)
 			if detail:
@@ -235,6 +237,8 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 			TarModels.finished(m, s, b, detail)
 		elif WineryModels.has(def):
 			WineryModels.finished(m, s, b, detail)
+		elif OilMillModels.has(def):
+			OilMillModels.finished(m, s, b, detail)
 		elif MineModels.has(def):
 			MineModels.finished(m, s, b, detail)
 		elif IronModels.has(def):
@@ -295,6 +299,8 @@ static func parts(def: BuildingDef, b: Building) -> Dictionary:
 		return TarModels.parts(s, b)
 	if WineryModels.has(def):
 		return WineryModels.parts(s, b)
+	if OilMillModels.has(def):
+		return OilMillModels.parts(s, b)
 	if MineModels.has(def):
 		return MineModels.parts(s, b)
 	if IronModels.has(def):
@@ -386,6 +392,9 @@ static func site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 	if WineryModels.has(def):
 		WineryModels.site(m, s, b, progress)
 		return m.build()
+	if OilMillModels.has(def):
+		OilMillModels.site(m, s, b, progress)
+		return m.build()
 	if MineModels.has(def):
 		MineModels.site(m, s, b, progress)
 		return m.build()
@@ -475,6 +484,8 @@ static func chimney_top(def: BuildingDef) -> Vector3:
 		return TarModels.chimney_top()
 	if WineryModels.has(def):
 		return WineryModels.chimney_top()
+	if OilMillModels.has(def):
+		return OilMillModels.chimney_top()
 	if MineModels.has(def):
 		return MineModels.chimney_top()
 	if IronModels.has(def):

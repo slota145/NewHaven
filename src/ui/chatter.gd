@@ -136,7 +136,7 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	elif _sim.coats.winter() and _sim.coats.wears(c):
 		out[&"new_coat"] = 0.7
 	if _sim.tavern.rested(c) and minute >= 5 * 60 and minute < 20 * 60:
-		out[&"rested"] = 3.0
+		out[&"fresh" if _sim.comforts.fresh(c) else &"rested"] = 3.0
 	if c.act == Citizen.Act.CATCH and c.fish:
 		out[&"bring_fish"] = 6.0
 	if c.wood:

@@ -58,14 +58,14 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.buildings[id]
 		if def.field:
-			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _vineyard() if def.vines else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
+			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _vineyard() if def.vines else _olive_grove() if def.olive_trees else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
 			continue
 		var b := Building.new()
 		b.id = 3
@@ -376,6 +376,10 @@ static func _good(id: StringName) -> ArrayMesh:
 			ApiaryWork.thing(m, &"honey_big")
 		&"grapes":
 			VineModels.thing(m, &"grapes_big")
+		&"olives":
+			OliveModels.thing(m, &"olives_big")
+		&"oil", &"soap":
+			OilWork.thing(m, StringName(id + "_big"))
 		&"wine", &"raisins":
 			WineWork.thing(m, StringName(id + "_big"))
 		&"tar":
@@ -601,6 +605,22 @@ static func _vineyard() -> ArrayMesh:
 			m.append(one, Transform3D(Basis(), at + Vector3(x, 0.1, 0)))
 		VineModels.stake(m, at + Vector3(2.5, 0, 0), Vector3.RIGHT, false)
 		VineModels.rose(m, at + Vector3(2.9, 0, 0.1), r)
+	for i: int in m.colors.size():
+		m.colors[i].a = 1.0
+	return m.build()
+
+
+## A piece of dry meadow with two olive trees, a low wall and lavender.
+static func _olive_grove() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.5, 0), Vector3(5.2, 0.0, 4.0), Color("#a3ad55"))
+	for i: int in 14:
+		var at := Vector2(0.2 + 0.36 * i, 0.3 + 0.9 * ((i * 5) % 4))
+		m.level(at, at + Vector2(0.5, 0.35), 0.01, OliveModels.DRY[i % 3])
+	for i: int in 2:
+		m.append(OliveModels.tree_shape(2 + i, OliveModels.Look.RIPE, i), Transform3D(Basis(Vector3.UP, 0.8 * i), Vector3(1.45 + 2.3 * i, 0.0, 1.45 + 0.5 * i)))
+	for i: int in 9:
+		m.box(Vector3(0.05 + i * 0.57, 0, 3.6), Vector3(0.6 + i * 0.57, 0.34 + 0.06 * (i % 2), 3.95), OliveModels.STONES[i % 4])
 	for i: int in m.colors.size():
 		m.colors[i].a = 1.0
 	return m.build()

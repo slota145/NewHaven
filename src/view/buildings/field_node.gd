@@ -214,14 +214,14 @@ func _fetch(j: Job, rank: int, g: float) -> void:
 	var at := stop
 	var look := way
 	if u < 0.42:
-		at = gate.lerp(stop, u / 0.42)
+		at = _on_way(gate, stop, u / 0.42)
 		j.does = &"walk"
 		j.step = long * u / 0.42
 	elif u < 0.5:
 		j.step = (u - 0.42) / 0.08
 		j.does = &"bend" if j.step < 0.5 else &"lift"
 	elif u < 0.94:
-		at = stop.lerp(gate, (u - 0.5) / 0.44)
+		at = _on_way(stop, gate, (u - 0.5) / 0.44)
 		look = -way
 		j.does = &"carry"
 		j.step = long * (u - 0.5) / 0.44
@@ -231,6 +231,11 @@ func _fetch(j: Job, rank: int, g: float) -> void:
 		j.does = &"lower"
 		j.step = (u - 0.94) / 0.06 * 0.5
 	j.at = Vector4(at.x, _y(floori(at.x), floori(at.y)), at.y, atan2(look.x, look.y))
+
+
+## Between two places (OrchardNode goes around its trees).
+func _on_way(a: Vector2, b: Vector2, u: float) -> Vector2:
+	return a.lerp(b, u)
 
 
 ## Where the k-th sheaf lies.
