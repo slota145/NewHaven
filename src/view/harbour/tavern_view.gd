@@ -47,6 +47,9 @@ func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
 		TavernWork.thing(m, what)
 		WorkshopModels._mark(m, 0)  # nobody eats out in the snow
 		_things[what] = _many(m.build(), _wood, false)
+	var treat := MeshBuilder.new()
+	TruffleWork.thing(treat, &"plate_truffles")
+	_things[&"plate_truffles"] = _many(treat.build(), _wood, false)
 	_things[&"cook_basket"] = _many(PortMeshes.fish_basket(), _wood, false)
 	for what: StringName in [&"pin", &"skittle_ball", &"piece_white", &"piece_black", &"juice_mug", &"plate_pie", &"pie_whole"]:
 		var m := MeshBuilder.new()
@@ -261,7 +264,7 @@ func _serve(b: Building, place: int, good: StringName, pose: float, inside: bool
 		if not TavernWork.lifts(pose):
 			_put(&"table_mug", there)
 	else:
-		_put(&"plate_cheese" if good == &"cheese" else &"plate_fish", there)
+		_put(&"plate_truffles" if good == TavernLife.TREAT else &"plate_cheese" if good == &"cheese" else &"plate_fish", there)
 
 
 ## What somebody at a place has got.

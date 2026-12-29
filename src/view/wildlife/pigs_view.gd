@@ -18,6 +18,8 @@ const DRIES := 150.0
 ## Under the roof: along the long side, then along the short one.
 const BEDS := 11
 
+## Where the collar of a sow on a leash is, by the keeper's id (Truffles).
+var collars: Dictionary[int, Vector3] = {}
 var _drops := MultiMesh.new()
 var _drop_node := MultiMeshInstance3D.new()
 var _drop_count := 0
@@ -52,6 +54,86 @@ func step(delta: float, time: float, pace: float, around: Vector2, distance: flo
 	super(delta, time, pace, around, distance)
 	_drops.visible_instance_count = _drop_count
 	_drop_node.visible = _drop_count > 0
+
+
+# --- on the leash -------------------------------------------------------------------------------------------
+
+func _elsewhere(b: Building, s: FarmHerd.Sheep) -> bool:
+	return not _sim.truffles.outings.is_empty() and _sim.truffles.is_out(b.id, s.id)
+
+
+func _others(time: float, passed: float, around: Vector2) -> void:
+	collars.clear()
+	for who: int in _sim.truffles.outings:
+		var o := _sim.truffles.outings[who]
+		var c: Citizen = _sim.population.citizens.get(who)
+		var b: Building = _sim.buildings.buildings.get(o.building)
+		if c == null or b == null or b.herd == null or Walk.centre(_sim.routine.cell_now(c), _sim.region.size).distance_to(around) > REACH:
+			continue
+		var s := b.herd.find(o.pig)
+		if s:
+			_leashed(b, s, c, o, time, passed)
+
+
+func _leashed(b: Building, s: FarmHerd.Sheep, c: Citizen, o: Truffles.Outing, time: float, passed: float) -> void:
+	var size := _sim.region.size
+	var one := _beast(b, s)
+	one.away = true
+	one.lie = 0.0
+	one.roll = 0.0
+	one.in_bed = false
+	one.way.clear()
+	one.does = Does.STAND
+	one.moves = false
+	var goal := Walk.centre(c.cell, size)
+	var look := INF
+	var head := 0.35
+	if c.walk:
+		goal = TruffleWork.sow_walk(c, o, time, size)
+		# nose down on the way there, proud on the way home
+		head = 0.55 + 0.3 * sin(_seconds * 1.7) if o.tree >= 0 else 0.0
+	elif o.tree >= 0:
+		var u := TruffleWork.part(o, time)
+		var place := TruffleWork.sow_place(o, size, u)
+		goal = Vector2(place.x, place.y)
+		look = place.z
+		var eats := _sim.truffles.gives(o.tree) == 0
+		var digs := u > TruffleWork.DIGS and u < (0.72 if eats else TruffleWork.HAULS + 0.06)
+		head = 0.85 + 0.15 * sin(_seconds * 11.0) if digs else 0.1
+		if digs:
+			_dirt(o, TruffleWork.hole(o, size))
+	if one.at == Vector2.INF or one.at.distance_to(goal) > 7.0:
+		one.at = goal
+		one.y = _ground(goal)
+	var step_ := (goal - one.at) * minf(passed * 5.0, 1.0)
+	if step_.length() > 0.002:
+		one.at += step_
+		one.phase += step_.length()
+		one.moves = true
+		if look == INF or goal.distance_to(one.at) > 0.5:
+			look = atan2(step_.x, step_.y)
+	if look != INF:
+		one.yaw = lerp_angle(one.yaw, look, minf(passed * 5.0, 1.0))
+	one.head = move_toward(one.head, head, passed * 4.0)
+	one.y = _smooth(one.y, _ground(one.at), passed)
+	collars[c.id] = Vector3(one.at.x, one.y, one.at.y) + Basis(Vector3.UP, one.yaw) * TruffleWork.COLLAR
+	_draw(b, b.herd, s, one, 0, time)
+
+
+## Earth flies from under the snout.
+func _dirt(o: Truffles.Outing, at: Vector2) -> void:
+	var y := _ground(at)
+	for k: int in 9:
+		if _drop_count >= _drops.instance_count:
+			return
+		var turn := _seconds * 1.6 + k * 0.111
+		var t := fposmod(turn, 1.0) * 0.62
+		var dice := hash(Vector3i(o.tree, k, floori(turn)))
+		var way := Vector2.from_angle((dice & 255) / 255.0 * TAU) * (0.3 + (dice >> 8 & 63) / 63.0 * 0.6)
+		var up := 0.05 + (1.5 + (dice >> 14 & 31) / 31.0 * 0.8) * t - 4.6 * t * t
+		if up > 0.0:
+			_drops.set_instance_transform(_drop_count, Transform3D(Basis.IDENTITY, Vector3(at.x + way.x * t * 1.6, y + up, at.y + way.y * t * 1.6)))
+			_drop_count += 1
 
 
 ## Somebody works in the pen: Vector2.INF when nobody does.

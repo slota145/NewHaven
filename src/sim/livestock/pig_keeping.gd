@@ -4,6 +4,7 @@ extends Shepherding
 ## for them every morning: vegetables, when the settlement has more than it needs, and only peelings otherwise. On
 ## vegetables the litters are larger and there is more meat; without a pail nobody dies, but no piglets are born. Only
 ## what goes beyond the wanted herd becomes meat and a hide, in the evening and out of sight.
+## In autumn and winter the keeper walks the oldest sow on a leash to where truffles grow (Truffles).
 ## How they come, how they are led home and the dung for the fields: Shepherding. A sow is an "ewe" here, a boar a "ram".
 
 const PIGS := &"pigs"
@@ -133,6 +134,8 @@ func _butcher(b: Building, h: FarmHerd) -> void:
 # --- the keeper ---------------------------------------------------------------------------------------------
 
 func next(c: Citizen, b: Building, left: int) -> bool:
+	if c.basket and c.basket_good == Truffles.LEASH and _sim.truffles.next(c, b):
+		return true
 	if c.basket == 0 or c.basket_good != SCRAPS:
 		return super(c, b, left)
 	var h := herd(b)
@@ -183,8 +186,12 @@ func _due(b: Building, h: FarmHerd, left: int) -> FarmHerd.Chore:
 	return FarmHerd.Chore.NONE
 
 
-## Off to the store with an empty pail.
+## Off to the store with an empty pail; when all is done in the pen, to the woods with the best nose (Truffles).
 func _errand(c: Citizen, b: Building, h: FarmHerd, left: int) -> bool:
+	var day := _sim.calendar.day(_sim.tick)
+	if h.coming == FarmHerd.Coming.HOME and not b.paused and h.pail == 0 and h.fed_slot >= day and h.watered_day >= day \
+			and _sim.truffles.set_out(c, b, h):
+		return true
 	if h.coming != FarmHerd.Coming.HOME or b.paused or h.pail or left < 90 or h.fed_slot >= _sim.calendar.day(_sim.tick) \
 			or _sim.calendar.minute_of_day(_sim.tick) < FEED_FROM:
 		return false

@@ -17,7 +17,6 @@ build_cost = Dictionary[StringName, int]({
 })
 build_time = 260
 land = &"woods"
-work_radius = 40
 workers = 1
 job_male = "pszczelarz"
 job_female = "pszczelarka"
@@ -26,6 +25,7 @@ recipe_outputs = Dictionary[StringName, int]({
 })
 recipe_time = 120
 harvest = &"bees"
+work_radius = 40
 buffer_cycles = 6
 wall_color = Color(0.73, 0.52, 0.28, 1)
 roof_color = Color(0.85, 0.7, 0.35, 1)

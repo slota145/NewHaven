@@ -184,6 +184,8 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 		out[&"bear_keeper"] = 6.0
 	if SpeechLines.LINES.has(work.def_id):
 		out[work.def_id] = 5.0 if c.act != Citizen.Act.STROLL else 2.0
+	if c.basket_good == Truffles.LEASH and _sim.truffles.outings.has(c.id):
+		out[&"truffle_eaten" if _sim.truffles.outings[c.id].last == 0 else &"truffle_walk"] = 14.0
 	if work.def_id == &"net_house":
 		var boat := _sim.fleet.fishing.boat_of(work.id)
 		if boat and boat.name != "":

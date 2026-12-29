@@ -252,7 +252,7 @@ func _decide(c: Citizen) -> void:
 			c.fish_effort = 0
 	if (c.basket or c.plant >= 0) and (work == null or not (Poultry.keeps(_sim.building_defs[work.def_id]) if c.basket_good == Poultry.CRATE
 			else _sim.herder(_sim.building_defs[work.def_id]) != null if c.basket_good in [Shepherding.LEADS, Shepherding.DUNG]
-			else PigKeeping.pigs(_sim.building_defs[work.def_id]) if c.basket_good == PigKeeping.SCRAPS
+			else PigKeeping.pigs(_sim.building_defs[work.def_id]) if c.basket_good in [PigKeeping.SCRAPS, Truffles.LEASH]
 			else ForageSystem.gathers(_sim.building_defs[work.def_id]))):
 		_sim.forage.drop(c)
 	if _sim.feast.calls(c):

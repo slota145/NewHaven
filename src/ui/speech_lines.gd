@@ -254,6 +254,20 @@ const LINES: Dictionary[StringName, Array] = {
 		"W tej kłodzie mieszkały pierwsze. To one nas przyjęły, nie my je.",
 		"Kto wyjada z garnka? Niedźwiedź nie. Niedźwiedź by zapytał.",
 	],
+	&"truffle_walk": [
+		"Kto tu kogo prowadzi na spacer? No właśnie.",
+		"Szukaj, malutka, szukaj! No dobrze… szukaj, duża.",
+		"Ona ma nos. Ja mam koszyk. Razem jesteśmy fachowcem.",
+		"Powoli! Powoli! Ona nie zna słowa „powoli”.",
+		"Coś czuje. Albo truflę, albo moją kanapkę.",
+		"Sąsiad ma psa na smyczy. Ja mam klasę.",
+	],
+	&"truffle_eaten": [
+		"Była trufla. Była. Trwało to krótko.",
+		"Zjadła i patrzy, jakbym to był[|a] ja.",
+		"Mlaska z wielkim znawstwem. Przynajmniej wiem, że dobra.",
+		"Następna jest moja. Umówiliśmy się. Chyba.",
+	],
 	&"bear_keeper": [
 		"Brakuje jednego garnka. A na trawie odcisk wielkiego siedzenia.",
 		"Miś był. Zostawił porządek i kłaczek futra. Uznaję to za zapłatę.",

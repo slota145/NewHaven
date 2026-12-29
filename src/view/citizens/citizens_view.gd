@@ -111,6 +111,7 @@ var tavern: TavernView
 var market: MarketView
 var office: OfficeView
 var wildlife: WildlifeView
+var pigs: PigsView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
 var frozen := Vector2(0.2, 0.3)
 ## Trees being cut: where the woodcutters stand (optional).
@@ -519,6 +520,14 @@ func _process(delta: float) -> void:
 					pose = 140.0 + fposmod(beat * 0.5, 1.0)
 			elif c.act == Citizen.Act.CHOP:
 				pose = _chop(c, time, fmod(chop + (id % 7) / 7.0, 1.0), pos, yaw)
+			if c.basket_good == Truffles.LEASH and c.act == Citizen.Act.GATHER and _sim.truffles.outings.has(id):
+				var at := _on_leash(c, time, Transform3D(basis, pos))
+				pose = at.w
+				if c.walk == null:
+					pos = Vector3(at.x, _ground(Vector2(at.x, at.y)), at.y)
+					yaw = lerp_angle(yaw, at.z, turning)
+					_yaw[id] = yaw
+					basis = Basis(Vector3.UP, yaw).scaled(Vector3.ONE * tall)
 			if c.act == Citizen.Act.SCOUT and not c.bundle and _sim.explorers.packed(c):
 				_show_load(&"backpack", Transform3D(basis, pos))
 			var haul: Haul = _sim.logistics.hauls.get(id)
@@ -572,7 +581,7 @@ func _process(delta: float) -> void:
 				# from the door to the table, still with the basket
 				pose = 15.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
 				_show_catch(c, Transform3D(basis, pos + basis * LOAD))
-			elif c.basket and c.walk and c.basket_good not in [Shepherding.LEADS, PigKeeping.SCRAPS] and not _on_water(pos):
+			elif c.basket and c.walk and c.basket_good not in [Shepherding.LEADS, PigKeeping.SCRAPS, Truffles.LEASH] and not _on_water(pos):
 				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 				var arms := Transform3D(basis, pos + basis * LOAD)
 				if c.basket_good == Poultry.CRATE:
@@ -1712,6 +1721,37 @@ func _pick_pose(c: Citizen, time: float, pos: Vector3) -> Array:
 	return [pose + beat * 0.99, yaw, stand]
 
 
+## With a sow on the leash, looking for truffles: place (x, z), direction and pose. The leash goes from hand to collar.
+func _on_leash(c: Citizen, time: float, at: Transform3D) -> Vector4:
+	var o := _sim.truffles.outings[c.id]
+	var size := _sim.region.size
+	var out := Vector4(at.origin.x, at.origin.z, at.basis.get_euler().y, TruffleWork.LEASH)
+	if c.walk:
+		out.w += fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) * 0.998
+	elif o.tree >= 0:
+		var u := TruffleWork.part(o, time)
+		var place := TruffleWork.keeper_place(o, size, u)
+		var gives := _sim.truffles.gives(o.tree)
+		out = Vector4(place.x, place.y, place.z, TruffleWork.pose(u, gives == 0, _seconds))
+		at = Transform3D(Basis(Vector3.UP, place.z).scaled(at.basis.get_scale()), Vector3(place.x, _ground(Vector2(place.x, place.y)), place.y))
+		var hole := TruffleWork.hole(o, size)
+		var ground := Transform3D(at.basis, Vector3(hole.x, _ground(hole), hole.y))
+		if u > TruffleWork.DIGS + 0.06:
+			_show_load(&"truffle_hole", ground)
+		if gives and u > 0.5 and u < TruffleWork.FREE + 0.16:
+			for i: int in gives:
+				_show_load(&"truffle", ground.translated_local(Vector3(0.1 * (i - (gives - 1) * 0.5), 0.02, 0.05 * (i % 2))))
+		if out.w < TruffleWork.THINK:  # on both knees, the basket beside them
+			var beside := place + Vector3(cos(place.z), -sin(place.z), 0) * 0.6
+			var basket := Transform3D(at.basis, Vector3(beside.x, _ground(Vector2(beside.x, beside.y)) + 0.16, beside.y))
+			_show_load(&"basket", basket)
+			if c.basket > 1 or u > TruffleWork.FREE + 0.16:
+				_show_load(&"heap_truffles", basket)
+	if pigs and pigs.collars.has(c.id):
+		_show_load(&"rope", GranaryWork.between(at * TruffleWork.hand(out.w), pigs.collars[c.id]))
+	return out
+
+
 ## Trays on the tables of gatherers' huts, only with what is really there.
 func _show_trays() -> void:
 	for id: int in _gatherers:
@@ -2776,6 +2816,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if pose >= TruffleWork.LEASH:
+		return &"arm_truffles" if c.basket > 1 else &"arm_basket"
 	if c.act == Citizen.Act.FEAST and pose < 30.0:
 		return &""  # all tools stay at home
 	if c.act == Citizen.Act.SHOP:
@@ -2844,6 +2886,8 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 		CowModels.PASTURE:
 			return &"stool" if pose < 3.0 and c.basket == 0 else &""
 		StyModels.PEN:
+			if c.basket and c.basket_good == Truffles.LEASH:
+				return &""
 			if c.basket and c.basket_good == PigKeeping.SCRAPS:
 				return &"pail_full" if c.basket > PigKeeping.FULL else &"pail"
 			return &"stick" if pose < 3.0 and c.basket == 0 else &""

@@ -107,6 +107,15 @@ func _mine(node: PastureNode) -> bool:
 	return not node is PigPenNode and not node is CowPastureNode
 
 
+## One that is not on the pasture now, and those who are somewhere else.
+func _elsewhere(_b: Building, _s: FarmHerd.Sheep) -> bool:
+	return false
+
+
+func _others(_time: float, _passed: float, _around: Vector2) -> void:
+	pass
+
+
 func _voice(lamb: bool) -> StringName:
 	return &"lamb" if lamb else &"sheep"
 
@@ -139,6 +148,7 @@ func step(delta: float, time: float, pace: float, around: Vector2, distance: flo
 				_on_the_way(b, node, time, passed)
 			elif b.middle().distance_to(around) < REACH:
 				_graze(b, node, time, passed)
+		_others(time, passed, around)
 	if Engine.get_process_frames() % 60 == 0:
 		for key: Vector2i in _all.keys():
 			if Engine.get_process_frames() - _all[key].seen > 60:
@@ -258,6 +268,8 @@ func _graze(b: Building, node: PastureNode, time: float, passed: float) -> void:
 			node.gate_wanted = true
 	for i: int in h.sheep.size():
 		var s := h.sheep[i]
+		if _elsewhere(b, s):
+			continue
 		var one := _beast(b, s)
 		var lamb := not h.grown(s, _sim.tick)
 		var bed := minute >= TO_BED + i * 2 or minute < RISE + i * 3

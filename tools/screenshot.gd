@@ -188,6 +188,9 @@ func _run() -> void:
 		await _dairy(game, out, part)
 		quit()
 		return
+	if part.begins_with("truffles"):
+		await _truffles(game, out, part)
+		return
 	if part.begins_with("pigs_"):
 		await _pigs(game, out, part)
 		quit()
@@ -2458,6 +2461,87 @@ func _run_pigs(game: Node, seconds: float) -> void:
 
 ## A pig pen: looks and stages (pigs_look), the mud and its guests (pigs_mud), the seasons (pigs_year), what the keeper does
 ## (pigs_work), night (pigs_night), the cards and the panel (pigs_ui).
+## A walk with the sow on the leash: out of the pen, digging, hauling her away, the truffle, home again; and one she eats.
+func _truffles(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(4, 0)
+	sim.stockpile.add(&"bread", 900)
+	sim.stockpile.add(&"carrots", 90)
+	var size := sim.region.size
+	var camp := Walk.centre(sim.routine.camp(), size)
+	var best := PackedInt32Array()
+	var most := 0
+	for r: int in range(16, 90, 8):
+		for i: int in 14:
+			var at := Vector2i((camp + Vector2.from_angle(i * TAU / 14.0) * r).floor())
+			var cells := FieldPlan.rect_cells(Rect2i(at, Vector2i(13, 11)), size)
+			var n := 0
+			for tree: int in sim.region.tree_cells:
+				if Walk.centre(tree, size).distance_to(Vector2(at)) < 32.0 and sim.truffles.grow_at(tree):
+					n += 1
+			if n > most and sim.buildings.plan_field(&"pig_pen", cells).cells.size() == 143:
+				most = n
+				best = cells
+	var b: Building = sim.buildings.buildings[sim.buildings.place_field(&"pig_pen", best)]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	sim.pig_keeping.settle(b)
+	sim.tick = 13 * GameCalendar.MINUTES_PER_DAY + 6 * 60
+	game.citizens_view._stations_old = true
+	var done := {}
+	var last := 0.0
+	for i: int in 5000:
+		sim.step()
+		var o := sim.truffles.of_building(b.id)
+		if o == null:
+			if done.has("home"):
+				break
+			continue
+		var c: Citizen = sim.workforce.workers_of(b.id)[0]
+		game.pigs.step(0.29, sim.tick, 1.0, Walk.centre(sim.routine.cell_now(c), size), 10.0)
+		var what := ""
+		var u := TruffleWork.part(o, sim.tick)
+		if c.walk:
+			var p := c.walk.progress(sim.tick)
+			if o.tree >= 0 and p > 2.0 and p < c.walk.cells.size() - 2:
+				what = "out"
+			elif o.tree < 0 and p > 5.0:
+				what = "home"
+		elif o.since >= 0 and o.tree >= 0:
+			var kind := "eaten" if sim.truffles.gives(o.tree) == 0 else "found"
+			what = "%s_%d" % [kind, [0, 1, 2, 3][3 if u > 0.8 else 2 if u > 0.66 else 1 if u > 0.48 else 0]] if u > 0.22 and u < 0.9 else ""
+		if what == "" or done.has(what) or (what in ["out", "home"]) != (part == "truffles_walk"):
+			continue
+		done[what] = true
+		game.citizens_view._process(0.0)
+		if what == "out":
+			game.build_tool.selected.emit(b.id)
+			_look(game, c.walk.cells[floori(c.walk.progress(sim.tick))], 30.0, 12.0)
+			await _frames(30)
+			_save(out, "panel")
+			game.build_tool.selected.emit(0)
+		var at: Vector4 = game.citizens_view.position_of(c, sim.tick)
+		var cell := sim.region.index(floori(at.x), floori(at.z))
+		_clear_around(game, cell if c.walk else o.tree, 13.0)
+		if o.tree >= 0 and c.walk == null:
+			var sow := TruffleWork.sow_place(o, size, u)
+			var hole := TruffleWork.hole(o, size)
+			var out_ := (Walk.centre(o.cell, size) - Walk.centre(o.tree, size)).normalized()
+			var from := out_ - (Vector2(sow.x, sow.y) - hole).normalized()
+			at.w = atan2(from.x, from.y) - deg_to_rad(65.0)
+			cell = sim.region.index(floori(hole.x), floori(hole.y))
+		if c.walk:
+			var way := c.walk.point(c.walk.progress(sim.tick) + 1.0, size) - c.walk.point(c.walk.progress(sim.tick) - 1.0, size)
+			at.w = atan2(way.x, way.y) + PI * 0.55
+			var ahead := c.walk.point(c.walk.progress(sim.tick) + 1.0, size)
+			cell = sim.region.index(floori(ahead.x), floori(ahead.y))
+		for k: int in 2:
+			_look(game, cell, rad_to_deg(at.w) + (65.0 if k == 0 else 100.0), 6.0)
+			await _frames(14)
+			_save(out, "%s_%s" % [what, "ab"[k]])
+
+
 func _pigs(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true

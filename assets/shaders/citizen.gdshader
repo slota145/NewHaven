@@ -28,6 +28,7 @@
 //   208..209 = up to a lantern with a long pole, 210..211 = scrubbing a deck with a mop (HarbourWork),
 //   212..213 = laying fish out on a counter, 214..215 = calling over the market, 216..217 = chasing a gull, 218..219 = pointing at a fish (MarketWork),
 //   220..221 = writing on a board with chalk, 222..223 = a hand to the hat, 224..225 = writing into a book (OfficeView),
+//   226..227 = with a pig on a leash, .0 = standing (TruffleWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
 shader_type spatial;
@@ -168,6 +169,17 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 225.5) {
+		// a pig on a leash pulls ahead: walks leaning back, the right arm stretched out, a basket on the left one
+		float t = fract(pose);
+		float s = sin(t * TAU);
+		float c = cos(t * TAU);
+		float goes = t > 0.0001 ? 1.0 : 0.0;
+		hip = (vec2(s, -s) * 0.5 - 0.1) * goes;
+		knee = (0.12 + 0.95 * vec2(max(-c, 0.0), max(c, 0.0)) * (0.55 + 0.45 * vec2(s, -s))) * goes;
+		arm = vec2(-0.35, -1.05 + 0.05 * s);
+		elbow = vec2(-1.2, -0.25);
+		bend = -0.09 - 0.03 * sin(TIME * 2.3 + seed * 40.0);
 	} else if (pose > 219.5) {
 		// the harbour master
 		float t = fract(pose);

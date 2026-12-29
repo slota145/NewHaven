@@ -6,7 +6,7 @@
 script = ExtResource("1_xaku3")
 id = &"pig_pen"
 display_name = "Zagroda świń"
-description = "Obrysuj kawałek ziemi, a płot, kamienny chlew, koryto i błotko powstaną same. Świnie mnożą się najszybciej i dają najwięcej mięsa, a do tego trochę skór. Świniarz codziennie przynosi im wiadro z magazynu: nadwyżkę warzyw, a gdy jej nie ma, same obierki. Pierwsze przypłyną statkiem. Na mięso idzie tylko nadwyżka stada."
+description = "Obrysuj kawałek ziemi, a płot, kamienny chlew, koryto i błotko powstaną same. Świnie mnożą się najszybciej i dają najwięcej mięsa, a do tego trochę skór. Świniarz codziennie przynosi im wiadro z magazynu: nadwyżkę warzyw, a gdy jej nie ma, same obierki. Jesienią i zimą chodzi z najlepszym nosem w zagrodzie na smyczy do pobliskiego lasu, po trufle. Pierwsze świnie przypłyną statkiem. Na mięso idzie tylko nadwyżka stada."
 category = &"food"
 footprint = Vector2i(12, 10)
 build_cost = Dictionary[StringName, int]({
@@ -22,7 +22,8 @@ job_male = "świniarz"
 job_female = "świniarka"
 recipe_outputs = Dictionary[StringName, int]({
 &"hide": 1,
-&"meat": 14
+&"meat": 14,
+&"truffles": 1
 })
 recipe_time = 60
 harvest = &"pigs"

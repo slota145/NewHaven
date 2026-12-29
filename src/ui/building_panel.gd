@@ -404,7 +404,7 @@ func _refresh() -> void:
 	elif Poultry.keeps(def):
 		recipe = "Jajka, a czasem trochę mięsa. Zboże mile widziane: najedzone kury niosą dwa razy więcej."
 	elif PigKeeping.pigs(def):
-		recipe = "Dużo mięsa i trochę skór z nadwyżki stada. Świniarz karmi raz dziennie: warzywami, gdy jest ich w osadzie z zapasem, a inaczej obierkami."
+		recipe = "Dużo mięsa i trochę skór z nadwyżki stada. Świniarz karmi raz dziennie: warzywami, gdy jest ich w osadzie z zapasem, a inaczej obierkami. Jesienią i zimą szuka też trufli w lesie."
 	elif CowKeeping.cows(def):
 		recipe = "Mleko przez cały rok, a z nadwyżki stada mięso i skóry. Krowiarz doi rano i po południu; latem kosi siano na zimę."
 	elif Shepherding.keeps(def):
@@ -585,6 +585,19 @@ func _add_pigs(lines: PackedStringArray, b: Building) -> void:
 	elif h.fed_slot >= 0:
 		lines.append("Ostatnie wiadro: %s" % ("warzywa, świnie zadowolone" if h.well_fed else "same obierki, więc mięsa będzie mniej"))
 	lines.append("Warzywa na dzień: %d · osada ma na zbyciu: %d" % [keeping.portions(h), keeping.spare_vegetables()])
+	var places := _sim.truffles.around(b)
+	var nose := _sim.truffles.nose(h)
+	if places.x == 0:
+		lines.append("Trufle: brak w pobliżu. Rosną pod drzewami w lesie, do %d m stąd" % roundi(Truffles.REACH))
+	elif nose:
+		var who := Truffles.name_of(b.id, nose.id)
+		var walk := _sim.truffles.of_building(b.id)
+		if walk:
+			lines.append(UiTheme.colored("%s jest na spacerze i szuka trufli%s" % [who, "" if walk.last != 0 else " (jedną właśnie zjadła)"], Color("#3f7a2c")))
+		elif _sim.truffles.season():
+			lines.append("Trufle w pobliżu: %d z %d miejsc. Najlepszy nos: %s" % [places.y, places.x, who])
+		else:
+			lines.append("Trufle w pobliżu: %d miejsc, zbiory jesienią i zimą. Najlepszy nos: %s" % [places.x, who])
 	lines.append("Błotko: %s" % (["w sam raz", "świeżo podlane" if _sim.tick < h.wet_until else "podsycha, świniarz je podleje", "jesienne, największe", "zamarzło do wiosny"] as Array[String])[_sim.calendar.season(_sim.tick)])
 	var spare := keeping.surplus(h).size()
 	if spare:

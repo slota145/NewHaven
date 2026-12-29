@@ -24,7 +24,7 @@ const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
 	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
-	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"fiddle", &"flute", &"drum", &"mug",
+	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug",
 	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"lamp_pole", &"mop", &"smoker"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
@@ -1459,7 +1459,7 @@ func _tool(what: StringName) -> void:
 		&"mug":
 			_b(t, f, HANDLE, X - 1.1, Y - 1.2, -0.6, X + 1.1, Y + 1.0, 2.2)
 			_b(t, f, WHITE, X - 0.9, Y - 1.0, 2.2, X + 0.9, Y + 0.8, 2.5)
-		&"arm_basket":
+		&"arm_basket", &"arm_truffles":
 			# hangs from the left forearm
 			var l := Bone.FOREARM_L
 			_b(l, f, Color("#c39a5c"), -X - 2.6, 5.4, -3.4, -X + 2.6, 9.0, 3.4)
@@ -1468,6 +1468,9 @@ func _tool(what: StringName) -> void:
 			for z: float in [-3.3, 2.7]:
 				_b(l, f, Color("#a67c42"), -X - 0.4, 9.8, z, -X + 0.4, 14.4, z + 0.6)
 			_b(l, f, Color("#a67c42"), -X - 0.4, 14.2, -3.3, -X + 0.4, 14.9, 3.3)
+			if what == &"arm_truffles":
+				for i: int in 5:
+					_b(l, f, TruffleWork.DARK if i % 2 else TruffleWork.LIGHT, -X - 2.0 + 2.1 * (i % 2), 9.4, -2.9 + i * 1.1, -X - 0.1 + 2.1 * (i % 2), 11.0 + 0.4 * (i % 3), -1.1 + i * 1.1)
 		&"bow", &"bow_arrow":
 			# in the left hand, across the forearm: upright when the arm points ahead. The string follows the arrow.
 			var l := Bone.FOREARM_L

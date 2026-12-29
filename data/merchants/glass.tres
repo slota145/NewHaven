@@ -11,5 +11,5 @@ ship = &"guest_glass"
 ship_name = "Nie Dotykać"
 greeting = "Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?"
 farewell = "Odpływamy na palcach. Dziękujemy!"
-wants = Array[StringName]([&"fish", &"meat", &"nuts", &"mushrooms", &"bread"])
+wants = Array[StringName]([&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread"])
 gives = &"glass"

@@ -17,6 +17,9 @@ const FOOD: Array[StringName] = [&"cheese", &"fish"]
 ## At the inn: bread and cheese, and apples as pie (as juice for children).
 const JUICE := &"apples"
 const INN_FOOD: Array[StringName] = [&"cheese", JUICE]
+## A dish for connoisseurs: every third thing served, as long as there are truffles.
+const TREAT := &"truffles"
+const KEEP_TREAT := 4
 ## How much of each it keeps ready.
 const KEEP_DRINKS := 12
 const KEEP_FOOD := 8
@@ -157,7 +160,7 @@ func attended(b: Building) -> bool:
 
 
 static func anything(b: Building) -> bool:
-	for good: StringName in DRINKS + FOOD + INN_FOOD:
+	for good: StringName in DRINKS + FOOD + INN_FOOD + [TREAT]:
 		if b.input.get(good, 0) > 0:
 			return true
 	return false
@@ -175,7 +178,7 @@ func status(b: Building) -> ProductionSystem.Status:
 
 
 static func wanted(good: StringName) -> int:
-	return KEEP_DRINKS if good in DRINKS else KEEP_FOOD
+	return KEEP_DRINKS if good in DRINKS else KEEP_TREAT if good == TREAT else KEEP_FOOD
 
 
 ## Who sits or stands at a place now: Guest, Citizen, or null.
@@ -282,6 +285,10 @@ func _pour(b: Building, turn: int, child := false) -> StringName:
 		b.input[JUICE] -= 1
 		served += 1
 		return JUICE
+	if turn % 3 == 2 and b.input.get(TREAT, 0) > 0:
+		b.input[TREAT] -= 1
+		served += 1
+		return TREAT
 	var lists: Array[Array] = [DRINKS, INN_FOOD if is_inn(b) else FOOD]
 	for list: Array in lists:
 		for i: int in list.size():

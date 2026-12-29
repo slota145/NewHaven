@@ -369,6 +369,11 @@ static func load_of(good: StringName) -> ArrayMesh:
 			CoopWork.thing(b, good)
 		&"wool", &"wool_heap", &"wool_tuft", &"hay_load", &"rack_hay", &"dung", &"heap_dung":
 			PastureModels.thing(b, good)
+		&"truffle", &"truffle_hole", &"heap_truffles":
+			TruffleWork.thing(b, good)
+		&"truffles":
+			b = PortMeshes.basket_shape()
+			TruffleWork.thing(b, good)
 		&"swill", &"peelings", &"scrap_0", &"scrap_1", &"scrap_2", &"mud_drop":
 			StyModels.thing(b, good)
 		&"milk", &"milk_can", &"milk_stool", &"milk_pail", &"milk_stream", &"milk_drop", &"hay_wisp":

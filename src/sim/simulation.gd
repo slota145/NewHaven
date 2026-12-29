@@ -57,6 +57,7 @@ var explorers: Explorers
 var poultry: Poultry
 var shepherding: Shepherding
 var pig_keeping: PigKeeping
+var truffles: Truffles
 var cow_keeping: CowKeeping
 ## What families have made of goods from far away.
 var comforts: HomeComforts
@@ -138,6 +139,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	poultry = Poultry.new(self)
 	shepherding = Shepherding.new(self)
 	pig_keeping = PigKeeping.new(self)
+	truffles = Truffles.new(self)
 	cow_keeping = CowKeeping.new(self)
 	weather = Weather.new(self)
 	stockpile.add_all(setup.starting_goods)
@@ -212,6 +214,7 @@ func step() -> void:
 	poultry.step()
 	shepherding.step()
 	pig_keeping.step()
+	truffles.step()
 	cow_keeping.step()
 	# last: calendar events for the view
 	if calendar.minute_of_day(tick) == 0:
@@ -266,6 +269,7 @@ func to_dict() -> Dictionary:
 		"poultry": poultry.to_dict(),
 		"shepherding": shepherding.to_dict(),
 		"pig_keeping": pig_keeping.to_dict(),
+		"truffles": truffles.to_dict(),
 		"cow_keeping": cow_keeping.to_dict(),
 		"weather": weather.to_dict(),
 		"wear": paths.to_dict(),
@@ -355,6 +359,7 @@ func from_dict(d: Dictionary) -> void:
 	poultry.from_dict(d.get("poultry", {}))
 	shepherding.from_dict(d.get("shepherding", {}))
 	pig_keeping.from_dict(d.get("pig_keeping", {}))
+	truffles.from_dict(d.get("truffles", {}))
 	cow_keeping.from_dict(d.get("cow_keeping", {}))
 	weather.from_dict(d.get("weather", {}))
 	workforce.mark_changed()

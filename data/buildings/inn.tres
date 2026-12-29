@@ -6,7 +6,7 @@
 script = ExtResource("1_ewvst")
 id = &"inn"
 display_name = "Gospoda"
-description = "Duży pokój całej osady, z lipą na podwórku. Wieczorem jest potańcówka albo kręgle, starsi grają w warcaby, a dziadek zasypia w fotelu. Zagląda kilkoro sąsiadów, codziennie kto inny, i nikt nie płaci. Dorośli piją piwo i cydr, dzieci sok z jabłek, a do tego jest ser i szarlotka, wszystko tylko z nadwyżek. Czasem trafi tu marynarz i ten akurat płaci."
+description = "Duży pokój całej osady, z lipą na podwórku. Wieczorem jest potańcówka albo kręgle, starsi grają w warcaby, a dziadek zasypia w fotelu. Zagląda kilkoro sąsiadów, codziennie kto inny, i nikt nie płaci. Dorośli piją piwo i cydr, dzieci sok z jabłek, a do tego jest ser i szarlotka, a od święta jajecznica z truflami, wszystko tylko z nadwyżek. Czasem trafi tu marynarz i ten akurat płaci."
 category = &"housing"
 footprint = Vector2i(15, 14)
 gaps = Array[Rect2i]([Rect2i(0, 0, 3, 2), Rect2i(13, 11, 2, 3)])
@@ -25,7 +25,8 @@ recipe_inputs = Dictionary[StringName, int]({
 &"beer": 1,
 &"cheese": 1,
 &"cider": 1,
-&"mead": 1
+&"mead": 1,
+&"truffles": 1
 })
 recipe_outputs = Dictionary[StringName, int]({
 &"gold": 1

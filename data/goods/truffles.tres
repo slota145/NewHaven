@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_dtvyc"]
+
+[resource]
+script = ExtResource("1_dtvyc")
+id = &"truffles"
+display_name = "Trufle"
+category = &"goods"
+color = Color(0.27, 0.19, 0.14, 1)

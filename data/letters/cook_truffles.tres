@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_s5qfr"]
+
+[resource]
+script = ExtResource("1_s5qfr")
+id = &"cook_truffles"
+writer = &"cook"
+text = "Hrabia Pulpet zapowiedział wizytę i będzie kręcił nosem. Chcę, żeby kręcił nim z zachwytu. Macie trufle? Ja mam tylko masło i nadzieję."
+thanks = "Hrabia zjadł, zamilkł i zapłakał. Potem poprosił o adres świni."
+wants = Dictionary[StringName, int]({
+&"truffles": 6
+})
+reward = Dictionary[StringName, int]({
+&"gold": 15
+})
