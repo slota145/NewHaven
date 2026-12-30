@@ -231,6 +231,19 @@ Obecny, ale nie dominuje. Wojsko służy do: ochrony osad i szlaków handlowych,
 
 Możliwe kontakty z lokalnymi frakcjami i konflikty terytorialne — rozwiązywalne także handlem i dyplomacją.
 
+### Plan wojskowości (przyjęty przez autora 2026-12-30)
+
+1. **Strażnica i strażnicy:** granatowe płaszcze ze złotem, warta i jej zmiana, nocny patrol z latarnią, trening na kukłach; ktoś czasem przysypia. Wystarczy 2–4 osoby na osadę, zawsze z wyboru gracza.
+   Bez straży nie ma żadnej kary; ze strażą są spokojniejsze noce i ładniejszy port.
+2. **Czarny proch** (pomysł autora), odblokowywany w Księdze Przywilejów: węgiel drzewny od smolarza i **saletra** z obornika krów i świń, bez siarki, żeby łańcuch był krótki. Prochownia stoi z dala od domów i ognia;
+   wypadki tylko śmieszne (prochmistrz w sadzy). Zastosowania: odstrzał w kamieniołomie (wszyscy kucają, więcej kamienia naraz), fajerwerki na święto plonów, działa.
+3. **Działa** odlewane w hucie: najpierw bateria na nabrzeżu, która salutuje wpływającym statkom.
+4. **Wojenne wersje okrętów:** przebudowa brygu i galeonu w dużej stoczni, furty na działa; więcej dział, mniej miejsca na towar. Działa na okrętach strzelają prochem.
+5. **Zamek:** mury rysowane palcem jak nabrzeża, wieże, brama, garnizon.
+6. **Bitwy** na wyprawach, według zasad z sekcji 17; osada zostaje bezpieczna.
+
+Zasady: nic, co gracz ma, nie zostaje zamknięte; wojsko nie dominuje i nie kosztuje utrzymania w złocie. Latarnia morska z łodzią pilotową czeka na swoją kolej. Prompty: `assets/concepts/military/military.md`.
+
 ## 11. System czasu
 
 Czas rzeczywisty z możliwością: pauzy, normalnego tempa, kilku poziomów przyspieszenia.
@@ -377,9 +390,8 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
   - **Zrobione: ster okrętu w zatoce.** Przy naszym zacumowanym statku (każdym, od kutra po galeon) gubernator wchodzi na pokład, załoga wraca z karczmy i wyprowadza statek, a gracz steruje:
     lewy kciuk kręci kołem, a osobny suwak po prawej stawia i zwija żagle (na samym dole wstecz). Mielizna i inne statki tylko zatrzymują, nic się nie psuje. W zatoce dryfują codziennie 3 skrzynie; wyłowione załoga wystawia
     na nabrzeże po powrocie. „Do portu” oddaje koło sternikowi, w sztorm przejmuje je sam. Na otwarte morze jeszcze się nie wypływa.
-  - Następne: latarnia z łodzią pilotową.
   - **Zrobione przy okazji:** siadanie na ławce w parku i ogonek dzieci maszerujący za gubernatorem.
-- Potem: latarnia morska z łodzią pilotową, zamek (mury rysowane palcem jak nabrzeża), na końcu bitwy.
+- Potem: wojskowość według planu z sekcji 10 (strażnica → proch → działa → okręty wojenne → zamek → bitwy); latarnia morska z łodzią pilotową później.
 - Propozycje do dyskusji: wejście na pokład zacumowanego statku, zdjęcia ze spaceru.
 
 **Za sterem okrętu**
