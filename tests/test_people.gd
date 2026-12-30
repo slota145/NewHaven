@@ -13,6 +13,7 @@ func _pieces() -> void:
 	var worst := 0
 	var worst_far := 0
 	var good := true
+	check(PersonMeshes.OUTFITS.size() * 2 <= CitizensView.KIND and PersonMeshes.OVER + PersonMeshes.OUTFITS.size() <= CitizensView.KIND, "every outfit has a number of its own")
 	for outfit: StringName in PersonMeshes.OUTFITS:
 		for female: bool in [false, true]:
 			var near := PersonMeshes.body(outfit, female)

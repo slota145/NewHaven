@@ -167,6 +167,8 @@ func _somebody() -> void:
 	var who: int = ids[chatter.random.randi() % ids.size()]
 	var c: Citizen = _sim.population.citizens[who]
 	var other: Citizen = _sim.population.citizens.get(citizens.chats.get(who, 0))
+	if other == null and c.act == Citizen.Act.BATH:
+		other = _sim.bath.beside(c)
 	if other and chatter.random.randf() < 0.75:
 		var both := chatter.talk(c, other)
 		if not both.is_empty():

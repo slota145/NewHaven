@@ -411,6 +411,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			OliveModels.thing(b, good)
 		&"oil", &"amphora", &"soap", &"soap_bar_0", &"soap_bar_1", &"soap_bar_2", &"soap_block", &"soap_mash", &"soap_bubble", &"mill_olives", &"olive_pulp", &"olive_pail", &"press_mat", &"oil_press", &"oil_drop", &"oil_thread", &"oil_pool", &"oil_jug", &"oil_lamp", &"oil_lamp_lit":
 			OilWork.thing(b, good)
+		&"bath_pail", &"bath_towels", &"bath_towel":
+			BathWork.thing(b, good)
 		&"wine", &"cask_wine", &"raisins", &"raisin_tray", &"grape_tray", &"tub_grapes", &"tub_must", &"press_must", &"must_drop":
 			WineWork.thing(b, good)
 		&"coal":

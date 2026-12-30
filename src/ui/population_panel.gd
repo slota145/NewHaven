@@ -101,7 +101,7 @@ func _refresh() -> void:
 		summary += (" · w" if _sim.shoes.first_told else "\nW") + " kożuchach: %d z %d" % [warm.x, warm.y]
 	var merry := _sim.tavern.count_rested()
 	if merry:
-		summary += "\nWypoczęci albo świeżo umyci: %d (trochę szybciej chodzą i pracują)" % merry
+		summary += "\nWypoczęci, wygrzani albo świeżo umyci: %d (trochę szybciej chodzą i pracują)" % merry
 	_write(_summary, summary)
 	var lines: PackedStringArray = []
 	if _tab == 0:

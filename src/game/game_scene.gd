@@ -39,6 +39,7 @@ var forage: ForageView
 var amber: AmberView
 var feast: FeastView
 var tavern: TavernView
+var bath: BathView
 var market: MarketView
 var office: OfficeView
 var sounds: SoundView
@@ -345,6 +346,12 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	world.add_child(tavern)
 	tavern.setup(sim, runner.clock, region_view.ground_material)
 	citizens_view.tavern = tavern
+	bath = BathView.new()
+	bath.name = "HotSpring"
+	world.add_child(bath)
+	bath.setup(sim, runner.clock, region_view.ground_material)
+	bath.buildings = buildings_view
+	citizens_view.bath = bath
 	market = MarketView.new()
 	market.name = "FishMarket"
 	world.add_child(market)
@@ -401,6 +408,9 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	sounds.tavern = tavern
 	tavern.ears = sounds
 	tavern.rig = rig
+	bath.rig = rig
+	bath.ears = sounds
+	sounds.bath = bath
 	market.ears = sounds
 	market.rig = rig
 	office.rig = rig
@@ -600,6 +610,13 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 		if id:
 			port_panel.hide()
 			guest_panel.hide())
+	build_tool.spring_tapped.connect(func() -> void:
+		_show_message("Gorące źródło! Aż paruje. Można tu postawić łaźnię: znajdziesz ją w skrzyni „Domy”.", UiStyle.GOLD)
+		_message_left = 6.0)
+	build_tool.spring_wanted.connect(func() -> void:
+		var middle := sim.spring.middle()
+		rig.target = Vector3(middle.x, rig.target.y, middle.y)
+		rig.distance = clampf(rig.distance, 18.0, 34.0))
 	build_tool.ship_tapped.connect(func() -> void:
 		panel.show_building(0)
 		port_panel.show())
@@ -812,7 +829,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_oil", "first_soap", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_bath", "first_tree", "first_spices", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_oil", "first_soap", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)

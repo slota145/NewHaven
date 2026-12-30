@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, OilMillModels.MILL_HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, OilMillModels.MILL_HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -152,7 +152,7 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 ## Hides, leather and shoes in the yard: [name of CitizenMeshes.load_of, place]. walking: the first worker is on the way
 ## with what is being worked on.
 static func things(b: Building, p: float, walking: bool, time: float) -> Array[Array]:
-	if b.def_id in [TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE]:
+	if b.def_id in [TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]:
 		return []
 	if b.def_id == DairyModels.DAIRY:
 		return DairyWork.things(b, p, walking, time)

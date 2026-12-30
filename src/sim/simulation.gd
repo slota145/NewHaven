@@ -70,6 +70,9 @@ var horse_teams: HorseTeams
 ## What families have made of goods from far away.
 var comforts: HomeComforts
 var weather: Weather
+## The hot spring and who goes to the bathhouse there.
+var spring: HotSpring
+var bath: BathLife
 ## What this land is known for.
 var gifts: LandGifts
 var chronicle: Chronicle
@@ -114,6 +117,8 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	region = RegionGenerator.generate(world_seed, setup.region_size, setup.land_version if setup.land_version else RegionShape.LATEST,
 		setup.site if setup.founded else CoastSites.site_with(world_seed, setup.land))
 	gifts = LandGifts.new(region, self)
+	spring = HotSpring.new(self)
+	bath = BathLife.new(self)
 	buildings = BuildingSystem.new(self)
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
@@ -160,6 +165,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	stockpile.add_all(setup.starting_goods)
 	if setup.founded == 0:  # else they come from another settlement (Realm)
 		population.add_settlers(setup.starting_families, setup.starting_children)
+	spring.settle()
 	wildlife.populate()
 
 
@@ -221,6 +227,7 @@ func step() -> void:
 	feast.step()
 	gardens.step()
 	tavern.step()
+	bath.step()
 	chores.step()
 	tarring.step()
 	fitting.step()
@@ -282,6 +289,8 @@ func to_dict() -> Dictionary:
 		"farming": farming.to_dict(),
 		"feast": feast.to_dict(),
 		"tavern": tavern.to_dict(),
+		"spring": spring.to_dict(),
+		"bath": bath.to_dict(),
 		"chores": chores.to_dict(),
 		"tarring": tarring.to_dict(),
 		"fitting": fitting.to_dict(),
@@ -381,6 +390,7 @@ func from_dict(d: Dictionary) -> void:
 	farming.from_dict(d.get("farming", {}))
 	feast.from_dict(d.get("feast", {}))
 	tavern.from_dict(d.get("tavern", {}))
+	bath.from_dict(d.get("bath", {}))
 	chores.from_dict(d.get("chores", {}))
 	tarring.from_dict(d.get("tarring", {}))
 	fitting.from_dict(d.get("fitting", {}))
@@ -398,6 +408,7 @@ func from_dict(d: Dictionary) -> void:
 	horse_keeping.from_dict(d.get("horse_keeping", {}))
 	horse_teams.from_dict(d.get("horse_teams", {}))
 	weather.from_dict(d.get("weather", {}))
+	spring.from_dict(d.get("spring", {}))
 	workforce.mark_changed()
 	chronicle.from_dict(d.get("chronicle", []))
 	if not d.has("farming"):

@@ -17,6 +17,7 @@ enum Stage { CHILD, ADULT, ELDER }
 ## TEND: in the garden of the own house, or on the way to it (HomeGardens).
 ## ERRAND: something for the own house, from the store or to it (HomeComforts).
 ## TAVERN: in the harbour tavern in the evening, or on the way to it (TavernLife).
+## BATH: at the bathhouse, or on the way to it (BathLife).
 ## LAMPS: lighting the lanterns of the harbour; MEND: a sea fisher at the nets on the quay (HarbourChores).
 ## SHOP: for fish to the market and home with it (FishMarket).
 ## WELCOME: the harbour master beside a ship that has just moored, or on the way to it (HarbourOffice).
@@ -24,7 +25,7 @@ enum Stage { CHILD, ADULT, ELDER }
 ## BEACH: looking for amber on the shore after a storm, or bringing it to a store (Amber).
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
 ## hens on the way to their crate and back with it (Poultry).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD, BATH }
 
 var id: int
 var given_name: String

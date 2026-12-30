@@ -303,6 +303,47 @@ const LINES: Dictionary[StringName, Array] = {
 		"Bańka usiadła mi na nosie. Nie ruszam się od południa.",
 		"Kto mówi, że praca idzie jak po maśle, ten nie zna oliwy.",
 	],
+	&"bathhouse": [
+		"Ręcznik? Świeży, ciepły i tylko raz przysiadła na nim mewa.",
+		"Uwaga, para! …Dobrze, kto nadepnął mi na stopę?",
+		"Proszę nie nurkować. To łaźnia, nie port.",
+		"Palce jak rodzynki? Znaczy, że woda dobra.",
+		"Leję na kamienie, a one na mnie syczą. Tak wygląda współpraca.",
+		"Chodaki zawsze wracają nie do pary. Zawsze.",
+		"Mydło znów uciekło. Szukajcie po bańkach.",
+		"Woda grzeje się sama. Ja tylko wyglądam na zajęt[ego|ą].",
+	],
+	&"to_bath": [
+		"Idę się moczyć. Proszę mnie nie szukać.",
+		"Tak, to szlafrok. Tak, przez całą osadę.",
+		"Ręcznik na głowie: jest. Godność: chyba w domu.",
+		"Chodaki stukają, jakby szedł koń. Bardzo czysty koń.",
+	],
+	&"bath_guest": [
+		"Aaaaach…",
+		"Zostaję tu na zawsze. Przynieście mi pocztę.",
+		"Czuję kolana! Pierwszy raz od wiosny. I to dobrze je czuję.",
+		"Kto wymyślił pracę, skoro była woda?",
+		"Jeszcze chwilkę. Mówił[em|am] tak już godzinę temu.",
+		"Ziemia sama grzeje wodę. Najmilszy sąsiad, jakiego mamy.",
+	],
+	&"bath_toe": [
+		"Raz, dwa… nie. Od nowa. Raz…",
+		"Au! Gorąca. Sprawdzę jeszcze raz, może się rozmyśliła.",
+		"Duży palec mówi „tak”, reszta głosuje przeciw.",
+		"Wchodzę! …Zaraz. Wchodzę zaraz.",
+	],
+	&"bath_asleep": [
+		"Zzz… jeszcze pięć minut… zzz…",
+		"Chrrr… bul… chrrr…",
+		"Zzz… nie zabierajcie ręcznika… to żagiel… zzz…",
+	],
+	&"bath_child": [
+		"Cała naprzód! Omijać kolana!",
+		"To najgorętsze morze świata, a ja jestem admirał[em|ką]!",
+		"Mój okręt jest niezatapialny. Ten poprzedni też był.",
+		"Dmucham, bo wiatr ma dziś wolne.",
+	],
 	&"ore_mine": [
 		"Zapytał[em|am] górę o rudę. Odpowiedziała: „udę, udę, udę”.",
 		"W środku jest ciemno, ale za to nie pada.",
@@ -906,6 +947,11 @@ const TALKS: Dictionary[StringName, Array] = {
 		["Powiem ci coś w sekrecie.", "Świetnie! Komu mogę powtórzyć?"],
 		["Widać po mnie zmęczenie?", "Skąd! Tylko z przodu."],
 	],
+	&"bath": [
+		["Ciepła?", "Nie wiem, od godziny jestem zupą."],
+		["Podasz mydło?", "Podał[bym|abym]. Ono ma inne plany."],
+		["Pada?", "Nie widzę różnicy."],
+	],
 	&"harbour": [
 		["Ta mewa znowu tu jest.", "To inna. Tamta miała bardziej podejrzany wzrok."],
 		["Popłyniesz kiedyś w świat?", "A po co? Świat sam do nas przypływa."],
@@ -939,7 +985,7 @@ const TRADES: Dictionary[StringName, Array] = {
 	&"fisher_hut": ["rybak", "rybaczka"], &"net_house": ["rybak morski", "rybaczka morska"], &"hunter_lodge": ["myśliwy", "myśliwa"],
 	&"gatherer_hut": ["zbieracz", "zbieraczka"], &"field": ["rolnik", "rolniczka"], &"garden": ["ogrodnik", "ogrodniczka"], &"orchard": ["sadownik", "sadowniczka"], &"hop_garden": ["chmielarz", "chmielarka"], &"mill": ["młynarz", "młynarka"],
 	&"tannery": ["garbarz", "garbarka"], &"shoemaker": ["szewc", "szewcowa"], &"tailor": ["krawiec", "krawcowa"],
-	&"bakery": ["piekarz", "piekarka"], &"olive_grove": ["oliwiarz", "oliwiarka"], &"oil_mill": ["oliwiarz", "oliwiarka"], &"ore_mine": ["górnik", "górniczka"], &"iron_works": ["hutnik", "hutniczka"], &"forge": ["kowal", "kowalka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"stud": ["stajenny", "stajenna"], &"apiary": ["pszczelarz", "pszczelarka"], &"dairy": ["serowar", "serowarka"], &"salt_works": ["warzelnik", "warzelniczka"], &"tar_yard": ["smolarz", "smolarka"], &"vineyard": ["winiarz", "winiarka"], &"winery": ["winiarz", "winiarka"], &"pottery": ["garncarz", "garncarka"], &"brewery": ["piwowar", "piwowarka"], &"tavern": ["karczmarz", "karczmarka"], &"fish_market": ["sprzedawca ryb", "sprzedawczyni ryb"], &"harbour_office": ["kapitan portu", "kapitanka portu"], &"inn": ["gospodarz", "gospodyni"], &"cart_shed": ["woźnica", "woźniczka"],
+	&"bakery": ["piekarz", "piekarka"], &"olive_grove": ["oliwiarz", "oliwiarka"], &"oil_mill": ["oliwiarz", "oliwiarka"], &"bathhouse": ["łaziebny", "łaziebna"], &"ore_mine": ["górnik", "górniczka"], &"iron_works": ["hutnik", "hutniczka"], &"forge": ["kowal", "kowalka"], &"storehouse": ["magazynier", "magazynierka"], &"granary": ["spichlerznik", "spichlerzniczka"], &"coop": ["kurnikarz", "kurnikarka"], &"sheep_pasture": ["pasterz", "pasterka"], &"pig_pen": ["świniarz", "świniarka"], &"cow_pasture": ["krowiarz", "krowiarka"], &"stud": ["stajenny", "stajenna"], &"apiary": ["pszczelarz", "pszczelarka"], &"dairy": ["serowar", "serowarka"], &"salt_works": ["warzelnik", "warzelniczka"], &"tar_yard": ["smolarz", "smolarka"], &"vineyard": ["winiarz", "winiarka"], &"winery": ["winiarz", "winiarka"], &"pottery": ["garncarz", "garncarka"], &"brewery": ["piwowar", "piwowarka"], &"tavern": ["karczmarz", "karczmarka"], &"fish_market": ["sprzedawca ryb", "sprzedawczyni ryb"], &"harbour_office": ["kapitan portu", "kapitanka portu"], &"inn": ["gospodarz", "gospodyni"], &"cart_shed": ["woźnica", "woźniczka"],
 	&"harbour_store": ["doker", "dokerka"], &"harbour_crane": ["dźwigowy", "dźwigowa"],
 	&"shipyard": ["szkutnik", "szkutniczka"], &"big_shipyard": ["okrętmistrz", "okrętmistrzyni"],
 }

@@ -9,6 +9,9 @@ extends Node3D
 ## R rotates, F mirrors, Esc / right click cancels. Without a chosen building a tap selects the building under it.
 ## The tool only submits commands; the simulation decides.
 
+## The hot spring, before anybody has built there; and: show it, that is where the bathhouse goes.
+signal spring_tapped
+signal spring_wanted
 signal changed
 signal selected(building_id: int)
 ## Somebody tapped the ship.
@@ -89,6 +92,12 @@ func start(p_def_id: StringName) -> void:
 	flip = flip and can_flip()
 	origin = NONE
 	_loose = false
+	if _seeks_spring():
+		# there is only one place for it
+		_snap_spring(rotation_q + (4 if flip else 0))
+		spring_wanted.emit()
+		_refresh()
+		return
 	var centre := _cell_at(get_viewport().get_visible_rect().size * 0.5)
 	if centre != NONE:
 		_move_to(centre)
@@ -103,6 +112,9 @@ func cancel() -> void:
 
 func rotate_building() -> void:
 	if not active():
+		return
+	if _seeks_spring():
+		_snap_spring((rotation_q + 1) % 4 + (4 if flip else 0))
 		return
 	var centre := _centre_cell()
 	if (_seeks_rock() or _seeks_shore() or _seeks_quay()) and origin != NONE:
@@ -131,6 +143,9 @@ func can_flip() -> bool:
 ## Swaps left and right.
 func flip_building() -> void:
 	if active() and can_flip():
+		if _seeks_spring():
+			_snap_spring(rotation_q + (0 if flip else 4))
+			return
 		if _seeks_deck() and origin != NONE:
 			var other := 0 if flip else 4
 			if _snap_deck(_centre_cell(), [rotation_q + other, (rotation_q + 1) % 4 + other, (rotation_q + 2) % 4 + other, (rotation_q + 3) % 4 + other]):
@@ -280,8 +295,15 @@ func _tap(screen_pos: Vector2) -> void:
 			ship_tapped.emit()
 		elif _boat_at(screen_pos):
 			boat_tapped.emit(_boat_at(screen_pos))
+		elif runner.simulation.spring.exists() and runner.simulation.spring.house() == null and runner.simulation.spring.rect().has_point(cell):
+			selected.emit(0)
+			spring_tapped.emit()
 		else:
 			selected.emit(runner.simulation.buildings.at(cell))
+		return
+	if _seeks_spring():
+		if Rect2i(origin, size()).has_point(cell):
+			confirm()
 		return
 	var before := origin
 	_move_to(cell)
@@ -293,6 +315,8 @@ func _tap(screen_pos: Vector2) -> void:
 ## A quarry goes to the nearest free place at a big rock by itself and turns its back to it, a shipyard to the shore.
 ## A fishers' hut with the shore at hand turns so that its deck is over the water.
 func _move_to(cell: Vector2i) -> void:
+	if _seeks_spring():
+		return
 	if _seeks_deck() and not _loose and _snap_deck(cell):
 		return
 	if not (_seeks_rock() or _seeks_shore() or _seeks_quay()) or not _snap(cell):
@@ -318,6 +342,29 @@ func _seeks_shore() -> bool:
 func _seeks_quay() -> bool:
 	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
 	return def != null and def.crane
+
+
+func _seeks_spring() -> bool:
+	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
+	return def != null and def.bath and runner.simulation.spring.exists()
+
+
+## Over the hot spring, this way round (quarter turns, + 4 when mirrored), or the next way for which there is room.
+func _snap_spring(way: int) -> void:
+	var sim := runner.simulation
+	var def: BuildingDef = sim.building_defs[def_id]
+	var best := way
+	for k: int in 8:
+		# first the other turns on the same side of the mirror
+		var one := (way + k) % 4 + ((way / 4 + k / 4) % 2) * 4
+		var found := sim.buildings.check(def_id, sim.spring.origin_for(def, one % 4, one > 3), one % 4, one > 3)
+		if found == BuildingSystem.Problem.NONE or found == BuildingSystem.Problem.COST:
+			best = one
+			break
+	rotation_q = best % 4
+	flip = best > 3
+	origin = NONE
+	_set_origin(sim.spring.origin_for(def, rotation_q, flip))
 
 
 func _seeks_deck() -> bool:
@@ -509,6 +556,8 @@ func _line(m: MeshBuilder, lo: Vector3, hi: Vector3, color: Color) -> void:
 
 ## A cell that no building of this kind can use: water, unbuildable ground or another building.
 func _cell_blocks(def: BuildingDef, x: int, z: int) -> bool:
+	if def and def.bath and runner.simulation.spring.exists() and runner.simulation.spring.rect().has_point(Vector2i(x, z)):
+		return false
 	var sim := runner.simulation
 	var map := sim.region
 	if def and (def.crane or def.on_quay) and RoadSystem.is_quay(sim.roads.kinds.get(map.index(x, z), RoadSystem.Kind.NONE)):

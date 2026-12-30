@@ -70,6 +70,19 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		var inn := _sim.tavern.is_inn(_sim.tavern.house_of(c))
 		out[&"tavern_guest" if not inn else &"inn_child" if child else &"inn_guest"] = 6.0
 		return out
+	if c.act == Citizen.Act.BATH:
+		var place: int = _sim.bath.guests[c.id][1] if _sim.bath.guests.has(c.id) else 0
+		if c.walk:
+			out[&"to_bath"] = 6.0
+		elif child:
+			out[&"bath_child"] = 6.0
+		elif place == BathLife.TOE:
+			out[&"bath_toe"] = 6.0
+		elif place == BathLife.ASLEEP:
+			out[&"bath_asleep"] = 6.0
+		else:
+			out[&"bath_guest"] = 6.0
+		return out
 	if c.act == Citizen.Act.SHOP:
 		out[&"market_home" if c.errand_n else &"market_child" if child else &"market_guest"] = 6.0
 		return out
@@ -247,6 +260,8 @@ func talk(a: Citizen, b: Citizen) -> Array[String]:
 	var tags: Dictionary[StringName, float] = {&"any": 2.0}
 	if a.stage == Citizen.Stage.CHILD or b.stage == Citizen.Stage.CHILD:
 		tags = {&"children": 1.0}
+	elif a.act == Citizen.Act.BATH:
+		tags = {&"bath": 1.0}
 	else:
 		if a.act == Citizen.Act.WATCH:
 			tags[&"harbour"] = 3.0

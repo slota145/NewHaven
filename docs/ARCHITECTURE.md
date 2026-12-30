@@ -1132,3 +1132,11 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   na zmianę i mydło zużywałoby całą oliwę. Bierze tylko nadwyżki (`luxury`). Rodziny noszą do domu dzban i kostkę na 12 dni (`HomeComforts.oils`, `soaps`): oliwa oszczędza jedzenie jak naczynia,
   mydło w dniu prania daje premię „wypoczęci". Widok: `OliveNode` dziedziczy po `OrchardNode` (drzewa co 5 m, płachty i grabie; noszący skrzynki omijają pnie także w sadzie), `OilMillModels`, `OilWork`,
   poza 258 to nalewanie na jednej nodze. Tylko ozdobą są: słuchanie starych drzew, lampka przy drzwiach i balia z pianą.
+- **Gorące źródło i łaźnia** (2026-12-30): `HotSpring` (`sim/world`) stoi w każdej krainie: kwadrat 7 × 7 kratek 36–200 m od obozu, z ziarna
+  mapy i numeru miejsca, zawsze tak, by zmieściła się przy nim łaźnia i dało się dojść suchą nogą. W siatce `occupancy` jego kratki mają wartość
+  `MARK` (−1), więc nic innego tam nie stanie i nikt przez nie nie przejdzie. Zapis bez źródła dostaje je na wolnym gruncie. `bathhouse`
+  (`BuildingDef.bath`, `pool` = które kratki budynku są sadzawką) wolno postawić tylko na źródle; `BuildTool` sam ustawia tam ducha, a „Obróć" i „Odbij"
+  wybierają następne ustawienie, na które jest miejsce. Goście (`BathLife`): po południu dwoje starszych, wieczorem najwyżej 8 osób, najpierw ci, którzy najdłużej nie byli;
+  nikt nie idzie tego samego dnia do karczmy i do łaźni. Kąpiel daje `rested_until` do jutra, z mydłem dzień dłużej (kostka na 4 osoby); bez mydła
+  łaźnia też działa. `BathView` rysuje wodę i parę (na dziko i w łaźni), `BathWork` ruchy łaziebnych i gości, `BathModels` bryłę. Kawałki ludzi w `CitizensView` mają
+  teraz po 200 numerów na rodzaj (`KIND`), bo strojów jest ponad 50.

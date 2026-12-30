@@ -271,6 +271,8 @@ func _decide(c: Citizen) -> void:
 		return
 	elif _sim.tavern.calls(c):
 		_go(c, Citizen.Act.TAVERN, door_cell(_sim.tavern.house_of(c)), _sim.tavern.left(c), _sim.tavern.house_of(c).id)
+	elif _sim.bath.calls(c):
+		_go(c, Citizen.Act.BATH, door_cell(_sim.bath.house_of(c)), _sim.bath.left(c), _sim.bath.house_of(c).id)
 	elif _sim.shoes.fetch(c, minute) or _sim.coats.fetch(c, minute) or _sim.coats.warm_up(c, minute) or _sim.comforts.fetch(c, minute) or _sim.market.fetch(c, minute):
 		return
 	elif work:
@@ -334,8 +336,8 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	var lead := _pick(c, 2, 8, true)
 	if not way.is_empty():
 		lead += _sim.paths.walk_ticks(way, pace(c))
-	var leave := maxi((TavernLife.OPEN if def.tavern else b.work_start_minute) - lead, 0)
-	var end := (TavernLife.CLOSE if def.tavern else b.work_end_minute) + _pick(c, 3, 12, true)
+	var leave := maxi((TavernLife.OPEN if def.tavern else BathLife.OPEN if def.bath else b.work_start_minute) - lead, 0)
+	var end := (TavernLife.CLOSE if def.tavern else BathLife.CLOSE if def.bath else b.work_end_minute) + _pick(c, 3, 12, true)
 	if minute < leave or minute >= end:
 		_home(c, _until_minute(minute, leave))
 		return
@@ -385,7 +387,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
 			return
-	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not def.crane and not def.tavern and not def.market and not def.office and not _sim.weather.raining():
+	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not def.crane and not def.tavern and not def.bath and not def.market and not def.office and not _sim.weather.raining():
 		var spot := _company(c)
 		if spot < 0:
 			spot = _spot(c, door, 3)

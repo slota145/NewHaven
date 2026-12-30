@@ -27,6 +27,7 @@
 //   202..203 = asleep in an armchair, 204..205 = on the ground, piling up mugs, 206..207 = standing, drinking juice (InnWork),
 //   208..209 = up to a lantern with a long pole, 210..211 = scrubbing a deck with a mop (HarbourWork),
 //   212..213 = laying fish out on a counter, 214..215 = calling over the market, 216..217 = chasing a gull, 218..219 = pointing at a fish (MarketWork),
+//   260..261 = testing hot water with a toe, 262..263 = sitting in it, 264..265 = asleep in it, 266..267 = feet in the water (BathWork),
 //   220..221 = writing on a board with chalk, 222..223 = a hand to the hat, 224..225 = writing into a book (OfficeView),
 //   226..227 = with a pig on a leash, .0 = standing (TruffleWork),
 //   228..229 = turning a crank, 230..231 = tasting salt and regretting it, 232..233 = walking with a yoke (SaltWork),
@@ -137,12 +138,16 @@ void vertex() {
 		}
 	} else if (slot >= 5) {
 		// eyes: they blink now and then, and are shut in bed
-		bool shut = lying || (pose > 201.999 && pose < 203.5) || fract(TIME * 0.23 + seed) < 0.035;
+		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || fract(TIME * 0.23 + seed) < 0.035;
 		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
 	}
 	if (pose > 245.5 && pose < 249.5 && (slot == 7 || slot == 8 || bone == 8 || bone == 9)) {
 		// barefoot, trousers rolled up, and purple to the calves
 		tint = mix(skin, vec3(0.40, 0.11, 0.32), 0.8 - 0.55 * smoothstep(0.1, 0.34, VERTEX.y));
+	}
+	if (pose > 259.5 && pose < 267.5 && (slot == 7 || slot == 8)) {
+		// the wooden shoes stay on the deck
+		tint = skin;
 	}
 	local_pos = VERTEX;
 
@@ -180,6 +185,59 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 265.5) {
+		// on the edge of the deck: the feet stir the warm water by turns, leaning back on both hands
+		float s = sin((pose - 266.0) * TAU);
+		feet_down = false;
+		hip = vec2(-1.42, -1.42);
+		knee = vec2(1.22) + vec2(0.3, -0.3) * s;
+		arm = vec2(0.42);
+		elbow = vec2(-0.12);
+		spread = vec2(0.3);
+		bend = -0.13;
+		lean = 0.03 * s;
+		nod = 0.05 + 0.03 * sin(TIME * 0.7 + seed * 40.0);
+	} else if (pose > 263.5) {
+		// asleep in the hot water, only the nose keeps watch
+		float breath = 0.5 - 0.5 * cos((pose - 264.0) * TAU);
+		feet_down = false;
+		hip = vec2(-1.3);
+		knee = vec2(0.7);
+		arm = vec2(-0.45 - 0.05 * breath);
+		elbow = vec2(-0.7);
+		spread = vec2(0.45);
+		bend = -0.2 - 0.03 * breath;
+		nod = -0.12 + 0.06 * breath;
+	} else if (pose > 261.5) {
+		// up to the shoulders in it, both arms float; now and then a hand pours some over the shoulder
+		float t = pose - 262.0;
+		float w = smoothstep(0.55, 0.68, t) * (1.0 - smoothstep(0.82, 0.96, t));
+		float s = sin(t * TAU);
+		feet_down = false;
+		hip = vec2(-1.3);
+		knee = vec2(0.75);
+		arm = vec2(-0.95 + 0.08 * s, mix(-0.95 - 0.08 * s, -1.75, w));
+		elbow = vec2(-0.3, mix(-0.3, -1.9, w));
+		spread = vec2(0.6, 0.6 - 0.4 * w);
+		swing = 0.45 * w;
+		bend = -0.08;
+		nod = -0.05 + 0.1 * w;
+		lean = 0.02 * s;
+	} else if (pose > 259.5) {
+		// on one leg: the big toe goes slowly down to the water, hot!, a hop, a shake, and once more
+		float t = pose - 260.0;
+		float dip = smoothstep(0.05, 0.5, t) * (1.0 - smoothstep(0.52, 0.56, t));
+		float ouch = smoothstep(0.52, 0.57, t) * (1.0 - smoothstep(0.82, 0.95, t));
+		float shake = ouch * sin(t * 160.0);
+		hip = vec2(0.0, -0.62 * dip - 1.35 * ouch);
+		knee = vec2(0.12 * dip, 0.2 * dip + 1.25 * ouch + 0.2 * shake);
+		arm = vec2(-0.25 * dip, -0.25 * dip) - vec2(0.5 * ouch);
+		spread = vec2(0.15 + 0.85 * dip + 0.9 * ouch + 0.12 * shake, 0.15 + 0.85 * dip + 0.9 * ouch - 0.12 * shake);
+		elbow = vec2(-0.2 - 0.5 * ouch);
+		bend = 0.1 * dip - 0.12 * ouch;
+		lean = -0.1 * dip - 0.07 * ouch;
+		jump = 0.07 * ouch * abs(sin(t * 55.0));
+		nod = 0.28 * dip - 0.15 * ouch;
 	} else if (pose > 257.5) {
 		// the thinnest stream: both hands at the jug, hardly breathing, and one foot slowly leaves the ground (PersonPose.pour)
 		float t = pose - 258.0;

@@ -217,6 +217,10 @@ func _run() -> void:
 		await _olives(game, out, part)
 		quit()
 		return
+	if part.begins_with("bath_"):
+		await _bath(game, out, part)
+		quit()
+		return
 	if part.begins_with("wine_") or part.begins_with("oil_"):
 		await _wine(game, out, part)
 		quit()
@@ -2820,7 +2824,7 @@ func _pigs(game: Node, out: String, part: String) -> void:
 		game.build_bar.open(3)
 		await _frames(20)
 		_save(out, "cards")
-		game.build_bar.open(-1)
+		game.build_bar.open(game.build_bar.group)
 		game.field_tool.start(&"pig_pen")
 		await _frames(10)
 		_save(out, "draw")
@@ -2959,7 +2963,7 @@ func _cows(game: Node, out: String, part: String) -> void:
 		game.build_bar.open(3)
 		await _frames(20)
 		_save(out, "cards")
-		game.build_bar.open(-1)
+		game.build_bar.open(game.build_bar.group)
 		game.field_tool.start(&"cow_pasture")
 		await _frames(10)
 		_save(out, "draw")
@@ -3096,7 +3100,7 @@ func _stud(game: Node, out: String, part: String) -> void:
 		game.build_bar.open(4)
 		await _frames(20)
 		_save(out, "cards")
-		game.build_bar.open(-1)
+		game.build_bar.open(game.build_bar.group)
 		game.field_tool.start(&"stud")
 		await _frames(10)
 		_save(out, "draw")
@@ -3864,7 +3868,7 @@ func _sheep(game: Node, out: String, part: String) -> void:
 		game.build_bar.open(3)
 		await _frames(20)
 		_save(out, "cards")
-		game.build_bar.open(-1)
+		game.build_bar.open(game.build_bar.group)
 		game.field_tool.start(&"sheep_pasture")
 		await _frames(10)
 		_save(out, "draw")
@@ -3978,7 +3982,7 @@ func _granary(game: Node, out: String, part: String) -> void:
 		_look(game, middle, 30.0, 26.0)
 		await _frames(20)
 		_save(out, "cards")
-		game.build_bar.open(-1)
+		game.build_bar.open(game.build_bar.group)
 		game.build_tool.start(&"granary")
 		game.build_tool._set_origin(b.origin + Vector2i(5, 6))
 		await _frames(20)
@@ -7293,6 +7297,128 @@ func _olives(game: Node, out: String, part: String) -> void:
 	_look(game, middle, 30.0, 16.0)
 	await _frames(20)
 	_save(out, "work_wide")
+
+
+## The hot spring in the wild (summer, snow), and the bathhouse over it: from all sides, being built, open, its keepers and guests.
+func _bath(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	var m := sim.spring.middle()
+	var size := sim.region.size
+	var cell := size * int(m.y) + int(m.x)
+	print("triangles spring ", sim.spring.origin, " camp ", sim.routine.camp() % size, " ", sim.routine.camp() / size)
+	if part.begins_with("bath_wild"):
+		if part.ends_with("_snow"):
+			sim.tick += 19 * GameCalendar.MINUTES_PER_DAY
+		_hour(sim, 10)
+		for how: Vector2 in [Vector2(335, 11), Vector2(200, 13), Vector2(335, 30), Vector2(20, 90)]:
+			_look(game, cell, how.x, how.y)
+			await _frames(60 if how.y < 12 else 14)
+			_save(out, "wild_%d_%d" % [how.x, how.y])
+		return
+	if part.ends_with("_place"):
+		_hour(sim, 10)
+		sim.stockpile.add(&"stone", 300)
+		game.build_tool.start(&"bathhouse")
+		await _frames(40)
+		_save(out, "place")
+		game.build_tool.rotate_building()
+		await _frames(10)
+		_save(out, "place_turned")
+		game.build_tool.cancel()
+		game.build_bar.open(1)
+		await _frames(30)
+		_save(out, "card")
+		game.build_bar.open(game.build_bar.group)
+		game.rig.distance = 420.0
+		await _frames(240)
+		_save(out, "chart")
+		return
+	sim.population.add_settlers(5 if part.ends_with("_work") else 9, 1)
+	for c: Citizen in sim.population.citizens.values():
+		if c.stage == Citizen.Stage.CHILD:
+			c.birth_tick = sim.tick - 3 * GameCalendar.MINUTES_PER_DAY
+	sim.stockpile.add(&"bread", 90)
+	var def: BuildingDef = sim.building_defs[&"bathhouse"]
+	var b: Building = null
+	for way: int in 8:
+		var at := sim.spring.origin_for(def, way % 4, way > 3)
+		if b == null and sim.buildings.check(def.id, at, way % 4, way > 3) == BuildingSystem.Problem.NONE:
+			b = sim.buildings.buildings[sim.buildings.place(def.id, at, way % 4, way > 3)]
+	sim.scheduler.cancel(b.finish_event)
+	var turn := rad_to_deg(BuildingModels.place(b).basis.get_euler().y) + (180.0 if false else 0.0)
+	var middle := size * int(b.middle().y) + int(b.middle().x)
+	_clear_around(game, middle, 13.0)
+	_hour(sim, 10)
+	if part.ends_with("_site"):
+		for p: float in [0.05, 0.2, 0.4, 0.6, 0.78, 0.93]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, turn + 335.0, 19.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	if part.ends_with("_look"):
+		for how: Vector2 in [Vector2(335, 18), Vector2(25, 18), Vector2(90, 18), Vector2(200, 18), Vector2(335, 62)]:
+			_look(game, middle, turn + how.x, how.y)
+			await _frames(20)
+			_save(out, "around_%d_%d" % [roundi(how.x), roundi(how.y)])
+		return
+	b.input[&"soap"] = 3
+	if part.ends_with("_open"):
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, turn + 335.0, 16.0)
+		await _frames(30)
+		_save(out, "open")
+		return
+	if part.ends_with("_snow"):
+		sim.tick += 19 * GameCalendar.MINUTES_PER_DAY
+	_hour(sim, 14)
+	for i: int in 600:
+		sim.step()
+		if sim.tavern.attended(b) and sim.workforce.workers_of(b.id).size() > 1:
+			break
+	if part.ends_with("_work"):
+		game.runner.clock.set_paused(true)
+		for one: int in 2:
+			for goal: float in [0.12, 0.52, 0.8]:
+				game.bath._seconds = goal * (BathWork.ROUND_2 if one else BathWork.ROUND)
+				game.citizens_view._seconds = game.bath._seconds
+				var at := BathWork.place(one, game.bath._seconds, false)
+				_look_at(game, b, Vector3(at.x, 1.4, at.y), -20.0, 6.0)
+				game.citizens_view._process(0.0)
+				_arrive(game)
+				await _frames(20)
+				_save(out, "work_%d_%d" % [one, roundi(goal * 100.0)])
+		return
+	while sim.calendar.minute_of_day(sim.tick) < 19 * 60 + 25 or sim.bath.company() < sim.bath.guests.size() and sim.calendar.minute_of_day(sim.tick) < 20 * 60 + 50:
+		sim.step()
+	game.runner.clock.set_paused(true)
+	for id: int in sim.bath.guests:
+		var c: Citizen = sim.population.citizens[id]
+		print("triangles ", id, " act ", Citizen.Act.keys()[c.act], " until ", c.until_tick - sim.tick, " walk ", c.walk != null)
+	print("triangles guests ", sim.bath.guests, " there ", sim.bath.company(), " people ", sim.population.citizens.size(), " storm ", sim.weather.stormy(), " feast ", sim.feast.soon(), " workers ", b.workers)
+	await _frames(20)
+	_arrive(game)
+	game.bath._since.clear()
+	for id: int in sim.bath.guests:
+		game.bath._since[id] = sim.tick - 16.0
+	if part.ends_with("_panel"):  # what the building says
+		_look_at(game, b, Vector3(0, 0.8, 1.5), -25.0, 15.0)
+		game.build_tool.selected.emit(b.id)
+		await _frames(20)
+		_save(out, "panel")
+		return
+	for how: Array in [["wide", Vector3(-0.5, 0.8, 1.5), -25.0, 15.0], ["pool", Vector3(-3.3, 0.8, 3.0), -25.0, 8.0], ["edge", Vector3(-1.2, 1.0, 1.3), -100.0, 5.5], ["toe", Vector3(-3.4, 1.2, 4.6), 105.0, 5.5], ["back", Vector3(-3.6, 0.9, 2.4), 60.0, 7.0]]:
+		_look_at(game, b, how[1], how[2], how[3])
+		game.bath._seconds = 3.8
+		game.citizens_view._process(0.0)
+		_arrive(game)
+		await _frames(24)
+		_save(out, "guests_" + how[0])
 
 
 ## The press house: from all sides, being built, open, and at work by both recipes.

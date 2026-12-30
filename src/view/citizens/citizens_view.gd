@@ -83,7 +83,9 @@ class Drawn:
 
 
 ## The first key of every kind of piece in _pieces.
-enum Piece { BODY = 0, FAR = 100, HAIR = 200, BEARD = 300, TOOL = 400, WINTER = 500, WINTER_FAR = 600 }
+## Room for each kind of piece; two numbers for every entry of PersonMeshes.OUTFITS.
+const KIND := 200
+enum Piece { BODY = 0, FAR = KIND, HAIR = KIND * 2, BEARD = KIND * 3, TOOL = KIND * 4, WINTER = KIND * 5, WINTER_FAR = KIND * 6 }
 
 ## Numbers in PersonMeshes.WINTER, and the part of putting a coat on after which it is on.
 const OLD_CLOAK := 4
@@ -112,6 +114,7 @@ var fleet: FleetView
 ## Draws the game hunters carry (optional).
 var feast: FeastView
 var tavern: TavernView
+var bath: BathView
 var market: MarketView
 var office: OfficeView
 var wildlife: WildlifeView
@@ -364,6 +367,14 @@ func _process(delta: float) -> void:
 				var how := tavern.look(c)
 				place = how[0]
 				unload_pose = how[1]
+			var bathes := bath != null and _sim.bath.is_here(c)
+			if bathes:
+				if not bath.shows(c):
+					_forget(id)
+					continue
+				var how := bath.look(c)
+				place = how[0]
+				unload_pose = how[1]
 			var buys := _sim.market.place_of(c) if market else -1
 			if buys >= 0:
 				var how := market.look(c, buys, time)
@@ -465,6 +476,10 @@ func _process(delta: float) -> void:
 				pose = unload_pose
 				if parties and pose >= 76.0 and pose < 78.0 or drinks and InnWork.sits(pose) or not sews.is_empty():
 					pos.y -= SITTING * tall
+				elif bathes:
+					if BathWork.sits(pose):
+						pos.y -= SITTING * tall
+					bath.towel(c, Transform3D(basis, pos + basis * Vector3(0, 1.8, -0.1)))
 			elif c.walk:
 				if _on_water(pos):
 					_grow(_boats, boats + 1)
@@ -1347,6 +1362,8 @@ func _craft_load(c: Citizen) -> StringName:
 	var b: Building = _sim.buildings.buildings[c.building_id]
 	if b.def_id == TavernModels.TAVERN or b.def_id == InnModels.INN:
 		return TavernWork.carries(_sim, b, _turn_of(c, b.id), _seconds)
+	if b.def_id == BathModels.HOUSE:
+		return BathWork.carries(maxi(_turn_of(c, b.id), 0), _seconds, _dangles()) if b.status == ProductionSystem.Status.WORKING else &""
 	if b.def_id == HarbourOfficeModels.OFFICE:
 		return &""
 	if b.def_id == FishMarketModels.MARKET:
@@ -1354,6 +1371,11 @@ func _craft_load(c: Citizen) -> StringName:
 	if b.status != ProductionSystem.Status.WORKING or not b.cycle_active:
 		return &""
 	return LeatherWork.carries(b.def_id, _turn_of(c, b.id), _progress(b), b.recipe)
+
+
+## Whether somebody sits on the edge of the deck at the bathhouse, and could do with a towel.
+func _dangles() -> bool:
+	return _sim.bath.at_place(BathLife.EDGE) != null or _sim.bath.at_place(BathLife.EDGE + 1) != null
 
 
 ## The middle of a ship at a pier (INF = it is not there).
@@ -1912,7 +1934,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK
 		if def.tavern:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
-		if def.market or def.office:
+		if def.market or def.office or def.bath:
 			return Indoors.WORK
 		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == OilMillModels.MILL_HOUSE or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
@@ -2057,6 +2079,10 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		local = TavernWork.place(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 		local.z = deg_to_rad(local.z)
 		up = InnWork.floor_at(local) if def.inn else TavernModels.FLOOR - BuildingModels.FLOOR_Y
+	elif how == Indoors.WORK and def.bath:
+		local = BathWork.place(maxi(_turn_of(c, b.id), 0), _seconds, _dangles())
+		local.z = deg_to_rad(local.z)
+		up = BathModels.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
 	elif how == Indoors.WORK and def.office:
 		var stands: Vector4 = office.look(b)[0] if office else Vector4(def.work_spots[0].x, BuildingModels.FLOOR_Y, def.work_spots[0].y, 0.0)
 		local = Vector3(stands.x, stands.z, stands.w)
@@ -2568,6 +2594,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 	if def.market:
 		var turn := maxi(_turn_of(c, b.id), 0)
 		return MarketWork.pose(_sim, b, turn, _seconds, market != null and market.thief(b, turn))
+	if def.bath:
+		return BathWork.pose(maxi(_turn_of(c, b.id), 0), _seconds, _dangles())
 	if def.tavern:
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
@@ -2793,6 +2821,7 @@ class Look:
 	var workplace := -1
 	var at_home := false
 	var lamps := false
+	var robe := false
 	var outfit := &""
 	var number := 0
 	var hair := 0
@@ -2803,19 +2832,20 @@ class Look:
 
 func _look(c: Citizen, inside: Indoors) -> Look:
 	# the feast is no place for working clothes
-	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or inside >= Indoors.BENCH or c.act == Citizen.Act.FEAST or c.act == Citizen.Act.TAVERN
+	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or inside >= Indoors.BENCH or c.act == Citizen.Act.FEAST or c.act == Citizen.Act.TAVERN or c.act == Citizen.Act.BATH
 	if at_home and inside == Indoors.NO:
 		inside = Indoors.TABLE
 	var lamps := c.act == Citizen.Act.LAMPS
 	var l: Look = _looks.get(c.id)
-	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps:
+	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps and l.robe == (c.act == Citizen.Act.BATH):
 		return l
 	l = Look.new()
 	l.stage = c.stage
 	l.workplace = c.workplace_id
 	l.at_home = at_home
 	l.lamps = lamps
-	l.outfit = PersonMeshes.LAMPLIGHTER if lamps else outfit_of(c, inside)
+	l.robe = c.act == Citizen.Act.BATH
+	l.outfit = PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
 	l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
 	l.hair = hair_of(c, l.outfit)
 	l.colours = look_of(c, 0.0)
@@ -2862,14 +2892,15 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 	var tool := _tool_of(c, l.outfit, pose)
 	if tool != &"":
 		_put(Piece.TOOL + PersonMeshes.TOOLS.find(tool), at, data)
-	if _winter and inside == Indoors.NO and (wear.is_empty() or wear[0] == OLD_CLOAK):
+	if _winter and inside == Indoors.NO and c.act != Citizen.Act.BATH and (wear.is_empty() or wear[0] == OLD_CLOAK):
 		_put(Piece.TOOL + PersonMeshes.TOOLS.find(&"scarf" if c.id % 2 else &"scarf_green"), at, data)
 
 
 ## Outside, or at work in a yard or a shed.
 func _in_open(c: Citizen, inside: Indoors) -> bool:
 	if inside == Indoors.NO:
-		return not (_sim.tavern.indoors() and _sim.tavern.is_here(c))
+		# whoever goes to the hot spring in a robe has made up their mind
+		return c.act != Citizen.Act.BATH and not (_sim.tavern.indoors() and _sim.tavern.is_here(c))
 	if inside != Indoors.WORK:
 		return false
 	var b: Building = _sim.buildings.buildings.get(c.building_id)
@@ -2930,8 +2961,8 @@ func _put(key: int, at: Transform3D, look: Color) -> void:
 
 static func _piece(key: int) -> ArrayMesh:
 	@warning_ignore("integer_division")
-	var kind := key / 100 * 100
-	var i := key % 100
+	var kind := key / KIND * KIND
+	var i := key % KIND
 	match kind:
 		Piece.HAIR:
 			return PersonMeshes.hair(hair_styles()[i])
@@ -2966,8 +2997,12 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if pose >= OilWork.POUR:
+		return &""
 	if pose >= BRUSHING:
 		return &"horse_brush"
+	if outfit == BathModels.HOUSE:
+		return &"pail_pour" if pose >= BathWork.POUR and pose < BathWork.POUR + 2.0 else &"mop" if pose >= HarbourWork.MOP else &""
 	if outfit == StudModels.STUD and floori(pose) == ForgeWork.SHOE:
 		return &"cobbler_hammer"
 	if pose >= PotteryWork.TREAD:

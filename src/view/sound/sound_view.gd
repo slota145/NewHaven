@@ -31,6 +31,7 @@ var ships: ShipView
 var fleet: FleetView
 var feast: FeastView
 var tavern: TavernView
+var bath: BathView
 ## What was played, newest last (for the tests).
 var heard: Array[StringName] = []
 var ambience := Ambience.new()
@@ -140,7 +141,7 @@ func _on_chronicle(entry: Dictionary) -> void:
 	match String(entry.get("k", "")):
 		"ship_sighted", "ship_moored", "ship_launched", "mail_back", "guest_moored":
 			UiSound.play(&"bell", 5000)
-		"first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "tavern_gold", "feast_today":
+		"first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_bath", "tavern_gold", "feast_today":
 			UiSound.play(&"done", 4000)
 
 
@@ -270,7 +271,10 @@ func _look() -> void:
 	if citizens and citizens.has_campfire():
 		fires[2] = citizens.campfire_at()
 	_choose(&"fire", fires)
-	_choose(&"tavern", tavern.murmur() if tavern else ({} as Dictionary[int, Vector3]))
+	var talk := tavern.murmur() if tavern else ({} as Dictionary[int, Vector3])
+	if bath:
+		talk.merge(bath.murmur())
+	_choose(&"tavern", talk)
 	var hulls: Dictionary[int, Vector3] = {}
 	if ships and ships.visible:
 		hulls[1] = ships.hull_at()

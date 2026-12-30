@@ -37,21 +37,21 @@ func _model(def: BuildingDef) -> void:
 		ok = ok and box.position.x > -half.x - 0.1 and box.end.x < half.x + 0.1
 		ok = ok and box.position.z > -half.y - 0.1 and box.end.z < half.y + 0.35
 		ok = ok and absf(box.end.y - far.get_aabb().end.y) < 0.6
-		if def.chimney and not BreweryModels.has(def):  # the kettle there stands in the yard
+		if def.chimney and not BreweryModels.has(def) and not BathModels.has(def):  # the kettle stands in the yard, the dome is higher
 			ok = ok and absf(box.end.y - WorkshopModels.chimney_top(def).y) < 0.6
 		var parts := WorkshopModels.parts(def, by_look[which])
 		ok = ok and (parts["walls"] as Array).size() == (0 if def.open_walls else 4)
 		for wall: ArrayMesh in parts["walls"]:
 			ok = ok and _triangles(wall) > 10
 	# two wings and a tower, of which a settlement has one or two
-	check(ok and most < (22500 if InnModels.has(def) else 18000 if TavernModels.has(def) else 14000 if BreweryModels.has(def) else 11000 if GranaryModels.has(def) or WineryModels.has(def) or OilMillModels.has(def) else 7500), "%s: on its plot, simple from far away (at most %d triangles)" % [def.id, most])
+	check(ok and most < (22500 if InnModels.has(def) else 21000 if BathModels.has(def) else 18000 if TavernModels.has(def) else 14000 if BreweryModels.has(def) else 11000 if GranaryModels.has(def) or WineryModels.has(def) or OilMillModels.has(def) else 7500), "%s: on its plot, simple from far away (at most %d triangles)" % [def.id, most])
 	var b := by_look[0]
 	b.done = false
 	var heights: Array[float] = []
 	for progress: float in [0.0, 0.2, 0.5, 0.7, 0.9]:
 		heights.append(snappedf(BuildingModels.build(def, b, progress).get_aabb().end.y, 0.1))
-	# the linden tree of the inn was there before the house
-	check((InnModels.has(def) or heights[0] < 1.4 and heights[1] < 2.6) and heights[2] > 4.0 and heights[4] > heights[1], "%s: built in stages %s" % [def.id, heights])
+	# the linden tree of the inn was there before the house, and so were the boulders of the hot spring
+	check((InnModels.has(def) or BathModels.has(def) or heights[0] < 1.4 and heights[1] < 2.6) and heights[2] > 4.0 and heights[4] > heights[1], "%s: built in stages %s" % [def.id, heights])
 	b.done = true
 	# nobody works inside a thing: around the chest of everyone at a station there is only air
 	var faces := (WorkshopModels.parts(def, b)["base"] as ArrayMesh).get_faces()

@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -21,6 +21,8 @@ const PROBLEM_TEXT := {
 	Problem.NO_QUAY: "Dźwig musi stać na równym kamiennym nabrzeżu, przodem do wody i z przejściem za plecami",
 	Problem.NOT_HERE: "Tej krainie brakuje do tego skarbu",
 	Problem.NO_SEA: "Sól jest w morzu, więc morze musi być tuż obok",
+	Problem.NO_SPRING: "Łaźnia musi objąć gorące źródło",
+	Problem.SPRING: "Tu bije gorące źródło: to miejsce na łaźnię",
 	Problem.TOO_SMALL: "Za małe pole",
 	Problem.TOO_BIG: "Za duże pole",
 }
@@ -28,7 +30,7 @@ const FINISH_EVENT := &"building_finished"
 const ANNEX_EVENT := &"annex_finished"
 
 var buildings: Dictionary[int, Building] = {}
-## Building id per cell (0 = free).
+## Building id per cell (0 = free, HotSpring.MARK = the hot spring).
 var occupancy := PackedInt32Array()
 ## 1 where a field is: one can walk through it, though nobody likes to.
 var fields := PackedByteArray()
@@ -132,6 +134,8 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 	var rect := Rect2i(origin, rotated_size(def, rotation))
 	if rect.position.x < 0 or rect.position.y < 0 or rect.end.x > map.size or rect.end.y > map.size:
 		return Problem.OUTSIDE
+	if def.bath and not _sim.spring.fits(def, origin, rotation, flip and def.flips()):
+		return Problem.NO_SPRING
 	if def.slip:
 		return _check_shore(def, rect, rotation)
 	var deck := quay_under(def, rect)
@@ -181,7 +185,9 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 		if wet and ground - map.water_level > LandingStage.HIGHEST:
 			return Problem.HIGH_SHORE
 	for cell: int in cells:
-		if occupancy[cell] != 0:
+		if occupancy[cell] == HotSpring.MARK and not def.bath:
+			return Problem.SPRING
+		if occupancy[cell] > 0:
 			return Problem.OCCUPIED
 		if _sim.roads.has(cell):
 			return Problem.ROAD
@@ -523,7 +529,7 @@ func _field_problem(def: BuildingDef, cell: int) -> Problem:
 	if _sim.roads.has(cell):
 		return Problem.ROAD
 	if occupancy[cell] != 0:
-		return Problem.OCCUPIED
+		return Problem.OCCUPIED if occupancy[cell] > 0 else Problem.SPRING
 	for dz: int in range(-1, 2):
 		for dx: int in range(-1, 2):
 			if map.in_bounds(x + dx, z + dz):
@@ -667,6 +673,7 @@ func demolish(id: int) -> void:
 	_sim.stockpile.add_all(b.input)
 	_sim.stockpile.add_all(b.output)
 	_fill(b, 0)
+	_sim.spring.mark()
 	buildings.erase(id)
 	version += 1
 	_sim.paths.update_rect(b.rect())

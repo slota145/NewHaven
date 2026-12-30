@@ -100,7 +100,7 @@ Row 5, people, front and 3/4 view: a dyer woman and man in a cream shirt with ro
 Plain light grey background, even soft lighting, no animals, no text.
 ```
 
-## 9. Gorące źródło z łaźnią (odpoczynek dla osadników)
+## 9. ✅ Gorące źródło z łaźnią (odpoczynek dla osadników)
 ```
 Voxel art reference sheet of a public bathhouse built around a natural hot spring for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, stone, timber framing and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Footprint about 16 m x 13 m, NOT a plain rectangle, grown around the rocks: an irregular steaming turquoise pool among smooth grey boulders with pale mineral edges, wide stone steps into the water, a wooden deck with benches; beside it a warm sandstone bathhouse with an octagonal tower, a red tile roof with a steaming lantern on top, an arcade of three round arches, a low timber wing for changing clothes with a row of pegs and wooden shoes; a small wooden water channel, lanterns on posts, ferns and flowers between the stones.

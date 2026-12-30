@@ -440,6 +440,8 @@ func _refresh() -> void:
 	var recipe := UiStyle.goods_text(ProductionSystem.outputs(b, def) if def.harvest == &"tree" else _sim.gifts.harvest(b, def), _goods)
 	if def.inn:
 		recipe = "Wieczorem potańcówka albo kręgle, a kto na starość nie pracuje, już po południu gra w warcaby. Osadnicy mają wszystko za darmo: dorośli piwo i cydr, dzieci sok z jabłek, a do tego ser i szarlotkę. Płacą tylko marynarze. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
+	elif def.bath:
+		recipe = "Wodę grzeje samo źródło, a wstęp jest wolny. Kto się tu wygrzał, jest nazajutrz wypoczęty i pracuje trochę żwawiej, a umyty mydłem jeszcze dzień dłużej. Jedna kostka starcza dla %d osób." % BathLife.LATHER
 	elif def.tavern:
 		recipe = "Marynarze płacą złotem za piwo i cydr, a gdy ich brak, za rybę i ser. Dla naszych załóg i osadników wszystko jest za darmo. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
 	elif def.office:
@@ -481,7 +483,7 @@ func _refresh() -> void:
 	if def.sown():
 		_add_field(lines, b, def)
 	else:
-		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.market or def.office else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.bath or def.market or def.office else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if gift != "":
 		lines.append(gift)
 	if not b.cells.is_empty():
@@ -490,6 +492,8 @@ func _refresh() -> void:
 	lines.append(_status_line(status))
 	if def.tavern:
 		_add_tavern(lines, b, status)
+	elif def.bath:
+		_add_bath(lines, b)
 	elif def.market:
 		_add_market(lines, b)
 	elif def.office:
@@ -560,7 +564,7 @@ func _refresh() -> void:
 		lines.append("Dojazd wozem: %s" % ("jest" if _sim.logistics.on_cart_road(b, _sim.logistics.makes_food(b)) else "brak — doprowadź drogę do drzwi i do magazynu"))
 	_write(lines)
 	_bar.value = ProductionSystem.progress(b, def)
-	_bar.visible = def.harvest not in OWN_PACE and not def.office
+	_bar.visible = def.harvest not in OWN_PACE and not def.office and not def.bath
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
 
 
@@ -1000,6 +1004,15 @@ func _add_market(lines: PackedStringArray, b: Building) -> void:
 	lines.append("Do domów trafiło już ryb: %d, kucharzom ze statków: %d (złoto %d)." % [market.given, market.sold, market.earned])
 	if b.input.get(FishMarket.FISH, 0) <= 0:
 		lines.append("Lady są puste: potrzeba ryb od rybaków. Bez targu nikt nie głoduje, wszyscy jedzą wtedy z magazynu jak zwykle.")
+
+
+## Who is in the water now, and how much soap there is.
+func _add_bath(lines: PackedStringArray, b: Building) -> void:
+	@warning_ignore("integer_division")
+	lines.append("Teraz w łaźni: %d.  Czynne od %d do %d." % [_sim.bath.company(), BathLife.OPEN / 60, BathLife.CLOSE / 60])
+	lines.append("Po południu grzeją się starsi, wieczorem kilkoro sąsiadów: najpierw ci, którzy najdłużej nie byli.")
+	if b.input.get(BathLife.SOAP, 0) <= 0 and _sim.bath.lather <= 0:
+		lines.append("Mydła brak (robi je olejarnia), ale woda i tak ciepła!")
 
 
 ## Who is there now, what the house has earned, and what it is short of.

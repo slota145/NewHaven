@@ -95,6 +95,9 @@ extends Resource
 @export var inn := false
 ## A fish market: people of the settlement fetch fish there for supper.
 @export var market := false
+## A bathhouse: it stands over the hot spring (its cells in the footprint: a square) and people sit in the water.
+@export var bath := false
+@export var pool := Rect2i()
 ## The harbour master's office with the board of ships.
 @export var office := false
 ## Its workers drive carts (one each), which go only on roads.
@@ -107,9 +110,9 @@ func employs() -> bool:
 
 
 ## Has work of its own (others who are employed carry goods): also a shipyard, whose ships are no goods, and the
-## harbour master's office, which makes nothing at all but knows everything.
+## harbour master's office, which makes nothing at all but knows everything, and the bathhouse.
 func works() -> bool:
-	return produces() or slip or office
+	return produces() or slip or office or bath
 
 
 func produces() -> bool:

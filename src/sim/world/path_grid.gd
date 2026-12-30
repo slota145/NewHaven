@@ -148,6 +148,9 @@ func _read_all() -> void:
 	for id: int in _sim.buildings.buildings:
 		for cell: int in _sim.buildings.cells_of(_sim.buildings.buildings[id]):
 			more[cell] = true
+	if _sim.spring and _sim.spring.exists():
+		for cell: int in FieldPlan.rect_cells(_sim.spring.rect(), size):
+			more[cell] = true
 	for cells: Dictionary in [_sim.buildings.decks, levels, _map.height_edits] + ([_sim.gardens.cells] if _sim.gardens else []) \
 			+ ([_sim.harbour.layout.blocked] if _sim.harbour else []):
 		for cell: int in cells:

@@ -478,6 +478,9 @@ func _draw_signs() -> void:
 	var home := heart()
 	var at := on_screen(home)
 	var font := UiTheme.title_font
+	var spring := _sim.spring
+	if spring.exists() and far < 1.0 and (spring.house() == null or not spring.house().done) and _known_at(spring.middle()):
+		_stamp("spring", on_screen(spring.middle()) + Vector2(0, 14), 46.0, 1.0 - far)
 	if far < 1.0 and stage == 0:
 		_stamp("camp", on_screen(chart.camp) + Vector2(0, 14), 54.0, 1.0 - far)
 	if far > 0.0:

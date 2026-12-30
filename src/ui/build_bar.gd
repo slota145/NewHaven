@@ -9,7 +9,7 @@ signal opened
 ## The groups: [symbol, name, categories of buildings (BuildingDef.category), single buildings that belong here].
 const GROUPS: Array[Array] = [
 	["road", "Drogi", [], []],
-	["house", "Domy", [&"housing"], []],
+	["house", "Domy", [&"housing"], [&"bathhouse"]],
 	["bread", "Jedzenie", [&"food"], []],
 	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard", &"olive_grove"]],
 	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"stud", &"dairy", &"apiary"]],

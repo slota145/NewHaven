@@ -176,7 +176,7 @@ func _rank(c: Citizen) -> int:
 	if work == null:
 		return 0 if c.stage == Citizen.Stage.ELDER else 1
 	var def: BuildingDef = _sim.building_defs[work.def_id]
-	if def.tavern or def.market or def.office or def.carts or SeaFishing.fishes(def) or Hunting.hunts_here(def) or def.crane:
+	if def.tavern or def.bath or def.market or def.office or def.carts or SeaFishing.fishes(def) or Hunting.hunts_here(def) or def.crane:
 		return -1  # they are away then, or needed until late
 	return 2 if def.id == &"harbour_store" or def.slip else 3
 

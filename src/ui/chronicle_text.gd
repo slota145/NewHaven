@@ -131,6 +131,8 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwsze oliwki zebrane! Ktoś spróbował jednej prosto z drzewa. Nie powtórzy tego i nikomu nie poleca."
 		"first_oil":
 			return "Rodzina %s smaży na własnej oliwie! Pod oknem przypadkiem spaceruje dziś pół osady." % a
+		"first_bath":
+			return "Łaźnia przy gorącym źródle otwarta! Pierwsza osoba w wodzie: %s. Wyjść nie chce do tej pory." % a
 		"first_soap":
 			return "Rodzina %s ma mydło! Najmłodsi twierdzą, że to podstęp, ale bańki im się podobają." % a
 		"first_lamplighter":
@@ -267,7 +269,7 @@ static func symbol(kind: String) -> String:
 			return "rings"
 		"moved_in", "to_camp", "founded":
 			return "house"
-		"first_pots", "first_roof", "first_oil", "first_soap", "first_town_house":
+		"first_pots", "first_roof", "first_oil", "first_soap", "first_bath", "first_town_house":
 			return "house"
 		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm", "first_lamplighter":
 			return "people"

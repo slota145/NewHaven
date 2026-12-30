@@ -189,6 +189,11 @@ func _initialize() -> void:
 		Color(0.9, 0.84, 0.68), Color(0.76, 0.32, 0.22), 2.6, true,
 		{"workers": 2, "inputs": {&"olives": 4}, "outputs": {&"oil": 2}, "second": [{&"olives": 3, &"wood": 1}, {&"soap": 4}], "time": 120, "fertile": &"olives", "buffer": 6, "jobs": ["oliwiarz", "oliwiarka"]}, [],
 		{"luxury": true, "spots": [Vector3(1.1, 3.0, 0), Vector3(-2.92, 1.98, 209)], "poses": ["stand", "stand"], "gaps": [Rect2i(5, 0, 7, 2), Rect2i(0, 8, 5, 2)], "door": Vector2i(6, 10), "fill": 8})
+	_building(&"bathhouse", "Łaźnia", &"storage", Vector2i(16, 13), {&"wood": 24, &"planks": 30, &"stone": 60}, 720,
+		"Stoi nad gorącym źródłem, więc wodę grzeje jej sama ziemia. Po południu wygrzewają się tu starsi, a wieczorem zagląda kilkoro sąsiadów, za każdym razem inni. Kto się wymoczył, jest nazajutrz wypoczęty, a kto dostał mydło, nawet dwa dni.",
+		Color(0.9, 0.84, 0.68), Color(0.76, 0.32, 0.22), 3.0, true,
+		{"workers": 2, "inputs": {&"soap": 1}, "outputs": {}, "time": 60, "bath": true, "pool": Rect2i(1, 6, 7, 7), "jobs": ["łaziebny", "łaziebna"]}, [],
+		{"spots": [Vector3(4.02, 3.35, -90), Vector3(5.3, 4.2, 180)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 3, 2), Rect2i(14, 8, 2, 5)], "door": Vector2i(13, 13), "fill": 8})
 	_building(&"mill", "Młyn", &"food", Vector2i(6, 6), {&"wood": 14, &"planks": 14}, 480,
 		"Wiatrak miele zboże na mąkę. Jeden młyn starcza na sześć pól.", Color(0.6, 0.42, 0.27), Color(0.36, 0.41, 0.47), 5.4, false,
 		{"workers": 1, "inputs": {&"grain": 6}, "outputs": {&"flour": 6}, "time": 35, "buffer": 6, "jobs": ["młynarz", "młynarka"]}, [],
@@ -625,6 +630,8 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.on_quay = production.get("on_quay", false)
 		def.tavern = production.get("tavern", false)
 		def.market = production.get("market", false)
+		def.bath = production.get("bath", false)
+		def.pool = production.get("pool", Rect2i())
 		def.office = production.get("office", false)
 		def.inn = production.get("inn", false)
 		def.work_radius = production.get("radius", 0)

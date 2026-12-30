@@ -87,6 +87,9 @@ func _run() -> void:
 		if id == HutModels.HUT:
 			_offsets = []
 			looks.append(_split_wood())
+		if id == BathModels.HOUSE:
+			_offsets = []
+			looks.append(BathModels.still_water())
 		if id == TarModels.YARD:
 			_offsets = []
 			var turf := MeshBuilder.new()

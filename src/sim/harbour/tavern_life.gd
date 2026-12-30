@@ -473,7 +473,7 @@ func _neighbours(b: Building) -> Array[Citizen]:
 	var some: Array[Citizen] = []
 	for id: int in _sim.population.citizens:
 		var c: Citizen = _sim.population.citizens[id]
-		if c.stage == Citizen.Stage.CHILD or c.workplace_id == b.id or evening.has(id) or c.act == Citizen.Act.ABOARD:
+		if c.stage == Citizen.Stage.CHILD or c.workplace_id == b.id or evening.has(id) or _sim.bath.guests.has(id) or c.act == Citizen.Act.ABOARD:
 			continue
 		if Walk.centre(_sim.routine.home_cell(c), _sim.region.size).distance_to(b.middle()) <= WALK:
 			some.append(c)
