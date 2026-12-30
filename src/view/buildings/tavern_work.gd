@@ -192,7 +192,7 @@ static func guest_pose(place: int, good: StringName, company: bool, robbed: bool
 	var t := fposmod(time + pair * 7.7, EVENING)
 	var teller := (floori((time + pair * 7.7) / EVENING) + place) % 2 == 0
 	if company:
-		if t < CLINK and good in TavernLife.DRINKS:
+		if t < CLINK and TavernLife.drink(good):
 			return TOAST + t / CLINK * 0.998
 		if t >= CLINK and t < TALK and teller:
 			return STORY + fposmod((t - CLINK) / 5.2, 1.0) * 0.998

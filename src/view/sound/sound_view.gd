@@ -141,7 +141,7 @@ func _on_chronicle(entry: Dictionary) -> void:
 	match String(entry.get("k", "")):
 		"ship_sighted", "ship_moored", "ship_launched", "mail_back", "guest_moored":
 			UiSound.play(&"bell", 5000)
-		"first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_bath", "tavern_gold", "feast_today":
+		"first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_bath", "tavern_gold", "feast_today":
 			UiSound.play(&"done", 4000)
 
 

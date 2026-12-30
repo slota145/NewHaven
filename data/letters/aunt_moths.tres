@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_um5vh"]
+
+[resource]
+script = ExtResource("1_um5vh")
+id = &"aunt_moths"
+writer = &"aunt"
+text = "Mole zjadły wujowi płaszcz. Zostały guziki, i to nie wszystkie. Podobno macie na nie jakieś pachnące woreczki?"
+thanks = "Mole wyprowadziły się do sąsiadki. Wysłałam jej jeden woreczek, niech wie, że nie mam żalu."
+wants = Dictionary[StringName, int]({
+&"sachets": 12
+})
+reward = Dictionary[StringName, int]({
+&"gold": 13
+})

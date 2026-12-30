@@ -56,6 +56,11 @@ func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
 		var m := MeshBuilder.new()
 		TarWork.thing(m, what)
 		_things[what] = _many(m.build(), _wood, false)
+	for what: StringName in [&"hot_mug", &"steam_puff"]:
+		var m := MeshBuilder.new()
+		SpiceWork.thing(m, what)
+		WorkshopModels._mark(m, 0)
+		_things[what] = _many(m.build(), _wood, false)
 	_things[&"cook_basket"] = _many(PortMeshes.fish_basket(), _wood, false)
 	for what: StringName in [&"pin", &"skittle_ball", &"piece_white", &"piece_black", &"juice_mug", &"plate_pie", &"pie_whole"]:
 		var m := MeshBuilder.new()
@@ -268,9 +273,18 @@ func _serve(b: Building, place: int, good: StringName, pose: float, inside: bool
 		elif not InnWork.lifts(pose):
 			_put(&"juice_mug", there)
 		return
-	if good in TavernLife.DRINKS:
-		if not TavernWork.lifts(pose):
+	if TavernLife.drink(good):
+		if TavernWork.lifts(pose):
+			return
+		if good != TavernLife.MULLED:
 			_put(&"table_mug", there)
+			return
+		_put(&"hot_mug", there)
+		for i: int in 3:
+			# it steams
+			var t := fposmod(_seconds * 0.45 + i / 3.0 + place * 0.21, 1.0)
+			var size := smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.6, 1.0, t)) * (0.8 + 0.8 * t)
+			_put(&"steam_puff", Transform3D(Basis(Vector3.UP, t * 2.0 + i).scaled(Vector3.ONE * maxf(size, 0.01)), there.origin + Vector3(0.03 * sin(t * 7.0 + i), 0.17 + 0.34 * t, 0.02 * cos(t * 5.0 + i))))
 	else:
 		_put(&"plate_truffles" if good == TavernLife.TREAT else &"plate_cheese" if good == &"cheese" else &"plate_fish", there)
 
@@ -436,10 +450,11 @@ func _person(ship: int, number: int, at: Transform3D, pose: float, good := &"", 
 		_people[tool] = _many(PersonMeshes.tool(tool), _look, true)
 	if tool != &"":
 		_figure(tool, at, data)
-	if TavernWork.lifts(pose) and good in TavernLife.DRINKS:
-		if not _people.has(&"mug"):
-			_people[&"mug"] = _many(PersonMeshes.tool(&"mug"), _look, true)
-		_figure(&"mug", at, data)
+	if TavernWork.lifts(pose) and TavernLife.drink(good):
+		var mug := &"mug_red" if good == TavernLife.MULLED else &"mug"
+		if not _people.has(mug):
+			_people[mug] = _many(PersonMeshes.tool(mug), _look, true)
+		_figure(mug, at, data)
 	if ears:
 		ears.hear(-1000 - ship * 10 - number, pose, at.origin)
 

@@ -20,6 +20,13 @@ const INN_FOOD: Array[StringName] = [&"cheese", JUICE]
 ## A dish for connoisseurs: every third thing served, as long as there are truffles.
 const TREAT := &"truffles"
 const KEEP_TREAT := 4
+## From autumn on, and in the rain, the innkeeper warms the drinks with a pinch of spices: guests pay half as much again
+## for such a mug, and settlers do not feel the cold until the next noon. One pinch is enough for so many mugs.
+const SPICES := &"spices"
+const MULLED := &"mulled"
+const PINCH := 4
+const DEARER := 150
+const WARM_UNTIL := 12 * 60
 ## How much of each it keeps ready.
 const KEEP_DRINKS := 12
 const KEEP_FOOD := 8
@@ -113,8 +120,13 @@ var treated: Dictionary[int, StringName] = {}
 ## Money that is not a whole coin yet (hundredths), by building; coins and guests so far.
 var till: Dictionary[int, int] = {}
 var earned := 0
+## Mugs that can still be warmed with the pinch that is in the pot, by building.
+var pots: Dictionary[int, int] = {}
+var _warmed_told := false
 var served := 0
 var _next: Dictionary[int, int] = {}
+## What the last drink was worth before it was warmed.
+var _worth := 0
 var _count := 0
 ## Workers in good spirits whose minute counts twice now, per building.
 var _brisk: Dictionary[int, int] = {}
@@ -178,7 +190,7 @@ func status(b: Building) -> ProductionSystem.Status:
 
 
 static func wanted(good: StringName) -> int:
-	return KEEP_DRINKS if good in DRINKS else KEEP_TREAT if good == TREAT else KEEP_FOOD
+	return KEEP_DRINKS if good in DRINKS else KEEP_TREAT if good in [TREAT, SPICES] else KEEP_FOOD
 
 
 ## Who sits or stands at a place now: Guest, Citizen, or null.
@@ -268,7 +280,7 @@ func _serve(g: Guest, b: Building) -> void:
 	# they pay what it is worth, coin by coin
 	var values := _sim.balance.trade_values
 	@warning_ignore("integer_division")
-	till[b.id] = till.get(b.id, 0) + int(values.get(good, 0)) * 100 / int(values[Letters.GOLD])
+	till[b.id] = till.get(b.id, 0) + (_worth * DEARER if good == MULLED else int(values.get(good, 0)) * 100) / int(values[Letters.GOLD])
 	while till[b.id] >= 100:
 		till[b.id] -= 100
 		b.output[Letters.GOLD] = b.output.get(Letters.GOLD, 0) + 1
@@ -296,8 +308,35 @@ func _pour(b: Building, turn: int, child := false) -> StringName:
 			if b.input.get(good, 0) > 0:
 				b.input[good] -= 1
 				served += 1
-				return good
+				return MULLED if good in DRINKS and _warms(b, good) else good
 	return &""
+
+
+## Something to drink, warm or cold.
+static func drink(good: StringName) -> bool:
+	return good == MULLED or good in DRINKS
+
+
+## It is the weather for something hot.
+func chilly() -> bool:
+	return _sim.weather.raining() or _sim.calendar.season(_sim.tick) >= 2
+
+
+## Whether the drink is served hot; takes a pinch of spices when the pot has none.
+func _warms(b: Building, good: StringName) -> bool:
+	if not chilly():
+		return false
+	if pots.get(b.id, 0) <= 0:
+		if b.input.get(SPICES, 0) <= 0:
+			return false
+		b.input[SPICES] -= 1
+		pots[b.id] = PINCH
+	pots[b.id] -= 1
+	_worth = int(_sim.balance.trade_values.get(good, 0))
+	if not _warmed_told:
+		_warmed_told = true
+		_sim.chronicle.add(&"first_mulled", [])
+	return true
 
 
 # --- sailors ------------------------------------------------------------------------------------------------
@@ -623,6 +662,9 @@ func _treat() -> void:
 			var good := _pour(b, id, c.stage == Citizen.Stage.CHILD)
 			if good != &"":
 				treated[id] = good
+				if good == MULLED:
+					@warning_ignore("integer_division")
+					c.warm_until = maxi(c.warm_until, (_sim.tick / GameCalendar.MINUTES_PER_DAY + 1) * GameCalendar.MINUTES_PER_DAY + WARM_UNTIL)
 
 
 # --- the day after ------------------------------------------------------------------------------------------
@@ -664,7 +706,7 @@ func to_dict() -> Dictionary:
 	for g: Guest in sailors:
 		list.append(g.to_dict())
 	return {"sailors": list, "evening": evening.duplicate(true), "treated": treated.duplicate(), "till": till.duplicate(), "earned": earned,
-		"served": served, "next": _next.duplicate(), "count": _count, "told": _told_day}
+		"served": served, "next": _next.duplicate(), "count": _count, "told": _told_day, "pots": pots.duplicate(), "mulled": _warmed_told}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -686,6 +728,8 @@ func from_dict(d: Dictionary) -> void:
 	served = int(d.get("served", 0))
 	_count = int(d.get("count", 0))
 	_told_day = int(d.get("told", -1))
+	pots = _numbers(d.get("pots", {}))
+	_warmed_told = bool(d.get("mulled", false))
 
 
 static func _numbers(d: Dictionary) -> Dictionary[int, int]:

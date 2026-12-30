@@ -161,7 +161,7 @@ func _run() -> void:
 		await _tavern_people(game, out, part)
 		quit()
 		return
-	if part in ["inn_day", "inn_evening", "inn_play", "inn_inside", "inn_close"]:
+	if part in ["inn_day", "inn_evening", "inn_play", "inn_inside", "inn_close", "inn_mulled"]:
 		await _inn_people(game, out, part)
 		quit()
 		return
@@ -211,6 +211,14 @@ func _run() -> void:
 		return
 	if part == "olive_home":
 		await _tiled_homes(game, out, true)
+		quit()
+		return
+	if part.begins_with("spice_"):
+		await _spice_garden(game, out, part)
+		quit()
+		return
+	if part.begins_with("dry_"):
+		await _spice_house(game, out, part)
 		quit()
 		return
 	if part.begins_with("olive_"):
@@ -6058,6 +6066,8 @@ func _inn_people(game: Node, out: String, part: String) -> void:
 	_clear_around(game, middle, 26.0)
 	sim.buildings._on_finished({"data": {"id": b.id}})
 	b.input.assign({&"beer": 9, &"cider": 9, &"apples": 7, &"cheese": 5})
+	if part == "inn_mulled":
+		sim.tick += 13 * GameCalendar.MINUTES_PER_DAY
 	if part == "inn_inside":
 		sim.tick += 18 * GameCalendar.MINUTES_PER_DAY
 	_hour(sim, 15 if part == "inn_day" else 20)
@@ -6097,6 +6107,9 @@ func _inn_people(game: Node, out: String, part: String) -> void:
 		c.building_id = b.id
 		c.cell = sim.routine.door_cell(b)
 		game.tavern._since[c.id] = sim.tick - 50.0
+	if part == "inn_mulled":
+		for id: int in sim.tavern.treated:
+			sim.tavern.treated[id] = TavernLife.MULLED
 	print("guests ", n, " indoors ", sim.tavern.indoors())
 	_arrive(game)
 	game._ui.visible = false
@@ -6106,7 +6119,7 @@ func _inn_people(game: Node, out: String, part: String) -> void:
 		views = []
 		for t: float in [2.2, 2.9, 4.0, 4.9, 6.5, 9.0]:
 			views.append([Vector3(1.6, 0.8, -5.6), 160.0, 10.0, t])
-	elif part == "inn_close":
+	elif part in ["inn_close", "inn_mulled"]:
 		views = [[Vector3(-2.1, 0.9, 5.7), 20.0, 5.0, 2.0], [Vector3(2.75, 0.8, 2.9), 10.0, 5.0, 2.0], [Vector3(2.2, 0.8, 4.4), -60.0, 5.5, 14.0], [Vector3(-4.4, 0.9, 5.3), 25.0, 5.5, 3.0], [Vector3(-1.5, 1.2, 3.0), 15.0, 7.0, 3.0]]
 	elif part == "inn_inside":
 		game.build_tool.selected.emit(b.id)
@@ -7196,6 +7209,189 @@ func _vines(game: Node, out: String, part: String) -> void:
 				await _frames(16)
 				_save(out, "work_" + does)
 				break
+
+
+## The spice garden through the year (_look, _small), at work (_work), the interface (_ui).
+func _spice_garden(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.gifts.fertile = &"spices"
+	sim.setup.free_building = true
+	sim.population.add_settlers(8, 0)
+	sim.stockpile.add(&"bread", 900)
+	var size := sim.region.size
+	var def: BuildingDef = sim.building_defs[&"spice_garden"]
+	var cells := PackedInt32Array()
+	var o := Vector2i.ZERO
+	var wide := Vector2i(9, 9) if part.ends_with("_small") else Vector2i(15, 13)
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	for i: int in 900:
+		var at := camp + Vector2i((i % 30 - 15) * 4, (i / 30 - 15) * 4)
+		var plan := sim.buildings.plan_field(&"spice_garden", FieldPlan.rect_cells(Rect2i(at, wide), size))
+		if plan.cells.size() > cells.size():
+			cells = plan.cells
+			o = at
+	var middle := sim.region.index(o.x + wide.x / 2, o.y + wide.y / 2)
+	_clear_around(game, middle, 18.0)
+	if part.ends_with("_ui"):
+		_hour(sim, 11)
+		game.build_bar.open(3)
+		_look(game, middle, 30.0, 30.0)
+		await _frames(20)
+		_save(out, "cards")
+		game.field_tool.start(&"spice_garden")
+		game.field_tool.draw_stroke([o, o + wide - Vector2i.ONE] as Array[Vector2i])
+		await _frames(20)
+		_save(out, "drawing")
+		game.field_tool.cancel()
+	var b: Building = sim.buildings.buildings[sim.buildings.place_field(&"spice_garden", cells, &"")]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	await _frames(3)
+	var node: SpiceNode = game.buildings_view.field(b.id)
+	print("triangles spice plants ", node.crop.size(), " pond ", node.pond, " ", node.keep_off)
+	b.wanted_workers = 0
+	b.harvested = true
+	if part.ends_with("_look") or part.ends_with("_small") or part.ends_with("_snow"):
+		for goal: Array in ([["winter", 21.0, 0.3]] if part.ends_with("_snow") else [["ripe", 9.0, 0.6]] if part.ends_with("_small") else [["green", 6.5, 0.3], ["ripe", 9.0, 0.6]]):
+			sim.tick = roundi((goal[1] as float) * GameCalendar.MINUTES_PER_DAY)
+			sim.tick += 660 - sim.calendar.minute_of_day(sim.tick)
+			Farming.put(b, def, goal[2], sim.tick)
+			b.sown_tick = sim.tick - 3 * GameCalendar.MINUTES_PER_DAY
+			_look(game, middle, 30.0, 17.0)
+			await _frames(45)
+			_save(out, "a_" + goal[0])
+			if goal[0] == "ripe":
+				_look(game, middle, 150.0, 8.0)
+				await _frames(20)
+				_save(out, "b_" + goal[0])
+				_look(game, middle, 30.0, 70.0)
+				await _frames(20)
+				_save(out, "c_" + goal[0])
+		return
+	b.wanted_workers = 2
+	b.harvests = 1
+	sim.tick = 10 * GameCalendar.MINUTES_PER_DAY
+	b.sown_tick = 5 * GameCalendar.MINUTES_PER_DAY
+	if part.ends_with("_ui"):
+		_hour(sim, 11)
+		game.build_tool.selected.emit(b.id)
+		for goal: Array in [["grows", 0.4], ["picking", 0.7]]:
+			Farming.put(b, def, goal[1], sim.tick)
+			await _frames(20)
+			_save(out, "panel_" + goal[0])
+		return
+	_hour(sim, 6)
+	_hour(sim, 9)
+	for k: int in 900:
+		Farming.put(b, def, 0.7, sim.tick)
+		var who := sim.workforce.workers_of(b.id)
+		var minute := sim.calendar.minute_of_day(sim.tick)
+		if who.size() >= 2 and who.all(func(c: Citizen) -> bool: return c.walk == null and c.act == Citizen.Act.WORK) and minute > 500 and minute < 1000:
+			break
+		sim.step()
+	game.runner.clock.set_paused(true)
+	var workers := sim.workforce.workers_of(b.id)
+	for does: StringName in [&"pick_low", &"pick_high", &"pull", &"carry"]:
+		var from := 0.87 if does == &"carry" else 0.64
+		for i: int in 1500:
+			Farming.put(b, def, from + i * 0.0001, sim.tick)
+			node.grow(sim.farming.progress(b, def), 0)
+			var j := node.job(game.citizens_view._station.get(workers[0].id, 0), from + i * 0.0001, 7)
+			if j.does == does and j.step > (0.7 if does == &"pull" else 0.3):
+				_look_near(game, Vector3(j.at.x, j.at.y + 0.8, j.at.z), rad_to_deg(j.at.w) + 60.0, 6.0)
+				game.citizens_view._process(0.0)
+				_arrive(game)
+				await _frames(20)
+				_save(out, "work_" + does)
+				break
+	Farming.put(b, def, 0.7, sim.tick)
+	_look(game, middle, 30.0, 14.0)
+	await _frames(20)
+	_save(out, "work_wide")
+
+
+## The drying house: from all sides, being built, open, and at work by both recipes.
+func _spice_house(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.gifts.fertile = &"spices"
+	sim.setup.free_building = true
+	sim.population.add_settlers(3, 0)
+	sim.stockpile.add(&"bread", 90)
+	if part.ends_with("_snow"):
+		sim.tick += 20 * GameCalendar.MINUTES_PER_DAY
+	var id := SpiceHouseModels.HOUSE
+	var size := sim.region.size
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var o := Vector2i.ZERO
+	for i: int in 900:
+		var at := camp + Vector2i((i % 30 - 15) * 3, (i / 30 - 15) * 3)
+		if o == Vector2i.ZERO and sim.buildings.check(id, at, 0) == BuildingSystem.Problem.NONE:
+			o = at
+	var b: Building = sim.buildings.buildings[sim.buildings.place(id, o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * int(b.middle().y) + int(b.middle().x)
+	_clear_around(game, middle, 14.0)
+	_hour(sim, 10)
+	if part.ends_with("_site"):
+		for p: float in [0.05, 0.3, 0.45, 0.6, 0.75, 0.93]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 335.0, 24.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	_hour(sim, 9)
+	b.input[&"fresh_spices"] = 20
+	b.output[&"spices"] = 9
+	b.output[&"sachets"] = 12
+	if part.ends_with("_look") or part.ends_with("_snow"):
+		for yaw: float in ([335.0] if part.ends_with("_snow") else [335.0, 25.0, 90.0, 180.0]):
+			_look(game, middle, yaw, 24.0)
+			await _frames(40 if part.ends_with("_snow") else 12)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, 335.0, 60.0)
+		await _frames(10)
+		_save(out, "far")
+		return
+	if part.ends_with("_open"):
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, 335.0, 14.0)
+		await _frames(30)
+		_save(out, "open")
+		return
+	var def: BuildingDef = sim.building_defs[id]
+	for i: int in 400:
+		sim.step()
+		b.input[&"fresh_spices"] = 20
+		var who := sim.workforce.workers_of(b.id)
+		if who.size() > 1 and who.all(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null) and b.status == ProductionSystem.Status.WORKING:
+			break
+	game.runner.clock.set_paused(true)
+	b.cycle_active = true
+	b.input[&"fresh_spices"] = 20
+	b.input[&"wool"] = 3
+	b.output[&"spices"] = 9
+	b.output[&"sachets"] = 12
+	var bags := part.ends_with("_bags")
+	b.recipe = int(bags)
+	for goal: float in ([0.3] if bags else [0.15, 0.5, 0.78, 0.87, 0.915]):
+		b.work = roundi(goal * ProductionSystem.cycle_work(b, def))
+		for one: int in 2:
+			if one == 1 and goal in [0.5, 0.78, 0.915]:
+				continue
+			var at := SpiceWork.place(one, goal, bags)
+			_look_at(game, b, Vector3(at.x, 0.9, at.y), -28.0 if one == 0 else 30.0, 5.5)
+			game.citizens_view._process(0.0)
+			_arrive(game)
+			await _frames(20)
+			_save(out, "work_%d_%d" % [roundi(goal * 100.0), one])
+	b.work = roundi(0.6 * ProductionSystem.cycle_work(b, def))
+	_look(game, middle, 340.0, 14.0)
+	await _frames(40)
+	_save(out, "work_wide")
 
 
 ## An olive grove through the years (_look), at work (_work), the interface (_ui).

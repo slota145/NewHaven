@@ -58,14 +58,14 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.buildings[id]
 		if def.field:
-			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _vineyard() if def.vines else _olive_grove() if def.olive_trees else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
+			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _vineyard() if def.vines else _olive_grove() if def.olive_trees else _spice_garden() if def.spice_beds else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
 			continue
 		var b := Building.new()
 		b.id = 3
@@ -381,6 +381,8 @@ static func _good(id: StringName) -> ArrayMesh:
 			VineModels.thing(m, &"grapes_big")
 		&"olives":
 			OliveModels.thing(m, &"olives_big")
+		&"fresh_spices", &"sachets":
+			SpiceWork.thing(m, &"fresh_big" if id == &"fresh_spices" else &"sachets_big")
 		&"oil", &"soap":
 			OilWork.thing(m, StringName(id + "_big"))
 		&"wine", &"raisins":
@@ -624,6 +626,28 @@ static func _olive_grove() -> ArrayMesh:
 		m.append(OliveModels.tree_shape(2 + i, OliveModels.Look.RIPE, i), Transform3D(Basis(Vector3.UP, 0.8 * i), Vector3(1.45 + 2.3 * i, 0.0, 1.45 + 0.5 * i)))
 	for i: int in 9:
 		m.box(Vector3(0.05 + i * 0.57, 0, 3.6), Vector3(0.6 + i * 0.57, 0.34 + 0.06 * (i % 2), 3.95), OliveModels.STONES[i % 4])
+	for i: int in m.colors.size():
+		m.colors[i].a = 1.0
+	return m.build()
+
+
+## The pond with two beds behind it, crocuses and poppies in front.
+static func _spice_garden() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.4, 0), Vector3(5, 0.0, 4.4), Color("#c2a36a"))
+	var beds: Array[Array] = [[Rect2(0.1, 0.1, 2, 1), SpiceModels.PEPPER], [Rect2(2.9, 0.1, 2, 1), SpiceModels.FENNEL], [Rect2(0.1, 3.3, 2, 1), SpiceModels.SAFFRON], [Rect2(2.9, 3.3, 2, 1), SpiceModels.POPPIES],
+		[Rect2(0.1, 1.1, 1, 1), SpiceModels.GINGER], [Rect2(3.9, 1.1, 1, 1), SpiceModels.GINGER]]
+	for bed: Array in beds:
+		var r: Rect2 = bed[0]
+		m.box(Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0.06, r.end.y), GardenModels.BED)
+		for i: int in roundi(r.size.x):
+			var p := GardenModels.Plants.new()
+			SpiceModels._patch(p, bed[1])
+			m.append(p.m, Transform3D(Basis.IDENTITY, Vector3(r.position.x + 0.5 + i, 0.06, r.position.y + 0.5)))
+			SpiceModels.edging(m, Vector3(r.position.x + i, 0, r.end.y), Vector3.RIGHT, i % 2 == 0)
+	var pond := MeshBuilder.new()
+	SpiceModels.pond(pond, Vector3.ZERO, 1.15)
+	m.append(pond, Transform3D(Basis.IDENTITY, Vector3(2.5, 0, 2.2)))
 	for i: int in m.colors.size():
 		m.colors[i].a = 1.0
 	return m.build()

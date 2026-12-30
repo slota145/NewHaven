@@ -6,7 +6,7 @@
 script = ExtResource("1_c4p6t")
 id = &"bakery"
 display_name = "Piekarnia"
-description = "Piecze chleb z mąki. Jedna piekarnia przerabia wszystko, co zmiele młyn. Dorosły zjada bochenek dziennie, dziecko pół. Gdy są jajka, na zmianę smaży też placki: z tej samej mąki wychodzi ich więcej."
+description = "Piecze chleb z mąki. Jedna piekarnia przerabia wszystko, co zmiele młyn. Dorosły zjada bochenek dziennie, dziecko pół. Gdy są jajka, na zmianę smaży też placki: z tej samej mąki wychodzi ich więcej. Z miodem albo z przyprawami piecze pierniki."
 category = &"food"
 footprint = Vector2i(8, 8)
 gaps = Array[Rect2i]([Rect2i(6, 0, 2, 1), Rect2i(6, 4, 2, 4)])
@@ -46,6 +46,13 @@ third_inputs = Dictionary[StringName, int]({
 })
 third_outputs = Dictionary[StringName, int]({
 &"gingerbread": 9
+})
+fourth_inputs = Dictionary[StringName, int]({
+&"flour": 4,
+&"spices": 1
+})
+fourth_outputs = Dictionary[StringName, int]({
+&"gingerbread": 10
 })
 buffer_cycles = 6
 wall_color = Color(0.94, 0.86, 0.68, 1)

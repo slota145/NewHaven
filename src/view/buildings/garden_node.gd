@@ -54,7 +54,7 @@ func setup(sim: Simulation, b: Building) -> void:
 		for cell: int in crop:
 			if not _things.has(cell):
 				beds.append(cell)
-	crop = beds
+	crop = _sorted(beds)
 	for cell: int in crop:
 		var p := _pos(cell)
 		for d: Vector2i in PathGrid.NEIGHBOURS:
@@ -62,6 +62,11 @@ func setup(sim: Simulation, b: Building) -> void:
 			if sim.region.in_bounds(q.x, q.y) and _paths.has(sim.region.index(q.x, q.y)):
 				_sides.append(Vector2i(sim.region.index(q.x, q.y), cell))
 				break
+
+
+## The order in which one goes from plant to plant.
+func _sorted(beds: PackedInt32Array) -> PackedInt32Array:
+	return beds
 
 
 ## The barrel by the gate, the compost far from it, the shelter somewhere at the side, sunflowers where there is room.
@@ -155,9 +160,7 @@ func _details(m: MeshBuilder) -> void:
 
 ## New plants as soon as the gardeners begin with them; until then the old bed stays as it was.
 func grow(value: float, waiting := 0) -> void:
-	var want := _b.planted
-	if want == &"":
-		want = kind if kind != &"" else _b.previous if _b.previous != &"" else _b.crop if _b.crop != &"" else Crops.MIXED
+	var want := _wanted_kind()
 	if want != kind and not _crops.is_empty():
 		kind = want
 		for g: GeometryInstance3D in _crops:
@@ -166,6 +169,32 @@ func grow(value: float, waiting := 0) -> void:
 		_plant()
 		_stubble = false
 	super.grow(value, waiting)
+
+
+## What grows there now, or will next.
+func _wanted_kind() -> StringName:
+	if _b.planted != &"":
+		return _b.planted
+	return kind if kind != &"" else _b.previous if _b.previous != &"" else _b.crop if _b.crop != &"" else Crops.MIXED
+
+
+## Which plants there are, and their meshes near by and from far away (the spice garden has its own).
+func _kinds() -> Array[StringName]:
+	if kind == Crops.MIXED:
+		return Crops.KINDS
+	return [kind] as Array[StringName]
+
+
+func _patch_of(what: StringName) -> ArrayMesh:
+	return GardenModels.patch(what)
+
+
+func _far_of(what: StringName) -> ArrayMesh:
+	return GardenModels.far_patch(what)
+
+
+func _crate_of(waiting: bool) -> ArrayMesh:
+	return GardenModels.crate(kind, waiting)
 
 
 func kind_at(i: int) -> StringName:
@@ -178,19 +207,19 @@ func kind_at(i: int) -> StringName:
 
 func _plant() -> void:
 	if kind == &"":
-		kind = _b.planted if _b.planted != &"" else _b.previous if _b.previous != &"" else _b.crop if _b.crop != &"" else Crops.MIXED
+		kind = _wanted_kind()
 	_strips.clear()
 	_places.clear()
 	var turn := PI * 0.5 if _along_z else 0.0
-	for what: StringName in (Crops.KINDS if kind == Crops.MIXED else ([kind] as Array[StringName])):
+	for what: StringName in _kinds():
 		var places := PackedInt32Array()
 		for i: int in crop.size():
 			if kind_at(i) == what:
 				places.append(i)
 		if places.is_empty():
 			continue
-		var plants := _multimesh(GardenModels.patch(what), places.size())
-		var blocks := _multimesh(GardenModels.far_patch(what), places.size())
+		var plants := _multimesh(_patch_of(what), places.size())
+		var blocks := _multimesh(_far_of(what), places.size())
 		for i: int in places.size():
 			var p := _pos(crop[places[i]])
 			var r := RegionGenerator.hash01(_b.id, p.x, p.y)
@@ -210,11 +239,11 @@ func _plant() -> void:
 		far.visibility_range_begin_margin = 3.0
 		# the blocks throw the shadow of all
 		_show(blocks, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
-	_bundles = _multimesh(GardenModels.crate(kind, false), _loads())
+	_bundles = _multimesh(_crate_of(false), _loads())
 	for k: int in _bundles.instance_count:
 		var p := _pos(crop[_sheaf_cell(k)])
 		_bundles.set_instance_transform(k, Transform3D(Basis(Vector3.UP, k * 2.1), Vector3(p.x + 0.5, _sim.region.height_m(p.x, p.y) + SOIL_Y + 0.08, p.y + 0.5)))
-	_pile = _multimesh(GardenModels.crate(kind, true), yard.size() * 6)
+	_pile = _multimesh(_crate_of(true), yard.size() * 6)
 	for k: int in _pile.instance_count:
 		@warning_ignore("integer_division")
 		var q := _pos(yard[k / 6])
@@ -295,7 +324,7 @@ func _beside(j: Job, rank: int, part: float, off: float) -> void:
 		var long := before.distance_to(at)
 		j.step = -maxf(long * t.y / STEP, 0.001)
 		look = (at - before).normalized() if long > 1.3 else look
-		at = before.lerp(at, t.y / STEP)
+		at = _on_way(before, at, t.y / STEP)
 	# a second one at the same strip works at its other side
 	if rank >= lanes:
 		var aside := at + Vector2(way.y, -way.x) * 0.8

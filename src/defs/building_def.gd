@@ -68,6 +68,8 @@ extends Resource
 ## And one more, usually with something rare.
 @export var third_inputs: Dictionary[StringName, int] = {}
 @export var third_outputs: Dictionary[StringName, int] = {}
+@export var fourth_inputs: Dictionary[StringName, int] = {}
+@export var fourth_outputs: Dictionary[StringName, int] = {}
 ## What each cycle takes from the land: &"tree" = cuts the nearest tree within work_radius; &"fish" = its people fish
 ## at the water within work_radius; &"game" = its people hunt; &"forage" = they gather what ripens;
 ## &"hens" = they keep hens; &"sheep" = they keep sheep on a pasture; &"pigs" = pigs in a pen; &"cows" = cows on a pasture; &"horses" = horses with a stable;
@@ -140,6 +142,8 @@ func produces() -> bool:
 @export var hops := false
 @export var vines := false
 @export var olive_trees := false
+## Beds of spices around a little pond, which are picked twice a year: at the end of spring and at the end of summer.
+@export var spice_beds := false
 ## Drawn like a field, but with a fence around grass, for animals.
 @export var pasture := false
 ## The least land that can be drawn (m²).
@@ -166,7 +170,7 @@ func sown() -> bool:
 
 ## What is planted there stays for good.
 func perennial() -> bool:
-	return orchard or hops or vines or olive_trees
+	return orchard or hops or vines or olive_trees or spice_beds
 
 
 ## Its recipes: [what it takes, what it gives].
@@ -176,6 +180,8 @@ func recipes() -> Array[Array]:
 		out.append([second_inputs, second_outputs])
 	if not third_outputs.is_empty():
 		out.append([third_inputs, third_outputs])
+	if not fourth_outputs.is_empty():
+		out.append([fourth_inputs, fourth_outputs])
 	return out
 
 

@@ -93,7 +93,7 @@ static func staff(b: Building, def: BuildingDef) -> int:
 ## Goods one cycle gives.
 static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	if b.cells.is_empty() or def.pasture:
-		return def.recipe_outputs if b.recipe == 0 else def.second_outputs if b.recipe == 1 else def.third_outputs
+		return def.recipe_outputs if b.recipe == 0 else def.second_outputs if b.recipe == 1 else def.third_outputs if b.recipe == 2 else def.fourth_outputs
 	if def.garden:
 		return Crops.harvest(b)
 	var out: Dictionary[StringName, int] = {}
@@ -106,7 +106,7 @@ static func outputs(b: Building, def: BuildingDef) -> Dictionary[StringName, int
 static func made(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 	if def.second_outputs.is_empty():
 		return outputs(b, def)
-	return def.recipe_outputs.merged(def.second_outputs).merged(def.third_outputs)
+	return def.recipe_outputs.merged(def.second_outputs).merged(def.third_outputs).merged(def.fourth_outputs)
 
 
 ## 0..1 progress of the current cycle.
@@ -139,7 +139,7 @@ static func needs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 		if _stages_to_begin(b) == 0:
 			return {}
 		return ShipOrder.stage_cost(b, def)
-	return def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs).merged(def.third_inputs)
+	return def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs).merged(def.third_inputs).merged(def.fourth_inputs)
 
 
 ## How much of a good it keeps ready: a shipyard only what the ordered ship still needs.
@@ -155,7 +155,7 @@ static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 	if def.market:
 		return FishMarket.KEEP
 	if not def.recipe_inputs.has(good):
-		return maxi(def.second_inputs.get(good, 0), def.third_inputs.get(good, 0)) * 3
+		return maxi(maxi(def.second_inputs.get(good, 0), def.third_inputs.get(good, 0)), def.fourth_inputs.get(good, 0)) * 3
 	return buffer_limit(def, def.recipe_inputs, good)
 
 

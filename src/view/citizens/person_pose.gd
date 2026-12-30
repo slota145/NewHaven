@@ -98,6 +98,26 @@ static func tug(t: float) -> Angles:
 	return a
 
 
+## Sitting at a mortar, both hands on the pestle that goes round.
+static func grind(t: float) -> Angles:
+	var a := Angles.new()
+	a.arm = Vector2.ONE * (-0.82 + 0.13 * cos(t * TAU))
+	a.elbow = Vector2.ONE * (-0.72 - 0.1 * cos(t * TAU))
+	a.grip = 0.62
+	a.bend = 0.2 + 0.05 * cos(t * TAU)
+	return a
+
+
+## The right hand holds up a pair of scales, the left one adds a grain.
+static func weigh(t: float) -> Angles:
+	var add := smoothstep(0.2, 0.4, t) * (1.0 - smoothstep(0.55, 0.75, t))
+	var a := Angles.new()
+	a.arm = Vector2(-0.7 - 0.5 * add, -1.5)
+	a.elbow = Vector2(-1.1 + 0.3 * add, -0.35)
+	a.spread = Vector2(0.06, 0.1)
+	return a
+
+
 ## Both hands at a jug from which something is poured.
 static func pour(t: float) -> Angles:
 	var e := smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.86, 0.97, t))

@@ -11,5 +11,5 @@ ship = &"guest_garden"
 ship_name = "Pływający Ogródek"
 greeting = "Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?"
 farewell = "Sadzonki machają na pożegnanie. No dobrze, to wiatr."
-wants = Array[StringName]([&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"oil", &"salt", &"pots", &"tools"])
+wants = Array[StringName]([&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"oil", &"salt", &"pots", &"tools", &"spices"])
 gives = &"seedlings"

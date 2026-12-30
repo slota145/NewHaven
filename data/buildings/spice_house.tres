@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_8tgyw"]
+
+[resource]
+script = ExtResource("1_8tgyw")
+id = &"spice_house"
+display_name = "Suszarnia przypraw"
+description = "W przewiewnej wieży schną pęki przypraw, a na dole ktoś ucieka przed pieprzem i zwykle nie zdąża. A psik! Suszone przyprawy idą do kuchni, do pierników, do grzańca w karczmach i za morze. Z reszty i odrobiny wełny powstają woreczki na mole, a z takim woreczkiem w skrzyni zimowe płaszcze noszą się o połowę dłużej."
+category = &"food"
+footprint = Vector2i(13, 11)
+gaps = Array[Rect2i]([Rect2i(0, 0, 5, 2), Rect2i(9, 8, 4, 3)])
+door = Vector2i(6, 11)
+build_cost = Dictionary[StringName, int]({
+&"planks": 26,
+&"stone": 18,
+&"wood": 26
+})
+build_time = 540
+fertile = &"spices"
+max_fill = 8
+workers = 2
+job_male = "mistrz przypraw"
+job_female = "mistrzyni przypraw"
+recipe_inputs = Dictionary[StringName, int]({
+&"fresh_spices": 4
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"spices": 2
+})
+recipe_time = 120
+second_inputs = Dictionary[StringName, int]({
+&"fresh_spices": 3,
+&"wool": 1
+})
+second_outputs = Dictionary[StringName, int]({
+&"sachets": 4
+})
+buffer_cycles = 6
+wall_color = Color(0.87, 0.66, 0.34, 1)
+roof_color = Color(0.25, 0.47, 0.44, 1)
+wall_height = 2.6
+luxury = true
+work_spots = Array[Vector3]([Vector3(-3.4, 1, 0), Vector3(1, 3.2, 0)])
+work_poses = Array[String](["stand", "stand"])

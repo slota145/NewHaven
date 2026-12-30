@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, OilMillModels.MILL_HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -59,6 +59,8 @@ static func place(id: StringName, turn: int, p: float, second := false, recipe :
 		return WineWork.place(turn, p, second)
 	if id == OilMillModels.MILL_HOUSE:
 		return OilWork.place(turn, p, second)
+	if id == SpiceHouseModels.HOUSE:
+		return SpiceWork.place(turn, p, second)
 	if id == MineModels.MINE:
 		return MineWork.place(turn, p)
 	if id == IronModels.WORKS:
@@ -92,6 +94,8 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 		return WineWork.pose(turn, p, time, second)
 	if id == OilMillModels.MILL_HOUSE:
 		return OilWork.pose(turn, p, time, second)
+	if id == SpiceHouseModels.HOUSE:
+		return SpiceWork.pose(turn, p, time, second)
 	if id == MineModels.MINE:
 		return MineWork.pose(turn, p, time)
 	if id == IronModels.WORKS:
@@ -118,7 +122,7 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 
 
 static func sits(pose_now: float) -> bool:
-	return pose_now >= HAMMER and pose_now < TRY_ON or pose_now >= PotteryWork.THROW and pose_now < PotteryWork.PUZZLED or TailorWork.crossed(pose_now)
+	return pose_now >= HAMMER and pose_now < TRY_ON or pose_now >= PotteryWork.THROW and pose_now < PotteryWork.PUZZLED or pose_now >= SpiceWork.GRIND and pose_now < SpiceWork.WEIGH or TailorWork.crossed(pose_now)
 
 
 ## How much higher than the floor somebody's hips are when they sit so, with their legs as they are.
@@ -144,6 +148,8 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 		return WineWork.carries(turn, p, recipe)
 	if id == OilMillModels.MILL_HOUSE:
 		return OilWork.carries(turn, p, recipe == 1)
+	if id == SpiceHouseModels.HOUSE:
+		return SpiceWork.carries(turn, p, recipe == 1)
 	if id in [MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE]:
 		return &""
 	return &"" if id != LeatherModels.TANNERY or turn else &"hide" if p < SCRAPED else &"wet_hide"
@@ -168,6 +174,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		return WineWork.things(b, p, walking, time)
 	if b.def_id == OilMillModels.MILL_HOUSE:
 		return OilWork.things(b, p, walking, time)
+	if b.def_id == SpiceHouseModels.HOUSE:
+		return SpiceWork.things(b, p, walking, time)
 	if b.def_id == MineModels.MINE:
 		return MineWork.things(b, p, time)
 	if b.def_id == IronModels.WORKS:

@@ -409,6 +409,10 @@ static func load_of(good: StringName) -> ArrayMesh:
 			VineModels.thing(b, good)
 		&"olives", &"olive_sheet", &"olive_sheet_half", &"olive_sheet_full", &"olive_haul", &"olive_bundle", &"olive_roll", &"olive_rake", &"olive", &"olive_green", &"olive_leaf":
 			OliveModels.thing(b, good)
+		&"fresh_spices", &"spice_basket", &"sachets", &"sachet_0", &"sachet_1", &"sachet_2", &"spice_bundle_0", &"spice_bundle_1", &"spice_bundle_2", &"spice_bundle_3", &"spice_bowl", \
+				&"spice_cup_0", &"spice_cup_1", &"spice_cup_2", &"spice_heap_0", &"spice_heap_1", &"spice_heap_3", &"spice_powder", &"spice_dust_0", &"spice_dust_1", &"spice_dust_2", &"pestle", \
+				&"scale_stand", &"scale_beam", &"scale_pan", &"one_saffron", &"one_pepper", &"one_ginger", &"one_fennel", &"one_poppies", &"tiny_ginger":
+			SpiceWork.thing(b, good)
 		&"oil", &"amphora", &"soap", &"soap_bar_0", &"soap_bar_1", &"soap_bar_2", &"soap_block", &"soap_mash", &"soap_bubble", &"mill_olives", &"olive_pulp", &"olive_pail", &"press_mat", &"oil_press", &"oil_drop", &"oil_thread", &"oil_pool", &"oil_jug", &"oil_lamp", &"oil_lamp_lit":
 			OilWork.thing(b, good)
 		&"bath_pail", &"bath_towels", &"bath_towel":

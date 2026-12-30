@@ -213,6 +213,9 @@ static func things(sim: Simulation, b: Building, def: BuildingDef, h: Household)
 	if sim.comforts.soaps.has(b.id) and wash_day(b.id, sim.calendar.day(sim.tick), season == 3):
 		var side := _against(def, 0, BuildingModels.covered(def).size.y * 0.5 - 1.75, HouseModels.SLAB, 0.36)
 		out.append([&"wash_tub", _against(def, 3, 0.4, HouseModels.SLAB, 0.36) if town else side])
+	if sim.comforts.sachets.has(b.id):
+		# on a nail beside the door, so that the moths can read the sign
+		out.append([&"moth_bag", _against(def, 2, mark - step - 0.36, HouseModels.SLAB + 1.62, 0.07)])
 	for i: int in ceili(sim.comforts.brought.get(b.id, 0) / 4.0):
 		out.append([&"tiles", _against(def, 2, TownModels.TILES_U - i * 0.62, HouseModels.SLAB, 0.3) if town else _against(def, 1, BuildingModels.covered(def).size.y * 0.5 - 0.5 - i * 0.62, HouseModels.SLAB, 0.24)])
 	if days >= HomeLife.BARREL:
@@ -377,6 +380,10 @@ static func model(what: StringName) -> ArrayMesh:
 			var one := MeshBuilder.new()
 			OilWork.lamp(one, 1.25, what == &"home_lamp_lit")
 			m.append(one, Transform3D(Basis(Vector3.UP, -PI * 0.3), Vector3(-0.02, 0, 0)))
+		&"moth_bag":
+			m.box(Vector3(-0.02, -0.02, -0.07), Vector3(0.02, 0.02, 0.05), HouseModels.IRON, true)
+			for i: int in 2:
+				SpiceWork.sachet(m, Vector3(-0.05 + 0.1 * i, -0.01 - 0.05 * i, 0.03), 1.05, i)
 		&"wash_tub":
 			# suds up to the brim, a bar of soap on the edge
 			CowModels._staves(m, Vector3.ZERO, 0.24, 0.32)

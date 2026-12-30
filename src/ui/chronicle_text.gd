@@ -129,6 +129,12 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwsze winobranie! W koszach miało być więcej, ale winiarze mają fioletowe uśmiechy i nic nie wiedzą."
 		"first_olives":
 			return "Pierwsze oliwki zebrane! Ktoś spróbował jednej prosto z drzewa. Nie powtórzy tego i nikomu nie poleca."
+		"first_fresh_spices":
+			return "Pierwsze przyprawy zebrane! Cała osada chodzi dziś z nosem w górze i wpada na siebie."
+		"first_sachets":
+			return "Rodzina %s powiesiła w skrzyni woreczek na mole. Mole obejrzały go i wyniosły się bez słowa." % a
+		"first_mulled":
+			return "Pierwszy grzaniec w osadzie! Na dworze ziąb, a przy stołach nikt nie chce słyszeć o wychodzeniu."
 		"first_oil":
 			return "Rodzina %s smaży na własnej oliwie! Pod oknem przypadkiem spaceruje dziś pół osady." % a
 		"first_bath":
@@ -269,11 +275,11 @@ static func symbol(kind: String) -> String:
 			return "rings"
 		"moved_in", "to_camp", "founded":
 			return "house"
-		"first_pots", "first_roof", "first_oil", "first_soap", "first_bath", "first_town_house":
+		"first_pots", "first_roof", "first_oil", "first_soap", "first_sachets", "first_bath", "first_town_house":
 			return "house"
 		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm", "first_lamplighter":
 			return "people"
-		"hunger", "fed", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "grain_reserve", "first_forage", "first_game", "first_eggs", "hens_landed", "first_hens", "first_chicks", "first_dung":
+		"hunger", "fed", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_mulled", "grain_reserve", "first_forage", "first_game", "first_eggs", "hens_landed", "first_hens", "first_chicks", "first_dung":
 			return "bread"
 		"sheep_landed", "sheep_left", "first_sheep", "first_wool", "first_lamb":
 			return "sheep"

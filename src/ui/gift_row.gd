@@ -6,7 +6,8 @@ extends HBoxContainer
 const LANDS: Dictionary[StringName, String] = {&"plain": "zwyczajna kraina", &"stony": "kamienista kraina", &"lakes": "pojezierze",
 	&"islands": "kraina wysp", &"woods": "puszcza"}
 const FERTILE: Dictionary[StringName, String] = {&"grapes": "Żyzność tego miejsca: winogrona udają się tu jak marzenie.%s",
-	&"olives": "Żyzność tego miejsca: oliwki. Rosną powoli i niczym się nie martwią.%s"}
+	&"olives": "Żyzność tego miejsca: oliwki. Rosną powoli i niczym się nie martwią.%s",
+	&"spices": "Żyzność tego miejsca: przyprawy. Tu wszystko pachnie, a kicha się od samego patrzenia.%s"}
 const GREEN := Color("#3f7a2c")
 const GOLD := Color("#a8691a")
 

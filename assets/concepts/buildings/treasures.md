@@ -1,7 +1,7 @@
 # Skarby krain i żyzności: prompty do Gemini (2026-12-29)
 
 Obrazki od autora (2026-12-29), w tym samym folderze: `salt_works_v01.jpg` (✅ zrobione), `pottery_v01.jpg` (✅ zrobione), `mine_forge_v01.jpg` (✅ zrobione), `iron_works_v01.jpg` (✅ zrobione),
-`vineyard_v01.jpg`, `olive_grove_v01.jpg`, `spice_garden_v01.jpg`, `tar_yard_v01.jpg`, `dye_house_v01.jpg`, `bathhouse_v01.jpg`, `stable_v01.jpg`.
+`vineyard_v01.jpg` (✅ zrobione), `olive_grove_v01.jpg` (✅ zrobione), `spice_garden_v01.jpg` (✅ zrobione), `tar_yard_v01.jpg` (✅ zrobione), `dye_house_v01.jpg`, `bathhouse_v01.jpg` (✅ zrobione), `stable_v01.jpg` (✅ zrobione).
 
 Pasieka (skarb puszczy) już stoi w grze, powstała bez obrazka. Załącz do każdego promptu `house_medium_v01` i `brewery_v01`,
 a jeśli się zmieści, także `sawmill_v01`. Najpierw trzy skarby, potem trzy żyzności.
@@ -61,7 +61,7 @@ Row 5, people, front and 3/4 view: an olive grower woman and man in an olive-gre
 Plain light grey background, even soft lighting, no animals, no text.
 ```
 
-## 6. Ogród przypraw i suszarnia (żyzność: przyprawy)
+## 6. ✅ Ogród przypraw i suszarnia (żyzność: przyprawy)
 ```
 Voxel art reference sheet of a spice garden with a drying house for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, timber framing and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Row 1, plants, each as a young plant and ready for harvest: purple saffron crocuses, a bushy pepper vine on a pole, a tall ginger plant with its root shown beside it, fennel with yellow umbels, a small cinnamon tree with peeled bark, red poppies with seed heads.

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_osyge"]
+
+[resource]
+script = ExtResource("1_osyge")
+id = &"cook_mulled"
+writer = &"cook"
+text = "Na zamku tak wieje, że zupa stygnie w drodze na łyżkę. Król prosi o dużo przypraw i nie chce zdradzić, na co. Ale widziałem u niego garnek i wino."
+thanks = "Wiemy już, na co. Cały dwór śpiewał do rana, a król najgłośniej. Dziękujemy!"
+wants = Dictionary[StringName, int]({
+&"spices": 14
+})
+reward = Dictionary[StringName, int]({
+&"gold": 30
+})

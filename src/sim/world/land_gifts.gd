@@ -34,7 +34,7 @@ const TREASURE: Dictionary[StringName, Array] = {
 ## What the earth of a place is good for, whatever the kind of its land: every three sites in a row have all three.
 const FERTILE: Array[StringName] = [&"grapes", &"olives", &"spices"]
 ## Those somebody can already grow; the others are kept quiet about until then.
-const GROWN: Array[StringName] = [&"grapes", &"olives"]
+const GROWN: Array[StringName] = [&"grapes", &"olives", &"spices"]
 ## Vines like it warm: percent more where the vineyard climbs so many steps (0.25 m) from its lowest place to the highest.
 const SUNNY := 20
 const SLOPE := 6

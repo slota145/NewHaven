@@ -429,6 +429,8 @@ func _refresh() -> void:
 			lines.append(UiTheme.inline("icons/good_oil") + " Oliwa w kuchni: jedzenie starcza na dłużej, a wieczorem świeci lampka.")
 		if _sim.comforts.soaps.has(b.id):
 			lines.append(UiTheme.inline("icons/good_soap") + " Mydło: w dniu prania rodzina jest świeża i pracuje trochę żwawiej.")
+		if _sim.comforts.sachets.has(b.id):
+			lines.append(UiTheme.inline("icons/good_sachets") + " Woreczek na mole: płaszcze w tym domu noszą się o połowę dłużej.")
 		_write(lines)
 		_bar.visible = false
 		return
@@ -500,6 +502,8 @@ func _refresh() -> void:
 		_add_office(lines)
 	elif def.id == &"winery" and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Winiarze biorą tylko nadwyżkę winogron: najpierw każdy ma co jeść, na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))
+	elif def.id == &"spice_house" and status == ProductionSystem.Status.NO_INPUT:
+		lines.append("Czekają na świeże przyprawy z ogrodu. Na woreczki biorą wełnę dopiero wtedy, gdy starcza jej na płaszcze dla wszystkich.")
 	elif def.id == &"oil_mill" and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Oliwiarze biorą tylko nadwyżkę oliwek: najpierw każdy ma co jeść, na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))
 	elif def.luxury and status == ProductionSystem.Status.NO_INPUT:
@@ -752,7 +756,7 @@ func _add_field(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 
 ## Apple trees, hops or grapes: planted once, then a harvest every year.
 func _add_perennial(lines: PackedStringArray, b: Building, def: BuildingDef) -> void:
-	lines.append(("Zbiór co jesień: %s" if def.orchard else "Winobranie na początku jesieni: %s" if def.vines else "Zbiór pod koniec jesieni: %s" if def.olive_trees else "Zbiór co roku pod koniec lata: %s") % UiStyle.goods_text(_sim.gifts.harvest(b, def), _goods))
+	lines.append(("Zbiór dwa razy w roku, pod koniec wiosny i pod koniec lata: %s" if def.spice_beds else "Zbiór co jesień: %s" if def.orchard else "Winobranie na początku jesieni: %s" if def.vines else "Zbiór pod koniec jesieni: %s" if def.olive_trees else "Zbiór co roku pod koniec lata: %s") % UiStyle.goods_text(_sim.gifts.harvest(b, def), _goods))
 	if _sim.gifts.sunny(def, b.cells):
 		lines.append(UiTheme.colored("Słoneczny stok: +%d%%" % LandGifts.SUNNY, Color("#3f7a2c")))
 	if LandGifts.aged(b, def):
@@ -761,19 +765,19 @@ func _add_perennial(lines: PackedStringArray, b: Building, def: BuildingDef) -> 
 		Farming.Stage.FALLOW:
 			lines.append("Ziemia zmarzła. Sadzenie wiosną (za %s)" % _days(_sim.farming.days_to_planting()))
 		Farming.Stage.SOW:
-			lines.append("Sadzą młode jabłonki. Pierwsze jabłka jesienią przyszłego roku" if def.orchard else "Sadzą winorośl przy palikach. Wystarczy raz, potem owocuje co roku" if def.vines else "Sadzą drzewka oliwne. Niektóre pożyją dłużej niż nasze kamienne domy" if def.olive_trees else "Sadzą chmiel przy tyczkach. Wystarczy raz, potem odrasta sam")
+			lines.append("Sadzą krokusy, pieprz, imbir, koper i maki. Wystarczy raz" if def.spice_beds else "Sadzą młode jabłonki. Pierwsze jabłka jesienią przyszłego roku" if def.orchard else "Sadzą winorośl przy palikach. Wystarczy raz, potem owocuje co roku" if def.vines else "Sadzą drzewka oliwne. Niektóre pożyją dłużej niż nasze kamienne domy" if def.olive_trees else "Sadzą chmiel przy tyczkach. Wystarczy raz, potem odrasta sam")
 		Farming.Stage.GROW:
 			@warning_ignore("integer_division")
 			var days := _sim.farming.ripe_of(b, def) / GameCalendar.MINUTES_PER_DAY - _sim.calendar.day(_sim.tick)
 			if def.orchard and not b.harvested:
 				lines.append("Drzewka rosną (%d%%). Pierwsze jabłka %s" % [roundi(_sim.farming.grown_up(b, def) * 100.0), _in_days(days)])
 			else:
-				lines.append(("Jabłka %s" if def.orchard else "Winobranie %s" if def.vines else "Oliwki %s" if def.olive_trees else "Zbiór chmielu %s") % _in_days(days))
+				lines.append(("Najbliższy zbiór %s" if def.spice_beds else "Jabłka %s" if def.orchard else "Winobranie %s" if def.vines else "Oliwki %s" if def.olive_trees else "Zbiór chmielu %s") % _in_days(days))
 			_add_rain(lines, b)
 		Farming.Stage.MOW:
-			lines.append("Zbiory! Jabłka z ziemi i z drabin trafiają do skrzynek" if def.orchard else "Winobranie! Grona idą do koszy, a czasem prosto do buzi" if def.vines else "Zbiory! Oliwki czesze się grabiami prosto na płachty" if def.olive_trees else "Zbiory! Jedni tną ze szczudeł, drudzy ściągają hakiem")
+			lines.append("Zbiory! Kwiaty skubie się na kolanach, imbir wyciąga siłą, a przy pieprzu kicha" if def.spice_beds else "Zbiory! Jabłka z ziemi i z drabin trafiają do skrzynek" if def.orchard else "Winobranie! Grona idą do koszy, a czasem prosto do buzi" if def.vines else "Zbiory! Oliwki czesze się grabiami prosto na płachty" if def.olive_trees else "Zbiory! Jedni tną ze szczudeł, drudzy ściągają hakiem")
 		Farming.Stage.GATHER:
-			lines.append(("Skrzynki idą do bramy: %d z %d" if def.orchard or def.vines else "Kosze idą do bramy: %d z %d" if def.olive_trees else "Skubią szyszki do koszy: %d z %d") % [b.gathered, Farming.sheaves(b, def)])
+			lines.append(("Skrzynki idą do bramy: %d z %d" if def.orchard or def.vines else "Kosze idą do bramy: %d z %d" if def.olive_trees or def.spice_beds else "Skubią szyszki do koszy: %d z %d") % [b.gathered, Farming.sheaves(b, def)])
 
 
 ## A vegetable garden: what grows, when it is picked and what comes after it.

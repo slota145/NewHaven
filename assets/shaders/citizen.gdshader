@@ -36,6 +36,7 @@
 //   244..245 = a grape and an innocent face, 246..249 = treading grapes with the right (left) arm around the other one (WineWork),
 //   250..251 = on one knee, toasting bread on a long fork (IronWork),
 //   252..253 = shoeing a horse, 254..255 = at the lever of the bellows (ForgeWork), 256..257 = brushing a horse (StudNode),
+//   268..269 = grinding in a mortar sitting, 270..271 = holding up scales with one eye shut, 272..273 = a sneeze (SpiceWork),
 //   258..259 = pouring a thin stream from a jug, on one leg (OilWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
@@ -138,7 +139,7 @@ void vertex() {
 		}
 	} else if (slot >= 5) {
 		// eyes: they blink now and then, and are shut in bed
-		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || fract(TIME * 0.23 + seed) < 0.035;
+		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || (pose > 270.05 && pose < 271.5 && VERTEX.x > 0.0) || (pose > 272.3 && pose < 272.75) || fract(TIME * 0.23 + seed) < 0.035;
 		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
 	}
 	if (pose > 245.5 && pose < 249.5 && (slot == 7 || slot == 8 || bone == 8 || bone == 9)) {
@@ -185,6 +186,42 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 271.5) {
+		// it tickles, it comes, it is there: the head goes back, the hands to the nose, then everything goes forwards at once
+		float t = pose - 272.0;
+		float comes = smoothstep(0.05, 0.42, t) * (1.0 - smoothstep(0.47, 0.51, t));
+		float bang = smoothstep(0.48, 0.53, t) * (1.0 - smoothstep(0.64, 0.92, t));
+		float at_nose = smoothstep(0.02, 0.2, t) * (1.0 - smoothstep(0.8, 0.98, t));
+		float shiver = sin(t * 170.0) * comes * 0.03;
+		arm = vec2(-1.15 * at_nose - 0.25 * bang + 0.3 * comes) + shiver;
+		elbow = vec2(-0.15 - 1.75 * at_nose);
+		grip = 0.55 * at_nose;
+		bend = -0.2 * comes + 0.62 * bang;
+		nod = -0.42 * comes + 0.4 * bang + shiver;
+		hip = vec2(-0.1 * bang, 0.22 * bang);
+		knee = vec2(0.22 * bang, 0.1 * bang);
+	} else if (pose > 269.5) {
+		// the scales high in one hand, one eye shut, and one more grain (PersonPose.weigh)
+		float t = pose - 270.0;
+		float add = smoothstep(0.2, 0.4, t) * (1.0 - smoothstep(0.55, 0.75, t));
+		arm = vec2(-0.7 - 0.5 * add, -1.5);
+		elbow = vec2(-1.1 + 0.3 * add, -0.35);
+		spread = vec2(0.06, 0.1);
+		nod = -0.04;
+		lean = 0.05 + 0.03 * sin(t * TAU);
+	} else if (pose > 267.5) {
+		// on the stool, round and round (PersonPose.grind)
+		float s = cos((pose - 268.0) * TAU);
+		feet_down = false;
+		hip = vec2(-1.47, -1.47);
+		knee = vec2(1.38);
+		spread = vec2(0.1);
+		arm = vec2(-0.82 + 0.13 * s);
+		elbow = vec2(-0.72 - 0.1 * s);
+		grip = 0.62;
+		bend = 0.2 + 0.05 * s;
+		nod = 0.2;
+		turned = 0.07 * sin((pose - 268.0) * TAU);
 	} else if (pose > 265.5) {
 		// on the edge of the deck: the feet stir the warm water by turns, leaning back on both hands
 		float s = sin((pose - 266.0) * TAU);

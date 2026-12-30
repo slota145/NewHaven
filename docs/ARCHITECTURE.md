@@ -1140,3 +1140,9 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   nikt nie idzie tego samego dnia do karczmy i do łaźni. Kąpiel daje `rested_until` do jutra, z mydłem dzień dłużej (kostka na 4 osoby); bez mydła
   łaźnia też działa. `BathView` rysuje wodę i parę (na dziko i w łaźni), `BathWork` ruchy łaziebnych i gości, `BathModels` bryłę. Kawałki ludzi w `CitizensView` mają
   teraz po 200 numerów na rodzaj (`KIND`), bo strojów jest ponad 50.
+- **Ogród przypraw i suszarnia, trzecia żyzność** (2026-12-30): `spice_garden` (`BuildingDef.spice_beds`) sadzi się raz, a zbiera dwa razy w roku
+  (`Farming._yearly_ripe`: koniec wiosny i koniec lata). `spice_house` suszy świeże przyprawy (4 → 2) albo szyje z wełną woreczki na mole; na woreczki wełny
+  używa się dopiero, gdy starcza jej na płaszcze. Suszone przyprawy to ten sam towar `spices`, który dotąd przywozili kupcy, więc działa też stara przyprawiona kolacja.
+  Nowe użycia: czwarty przepis piekarni (`fourth_inputs`; te same pierniki bez miodu) i grzaniec (`TavernLife.MULLED`: szczypta na 4 kubki, od jesieni do końca zimy i w deszcz,
+  goście z portu płacą więcej, osadnikom jest ciepło do południa). Woreczek (`HomeComforts.sachets`) co rano oddaje płaszczom domowników 8 godzin, czyli noszą się o połowę dłużej.
+  `SpiceNode` dziedziczy po `GardenNode` (przesłania rodzaje i kształty roślin) i prowadzi ludzi łukiem dookoła stawku (`_on_way`); `SpiceWork` i `SpiceHouseModels` to praca i bryła suszarni.

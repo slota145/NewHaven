@@ -27,6 +27,9 @@ const DOCKER_LOADS := 2
 
 const GRAIN := &"grain"
 ## Days of bread for everybody that a brewery leaves in the stores as grain.
+const WOOL := &"wool"
+## Wool in one coat.
+const WOOL_COAT := 3
 const KEEP_GRAIN_DAYS := 10
 ## Kept in a granary though nobody eats it as it is.
 const RAW_FOOD: Array[StringName] = [&"grain", &"flour"]
@@ -460,6 +463,10 @@ func to_spare(def: BuildingDef, good: StringName) -> int:
 		return _sim.stockpile.amount(good)
 	if good == GRAIN:
 		return maxi(_sim.stockpile.amount(good) - ceili(_sim.food.daily_need() * KEEP_GRAIN_DAYS), 0)
+	if good == WOOL:
+		# first a winter coat for everybody, then little bags for the moths
+		var n := _sim.coats.count()
+		return maxi(_sim.stockpile.amount(good) - (n.y - n.x) * WOOL_COAT, 0)
 	return _sim.letters.spare(good)
 
 
