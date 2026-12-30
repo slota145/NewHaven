@@ -63,6 +63,8 @@ var shepherding: Shepherding
 var pig_keeping: PigKeeping
 var truffles: Truffles
 var amber: Amber
+## Trees the player wants away, or planted.
+var forestry: Forestry
 var cow_keeping: CowKeeping
 var horse_keeping: HorseKeeping
 ## Horses that go to a new home, and carts with two of them.
@@ -128,6 +130,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	letters = Letters.new(self)
 	harbour = HarbourSystem.new(self)
 	production = ProductionSystem.new(self)
+	forestry = Forestry.new(self)
 	logistics = LogisticsSystem.new(self)
 	rng.seed = hash(world_seed) if setup.founded == 0 else hash(Vector2i(world_seed, setup.site))
 	chronicle = Chronicle.new(self)
@@ -242,6 +245,7 @@ func step() -> void:
 	pig_keeping.step()
 	truffles.step()
 	amber.step()
+	forestry.step()
 	cow_keeping.step()
 	horse_teams.step()
 	horse_keeping.step()
@@ -306,6 +310,8 @@ func to_dict() -> Dictionary:
 		"pig_keeping": pig_keeping.to_dict(),
 		"truffles": truffles.to_dict(),
 		"amber": amber.to_dict(),
+		"forestry": forestry.to_dict(),
+		"added_trees": Forestry._pairs(region.added_trees),
 		"cow_keeping": cow_keeping.to_dict(),
 		"horse_keeping": horse_keeping.to_dict(),
 		"horse_teams": horse_teams.to_dict(),
@@ -351,6 +357,10 @@ func from_dict(d: Dictionary) -> void:
 		logistics = LogisticsSystem.new(self)
 		logistics.instant = instant
 		population = PopulationSystem.new(self, population.names)
+	region.forget_planted()
+	var planted: Array = d.get("added_trees", [])
+	for i: int in range(0, planted.size() - 1, 2):
+		region.set_tree(int(planted[i]), int(planted[i + 1]))
 	region.removed_trees.clear()
 	for cell: Variant in d.get("removed_trees", []):
 		region.removed_trees[int(cell)] = true
@@ -404,6 +414,7 @@ func from_dict(d: Dictionary) -> void:
 	pig_keeping.from_dict(d.get("pig_keeping", {}))
 	truffles.from_dict(d.get("truffles", {}))
 	amber.from_dict(d.get("amber", {}))
+	forestry.from_dict(d.get("forestry", {}))
 	cow_keeping.from_dict(d.get("cow_keeping", {}))
 	horse_keeping.from_dict(d.get("horse_keeping", {}))
 	horse_teams.from_dict(d.get("horse_teams", {}))

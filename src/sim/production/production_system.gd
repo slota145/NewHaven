@@ -359,11 +359,13 @@ func _cut(b: Building, def: BuildingDef, all: int) -> Status:
 		if _at_tree(b) == null:
 			return Status.WORKING
 		b.felled_tick = _sim.tick
+		var for_good := _sim.forestry.felled(b.target)
 		_sim.region.removed_trees[b.target] = true
 		_sim.paths.tree_changed(b.target)
 		_sim.events.trees_removed.emit(PackedInt32Array([b.target]))
-		_sim.scheduler.schedule(_sim.tick + _sim.balance.tree_regrow_days * GameCalendar.MINUTES_PER_DAY,
-			REGROW_EVENT, {"cell": b.target})
+		if not for_good:
+			_sim.scheduler.schedule(_sim.tick + _sim.balance.tree_regrow_days * GameCalendar.MINUTES_PER_DAY,
+				REGROW_EVENT, {"cell": b.target})
 	if b.work < all:
 		return Status.WORKING
 	if not _output_room(b, def):
@@ -408,7 +410,9 @@ func _has_target(b: Building, def: BuildingDef) -> bool:
 	# with no trees around, look again only now and then: the search is slow
 	if b.status == Status.NO_TREES and (_sim.tick + b.id) % SEARCH_EVERY != 0:
 		return false
-	var cell := nearest_tree(centre(b), def.work_radius)
+	var cell := _sim.forestry.nearest_marked(centre(b), def.work_radius)
+	if cell < 0:
+		cell = nearest_tree(centre(b), def.work_radius)
 	if cell < 0:
 		return false
 	b.target = cell
@@ -420,6 +424,7 @@ func _has_target(b: Building, def: BuildingDef) -> bool:
 func release(b: Building) -> void:
 	if b.target >= 0 and _reserved.get(b.target, 0) == b.id:
 		_reserved.erase(b.target)
+		_sim.forestry.version += 1  # the last stumps of a clearing go
 	b.target = -1
 	b.felled_tick = -1
 
@@ -435,8 +440,13 @@ func stumps() -> PackedInt32Array:
 	for data: Dictionary in _sim.scheduler.planned(REGROW_EVENT):
 		var cell := int(data["cell"])
 		if _sim.buildings.at(_pos(cell)) == 0 and not _sim.roads.has(cell) and not _sim.paths.levels.has(cell):
-			out.append(cell)
+			if _sim.forestry.may_regrow(cell):
+				out.append(cell)
 	return out
+
+
+func is_reserved(cell: int) -> bool:
+	return _reserved.has(cell)
 
 
 static func centre(b: Building) -> Vector2:
@@ -452,7 +462,7 @@ func nearest_tree(from: Vector2, radius: int) -> int:
 		var z := corner.y + d.y
 		if map.in_bounds(x, z):
 			var cell := map.index(x, z)
-			if map.has_tree(cell) and not _reserved.has(cell):
+			if map.has_tree(cell) and not _reserved.has(cell) and not _sim.forestry.claimed(cell):
 				return cell
 	return -1
 
@@ -491,6 +501,8 @@ func trees_in_radius(from: Vector2, radius: int) -> int:
 func _on_regrow(event: Dictionary) -> void:
 	var cell := int(event["data"]["cell"])
 	var map := _sim.region
+	if not _sim.forestry.may_regrow(cell):
+		return
 	@warning_ignore("integer_division")
 	if _sim.buildings.at(Vector2i(cell % map.size, cell / map.size)) != 0 or _sim.roads.has(cell):
 		return  # something was built there meanwhile

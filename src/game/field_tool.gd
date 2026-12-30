@@ -11,11 +11,11 @@ const TAP_MAX_MOVE := 14.0
 const NONE := Vector2i(-1, -1)
 ## A stroke bending less than this part of its length is a rectangle's diagonal.
 const STRAIGHT := 0.18
-## Longest side of what one stroke can cover (cells).
-const REACH := 40
 
 var runner: SimRunner
 var camera: Camera3D
+## Longest side of what one stroke can cover (cells).
+var reach := 40
 var def_id: StringName = &""
 var plan: FieldPlan
 ## For a vegetable garden; the last choice stays for the next one.
@@ -125,6 +125,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_touch = -1
 				if not _moved and _in_plan(_press_cell):
 					confirm()
+				elif not _moved:
+					_tap(_press_cell)
 				changed.emit()
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
@@ -143,6 +145,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## A tap beside what is drawn.
+func _tap(_cell: Vector2i) -> void:
+	pass
+
+
 func _drag(at: Vector2) -> void:
 	if not _moved:
 		if at.distance_to(_press_pos) <= TAP_MAX_MOVE:
@@ -152,7 +159,7 @@ func _drag(at: Vector2) -> void:
 	var cell := _cell_at(at)
 	if cell == NONE or cell == _stroke[-1]:
 		return
-	cell = cell.clamp(_stroke[0] - Vector2i(REACH, REACH), _stroke[0] + Vector2i(REACH, REACH))
+	cell = cell.clamp(_stroke[0] - Vector2i(reach, reach), _stroke[0] + Vector2i(reach, reach))
 	_stroke.append(cell)
 	_fill()
 

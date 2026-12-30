@@ -1152,3 +1152,7 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   (`blue_coat`, nosi się dłużej; wymienia się je dopiero, gdy płaszcz ma już każdy, a dni starego płaszcza się nie marnują) i błękitne żagle (`SeaTrade.dye`, `DyeSailsCommand`, `ShipDef.cloth`):
   raz na zawsze, dla każdego naszego statku, a statki handlowe dostają o 5% lepsze ceny. `WearSystem` obsługuje kilka rodzajów rzeczy naraz (`choices`).
   Widok: `ShipRig.dye()` podmienia kolory płótna w siatkach (flagi zostają), błękitny płaszcz to ósmy kolor `COATS` w `citizen.gdshader`, a niebieska dłoń na policzku jest rysowana w tym samym shaderze.
+- **Las na życzenie gracza** (2026-12-30): `Forestry` trzyma drzewa do wycięcia, miejsca do sadzenia, sadzonki i oczyszczone pola (tam `ProductionSystem` nie odnawia pniaków).
+  `plan()` mówi, co zrobi pociągnięcie palcem, a `OrderTreesCommand` to wykonuje. Praca to `Citizen.Act.FOREST` ze stanem w `Forestry.jobs`; ekipa `most()`: połowa ludzi bez zawodu, 2–8.
+  Posadzone drzewa są w `RegionMap.added_trees` (dopisane do `tree_cells`, osobno w zapisie), a dopóki rosną, leżą też w `removed_trees`, więc dla reszty gry jeszcze ich nie ma.
+  Widok: `FellingView.Cut` to wspólny opis ścinanego drzewa dla drwali i zleceń, `ForestryView` rysuje wstążki, paliki i rosnące drzewka, `ForestTool` dziedziczy po `FieldTool`.

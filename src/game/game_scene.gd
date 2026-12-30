@@ -14,6 +14,7 @@ var citizens_view: CitizensView
 var build_tool: BuildTool
 var road_tool: RoadTool
 var field_tool: FieldTool
+var forest_tool: ForestTool
 var roads_view: RoadsView
 var ship_view: ShipView
 var cargo: CargoView
@@ -37,6 +38,7 @@ var stud: StudView
 var rain: RainView
 var forage: ForageView
 var amber: AmberView
+var forestry: ForestryView
 var feast: FeastView
 var tavern: TavernView
 var bath: BathView
@@ -336,6 +338,10 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	amber.name = "Amber"
 	world.add_child(amber)
 	amber.setup(sim, runner.clock, region_view.ground_material)
+	forestry = ForestryView.new()
+	forestry.name = "Forestry"
+	world.add_child(forestry)
+	forestry.setup(sim, runner.clock, region_view.ground_material, region_view.tree_material)
 	feast = FeastView.new()
 	feast.name = "Feast"
 	world.add_child(feast)
@@ -454,7 +460,12 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	field_tool.camera = rig.camera
 	world.add_child(field_tool)
 	build_tool.fields = field_tool
-	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or field_tool.claims_touch(at) or build_tool.claims_touch(at)
+	forest_tool = ForestTool.new()
+	forest_tool.runner = runner
+	forest_tool.camera = rig.camera
+	world.add_child(forest_tool)
+	build_tool.woods = forest_tool
+	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or field_tool.claims_touch(at) or forest_tool.claims_touch(at) or build_tool.claims_touch(at)
 
 	_ui = CanvasLayer.new()
 	var ui := _ui
@@ -497,7 +508,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	goods.setup(sim)
 	build_bar = BuildBar.new()
 	ui.add_child(build_bar)
-	build_bar.setup(sim, build_tool, road_tool, field_tool, DefDatabase.goods)
+	build_bar.setup(sim, build_tool, road_tool, field_tool, forest_tool, DefDatabase.goods)
 	var panel := BuildingPanel.new()
 	ui.add_child(panel)
 	panel.setup(sim, DefDatabase.goods)
@@ -631,11 +642,12 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 			panel.show_building(0)
 			port_panel.hide()
 			guest_panel.hide())
-	field_tool.changed.connect(func() -> void:
-		if field_tool.active():
-			panel.show_building(0)
-			port_panel.hide()
-			guest_panel.hide())
+	for drawing: FieldTool in [field_tool, forest_tool] as Array[FieldTool]:
+		drawing.changed.connect(func() -> void:
+			if drawing.active():
+				panel.show_building(0)
+				port_panel.hide()
+				guest_panel.hide())
 	# one thing at a time: an open chest puts the panels away and a panel closes the chest
 	build_bar.opened.connect(func() -> void:
 		panel.show_building(0)
@@ -674,6 +686,7 @@ func _on_map_turned(on: bool) -> void:
 		build_tool.cancel()
 		road_tool.cancel()
 		field_tool.cancel()
+		forest_tool.cancel()
 		build_bar.close()
 	build_bar.visible = not on
 	speech.visible = not on
@@ -684,7 +697,7 @@ func _on_map_turned(on: bool) -> void:
 ## The camera and the tools listen, the tools not on the map.
 func _let_tools(listen: bool) -> void:
 	_input.process_mode = Node.PROCESS_MODE_INHERIT if listen else Node.PROCESS_MODE_DISABLED
-	for tool: Node in [build_tool, road_tool, field_tool]:
+	for tool: Node in [build_tool, road_tool, field_tool, forest_tool]:
 		tool.process_mode = Node.PROCESS_MODE_INHERIT if listen and not parchment.on else Node.PROCESS_MODE_DISABLED
 
 
@@ -829,7 +842,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_bath", "first_tree", "first_spices", "blue_sails", "first_woad", "first_blue_doors", "first_blue_coat_f", "first_blue_coat_m", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_oil", "first_soap", "first_sachets", "first_mulled", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_bath", "first_tree", "first_planted", "first_spices", "blue_sails", "first_woad", "first_blue_doors", "first_blue_coat_f", "first_blue_coat_m", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_oil", "first_soap", "first_sachets", "first_mulled", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
@@ -919,6 +932,8 @@ func _back() -> void:
 		road_tool.cancel()
 	elif field_tool.active():
 		field_tool.cancel()
+	elif forest_tool.active():
+		forest_tool.cancel()
 	elif build_tool.active():
 		build_tool.cancel()
 	elif stock_panel.visible:
@@ -948,6 +963,7 @@ func open_menu() -> void:
 	build_tool.cancel()
 	road_tool.cancel()
 	field_tool.cancel()
+	forest_tool.cancel()
 	_was_paused = runner.clock.paused
 	runner.clock.set_paused(true)
 	_let_tools(false)

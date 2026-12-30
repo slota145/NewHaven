@@ -138,6 +138,44 @@ func height_range(rect: Rect2i) -> Vector2i:
 
 
 var _lookup: Dictionary[int, int] = {}
+## Trees people planted (cell -> kind), saved with the game, and what kind grew there before (-1 = none).
+var added_trees: Dictionary[int, int] = {}
+var _wild: Dictionary[int, int] = {}
+
+
+## Kind of the tree in the cell, also of one that was cut.
+func kind_of(cell: int) -> int:
+	var t: int = _tree_lookup().get(cell, -1)
+	return tree_kinds[t] if t >= 0 else TREE_LEAFY
+
+
+## Somebody planted a tree there.
+func set_tree(cell: int, kind: int) -> void:
+	var t: int = _tree_lookup().get(cell, -1)
+	if not _wild.has(cell):
+		_wild[cell] = tree_kinds[t] if t >= 0 else -1
+	if t >= 0:
+		tree_kinds[t] = kind
+	else:
+		_lookup[cell] = tree_cells.size()
+		tree_cells.append(cell)
+		tree_kinds.append(kind)
+	added_trees[cell] = kind
+
+
+## Only the trees nobody planted (before a saved game is read).
+func forget_planted() -> void:
+	var n := tree_cells.size()
+	for cell: int in _wild:
+		if _wild[cell] >= 0:
+			tree_kinds[_tree_lookup()[cell]] = _wild[cell]
+		else:
+			n -= 1
+	tree_cells.resize(n)  # the new ones are the last
+	tree_kinds.resize(n)
+	_wild.clear()
+	added_trees.clear()
+	_lookup.clear()
 
 
 func _tree_lookup() -> Dictionary[int, int]:

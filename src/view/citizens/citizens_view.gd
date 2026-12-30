@@ -61,7 +61,7 @@ const LEVELS_FRAMES := 120
 ## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
 const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
 	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
-	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH]
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST]
 
 
 ## What was drawn of somebody far away, to be drawn again a little further on.
@@ -557,7 +557,11 @@ func _process(delta: float) -> void:
 				else:
 					_sprinkle(id, Transform3D(basis, pos), sin(beat * 0.5 * TAU))
 					pose = 140.0 + fposmod(beat * 0.5, 1.0)
-			elif c.act == Citizen.Act.CHOP:
+			elif c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(id) and _sim.forestry.jobs[id].kind == Forestry.Kind.PLANT:
+				var u := Forestry.part(_sim.forestry.jobs[id], time)
+				if u >= 0.0:
+					pose = _plants_tree(c, u, beat, Transform3D(basis, pos))
+			elif c.act == Citizen.Act.CHOP or c.act == Citizen.Act.FOREST:
 				pose = _chop(c, time, fmod(chop + (id % 7) / 7.0, 1.0), pos, yaw)
 			if c.basket_good == Truffles.LEASH and c.act == Citizen.Act.GATHER and _sim.truffles.outings.has(id):
 				var at := _on_leash(c, time, Transform3D(basis, pos))
@@ -607,6 +611,9 @@ func _process(delta: float) -> void:
 				var gone := c.walk.progress(time)
 				pose = BreweryWork.ROLL + fmod(gone / BreweryWork.STEP, 1.0) * 0.998
 				_show_load(StringName("cask_" + c.errand), Transform3D(Basis(Vector3.UP, yaw), pos) * BreweryWork.before(Vector3.ZERO, gone, 1.35))
+			elif c.act == Citizen.Act.FOREST and c.walk and _sim.forestry.jobs.has(id) and _sim.forestry.jobs[id].kind == Forestry.Kind.PLANT and not _on_water(pos):
+				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
+				_show_load(_sapling(c), Transform3D(basis, pos + basis * (LOAD + Vector3(0, -0.12, 0))))
 			elif c.errand_n > 0 and c.walk:
 				# something for the own house, or apples from its tree
 				pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
@@ -1231,19 +1238,51 @@ func _unload(c: Citizen, time: float) -> Array:
 
 ## Somebody at a tree: strokes with the axe, with chips flying at every hit. Returns the pose.
 func _chop(c: Citizen, time: float, phase: float, at: Vector3, yaw: float) -> float:
-	var work: Building = _sim.buildings.buildings.get(c.building_id)
-	if felling == null or work == null or work.target < 0:
+	var cut := _cut_of(c, time)
+	if cut == null:
 		return 0.0
-	var kind: float = felling.work_place(work, _sim.building_defs[work.def_id], _station.get(c.id, 0), time)[1]
-	if work.felled_tick >= 0 and _station.get(c.id, 0) == 0:
-		_leaves(work, time)
+	var rank: int = _station.get(c.id, 0) if c.act == Citizen.Act.CHOP else 0
+	var kind: float = felling.work_place(cut, rank, time)[1]
+	if cut.felled >= 0 and rank == 0:
+		_leaves(cut, time)
 		if ears:
-			ears.tree(work.target, time - work.felled_tick, at)
+			ears.tree(cut.target, time - cut.felled, at)
 	if kind == 0.0:
 		return 0.0
 	var high := 0.5 if kind > 20.0 else 0.35
 	_chips(c.id, phase, at + Vector3(sin(yaw) * 0.95, high, cos(yaw) * 0.95), yaw)
 	return kind + phase
+
+
+## The tree somebody works on (null = none).
+func _cut_of(c: Citizen, time: float) -> FellingView.Cut:
+	if felling == null:
+		return null
+	if c.act == Citizen.Act.FOREST:
+		return felling.cut_by(c.id, time)
+	var work: Building = _sim.buildings.buildings.get(c.building_id)
+	return felling.cut_of(work) if work and work.target >= 0 else null
+
+
+func _sapling(c: Citizen) -> StringName:
+	var cell := _sim.forestry.jobs[c.id].cell
+	return &"sapling_fir" if _sim.forestry.plant.get(cell, 0) == RegionMap.TREE_CONIFER else &"sapling"
+
+
+## Plants a tree: the sod is lifted with a trowel, the sapling goes in, then it gets water. Returns the pose.
+func _plants_tree(c: Citizen, u: float, beat: float, at: Transform3D) -> float:
+	var side := Vector3(-0.55, 0.0, 0.25)
+	if u < 0.66:
+		# the pose in which gardeners plant, once and slowly
+		var step := u / 0.66
+		if step < 0.56:
+			_show_load(_sapling(c), Transform3D(at.basis, at * (side if step < 0.4 else (side + Vector3(0.05, 0.2, 0.0)).lerp(Vector3(0, 0.02, 0.7), smoothstep(0.4, 0.52, step)))))
+		else:
+			_show_load(_sapling(c), Transform3D(at.basis, at * Vector3(0, 0.0, 0.7)))
+		return 138.0 + minf(step, 0.999)
+	_show_load(_sapling(c), Transform3D(at.basis, at * Vector3(0, 0.0, 0.7)))
+	_sprinkle(c.id, at, sin(beat * 0.5 * TAU))
+	return 140.0 + fposmod(beat * 0.5, 1.0)
 
 
 ## Chips jump out where the axe hits (at 0.8 of a stroke) and fall down until the next one is half way.
@@ -1262,8 +1301,8 @@ func _chips(who: int, phase: float, at: Vector3, yaw: float, what := &"chip") ->
 
 
 ## Leaves whirl up when the crown hits the ground.
-func _leaves(b: Building, time: float) -> void:
-	var t := (time - b.felled_tick - FellingView.FALL_TICKS + 0.7) / 3.4
+func _leaves(b: FellingView.Cut, time: float) -> void:
+	var t := (time - b.felled - FellingView.FALL_TICKS + 0.7) / 3.4
 	if t < 0.0 or t > 2.6:
 		return
 	var tree := FellingView.tree_at(_sim.region, b.target)
@@ -2741,8 +2780,16 @@ func position_of(c: Citizen, time: float) -> Vector4:
 		var at := Walk.centre(c.cell, size)
 		var look := (c.appearance_seed % 628) / 100.0
 		var work: Building = _sim.buildings.buildings.get(c.building_id)
-		if c.act == Citizen.Act.CHOP and work and work.target >= 0 and felling:
-			return felling.work_place(work, _sim.building_defs[work.def_id], _station.get(c.id, 0), time)[0]
+		if c.act == Citizen.Act.CHOP or c.act == Citizen.Act.FOREST:
+			var cut := _cut_of(c, time)
+			if cut:
+				return felling.work_place(cut, _station.get(c.id, 0) if c.act == Citizen.Act.CHOP else 0, time)[0]
+		if c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(c.id):
+			# before the hole, with the water still to come
+			var root := FellingView.tree_at(_sim.region, _sim.forestry.jobs[c.id].cell).origin
+			var from := (at - Vector2(root.x, root.z)).normalized() * 0.7
+			at = Vector2(root.x, root.z) + from
+			return Vector4(at.x, _ground(at), at.y, atan2(-from.x, -from.y))
 		if c.act == Citizen.Act.CHOP and work and work.target >= 0:
 			var to_tree := Walk.centre(work.target, size) - at
 			return Vector4(at.x, _ground(at), at.y, atan2(to_tree.x, to_tree.y))
@@ -2844,6 +2891,8 @@ class Look:
 	var at_home := false
 	var lamps := false
 	var robe := false
+	## 1 = fells a tree for the player, 2 = plants one.
+	var woods := 0
 	var outfit := &""
 	var number := 0
 	var hair := 0
@@ -2858,8 +2907,11 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	if at_home and inside == Indoors.NO:
 		inside = Indoors.TABLE
 	var lamps := c.act == Citizen.Act.LAMPS
+	var woods := 0
+	if c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(c.id):
+		woods = 1 if _sim.forestry.jobs[c.id].kind == Forestry.Kind.FELL else 2
 	var l: Look = _looks.get(c.id)
-	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps and l.robe == (c.act == Citizen.Act.BATH):
+	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps and l.robe == (c.act == Citizen.Act.BATH) and l.woods == woods:
 		return l
 	l = Look.new()
 	l.stage = c.stage
@@ -2867,7 +2919,8 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	l.at_home = at_home
 	l.lamps = lamps
 	l.robe = c.act == Citizen.Act.BATH
-	l.outfit = PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
+	l.woods = woods
+	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
 	l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
 	l.hair = hair_of(c, l.outfit)
 	l.colours = look_of(c, 0.0)

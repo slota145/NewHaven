@@ -146,7 +146,29 @@ func _run() -> void:
 	for road: Array in [["dirt", _road(false)], ["planks", _road(true)], ["remove", _road(false)], ["pier_low", _pier(1.0, 0.16)], ["pier_high", _pier(2.2, 0.26)],
 			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
 		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
+	for wood: String in ["fell", "plant"]:
+		await _take([_grove(wood == "plant")], out.path_join("forest_%s.png" % wood))
 	quit()
+
+
+## A few trees: with a stump and logs before them, or with a sapling.
+func _grove(young: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	var ground := MeshBuilder.new()
+	ground.box(Vector3(-2.6, -0.4, -2.4), Vector3(2.6, 0.0, 2.4), Color("#7fae3c"))
+	ground.box(Vector3(-2.6, -0.7, -2.4), Vector3(2.6, -0.4, 2.4), Color("#7a5534"))
+	st.append_from(ground.build(), 0, Transform3D.IDENTITY)
+	st.append_from(TreeMeshes.conifer(), 0, Transform3D(Basis.from_scale(Vector3.ONE * 0.95), Vector3(-1.4, 0, -1.3)))
+	st.append_from(TreeMeshes.leafy(), 0, Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.1, 0, -1.2)))
+	if young:
+		for at: Vector3 in [Vector3(-1.2, 0, 1.2), Vector3(0.6, 0, 1.5), Vector3(1.8, 0, 0.7)]:
+			var small := TreeMeshes.leafy() if at.x > 0.0 else TreeMeshes.conifer()
+			st.append_from(small, 0, Transform3D(Basis.from_scale(Vector3.ONE * 0.42), at))
+	else:
+		st.append_from(TreeMeshes.stump(), 0, Transform3D(Basis.from_scale(Vector3(2.2, 1.6, 2.2)), Vector3(-1.3, 0, 1.2)))
+		for i: int in 3:
+			st.append_from(TreeMeshes.log_piece(2.2), 0, Transform3D(Basis(Vector3.BACK, PI * 0.5).scaled(Vector3(1.0, 1.8, 1.8)), Vector3(2.1, 0.27 + (0.45 if i == 2 else 0.0), 0.9 + i * 0.55 - (0.82 if i == 2 else 0.0))))
+	return st.commit()
 
 
 ## Everything visible under a node in one mesh.

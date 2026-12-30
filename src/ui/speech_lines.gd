@@ -488,6 +488,14 @@ const LINES: Dictionary[StringName, Array] = {
 		"Szukam bursztynu! Na razie mam piasek w bucie.", "To kamyk. To też kamyk. O! …kamyk.", "Jak znajdę z muchą, dam jej imię.",
 		"Morze zgubiło, ja znalazłem!", "Świeci! Świeci! To MOJE!", "Mama mówi, że to żywica. A ja mówię, że skarb.",
 		"Bucik mokry, ale bursztyn suchy!", "Ten wygląda jak pierniczek. Nie jest."],
+	&"fells_for_us": [
+		"Zawsze chcia[łem|łam] krzyknąć „uwaga, leci!”. Dziś mam okazję.", "Drwal mówi, że to łatwe. Drwal ma inne plecy.",
+		"Wstążka jest, siekiera jest, zapał… zaraz będzie.", "Drzewko, nic osobistego.", "Będzie tu widniej. I będzie co wrzucić do pieca.",
+		"Najpierw patrzę, w którą stronę uciekać.", "Wiewiórki dostały wypowiedzenie z wyprzedzeniem."],
+	&"plants_tree": [
+		"Rośnij duże. Większe od sąsiada, bo ciągle się chwali.", "Zieloną stroną do góry. Zapamiętane.",
+		"Za parę dni usiądę w twoim cieniu. Nie spiesz się, ja też nie.", "Jedno drzewko, a człowiek od razu wyższy.",
+		"Korzenie w dół, humor w górę!", "Da[łem|łam] mu na imię Dąbek. To świerk, ale nikomu nie mówcie.", "Pij, malutkie, pij."],
 	&"amber_home": [
 		"Niosę kawałek słońca. Proszę się odsunąć!", "Trzy bursztyny! Czwarty był kamykiem, ale ładnym.", "Uwaga, idzie skarb!",
 		"W środku siedzi komar. Śpi już bardzo długo."],

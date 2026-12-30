@@ -11,7 +11,7 @@ const GROUPS: Array[Array] = [
 	["road", "Drogi", [], []],
 	["house", "Domy", [&"housing"], [&"bathhouse"]],
 	["bread", "Jedzenie", [&"food"], []],
-	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard", &"olive_grove", &"spice_garden", &"woad_field"]],
+	["apples", "Pola, sady i las", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard", &"olive_grove", &"spice_garden", &"woad_field"]],
 	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"stud", &"dairy", &"apiary"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor", &"dye_house"]],
@@ -33,6 +33,13 @@ const ROADS: Array[Array] = [
 	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "road_quay_high", QUAY_COST, "", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam.", [7]],
 	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 7]]]
 
+## [ForestTool.def_id, name, picture, note, tooltip], in the group with the orchards.
+const WOODS: Array[Array] = [
+	[ForestTool.FELL, "Wytnij las", "forest_fell", "daje drewno", "Zaznacz drzewa, które mają zniknąć. Wytną je drwale w swoim zasięgu i ludzie bez pracy. Nic tu już samo nie odrośnie."],
+	[ForestTool.PLANT, "Posadź las", "forest_plant", "za darmo", "Zaznacz, gdzie ma rosnąć las. Ludzie bez pracy posadzą drzewka, a te urosną w kilka dni."]]
+const WOODS_GROUP := 3
+const SORTS: Array[String] = ["Las: mieszany", "Las: liściasty", "Las: iglasty"]
+
 ## By RoadSystem.Stairs.
 const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]
 const RING := 76.0
@@ -44,6 +51,8 @@ var group := -1
 var _tool: BuildTool
 var _roads: RoadTool
 var _fields: FieldTool
+var _woods: ForestTool
+var _sorts: Button
 var _turn: Button
 var _flip: Button
 var _stairs: Button
@@ -62,16 +71,18 @@ var _place: Button
 var _crops: CropPicker
 
 
-func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool, goods: Dictionary[StringName, GoodDef]) -> void:
+func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool, woods: ForestTool, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_tool = tool
 	_roads = roads
 	_fields = fields
+	_woods = woods
 	_goods = goods
 	sim.stockpile.changed.connect(_refresh_cards)
 	tool.changed.connect(_refresh)
 	roads.changed.connect(_refresh)
 	fields.changed.connect(_refresh)
+	woods.changed.connect(_refresh)
 	get_viewport().size_changed.connect(_fit)
 	_refresh()
 	_fit()
@@ -153,6 +164,12 @@ func _fill() -> void:
 			else:
 				_tool.start(id))
 		_add(card)
+	if group == WOODS_GROUP:
+		for one: Array in WOODS:
+			var card := BuildCard.new(UiTheme.icon(one[2]), one[1], FREE, one[3])
+			card.tooltip_text = one[4]
+			card.pressed.connect(func() -> void: _woods.start(one[0]))
+			_add(card)
 	_refresh_cards()
 
 
@@ -260,6 +277,10 @@ func _ready() -> void:
 	_stairs.tooltip_text = "Między niskim a wysokim pokładem. Auto: na styk powstają schody, z odstępem 1 kratki ściana."
 	_stairs.pressed.connect(func() -> void: _roads.next_stairs())
 	line.add_child(_stairs)
+	_sorts = UiStyle.button(SORTS[0], Vector2(150, 52))
+	_sorts.tooltip_text = "Jakie drzewa posadzić"
+	_sorts.pressed.connect(func() -> void: _woods.next_sort())
+	line.add_child(_sorts)
 	_place = UiStyle.button("Postaw", Vector2(104, 52))
 	_place.add_theme_stylebox_override("normal", UiTheme.box("button_gold", 14, Vector2(14, 6)))
 	_place.add_theme_stylebox_override("hover", UiTheme.box("button_gold", 14, Vector2(14, 6)))
@@ -268,6 +289,8 @@ func _ready() -> void:
 			_roads.confirm()
 		elif _fields.active():
 			_fields.confirm()
+		elif _woods.active():
+			_woods.confirm()
 		else:
 			_tool.confirm())
 	_crops = CropPicker.new(52.0)
@@ -279,7 +302,8 @@ func _ready() -> void:
 	cancel.pressed.connect(func() -> void:
 		_tool.cancel()
 		_roads.cancel()
-		_fields.cancel())
+		_fields.cancel()
+		_woods.cancel())
 	line.add_child(cancel)
 
 
@@ -323,7 +347,7 @@ static func _make_glow() -> TextureRect:
 
 
 func _refresh() -> void:
-	var placing := _tool.active() or _roads.active() or _fields.active()
+	var placing := _tool.active() or _roads.active() or _fields.active() or _woods.active()
 	_column.visible = not placing
 	_placing.visible = placing
 	if not placing:
@@ -338,7 +362,12 @@ func _write() -> void:
 	_stairs.visible = _roads.active() and RoadSystem.is_harbour(_roads.kind)
 	_stairs.text = STAIRS[_roads.stairs]
 	_crops.visible = _fields.active() and _sim.building_defs[_fields.def_id].garden
+	_sorts.visible = _woods.active() and not _woods.fells()
+	_sorts.text = SORTS[_woods.sort]
 	_place.text = "Postaw"
+	if _woods.active():
+		_refresh_woods()
+		return
 	if _roads.active():
 		_refresh_road()
 		return
@@ -359,6 +388,43 @@ func _write() -> void:
 		_info.text = "%s — %s" % [title, text]
 		_info.add_theme_color_override("font_color", GoodsBar.RED)
 	_place.disabled = _tool.problem != BuildingSystem.Problem.NONE
+
+
+func _refresh_woods() -> void:
+	var fells := _woods.fells()
+	var o := _woods.order
+	_place.disabled = not _woods.ready_to_go()
+	_place.text = "Odwołaj" if o and o.undo else "Wytnij" if fells else "Zasadź"
+	_info.add_theme_color_override("font_color", UiTheme.INK)
+	if o == null:
+		_info.text = "Wytnij las — obrysuj drzewa palcem albo dotknij jednego (dwa palce przesuwają widok)" if fells \
+			else "Posadź las — obrysuj miejsce palcem albo dotknij, by posadzić jedno drzewo (dwa palce przesuwają widok)"
+		return
+	if not _woods.ready_to_go():
+		_info.text = ("Wytnij las — " if fells else "Posadź las — ") + _woods.why_not()
+		_info.add_theme_color_override("font_color", GoodsBar.RED)
+		return
+	var hands := _sim.workforce.unemployed()
+	var parts: PackedStringArray = []
+	if o.undo:
+		parts.append("Już zaznaczone: %s" % trees_text(o.dropped.size()))
+		parts.append("dotknij jeszcze raz, by jednak zostawić" if fells else "dotknij jeszcze raz, by jednak nie sadzić")
+	else:
+		if o.trees.is_empty():
+			parts.append("Pieńki i drzewka stąd znikną" if fells else "Zostaną: %s" % trees_text(o.dropped.size()))
+		else:
+			parts.append(("Do wycięcia: %s" if fells else "Do posadzenia: %s") % trees_text(o.trees.size()))
+		if hands:
+			parts.append("wolne ręce: %d" % hands)
+		else:
+			parts.append("nikt nie ma teraz wolnych rąk, więc to potrwa")
+		parts.append("dotknij, by zacząć")
+	_info.text = " · ".join(parts)
+
+
+static func trees_text(n: int) -> String:
+	var few := n % 10 in [2, 3, 4] and not n % 100 in [12, 13, 14]
+	return "%d %s" % [n, "drzewo" if n == 1 else "drzewa" if few else "drzew"]
 
 
 func _refresh_field() -> void:

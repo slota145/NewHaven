@@ -36,14 +36,18 @@ func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 3)
 	stack.add_child(row)
+	# two goods and an area need smaller letters
+	var tight := note != "" and cost.size() > 1
+	if tight:
+		row.add_theme_constant_override("separation", 1)
 	for good: StringName in cost:
-		row.add_child(UiTheme.picture(UiTheme.icon("good_" + good), 22))
+		row.add_child(UiTheme.picture(UiTheme.icon("good_" + good), 17 if tight else 22))
 		if cost[good]:
-			var n := UiTheme.ink(str(cost[good]), 16)
+			var n := UiTheme.ink(str(cost[good]), 13 if tight else 16)
 			row.add_child(n)
 			_numbers[good] = n
 	if note != "":
-		row.add_child(UiTheme.ink(note, 15))
+		row.add_child(UiTheme.ink(note, 12 if tight else 15))
 
 
 ## A little tag in the corner: this land gives more there, or has it alone.

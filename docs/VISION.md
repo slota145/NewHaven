@@ -313,6 +313,12 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
   i krzewy, rabaty, fontanny, posągi, flagi, mostki. Parki i ogrody. Drobna siatka (gęstsza niż 1 m) i obrót.
 - Dekoracje lekko podnoszą zadowolenie okolicy, ale nigdy nie są warunkiem rozwoju.
 
+**Las tam, gdzie chce go gracz** (pomysł autora 2026-12-30)
+- ✅ W grupie „Pola, sady i las”: „Wytnij las” i „Posadź las”. Obrysowuje się miejsce palcem albo dotyka jednego drzewa; to samo jeszcze raz odwołuje zlecenie.
+  Pracują ludzie bez zawodu (najwyżej połowa z nich) i tragarze bez zajęcia, a drwale najpierw biorą zaznaczone drzewa w swoim zasięgu. Drewno liczy się dopiero w magazynie.
+  Wycięte tak miejsce już nie zarasta; posadzone drzewka rosną 5 dni. Sadzenie nic nie kosztuje, do wyboru las mieszany, liściasty albo iglasty.
+- Do rozważenia: park, czyli drzewa, których drwale nie ruszają.
+
 **Prestiż — drogie, wymarzone rzeczy**
 - **Okręty jako inwestycja** — statki same w sobie drogie, a duże (np. trójmasztowiec) to bardzo kosztowny cel.
   Kilka wielkich okrętów zacumowanych w porcie ma dawać ogromną satysfakcję. Nazywanie statków, kolor żagli,

@@ -13,6 +13,15 @@ const CUTS: Array[float] = [0.75, 0.97]
 ## How long the trunk is above the stump, before scaling (leafy, conifer).
 const LENGTH: Array[float] = [2.3, 3.3]
 
+## A tree somebody works on: the woodcutters of a hut, or whoever clears a place (Forestry).
+class Cut:
+	extends RefCounted
+	var target := -1
+	## The tick when it fell (-1 = it stands), and how far it is cut through, or cut up (0..1).
+	var felled := -1
+	var share := 0.0
+
+
 ## Draws the wood; it leaves out the trees that are drawn here (optional).
 var region_view: RegionView
 var _sim: Simulation
@@ -22,6 +31,7 @@ var _pieces: Dictionary[StringName, MultiMesh] = {}
 var _counts: Dictionary[StringName, int] = {}
 var _stumps: MultiMesh
 var _stumps_old := true
+var _woods_of := -1
 ## Way each tree falls (radians), by cell.
 var _ways: Dictionary[int, float] = {}
 
@@ -43,14 +53,13 @@ func _process(_delta: float) -> void:
 	_counts.clear()
 	_take_over()
 	var time := now()
-	for id: int in _sim.buildings.buildings:
-		var b: Building = _sim.buildings.buildings[id]
-		if b.done and b.target >= 0:
-			_draw(b, _sim.building_defs[b.def_id], time)
+	for cut: Cut in cuts(time):
+		_draw(cut, time)
 	for key: StringName in _pieces:
 		_pieces[key].visible_instance_count = _counts.get(key, 0)
-	if _stumps_old:
+	if _stumps_old or _woods_of != _sim.forestry.version:
 		_stumps_old = false
+		_woods_of = _sim.forestry.version
 		_show_stumps()
 
 
@@ -59,9 +68,9 @@ func _take_over() -> void:
 	if region_view == null:
 		return
 	var mine: Dictionary[int, bool] = {}
-	for b: Building in _sim.buildings.buildings.values():
-		if b.target >= 0 and b.felled_tick < 0 and ProductionSystem.cut_share(b, _sim.building_defs[b.def_id]) > 0.04:
-			mine[b.target] = true
+	for cut: Cut in cuts(now()):
+		if cut.felled < 0 and cut.share > 0.04:
+			mine[cut.target] = true
 	var changed := PackedInt32Array()
 	for cell: int in mine:
 		if not region_view.left_out.has(cell):
@@ -76,15 +85,50 @@ func _take_over() -> void:
 		region_view.rebuild_trees(changed)
 
 
+## All trees somebody works on.
+func cuts(time: float) -> Array[Cut]:
+	var out: Array[Cut] = []
+	for b: Building in _sim.buildings.buildings.values():
+		if b.done and b.target >= 0:
+			out.append(cut_of(b))
+	for id: int in _sim.forestry.jobs:
+		var cut := cut_by(id, time)
+		if cut:
+			out.append(cut)
+	return out
+
+
+## The tree of a woodcutter's hut.
+func cut_of(b: Building) -> Cut:
+	var cut := Cut.new()
+	cut.target = b.target
+	cut.felled = b.felled_tick
+	cut.share = ProductionSystem.cut_share(b, _sim.building_defs[b.def_id])
+	return cut
+
+
+## The tree somebody fells for the player (null = none now).
+func cut_by(person: int, time: float) -> Cut:
+	var j: Forestry.Job = _sim.forestry.jobs.get(person)
+	var c: Citizen = _sim.population.citizens.get(person)
+	if j == null or c == null or j.kind != Forestry.Kind.FELL or j.since < 0 or c.wood:
+		return null
+	var cut := Cut.new()
+	cut.target = j.cell
+	cut.felled = j.felled
+	cut.share = Forestry.part(j, time)
+	return cut
+
+
 func now() -> float:
 	return _sim.tick + _clock.alpha() if _clock else float(_sim.tick)
 
 
 ## 0 = stands, 1 = lies. Heavier at the end, with a small bounce.
-static func fallen(b: Building, time: float) -> float:
-	if b.felled_tick < 0:
+static func fallen(b: Cut, time: float) -> float:
+	if b.felled < 0:
 		return 0.0
-	var t := (time - b.felled_tick) / FALL_TICKS
+	var t := (time - b.felled) / FALL_TICKS
 	if t < 1.0:
 		return pow(maxf(t, 0.0), 2.4)
 	return 1.0 - 0.05 * absf(sin((t - 1.0) * 5.0)) * exp(-(t - 1.0) * 3.0)
@@ -161,7 +205,7 @@ func _ground(at: Vector3) -> float:
 
 
 ## The lying (or falling) tree: from the stump along +y.
-func _lying(b: Building, time: float) -> Transform3D:
+func _lying(b: Cut, time: float) -> Transform3D:
 	var tree := tree_at(_sim.region, b.target)
 	var angle := way(b.target)
 	var ahead := Vector3(sin(angle), 0, cos(angle))
@@ -177,10 +221,10 @@ func _lying(b: Building, time: float) -> Transform3D:
 	return Transform3D(turned, from.lerp(to, smoothstep(0.35, 1.0, part)))
 
 
-func _draw(b: Building, def: BuildingDef, time: float) -> void:
-	var share := ProductionSystem.cut_share(b, def)
+func _draw(b: Cut, time: float) -> void:
+	var share := b.share
 	var tint := tint_at(_sim.region, b.target)
-	if b.felled_tick < 0:
+	if b.felled < 0:
 		if share <= 0.04:
 			return
 		_notch(b, share, tint)
@@ -194,10 +238,10 @@ func _draw(b: Building, def: BuildingDef, time: float) -> void:
 	var crowns := TreeMeshes.crown_count(shape)
 	for i: int in crowns:
 		# from the lowest branch to the top
-		var gone := smoothstep(0.0, 0.05, share - BRANCHES * (i + 0.6) / crowns) if b.felled_tick >= 0 else 0.0
+		var gone := smoothstep(0.0, 0.05, share - BRANCHES * (i + 0.6) / crowns) if b.felled >= 0 else 0.0
 		if i == 0 and shape == RegionMap.TREE_CONIFER:
 			# the lowest branches of a conifer are in the way of the axe: they go first
-			gone = 1.0 if b.felled_tick >= 0 else smoothstep(0.05, 0.14, share)
+			gone = 1.0 if b.felled >= 0 else smoothstep(0.05, 0.14, share)
 		if gone < 1.0:
 			var middle := TreeMeshes.crown_middle(shape, i)
 			_put(StringName("crown%d_%d" % [shape, i]), at * Transform3D(Basis.from_scale(Vector3.ONE * (1.0 - gone)), middle), tint)
@@ -211,7 +255,7 @@ func _draw(b: Building, def: BuildingDef, time: float) -> void:
 		_put(StringName("log%d" % shape), at * Transform3D(Basis.IDENTITY, Vector3(0, third * i + apart, 0)), tint)
 
 
-func _notch(b: Building, share: float, tint: Color) -> void:
+func _notch(b: Cut, share: float, tint: Color) -> void:
 	var tree := tree_at(_sim.region, b.target)
 	var angle := way(b.target)
 	var thick := 0.15 * tree.basis.x.length()
@@ -224,19 +268,19 @@ func _notch(b: Building, share: float, tint: Color) -> void:
 
 ## Where the worker of that number stands and looks to (w), and in z of the second value which tool work it is:
 ## [place, pose of citizen.gdshader without its phase (0 = just waits)].
-func work_place(b: Building, def: BuildingDef, rank: int, time: float) -> Array:
+func work_place(b: Cut, rank: int, time: float) -> Array:
 	var tree := tree_at(_sim.region, b.target)
 	var angle := way(b.target)
-	var share := ProductionSystem.cut_share(b, def)
+	var share := b.share
 	var side := 1.0 if rank % 2 == 0 else -1.0
 	var ahead := Vector3(sin(angle), 0, cos(angle))
 	var across := Vector3(ahead.z, 0, -ahead.x)
-	if b.felled_tick < 0 or time - b.felled_tick < FALL_TICKS + 1.0:
+	if b.felled < 0 or time - b.felled < FALL_TICKS + 1.0:
 		# beside the trunk, never where it will fall; a step back when it goes
-		var back := 0.45 if b.felled_tick >= 0 else 0.0
+		var back := 0.45 if b.felled >= 0 else 0.0
 		var from := (across * side - ahead * 0.35).normalized() * (1.0 + 0.1 * tree.basis.x.length() + back)
 		var at := tree.origin + from
-		return [Vector4(at.x, _ground(at), at.z, atan2(-from.x, -from.z)), 24.0 if b.felled_tick < 0 and share < 1.0 else 0.0]
+		return [Vector4(at.x, _ground(at), at.z, atan2(-from.x, -from.z)), 24.0 if b.felled < 0 and share < 1.0 else 0.0]
 	var long := length(b.target)
 	var along := 0.0
 	if share < BRANCHES:
@@ -253,6 +297,10 @@ func work_place(b: Building, def: BuildingDef, rank: int, time: float) -> Array:
 func _show_stumps() -> void:
 	var map := _sim.region
 	var cells := _sim.production.stumps()
+	for cut: Cut in cuts(now()):
+		# where nothing shall grow again the stump goes with the last log
+		if cut.felled >= 0 and _sim.forestry.cleared.has(cut.target):
+			cells.append(cut.target)
 	_stumps.instance_count = cells.size()
 	for i: int in cells.size():
 		var tree := tree_at(map, cells[i])

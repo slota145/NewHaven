@@ -102,6 +102,9 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if c.act == Citizen.Act.BEACH:
 		out[&"amber_home" if c.basket and c.walk else &"amber_seek"] = 14.0
 		return out
+	if c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(c.id):
+		out[&"bring_wood" if c.wood else &"fells_for_us" if _sim.forestry.jobs[c.id].kind == Forestry.Kind.FELL else &"plants_tree"] = 12.0
+		return out
 	if _sim.weather.stormy() and c.outside():
 		out[&"storm"] = 9.0
 	elif _sim.weather.raining():

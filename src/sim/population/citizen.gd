@@ -23,9 +23,10 @@ enum Stage { CHILD, ADULT, ELDER }
 ## WELCOME: the harbour master beside a ship that has just moored, or on the way to it (HarbourOffice).
 ## SCOUT: getting ready for the way, setting out or coming home; AWAY: beyond the region (Explorers).
 ## BEACH: looking for amber on the shore after a storm, or bringing it to a store (Amber).
+## FOREST: felling or planting a tree the player wanted, on the way there, or bringing its wood to a store (Forestry).
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
 ## hens on the way to their crate and back with it (Poultry).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD, BATH }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD, BATH, FOREST }
 
 var id: int
 var given_name: String

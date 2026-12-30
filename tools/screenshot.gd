@@ -99,6 +99,9 @@ func _run() -> void:
 		await _settlers(game, out)
 		quit()
 		return
+	if part.begins_with("forest"):
+		await _forest(game, out, part)
+		return
 	if part == "felling":
 		await _felling(game, out)
 		quit()
@@ -1899,6 +1902,94 @@ func _clear_around(game: Node, tree: int, radius: float) -> void:
 
 
 ## One tree from the first stroke to the logs in front of the hut.
+## Woods the player ordered: forest_mark (drawing, cards), forest_fell (people at work), forest_plant (planting and growing).
+func _forest(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var size := sim.region.size
+	var camp := Walk.centre(sim.routine.camp(), size)
+	var plant := part.ends_with("plant")
+	var best := Vector2i.ZERO
+	var most := -INF
+	for i: int in 900:
+		var at := Vector2i(camp) + Vector2i((i % 30 - 15) * 4, (i / 30 - 15) * 4)
+		var worth := -0.15 * Vector2(at).distance_to(camp)
+		for cell: int in FieldPlan.rect_cells(Rect2i(at, Vector2i(12, 10)), size):
+			worth += float(sim.forestry.fits(cell) == "" if plant else sim.region.has_tree(cell))
+		if worth > most:
+			most = worth
+			best = at
+	var middle := sim.region.index(best.x + 6, best.y + 5)
+	var tool: ForestTool = game.forest_tool
+	_hour(sim, 8)
+	_look(game, middle, 30.0, 28.0)
+	if part.ends_with("mark"):
+		game.build_bar.open(BuildBar.WOODS_GROUP)
+		await _frames(20)
+		_save(out, "cards")
+	if part.ends_with("fell"):
+		# only a grove, so that one sees the people
+		var others := PackedInt32Array()
+		for cell: int in FieldPlan.rect_cells(Rect2i(best - Vector2i(25, 25), Vector2i(62, 60)), size):
+			if not Rect2i(best, Vector2i(12, 10)).has_point(Vector2i(cell % size, cell / size)) or cell % size % 5 or hash(cell) % 2:
+				others.append(cell)
+		sim.events.trees_removed.emit(sim.region.remove_trees_on(others))
+	tool.start(ForestTool.PLANT if plant else ForestTool.FELL)
+	tool.draw_stroke([best, best + Vector2i(11, 9)] as Array[Vector2i])
+	await _frames(20)
+	_save(out, "drawing")
+	print("triangles trees ", tool.order.trees.size())
+	tool.confirm()
+	await _frames(20)
+	tool.cancel()
+	await _frames(20)
+	_save(out, "marked")
+	if part.ends_with("mark"):
+		return
+	var want := 3
+	for i: int in 1400:
+		sim.step()
+		if i % 4:
+			continue
+		for id: int in sim.forestry.jobs:
+			var j := sim.forestry.jobs[id]
+			var c := sim.population.citizens[id]
+			var u := Forestry.part(j, sim.tick)
+			var good := u > 0.2 if want == 3 else u > 0.72 if want == 2 else j.felled >= 0 and u > 0.3 or plant and c.walk != null and c.walk.progress(sim.tick) > 3.0
+			if good and want and (j.kind == Forestry.Kind.PLANT) == plant:
+				await _frames(8)
+				var at: Vector3 = game.citizens_view.heads.get(id, Vector3.ZERO)
+				if at == Vector3.ZERO:
+					continue
+				# from the side where the person stands, not through the crowns
+				var trunk := Vector2(j.cell % size + 0.5, j.cell / size + 0.5)
+				var out_of := Vector2(at.x, at.z) - trunk
+				_look_near(game, at - Vector3(0, 0.8, 0), 30.0 if plant else rad_to_deg(atan2(out_of.x, out_of.y)) + 35.0, 6.5)
+				await _frames(12)
+				_save(out, "work_%d" % (4 - want))
+				want -= 1
+				break
+		if want == 0 or sim.forestry.fell.is_empty() and sim.forestry.plant.is_empty():
+			break
+	_look(game, middle, 30.0, 28.0)
+	if not plant:
+		for i: int in 1500:
+			if sim.forestry.fell.is_empty() and sim.forestry.jobs.is_empty():
+				break
+			sim.step()
+		_hour(sim, 12)
+		await _frames(12)
+		_save(out, "later")
+		return
+	for cell: int in sim.forestry.plant.keys():
+		sim.forestry._put_in(cell)
+	for days: float in [0.0, 2.5, 4.6]:
+		for cell: int in sim.forestry.saplings:
+			sim.forestry.saplings[cell] = sim.tick - roundi((days + (cell % 7) * 0.05) * GameCalendar.MINUTES_PER_DAY)
+		sim.forestry.version += 1
+		await _frames(15)
+		_save(out, "grows_%d" % roundi(days))
+
+
 func _felling(game: Node, out: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	var clock: SimClock = game.runner.clock

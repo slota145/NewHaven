@@ -216,6 +216,15 @@ func rebuild_trees(cells := PackedInt32Array()) -> void:
 	var some: Dictionary[Vector2i, bool] = {}
 	for cell: int in cells:
 		some[_chunk_of(cell)] = true
+		if _map.added_trees.has(cell):
+			# somebody planted it, perhaps another kind than grew there
+			var kind := _map.added_trees[cell]
+			var here := _chunks[_chunk_of(cell)]
+			var other := here.planted[1 - kind].find(cell)
+			if other >= 0:
+				here.planted[1 - kind].remove_at(other)
+			if not here.planted[kind].has(cell):
+				here.planted[kind].append(cell)
 	for key: Vector2i in (some if not some.is_empty() else _chunks):
 		var chunk := _chunks[key]
 		chunk.version += 1

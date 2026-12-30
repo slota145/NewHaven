@@ -279,6 +279,20 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.beam(Vector3.ZERO, Vector3(0, 0.12, 0), 0.02, Color("#7fbf4c", 0.0))
 			for s: float in [-1.0, 1.0]:
 				b.box(Vector3(s * 0.045 - 0.035, 0.11, -0.025), Vector3(s * 0.045 + 0.035, 0.135, 0.025), Color("#7fbf4c", 0.0), true)
+		&"sapling", &"sapling_fir":
+			# a very small tree with its roots in a ball of earth
+			b.box(Vector3(-0.1, -0.12, -0.1), Vector3(0.1, 0.03, 0.1), Color("#5d3d25", 0.0), true)
+			var small := MeshBuilder.new()
+			if good == &"sapling":
+				small.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, 1.5, 0.15), Color(TreeMeshes.TRUNK, 0.0))
+				for box: Array in TreeMeshes.LEAFY_CROWN:
+					small.box(box[0], box[1], Color(TreeMeshes.LEAFY, 1.0), true)
+			else:
+				small.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, 1.0, 0.15), Color(TreeMeshes.TRUNK, 0.0))
+				for i: int in TreeMeshes.CONIFER_WIDTHS.size():
+					var box := TreeMeshes._crown_box(RegionMap.TREE_CONIFER, i)
+					small.box(box[0], box[1], Color(TreeMeshes.CONIFER, 0.5), true)
+			b.append(small, Transform3D(Basis.from_scale(Vector3.ONE * ForestryView.SMALLEST), Vector3.ZERO))
 		&"seedlings":
 			b.box(Vector3(-0.17, 0, -0.12), Vector3(0.17, 0.11, 0.12), Color("#a87846", 0.0), true)
 			b.box(Vector3(-0.15, 0.1, -0.1), Vector3(0.15, 0.12, 0.1), Color("#5d3d25", 0.0))
