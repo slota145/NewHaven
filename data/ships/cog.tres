@@ -17,4 +17,5 @@ half_width = 2.4
 trades = true
 tar = 4
 fittings = 4
+cloth = 6
 names = Array[String](["Łupinka", "Pękata Berta", "Złota Rybka", "Grosik", "Dukat", "Orzeszek", "Dobry Interes", "Baryłka", "Pani Kasztelanowa", "Bułeczka", "Zielony Groszek", "Kaczuszka", "Reszta Się Należy", "Trzy Dukaty"])

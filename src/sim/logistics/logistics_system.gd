@@ -464,7 +464,7 @@ func to_spare(def: BuildingDef, good: StringName) -> int:
 	if good == GRAIN:
 		return maxi(_sim.stockpile.amount(good) - ceili(_sim.food.daily_need() * KEEP_GRAIN_DAYS), 0)
 	if good == WOOL:
-		# first a winter coat for everybody, then little bags for the moths
+		# first a winter coat for everybody, then cloth for dyeing and little bags for the moths
 		var n := _sim.coats.count()
 		return maxi(_sim.stockpile.amount(good) - (n.y - n.x) * WOOL_COAT, 0)
 	return _sim.letters.spare(good)
@@ -519,6 +519,8 @@ func _best(from: int, only: int, cart := false, food_only := false, takes := 0) 
 							count -= _sim.shoes.kept_back(b)
 						elif good == CoatSystem.COATS:
 							count -= _sim.coats.kept_back(b)
+						elif good == CoatSystem.BLUE:
+							count -= _sim.coats.blue_kept(b)
 				if count <= 0:
 					continue
 				var by_hand := deliver and good == ToolKits.GOOD

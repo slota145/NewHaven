@@ -35,11 +35,11 @@ func until_of(_c: Citizen) -> int:
 	return 0
 
 
-func _wear(_c: Citizen, _until: int) -> void:
+func _wear(_c: Citizen, _until: int, _what: StringName) -> void:
 	pass
 
 
-func _days() -> int:
+func _days(_what: StringName) -> int:
 	return 1
 
 
@@ -70,6 +70,11 @@ func kept_back(b: Building) -> int:
 	return mini(b.output.get(good, 0), n.y - n.x)
 
 
+## What somebody would come for now, the finest first (empty = nothing).
+func choices(c: Citizen) -> Array[StringName]:
+	return [good] if wants(c) else []
+
+
 ## Finished workshops that make it.
 func makers() -> Array[Building]:
 	if _version != _sim.buildings.version:
@@ -88,19 +93,26 @@ func _free(c: Citizen) -> bool:
 
 
 ## One lies in a workshop or in the store.
-func _any_ready() -> bool:
-	if _sim.stockpile.amount(good) > 0:
+func _any_ready(what: StringName) -> bool:
+	if _sim.stockpile.amount(what) > 0:
 		return true
 	for b: Building in makers():
-		if b.output.get(good, 0) > 0:
+		if b.output.get(what, 0) > 0:
 			return true
 	return false
 
 
 ## Sends somebody for a new one if they need it and there is one for them.
 func fetch(c: Citizen, minute: int) -> bool:
-	if not wants(c) or minute < FROM or minute >= UNTIL or not _any_ready() or not _free(c):
+	if minute < FROM or minute >= UNTIL:
 		return false
+	for what: StringName in choices(c):
+		if _any_ready(what) and _free(c) and _go_for(c, what):
+			return true
+	return false
+
+
+func _go_for(c: Citizen, what: StringName) -> bool:
 	if _counted_at != _sim.tick:
 		_counted_at = _sim.tick
 		_coming.clear()
@@ -114,7 +126,7 @@ func fetch(c: Citizen, minute: int) -> bool:
 	var place := 0
 	var near := INF
 	for b: Building in makers():
-		if b.output.get(good, 0) - _sim.logistics.claimed(b.id, good) - _coming.get(b.id, 0) <= 0:
+		if b.output.get(what, 0) - _sim.logistics.claimed(b.id, what) - _coming.get(b.id, 0) <= 0:
 			continue
 		var door := _sim.routine.door_cell(b)
 		var far := _sim.logistics.metres(c.cell, door)
@@ -122,7 +134,7 @@ func fetch(c: Citizen, minute: int) -> bool:
 			near = far
 			goal = door
 			place = b.id
-	if goal < 0 and _sim.stockpile.amount(good) > _coming.get(0, 0):
+	if goal < 0 and _sim.stockpile.amount(what) > _coming.get(0, 0):
 		var store := _sim.logistics.store_near(c.cell)
 		if c.cell == store or _sim.routine.dry_way(c.cell, store):
 			goal = store
@@ -142,15 +154,19 @@ func _count(c: Citizen) -> void:
 ## Somebody has come for theirs. False when it is gone meanwhile.
 func put_on(c: Citizen) -> bool:
 	var shop: Building = _sim.buildings.buildings.get(c.building_id)
-	if shop and shop.output.get(good, 0) > 0:
-		shop.output[good] -= 1
-	elif shop == null and c.building_id == 0 and _sim.stockpile.amount(good) > 0:
-		_sim.stockpile.add(good, -1)
-	else:
+	var got := &""
+	for what: StringName in choices(c):
+		if got == &"" and shop and shop.output.get(what, 0) > 0:
+			shop.output[what] -= 1
+			got = what
+		elif got == &"" and shop == null and c.building_id == 0 and _sim.stockpile.amount(what) > 0:
+			_sim.stockpile.add(what, -1)
+			got = what
+	if got == &"":
 		return false
 	# not everybody walks as much, so not all come back on the same day
-	var days := maxi(_days() + posmod(hash(Vector2i(c.id, _sim.tick)), 7) - 3, 1)
-	_wear(c, _sim.tick + days * GameCalendar.MINUTES_PER_DAY)
+	var days := maxi(_days(got) + posmod(hash(Vector2i(c.id, _sim.tick)), 7) - 3, 1)
+	_wear(c, _sim.tick + days * GameCalendar.MINUTES_PER_DAY, got)
 	c.until_tick = _sim.tick + try_on
 	if not first_told:
 		first_told = true

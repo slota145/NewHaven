@@ -58,14 +58,14 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets", &"woad", &"blue_dye", &"blue_cloth", &"blue_coat"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
 	for id: StringName in defs.buildings:
 		var def: BuildingDef = defs.buildings[id]
 		if def.field:
-			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _vineyard() if def.vines else _olive_grove() if def.olive_trees else _spice_garden() if def.spice_beds else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
+			await _take([_garden() if def.garden else _orchard() if def.orchard else _hop_garden() if def.hops else _vineyard() if def.vines else _olive_grove() if def.olive_trees else _spice_garden() if def.spice_beds else _woad_field() if def.woad_rows else _pasture(def) if def.pasture else _field()], out.path_join("build_%s.png" % id))
 			continue
 		var b := Building.new()
 		b.id = 3
@@ -383,6 +383,10 @@ static func _good(id: StringName) -> ArrayMesh:
 			OliveModels.thing(m, &"olives_big")
 		&"fresh_spices", &"sachets":
 			SpiceWork.thing(m, &"fresh_big" if id == &"fresh_spices" else &"sachets_big")
+		&"woad", &"blue_dye", &"blue_cloth":
+			DyeWork.thing(m, {&"woad": &"woad_big", &"blue_dye": &"dye_big", &"blue_cloth": &"cloth_big"}[id])
+		&"blue_coat":
+			return DyeWork.in_blue(_good(&"coat"))
 		&"oil", &"soap":
 			OilWork.thing(m, StringName(id + "_big"))
 		&"wine", &"raisins":
@@ -648,6 +652,30 @@ static func _spice_garden() -> ArrayMesh:
 	var pond := MeshBuilder.new()
 	SpiceModels.pond(pond, Vector3.ZERO, 1.15)
 	m.append(pond, Transform3D(Basis.IDENTITY, Vector3(2.5, 0, 2.2)))
+	for i: int in m.colors.size():
+		m.colors[i].a = 1.0
+	return m.build()
+
+
+## Rosettes in rows, a yellow corner behind, a basket in front.
+static func _woad_field() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(0, -0.4, 0), Vector3(5, 0.0, 4), Color("#8a6a44"))
+	for z: int in 4:
+		m.box(Vector3(0.1, 0, z + 0.12), Vector3(4.9, 0.08, z + 0.88), GardenModels.BED)
+		for x: int in 5:
+			var at := Vector3(x + 0.5, 0.08, z + 0.5)
+			if x + (3 - z) < 0 or z < 2 and x > 2 + z:
+				WoadModels.bloom(m, at, x + z * 2)
+				continue
+			if x == 1 and z == 3:
+				WoadModels.basket(m, at, 2.0)
+				continue
+			var p := GardenModels.Plants.new()
+			WoadModels.rosettes(p)
+			m.append(p.m, Transform3D(Basis(Vector3.UP, x * 1.57), at))
+	for i: int in 5:
+		GardenModels.fence(m, Vector3(i, 0, 0), Vector3.RIGHT, i % 2 == 0, 0.6)
 	for i: int in m.colors.size():
 		m.colors[i].a = 1.0
 	return m.build()

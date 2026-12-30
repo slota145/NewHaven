@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_ond35"]
+
+[resource]
+script = ExtResource("1_ond35")
+id = &"dye_house"
+display_name = "Farbiarnia"
+description = "W trzech kadziach zielone liście urzetu zamieniają się w błękit. Sukno wychodzi z kadzi zielone i niebieszczeje dopiero na wietrze, i nikt jeszcze nie znudził się patrzeniem. Z sukna krawiec szyje błękitne płaszcze, a statki dostają błękitne żagle ze złotym brzegiem. Barwnikiem rodziny malują drzwi i okiennice, bo muchy podobno nie znoszą niebieskiego. Wełnę bierze tylko wtedy, gdy wszyscy mają już w czym chodzić zimą."
+category = &"production"
+footprint = Vector2i(13, 11)
+gaps = Array[Rect2i]([Rect2i(0, 0, 2, 2), Rect2i(0, 8, 2, 3), Rect2i(9, 9, 4, 2)])
+door = Vector2i(5, 11)
+build_cost = Dictionary[StringName, int]({
+&"planks": 24,
+&"stone": 30,
+&"wood": 26
+})
+build_time = 540
+max_fill = 8
+workers = 2
+job_male = "farbiarz"
+job_female = "farbiarka"
+recipe_inputs = Dictionary[StringName, int]({
+&"woad": 4,
+&"wood": 1
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"blue_dye": 2
+})
+recipe_time = 120
+second_inputs = Dictionary[StringName, int]({
+&"woad": 3,
+&"wool": 2
+})
+second_outputs = Dictionary[StringName, int]({
+&"blue_cloth": 2
+})
+buffer_cycles = 6
+wall_color = Color(0.92, 0.89, 0.82, 1)
+roof_color = Color(0.45, 0.36, 0.32, 1)
+wall_height = 2.8
+luxury = true
+work_spots = Array[Vector3]([Vector3(-3.9, 3.08, 180), Vector3(3.45, 2.85, 180)])
+work_poses = Array[String](["stand", "stand"])

@@ -37,6 +37,8 @@ extends Resource
 @export var tar := 0
 ## Iron fittings that make its hold roomier (0 = it never gets any).
 @export var fittings := 0
+## Pieces of blue cloth for its sails (0 = they stay as they are).
+@export var cloth := 0
 ## Compared with the others.
 @export var speed := 1.0
 ## Names offered to the player.

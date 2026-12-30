@@ -11,10 +11,10 @@ const GROUPS: Array[Array] = [
 	["road", "Drogi", [], []],
 	["house", "Domy", [&"housing"], [&"bathhouse"]],
 	["bread", "Jedzenie", [&"food"], []],
-	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard", &"olive_grove", &"spice_garden"]],
+	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard", &"olive_grove", &"spice_garden", &"woad_field"]],
 	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"stud", &"dairy", &"apiary"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
-	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor"]],
+	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor", &"dye_house"]],
 	["anchor", "Nabrzeża i pomosty", [], []],
 	["ship", "Port", [], [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office", &"tavern"]]]
 
@@ -27,11 +27,11 @@ const BOARD_COST: Dictionary[StringName, int] = {&"planks": 1}
 const ROADS: Array[Array] = [
 	[RoadSystem.Kind.DIRT, "Droga", "road_dirt", FREE, "za darmo", "Droga gruntowa: ludzie idą szybciej, mogą nią jechać wozy. Nad wodą powstaje most (na metr: 2 deski i 1 drewno).", [0]],
 	[RoadSystem.Kind.PLANKS, "Droga z desek", "road_planks", BOARD_COST, "na metr", "Jeszcze szybsza. Nad wodą powstaje most.", [0]],
-	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "road_pier_low", PIER_COST, "", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna.", [6]],
-	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "road_pier_high", PIER_COST, "", "Dla średnich statków: 2 m nad wodą, na grubych palach. Przy 3 m wody zacznie tu przypływać statek.", [6]],
-	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "road_quay_low", QUAY_COST, "", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów.", [6]],
-	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "road_quay_high", QUAY_COST, "", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam.", [6]],
-	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 6]]]
+	[RoadSystem.Kind.PIER_LOW, "Niski pomost", "road_pier_low", PIER_COST, "", "Dla łodzi i małych statków: 0,75 m nad wodą. Pale stoją na dnie, im głębiej, tym więcej drewna.", [7]],
+	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "road_pier_high", PIER_COST, "", "Dla średnich statków: 2 m nad wodą, na grubych palach. Przy 3 m wody zacznie tu przypływać statek.", [7]],
+	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "road_quay_low", QUAY_COST, "", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów.", [7]],
+	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "road_quay_high", QUAY_COST, "", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam.", [7]],
+	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 7]]]
 
 ## By RoadSystem.Stairs.
 const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]
@@ -376,7 +376,7 @@ func _refresh_field() -> void:
 		_info.text = "%s — obrysuj palcem kawałek łąki. Im większy, tym większe stado; płot, %s i koryto powstaną same" % [def.display_name, "chlew, błotko" if PigKeeping.pigs(def) else "obora, paśnik" if CowKeeping.cows(def) else "stajnia z podwórkiem, paśnik" if HorseKeeping.horses(def) else "wiata"]
 		return
 	if p == null and def.perennial():
-		_info.text = "%s — obrysuj palcem kawałek łąki. %s" % [def.display_name, "W środku powstanie okrągły stawek, wokół niego grządki. Sadzi się raz, a zbiera dwa razy w roku: pod koniec wiosny i pod koniec lata" if def.spice_beds else "Drzewka rosną do jesieni przyszłego roku, potem owocują co roku" if def.orchard else "Może być na zboczu, gdzie nic innego nie chce rosnąć: słoneczny stok daje +%d%%" % LandGifts.SUNNY if def.vines else "Sadzi się raz, a oliwki zbiera co roku pod koniec jesieni. Im starsze drzewa, tym więcej dają" if def.olive_trees else "Sadzi się raz, a szyszki dojrzewają co roku pod koniec lata"]
+		_info.text = "%s — obrysuj palcem kawałek łąki. %s" % [def.display_name, "W środku powstanie okrągły stawek, wokół niego grządki. Sadzi się raz, a zbiera dwa razy w roku: pod koniec wiosny i pod koniec lata" if def.spice_beds else "Sadzi się raz, a liście zbiera dwa razy w roku: w połowie lata i w połowie jesieni. W farbiarni robią się z nich błękity" if def.woad_rows else "Drzewka rosną do jesieni przyszłego roku, potem owocują co roku" if def.orchard else "Może być na zboczu, gdzie nic innego nie chce rosnąć: słoneczny stok daje +%d%%" % LandGifts.SUNNY if def.vines else "Sadzi się raz, a oliwki zbiera co roku pod koniec jesieni. Im starsze drzewa, tym więcej dają" if def.olive_trees else "Sadzi się raz, a szyszki dojrzewają co roku pod koniec lata"]
 		return
 	if p == null:
 		_info.text = "%s — obrysuj palcem kawałek ziemi albo przeciągnij na skos, by zrobić prostokąt (dwa palce przesuwają widok)" % def.display_name
@@ -409,8 +409,8 @@ func _refresh_field() -> void:
 ## Hands and harvest of a field or garden.
 func _farm_parts(parts: PackedStringArray, p: FieldPlan, def: BuildingDef) -> void:
 	if def.perennial():
-		parts.append("%s: %d (wolne ręce: %d)" % ["ogrodnicy" if def.spice_beds else "sadownicy" if def.orchard else "winiarze" if def.vines else "oliwiarze" if def.olive_trees else "chmielarze", p.workers, _sim.workforce.unemployed()])
-		parts.append(("dwa razy w roku, wiosną i latem: " if def.spice_beds else "co jesień, od przyszłego roku: " if def.orchard else ("słoneczny stok +%d%%, " % LandGifts.SUNNY if _sim.gifts.sunny(def, p.cells) else "") + "co roku, gdy zaczyna się jesień: " if def.vines else "co roku pod koniec jesieni: " if def.olive_trees else "co roku pod koniec lata: ") + UiStyle.cost_text(p.harvest, _goods))
+		parts.append("%s: %d (wolne ręce: %d)" % ["ogrodnicy" if def.spice_beds else "zbieracze urzetu" if def.woad_rows else "sadownicy" if def.orchard else "winiarze" if def.vines else "oliwiarze" if def.olive_trees else "chmielarze", p.workers, _sim.workforce.unemployed()])
+		parts.append(("dwa razy w roku, wiosną i latem: " if def.spice_beds else "dwa razy w roku, latem i jesienią: " if def.woad_rows else "co jesień, od przyszłego roku: " if def.orchard else ("słoneczny stok +%d%%, " % LandGifts.SUNNY if _sim.gifts.sunny(def, p.cells) else "") + "co roku, gdy zaczyna się jesień: " if def.vines else "co roku pod koniec jesieni: " if def.olive_trees else "co roku pod koniec lata: ") + UiStyle.cost_text(p.harvest, _goods))
 		return
 	parts.append(("ogrodnicy: %d (wolne ręce: %d)" if def.garden else "rolnicy: %d (wolne ręce: %d)") % [p.workers, _sim.workforce.unemployed()])
 	parts.append(("plon latem i jesienią: " if def.garden else "plon raz w roku: ") + UiStyle.cost_text(p.harvest, _goods))

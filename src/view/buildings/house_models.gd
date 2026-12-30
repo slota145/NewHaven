@@ -48,6 +48,8 @@ class Look:
 	var plaster := PLASTER
 	var timber := TIMBER
 	var shutter := WOOD_LIGHT
+	## The colour of the door, if it was painted.
+	var door := Color(-1, 0, 0, 0)
 	var logs := false
 	var thatch := false
 	## Roof over the door: 0 none, 1 only the door, 2 the whole front.
@@ -155,6 +157,9 @@ static func _look_with(def: BuildingDef, b: Building) -> Look:
 	var s := look(def, TownModels.look_of(b) if TownModels.has(def) else look_of(b))
 	if AnnexModels.has(def, b):
 		s.annex = def.id
+	if painted.has(b.id):
+		s.shutter = PAINT[b.id % 2]
+		s.door = PAINT[1 - b.id % 2]
 	if tiled.has(b.id):
 		s.roof.assign(TILES[tiled[b.id]])
 		s.thatch = false
@@ -166,6 +171,9 @@ static var winter := false
 ## Houses with coloured glass in their windows (the same dictionary as HomeComforts.glazed).
 static var glazed: Dictionary[int, bool] = {}
 static var _coloured := false
+## Houses with blue doors and shutters (the same dictionary as HomeComforts.painted).
+static var painted: Dictionary[int, bool] = {}
+const PAINT: Array[Color] = [Color("#2c56a6", 0.0), Color("#3a6cc0", 0.0)]
 ## Houses under a roof of glazed tiles, and its colour (the same dictionary as HomeComforts.roofs); TILES: in the order of HomeComforts.ROOFS.
 static var tiled: Dictionary[int, int] = {}
 const TILES: Array[Array] = [[Color("#c8452e", 0.0), Color("#d5553a", 0.0), Color("#b93a27", 0.0), Color("#dd6a48", 0.0)],
@@ -181,6 +189,8 @@ static func finished(def: BuildingDef, b: Building, detail: bool, alpha := -1.0)
 		key += " town%d" % TownModels.look_of(b)
 	if tiled.has(b.id):
 		key += " tiles%d" % tiled[b.id]
+	if painted.has(b.id):
+		key += " blue%d" % (b.id % 2)
 	if winter:
 		key += " winter"
 	_coloured = glazed.has(b.id)
@@ -575,7 +585,7 @@ static func _door(m: MeshBuilder, f: Face, u: float, s: Look, detail: bool) -> v
 	var w := 0.44 if s.size < 2 else 0.56
 	var low := BuildingModels.FLOOR_Y
 	var high := low + 1.95
-	var c := WOOD if s.size < 2 else WOOD_LIGHT
+	var c := s.door if s.door.r >= 0.0 else WOOD if s.size < 2 else WOOD_LIGHT
 	_plate(m, f, u - w, u + w, low, high, 0.0, 0.1, c)
 	if not detail:
 		return

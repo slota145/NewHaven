@@ -3,8 +3,11 @@ extends WearSystem
 ## Winter coats from the tailor, and the cold. A grown-up without a coat walks a little slower in winter and works a
 ## little slower where the work is outdoors; warming up at the campfire helps for some hours. In the first winter everybody
 ## still has the old cloak from the voyage, children are always dressed warmly, and nobody falls ill.
+## Coats of blue cloth last longer and are everybody's favourite: who still has a good plain one changes it only when nobody
+## in the settlement is without a coat, and wears the old one on dirty days, so that the new one lasts so much longer.
 
 const COATS := &"coat"
+const BLUE := &"blue_coat"
 const TRY_ON := 14
 const WINTER := 3
 ## At the fire: at most so many people at once, only from this near (m), for so long; it helps for so long.
@@ -17,6 +20,9 @@ const FIRE_CHANCE := 3
 
 ## Workers whose hands are too cold in this tick, per building.
 var _numb: Dictionary[int, int] = {}
+var _blue_told := false
+var _all_have := false
+var _asked_at := -1
 
 
 func _init(sim: Simulation) -> void:
@@ -32,12 +38,58 @@ func until_of(c: Citizen) -> int:
 	return c.coat_until
 
 
-func _wear(c: Citizen, until: int) -> void:
-	c.coat_until = until
+func _wear(c: Citizen, until: int, what: StringName) -> void:
+	c.coat_until = until + (maxi(c.coat_until - _sim.tick, 0) if what == BLUE else 0)
+	c.coat_blue = what == BLUE
+	if what == BLUE and not _blue_told:
+		_blue_told = true
+		_sim.chronicle.add(&"first_blue_coat_f" if c.female else &"first_blue_coat_m", [c.given_name])
 
 
-func _days() -> int:
-	return _sim.balance.coat_days
+func _days(what: StringName) -> int:
+	return _sim.balance.blue_coat_days if what == BLUE else _sim.balance.coat_days
+
+
+func in_blue(c: Citizen) -> bool:
+	return c.coat_blue and wears(c)
+
+
+func choices(c: Citizen) -> Array[StringName]:
+	if c.stage == Citizen.Stage.CHILD:
+		return []
+	if not wears(c):
+		return [BLUE, COATS]
+	return [BLUE] if not c.coat_blue and _any_ready(BLUE) and everybody() else []
+
+
+## Nobody is without a coat (counted once in a while).
+func everybody() -> bool:
+	if _asked_at < 0 or absi(_sim.tick - _asked_at) >= 30:
+		_asked_at = _sim.tick
+		var n := count()
+		_all_have = n.x == n.y
+	return _all_have
+
+
+## How many of the blue ones porters leave at the tailor's.
+func blue_kept(b: Building) -> int:
+	var there: int = b.output.get(BLUE, 0)
+	if there == 0:
+		return 0
+	var without := 0
+	for c: Citizen in _sim.population.citizens.values():
+		without += int(c.stage != Citizen.Stage.CHILD and not in_blue(c))
+	return mini(there, without)
+
+
+func to_dict() -> Dictionary:
+	return super().merged({"blue": _blue_told})
+
+
+func from_dict(d: Dictionary) -> void:
+	super(d)
+	_blue_told = bool(d.get("blue", false))
+	_asked_at = -1
 
 
 func winter() -> bool:

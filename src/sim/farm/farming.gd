@@ -8,7 +8,8 @@ extends RefCounted
 ## summer after the grain, planted again and picked in autumn; it rests in winter.
 ## Apple trees and hops (BuildingDef.perennial) are planted once and stay: after every harvest they only wait for the next.
 ## Hops are picked at the end of summer, grapes when autumn begins; apples in the middle of it, for the first time in the year after the planting; olives come last, just before winter.
-## Spices (BuildingDef.spice_beds) are picked twice: at the end of spring and at the end of summer.
+## Spices (BuildingDef.spice_beds) are picked twice: at the end of spring and at the end of summer; the leaves of
+## woad (BuildingDef.woad_rows) in the middle of summer and of autumn.
 ## Rain brings the harvest nearer, by at most a day.
 ## Building.work counts the worker-minutes of the year, Building.sown_tick says when the sowing was done.
 
@@ -36,6 +37,7 @@ const APPLE_CRATE := 12
 const GRAPE_CRATE := 8
 const OLIVE_CRATE := 10
 const SPICE_BASKET := 8
+const WOAD_BASKET := 10
 const ROOT_WORK := 0.3
 const PICK_WORK := 0.6
 const RIPE_SEASON := 1
@@ -120,12 +122,13 @@ func _yearly_ripe(b: Building, def: BuildingDef) -> int:
 	var year := _sim.calendar.days_per_year()
 	var day := _sim.calendar.day(b.sown_tick if b.sown_tick >= 0 else _sim.tick)
 	var start := day - day % year
-	if def.spice_beds:
+	if def.spice_beds or def.woad_rows:
 		var soon := day + mini(QUICKEST, length)
-		var next := start + length * 2 / 3
+		var first := start + (length * 2 / 3 if def.spice_beds else length + length / 2)
+		var next := first
 		for after: int in [length, year] as Array[int]:
 			if next < soon:
-				next = start + length * 2 / 3 + after
+				next = first + after
 		return next * GameCalendar.MINUTES_PER_DAY - sooner(b)
 	var ripe := start + (length * 2 + length / 2 if def.orchard else length * 2 if def.vines else length * 2 + length * 2 / 3 if def.olive_trees else length + length * 2 / 3)
 	if def.orchard and not b.harvested:
@@ -250,7 +253,7 @@ static func sheaves(b: Building, def: BuildingDef) -> int:
 
 ## Goods carried to the gate at once.
 static func load_size(def: BuildingDef) -> int:
-	return CRATE if def.garden else APPLE_CRATE if def.orchard else BASKET if def.hops else GRAPE_CRATE if def.vines else OLIVE_CRATE if def.olive_trees else SPICE_BASKET if def.spice_beds else SHEAF
+	return CRATE if def.garden else APPLE_CRATE if def.orchard else BASKET if def.hops else GRAPE_CRATE if def.vines else OLIVE_CRATE if def.olive_trees else SPICE_BASKET if def.spice_beds else WOAD_BASKET if def.woad_rows else SHEAF
 
 
 # --- the work -----------------------------------------------------------------------------------------------

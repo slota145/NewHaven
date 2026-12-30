@@ -30,6 +30,11 @@ func _groups() -> void:
 		for road: Array in BuildBar.ROADS:
 			found = found or (road[0] == kind and not (road[6] as Array).is_empty())
 		check(found, "road kind %d is in the chest" % kind)
+	for road: Array in BuildBar.ROADS:
+		for g: int in road[6] as Array:
+			check(BuildBar.GROUPS[g][0] in ["road", "anchor"], "%s lies among roads or piers" % road[1])
+	for g: int in BuildBar.GROUPS.size():
+		check(not BuildBar.buildings_of(g, buildings).is_empty() or BuildBar.ROADS.any(func(road: Array) -> bool: return g in road[6]), "„%s” is not empty" % BuildBar.GROUPS[g][1])
 
 
 func _pictures() -> void:

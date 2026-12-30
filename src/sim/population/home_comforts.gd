@@ -9,6 +9,8 @@ extends RefCounted
 ## (BuildingDef.bricks) keep warm like one of these.
 ## A jug of oil makes supper go further as well, and a little lamp burns in the window; with soap every washing day is a
 ## feast of bubbles, after which the whole family goes to work in a good mood (as after an evening at the inn).
+## With a sack of blue from the dye house they paint their door and shutters, once and for good. Flies do not like blue, so in
+## the warm half of the year supper keeps better there.
 
 const GLASS := &"glass"
 const SEEDLINGS := &"seedlings"
@@ -27,6 +29,7 @@ const SOAP := &"soap"
 ## by so many ticks.
 const SACHETS := &"sachets"
 const SPARED := 8 * 60
+const DYE := &"blue_dye"
 const USED_UP := 12
 ## When clean clothes are put on, on a washing day.
 const FRESH_AT := 6 * 60
@@ -43,10 +46,12 @@ const UNTIL := 18 * 60
 ## So many at once at most, so that no crowd gathers at the store.
 const AT_ONCE := 2
 const WARM_UNTIL := 13 * 60
-const FIRST: Dictionary[StringName, StringName] = {GLASS: &"first_glass", SEEDLINGS: &"first_tree", POTS: &"first_pots", BRICKS: &"first_roof", OIL: &"first_oil", SOAP: &"first_soap", SACHETS: &"first_sachets"}
+const FIRST: Dictionary[StringName, StringName] = {GLASS: &"first_glass", SEEDLINGS: &"first_tree", POTS: &"first_pots", BRICKS: &"first_roof", OIL: &"first_oil", SOAP: &"first_soap", SACHETS: &"first_sachets", DYE: &"first_blue_doors"}
 
 ## Houses with glass windows.
 var glazed: Dictionary[int, bool] = {}
+## And those with a blue door.
+var painted: Dictionary[int, bool] = {}
 ## House -> when the tree was planted, and the year of its last harvest.
 var trees: Dictionary[int, int] = {}
 var picked: Dictionary[int, int] = {}
@@ -75,9 +80,10 @@ func _init(sim: Simulation) -> void:
 func step() -> void:
 	if _sim.tick % 60:
 		return
-	for house: int in glazed.keys():
-		if not _sim.buildings.buildings.has(house):
-			glazed.erase(house)
+	for list: Dictionary[int, bool] in [glazed, painted] as Array[Dictionary]:
+		for house: int in list.keys():
+			if not _sim.buildings.buildings.has(house):
+				list.erase(house)
 	for house: int in trees.keys():
 		if not _sim.gardens.plots.has(house):
 			trees.erase(house)
@@ -109,12 +115,12 @@ func cooks(h: Household) -> bool:
 	return h.dwelling_id != 0 and dishes.has(_sim.population.dwellings[h.dwelling_id].building_id)
 
 
-## Dishes and oil: how many good things the kitchen of this family has.
+## Dishes, oil and, while there are flies, a blue door: how many good things the kitchen of this family has.
 func kitchen(h: Household) -> int:
 	if h.dwelling_id == 0:
 		return 0
 	var house := _sim.population.dwellings[h.dwelling_id].building_id
-	return int(dishes.has(house)) + int(oils.has(house))
+	return int(dishes.has(house)) + int(oils.has(house)) + int(painted.has(house) and _sim.calendar.season(_sim.tick) < 2)
 
 
 ## Every other day; in winter seldom.
@@ -181,7 +187,7 @@ func fetch(c: Citizen, minute: int) -> bool:
 	if c.stage == Citizen.Stage.CHILD or minute < FROM or minute >= UNTIL:
 		return false
 	if _sim.stockpile.amount(GLASS) < PANES and _sim.stockpile.amount(SEEDLINGS) < 1 and trees.is_empty() \
-			and _sim.stockpile.amount(POTS) < DISHES and _sim.stockpile.amount(OIL) < 1 and _sim.stockpile.amount(SOAP) < 1 and _sim.stockpile.amount(SACHETS) < 1 and (ordered.is_empty() or _sim.stockpile.amount(BRICKS) < 1):
+			and _sim.stockpile.amount(POTS) < DISHES and _sim.stockpile.amount(OIL) < 1 and _sim.stockpile.amount(SOAP) < 1 and _sim.stockpile.amount(SACHETS) < 1 and _sim.stockpile.amount(DYE) < 1 and (ordered.is_empty() or _sim.stockpile.amount(BRICKS) < 1):
 		return false
 	var home := _sim.population.home_of(c)
 	if home == null or not home.done or home.adding or not _sim.shoes._free(c):
@@ -220,6 +226,8 @@ func _wish(home: Building) -> StringName:
 		return SACHETS
 	if not glazed.has(home.id) and _sim.stockpile.amount(GLASS) >= PANES * _homes(home):
 		return GLASS
+	if not painted.has(home.id) and _sim.stockpile.amount(DYE) >= _homes(home) and not _sim.weather.raining():
+		return DYE
 	if _sim.gardens.plots.has(home.id) and not trees.has(home.id) and _sim.calendar.season(_sim.tick) != 3 and _sim.stockpile.amount(SEEDLINGS) > 0:
 		return SEEDLINGS
 	return &""
@@ -274,7 +282,7 @@ func _take(c: Citizen, home: Building) -> bool:
 				c.errand_n = DISHES * _homes(home)
 			BRICKS:
 				c.errand_n = mini(mini(LOAD, ROOF - brought.get(home.id, 0)), _sim.stockpile.amount(BRICKS))
-			OIL, SOAP, SACHETS:
+			OIL, SOAP, SACHETS, DYE:
 				c.errand_n = _homes(home)
 			_:
 				c.errand_n = 1
@@ -294,6 +302,8 @@ func _arrived(c: Citizen, home: Building) -> bool:
 	match what:
 		GLASS:
 			glazed[home.id] = true
+		DYE:
+			painted[home.id] = true
 		POTS:
 			dishes[home.id] = _sim.tick + DISH_DAYS * GameCalendar.MINUTES_PER_DAY
 		OIL:
@@ -333,7 +343,7 @@ func to_dict() -> Dictionary:
 	var tiles: Array = []
 	for house: int in ordered:
 		tiles.append([house, ordered[house], brought.get(house, 0)])
-	return {"glazed": glazed.keys(), "trees": list, "told": _told.keys(), "dishes": _pairs(dishes), "oils": _pairs(oils), "soaps": _pairs(soaps), "sachets": _pairs(sachets), "roofs": _pairs(roofs), "tiles": tiles, "left": _left}
+	return {"glazed": glazed.keys(), "painted": painted.keys(), "trees": list, "told": _told.keys(), "dishes": _pairs(dishes), "oils": _pairs(oils), "soaps": _pairs(soaps), "sachets": _pairs(sachets), "roofs": _pairs(roofs), "tiles": tiles, "left": _left}
 
 
 static func _pairs(of: Dictionary[int, int]) -> Array:
@@ -345,6 +355,7 @@ static func _pairs(of: Dictionary[int, int]) -> Array:
 
 func from_dict(d: Dictionary) -> void:
 	glazed.clear()
+	painted.clear()
 	trees.clear()
 	picked.clear()
 	_told.clear()
@@ -372,6 +383,8 @@ func from_dict(d: Dictionary) -> void:
 			brought[int(e[0])] = int(e[2])
 	for id: Variant in d.get("glazed", []):
 		glazed[int(id)] = true
+	for id: Variant in d.get("painted", []):
+		painted[int(id)] = true
 	for e: Array in d.get("trees", []):
 		trees[int(e[0])] = int(e[1])
 		if int(e[2]) >= 0:

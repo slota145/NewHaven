@@ -34,6 +34,8 @@ static func pieces_of(good: StringName, n: int) -> int:
 
 
 static func load_of(good: StringName) -> ArrayMesh:
+	if good in [&"blue_coat", &"blue_coat_hanging", &"blue_coat_open", &"blue_coat_lap"]:
+		return DyeWork.in_blue(load_of(StringName(good.trim_prefix("blue_"))))
 	var b := MeshBuilder.new()
 	match good:
 		&"wood":
@@ -413,6 +415,9 @@ static func load_of(good: StringName) -> ArrayMesh:
 				&"spice_cup_0", &"spice_cup_1", &"spice_cup_2", &"spice_heap_0", &"spice_heap_1", &"spice_heap_3", &"spice_powder", &"spice_dust_0", &"spice_dust_1", &"spice_dust_2", &"pestle", \
 				&"scale_stand", &"scale_beam", &"scale_pan", &"one_saffron", &"one_pepper", &"one_ginger", &"one_fennel", &"one_poppies", &"tiny_ginger":
 			SpiceWork.thing(b, good)
+		&"woad", &"woad_basket", &"one_woad", &"woad_ball", &"woad_tray", &"woad_mash", &"blue_dye", &"dye_sack", &"dye_bowl", &"dye_powder", &"blue_cloth", &"wet_cloth", &"dyed_0", &"dyed_1", &"dyed_2", \
+				&"turning_0", &"turning_1", &"turning_2", &"turning_3", &"turning_4", &"turning_5", &"dye_stick", &"rinsed", &"drop_blue", &"drop_green", &"dye_fire", &"dye_steam":
+			DyeWork.thing(b, good)
 		&"oil", &"amphora", &"soap", &"soap_bar_0", &"soap_bar_1", &"soap_bar_2", &"soap_block", &"soap_mash", &"soap_bubble", &"mill_olives", &"olive_pulp", &"olive_pail", &"press_mat", &"oil_press", &"oil_drop", &"oil_thread", &"oil_pool", &"oil_jug", &"oil_lamp", &"oil_lamp_lit":
 			OilWork.thing(b, good)
 		&"bath_pail", &"bath_towels", &"bath_towel":

@@ -314,17 +314,18 @@ static func _front(m: MeshBuilder, s: HouseModels.Look, which: int, f: HouseMode
 
 
 ## A door under an arch of stones.
-static func _door(m: MeshBuilder, f: HouseModels.Face, _s: HouseModels.Look, detail: bool) -> void:
+static func _door(m: MeshBuilder, f: HouseModels.Face, s: HouseModels.Look, detail: bool) -> void:
 	var low := BuildingModels.FLOOR_Y
 	var w := 0.5
-	HouseModels._plate(m, f, DOOR_U - w, DOOR_U + w, low, low + 1.65, 0.0, 0.05, HouseModels.WOOD)
-	HouseModels._plate(m, f, DOOR_U - w * 0.72, DOOR_U + w * 0.72, low + 1.65, low + 1.9, 0.0, 0.05, HouseModels.WOOD)
+	var c := s.door if s.door.r >= 0.0 else HouseModels.WOOD
+	HouseModels._plate(m, f, DOOR_U - w, DOOR_U + w, low, low + 1.65, 0.0, 0.05, c)
+	HouseModels._plate(m, f, DOOR_U - w * 0.72, DOOR_U + w * 0.72, low + 1.65, low + 1.9, 0.0, 0.05, c)
 	if not detail:
 		return
 	_arch(m, f, DOOR_U, low, low + 1.6, w, 0.22, 0.12)
 	for i: int in range(1, 4):
 		var at := DOOR_U - w + i * w * 0.5
-		HouseModels._plate(m, f, at - 0.012, at + 0.012, low, low + 1.65, 0.05, 0.057, HouseModels._shade(HouseModels.WOOD, 0.6))
+		HouseModels._plate(m, f, at - 0.012, at + 0.012, low, low + 1.65, 0.05, 0.057, HouseModels._shade(c, 0.6))
 	for y: float in [low + 0.35, low + 1.3]:
 		HouseModels._plate(m, f, DOOR_U - w, DOOR_U + w * 0.6, y, y + 0.07, 0.05, 0.08, HouseModels.IRON)
 	HouseModels._plate(m, f, DOOR_U + w - 0.16, DOOR_U + w - 0.08, low + 0.8, low + 0.97, 0.05, 0.12, HouseModels.IRON)

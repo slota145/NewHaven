@@ -6,7 +6,7 @@
 script = ExtResource("1_de7tn")
 id = &"tailor"
 display_name = "Zakład krawca"
-description = "Krawcy szyją kożuchy: jeden z surowej skóry i kawałka wyprawionej, albo na zmianę ciepły płaszcz z samej wełny, bez polowania. Dorośli sami przychodzą po swój i nosi się go dwie zimy. Bez kożucha zimą chodzi się i pracuje na dworze trochę wolniej, a najlepiej wtedy przy ognisku."
+description = "Krawcy szyją kożuchy: jeden z surowej skóry i kawałka wyprawionej, albo na zmianę ciepły płaszcz z samej wełny, bez polowania. Z błękitnego sukna z farbiarni szyją płaszcze, które nosi się trzy zimy i pokazuje sąsiadom już jesienią. Dorośli sami przychodzą po swój, a zwykły starcza na dwie zimy. Bez kożucha zimą chodzi się i pracuje na dworze trochę wolniej, a najlepiej wtedy przy ognisku."
 category = &"production"
 footprint = Vector2i(8, 7)
 build_cost = Dictionary[StringName, int]({
@@ -30,6 +30,12 @@ second_inputs = Dictionary[StringName, int]({
 })
 second_outputs = Dictionary[StringName, int]({
 &"coat": 1
+})
+third_inputs = Dictionary[StringName, int]({
+&"blue_cloth": 2
+})
+third_outputs = Dictionary[StringName, int]({
+&"blue_coat": 1
 })
 buffer_cycles = 6
 wall_color = Color(0.79, 0.5, 0.5, 1)

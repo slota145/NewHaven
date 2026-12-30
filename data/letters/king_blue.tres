@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_rt7kv"]
+
+[resource]
+script = ExtResource("1_rt7kv")
+id = &"king_blue"
+writer = &"king"
+text = "Zamówiłem nowy płaszcz w kolorze nieba. Krawiec zapytał, którego, i wyszliśmy na dwór, a tam padało. Mam więc piękny szary płaszcz. Przyślecie prawdziwy błękit?"
+thanks = "Taki właśnie miał być! Wyszedłem na dziedziniec i gołębie próbowały się ze mną ścigać."
+wants = Dictionary[StringName, int]({
+&"blue_cloth": 10
+})
+reward = Dictionary[StringName, int]({
+&"gold": 19
+})

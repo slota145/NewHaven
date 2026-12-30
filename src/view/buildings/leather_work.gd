@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -61,6 +61,8 @@ static func place(id: StringName, turn: int, p: float, second := false, recipe :
 		return OilWork.place(turn, p, second)
 	if id == SpiceHouseModels.HOUSE:
 		return SpiceWork.place(turn, p, second)
+	if id == DyeHouseModels.HOUSE:
+		return DyeWork.place(turn, p, second)
 	if id == MineModels.MINE:
 		return MineWork.place(turn, p)
 	if id == IronModels.WORKS:
@@ -96,6 +98,8 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 		return OilWork.pose(turn, p, time, second)
 	if id == SpiceHouseModels.HOUSE:
 		return SpiceWork.pose(turn, p, time, second)
+	if id == DyeHouseModels.HOUSE:
+		return DyeWork.pose(turn, p, time, second)
 	if id == MineModels.MINE:
 		return MineWork.pose(turn, p, time)
 	if id == IronModels.WORKS:
@@ -150,6 +154,8 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 		return OilWork.carries(turn, p, recipe == 1)
 	if id == SpiceHouseModels.HOUSE:
 		return SpiceWork.carries(turn, p, recipe == 1)
+	if id == DyeHouseModels.HOUSE:
+		return DyeWork.carries(turn, p, recipe == 1)
 	if id in [MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE]:
 		return &""
 	return &"" if id != LeatherModels.TANNERY or turn else &"hide" if p < SCRAPED else &"wet_hide"
@@ -176,6 +182,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		return OilWork.things(b, p, walking, time)
 	if b.def_id == SpiceHouseModels.HOUSE:
 		return SpiceWork.things(b, p, walking, time)
+	if b.def_id == DyeHouseModels.HOUSE:
+		return DyeWork.things(b, p, walking, time)
 	if b.def_id == MineModels.MINE:
 		return MineWork.things(b, p, time)
 	if b.def_id == IronModels.WORKS:
@@ -217,9 +225,9 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 
 
 ## The boot in the shoemaker's hands and the thread, from where they sit.
-static func in_hands(p: float, pose_now: float) -> Array[Array]:
+static func in_hands(p: float, pose_now: float, blue := false) -> Array[Array]:
 	if TailorWork.crossed(pose_now):
-		return TailorWork.in_hands(pose_now)
+		return TailorWork.in_hands(pose_now, blue)
 	var out: Array[Array] = []
 	var kind := floori(pose_now)
 	if kind == PROUD:

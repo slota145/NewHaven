@@ -144,6 +144,8 @@ func produces() -> bool:
 @export var olive_trees := false
 ## Beds of spices around a little pond, which are picked twice a year: at the end of spring and at the end of summer.
 @export var spice_beds := false
+## Rows of woad, whose leaves are picked twice a year: in the middle of summer and in the middle of autumn.
+@export var woad_rows := false
 ## Drawn like a field, but with a fence around grass, for animals.
 @export var pasture := false
 ## The least land that can be drawn (m²).
@@ -170,7 +172,7 @@ func sown() -> bool:
 
 ## What is planted there stays for good.
 func perennial() -> bool:
-	return orchard or hops or vines or olive_trees or spice_beds
+	return orchard or hops or vines or olive_trees or spice_beds or woad_rows
 
 
 ## Its recipes: [what it takes, what it gives].

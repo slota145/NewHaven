@@ -21,5 +21,6 @@ trades = true
 lookout = 290.0
 tar = 6
 fittings = 6
+cloth = 16
 speed = 1.1
 names = Array[String](["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"])

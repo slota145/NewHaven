@@ -9,12 +9,16 @@ const CARD := Vector2(84, 88)
 const COLUMNS := 7
 const GROUPS: Array[String] = ["Surowce", "Jedzenie", "Wyroby"]
 const SIDE := 320.0
+## The width of an offer.
+const OFFER := 302.0
 ## How much stays when a good is first put up for sale.
 const KEEP := 30
 const GREEN := Color("#3f6b34")
 
 ## Which of the ships without a sun it is offered to.
 var _sun_for := 0
+## The same for blue sails.
+var _sails_for := 0
 var chosen: StringName
 
 var _sim: Simulation
@@ -28,6 +32,8 @@ var _text: RichTextLabel
 var _toggle: Button
 var _keep: Stepper
 var _ships: VBoxContainer
+## Under the goods: what ships can be adorned with.
+var _offers: HBoxContainer
 var _state := ""
 var _hint: Label
 
@@ -97,6 +103,9 @@ func _ready() -> void:
 	left.add_child(grid)
 	grid.owner = self
 	grid.unique_name_in_owner = true
+	_offers = HBoxContainer.new()
+	_offers.add_theme_constant_override("separation", 14)
+	left.add_child(_offers)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size.x = SIDE
 	side.add_theme_constant_override("separation", 6)
@@ -199,6 +208,9 @@ func _refresh() -> void:
 	var ships: PackedStringArray = []
 	for boat: Boat in trade.ships():
 		ships.append(boat.name + ship_text(_sim, boat, _goods) + hull_text(_sim, boat) + str(boat.leaving) + str(trade.may_adorn(boat)))
+	for boat: Boat in _sim.fleet.boats.values():
+		ships.append(str(boat.id if trade.may_dye(boat) else 0))
+	ships.append(str(_knows_blue()))
 	var news := trade.known > trade.season()
 	var state := "%s %s %s %s %s %s %d" % [news, chosen, _sim.stockpile.amounts, trade.sale, wanted, ships, trade.surplus(chosen)]
 	if state == _state:
@@ -250,9 +262,10 @@ func _refresh() -> void:
 
 
 func _list_ships(trade: SeaTrade) -> void:
-	for old: Node in _ships.get_children():
-		_ships.remove_child(old)
-		old.queue_free()
+	for box: Container in [_ships, _offers] as Array[Container]:
+		for old: Node in box.get_children():
+			box.remove_child(old)
+			old.queue_free()
 	var fleet := trade.ships()
 	if fleet.is_empty():
 		var none := UiTheme.lines(SIDE, 18)
@@ -283,6 +296,12 @@ func _list_ships(trade: SeaTrade) -> void:
 	if trade.income:
 		_ships.add_child(UiTheme.ink("Zarobione dotąd złoto: %d" % trade.income, 17))
 	_offer_sun(fleet.filter(trade.may_adorn))
+	if _knows_blue():
+		var plain: Array[Boat] = []
+		for boat: Boat in _sim.fleet.boats.values():
+			if trade.may_dye(boat):
+				plain.append(boat)
+		_offer_sails(plain)
 
 
 ## A sun of amber for one of these ships; with more of them the arrow goes on to the next.
@@ -292,9 +311,9 @@ func _offer_sun(plain: Array[Boat]) -> void:
 	var boat := plain[_sun_for % plain.size()]
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	_ships.add_child(row)
+	_offers.add_child(row)
 	var costs := SeaTrade.SUN_COSTS[Amber.GOOD]
-	var sun := UiStyle.button("%d na słońce „%s”" % [costs, UiTheme.plain(boat.name)], Vector2(SIDE - (60.0 if plain.size() > 1 else 0.0), 48), 16)
+	var sun := UiStyle.button("%d na słońce „%s”" % [costs, UiTheme.plain(boat.name)], Vector2(OFFER - (60.0 if plain.size() > 1 else 0.0), 48), 16)
 	sun.icon = UiTheme.icon("good_amber")
 	sun.expand_icon = true
 	sun.add_theme_constant_override("icon_max_width", 34)
@@ -308,6 +327,38 @@ func _offer_sun(plain: Array[Boat]) -> void:
 		next.tooltip_text = "Następny statek"
 		next.pressed.connect(func() -> void:
 			_sun_for += 1
+			_list_ships(_sim.fleet.trade))
+		row.add_child(next)
+
+
+## There is blue cloth, or somebody who makes it.
+func _knows_blue() -> bool:
+	return _sim.stockpile.amount(SeaTrade.CLOTH) > 0 or _sim.buildings.buildings.values().any(func(b: Building) -> bool: return b.def_id == &"dye_house" and b.done)
+
+
+## Blue sails for one of these ships.
+func _offer_sails(plain: Array[Boat]) -> void:
+	if plain.is_empty():
+		return
+	var boat := plain[_sails_for % plain.size()]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_offers.add_child(row)
+	var costs := _sim.fleet.def_of(boat.kind).cloth
+	var sails := UiStyle.button("%d na żagle „%s”" % [costs, UiTheme.plain(boat.name)], Vector2(OFFER - (60.0 if plain.size() > 1 else 0.0), 48), 16)
+	sails.icon = UiTheme.icon("good_blue_cloth")
+	sails.expand_icon = true
+	sails.add_theme_constant_override("icon_max_width", 34)
+	sails.clip_text = true
+	sails.tooltip_text = "Błękitne żagle dla „%s”. Statkom handlowym kupcy płacą o 5%% więcej. Raz na zawsze." % UiTheme.plain(boat.name)
+	sails.disabled = _sim.stockpile.amount(SeaTrade.CLOTH) < costs
+	sails.pressed.connect(func() -> void: _sim.submit(DyeSailsCommand.new(boat.id)))
+	row.add_child(sails)
+	if plain.size() > 1:
+		var next := UiStyle.button("›", Vector2(52, 48), 24)
+		next.tooltip_text = "Następny statek"
+		next.pressed.connect(func() -> void:
+			_sails_for += 1
 			_list_ships(_sim.fleet.trade))
 		row.add_child(next)
 

@@ -198,6 +198,15 @@ func _initialize() -> void:
 		Color(0.87, 0.66, 0.34), Color(0.25, 0.47, 0.44), 2.6, false,
 		{"workers": 2, "inputs": {&"fresh_spices": 4}, "outputs": {&"spices": 2}, "second": [{&"fresh_spices": 3, &"wool": 1}, {&"sachets": 4}], "time": 120, "fertile": &"spices", "buffer": 6, "jobs": ["mistrz przypraw", "mistrzyni przypraw"]}, [],
 		{"luxury": true, "spots": [Vector3(-3.4, 1.0, 0), Vector3(1.0, 3.2, 0)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 5, 2), Rect2i(9, 8, 4, 3)], "door": Vector2i(6, 11), "fill": 8})
+	_building(&"woad_field", "Pole urzetu", &"food", Vector2i(12, 10), {&"wood": 14}, 360,
+		"Urzet wygląda jak sałata, która ma plany. Liście są zielone, a siedzi w nich najpiękniejszy błękit. Udaje się w każdej krainie. Sieje się go raz, a liście zrywa dwa razy w roku: w połowie lata i w połowie jesieni. Jeden kąt zostaje do kwitnienia i wtedy cały jest żółty. Na liście czeka farbiarnia, a nadwyżki kupią statki.", Color(0.5, 0.36, 0.24), Color(0.36, 0.55, 0.5), 1.0, false,
+		{"workers": 2, "outputs": {&"woad": 70}, "time": 800, "jobs": ["plantator urzetu", "plantatorka urzetu"]}, [],
+		{"field": true, "woad_rows": true, "least": 48, "cut": 4, "fill": 4, "spots": [Vector3(-2, 0, 0), Vector3(2, 1, 180)], "poses": ["hoe", "hoe"]})
+	_building(&"dye_house", "Farbiarnia", &"production", Vector2i(13, 11), {&"wood": 26, &"planks": 24, &"stone": 30}, 540,
+		"W trzech kadziach zielone liście urzetu zamieniają się w błękit. Sukno wychodzi z kadzi zielone i niebieszczeje dopiero na wietrze, i nikt jeszcze nie znudził się patrzeniem. Z sukna krawiec szyje błękitne płaszcze, a statki dostają błękitne żagle ze złotym brzegiem. Barwnikiem rodziny malują drzwi i okiennice, bo muchy podobno nie znoszą niebieskiego. Wełnę bierze tylko wtedy, gdy wszyscy mają już w czym chodzić zimą.",
+		Color(0.92, 0.89, 0.82), Color(0.45, 0.36, 0.32), 2.8, false,
+		{"workers": 2, "inputs": {&"woad": 4, &"wood": 1}, "outputs": {&"blue_dye": 2}, "second": [{&"woad": 3, &"wool": 2}, {&"blue_cloth": 2}], "time": 120, "buffer": 6, "jobs": ["farbiarz", "farbiarka"]}, [],
+		{"luxury": true, "spots": [Vector3(-3.9, 3.08, 180), Vector3(3.45, 2.85, 180)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 2, 2), Rect2i(0, 8, 2, 3), Rect2i(9, 9, 4, 2)], "door": Vector2i(5, 11), "fill": 8})
 	_building(&"bathhouse", "Łaźnia", &"storage", Vector2i(16, 13), {&"wood": 24, &"planks": 30, &"stone": 60}, 720,
 		"Stoi nad gorącym źródłem, więc wodę grzeje jej sama ziemia. Po południu wygrzewają się tu starsi, a wieczorem zagląda kilkoro sąsiadów, za każdym razem inni. Kto się wymoczył, jest nazajutrz wypoczęty, a kto dostał mydło, nawet dwa dni.",
 		Color(0.9, 0.84, 0.68), Color(0.76, 0.32, 0.22), 3.0, true,
@@ -224,9 +233,9 @@ func _initialize() -> void:
 		{"workers": 2, "inputs": {&"leather": 1}, "outputs": {&"shoes": 1}, "time": 90, "buffer": 8, "jobs": ["szewc", "szewcowa"]}, [],
 		{"yard": 2.1, "side": 1.75, "spots": [Vector3(2.72, -0.95, 0), Vector3(-1.75, -1.0, 180)], "poses": ["bench", "bench"]})
 	_building(&"tailor", "Zakład krawca", &"production", Vector2i(8, 7), {&"wood": 12, &"planks": 14}, 360,
-		"Krawcy szyją kożuchy: jeden z surowej skóry i kawałka wyprawionej, albo na zmianę ciepły płaszcz z samej wełny, bez polowania. Dorośli sami przychodzą po swój i nosi się go dwie zimy. Bez kożucha zimą chodzi się i pracuje na dworze trochę wolniej, a najlepiej wtedy przy ognisku.",
+		"Krawcy szyją kożuchy: jeden z surowej skóry i kawałka wyprawionej, albo na zmianę ciepły płaszcz z samej wełny, bez polowania. Z błękitnego sukna z farbiarni szyją płaszcze, które nosi się trzy zimy i pokazuje sąsiadom już jesienią. Dorośli sami przychodzą po swój, a zwykły starcza na dwie zimy. Bez kożucha zimą chodzi się i pracuje na dworze trochę wolniej, a najlepiej wtedy przy ognisku.",
 		Color(0.79, 0.5, 0.5), Color(0.29, 0.38, 0.5), 2.6, true,
-		{"workers": 2, "inputs": {&"hide": 1, &"leather": 1}, "outputs": {&"coat": 1}, "second": [{&"wool": 3}, {&"coat": 1}], "time": 120, "buffer": 6, "jobs": ["krawiec", "krawcowa"]}, [],
+		{"workers": 2, "inputs": {&"hide": 1, &"leather": 1}, "outputs": {&"coat": 1}, "second": [{&"wool": 3}, {&"coat": 1}], "third": [{&"blue_cloth": 2}, {&"blue_coat": 1}], "time": 120, "buffer": 6, "jobs": ["krawiec", "krawcowa"]}, [],
 		{"yard": 2.1, "side": 1.75, "spots": [Vector3(2.75, -0.8, 0), Vector3(-2.4, 1.72, 0)], "poses": ["bench", "bench"]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(13, 12), {&"wood": 10, &"planks": 8}, 360,
 		"Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej. Pod wiatami leży to, co naprawdę mamy, a przez podwórze można poprowadzić drogę.",
@@ -301,19 +310,19 @@ func _initialize() -> void:
 			[&"town_houses", &"town", Vector2i(0, 1), "Domy miejskie", []], [&"town_hall", &"town", Vector2i(1, 1), "Ratusz", [&"town_houses"]], [&"great_works", &"town", Vector2i(2, 1), "Wielkie budowle", [&"town_hall"]],
 			[&"parks", &"beauty", Vector2i(0, 1), "Parki", []], [&"fountains", &"beauty", Vector2i(1, 0), "Fontanny", [&"parks"]], [&"statues", &"beauty", Vector2i(1, 2), "Posągi", [&"parks"]]]:
 		_privilege(page[0], page[1], page[2], page[3], "", "", "", page[4])
-	_ship(&"cutter", "Kuter rybacki", "Zamów kuter", "Pływa z załogą sieciarni na głęboką wodę po ryby.", {&"wood": 4, &"planks": 6}, 48, 2.1, &"fish", FleetSystem.NAMES)
+	_ship(&"cutter", "Kuter rybacki", "Zamów kuter", "Pływa z załogą sieciarni na głęboką wodę po ryby.", {&"wood": 4, &"planks": 6}, 48, 2.1, &"fish", FleetSystem.NAMES, 1.0, false, {"cloth": 4})
 	_ship(&"cog", "Koga kupiecka", "Zamów kogę", "Mała, pękata i dzielna. Zabiera do 60 sztuk towarów na Stary Kontynent i wraca ze złotem.", {&"wood": 5, &"planks": 9}, 60, 2.4, &"goods",
-		["Łupinka", "Pękata Berta", "Złota Rybka", "Grosik", "Dukat", "Orzeszek", "Dobry Interes", "Baryłka", "Pani Kasztelanowa", "Bułeczka", "Zielony Groszek", "Kaczuszka", "Reszta Się Należy", "Trzy Dukaty"], 1.0, false, {"tar": 4, "fittings": 4})
+		["Łupinka", "Pękata Berta", "Złota Rybka", "Grosik", "Dukat", "Orzeszek", "Dobry Interes", "Baryłka", "Pani Kasztelanowa", "Bułeczka", "Zielony Groszek", "Kaczuszka", "Reszta Się Należy", "Trzy Dukaty"], 1.0, false, {"tar": 4, "fittings": 4, "cloth": 6})
 	_ship(&"caravel", "Karawelka pocztowa", "Zamów karawelkę", "Szybka jak plotka. Co dwa dni przywozi list, zwykle o to, czego mamy pod dostatkiem, i wieści, co będzie szukane w następnej porze roku.",
 		{&"wood": 4, &"planks": 8}, 0, 2.2, &"mail",
-		["Jaskółka", "Poczta Pantoflowa", "Znaczek", "Polecona", "Zwrot do Nadawcy", "Pieczątka", "Szybki Liścik", "Gołąbek", "Bardzo Pilne", "Plotkara", "Dobra Nowina", "Ptasia Poczta"], 1.5, false, {"lookout": 260.0, "tar": 3})
+		["Jaskółka", "Poczta Pantoflowa", "Znaczek", "Polecona", "Zwrot do Nadawcy", "Pieczątka", "Szybki Liścik", "Gołąbek", "Bardzo Pilne", "Plotkara", "Dobra Nowina", "Ptasia Poczta"], 1.5, false, {"lookout": 260.0, "tar": 3, "cloth": 6})
 	_ship(&"brig", "Bryg handlowy", "Zamów bryg", "Dwa maszty i ładownia jak stodoła: 240 sztuk towarów w jednym rejsie na Stary Kontynent. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
 		{&"wood": 14, &"planks": 26}, 240, 3.4, &"goods",
-		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true, {"lookout": 290.0, "tar": 6, "fittings": 6})
+		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true, {"lookout": 290.0, "cloth": 16, "tar": 6, "fittings": 6})
 	_ship(&"galleon", "Galeon królewski", "Zamów galeon", "Duma floty: 420 sztuk towarów, a kupcy na jego widok płacą o 1/5 więcej. Cumuje przy wysokim nabrzeżu z 33 m głębokiej wody.",
 		{&"wood": 24, &"planks": 44, &"wool": 5, &"gold": 7}, 420, 4.2, &"goods",
 		["Złoty Konik", "Królowa Mórz", "Jego Wielkość", "Słońce Osady", "Nie Ma Mocnych", "Pani Admirałowa", "Wielka Ciotka", "Szczyt Skromności", "Trzy Maszty Radości", "Złota Korona", "Duma Króla", "Morski Pałac"], 1.0, true,
-		{"half_long": 15, "seaward": 7.2, "privilege": &"ship_plan", "renown": 1.2, "lookout": 360.0, "tar": 8, "fittings": 10})
+		{"half_long": 15, "seaward": 7.2, "privilege": &"ship_plan", "renown": 1.2, "lookout": 360.0, "cloth": 24, "tar": 8, "fittings": 10})
 	_letter(&"king_first", &"king", "Moi drodzy osadnicy! Cieszę się, że nie zatonęliście. Przyślijcie trochę drewna z nowej ziemi, bo ministrowie twierdzą, że cały ten kontynent sobie wymyśliłem.",
 		"Drewno leży w sali tronowej. Ministrowie pukają w nie i milczą. Dziękuję!", {&"wood": 30}, {&"planks": 10}, 0, true)
 	_letter(&"king_feast", &"king", "Wyprawiam ucztę dla dwustu gości. Zaprosiłem trzystu. Potrzebuję chleba i sera, zanim ktoś zacznie liczyć krzesła.",
@@ -398,6 +407,10 @@ func _initialize() -> void:
 		"Mole wyprowadziły się do sąsiadki. Wysłałam jej jeden woreczek, niech wie, że nie mam żalu.", {&"sachets": 12})
 	_letter(&"cook_mulled", &"cook", "Na zamku tak wieje, że zupa stygnie w drodze na łyżkę. Król prosi o dużo przypraw i nie chce zdradzić, na co. Ale widziałem u niego garnek i wino.",
 		"Wiemy już, na co. Cały dwór śpiewał do rana, a król najgłośniej. Dziękujemy!", {&"spices": 14})
+	_letter(&"king_blue", &"king", "Zamówiłem nowy płaszcz w kolorze nieba. Krawiec zapytał, którego, i wyszliśmy na dwór, a tam padało. Mam więc piękny szary płaszcz. Przyślecie prawdziwy błękit?",
+		"Taki właśnie miał być! Wyszedłem na dziedziniec i gołębie próbowały się ze mną ścigać.", {&"blue_cloth": 10})
+	_letter(&"aunt_blue", &"aunt", "Muchy zjadają u nas obiad szybciej niż wuj. Podobno nie znoszą niebieskiego. Przyślijcie barwnika, pomaluję drzwi, okiennice, a jak się nie ruszy, to i wuja.",
+		"Muchy zniknęły. Wuj się ruszył w ostatniej chwili, ale jedno ucho mamy niebieskie.", {&"blue_dye": 10})
 	_letter(&"aunt_soap", &"aunt", "Wuj twierdzi, że brud sam odpada, gdy jest go dość dużo. Czekamy już od wiosny. Przyślijcie mydło, proszę!",
 		"Pod spodem był całkiem przystojny! Kot go nie poznał i syczał do wieczora.", {&"soap": 16})
 	_letter(&"builder_glass", &"builder", "Moja wieża ma już czterdzieści okien i ani jednej szyby. Wiatr gra na niej jak na flecie. Pilnie potrzebuję szkła!",
@@ -449,21 +462,25 @@ func _guests() -> void:
 	_good(&"tar", "Smoła", &"goods", Color(0.16, 0.13, 0.12))
 	_good(&"salted_fish", "Solone ryby", &"food", Color(0.6, 0.67, 0.72))
 	_good(&"sauerkraut", "Kiszona kapusta", &"food", Color(0.72, 0.42, 0.28))
+	_good(&"woad", "Liście urzetu", &"goods", Color(0.33, 0.55, 0.47))
+	_good(&"blue_dye", "Błękitny barwnik", &"goods", Color(0.16, 0.33, 0.7))
+	_good(&"blue_cloth", "Błękitne sukno", &"goods", Color(0.25, 0.45, 0.8))
+	_good(&"blue_coat", "Błękitne płaszcze", &"goods", Color(0.2, 0.38, 0.72))
 	_good(&"fresh_spices", "Świeże przyprawy", &"goods", Color(0.6, 0.38, 0.72))
 	_good(&"sachets", "Woreczki na mole", &"goods", Color(0.75, 0.62, 0.8))
 	_good(&"spices", "Przyprawy", &"goods", Color(0.85, 0.45, 0.15))
 	_good(&"glass", "Szkło", &"goods", Color(0.5, 0.8, 0.82))
 	_good(&"seedlings", "Sadzonki", &"goods", Color(0.45, 0.68, 0.3))
-	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"oil", &"soap", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar", &"iron", &"fittings", &"sachets"], 0.8,
+	_merchant(&"spice", "Kapitan Szafran", "z Wysp Korzennych", "Wonny Wiatr", &"spices", [&"bread", &"cheese", &"pancakes", &"eggs", &"apples", &"cider", &"wine", &"oil", &"soap", &"honey", &"gingerbread", &"truffles", &"amber", &"salted_fish", &"pots", &"tar", &"iron", &"fittings", &"sachets", &"blue_dye", &"blue_cloth"], 0.8,
 		"Wiozę przyprawy tak mocne, że mój kok kicha od trzech tygodni. Załoga marzy o zwykłym chlebie!",
 		"Dziękujemy! Gdy usłyszycie na morzu kichanie, to my.")
-	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"raisins", &"olives", &"soap", &"salt", &"bricks", &"spices", &"sachets"], 0.8,
+	_merchant(&"glass", "Mistrzyni Brzdęka", "z Lśniącej Zatoki", "Nie Dotykać", &"glass", [&"fish", &"meat", &"nuts", &"mushrooms", &"truffles", &"bread", &"raisins", &"olives", &"soap", &"salt", &"bricks", &"spices", &"sachets", &"blue_dye"], 0.8,
 		"Wieziemy szkło, więc płyniemy bardzo ostrożnie. Od wiosny. Macie coś do jedzenia, co nie brzęczy?",
 		"Odpływamy na palcach. Dziękujemy!")
 	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"oil", &"salt", &"pots", &"tools", &"spices"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"olives", &"oil", &"soap", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"spices", &"sachets", &"gingerbread"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"olives", &"oil", &"soap", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"spices", &"sachets", &"gingerbread", &"woad", &"blue_cloth", &"blue_coat"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 
@@ -606,6 +623,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.vines = look.get("vines", false)
 	def.olive_trees = look.get("olive_trees", false)
 	def.spice_beds = look.get("spice_beds", false)
+	def.woad_rows = look.get("woad_rows", false)
 	def.pasture = look.get("pasture", false)
 	def.least_cells = look.get("least", def.least_cells)
 	def.pit = look.get("pit", false)

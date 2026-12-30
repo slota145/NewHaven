@@ -543,7 +543,7 @@ func _process(delta: float) -> void:
 			elif c.act == Citizen.Act.COAT:
 				pose = TailorWork.PUT_ON + clampf(1.0 - (c.until_tick - time) / CoatSystem.TRY_ON, 0.0, 0.998)
 				if pose - TailorWork.PUT_ON < COAT_ON:
-					_show_load(&"coat_open", Transform3D(basis, pos) * TailorWork.held(PersonPose.shake(0.9)))
+					_show_load(&"blue_coat_open" if c.coat_blue else &"coat_open", Transform3D(basis, pos) * TailorWork.held(PersonPose.shake(0.9)))
 			elif c.act == Citizen.Act.WARM:
 				pose = Idling.AT_FIRE
 			elif c.act == Citizen.Act.ERRAND and c.walk == null:
@@ -1390,9 +1390,9 @@ func _ship_at(id: int, time: float) -> Vector2:
 ## The boot and the thread in the shoemaker's hands.
 func _show_craft(c: Citizen, pose: float, at: Transform3D) -> void:
 	var b: Building = _sim.buildings.buildings[c.building_id]
-	if b.def_id == ForgeModels.FORGE or b.def_id == SpiceHouseModels.HOUSE:
+	if b.def_id == ForgeModels.FORGE or b.def_id == SpiceHouseModels.HOUSE or b.def_id == DyeHouseModels.HOUSE:
 		return
-	for thing: Array in LeatherWork.in_hands(_progress(b), pose):
+	for thing: Array in LeatherWork.in_hands(_progress(b), pose, b.def_id == TailorModels.TAILOR and b.recipe == 2):
 		_show_load(thing[0], at * (thing[1] as Transform3D))
 
 
@@ -1936,7 +1936,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.market or def.office or def.bath:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == OilMillModels.MILL_HOUSE or def.id == SpiceHouseModels.HOUSE or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == OilMillModels.MILL_HOUSE or def.id == SpiceHouseModels.HOUSE or def.id == DyeHouseModels.HOUSE or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -2226,6 +2226,8 @@ func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: fl
 		load_name = StringName("crate_" + (buildings.field(b.id) as GardenNode).kind)
 	elif def.spice_beds:
 		load_name = &"fresh_spices"
+	elif def.woad_rows:
+		load_name = &"woad"
 	elif def.perennial():
 		load_name = &"crate_apples" if def.orchard else &"olives" if def.olive_trees else &"grapes" if def.vines else &"hops"
 		var special := _orchard_pose(c, job, beat, at)
@@ -2252,7 +2254,7 @@ func _farm_pose(c: Citizen, b: Building, def: BuildingDef, beat: float, chop: fl
 		&"pick_low":
 			# on the knees beside a basket: one flower after the other
 			var side := Vector3(-0.55, 0.0, 0.25)
-			_show_load(&"spice_basket", Transform3D(at.basis, at * side))
+			_show_load(&"woad_basket" if def.woad_rows else &"spice_basket", Transform3D(at.basis, at * side))
 			var turn := fposmod(job.step * 2.0, 1.0)
 			if turn > 0.3 and turn < 0.85:
 				var u := smoothstep(0.35, 0.8, turn)
@@ -2620,7 +2622,7 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
 		# at the brewery two push the same bar
-		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE] else c.id * 1.7), b.second, b.recipe)
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE] else c.id * 1.7), b.second, b.recipe)
 	if _cranks(c, b):
 		_cranking[b.id] = at
 		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)
@@ -2898,12 +2900,14 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 	if not _near_all and at.origin.distance_squared_to(_eye) > DETAIL_DISTANCE * DETAIL_DISTANCE:
 		_put(Piece.FAR + l.number, at, data)
 		if not wear.is_empty():
-			_put(Piece.WINTER_FAR + wear[0], at, data)
+			_put(Piece.WINTER_FAR + wear[0], at, Color(8.0 if _sim.coats.in_blue(c) else data.r, data.g, data.b, data.a))
 		return
 	_put(Piece.BODY + l.number, at, data)
 	var under := false
+	var blue := data
+	blue.r = 8.0 if _sim.coats.in_blue(c) else data.r
 	for piece: int in wear:
-		_put(Piece.WINTER + piece, at, data)
+		_put(Piece.WINTER + piece, at, blue if piece < 4 else data)
 		under = under or (piece >= HATS and piece < HATS + 3)
 	# a bun would stick out of the hood
 	_put(Piece.HAIR + (PersonMeshes.HAIR_M.size() - 1 if RAIN_HOOD in wear else hair_under(c) if under else l.hair), at, data)

@@ -45,30 +45,35 @@ static func crossed(pose_now: float) -> bool:
 
 static func things(b: Building, p: float) -> Array[Array]:
 	var out: Array[Array] = []
-	var coats: int = b.output.get(CoatSystem.COATS, 0)
+	var blue: int = b.output.get(CoatSystem.BLUE, 0)
+	var coats: int = b.output.get(CoatSystem.COATS, 0) + blue
 	for i: int in mini(coats, HANGING):
-		out.append([&"coat_hanging", Transform3D(Basis(Vector3.UP, 1.05 + 0.08 * (i % 3 - 1)), Vector3(BAR.x - 0.62 + i * 0.31, BAR.y, BAR.z))])
+		out.append([&"blue_coat_hanging" if i < blue else &"coat_hanging", Transform3D(Basis(Vector3.UP, 1.05 + 0.08 * (i % 3 - 1)), Vector3(BAR.x - 0.62 + i * 0.31, BAR.y, BAR.z))])
 	for i: int in clampi(coats - HANGING, 0, 3):
-		out.append([&"coat", Transform3D(Basis(Vector3.UP, 0.1 * i), Vector3(3.05, 0.25 + SEAT + 0.08 + i * 0.15, -1.38))])
+		out.append([&"blue_coat" if i < blue - HANGING else &"coat", Transform3D(Basis(Vector3.UP, 0.1 * i), Vector3(3.05, 0.25 + SEAT + 0.08 + i * 0.15, -1.38))])
 	for i: int in mini(b.input.get(&"leather", 0), 5):
 		out.append([&"leather_sheet", Transform3D(Basis(Vector3.UP, 0.07 * (i % 3 - 1)).scaled(Vector3(0.6, 1.0, 0.8)), Vector3(-2.92, TABLE + i * 0.045, 2.52))])
 	for i: int in mini(b.input.get(Hunting.HIDE, 0), 4):
 		out.append([&"hide_roll", Transform3D(Basis(Vector3.UP, 0.1 * i) * Basis(Vector3.BACK, 0.0), Vector3(-0.85 + (i % 2) * 0.05, 0.34 + i * 0.17, 1.55))])
 	for i: int in mini(ceili(b.input.get(Shepherding.WOOL, 0) / 2.0), 3):
 		out.append([&"wool", Transform3D(Basis(Vector3.UP, 0.2 * i), Vector3(-0.75 + 0.62 * (i % 2), 0.45 + 0.4 * floori(i / 2.0), 2.35))])
-	if b.cycle_active:
+	for i: int in mini(b.input.get(&"blue_cloth", 0), 3):
+		out.append([&"blue_cloth", Transform3D(Basis(Vector3.UP, 0.06 * i), Vector3(-2.92, TABLE + 0.12 + i * 0.2, 2.52))])
+	if b.cycle_active and b.recipe == 2:
+		out.append([&"blue_cloth", Transform3D(Basis(Vector3.UP, 0.12).scaled(Vector3(1.1, 0.4, 1.0)), Vector3(-2.2, TABLE + 0.04, 2.52))])
+	elif b.cycle_active:
 		out.append([&"hide_cut", Transform3D(Basis(Vector3.UP, 0.12), Vector3(-2.2, TABLE, 2.52))])
 	return out
 
 
 ## The coat and the thread in the tailor's hands.
-static func in_hands(pose_now: float) -> Array[Array]:
+static func in_hands(pose_now: float, blue := false) -> Array[Array]:
 	var out: Array[Array] = []
 	if pose_now >= SHAKE:
 		var a := PersonPose.shake(pose_now - SHAKE)
-		out.append([&"coat_open", held(a)])
+		out.append([&"blue_coat_open" if blue else &"coat_open", held(a)])
 		return out
-	out.append([&"coat_lap", Transform3D(Basis(Vector3.UP, 0.1), LAP)])
+	out.append([&"blue_coat_lap" if blue else &"coat_lap", Transform3D(Basis(Vector3.UP, 0.1), LAP)])
 	if pose_now < BITE:
 		var hand := PersonPose.hand(1, PersonPose.sew(pose_now - SEW))
 		var from := LAP + Vector3(0.05, 0.09, 0.02)

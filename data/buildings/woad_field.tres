@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_47fs5"]
+
+[resource]
+script = ExtResource("1_47fs5")
+id = &"woad_field"
+display_name = "Pole urzetu"
+description = "Urzet wygląda jak sałata, która ma plany. Liście są zielone, a siedzi w nich najpiękniejszy błękit. Udaje się w każdej krainie. Sieje się go raz, a liście zrywa dwa razy w roku: w połowie lata i w połowie jesieni. Jeden kąt zostaje do kwitnienia i wtedy cały jest żółty. Na liście czeka farbiarnia, a nadwyżki kupią statki."
+category = &"food"
+footprint = Vector2i(12, 10)
+build_cost = Dictionary[StringName, int]({
+&"wood": 14
+})
+build_time = 360
+max_cut = 4
+max_fill = 4
+workers = 2
+job_male = "plantator urzetu"
+job_female = "plantatorka urzetu"
+recipe_outputs = Dictionary[StringName, int]({
+&"woad": 70
+})
+recipe_time = 800
+wall_color = Color(0.5, 0.36, 0.24, 1)
+roof_color = Color(0.36, 0.55, 0.5, 1)
+wall_height = 1.0
+field = true
+woad_rows = true
+least_cells = 48
+work_spots = Array[Vector3]([Vector3(-2, 0, 0), Vector3(2, 1, 180)])
+work_poses = Array[String](["hoe", "hoe"])

@@ -108,6 +108,17 @@ static func grind(t: float) -> Angles:
 	return a
 
 
+## Both arms raise something out of a vat.
+static func lift(t: float) -> Angles:
+	var up := smoothstep(0.05, 0.42, t) * (1.0 - smoothstep(0.9, 1.0, t))
+	var a := Angles.new()
+	a.arm = Vector2.ONE * (-0.85 - 1.5 * up)
+	a.elbow = Vector2.ONE * (-0.35 + 0.1 * up)
+	a.grip = 0.35
+	a.bend = 0.3 - 0.36 * up
+	return a
+
+
 ## The right hand holds up a pair of scales, the left one adds a grain.
 static func weigh(t: float) -> Angles:
 	var add := smoothstep(0.2, 0.4, t) * (1.0 - smoothstep(0.55, 0.75, t))

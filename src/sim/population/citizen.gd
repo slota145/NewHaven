@@ -62,6 +62,8 @@ var fish_effort := 0
 var shoes_until := 0
 ## The same for their winter coat, and until when the warmth of the fire lasts.
 var coat_until := 0
+## It is one of blue cloth.
+var coat_blue := false
 var warm_until := 0
 ## Until when they are in good spirits after an evening at a tavern (TavernLife).
 var rested_until := 0
@@ -107,6 +109,8 @@ func to_dict() -> Dictionary:
 		d["shoes"] = shoes_until
 	if coat_until:
 		d["coat"] = coat_until
+		if coat_blue:
+			d["blue"] = true
 	if warm_until:
 		d["warm"] = warm_until
 	if rested_until:
@@ -153,6 +157,7 @@ static func from_dict(d: Dictionary) -> Citizen:
 	c.splits = int(d.get("splits", 0))
 	c.shoes_until = int(d.get("shoes", 0))
 	c.coat_until = int(d.get("coat", 0))
+	c.coat_blue = bool(d.get("blue", false))
 	c.warm_until = int(d.get("warm", 0))
 	c.rested_until = int(d.get("rested", 0))
 	var forage: Array = d.get("forage", [-1, -1, 0, ""])

@@ -20,11 +20,11 @@ func until_of(c: Citizen) -> int:
 	return c.shoes_until
 
 
-func _wear(c: Citizen, until: int) -> void:
+func _wear(c: Citizen, until: int, _what: StringName) -> void:
 	c.shoes_until = until
 
 
-func _days() -> int:
+func _days(_what: StringName) -> int:
 	return _sim.balance.shoe_days
 
 

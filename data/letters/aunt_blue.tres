@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LetterDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/letter_def.gd" id="1_xoqsg"]
+
+[resource]
+script = ExtResource("1_xoqsg")
+id = &"aunt_blue"
+writer = &"aunt"
+text = "Muchy zjadają u nas obiad szybciej niż wuj. Podobno nie znoszą niebieskiego. Przyślijcie barwnika, pomaluję drzwi, okiennice, a jak się nie ruszy, to i wuja."
+thanks = "Muchy zniknęły. Wuj się ruszył w ostatniej chwili, ale jedno ucho mamy niebieskie."
+wants = Dictionary[StringName, int]({
+&"blue_dye": 10
+})
+reward = Dictionary[StringName, int]({
+&"gold": 14
+})

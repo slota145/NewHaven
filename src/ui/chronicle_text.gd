@@ -133,6 +133,14 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwsze przyprawy zebrane! Cała osada chodzi dziś z nosem w górze i wpada na siebie."
 		"first_sachets":
 			return "Rodzina %s powiesiła w skrzyni woreczek na mole. Mole obejrzały go i wyniosły się bez słowa." % a
+		"first_woad":
+			return "Pierwszy urzet zebrany! Liście są zielone. Farbiarze każą czekać i uśmiechają się pod nosem."
+		"first_blue_doors":
+			return "Rodzina %s pomalowała drzwi na niebiesko. Muchy myślą, że to niebo, i lecą gdzie indziej." % a
+		"first_blue_coat_f", "first_blue_coat_m":
+			return "%s ma pierwszy błękitny płaszcz w osadzie i od rana chodzi najdłuższą drogą." % a
+		"blue_sails":
+			return "„%s” ma błękitne żagle! Mewy przez chwilę nie wiedziały, gdzie kończy się niebo." % a
 		"first_mulled":
 			return "Pierwszy grzaniec w osadzie! Na dworze ziąb, a przy stołach nikt nie chce słyszeć o wychodzeniu."
 		"first_oil":
@@ -275,11 +283,11 @@ static func symbol(kind: String) -> String:
 			return "rings"
 		"moved_in", "to_camp", "founded":
 			return "house"
-		"first_pots", "first_roof", "first_oil", "first_soap", "first_sachets", "first_bath", "first_town_house":
+		"first_pots", "first_roof", "first_oil", "first_soap", "first_sachets", "first_blue_doors", "first_bath", "first_town_house":
 			return "house"
-		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "all_warm", "first_lamplighter":
+		"grew_up_f", "grew_up_m", "first_shoes_f", "first_shoes_m", "all_shod", "first_coat_f", "first_coat_m", "first_blue_coat_f", "first_blue_coat_m", "all_warm", "first_lamplighter":
 			return "people"
-		"hunger", "fed", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_mulled", "grain_reserve", "first_forage", "first_game", "first_eggs", "hens_landed", "first_hens", "first_chicks", "first_dung":
+		"hunger", "fed", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_woad", "first_mulled", "grain_reserve", "first_forage", "first_game", "first_eggs", "hens_landed", "first_hens", "first_chicks", "first_dung":
 			return "bread"
 		"sheep_landed", "sheep_left", "first_sheep", "first_wool", "first_lamb":
 			return "sheep"

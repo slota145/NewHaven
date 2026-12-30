@@ -1,7 +1,7 @@
 # Skarby krain i żyzności: prompty do Gemini (2026-12-29)
 
 Obrazki od autora (2026-12-29), w tym samym folderze: `salt_works_v01.jpg` (✅ zrobione), `pottery_v01.jpg` (✅ zrobione), `mine_forge_v01.jpg` (✅ zrobione), `iron_works_v01.jpg` (✅ zrobione),
-`vineyard_v01.jpg` (✅ zrobione), `olive_grove_v01.jpg` (✅ zrobione), `spice_garden_v01.jpg` (✅ zrobione), `tar_yard_v01.jpg` (✅ zrobione), `dye_house_v01.jpg`, `bathhouse_v01.jpg` (✅ zrobione), `stable_v01.jpg` (✅ zrobione).
+`vineyard_v01.jpg` (✅ zrobione), `olive_grove_v01.jpg` (✅ zrobione), `spice_garden_v01.jpg` (✅ zrobione), `tar_yard_v01.jpg` (✅ zrobione), `dye_house_v01.jpg` (✅ zrobione), `bathhouse_v01.jpg` (✅ zrobione), `stable_v01.jpg` (✅ zrobione).
 
 Pasieka (skarb puszczy) już stoi w grze, powstała bez obrazka. Załącz do każdego promptu `house_medium_v01` i `brewery_v01`,
 a jeśli się zmieści, także `sawmill_v01`. Najpierw trzy skarby, potem trzy żyzności.
@@ -89,7 +89,7 @@ Row 6: a small wooden sailing ship pulled up on a slipway, one half of the hull 
 Plain light grey background, even soft lighting, no animals, no text.
 ```
 
-## 8. Pole urzetu i farbiarnia (błękit płaszczy i żagli)
+## 8. ✅ Pole urzetu i farbiarnia (błękit płaszczy i żagli)
 ```
 Voxel art reference sheet of a woad field and a dye house for a cozy voxel city-building game set in a fictional mix of the late Middle Ages and the age of sail. Match the art style, voxel size, timber framing, stone and roofs of the attached buildings. Every voxel is a single flat color, 1 voxel = 10 cm, no textures, no gradients, no outlines.
 Row 1, one woad plant in five stages: seedling, low rosette of blue-green leaves, full rosette ready for picking, tall plant with a cloud of small yellow flowers, dry stalk with dark seeds.

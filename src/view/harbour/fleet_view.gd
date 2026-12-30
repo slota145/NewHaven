@@ -41,6 +41,7 @@ class Ship3D:
 	var capstan := MeshInstance3D.new()
 	var glass := MeshInstance3D.new()
 	var sun: MeshInstance3D
+	var blue := false
 	var dressing: Array[MeshInstance3D] = []
 	var level := -1
 
@@ -255,6 +256,9 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		_stow(boat, s)
 	else:
 		_fill(boat, s, part)
+	if boat.blue_sails and not s.blue:
+		s.blue = true
+		s.rig.dye()
 	if boat.sun and s.sun == null:
 		s.sun = MeshInstance3D.new()
 		var m := MeshBuilder.new()

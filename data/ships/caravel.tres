@@ -16,5 +16,6 @@ half_width = 2.2
 mails = true
 lookout = 260.0
 tar = 3
+cloth = 6
 speed = 1.5
 names = Array[String](["Jaskółka", "Poczta Pantoflowa", "Znaczek", "Polecona", "Zwrot do Nadawcy", "Pieczątka", "Szybki Liścik", "Gołąbek", "Bardzo Pilne", "Plotkara", "Dobra Nowina", "Ptasia Poczta"])

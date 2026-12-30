@@ -14,12 +14,15 @@ const AWAY_DAYS := 2
 ## A sun of amber on the bow: what it costs, once, and how much more is paid over there to a ship that has one.
 const SUN_COSTS: Dictionary[StringName, int] = {&"amber": 8}
 const SUN_RENOWN := 1.1
+## Sails of blue cloth (ShipDef.cloth pieces of it), and how much more is paid to a ship that has them.
+const CLOTH := &"blue_cloth"
+const SAILS_RENOWN := 1.05
 const MOST_KEPT := 500
 ## One of each of these is wanted, others every season.
 const FASHIONS: Array[Array] = [
-	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide", &"hops"],
+	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide", &"hops", &"woad"],
 	[&"fish", &"meat", &"berries", &"mushrooms", &"nuts", &"apples", &"grapes", &"raisins", &"olives", &"fresh_spices", &"eggs", &"bread", &"carrots", &"beans", &"pumpkins", &"salted_fish", &"sauerkraut"],
-	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"wine", &"oil", &"soap", &"gingerbread", &"truffles", &"amber", &"salt", &"pots", &"bricks", &"iron", &"tools", &"fittings", &"horse", &"spices", &"sachets", &"glass", &"seedlings"]]
+	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"wine", &"oil", &"soap", &"gingerbread", &"truffles", &"amber", &"salt", &"pots", &"bricks", &"iron", &"tools", &"fittings", &"horse", &"spices", &"sachets", &"blue_dye", &"blue_cloth", &"blue_coat", &"glass", &"seedlings"]]
 
 ## Goods for sale -> how many always stay in the stores.
 var sale: Dictionary[StringName, int] = {}
@@ -168,7 +171,7 @@ func price(good: StringName) -> float:
 
 ## How gladly they buy from this ship.
 func renown_of(boat: Boat) -> float:
-	return _fleet.def_of(boat.kind).renown * (SUN_RENOWN if boat.sun else 1.0)
+	return _fleet.def_of(boat.kind).renown * (SUN_RENOWN if boat.sun else 1.0) * (SAILS_RENOWN if boat.blue_sails else 1.0)
 
 
 ## It has no sun yet, and there has been amber here.
@@ -186,6 +189,27 @@ func adorn(boat_id: int) -> bool:
 		return false
 	boat.sun = true
 	_sim.chronicle.add(&"ship_sun", [boat.name])
+	_sim.events.fleet_changed.emit()
+	return true
+
+
+## One of our ships in the harbour whose sails are not blue yet; every kind of ship may have them.
+func may_dye(boat: Boat) -> bool:
+	return boat != null and not boat.blue_sails and not boat.visitor and boat.phase == Boat.Phase.MOORED and _fleet.def_of(boat.kind).cloth > 0
+
+
+## New sails of blue cloth, for good. Merchants know from far away who is coming.
+func dye(boat_id: int) -> bool:
+	var boat: Boat = _fleet.boats.get(boat_id)
+	if not may_dye(boat):
+		return false
+	var costs := _fleet.def_of(boat.kind).cloth
+	if _sim.stockpile.amount(CLOTH) < costs:
+		_sim.events.command_failed.emit("Na błękitne żagle potrzeba %d sukna" % costs)
+		return false
+	_sim.stockpile.add(CLOTH, -costs)
+	boat.blue_sails = true
+	_sim.chronicle.add(&"blue_sails", [boat.name])
 	_sim.events.fleet_changed.emit()
 	return true
 

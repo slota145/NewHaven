@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_veojv"]
+
+[resource]
+script = ExtResource("1_veojv")
+id = &"blue_dye"
+display_name = "Błękitny barwnik"
+category = &"goods"
+color = Color(0.16, 0.33, 0.7, 1)

@@ -1146,3 +1146,9 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Nowe użycia: czwarty przepis piekarni (`fourth_inputs`; te same pierniki bez miodu) i grzaniec (`TavernLife.MULLED`: szczypta na 4 kubki, od jesieni do końca zimy i w deszcz,
   goście z portu płacą więcej, osadnikom jest ciepło do południa). Woreczek (`HomeComforts.sachets`) co rano oddaje płaszczom domowników 8 godzin, czyli noszą się o połowę dłużej.
   `SpiceNode` dziedziczy po `GardenNode` (przesłania rodzaje i kształty roślin) i prowadzi ludzi łukiem dookoła stawku (`_on_way`); `SpiceWork` i `SpiceHouseModels` to praca i bryła suszarni.
+- **Pole urzetu i farbiarnia** (2026-12-30): rosną w każdej krainie. `woad_field` (`BuildingDef.woad_rows`) sadzi się raz, liście zbiera się w połowie lata i w połowie jesieni.
+  `dye_house` robi niebieską farbę (4 urzet + drewno → 2) albo z wełną błękitne sukno (3 + 2 → 2; wełna dopiero wtedy, gdy starcza jej na płaszcze).
+  Farba: worek na dom na niebieskie drzwi i okiennice (`HomeComforts.painted`, na zawsze; wiosną i latem jedzenie starcza tam na dłużej, bo muchy omijają błękit). Sukno: trzeci przepis krawca
+  (`blue_coat`, nosi się dłużej; wymienia się je dopiero, gdy płaszcz ma już każdy, a dni starego płaszcza się nie marnują) i błękitne żagle (`SeaTrade.dye`, `DyeSailsCommand`, `ShipDef.cloth`):
+  raz na zawsze, dla każdego naszego statku, a statki handlowe dostają o 5% lepsze ceny. `WearSystem` obsługuje kilka rodzajów rzeczy naraz (`choices`).
+  Widok: `ShipRig.dye()` podmienia kolory płótna w siatkach (flagi zostają), błękitny płaszcz to ósmy kolor `COATS` w `citizen.gdshader`, a niebieska dłoń na policzku jest rysowana w tym samym shaderze.

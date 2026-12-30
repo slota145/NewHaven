@@ -37,6 +37,7 @@
 //   250..251 = on one knee, toasting bread on a long fork (IronWork),
 //   252..253 = shoeing a horse, 254..255 = at the lever of the bellows (ForgeWork), 256..257 = brushing a horse (StudNode),
 //   268..269 = grinding in a mortar sitting, 270..271 = holding up scales with one eye shut, 272..273 = a sneeze (SpiceWork),
+//   274..275 = lifting wet cloth out of a vat, 276..277 = blue hands, and then a blue cheek (DyeWork),
 //   258..259 = pouring a thin stream from a jug, on one leg (OilWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
 //   150..151 = stroking a cat, 152..153 = pouring a sack out, 154..155 = walking with a sack on the right shoulder (these numbers are in PersonPose as well)
@@ -50,9 +51,10 @@ const vec3 TROUSERS[6] = {
 	vec3(0.36, 0.26, 0.17), vec3(0.38, 0.37, 0.36), vec3(0.23, 0.34, 0.50), vec3(0.50, 0.36, 0.24),
 	vec3(0.50, 0.23, 0.18), vec3(0.34, 0.44, 0.24) };
 const vec3 SKINS[4] = { vec3(0.97, 0.76, 0.60), vec3(0.90, 0.67, 0.50), vec3(0.71, 0.48, 0.34), vec3(0.42, 0.28, 0.21) };
-const vec3 COATS[8] = {
+// the last one: dyed blue
+const vec3 COATS[9] = {
 	vec3(0.60, 0.40, 0.23), vec3(0.46, 0.24, 0.15), vec3(0.42, 0.49, 0.26), vec3(0.38, 0.47, 0.56),
-	vec3(0.63, 0.42, 0.25), vec3(0.60, 0.26, 0.17), vec3(0.55, 0.36, 0.20), vec3(0.44, 0.33, 0.25) };
+	vec3(0.63, 0.42, 0.25), vec3(0.60, 0.26, 0.17), vec3(0.55, 0.36, 0.20), vec3(0.44, 0.33, 0.25), vec3(0.17, 0.31, 0.66) };
 const vec3 HAIRS[6] = {
 	vec3(0.27, 0.17, 0.11), vec3(0.44, 0.29, 0.19), vec3(0.83, 0.66, 0.36), vec3(0.62, 0.28, 0.14),
 	vec3(0.15, 0.13, 0.13), vec3(0.74, 0.74, 0.73) };  // the last one: grey, for elders
@@ -67,6 +69,7 @@ const float ARM_X = 0.33;
 
 varying vec3 tint;
 varying vec3 local_pos;
+varying flat float smeared;  // a blue hand on the cheek
 varying flat float glow;  // flames and red-hot iron
 
 vec3 to_linear(vec3 c) {
@@ -115,6 +118,7 @@ void vertex() {
 	bool lying = pose > 22.5 && pose < 23.5;
 	vec3 skin = SKINS[(lower / 16) % 4];
 	tint = COLOR.rgb;
+	smeared = slot == 3 && bone == 1 && pose > 276.5 && pose < 277.5 ? 1.0 : 0.0;
 	glow = slot == 10 ? 1.0 : 0.0;
 	if (slot == 1) {
 		tint *= SHIRTS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)];
@@ -127,7 +131,7 @@ void vertex() {
 	} else if (slot == 10) {
 		tint *= 0.9 + 0.1 * sin(TIME * 13.0 + seed * 40.0);
 	} else if (slot == 9) {
-		tint *= COATS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 7)];
+		tint *= COATS[clamp(int(round(INSTANCE_CUSTOM.x)), 0, 8)];
 	} else if (slot >= 7) {
 		// worn out: faded boots, one with a patch, and a toe looks out of the other one
 		if (lower >= 64) {
@@ -186,6 +190,30 @@ void vertex() {
 		elbow = vec2(-0.75, -1.35);
 		grip = 0.62;
 		bend = 0.03 * sin(TIME * 0.7);
+	} else if (pose > 275.5) {
+		// how blue these hands are; the cheek itches; and one shrugs
+		float t = pose - 276.0;
+		float look = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.34, 0.42, t));
+		float cheek = smoothstep(0.36, 0.46, t) * (1.0 - smoothstep(0.6, 0.7, t));
+		float shrug = smoothstep(0.7, 0.78, t) * (1.0 - smoothstep(0.92, 1.0, t));
+		arm = vec2(-0.75 * look - 0.25 * shrug, -0.75 * look - 1.35 * cheek - 0.25 * shrug);
+		elbow = vec2(-0.15 - 1.0 * look - 1.0 * shrug, -0.15 - 1.0 * look - 1.95 * cheek - 1.0 * shrug + 0.12 * sin(t * 130.0) * cheek);
+		spread = vec2(0.1 + 0.1 * look + 0.55 * shrug, 0.1 + 0.1 * look + 0.55 * shrug);
+		grip = 0.3 * cheek;
+		nod = 0.4 * look - 0.05 * cheek - 0.05 * shrug;
+		lean = 0.05 * sin(t * TAU * 1.5) * look + 0.05 * cheek;
+	} else if (pose > 273.5) {
+		// something heavy and wet comes out of a vat (PersonPose.lift)
+		float t = pose - 274.0;
+		float up = smoothstep(0.05, 0.42, t) * (1.0 - smoothstep(0.9, 1.0, t));
+		float shake = sin(t * 90.0) * 0.02 * up;
+		arm = vec2(-0.85 - 1.5 * up + shake);
+		elbow = vec2(-0.35 + 0.1 * up);
+		grip = 0.35;
+		bend = 0.3 - 0.36 * up;
+		nod = -0.12 * up;
+		hip = vec2(-0.1, 0.18);
+		knee = vec2(0.14, 0.04);
 	} else if (pose > 271.5) {
 		// it tickles, it comes, it is there: the head goes back, the hands to the nose, then everything goes forwards at once
 		float t = pose - 272.0;
@@ -1778,7 +1806,15 @@ void vertex() {
 
 void fragment() {
 	float h = hash(floor(local_pos * 20.0 + 0.01));
-	ALBEDO = to_linear(tint * (0.95 + 0.09 * h));
+	vec3 c = tint;
+	if (smeared > 0.5 && local_pos.x > 0.0) {
+		// a palm and three fingers, in little voxels (x from the middle of the face to the ear, y up)
+		vec2 q = floor(vec2(local_pos.x - 0.1, local_pos.y - 1.315) / 0.017);
+		bool palm = q.x >= 0.0 && q.x <= 4.0 && q.y >= 0.0 && q.y <= 2.0;
+		bool finger = q.y > 2.0 && q.y <= 5.0 && mod(q.x, 2.0) < 0.5 && q.x >= 0.0 && q.x <= 4.0;
+		c = palm || finger ? vec3(0.17, 0.30, 0.62) : c;
+	}
+	ALBEDO = to_linear(c * (0.95 + 0.09 * h));
 	EMISSION = ALBEDO * glow * 1.4;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
