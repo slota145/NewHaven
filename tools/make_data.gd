@@ -275,6 +275,12 @@ func _initialize() -> void:
 		{"workers": 1, "time": 60, "office": true, "on_quay": true, "jobs": ["kapitan portu", "kapitanka portu"]}, [],
 		{"open": true, "spots": [Vector3(-2.2, 0.6, 0)], "poses": ["stand"],
 		"gaps": [Rect2i(8, 6, 3, 4), Rect2i(0, 8, 3, 2)], "door": Vector2i(4, 10)})
+	_building(&"watch_house", "Strażnica", &"guard", Vector2i(14, 12), {&"wood": 26, &"planks": 36, &"stone": 48}, 660,
+		"Dom straży z wieżyczką, dzwonem i placem do ćwiczeń. Jeden strażnik stoi przy budce w paski i co trzy godziny ktoś go zmienia, a w południe przychodzą popatrzeć dzieci. Reszta ćwiczy na słomianych kukłach, strzela z łuku i poleruje tarcze. Nocą strażnik z latarnią obchodzi domy: kto słyszał kroki pod oknem, śpi spokojnie i rano wstaje wypoczęty. Bez straży nic złego się nie dzieje. Złodziei tu nie ma, bywają jeże.",
+		Color(0.92, 0.86, 0.72), Color(0.27, 0.34, 0.45), 5.4, false,
+		{"workers": 4, "time": 60, "watch": true, "jobs": ["strażnik", "strażniczka"]}, [],
+		{"open": true, "spots": [Vector3(2.9, 5.2, 0), Vector3(-4.6, 3.5, 180), Vector3(-1.9, 3.5, 180), Vector3(1.4, 3.5, 90)], "poses": ["stand", "stand", "stand", "stand"],
+		"gaps": [Rect2i(0, 0, 3, 2), Rect2i(11, 10, 3, 2)], "door": Vector2i(7, 12)})
 	_building(&"inn", "Gospoda", &"housing", Vector2i(15, 14), {&"wood": 30, &"planks": 44, &"stone": 40}, 760,
 		"Duży pokój całej osady, z lipą na podwórku. Wieczorem jest potańcówka albo kręgle, starsi grają w warcaby, a dziadek zasypia w fotelu. Zagląda kilkoro sąsiadów, codziennie kto inny, i nikt nie płaci. Dorośli piją piwo, cydr i wino, dzieci sok z jabłek, a do tego jest ser i szarlotka, a od święta jajecznica z truflami. Gdy zimno, ze szczyptą przypraw robi się grzaniec, po którym jeszcze rano jest ciepło. Wszystko tylko z nadwyżek. Czasem trafi tu marynarz i ten akurat płaci.",
 		Color(0.93, 0.83, 0.6), Color(0.42, 0.29, 0.17), 5.4, true,
@@ -670,6 +676,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.bath = production.get("bath", false)
 		def.pool = production.get("pool", Rect2i())
 		def.office = production.get("office", false)
+		def.watch = production.get("watch", false)
 		def.inn = production.get("inn", false)
 		def.work_radius = production.get("radius", 0)
 	_save(def, "res://data/buildings/%s.tres" % id)

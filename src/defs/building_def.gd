@@ -99,6 +99,8 @@ extends Resource
 @export var market := false
 ## A bathhouse: it stands over the hot spring (its cells in the footprint: a square) and people sit in the water.
 @export var bath := false
+## A watch house: its guards work in shifts, also at night, and walk around (the night watch in the simulation).
+@export var watch := false
 @export var pool := Rect2i()
 ## The harbour master's office with the board of ships.
 @export var office := false
@@ -114,7 +116,7 @@ func employs() -> bool:
 ## Has work of its own (others who are employed carry goods): also a shipyard, whose ships are no goods, and the
 ## harbour master's office, which makes nothing at all but knows everything, and the bathhouse.
 func works() -> bool:
-	return produces() or slip or office or bath
+	return produces() or slip or office or bath or watch
 
 
 func produces() -> bool:

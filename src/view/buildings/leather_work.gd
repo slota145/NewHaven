@@ -164,7 +164,7 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 ## Hides, leather and shoes in the yard: [name of CitizenMeshes.load_of, place]. walking: the first worker is on the way
 ## with what is being worked on.
 static func things(b: Building, p: float, walking: bool, time: float) -> Array[Array]:
-	if b.def_id in [TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]:
+	if b.def_id in [TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE, WatchHouseModels.HOUSE]:
 		return []
 	if b.def_id == DairyModels.DAIRY:
 		return DairyWork.things(b, p, walking, time)

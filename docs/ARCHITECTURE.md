@@ -1187,3 +1187,9 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   `WakeView`: jeden MultiMesh na wszystkie statki i łodzie; drobiny piany zostają tam, gdzie statek je zostawił, więc ślad sam wygina się w zakrętach. Test: `test_waves`, zrzuty: `wake`, `wake_gale`, `wake_<statek>`.
 - **Miejsca przy pracy**: obchód wszystkich warsztatów (2026-12-30) poprawił traczy w dużej stoczni, cieśli po szyję w wodzie, motyki za płotem i osoby stojące jedna w drugiej (spichlerz bez zboża, sad, gaj, wytwórnia trunków).
   Nowe miejsca pracy oglądaj z bliska z dwóch stron, przy pełnej obsadzie i na kilku etapach pracy.
+- **Strażnica** (2026-12-30): `NightWatch` (`src/sim/guard`) liczy zmiany: codziennie ktoś inny ma noc (19:00–2:00) i śpi do 10:00, reszta pracuje w dzień; jedna osoba sama ma 13:00–1:00.
+  `posts` = kto stoi przy budce (zmiana co 3 h), `rounds` = obchody (`Act.PATROL`): w dzień 5 miejsc, w nocy 7 domów, najpierw te najdłużej nieodwiedzone. Dom w promieniu 15 m od przystanku ma spokojną noc:
+  mieszkańcy są rano `rested`, jak po karczmie. Bez straży nic złego się nie dzieje, strażnica nic nie zużywa. Do trojga dzieci przychodzi na zmianę warty w południe (`show_for`).
+  Kto zejdzie ze zmiany w połowie obchodu, traci go (inaczej blokowałby następnych).
+  Co strażnicy robią na placu, wybiera tylko widok: `WatchView` (`src/view/guard`), czas w sekundach jak w `OfficeView`; miejsca w `PLACES`, drogi między nimi w `path()`. Pozy 284–305 w `citizen.gdshader`.
+  `WatchHouseModels` oznacza wnętrza własnym `_mark`, który omija szyby (inaczej nie świecą w nocy). Latarnie patroli to 3 prawdziwe światła najbliżej kamery. Nowa grupa „Straż” w `BuildBar` czeka na proch, działa i zamek.

@@ -108,6 +108,9 @@ func _run() -> void:
 			for part: StringName in [&"iron_wheel", &"iron_fire", &"iron_stream", &"iron_bellows"]:
 				looks.append(CitizenMeshes.load_of(part))
 			looks.append(_good(&"ore"))
+		if id == WatchHouseModels.HOUSE:
+			_offsets = [WatchHouseModels.DUMMIES[0], WatchHouseModels.DUMMIES[1], WatchHouseModels.BELL, Vector3(-4.0, WatchHouseModels.PEAK + 1.3, -2.3)]
+			looks.append_array([WatchHouseModels.dummy(0), WatchHouseModels.dummy(1), WatchHouseModels.bell(), WatchHouseModels.pennant()] as Array[ArrayMesh])
 		if id == SaltModels.WORKS:
 			_offsets = [SaltModels.MILL, SaltModels.WHEEL]
 			looks.append(CitizenMeshes.load_of(&"salt_sails"))
@@ -121,6 +124,9 @@ func _run() -> void:
 	await _take([_tall(PersonMeshes.governor_hat(Color("#33498a"), PersonMeshes.WHITE), 1.6)], out.path_join("symbol_hat.png"), 150.0, 12.0)
 	await _take([CitizenMeshes.load_of(&"new_axe")], out.path_join("symbol_axe.png"), 70.0, 12.0)
 	await _take([DriftView.wheel()], out.path_join("symbol_helm.png"), 0.0, 0.0)
+	var shield := MeshBuilder.new()
+	WatchHouseModels.shield(shield, Vector3.ZERO, 0.4)
+	await _take([_opaque(shield.build())], out.path_join("symbol_shield.png"), 18.0, 8.0)
 	var bench := MeshBuilder.new()
 	HomeYard.put_bench(bench, Transform3D.IDENTITY)
 	await _take([_opaque(bench.build())], out.path_join("symbol_bench.png"), 28.0, 20.0)

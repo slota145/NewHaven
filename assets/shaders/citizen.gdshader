@@ -38,6 +38,10 @@
 //   252..253 = shoeing a horse, 254..255 = at the lever of the bellows (ForgeWork), 256..257 = brushing a horse (StudNode),
 //   268..269 = grinding in a mortar sitting, 270..271 = holding up scales with one eye shut, 272..273 = a sneeze (SpiceWork),
 //   278..279 = running, 280..281 = walking and waving, 282 (axe in the log) .. 283 (over the head) (GovernorView),
+//   284..285 = at attention with a halberd, 286..287 = marching with it, 288..289 = walking with a lantern in the left hand,
+//   290..291 = lifting the lantern and looking around, 292..293 = the left hand to the heart, 294..295 = asleep on the halberd,
+//   296..297 = a wooden sword against a dummy, 298..299 = and stuck in it, 300..301 = polishing a shield, 302..303 = a hand
+//   above the eyes, 304..305 = giving orders (WatchView),
 //   274..275 = lifting wet cloth out of a vat, 276..277 = blue hands, and then a blue cheek (DyeWork),
 //   258..259 = pouring a thin stream from a jug, on one leg (OilWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
@@ -144,7 +148,7 @@ void vertex() {
 		}
 	} else if (slot >= 5) {
 		// eyes: they blink now and then, and are shut in bed
-		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || (pose > 270.05 && pose < 271.5 && VERTEX.x > 0.0) || (pose > 272.3 && pose < 272.75) || fract(TIME * 0.23 + seed) < 0.035;
+		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || (pose > 270.05 && pose < 271.5 && VERTEX.x > 0.0) || (pose > 272.3 && pose < 272.75) || (pose > 294.03 && pose < 294.86) || fract(TIME * 0.23 + seed) < 0.035;
 		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
 	}
 	if (pose > 245.5 && pose < 249.5 && (slot == 7 || slot == 8 || bone == 8 || bone == 9)) {
@@ -186,6 +190,130 @@ void vertex() {
 		lean = 0.018 * sin(t * 0.37);
 		arm = vec2(0.03 * sin(t * 1.3), -0.03 * sin(t * 1.3));
 		nod = 0.05 * sin(t * 0.6);
+	} else if (pose > 283.5) {
+		// the guards
+		int kind = int(floor(pose * 0.5)) * 2;
+		float t = pose - float(kind);
+		float breath = 0.02 * sin(TIME * 1.1 + seed * 40.0);
+		if (kind == 284) {
+			arm = vec2(0.02, -0.12);
+			elbow = vec2(-0.05, -0.5);
+			wrist = 0.62;
+			spread = vec2(0.03, 0.0);
+			bend = -0.03 + breath * 0.4;
+			turned = 0.5 * (smoothstep(0.1, 0.2, t) - 2.0 * smoothstep(0.4, 0.55, t) + smoothstep(0.75, 0.85, t));
+			nod = -0.04;
+		} else if (kind == 286 || kind == 288) {
+			// upright, the knees a little high
+			float a = t * TAU;
+			float s = sin(a);
+			float c = cos(a);
+			hip = vec2(s, -s) * 0.58 - 0.07;
+			knee = 0.1 + 0.95 * vec2(max(-c, 0.0), max(c, 0.0)) * (0.55 + 0.45 * vec2(s, -s));
+			bool lamp = kind == 288;
+			arm = lamp ? vec2(-0.52 + 0.05 * s, -0.12) : vec2(-0.75 * s, -0.12 + 0.05 * s);
+			elbow = vec2(lamp ? -1.05 : -0.25, -0.5);
+			wrist = 0.62 - 0.05 * s;
+			spread = vec2(lamp ? 0.16 : 0.05, 0.0);
+			twist = 0.06 * s;
+			bend = lamp ? 0.05 : -0.02;
+			turned = lamp ? 0.35 * sin(TIME * 0.8 + seed * 40.0) : 0.0;
+		} else if (kind == 290) {
+			float up = smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(0.86, 1.0, t));
+			arm = vec2(mix(-0.52, -1.38, up), -0.12);
+			elbow = vec2(mix(-1.05, -0.19, up), -0.5);
+			wrist = 0.62;
+			spread = vec2(0.16, 0.0);
+			bend = 0.05 + 0.09 * up;
+			twist = 0.45 * sin(t * TAU) * up;
+			wrist -= 0.09 * up;
+			nod = 0.08 * up;
+		} else if (kind == 292) {
+			float up = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.84, 1.0, t));
+			arm = vec2(-0.55 * up, -0.12);
+			elbow = vec2(-0.05 - 1.75 * up, -0.5);
+			turned = 0.95 * up;
+			wrist = 0.62;
+			spread = vec2(0.03, 0.0);
+			bend = 0.1 * smoothstep(0.3, 0.42, t) * (1.0 - smoothstep(0.55, 0.7, t));
+			wrist -= bend;
+		} else if (kind == 294) {
+			// lower and lower, and up with a start
+			float sleep = smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.86, 0.89, t));
+			float start = smoothstep(0.86, 0.89, t) * (1.0 - smoothstep(0.93, 1.0, t));
+			float snore = 0.035 * sin(TIME * 1.6) * sleep;
+			arm = vec2(-0.9);
+			elbow = vec2(-1.0);
+			grip = 0.75;
+			bend = 0.05 + 0.24 * sleep + snore;
+			wrist = 1.9 - bend;
+			nod = 0.45 * sleep - 0.3 * start;
+			lean = 0.07 * sin(TIME * 0.8) * sleep;
+			hip = vec2(-0.12 * sleep, 0.05);
+			knee = vec2(0.2 * sleep, 0.1 * sleep);
+			turned = 0.0;
+			jump = 0.05 * start;
+		} else if (kind == 296) {
+			// from the right shoulder down, and back from the left
+			float a = fract(t * 2.0);
+			float hit = smoothstep(0.34, 0.46, a) * (1.0 - smoothstep(0.66, 0.96, a));
+			bool other = t > 0.5;
+			arm = vec2(-0.75, mix(-2.35, -1.3, hit));
+			elbow = vec2(-1.15, mix(-1.2, -0.12, hit));
+			wrist = mix(-0.35, 0.15, hit);
+			swing = other ? mix(0.75, 0.1, hit) : mix(-0.3, 0.3, hit);
+			turned = 0.45;
+			twist = (other ? -1.0 : 1.0) * mix(-0.35, 0.22, hit);
+			bend = mix(-0.04, 0.2, hit);
+			hip = vec2(-0.4, 0.3) * (0.5 + 0.5 * hit);
+			knee = vec2(0.45, 0.1) * (0.5 + 0.5 * hit);
+		} else if (kind == 298) {
+			// both hands, one foot against it; then it comes out all at once
+			float pull = 0.5 + 0.5 * sin(t * 46.0);
+			float loose = smoothstep(0.84, 0.88, t);
+			float e = 1.0 - loose;
+			arm = vec2(-1.3 + 0.12 * pull * e + 0.35 * loose);
+			elbow = vec2(-0.15 - 0.35 * pull * e - 0.3 * loose);
+			wrist = -0.12;
+			grip = 0.5;
+			straight = true;
+			bend = (-0.08 - 0.16 * pull) * e - 0.42 * loose * (1.0 - smoothstep(0.93, 1.0, t));
+			nod = 0.15 * e - 0.2 * loose;
+			hip = vec2(-0.5, 0.25) * e + vec2(0.3, -0.45) * loose * (1.0 - smoothstep(0.94, 1.0, t));
+			knee = vec2(0.6, 0.12) * e + vec2(0.1, 0.5) * loose * (1.0 - smoothstep(0.94, 1.0, t));
+		} else if (kind == 300) {
+			float a = t * TAU * 3.0;
+			float look = smoothstep(0.76, 0.82, t) * (1.0 - smoothstep(0.95, 1.0, t));
+			feet_down = false;
+			hip = vec2(-1.42);
+			knee = vec2(1.35);
+			arm = vec2(-0.62, mix(-0.72 + 0.16 * sin(a), -0.5, look));
+			elbow = vec2(-0.75, mix(-0.85 + 0.16 * cos(a), -0.6, look));
+			spread = vec2(0.12, 0.1 + 0.1 * cos(a));
+			grip = 0.18;
+			bend = 0.12 + 0.12 * look;
+			nod = 0.22 + 0.1 * look;
+			lean = 0.12 * sin(t * 60.0) * look * 0.3;
+		} else if (kind == 302) {
+			float up = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.9, 1.0, t));
+			arm = vec2(-0.45 * up, -1.85 * up);
+			elbow = vec2(-0.15 - 0.7 * up, -0.1 - 1.55 * up);
+			swing = 0.35 * up;
+			spread = vec2(0.06, 0.1);
+			twist = 0.5 * sin(t * TAU) * up;
+			bend = 0.08 * up;
+		} else {
+			// fists on the hips, then an arm goes out: left, no, the other left
+			float order = smoothstep(0.42, 0.5, t) * (1.0 - smoothstep(0.86, 0.94, t));
+			float beat = sin(t * 60.0) * order;
+			arm = vec2(0.32, mix(0.32, -1.5 + 0.12 * beat, order));
+			elbow = vec2(-1.25, mix(-1.25, -0.1, order));
+			spread = vec2(0.62, mix(0.62, 0.1, order));
+			bend = -0.07 + 0.1 * order;
+			nod = -0.08 - 0.06 * beat;
+			turned = 0.0;
+			lean = 0.03 * sin(TIME * 0.7);
+		}
 	} else if (pose > 281.5) {
 		// at the block, the blade right in the middle of it
 		float lift = (pose - 282.0) / 0.98;

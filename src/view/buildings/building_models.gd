@@ -100,6 +100,8 @@ static func _site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 		return FishMarketModels.site(b, progress)
 	if HarbourOfficeModels.has(def):
 		return HarbourOfficeModels.site(b, progress)
+	if WatchHouseModels.has(def):
+		return WatchHouseModels.site(b, progress)
 	return HouseModels.site(def, b, progress) if HouseModels.is_house(def) else WorkshopModels.site(def, b, progress)
 
 
@@ -119,13 +121,15 @@ static func _finished(def: BuildingDef, b: Building, detail: bool, alpha: float)
 		return FishMarketModels.finished(b, detail, alpha)
 	if HarbourOfficeModels.has(def):
 		return HarbourOfficeModels.finished(b, detail, alpha)
+	if WatchHouseModels.has(def):
+		return WatchHouseModels.finished(b, detail, alpha)
 	return HouseModels.finished(def, b, detail, alpha) if HouseModels.is_house(def) else WorkshopModels.finished(def, b, detail, alpha)
 
 
 ## The building in pieces, for looking inside: {"base": ground, floor, furniture and the stone base of the walls,
 ## "walls": one mesh per WALL_DIRS (none for a shed), "roof"}.
 static func parts(def: BuildingDef, b: Building) -> Dictionary:
-	var out := DockModels.parts(def, b) if DockModels.has(def) else FishMarketModels.parts(b) if FishMarketModels.has(def) else HarbourOfficeModels.parts(b) if HarbourOfficeModels.has(def) else HouseModels.parts(def, b) if HouseModels.is_house(def) else WorkshopModels.parts(def, b)
+	var out := DockModels.parts(def, b) if DockModels.has(def) else FishMarketModels.parts(b) if FishMarketModels.has(def) else HarbourOfficeModels.parts(b) if HarbourOfficeModels.has(def) else WatchHouseModels.parts(b) if WatchHouseModels.has(def) else HouseModels.parts(def, b) if HouseModels.is_house(def) else WorkshopModels.parts(def, b)
 	if b.flip:
 		var walls: Array[ArrayMesh] = []
 		for mesh: ArrayMesh in out["walls"]:

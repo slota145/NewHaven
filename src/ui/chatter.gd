@@ -92,6 +92,9 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if c.act == Citizen.Act.WELCOME:
 		out[&"welcome"] = 6.0
 		return out
+	if c.act == Citizen.Act.PATROL:
+		out[&"patrol_night" if _sim.watch.is_night() else &"patrol_day"] = 8.0
+		return out
 	if c.act == Citizen.Act.SCOUT:
 		var party := _sim.explorers.party_of(c)
 		out[&"mover" if party and party.settles() else &"scout_home" if party and party.stage == Expedition.Stage.HOME else &"scout"] = 6.0
@@ -120,7 +123,8 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		out[&"hungry"] = 5.0
 	if c.act == Citizen.Act.WATCH:
 		if c.building_id:
-			out[&"launch"] = 8.0
+			var where: Building = _sim.buildings.buildings.get(c.building_id)
+			out[&"watch_show" if where and (_sim.building_defs[where.def_id] as BuildingDef).watch else &"launch"] = 8.0
 			return out
 		out[&"harbour"] = 3.0
 	if _sim.harbour.moored():
@@ -158,6 +162,8 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		out[&"new_coat"] = 0.7
 	if _sim.tavern.rested(c) and minute >= 5 * 60 and minute < 20 * 60:
 		out[&"fresh" if _sim.comforts.fresh(c) else &"rested"] = 3.0
+	if minute >= 5 * 60 and minute < 11 * 60 and _sim.watch.slept_well(c):
+		out[&"slept_calm"] = 3.0
 	if c.act == Citizen.Act.CATCH and c.fish:
 		out[&"bring_fish"] = 6.0
 	if c.wood:
@@ -212,6 +218,8 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 		out[&"bear_keeper"] = 6.0
 	if SpeechLines.LINES.has(work.def_id):
 		out[work.def_id] = 5.0 if c.act != Citizen.Act.STROLL else 2.0
+	if _sim.watch.is_sergeant(c) and c.act == Citizen.Act.WORK:
+		out[&"sergeant"] = 7.0
 	if c.basket_good == Truffles.LEASH and _sim.truffles.outings.has(c.id):
 		out[&"truffle_eaten" if _sim.truffles.outings[c.id].last == 0 else &"truffle_walk"] = 14.0
 	var visit: HorseShoes.Visit = _sim.horse_shoes.visits.get(c.id)

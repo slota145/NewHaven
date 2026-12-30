@@ -179,6 +179,10 @@ func _run() -> void:
 		await _inn_people(game, out, part)
 		quit()
 		return
+	if part.begins_with("watch"):
+		await _watch(game, out, part)
+		quit()
+		return
 	if part.begins_with("office"):
 		await _office(game, out, part)
 		quit()
@@ -6989,6 +6993,142 @@ func _market(game: Node, out: String, part: String) -> void:
 		_look_at(game, b, v[1], v[2], v[3])
 		await _frames(12)
 		_save(out, v[0])
+
+
+## The watch house: its looks (watch_look), being built (watch_site), one kind of work each (watch_<does>), the changing of
+## the guard (watch_relief), a patrol at night (watch_night), looking inside (watch_inside), the interface (watch_ui).
+func _watch(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.population.add_settlers(6, 8)
+	sim.stockpile.add(&"bread", 900)
+	var size := sim.region.size
+	@warning_ignore("integer_division")
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var made: Array[Building] = []
+	for id: StringName in [&"watch_house", &"house_medium", &"house_medium", &"house_small"]:
+		var o := Vector2i.ZERO
+		for r: int in range(0, 60, 3):
+			for x: int in range(-r, r + 1, 3):
+				for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+					if o == Vector2i.ZERO and _free(sim, Rect2i(camp.x + x - 1, camp.y + z - 1, 16, 14)) and sim.buildings.check(id, camp + Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+						o = camp + Vector2i(x, z)
+			if o != Vector2i.ZERO:
+				break
+		var one: Building = sim.buildings.buildings[sim.buildings.place(id, o, 0)]
+		made.append(one)
+		_clear_around(game, size * int(one.middle().y) + int(one.middle().x), 13.0)
+		if part == "watch_site":
+			break
+		sim.scheduler.cancel(one.finish_event)
+		sim.buildings._on_finished({"data": {"id": one.id}})
+	var b := made[0]
+	if part == "watch_site":
+		_look_at(game, b, Vector3(0, 2.5, 0), 25.0, 24.0)
+		for share: float in [0.2, 0.5, 0.75, 0.9]:
+			b.started_tick = sim.tick - roundi(share * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			await _frames(12)
+			_save(out, "site_%d" % roundi(share * 100))
+		return
+	game._ui.visible = part == "watch_ui"
+	var view: WatchView = game.guards
+	_hour(sim, 6)
+	if part.ends_with("_snow"):
+		sim.tick += 19 * GameCalendar.MINUTES_PER_DAY
+	if part.begins_with("watch_night"):
+		_hour(sim, 21)
+		while sim.population.citizens.values().all(func(c: Citizen) -> bool: return c.act != Citizen.Act.PATROL or c.walk != null):
+			sim.step()
+		_arrive(game)
+		for c: Citizen in sim.population.citizens.values():
+			if c.act == Citizen.Act.PATROL:
+				_look(game, c.cell, 20.0, 9.0)
+				await _frames(16)
+				_save(out, "stop")
+				_look(game, c.cell, -35.0, 4.0)
+				await _frames(6)
+				_save(out, "stop_close")
+				while c.walk == null:
+					sim.step()
+				for i: int in 4:
+					sim.step()
+				_look(game, c.walk.cells[mini(5, c.walk.cells.size() - 1)], 20.0, 9.0)
+				await _frames(12)
+				_save(out, "walk")
+		_look_at(game, b, Vector3(0, 2.5, 0), 25.0, 24.0)
+		await _frames(20)
+		_save(out, "house")
+		return
+	_hour(sim, 11 if part != "watch_doze" else 13)
+	while sim.watch.present(b).size() < (3 if part.ends_with("_snow") or part == "watch_ui" else 2) or not sim.watch.posts.has(b.id) or part == "watch_orders" and not sim.watch.present(b).any(func(c: Citizen) -> bool: return sim.watch.is_sergeant(c) and c.id != sim.watch.posts[b.id]):
+		sim.step()
+	_arrive(game)
+	sim.weather.forced = 0.0
+	if part == "watch_ui":
+		_look_at(game, b, Vector3(0, 3.0, 0), 25.0, 26.0)
+		var panel: BuildingPanel = game.find_children("*", "BuildingPanel", true, false)[0]
+		panel.show_building(b.id)
+		await _frames(14)
+		_save(out, "panel")
+		panel.show_building(0)
+		game.build_bar.open(game.build_bar.GROUPS.size() - 1)
+		await _frames(14)
+		_save(out, "bar")
+		return
+	view.update(1.0)
+	await _frames(4)
+	view.set_process(false)
+	if part == "watch_inside":
+		game.buildings_view.open(b.id)
+		_look_at(game, b, Vector3(1.0, 1.0, -1.5), 20.0, 17.0)
+		await _frames(14)
+		_save(out, "inside")
+		return
+	if part.begins_with("watch_look"):
+		for v: Array in [["front", 25.0, 26.0], ["left", -50.0, 26.0], ["behind", 205.0, 27.0], ["high", 0.0, 45.0]]:
+			_look_at(game, b, Vector3(0, 3.0, 0), v[1], v[2])
+			await _frames(16)
+			_save(out, v[0])
+		return
+	var h: WatchView.House = view._houses[b.id]
+	var put := func(id: int, does: WatchView.Does, since: float) -> void:
+		if not h.guards.has(id):
+			h.guards[id] = WatchView.Guard.new()
+		var g := h.guards[id]
+		g.does = does
+		g.way.clear()
+		g.at = WatchView.PLACES[does][0]
+		g.yaw = WatchView.PLACES[does][1]
+		g.since = since
+		g.long = 9999.0
+	var post: int = sim.watch.posts[b.id]
+	var other := sim.watch.present(b).filter(func(c: Citizen) -> bool: return c.id != post)[0] as Citizen
+	for c: Citizen in sim.watch.present(b):
+		if part == "watch_orders" and sim.watch.is_sergeant(c):
+			other = c
+	var shots := {"watch_sentry": [WatchView.Does.SENTRY, [3.0, 40.0]], "watch_doze": [WatchView.Does.SENTRY, [16.0, 20.4]], "watch_relief": [WatchView.Does.RELIEF, [0.3, 1.4]],
+		"watch_sword": [WatchView.Does.SWORD_A, [0.35, 0.62, 1.6, 1.85, 13.2]], "watch_bow": [WatchView.Does.BOW, [2.0, 3.6, 4.2, 16.0]], "watch_orders": [WatchView.Does.ORDERS, [1.0, 4.0]],
+		"watch_polish": [WatchView.Does.POLISH, [2.0, 8.0]], "watch_warm": [WatchView.Does.WARM_A, [3.0]], "watch_tower": [WatchView.Does.TOWER, [3.0]], "watch_bell": [WatchView.Does.BELL, [0.5, 1.0]]}
+	var which: Array = shots[part]
+	var does: WatchView.Does = which[0]
+	for t: float in which[1]:
+		h.front = post
+		put.call(post, WatchView.Does.SENTRY, t if does == WatchView.Does.SENTRY else 3.0)
+		if does != WatchView.Does.SENTRY:
+			put.call(other.id, does, t)
+		if does == WatchView.Does.RELIEF:
+			sim.watch.posts[b.id] = other.id
+		view.update(0.0)
+		_arrive(game)
+		for turn: int in 2:
+			var place := WatchView.PLACES[does]
+			if does == WatchView.Does.RELIEF:
+				place = [Vector3(2.2, 0.0, 5.45), deg_to_rad(-35.0 - 20.0 + turn * -20.0)]
+			_look_at(game, b, (place[0] as Vector3) + Vector3(0, 1.1, 0), rad_to_deg(place[1]) + (35.0 if turn == 0 else 105.0), 5.0 if does != WatchView.Does.RELIEF else 6.5)
+			await _frames(6)
+			_save(out, "%s_%d_%d" % [part, roundi(t * 10), turn])
 
 
 ## The harbour master's office: its looks, the harbour master at work, the board on the wall and that of the interface.

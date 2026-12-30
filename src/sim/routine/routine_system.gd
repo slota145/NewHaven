@@ -269,6 +269,8 @@ func _decide(c: Citizen) -> void:
 		if _sim.feast.brings(c):
 			return
 		_go(c, Citizen.Act.FEAST, _sim.feast.cell_of(c), _sim.feast.left(), 0)
+	elif work and _sim.watch.at_night(c):
+		_worker(c, work, minute)
 	elif _sim.chores.calls(c) and _sim.chores.light_next(c):
 		return
 	elif _sim.tavern.calls(c):
@@ -313,6 +315,9 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 			_go(c, Citizen.Act.WORK, door, 1, work.id)
 			return
 		_sim.logistics.carts.erase(c.id)
+	if def.watch:
+		_guard(c, work, minute)
+		return
 	# how long before work this person must leave home
 	var fishes := def.harvest == &"fish"
 	var at_sea := SeaFishing.fishes(def)
@@ -399,6 +404,24 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 			_go(c, Citizen.Act.BREAK, spot, mini(10 + _pick(c, 4, 15), left), work.id)
 			return
 	_go(c, Citizen.Act.WORK, door, mini(60 + _pick(c, 5, 90), left), work.id)
+
+
+## Guards work in shifts, also at night; what is left of the day is theirs.
+func _guard(c: Citizen, work: Building, minute: int) -> void:
+	var door := door_cell(work)
+	var duty := _sim.watch.duty(c, work, minute)
+	var leave := duty.x - _pick(c, 2, 8, true) - _sim.paths.walk_ticks(_sim.paths.route(home_cell(c), door), pace(c))
+	if minute >= leave and minute < duty.y:
+		if not _sim.watch.next(c, work, duty.y - minute):
+			_go(c, Citizen.Act.WORK, door, mini(8 + _pick(c, 5, 8), duty.y - minute), work.id)
+		return
+	var up := NightWatch.UP if _sim.watch.sleeps_in(c) else 8 * 60
+	if minute >= up and minute < mini(LEISURE_END, leave - 90):
+		_leisure(c, minute)
+	elif minute < up and leave > up:
+		_home(c, up - minute)
+	else:
+		_home(c, _until_minute(minute, leave if leave > minute else 5 * 60))
 
 
 ## The next thing to do for the hens, the sheep or the pigs.
@@ -640,6 +663,10 @@ func _leisure(c: Citizen, minute: int) -> void:
 		left = mini(left, IDLE_TICKS)  # soon ready to carry something
 	if not (child and c.age_days(_sim.tick) < 1.0) and _launch_spot(c, left):
 		return
+	var show := _sim.watch.show_for(c) if child else Vector2i(-1, 0)
+	if show.x >= 0 and not _sim.weather.raining():
+		_go(c, Citizen.Act.WATCH, show.x, maxi(NightWatch.SHOW_UNTIL - minute, 1), show.y)
+		return
 	if _sim.weather.raining():
 		var spot := _spot(c, home_cell(c), PUDDLE_RADIUS) if splashes(c) else -1
 		if spot >= 0:
@@ -807,6 +834,8 @@ func _arrive(c: Citizen) -> void:
 		c.until_tick = _sim.tick + HarbourChores.LIGHTING
 	elif c.act == Citizen.Act.MEND:
 		c.until_tick = _sim.tick + HarbourChores.FISHERS_STAY + _pick(c, 66, HarbourChores.FISHERS_STAY)
+	elif c.act == Citizen.Act.PATROL:
+		c.until_tick = _sim.tick + NightWatch.STAY
 	elif c.act == Citizen.Act.WELCOME:
 		c.until_tick = _sim.tick + HarbourOffice.WELCOME
 	elif c.act == Citizen.Act.SHOP:
@@ -838,7 +867,7 @@ func _arrive(c: Citizen) -> void:
 		var place: Building = _sim.buildings.buildings.get(c.building_id)
 		if place == null or c.workplace_id != place.id or place.target >= 0 \
 				or (_sim.building_defs[place.def_id] as BuildingDef).store \
-				or place.flock or place.herd \
+				or place.flock or place.herd or (_sim.building_defs[place.def_id] as BuildingDef).watch \
 				or (_sim.building_defs[place.def_id] as BuildingDef).carts:
 			_decide(c)
 	else:

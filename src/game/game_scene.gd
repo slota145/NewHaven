@@ -45,6 +45,7 @@ var tavern: TavernView
 var bath: BathView
 var market: MarketView
 var office: OfficeView
+var guards: WatchView
 var sounds: SoundView
 var rig: CameraRig
 ## The map the settlement turns into from high above.
@@ -380,6 +381,12 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	world.add_child(office)
 	office.setup(sim, runner.clock, region_view.ground_material)
 	citizens_view.office = office
+	guards = WatchView.new()
+	guards.name = "Guards"
+	world.add_child(guards)
+	guards.setup(sim, runner.clock, region_view.ground_material)
+	guards.citizens = citizens_view
+	citizens_view.guards = guards
 	sim.events.roads_changed.connect(_on_roads_changed)
 	sim.events.building_placed.connect(func(id: int) -> void: region_view.keep_near_rect(sim.buildings.buildings[id].rect()))
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
@@ -432,6 +439,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	market.ears = sounds
 	market.rig = rig
 	office.rig = rig
+	guards.rig = rig
 	tavern.buildings = buildings_view
 	tavern.citizens = citizens_view
 	citizens_view.ears = sounds
@@ -908,7 +916,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_bath", "first_tree", "first_planted", "first_park", "first_deed", "first_deed_wood", "first_deed_crate", "first_catch", "first_spices", "blue_sails", "first_woad", "first_blue_doors", "first_blue_coat_f", "first_blue_coat_m", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_oil", "first_soap", "first_sachets", "first_mulled", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_watch", "first_night_watch", "first_bath", "first_tree", "first_planted", "first_park", "first_deed", "first_deed_wood", "first_deed_crate", "first_catch", "first_spices", "blue_sails", "first_woad", "first_blue_doors", "first_blue_coat_f", "first_blue_coat_m", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_oil", "first_soap", "first_sachets", "first_mulled", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)

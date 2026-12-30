@@ -21,13 +21,15 @@ const SAILOR := &"sailor"
 const LAMPLIGHTER := &"lamplighter"
 ## Guests of the bathhouse: a long robe of linen, a towel around the head and wooden shoes.
 const ROBE := &"robe"
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse"]
+## The first of the guards.
+const SERGEANT := &"sergeant"
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", &"watch_house"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", ROBE]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", ROBE, &"watch_house", SERGEANT]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug", &"mug_red",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush", &"halberd", &"halberd_lean", &"halberd_lamp", &"wood_sword", &"wood_sword_only", &"shield_rag"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -37,7 +39,7 @@ const FUR := Color("#e9dcc0")
 const HAIR_M: Array[StringName] = [&"short", &"curly", &"parted", &"bald", &"under"]
 const HAIR_F: Array[StringName] = [&"bun", &"braid", &"long", &"curls", &"under_bun"]
 const HAIR_GIRL := &"tails"
-const BEARDS: Array[StringName] = [&"", &"beard", &"moustache"]
+const BEARDS: Array[StringName] = [&"", &"beard", &"moustache", &"big_moustache"]
 
 const LEATHER := Color("#6b4527")
 const LEATHER_DARK := Color("#4a3020")
@@ -56,6 +58,10 @@ const RED := Color("#b5412f")
 const NAVY := Color("#2f3f63")
 const MINER := Color("#6b4a30")
 const CLOAK := Color("#4c7a3a")
+## The guards: coat, its edges, steel.
+const GUARD := Color("#23345f")
+const GUARD_GOLD := Color("#e3b23f")
+const STEEL := Color("#8d979f")
 const CAPE := Color("#e9dfc6")
 const ONE := Color.WHITE
 
@@ -152,7 +158,7 @@ static func winter_piece(number: int, female := false, detail := true) -> ArrayM
 
 
 static func goes_over(outfit: StringName) -> bool:
-	return outfit in [&"woodcutter", &"field", &"fisher_hut", &"net_house", &"storehouse", &"mill", &"quarry", &"sheep_pasture"] or clothes(outfit, false).bib
+	return outfit in [&"watch_house", SERGEANT, &"woodcutter", &"field", &"fisher_hut", &"net_house", &"storehouse", &"mill", &"quarry", &"sheep_pasture"] or clothes(outfit, false).bib
 
 
 ## Body and hair in one: simple, for the distance, or with everything (the crew of a ship).
@@ -341,6 +347,15 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.gloves = Color("#c77f4a")
 			c.boots = Color("#2f2a26")
 			c.hat = &"coral_scarf" if female else &"straw_sea"
+		&"watch_house", SERGEANT:
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#efe3c6")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#d8c7a0")
+			c.coat = GUARD
+			c.boots = Color("#5a3a22")
+			c.gloves = Color("#7a5232")
+			c.hat = &"kettle" if outfit != SERGEANT else SERGEANT
 		&"harbour_office":
 			# the best coat of the settlement, in its own blue and gold
 			c.shirt = Tint.FIXED
@@ -711,7 +726,7 @@ static func _dark(c: Color, k := 0.82) -> Color:
 
 func _body(outfit: StringName, female: bool) -> void:
 	var c := clothes(outfit, female)
-	_legs(c, outfit, female and outfit != &"hunter_lodge" or outfit == ROBE)
+	_legs(c, outfit, female and outfit not in [&"hunter_lodge", &"watch_house", SERGEANT] or outfit == ROBE)
 	_torso(c, outfit, female)
 	for side: int in 2:
 		_arm(c, side, outfit)
@@ -871,6 +886,8 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				for i: int in 5:
 					var bx := s * (2.7 - i * 1.3)
 					_b(t, Tint.FIXED, LEATHER_DARK, bx - 0.7, 21.4 - i * 1.8, -2.85, bx + 0.7, 23.4 - i * 1.8, -2.65)
+		&"watch_house", SERGEANT:
+			_guard(outfit == SERGEANT, female)
 		&"harbour_office":
 			# a white cravat, golden shoulders and cuffs, a sash
 			_b(t, Tint.FIXED, WHITE, -1.5, 20.2, 2.9, 1.5, 23.6, 3.7)
@@ -1051,6 +1068,33 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				_b(t, Tint.FIXED, WHITE, -4.4 + (i * 7) % 9, 15.0 + (i * 5) % 8, 2.68, -3.7 + (i * 7) % 9, 15.6 + (i * 5) % 8, 2.78)
 
 
+## What belongs to the coat of a guard: steel shoulders, golden edges, a belt; and of the sergeant a sash and a sword.
+func _guard(leads: bool, female: bool) -> void:
+	var t := Bone.TORSO
+	var f := Tint.FIXED
+	var front := 3.15 if not female else 3.7
+	var deep := 3.3 if not female else 5.25
+	for s: int in [-1, 1]:
+		# golden edges from the neck down to the hem
+		_b(Bone.SKIRT, f, GUARD_GOLD, minf(s * 1.6, s * 2.3), 7.9, 2.4, maxf(s * 1.6, s * 2.3), 13.2, deep)
+		_b(Bone.SKIRT, f, GUARD_GOLD, minf(s * 1.6, s * 5.45), 7.5, 2.2, maxf(s * 1.6, s * 5.45), 8.3, deep)
+		_b(t, f, GUARD_GOLD, minf(s * 1.4, s * 2.0), 14.6, front - 0.1, maxf(s * 1.4, s * 2.0), 22.8, front + 0.2)
+		_b(Bone.UPPER_ARM_L if s < 0 else Bone.UPPER_ARM_R, f, STEEL if not leads else GUARD_GOLD, minf(s * 4.9, s * 8.5), 20.9, -2.1, maxf(s * 4.9, s * 8.5), 23.7, 2.1)
+		_b(Bone.FOREARM_L if s < 0 else Bone.FOREARM_R, f, GUARD_GOLD, minf(s * 4.9, s * 8.3), 14.2, -1.95, maxf(s * 4.9, s * 8.3), 14.9, 1.95)
+	_b(Bone.SKIRT, f, GUARD_GOLD, -5.5, 7.1, -3.32 if not female else -5.12, 5.5, 7.9, -2.0)
+	_b(t, f, LEATHER, -5.5, 13.3, -3.3, 5.5, 14.7, front + 0.25)
+	_b(t, f, GUARD_GOLD, -1.0, 13.1, front + 0.1, 1.0, 14.9, front + 0.5)
+	if not leads:
+		return
+	for i: int in 5:
+		_b(t, f, GUARD_GOLD if i % 2 else _light(GUARD_GOLD, 1.1), 2.6 - i * 1.6, 21.0 - i * 1.75, 3.0, 5.0 - i * 1.6, 23.4 - i * 1.75, front + 0.35)
+	_b(t, f, GUARD_GOLD, -4.6, 16.4, -3.5, 4.6, 18.6, -3.0)
+	# the sword at the left side
+	_b(t, f, LEATHER_DARK, -6.5, 3.6, -2.9, -5.7, 13.6, -1.2)
+	_b(t, f, GUARD_GOLD, -7.0, 13.4, -2.9, -5.2, 14.2, 0.4)
+	_b(t, f, GUARD_GOLD, -6.5, 14.2, -1.8, -5.7, 16.6, -1.0)
+
+
 func _arm(c: Clothes, side: int, outfit: StringName) -> void:
 	var upper: Bone = [Bone.UPPER_ARM_L, Bone.UPPER_ARM_R][side]
 	var fore: Bone = [Bone.FOREARM_L, Bone.FOREARM_R][side]
@@ -1203,6 +1247,13 @@ func _beard(style: StringName) -> void:
 	var t := Tint.HAIR
 	var shade := _dark(ONE, 0.88)
 	_b(h, t, ONE, -1.8, 26.75, 3.6, 1.8, 27.4, 4.35)
+	if style == &"big_moustache":
+		# it arrives a little before its owner
+		for s: int in [-1, 1]:
+			_b(h, t, ONE, minf(s * 0.1, s * 2.6), 26.5, 3.7, maxf(s * 0.1, s * 2.6), 27.8, 5.0)
+			_b(h, t, shade, minf(s * 2.4, s * 4.2), 26.3, 3.6, maxf(s * 2.4, s * 4.2), 27.3, 4.8)
+			_b(h, t, ONE, minf(s * 3.9, s * 5.1), 26.7, 3.4, maxf(s * 3.9, s * 5.1), 28.5, 4.5)
+		return
 	if style == &"moustache":
 		for s: int in [-1, 1]:
 			_b(h, t, ONE, minf(s * 1.2, s * 2.6), 26.3, 3.6, maxf(s * 1.2, s * 2.6), 27.1, 4.25)
@@ -1388,6 +1439,31 @@ func _hat(hat: StringName) -> void:
 				_b(h, f, _dark(_feather, 0.86), p.x - w, p.y - 0.8, p.z - 0.5, p.x + w, p.y - 0.1, p.z + 0.5)
 			_b(h, f, Color("#e3b23f"), 4.6, 32.9, 2.4, 6.2, 34.7, 4.2)
 			_b(h, f, Color("#7fc4e8"), 5.0, 33.3, 4.0, 5.8, 34.3, 4.4)
+		&"kettle":
+			# steel with a brim all around, a ridge over the crown and a golden feather
+			_round(f, _dark(STEEL, 0.8), 6.6, 31.3, 31.9, 1.9, 0.0, false)
+			_round(f, STEEL, 5.6, 31.9, 32.5, 1.3)
+			_round(f, _light(STEEL, 1.06), 4.8, 32.3, 34.8, 0.9, 0.0, false)
+			_round(f, _light(STEEL, 1.14), 3.7, 34.8, 35.9, 1.0)
+			_b(h, f, _light(STEEL, 1.2), -0.4, 32.3, -5.0, 0.4, 36.3, 5.0)
+			_round(f, GUARD_GOLD, 4.95, 32.3, 32.8, 0.8)
+			for i: int in 6:
+				var w := [0.45, 0.7, 0.85, 0.9, 0.75, 0.45][i] as float
+				var y: float = 33.4 + [0.0, 1.6, 3.0, 3.9, 4.1, 3.6][i]
+				var z := 0.6 - i * 1.45
+				_b(h, f, GUARD_GOLD if i % 2 else _light(GUARD_GOLD, 1.12), 4.9 - w, y - 0.9, z - 1.0, 4.9 + w, y + 0.9, z + 1.0)
+		SERGEANT:
+			# wide and blue, turned up at one side
+			_round(f, _dark(GUARD, 0.8), 8.0, 31.4, 32.2, 2.5, 0.0, false)
+			_round(f, GUARD, 5.0, 32.2, 35.4, 1.0, 0.0, false)
+			_round(f, GUARD_GOLD, 5.2, 32.2, 33.1, 0.9)
+			_b(h, f, GUARD, 6.6, 32.0, -4.0, 7.6, 35.2, 4.0)
+			_b(h, f, GUARD_GOLD, 6.5, 35.0, -4.1, 7.7, 35.6, 4.1)
+			for i: int in 6:
+				var w := [0.5, 0.9, 1.2, 1.25, 1.0, 0.6][i] as float
+				var y: float = 33.8 + [0.0, 1.8, 3.1, 3.6, 3.0, 1.7][i]
+				var z := 1.4 - i * 1.9
+				_b(h, f, GUARD_GOLD if i % 2 else _light(GUARD_GOLD, 1.12), 5.3 - w, y - 1.0, z - 1.2, 5.3 + w, y + 1.0, z + 1.2)
 		&"sailor":
 			_round(f, _dark(NAVY, 0.8), 4.8, 31.4, 32.6, 0.7, 0.0)
 			_round(f, NAVY, 5.5, 32.6, 34.6, 1.2, 0.0, false)
@@ -1511,6 +1587,16 @@ func _over(outfit: StringName) -> void:
 			_b(t, f, wool, -4.7, 22.4, -4.4, 4.7, 25.1, 4.6, false)
 			_b(t, f, _dark(wool, 0.86), 0.9, 15.2, 3.9, 3.5, 22.8, 4.7)
 			_b(t, f, LINEN, 0.9, 16.0, 4.7, 3.5, 16.8, 4.78)
+		&"watch_house", SERGEANT:
+			# a cloak with white fur, down to the knees behind
+			var fur := Color("#efe8da")
+			_b(t, f, GUARD, -6.9, 18.2, -4.3, 6.9, 23.6, 4.4, false)
+			_b(t, f, _dark(GUARD, 0.92), -6.0, 12.8, -5.0, 6.0, 21.6, -3.9, false)
+			_b(Bone.SKIRT, f, _dark(GUARD, 0.86), -6.2, 5.6, -5.2, 6.2, 13.4, -4.0, false)
+			_b(Bone.SKIRT, f, fur, -6.4, 4.9, -5.4, 6.4, 5.9, -3.9)
+			_b(t, f, fur, -7.0, 17.5, -4.4, 7.0, 18.5, 4.6)
+			_b(t, f, fur, -5.0, 22.6, -4.6, 5.0, 25.2, 4.8, false)
+			_b(t, f, GUARD_GOLD, -1.0, 21.4, 4.6, 1.0, 23.0, 5.1)
 		&"field":
 			_b(t, f, STRAW, -6.4, 19.8, -3.9, 6.4, 23.8, 4.3, false)
 			_b(t, f, _light(STRAW, 1.08), -4.6, 22.8, -4.3, 4.6, 25.0, 4.7)
@@ -1552,6 +1638,29 @@ func _cape(female: bool) -> void:
 # --- things in the hand ------------------------------------------------------------------------------------
 
 ## Tools point forwards from the hand of an arm hanging down (y 11.6); the shader turns them.
+## A round shield around `at`, its face towards -x (axis 0) or +z (axis 2): blue, a golden rim and sun.
+func _shield(bone: Bone, at: Vector3, axis: int) -> void:
+	var rows := ["..#####..", ".#bbbbb#.", "#bbbgbbb#", "#bgbgbgb#", "#bbgggbb#", "#bgggggb#", "#bbgggbb#", "#bgbgbgb#", "#bbbgbbb#", ".#bbbbb#.", "..#####.."]
+	for r: int in rows.size():
+		var i := 0
+		while i < 9:
+			var what: String = rows[r][i]
+			var k := i + 1
+			while k < 9 and rows[r][k] == what:
+				k += 1
+			if what != ".":
+				var c := GUARD if what == "b" else GUARD_GOLD
+				var u0 := (i - 4.5) * 1.05
+				var u1 := (k - 4.5) * 1.05
+				var y := (5.5 - r) * 0.95
+				var thick := 0.55 if what == "b" else 0.75
+				if axis == 0:
+					_b(bone, Tint.FIXED, c, at.x - thick, at.y + y - 0.95, at.z + u0, at.x + 0.3, at.y + y, at.z + u1, false)
+				else:
+					_b(bone, Tint.FIXED, c, at.x + u0, at.y + y - 0.95, at.z - 0.3, at.x + u1, at.y + y, at.z + thick, false)
+			i = k
+
+
 func _tool(what: StringName) -> void:
 	var f := Tint.FIXED
 	var t := Bone.TOOL
@@ -1741,6 +1850,42 @@ func _tool(what: StringName) -> void:
 			_b(t, f, HANDLE, X - 0.4, 33.8, 4.6, X + 0.4, 36.2, 5.4)
 			_b(t, f, HANDLE, X - 0.4, 33.2, 3.9, X + 0.4, 34.0, 5.0)
 			_b(t, f, LEATHER, X - 0.55, 13.0, 1.25, X + 0.55, 15.4, 2.35)
+		&"halberd", &"halberd_lamp", &"halberd_lean":
+			# taller than its owner; asleep both hands hold it higher up
+			# a little outside of the fist, clear of the brim of a hat
+			const H := X + 1.0
+			var low := -8.6 if what == &"halberd_lean" else -0.6
+			var wood := _dark(HANDLE, 0.8)
+			_b(t, f, wood, H - 0.42, low, 1.3, H + 0.42, low + 40.0, 2.2, false)
+			_b(t, f, IRON, H - 0.55, low, 1.2, H + 0.55, low + 1.2, 2.3)
+			_b(t, f, GUARD_GOLD, H - 0.6, low + 34.0, 1.15, H + 0.6, low + 34.8, 2.35)
+			_b(t, f, STEEL, H - 0.3, low + 36.0, 2.0, H + 0.3, low + 41.4, 4.4, false)
+			_b(t, f, _light(STEEL, 1.15), H - 0.22, low + 35.2, 4.2, H + 0.22, low + 42.2, 5.2)
+			_b(t, f, STEEL, H - 0.3, low + 37.6, -0.4, H + 0.3, low + 39.4, 1.4)
+			_b(t, f, _light(STEEL, 1.15), H - 0.22, low + 37.0, -1.6, H + 0.22, low + 38.6, -0.2)
+			_b(t, f, STEEL, H - 0.35, low + 40.0, 1.35, H + 0.35, low + 44.0, 2.15)
+			_b(t, f, _light(STEEL, 1.2), H - 0.2, low + 44.0, 1.55, H + 0.2, low + 46.6, 1.95)
+			if what == &"halberd_lamp":
+				# hangs down when the left forearm points ahead: down is -z here
+				var l := Bone.FOREARM_L
+				_b(l, f, IRON, -X - 0.25, Y - 0.25, -2.6, -X + 0.25, Y + 0.25, -0.6)
+				_b(l, f, _dark(IRON, 0.7), -X - 1.6, Y - 1.6, -3.4, -X + 1.6, Y + 1.6, -2.6)
+				_b(l, f, _dark(IRON, 0.7), -X - 1.0, Y - 1.0, -2.8, -X + 1.0, Y + 1.0, -2.0)
+				_b(l, Tint.GLOW, Color("#ffc65a"), -X - 1.05, Y - 1.05, -6.8, -X + 1.05, Y + 1.05, -3.4, false)
+				for x: float in [-1.35, 1.0]:
+					for y: float in [-1.35, 1.0]:
+						_b(l, f, _dark(IRON, 0.7), -X + x, Y + y, -6.8, -X + x + 0.35, Y + y + 0.35, -3.4)
+				_b(l, f, _dark(IRON, 0.7), -X - 1.6, Y - 1.6, -7.6, -X + 1.6, Y + 1.6, -6.8)
+		&"wood_sword", &"wood_sword_only":
+			_b(t, f, LEATHER, X - 0.4, Y - 0.4, -2.0, X + 0.4, Y + 0.4, 1.2)
+			_b(t, f, HANDLE, X - 0.5, Y - 1.9, 1.2, X + 0.5, Y + 1.9, 2.0)
+			_b(t, f, _light(HANDLE, 1.3), X - 0.35, Y - 0.75, 2.0, X + 0.35, Y + 0.75, 15.5, false)
+			_b(t, f, _light(HANDLE, 1.4), X - 0.25, Y - 0.4, 15.5, X + 0.25, Y + 0.4, 17.0)
+			if what == &"wood_sword":
+				_shield(Bone.FOREARM_L, Vector3(-X - 2.4, 13.4, 0.0), 0)
+		&"shield_rag":
+			_shield(Bone.TORSO, Vector3(-0.6, 16.4, 8.6), 2)
+			_b(t, f, LINEN, X - 1.7, Y - 1.6, -1.0, X + 1.7, Y - 0.2, 1.6)
 		&"scraper":
 			# a bent blade between both hands
 			for i: int in 6:

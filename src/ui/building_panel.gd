@@ -450,6 +450,8 @@ func _refresh() -> void:
 		recipe = "Marynarze płacą złotem za piwo i cydr, a gdy ich brak, za rybę i ser. Dla naszych załóg i osadników wszystko jest za darmo. Kto spędzi tu wieczór, nazajutrz jest wypoczęty i pracuje trochę żwawiej."
 	elif def.office:
 		recipe = "Kapitan portu wypatruje statków, wciąga na maszt banderę gościa i wita każdy duży statek przy trapie. Trzy dni naprzód wie, który obcy kupiec płynie i co lubi, więc zdążysz to odłożyć."
+	elif def.watch:
+		recipe = "W dzień straż ćwiczy i zmienia się przy budce, w nocy chodzi z latarnią od domu do domu. Kto usłyszy kroki pod oknem, śpi spokojnie, a rano jest wypoczęty i pracuje trochę żwawiej. Bez straży nic złego się nie dzieje."
 	elif def.market:
 		recipe = "Z każdego domu ktoś przychodzi z koszykiem po rybę na kolację. Świeża ryba syci mocniej: dwie z targu wystarczą tam, gdzie z magazynu poszłyby trzy. Kucharze obcych statków płacą złotem."
 	elif Poultry.keeps(def):
@@ -487,7 +489,7 @@ func _refresh() -> void:
 	if def.sown():
 		_add_field(lines, b, def)
 	else:
-		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.bath or def.market or def.office else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.bath or def.market or def.office or def.watch else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if gift != "":
 		lines.append(gift)
 	if not b.cells.is_empty():
@@ -502,6 +504,8 @@ func _refresh() -> void:
 		_add_market(lines, b)
 	elif def.office:
 		_add_office(lines)
+	elif def.watch:
+		_add_watch(lines, b)
 	elif def.id == &"winery" and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Winiarze biorą tylko nadwyżkę winogron: najpierw każdy ma co jeść, na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))
 	elif def.id == &"spice_house" and status == ProductionSystem.Status.NO_INPUT:
@@ -569,13 +573,13 @@ func _refresh() -> void:
 	if _any(b.output):
 		lines.append("Czeka na odbiór: %s" % UiStyle.goods_text(b.output, _goods))
 	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b), _sim.logistics.makes_food(b))
-	if not def.office and way >= 0.0:
+	if not def.office and not def.watch and way >= 0.0:
 		lines.append("Do najbliższego składu: %d m" % roundi(way))
-	if not def.office and not _sim.logistics.sheds().is_empty():
+	if not def.office and not def.watch and not _sim.logistics.sheds().is_empty():
 		lines.append("Dojazd wozem: %s" % ("jest" if _sim.logistics.on_cart_road(b, _sim.logistics.makes_food(b)) else "brak — doprowadź drogę do drzwi i do magazynu"))
 	_write(lines)
 	_bar.value = ProductionSystem.progress(b, def)
-	_bar.visible = def.harvest not in OWN_PACE and not def.office and not def.bath
+	_bar.visible = def.harvest not in OWN_PACE and not def.office and not def.watch and not def.bath
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
 
 
@@ -1007,6 +1011,19 @@ func _add_office(lines: PackedStringArray) -> void:
 	if who and guests.boat() == null:
 		lines.append("W drodze do nas: %s %s, %s." % [who.display_name, who.home, PortPanel.days_text(_sim, guests.soonest())])
 	lines.append("Powitanych statków: %d." % _sim.office.welcomed)
+
+
+## Who stands at the box, who is on a round, and how the night was.
+func _add_watch(lines: PackedStringArray, b: Building) -> void:
+	var post: Citizen = _sim.population.citizens.get(_sim.watch.posts.get(b.id, 0))
+	if post:
+		lines.append("Przy budce stoi teraz: %s." % post.given_name)
+	for id: int in _sim.watch.rounds:
+		var c: Citizen = _sim.population.citizens.get(id)
+		if c and c.workplace_id == b.id:
+			lines.append("%s: %s." % [c.given_name, "nocny obchód z latarnią" if _sim.watch.is_night() else "obchód po osadzie"])
+	if _sim.watch.nights:
+		lines.append("Spokojnie przespane domy ostatniej nocy: %d." % _sim.watch.calm_homes)
 
 
 ## Who has been there today, and what it needs.

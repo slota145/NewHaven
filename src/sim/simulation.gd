@@ -77,6 +77,8 @@ var weather: Weather
 ## The hot spring and who goes to the bathhouse there.
 var spring: HotSpring
 var bath: BathLife
+## The guards of the watch houses.
+var watch: NightWatch
 ## What this land is known for.
 var gifts: LandGifts
 var chronicle: Chronicle
@@ -123,6 +125,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	gifts = LandGifts.new(region, self)
 	spring = HotSpring.new(self)
 	bath = BathLife.new(self)
+	watch = NightWatch.new(self)
 	buildings = BuildingSystem.new(self)
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
@@ -235,6 +238,7 @@ func step() -> void:
 	gardens.step()
 	tavern.step()
 	bath.step()
+	watch.step()
 	chores.step()
 	tarring.step()
 	fitting.step()
@@ -300,6 +304,7 @@ func to_dict() -> Dictionary:
 		"tavern": tavern.to_dict(),
 		"spring": spring.to_dict(),
 		"bath": bath.to_dict(),
+		"watch": watch.to_dict(),
 		"chores": chores.to_dict(),
 		"tarring": tarring.to_dict(),
 		"fitting": fitting.to_dict(),
@@ -406,6 +411,7 @@ func from_dict(d: Dictionary) -> void:
 	feast.from_dict(d.get("feast", {}))
 	tavern.from_dict(d.get("tavern", {}))
 	bath.from_dict(d.get("bath", {}))
+	watch.from_dict(d.get("watch", {}))
 	chores.from_dict(d.get("chores", {}))
 	tarring.from_dict(d.get("tarring", {}))
 	fitting.from_dict(d.get("fitting", {}))

@@ -61,7 +61,7 @@ const LEVELS_FRAMES := 120
 ## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
 const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
 	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
-	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST, Citizen.Act.PARK]
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST, Citizen.Act.PARK, Citizen.Act.PATROL]
 
 
 ## What was drawn of somebody far away, to be drawn again a little further on.
@@ -118,6 +118,8 @@ var tavern: TavernView
 var bath: BathView
 var market: MarketView
 var office: OfficeView
+## The guards, who choose what they do by themselves.
+var guards: WatchView
 var wildlife: WildlifeView
 var pigs: PigsView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
@@ -473,6 +475,8 @@ func _process(delta: float) -> void:
 				elif LeatherWork.sits(pose):
 					pos.y += LeatherWork.seat(pose) - SITTING * tall
 					_show_craft(c, pose, Transform3D(basis, pos))
+				elif guards and WatchView.sits(pose) and (_sim.building_defs[_sim.buildings.buildings[c.building_id].def_id] as BuildingDef).watch:
+					pos.y -= SITTING * tall
 				if pose >= 3.0 and pose < 4.0:
 					_split(c, pose - 3.0, pos, yaw)
 				if _splits(c, FisherModels.HUT) and FishWork.carries(_left(c)):
@@ -501,8 +505,15 @@ func _process(delta: float) -> void:
 					boats += 1
 				else:
 					pose = 1.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
+					if c.act == Citizen.Act.PATROL:
+						pose = WatchView.patrol(_sim.watch.is_night(), pose - 1.0, 0.0)
+			elif c.act == Citizen.Act.PATROL:
+				pose = WatchView.patrol(_sim.watch.is_night(), -1.0, 1.0 - (c.until_tick - time) / NightWatch.STAY)
 			elif c.act == Citizen.Act.WATCH:
-				if c.building_id:
+				if c.building_id and not _sim.watch.houses().is_empty() and _guard_house(c.building_id):
+					# children before the guard: some salute, one waves
+					pose = OfficeView.SALUTE + fposmod(_seconds / 4.0 + id * 0.31, 1.0) * 0.998 if (id + floori(_seconds / 6.0)) % 3 else 17.0 + fmod(_seconds * 1.4 + id * 0.37, 1.0)
+				elif c.building_id:
 					# at a launch: they wave when the ship goes, and now and then before
 					var slides := _sim.fleet.boats.values().any(func(boat: Boat) -> bool: return boat.yard == c.building_id and boat.phase <= Boat.Phase.REST)
 					if (id + floori(time / 9.0)) % (3 if slides else 9) != (0 if not slides else 1):
@@ -1424,7 +1435,7 @@ func _craft_load(c: Citizen) -> StringName:
 		return TavernWork.carries(_sim, b, _turn_of(c, b.id), _seconds)
 	if b.def_id == BathModels.HOUSE:
 		return BathWork.carries(maxi(_turn_of(c, b.id), 0), _seconds, _dangles()) if b.status == ProductionSystem.Status.WORKING else &""
-	if b.def_id == HarbourOfficeModels.OFFICE:
+	if b.def_id in [HarbourOfficeModels.OFFICE, WatchHouseModels.HOUSE]:
 		return &""
 	if b.def_id == FishMarketModels.MARKET:
 		return MarketWork.carries(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
@@ -2008,7 +2019,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK
 		if def.tavern:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
-		if def.market or def.office or def.bath:
+		if def.market or def.office or def.bath or def.watch:
 			return Indoors.WORK
 		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == OilMillModels.MILL_HOUSE or def.id == SpiceHouseModels.HOUSE or def.id == DyeHouseModels.HOUSE or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
@@ -2159,6 +2170,10 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		up = BathModels.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
 	elif how == Indoors.WORK and def.office:
 		var stands: Vector4 = office.look(b)[0] if office else Vector4(def.work_spots[0].x, BuildingModels.FLOOR_Y, def.work_spots[0].y, 0.0)
+		local = Vector3(stands.x, stands.z, stands.w)
+		up = stands.y - BuildingModels.FLOOR_Y
+	elif how == Indoors.WORK and def.watch:
+		var stands: Vector4 = guards.look(b, c)[0] if guards else Vector4(def.work_spots[0].x, WatchHouseModels.SAND_Y, def.work_spots[0].y, 0.0)
 		local = Vector3(stands.x, stands.z, stands.w)
 		up = stands.y - BuildingModels.FLOOR_Y
 	elif how == Indoors.WORK and def.market:
@@ -2655,6 +2670,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return 1.0 + fmod(lift.steps() / STEP_LENGTH, 1.0) * 0.999 if lift and lift.turning() else 0.0
 	if def.office:
 		return office.look(b)[1] if office else 0.0
+	if def.watch:
+		return guards.look(b, c)[1] if guards else 0.0
 	if def.docks:
 		return 21.0 + fposmod(_seconds * 0.3 + c.id * 0.37, 1.0) * 0.999 if spot < 2 else 0.0
 	var tidies := _tidies(c, b)
@@ -2882,6 +2899,9 @@ func position_of(c: Citizen, time: float) -> Vector4:
 ## At the harbour people look at the ship, or out to the sea.
 func _look_from(c: Citizen, at: Vector2) -> float:
 	var yard: Building = _sim.buildings.buildings.get(c.building_id)
+	if yard and _guard_house(yard.id):
+		var box := BuildingModels.within(yard, Transform3D(Basis.IDENTITY, WatchHouseModels.BOX)).origin
+		return atan2(box.x - at.x, box.z - at.y)
 	if yard and (_sim.building_defs[yard.def_id] as BuildingDef).slip:
 		var there := ShoreFace.at(yard, 0.0, ShoreFace.stocks(yard, _sim.fleet.def_of(yard.order.kind)) if yard.order else ShoreFace.yard(yard).stocks)
 		for boat: Boat in _sim.fleet.boats.values():
@@ -2901,6 +2921,11 @@ func _at_low_edge(c: Citizen) -> bool:
 	return _sim.harbour.layout.views.has(c.cell) and RoadSystem.is_low(_sim.roads.kinds[c.cell])
 
 
+func _guard_house(id: int) -> bool:
+	var b: Building = _sim.buildings.buildings.get(id)
+	return b != null and (_sim.building_defs[b.def_id] as BuildingDef).watch
+
+
 ## Children grow a little every day; grown-ups differ slightly in height.
 func size_of(c: Citizen, time: float) -> float:
 	if c.stage == Citizen.Stage.CHILD:
@@ -2915,7 +2940,7 @@ func outfit_of(c: Citizen, inside: Indoors) -> StringName:
 		return PersonMeshes.CHILD
 	var work: Building = _sim.buildings.buildings.get(c.workplace_id) if c.workplace_id else null
 	if work and inside != Indoors.BED and inside != Indoors.TABLE and work.def_id in PersonMeshes.TRADES:
-		return work.def_id
+		return PersonMeshes.SERGEANT if work.def_id == WatchHouseModels.HOUSE and _sim.watch.is_sergeant(c) else work.def_id
 	if c.stage == Citizen.Stage.ELDER:
 		return PersonMeshes.ELDER
 	return PersonMeshes.PLAIN if hash(c.appearance_seed) % 5 < 3 else PersonMeshes.PLAIN_LIGHT
@@ -2928,6 +2953,7 @@ class Look:
 	var workplace := -1
 	var at_home := false
 	var lamps := false
+	var leads := false
 	var robe := false
 	## 1 = fells a tree for the player, 2 = plants one.
 	var woods := 0
@@ -2948,14 +2974,16 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	var woods := 0
 	if c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(c.id):
 		woods = 1 if _sim.forestry.jobs[c.id].kind == Forestry.Kind.FELL else 2
+	var leads := not _sim.watch.houses().is_empty() and _sim.watch.is_sergeant(c)
 	var l: Look = _looks.get(c.id)
-	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps and l.robe == (c.act == Citizen.Act.BATH) and l.woods == woods:
+	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps and l.leads == leads and l.robe == (c.act == Citizen.Act.BATH) and l.woods == woods:
 		return l
 	l = Look.new()
 	l.stage = c.stage
 	l.workplace = c.workplace_id
 	l.at_home = at_home
 	l.lamps = lamps
+	l.leads = leads
 	l.robe = c.act == Citizen.Act.BATH
 	l.woods = woods
 	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
@@ -2967,7 +2995,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 		# slim, broad or with a belly
 		l.width = Vector3(0.94 + (h & 7) * 0.022, 1.0, 0.94 + ((h >> 3) & 7) * 0.025)
 		if not c.female:
-			l.beard = (h >> 6) % 3 if c.stage != Citizen.Stage.ELDER else mini((h >> 6) % 3, 1)
+			l.beard = PersonMeshes.BEARDS.find(&"big_moustache") if l.outfit == PersonMeshes.SERGEANT else (h >> 6) % 3 if c.stage != Citizen.Stage.ELDER else mini((h >> 6) % 3, 1)
 	_looks[c.id] = l
 	return l
 
@@ -3029,6 +3057,8 @@ func _in_open(c: Citizen, inside: Indoors) -> bool:
 func _rain_wear(c: Citizen, l: Look, inside: Indoors) -> Array[int]:
 	if inside != Indoors.YARD and not _in_open(c, inside) or _crafts.has(c.building_id) and inside == Indoors.WORK:
 		return NOTHING
+	if l.outfit in [WatchHouseModels.HOUSE, PersonMeshes.SERGEANT]:
+		return [PersonMeshes.OVER + PersonMeshes.OUTFITS.find(l.outfit)]
 	return CAPE_ONLY if PersonMeshes.has_hat(l.outfit) else HOODED
 
 
@@ -3114,6 +3144,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if pose >= WatchView.ATTENTION:
+		return WatchView.tool_of(pose)
 	if pose >= OilWork.POUR:
 		return &""
 	if pose >= BRUSHING:

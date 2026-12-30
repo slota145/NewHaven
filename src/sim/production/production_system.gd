@@ -218,6 +218,8 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return _sim.market.status(b)
 	if def.office:
 		return _sim.office.status(b)
+	if def.watch:
+		return _sim.watch.status(b)
 	if not _plain.has(def.id):
 		_plain[def.id] = not (SeaFishing.fishes(def) or def.harvest == &"fish" or Hunting.hunts_here(def) or ForageSystem.gathers(def)
 			or Poultry.keeps(def) or _sim.herder(def) != null)
