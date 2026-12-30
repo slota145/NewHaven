@@ -34,6 +34,7 @@ func _init(sim: Simulation, ground: Callable, level: Callable) -> void:
 
 ## Starts at the free place nearest to this one; false when there is none around.
 func start(near: Vector2) -> bool:
+	speed = 0.0  # every height is welcome
 	var size := _sim.region.size
 	var from := Vector2i(near.floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (size - 1))
 	for r: int in 60:

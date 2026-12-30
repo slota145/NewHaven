@@ -123,11 +123,11 @@ func poke(id: int) -> void:
 
 
 ## Somebody greets the governor; false when they have nothing to say.
-func hail(id: int, waved := false) -> bool:
+func hail(id: int, waved := false, about := &"") -> bool:
 	var c: Citizen = _sim.population.citizens.get(id)
 	if c == null or not citizens.heads.has(id) or bubbles.any(func(b: Bubble) -> bool: return b.who == id or b.next_who == id):
 		return false
-	var text := chatter.hail(c, waved)
+	var text := chatter.hail(c, waved, about)
 	if text == "":
 		return false
 	citizens.greet(id)

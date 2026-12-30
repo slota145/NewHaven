@@ -7,6 +7,7 @@ extends Control
 signal waved
 signal left
 signal wardrobe
+signal acted
 signal tapped(at: Vector2)
 
 const REACH := 74.0
@@ -22,12 +23,28 @@ class Knob:
 	var node: Control
 	var size := 0.0
 	var off := Vector2.ZERO
+	var picture: TextureRect
+	var label: Label
 
 var rig: CameraRig
 ## Where to go as the thumb says: x to the right, y ahead (0..1).
 var stick := Vector2.ZERO
 var run := false
 var _knobs: Array[Knob] = []
+## What can be done here (hidden when there is nothing), and a word on top of the screen.
+var _act: Knob
+var _doing := ""
+var _hurry := false
+var _note := PanelContainer.new()
+var _note_text: Label
+var _note_left := 0.0
+var _task := ""
+## Where the store is, as an angle on the screen (INF = no arrow).
+var _arrow := INF
+var _pointer := Control.new()
+## The float in the water (INF = none), marked so that it is found behind a railing too; strong while a fish pulls.
+var float_at := Vector3.INF
+var _mark := Control.new()
 var _thumb := -1
 var _thumb_from := Vector2.ZERO
 var _thumb_at := Vector2.ZERO
@@ -35,6 +52,8 @@ var _fingers: Dictionary[int, Vector2] = {}
 var _began: Dictionary[int, Vector2] = {}
 var _since: Dictionary[int, float] = {}
 var _held := -1
+## The finger whose press has already done something.
+var _eaten := -1
 var _pressed: Knob
 var _time := 0.0
 ## Seconds since the player has turned the look.
@@ -47,6 +66,13 @@ func _ready() -> void:
 	_knob(waved, "wave", "Machaj", 92.0, Vector2(118, 128))
 	_knob(wardrobe, "hat", "Strój", 66.0, Vector2(105, 250))
 	_knob(left, "gull", "Z góry", 66.0, Vector2(105, 352))
+	_knob(acted, "bench", "", 92.0, Vector2(236, 128))
+	_act = _knobs[-1]
+	_act.node.hide()
+	_make_note()
+	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mark.draw.connect(_draw_mark)
+	add_child(_mark)
 	resized.connect(_arrange)
 	_arrange()
 
@@ -68,6 +94,7 @@ func _knob(emits: Signal, symbol: String, word: String, size_: float, off: Vecto
 	picture.position = Vector2(size_, size_) * 0.19
 	picture.size = Vector2(size_, size_) * 0.62
 	k.node.add_child(picture)
+	k.picture = picture
 	var label := UiStyle.label(word, 16)
 	label.add_theme_constant_override("outline_size", 6)
 	label.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.05, 0.85))
@@ -76,8 +103,97 @@ func _knob(emits: Signal, symbol: String, word: String, size_: float, off: Vecto
 	label.position = Vector2(-30, size_ - 4)
 	label.size = Vector2(size_ + 60, 22)
 	k.node.add_child(label)
+	k.label = label
 	add_child(k.node)
 	_knobs.append(k)
+
+
+func _make_note() -> void:
+	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color(0.13, 0.09, 0.06, 0.72)
+	paper.set_corner_radius_all(12)
+	paper.content_margin_left = 16
+	paper.content_margin_right = 16
+	paper.content_margin_top = 6
+	paper.content_margin_bottom = 6
+	_note.add_theme_stylebox_override("panel", paper)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_note.add_child(row)
+	_note_text = UiStyle.label("", 18)
+	_note_text.add_theme_color_override("font_color", Color("#f6e8c8"))
+	_note_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_note_text)
+	_pointer.custom_minimum_size = Vector2(26, 26)
+	_pointer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pointer.draw.connect(func() -> void:
+		var up := Vector2.UP.rotated(_arrow) * 12.0
+		_pointer.draw_colored_polygon(PackedVector2Array([_pointer.size * 0.5 + up, _pointer.size * 0.5 - up * 0.7 + up.orthogonal() * 0.75,
+			_pointer.size * 0.5 - up * 0.25, _pointer.size * 0.5 - up * 0.7 - up.orthogonal() * 0.75]), Color("#e9b44c")))
+	row.add_child(_pointer)
+	_note.hide()
+	add_child(_note)
+
+
+## What the button in the middle does now ("" = nothing here); hurry: it has to be pressed at once.
+func offer(word: String, picture: Texture2D = null, hurry := false) -> void:
+	_hurry = hurry
+	if word == _doing:
+		return
+	_doing = word
+	_act.node.visible = word != ""
+	if word == "":
+		return
+	_act.label.text = word
+	_act.picture.texture = picture
+
+
+func offered() -> String:
+	return _doing
+
+
+## Said for a moment.
+func note(words: String) -> void:
+	_note_text.text = words
+	_note_left = 2.0 + words.length() * 0.045
+	_show_note()
+
+
+## Stays there while there is something to carry; to: the direction on the screen.
+func task(words: String, to := INF) -> void:
+	_task = words
+	_arrow = to
+	_show_note()
+
+
+func _show_note() -> void:
+	if _note_left <= 0.0:
+		_note_text.text = _task
+	_note.visible = _note_left > 0.0 or _task != ""
+	_pointer.visible = _note_left <= 0.0 and _arrow != INF
+	_pointer.queue_redraw()
+	_note.reset_size()
+	_note.position = Vector2((size.x - _note.size.x) * 0.5, TimeBar.HEIGHT + 22.0)
+
+
+func _draw_mark() -> void:
+	if float_at == Vector3.INF or rig.camera.is_position_behind(float_at):
+		return
+	var at := rig.camera.unproject_position(float_at) * (size / get_viewport_rect().size)
+	if not _hurry:
+		_mark.draw_arc(at, 17.0, 0.0, TAU, 28, Color(Color("#f6e8c8"), 0.55), 2.5, true)
+		return
+	var wide := 20.0 + 9.0 * absf(sin(_time * 12.0))
+	_mark.draw_arc(at, wide, 0.0, TAU, 32, Color("#e9b44c"), 5.0, true)
+	for part: Rect2 in [Rect2(at + Vector2(-5, -74), Vector2(10, 28)), Rect2(at + Vector2(-5, -41), Vector2(10, 10))]:
+		_mark.draw_rect(part.grow(3.0), Color(0.12, 0.08, 0.05, 0.9))
+		_mark.draw_rect(part, Color("#e9b44c"))
+
+
+func note_box() -> Control:
+	return _note
 
 
 func _arrange() -> void:
@@ -105,6 +221,7 @@ func let_go() -> void:
 	_began.clear()
 	_since.clear()
 	_held = -1
+	_eaten = -1
 	if _pressed:
 		_pressed.node.scale = Vector2.ONE
 	_pressed = null
@@ -140,14 +257,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		var k := event as InputEventKey
 		if k.pressed and not k.echo and k.physical_keycode == KEY_E:
 			waved.emit()
+		elif k.pressed and not k.echo and k.physical_keycode in [KEY_F, KEY_SPACE] and _doing != "":
+			acted.emit()
+			get_viewport().set_input_as_handled()
 
 
 func _down(index: int, at: Vector2) -> void:
 	for k: Knob in _knobs:
-		if at.distance_to(k.node.position + k.node.pivot_offset) < k.size * 0.5 + 8.0:
+		if k.node.visible and at.distance_to(k.node.position + k.node.pivot_offset) < k.size * 0.5 + 8.0:
 			_held = index
 			_pressed = k
 			k.node.scale = Vector2.ONE * 0.9
+			if k == _act and _hurry:
+				# a fish does not wait until the finger is up again
+				_held = -1
+				_pressed = null
+				_eaten = index
+				acted.emit()
 			return
 	_since[index] = _time
 	_began[index] = at
@@ -181,6 +307,9 @@ func _drag(index: int, at: Vector2) -> void:
 
 
 func _up(index: int, at: Vector2, lost: bool) -> void:
+	if index == _eaten:
+		_eaten = -1
+		return
 	if index == _held:
 		var k := _pressed
 		_held = -1
@@ -235,6 +364,14 @@ func wish() -> Array:
 func _process(delta: float) -> void:
 	_time += delta
 	untouched += delta
+	_mark.queue_redraw()
+	if _note_left > 0.0:
+		_note_left -= delta
+		if _note_left <= 0.0:
+			_show_note()
+	if _pressed != _act:
+		_act.node.scale = Vector2.ONE * (1.0 + 0.12 * absf(sin(_time * 12.0)) if _hurry else 1.0)
+	_act.node.modulate = Color(1.25, 1.12, 0.8) if _hurry else Color.WHITE
 	if _key(KEY_Q):
 		_turn(Vector2(-260.0 * delta, 0))
 	if _key(KEY_R):

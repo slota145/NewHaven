@@ -12,12 +12,27 @@ const BETWEEN := Vector2(2.5, 6.0)
 ## How far a wave is seen.
 const WAVE_REACH := 14.0
 const ANSWERS := 2
+## How near one has to come to a store or a bench.
+const AT_STORE := 2.7
+const AT_CAMP := 4.2
+const AT_BENCH := 1.7
 
 var on := false
 var walker: Stroll
 var figure := GovernorView.new()
 var controls := StrollControls.new()
 var panel := GovernorPanel.new()
+var angling := Angling.new()
+var tackle := AnglingView.new()
+var tail := ChildTail.new()
+## [the cell of the bench, the side of it], or empty: on their feet.
+var sits: Array[int] = []
+var _fish_yaw := 0.0
+var _fish_talk := 0.0
+var _tail_wait := 3.0
+var _store := -1
+var _store_name := ""
+var _offer_wait := 0.0
 var look: GovernorLook
 var sim: Simulation
 var clock: SimClock
@@ -41,8 +56,15 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	look = GovernorLook.read()
 	figure.dress(look)
 	world.add_child(figure)
+	tackle.setup(citizens._wood)
+	world.add_child(tackle)
+	angling.told.connect(controls.note)
+	angling.splashed.connect(func(strong: bool) -> void: _hear(&"fish" if strong else &"splash"))
+	angling.landed.connect(_landed)
 	walker = Stroll.new(sim, citizens.ground_at, citizens.level_at)
 	rig.sight = walker.sight
+	tail.free = walker.free_at
+	citizens.tail = tail
 	controls.rig = rig
 	controls.hide()
 	ui.add_child(controls)
@@ -51,6 +73,7 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	controls.left.connect(leave)
 	controls.wardrobe.connect(open_wardrobe)
 	controls.tapped.connect(_tap)
+	controls.acted.connect(act)
 	panel.changed.connect(func() -> void:
 		figure.dress(look)
 		speech.chatter.lady = look.female)
@@ -85,6 +108,9 @@ func leave() -> void:
 	if not on:
 		return
 	panel.close()
+	get_up()
+	tail.clear()
+	tackle.hide_all()
 	on = false
 	controls.let_go()
 	controls.hide()
@@ -115,6 +141,7 @@ func listen(yes: bool) -> void:
 
 
 func open_wardrobe() -> void:
+	get_up()
 	controls.let_go()
 	controls.hide()
 	_pitch_before = rig.walk_pitch
@@ -167,6 +194,9 @@ func wave() -> void:
 
 
 func _tap(at: Vector2) -> void:
+	if angling.state == Angling.State.BITE:
+		angling.strike()
+		return
 	var id := citizens.person_at(at, rig.camera)
 	if id:
 		figure.nod()
@@ -188,22 +218,253 @@ func step(delta: float) -> void:
 		var stick: Vector2 = wish[0]
 		var ahead := Vector2(-sin(rig.yaw), -cos(rig.yaw))
 		var right := Vector2(cos(rig.yaw), -sin(rig.yaw))
-		walker.step(right * stick.x + ahead * stick.y, wish[1], delta)
+		if stick.length() > 0.25:
+			get_up()
+		if sits.is_empty() and not angling.busy():
+			walker.step(right * stick.x + ahead * stick.y, wish[1], delta)
+		else:
+			walker.speed = 0.0
+			walker.running = false
 		if controls.untouched > 1.2 and walker.speed > 0.6:
 			# the look slowly turns the way one goes, so one thumb is enough
 			rig.rotate_by(-stick.x * 0.95 * delta)
+	_work(delta)
 	_place(delta)
+	_follow(delta)
 	_meet(delta)
 
 
 func _place(delta: float) -> void:
-	figure.show_at(walker, delta)
+	var holds := angling.busy() or angling.fish > 0
+	figure.show_at(walker, delta, _seat() if not sits.is_empty() else null, holds)
 	var at := figure.position
+	var body := Transform3D(Basis(Vector3.UP, figure.rotation.y), at)
+	if tackle.show_at(angling, body, citizens._water_y(), not sits.is_empty() or figure.waves() and walker.speed < 0.25, delta):
+		_hear(&"gull")
+	controls.float_at = tackle.float_at
 	rig.target = at
 	citizens.walker = at
 	gulls.walker = at
 	birds.walker = at
 	region.look_through(rig.camera.global_position, at + Vector3(0, 1.0, 0))
+
+
+# --- things to do ---------------------------------------------------------------------------------------------
+
+func _hear(what: StringName) -> void:
+	if citizens.ears:
+		citizens.ears.play(what, figure.position)
+
+
+## The button in the middle.
+func act() -> void:
+	if angling.busy():
+		angling.strike()
+	elif not sits.is_empty():
+		get_up()
+	elif _at_store():
+		_hand_over()
+	elif not _bench().is_empty():
+		sits = _bench()
+		walker.speed = 0.0
+	elif not angling.full():
+		_fish()
+	_offer_wait = 0.0
+
+
+## Off the bench, the rod put away.
+func get_up() -> void:
+	sits = []
+	angling.stop()
+
+
+func _fish() -> void:
+	var yaw := _water()
+	if yaw == INF:
+		return
+	_fish_yaw = yaw
+	_to_the_edge(Vector2(sin(yaw), cos(yaw)))
+	_fish_talk = randf_range(6.0, 14.0)
+	walker.speed = 0.0
+	walker.running = false
+	angling.start()
+	# the basket beside the feet, the gull behind it
+	var ahead := Vector2(sin(yaw), cos(yaw))
+	for side: float in [-1.0, 1.0]:
+		var at := walker.at + ahead.orthogonal() * side * 0.75 - ahead * 0.1
+		var bird := at + ahead.orthogonal() * side * 0.55 - ahead * 0.35
+		if side > 0.0 or walker.open(at) and walker.open(bird):
+			tackle.basket_at = Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, citizens.ground_at(at) + 0.17, at.y))
+			tackle.call_gull(Vector3(bird.x, citizens.ground_at(bird), bird.y), yaw)
+			break
+	# over the shoulder, so that the float is seen
+	rig.yaw = wrapf(yaw + PI + 0.75, -PI, PI)
+	rig.walk_pitch = maxf(rig.walk_pitch, 0.5)
+	rig._shown_yaw = rig.yaw - wrapf(rig.yaw - rig._shown_yaw, -PI, PI)
+
+
+## A few steps nearer, as long as the float still comes down in the water.
+func _to_the_edge(ahead: Vector2) -> void:
+	# before the railing of a quay, not in it
+	var room := 0.68 if sim.roads.has_deck(sim.region.index(floori(walker.at.x), floori(walker.at.y))) else Stroll.RADIUS
+	for i: int in 12:
+		var on_ := walker.at + ahead * 0.1
+		if not walker.free_at(on_ + ahead * room) or absf(citizens.level_at(on_) - citizens.level_at(walker.at)) > 0.3 \
+				or not Angling._wet(sim, on_ + ahead * Angling.LINE) or not gulls.clear_of_ships(on_ + ahead * Angling.LINE):
+			return
+		walker.at = on_
+
+
+## Which way there is water to fish in (INF = none).
+func _water() -> float:
+	gulls.note_ships()
+	return Angling.spot(sim, walker.at, walker.yaw, gulls.clear_of_ships)
+
+
+func _landed(boot: bool) -> void:
+	if boot:
+		tackle.boot_lands()
+	_hear(&"load_down")
+
+
+func _at_store() -> bool:
+	return angling.fish > 0 and _store >= 0 and walker.at.distance_to(Walk.centre(_store, sim.region.size)) < (AT_CAMP if _store == sim.routine.campfire else AT_STORE)
+
+
+## Only what lies in a store counts.
+func _hand_over() -> void:
+	sim.submit(GovernorBringsCommand.new(&"fish", angling.fish))
+	controls.note("%s: ryby +%d. Dziękujemy!" % [_store_name, angling.fish])
+	var ahead := Vector2(sin(walker.yaw), cos(walker.yaw)) * 0.75
+	var at := walker.at + ahead if walker.open(walker.at + ahead) else walker.at - ahead * 0.8
+	tackle.put_down(Transform3D(Basis(Vector3.UP, walker.yaw), Vector3(at.x, citizens.ground_at(at) + 0.17, at.y)), angling.fish)
+	angling.fish = 0
+	_hear(&"load_down")
+	figure.nod()
+	for id: int in _around(12.0):
+		if speech.hail(id, false, &"hail_fish"):
+			break
+
+
+## The nearest store for food, or the camp.
+func _find_store() -> void:
+	var size := sim.region.size
+	var here := clampi(floori(walker.at.y), 0, size - 1) * size + clampi(floori(walker.at.x), 0, size - 1)
+	_store = sim.logistics.nearest_store_or_camp(here, true)
+	_store_name = "Obóz"
+	for b: Building in sim.logistics.stores():
+		if sim.routine.door_cell(b) == _store:
+			_store_name = sim.building_defs[b.def_id].display_name
+
+
+## The nearest free place on a bench of the park.
+func _bench() -> Array[int]:
+	var best: Array[int] = []
+	var near := AT_BENCH
+	for cell: int in sim.park.benches:
+		for side: int in ParkLife.SEATS:
+			var at := _place_on(cell, side).origin
+			var d := Vector2(at.x, at.z).distance_to(walker.at)
+			if d < near and not _taken(cell, side):
+				near = d
+				best = [cell, side]
+	return best
+
+
+func _taken(cell: int, side: int) -> bool:
+	for id: int in sim.park.visitors:
+		var c: Citizen = sim.population.citizens.get(id)
+		if sim.park.visitors[id] == side and c and c.act == Citizen.Act.PARK and (c.walk.cells[-1] if c.walk else c.cell) == cell:
+			return true
+	return false
+
+
+func _place_on(cell: int, side: int) -> Transform3D:
+	return ForestryView.bench_at(sim.region, cell, sim.park.benches[cell]) * Transform3D(Basis.IDENTITY, Vector3(-0.29 + 0.58 * side, 0, 0.16))
+
+
+func _seat() -> Transform3D:
+	return _place_on(sits[0], sits[1])
+
+
+func _work(delta: float) -> void:
+	if not sits.is_empty() and (not sim.park.benches.has(sits[0]) or _taken(sits[0], sits[1])):
+		# somebody comes to sit here: a governor moves up, or gets up
+		if sim.park.benches.has(sits[0]) and not _taken(sits[0], 1 - sits[1]):
+			sits[1] = 1 - sits[1]
+		else:
+			get_up()
+	if angling.busy():
+		walker.yaw = lerp_angle(walker.yaw, _fish_yaw, 1.0 - exp(-delta * 8.0))
+		if not panel.visible and controls.visible:
+			angling.step(delta)
+		_fish_talk -= delta
+		if _fish_talk <= 0.0:
+			_fish_talk = randf_range(25.0, 45.0)
+			for id: int in _around(9.0):
+				if sim.population.citizens[id].stage != Citizen.Stage.CHILD and speech.hail(id, false, &"hail_fishing"):
+					break
+	_offer_wait -= delta
+	if _offer_wait > 0.0 and not angling.busy():
+		return
+	_offer_wait = 0.2
+	_offer()
+
+
+func _offer() -> void:
+	var fish := UiTheme.icon("good_fish")
+	if angling.busy():
+		controls.offer("Ciągnij!", fish, angling.state == Angling.State.BITE)
+		controls.task("Kosz: %d z %d. Ciągnij, gdy spławik zniknie." % [angling.fish, Angling.BASKET])
+		return
+	if angling.fish > 0:
+		_find_store()
+	if not sits.is_empty():
+		controls.offer("Wstań", UiTheme.symbol("bench"))
+	elif _at_store():
+		controls.offer("Oddaj", UiTheme.symbol("crate"))
+	elif not _bench().is_empty():
+		controls.offer("Usiądź", UiTheme.symbol("bench"))
+	elif not angling.full() and _water() != INF:
+		controls.offer("Łów", fish)
+	else:
+		controls.offer("")
+	if angling.fish > 0 and _store >= 0:
+		var to := Walk.centre(_store, sim.region.size) - walker.at
+		var ahead := Vector2(-sin(rig.yaw), -cos(rig.yaw))
+		controls.task("Ryby: %d. Zanieś: %s, %d m" % [angling.fish, _store_name, roundi(to.length())], ahead.angle_to(to))
+	else:
+		controls.task("")
+
+
+# --- children who come along ----------------------------------------------------------------------------------
+
+func _plays(id: int) -> bool:
+	var c: Citizen = sim.population.citizens.get(id)
+	return c != null and c.stage == Citizen.Stage.CHILD and c.act == Citizen.Act.STROLL and c.walk == null and c.cell >= 0 and not sim.weather.raining()
+
+
+func _place_of(id: int) -> Vector2:
+	var c: Citizen = sim.population.citizens.get(id)
+	if c == null or not c.outside() or c.cell < 0 and c.walk == null:
+		return Vector2.INF
+	var at := citizens.position_of(c, sim.tick + clock.alpha())
+	return Vector2(at.x, at.z)
+
+
+func _follow(delta: float) -> void:
+	tail.step(walker.at, _plays, _place_of, delta)
+	_tail_wait -= delta
+	if _tail_wait > 0.0 or walker.speed < 1.0 or panel.visible:
+		return
+	_tail_wait = 0.8
+	for id: int in _around(ChildTail.NEAR):
+		var c: Citizen = sim.population.citizens[id]
+		if _plays(id) and c.until_tick > sim.tick + 15 and tail.fits(id, _place_of(id), walker.at) and not speech.chatter.situations(c).has(&"baby") \
+				and tail.join(id, _place_of(id)):
+			if tail.followers.size() == 1:
+				speech.hail(id, false, &"hail_tail")
+			return
 
 
 ## People outside within so many metres, the nearest first.

@@ -1910,6 +1910,76 @@ func _clear_around(game: Node, tree: int, radius: float) -> void:
 
 ## One tree from the first stroke to the logs in front of the hut.
 ## The park: drawing it, and people on its benches after work.
+## The sea is open in front of this place.
+func _opens(sim: Simulation, p: Vector2) -> bool:
+	for k: int in range(2, 9):
+		if not Angling._wet(sim, p + Vector2(0, k)):
+			return false
+	return true
+
+
+## Fishing from the quay, the basket carried away, children behind the governor.
+func _stroll_fish(game: Node, out: String, go: Callable) -> void:
+	var sim: Simulation = game.runner.simulation
+	var mode: StrollMode = game.stroll
+	await _port(game, out, true)
+	_hour(sim, 11)
+	_arrive(game)
+	var shape := RegionShape.of(sim.region)
+	mode.enter(Vector2(shape.bay_x, shape.coast_z(shape.bay_x) - 1.0))
+	var spot := Vector2.INF
+	for r: int in range(1, 40):
+		for i: int in 48:
+			var p := mode.walker.at + Vector2.from_angle(i * TAU / 48.0) * r
+			if spot == Vector2.INF and mode.walker.free_at(p) and Angling.spot(sim, p, 0.0) != INF and _opens(sim, p) and sim.roads.has_deck(sim.region.index(floori(p.x), floori(p.y))):
+				mode.walker.at = p
+				if mode._water() != INF:
+					spot = p
+	mode.walker.at = spot
+	await go.call(Vector2.ZERO, false, 1.0)
+	print("triangles offered ", mode.controls.offered())
+	_save(out, "fish_offer")
+	mode.act()
+	var seen: Dictionary[int, bool] = {}
+	for i: int in 900:
+		var a := mode.angling
+		if a.state == Angling.State.BITE and a.part > 0.4:
+			if not seen.has(1):
+				seen[1] = true
+				await _frames(4)
+				_save(out, "fish_bite")
+			mode.act()
+		if a.state == Angling.State.LIFT and a.part > 0.6 and not seen.has(2):
+			seen[2] = true
+			await _frames(2)
+			_save(out, "fish_lift")
+		if a.fish == 3 and a.state == Angling.State.WAIT and mode.tackle.gull >= 1.0:
+			break
+		mode.step(0.05)
+		game.rig._process(0.05)
+	await _frames(4)
+	_save(out, "fish_gull")
+	game.rig.yaw += 2.4
+	await go.call(Vector2.ZERO, false, 0.6)
+	await _frames(2)
+	_save(out, "fish_front")
+	game.rig.yaw += PI
+	await go.call(Vector2(0, 1), false, 2.0)
+	await _frames(3)
+	_save(out, "fish_carry")
+	mode.walker.start(Walk.centre(mode._store, sim.region.size) + Vector2(2.2, 1.0))
+	game.rig.yaw = mode.walker.yaw + 0.5
+	game.rig.walk_pitch = 0.25
+	await go.call(Vector2.ZERO, false, 0.6)
+	await _frames(3)
+	_save(out, "fish_store")
+	mode.act()
+	await go.call(Vector2.ZERO, false, 0.6)
+	await _frames(3)
+	_save(out, "fish_given")
+	print("triangles carry ", mode._store_name, " ", mode.angling.fish)
+
+
 func _stroll(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	var size := sim.region.size
@@ -1929,6 +1999,61 @@ func _stroll(game: Node, out: String, part: String) -> void:
 			mode.step(0.05)
 			game.rig._process(0.05)
 		game.region_view.settle()
+	if part == "stroll_tail":
+		_hour(sim, 11)
+		for i: int in 4:
+			var c: Citizen = sim.population.citizens.values()[i]
+			c.stage = Citizen.Stage.CHILD
+			c.birth_tick = sim.tick - 8 * GameCalendar.MINUTES_PER_DAY
+			c.act = Citizen.Act.STROLL
+			c.walk = null
+			c.cell = sim.routine.camp()
+			c.until_tick = sim.tick + 400
+		_arrive(game)
+		var from := Walk.centre(sim.routine.camp(), size)
+		mode.enter(from + Vector2(3, 3))
+		var k := 0
+		for i: int in 4:
+			var c: Citizen = sim.population.citizens.values()[i]
+			while not mode.walker.free_at(from + Vector2.from_angle(k * 0.7) * 4.0):
+				k += 1
+			var p := from + Vector2.from_angle(k * 0.7) * 4.0
+			c.cell = sim.region.index(floori(p.x), floori(p.y))
+			k += 1
+		game.runner.clock.set_paused(true)
+		mode.tail._time = 1000.0
+		for i: int in 12:
+			await go.call(Vector2(0.25, 1), false, 0.7)
+			await _frames(2)
+			if mode.tail.followers.size() < 4:
+				for c: Citizen in sim.population.citizens.values().slice(0, 4):
+					var at := mode._place_of(c.id)
+					if not mode.tail.has(c.id) and mode.walker.free_at(at):
+						mode.tail.join(c.id, at)
+		print("triangles tail ", mode.tail.followers.size())
+		_save(out, "tail_1")
+		game.rig.yaw += 1.2
+		await go.call(Vector2(-0.9, 0.4), false, 1.5)
+		await _frames(3)
+		_save(out, "tail_2")
+		return
+	if part == "stroll_bench":
+		await _in_park(game, out, "park_quick")
+		var cell: int = sim.park.benches.keys()[0]
+		var seat := mode._place_on(cell, 0)
+		mode.enter(Vector2(seat.origin.x, seat.origin.z) + Vector2(seat.basis.z.x, seat.basis.z.z))
+		await go.call(Vector2.ZERO, false, 0.5)
+		print("triangles bench ", mode.controls.offered(), " ", mode.walker.at, seat.origin)
+		_save(out, "bench_offer")
+		mode.act()
+		game.rig.yaw = atan2(seat.basis.z.x, seat.basis.z.z) + 0.5
+		await go.call(Vector2.ZERO, false, 0.8)
+		await _frames(10)
+		_save(out, "bench_sits")
+		return
+	if part == "stroll_fish":
+		await _stroll_fish(game, out, go)
+		return
 	if part.begins_with("stroll_port"):
 		await _port(game, out, true)
 		_hour(sim, 21 if part.ends_with("_night") else 11)
@@ -2072,6 +2197,8 @@ func _in_park(game: Node, out: String, part: String) -> void:
 	await _frames(20)
 	_save(out, "made")
 	print("triangles benches ", sim.park.benches.size())
+	if part == "park_quick":
+		return
 	var shots := 0
 	for i: int in 900:
 		sim.step()

@@ -66,6 +66,7 @@ var amber: Amber
 ## Trees the player wants away, or planted.
 var forestry: Forestry
 var park: ParkLife
+var governor: GovernorDeeds
 var cow_keeping: CowKeeping
 var horse_keeping: HorseKeeping
 ## Horses that go to a new home, and carts with two of them.
@@ -133,6 +134,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	production = ProductionSystem.new(self)
 	forestry = Forestry.new(self)
 	park = ParkLife.new(self)
+	governor = GovernorDeeds.new(self)
 	logistics = LogisticsSystem.new(self)
 	rng.seed = hash(world_seed) if setup.founded == 0 else hash(Vector2i(world_seed, setup.site))
 	chronicle = Chronicle.new(self)
@@ -313,7 +315,7 @@ func to_dict() -> Dictionary:
 		"pig_keeping": pig_keeping.to_dict(),
 		"truffles": truffles.to_dict(),
 		"amber": amber.to_dict(),
-		"forestry": forestry.to_dict(), "park": park.to_dict(),
+		"forestry": forestry.to_dict(), "park": park.to_dict(), "governor": governor.to_dict(),
 		"added_trees": Forestry._pairs(region.added_trees),
 		"cow_keeping": cow_keeping.to_dict(),
 		"horse_keeping": horse_keeping.to_dict(),
@@ -419,6 +421,7 @@ func from_dict(d: Dictionary) -> void:
 	amber.from_dict(d.get("amber", {}))
 	forestry.from_dict(d.get("forestry", {}))
 	park.from_dict(d.get("park", {}))
+	governor.from_dict(d.get("governor", {}))
 	cow_keeping.from_dict(d.get("cow_keeping", {}))
 	horse_keeping.from_dict(d.get("horse_keeping", {}))
 	horse_teams.from_dict(d.get("horse_teams", {}))

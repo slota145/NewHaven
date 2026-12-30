@@ -551,20 +551,40 @@ static func on_roof(mesh: ArrayMesh, at: Transform3D) -> Array[Vector3]:
 	return out
 
 
+## No ship lies there or comes there now.
+func clear_of_ships(at: Vector2) -> bool:
+	for boat: Transform3D in _boat_places:
+		var there := boat.affine_inverse() * Vector3(at.x, boat.origin.y, at.y)
+		if absf(there.x) < 1.15 and absf(there.z) < 2.5:
+			return false
+	return _hulls.all(func(h: Hull) -> bool: return h.by(Vector3(at.x, 0, at.y)) >= 0.62)
+
+
+func note_ships() -> void:
+	_hulls.clear()
+	var ship := _sim.harbour.ship
+	if ship != null and ship.pose(_sim.tick).y < _sim.region.size + 60:
+		_hulls.append(Hull.new(ship.pose(_sim.tick)))
+	for boat: Boat in _sim.fleet.boats.values():
+		_hulls.append(_cutter(boat.pose(_sim.tick), (14.5 if boat.phase == Boat.Phase.SLIDE else 11.5) + ShipLook.of(boat.kind).tall, _sim.fleet.def_of(boat.kind)))
+	for b: Building in _sim.fleet.yards():
+		if b.order and b.order.stage > 0:
+			var at := ShoreFace.at(b, 0.0, ShoreFace.stocks(b, _sim.fleet.def_of(b.order.kind)))
+			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 14.5 + ShipLook.of(b.order.kind).tall, _sim.fleet.def_of(b.order.kind)))
+
+
 func _fly(delta: float, now: float, night: float) -> void:
 	# they fly out to a ship under way and come in with it, and circle over a moored one
 	var goal := _home
 	var ship := _sim.harbour.ship
-	_hulls.clear()
+	note_ships()
 	if ship != null and ship.pose(_sim.tick).y < _sim.region.size + 60:
 		var pose := ship.pose(_sim.tick)
-		_hulls.append(Hull.new(pose))
 		if ship.phase != Ship.Phase.MOORED and pose.y < _sim.region.size + 40:
 			goal = Vector3(pose.x, 0.0, pose.y)
 	var feast := _sim.fleet.festive()
 	for boat: Boat in _sim.fleet.boats.values():
 		var pose := boat.pose(_sim.tick)
-		_hulls.append(_cutter(pose, (14.5 if boat.phase == Boat.Phase.SLIDE else 11.5) + ShipLook.of(boat.kind).tall, _sim.fleet.def_of(boat.kind)))
 		if feast and boat.yard == feast.id and boat.phase <= Boat.Phase.REST:
 			goal = Vector3(pose.x, 0.0, pose.y)
 		elif goal == _home and pose.y < _sim.region.size + 40 and (boat.hold > 0 or SeaWork.stage(boat, _sim.tick).x > 0.0):
@@ -572,7 +592,6 @@ func _fly(delta: float, now: float, night: float) -> void:
 	for b: Building in _sim.fleet.yards():
 		if b.order and b.order.stage > 0:
 			var at := ShoreFace.at(b, 0.0, ShoreFace.stocks(b, _sim.fleet.def_of(b.order.kind)))
-			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 14.5 + ShipLook.of(b.order.kind).tall, _sim.fleet.def_of(b.order.kind)))
 			if b == feast:
 				goal = Vector3(at.x, 0.0, at.y)
 	_centre = _centre.move_toward(goal, delta * 7.0)

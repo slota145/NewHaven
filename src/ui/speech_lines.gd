@@ -988,7 +988,7 @@ const LINES: Dictionary[StringName, Array] = {
 		"O, {gub}! Tak zwyczajnie, piechotą?",
 		"{Gub}! Co za spotkanie!",
 		"Czołem, {gub}! Kapelusz pierwsza klasa.",
-		"{Gub} na spacerze? Znaczy, że wszystko działa.",
+		"{Kto} na spacerze? Znaczy, że wszystko działa.",
 		"Dzień dobry! Uwaga na błoto, {gub}.",
 		"Piękne pióro, {gub}! Mewy będą zazdrosne.",
 		"Nie przeszkadzam, {gub}. Ja tylko tędy.",
@@ -1004,7 +1004,7 @@ const LINES: Dictionary[StringName, Array] = {
 		"Do mnie {pan} macha? Do mnie!",
 		"Dzień dobry, dzień dobry!",
 		"Macham, macham, tylko odłożę łopatę.",
-		"Oj, {gub} macha! Matko, jak ja wyglądam…",
+		"Oj, {kto} macha! Matko, jak ja wyglądam…",
 	],
 	&"hail_child": [
 		"{Gub}! {Gub}! Da {pan} przymierzyć kapelusz?",
@@ -1014,14 +1014,32 @@ const LINES: Dictionary[StringName, Array] = {
 		"A ja też będę gubernatorem. Od jutra.",
 		"Ścigamy się do portu?",
 	],
+	&"hail_tail": [
+		"Za {pan}! Marsz!",
+		"Raz, dwa! Raz, dwa! Idziemy z wyprawą!",
+		"Ja niosę ważne rzeczy. Na razie patyk.",
+		"Dokąd idziemy? Nieważne, idziemy!",
+	],
+	&"hail_fishing": [
+		"Biorą, {gub}? U mnie biorą. Zawsze biorą, jak nikt nie patrzy.",
+		"Cicho, bo {pan} ryby płoszy tym piórem.",
+		"Mój dziadek złapał tu większą. Mewa ją zjadła, dlatego nikt nie widział.",
+		"Ta mewa się na {pana} patrzy. A właściwie to na kosz.",
+	],
+	&"hail_fish": [
+		"Świeże ryby! I to z takiej ręki, {gub}!",
+		"Dziękujemy, {gub}! Będzie kolacja.",
+		"Sam kosz aż pachnie portem. To komplement, {gub}.",
+		"{Kto} z rybami! A mówili, że od rządzenia ręce są za czyste.",
+	],
 	&"hail_harbour": [
-		"{Gub} w porcie! Mewy, baczność!",
+		"{Kto} w porcie! Mewy, baczność!",
 		"Dzień dobry! Mewy {pan} pilnuje, czy one {pana}?",
 		"Świeża bryza, prawda, {gub}? No… prawie świeża.",
 	],
 	&"hail_rain": [
 		"Kapelusz z takim rondem to na deszcz skarb, {gub}!",
-		"{Gub} w taką pogodę? Szacunek.",
+		"{Kto} w taką pogodę? Szacunek.",
 		"Mokro, {gub}, ale za to pola się cieszą.",
 	],
 	&"hail_winter": [

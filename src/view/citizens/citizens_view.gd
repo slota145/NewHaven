@@ -230,6 +230,8 @@ var _talks: Dictionary[int, float] = {}
 var _greets: Dictionary[int, float] = {}
 ## Where the player walks about (INF = looks from above): people wave to the figure, not to the sky.
 var walker := Vector3.INF
+## Children who march behind the figure.
+var tail: ChildTail
 var _pair_timer := 0.0
 var _hour := 0
 var _camp := Node3D.new()
@@ -313,14 +315,15 @@ func _process(delta: float) -> void:
 				if _out_of_picture(there, EDGE_WALK if c.walk else EDGE_WORK):
 					_forget(id)
 					continue
-				if c.outside():
+				if c.outside() and not (tail and tail.has(id)):
 					var far := there.distance_squared_to(_eye)
 					if far > FAR_STILL * FAR_STILL or c.walk and far > FAR_WALK * FAR_WALK:
 						if _again(c, time):
 							continue
 						_tape = Drawn.new()
+			var follows := tail != null and tail.has(id)
 			var inside := Indoors.NO
-			if not c.outside():
+			if not c.outside() and not follows:
 				inside = _indoors(c)
 				if inside == Indoors.UNSEEN:
 					_forget(id)
@@ -413,6 +416,12 @@ func _process(delta: float) -> void:
 				var how := _unload(c, time)
 				place = how[0]
 				unload_pose = how[1]
+				_places.erase(id)
+				_behind.erase(id)
+			if follows:
+				var f: ChildTail.Follower = tail.followers[id]
+				place = Vector4(f.at.x, _smooth_ground(f.at), f.at.y, f.yaw)
+				unload_pose = tail.pose(id)
 				_places.erase(id)
 				_behind.erase(id)
 			# the harbour master, who walks by the seconds of the view
@@ -722,6 +731,9 @@ func _process(delta: float) -> void:
 
 ## Where somebody is, to about a metre.
 func _roughly(c: Citizen, time: float) -> Vector3:
+	if tail and tail.has(c.id):
+		var at := tail.followers[c.id].at
+		return Vector3(at.x, walker.y + 0.9, at.y)
 	var size := _sim.region.size
 	if c.act <= Citizen.Act.WORK and c.walk == null:
 		var b: Building = _sim.buildings.buildings.get(c.building_id)

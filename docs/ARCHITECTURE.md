@@ -1164,4 +1164,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   wprost z dotyku, bo `Button` nie czuje drugiego palca) i `GovernorPanel`. `CameraRig.walk()` sprowadza kamerę za postać; `distance` i `target` są nadal prawdziwe,
   więc LOD, cienie i dźwięk działają bez zmian, a zapis pamięta widok z góry. `RegionView.see_through()` tylko na czas spaceru podmienia shader drzew na wersję
   z `#define HOLES` (`discard` spowalnia telefony). `SkyView` (słońce, księżyc, gwiazdy, chmury) też widać tylko na spacerze. Test wydajności mierzy spacer w osobnym wierszu.
-  Testy: `tests/test_stroll.gd`, zrzuty: `stroll_village`, `stroll_wood`, `stroll_port`, `stroll_port_night`, `stroll_ui`.
+  **Prace gubernatora:** `Angling` (maszyna stanów w sekundach rzeczywistych, losuje sama) i `AnglingView` (wędka, kosz, mewa) żyją w widoku; do symulacji trafia dopiero
+  `GovernorBringsCommand` → `GovernorDeeds.bring()` przy składzie (tylko dozwolone towary, najwyżej jeden kosz naraz, licznik w zapisie). Kosz w rękach nie jest zapisywany.
+  Przycisk środkowy (`StrollControls.offer`) pokazuje, co tu można zrobić; następne prace dokładaj w `StrollMode._offer()` i `act()`.
+  `ChildTail`: dzieci idą po śladach gubernatora tylko w obrazie, `CitizensView` podmienia im miejsce i pozę, a dla symulacji bawią się dalej tam, gdzie były.
+  Testy: `tests/test_stroll.gd`, zrzuty: `stroll_fish`, `stroll_tail`, `stroll_bench`, `stroll_village`, `stroll_wood`, `stroll_port`, `stroll_port_night`, `stroll_ui`.

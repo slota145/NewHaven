@@ -9,6 +9,9 @@ func run() -> void:
 	_sight()
 	_looks()
 	_words()
+	_angling()
+	_deeds()
+	_tail()
 	await _game()
 
 
@@ -196,8 +199,119 @@ func _words() -> void:
 			for poke: int in 6:
 				check(not chatter.line(c, poke) in SpeechLines.LINES[&"poked"], "no word of a finger from the sky")
 	check(greeted > 6, "people greet (%d)" % greeted)
-	for tag: StringName in [&"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
+	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
 		check(SpeechLines.LINES.has(tag) and not SpeechLines.LINES[tag].is_empty(), "words for %s" % tag)
+
+
+func _angling() -> void:
+	var sim := _sim()
+	var shape := RegionShape.of(sim.region)
+	var x := floori(shape.bay_x)
+	var z := floori(shape.coast_z(shape.bay_x)) - 8
+	while not sim.region.is_water(x, z + 1):
+		z += 1
+	var yaw := Angling.spot(sim, Vector2(x + 0.5, z + 0.5), PI)
+	check(yaw != INF and cos(yaw) > 0.3, "from the beach one fishes towards the sea (%.2f)" % yaw)
+	check(Angling.spot(sim, _meadow(sim, 6), 0.0) == INF, "no fish in the grass")
+	check(Angling.spot(sim, Vector2(x + 0.5, z + 0.5), PI, func(_at: Vector2) -> bool: return false) == INF, "nor under a ship")
+	var a := Angling.new()
+	a.rng.seed = 5
+	var said: Array[String] = []
+	var boots := [0]
+	a.told.connect(func(words: String) -> void: said.append(words))
+	a.landed.connect(func(boot: bool) -> void: boots[0] += int(boot))
+	var until := func(state: Angling.State) -> void:
+		for i: int in 600:
+			if a.state == state:
+				return
+			a.step(0.05)
+	a.start()
+	until.call(Angling.State.WAIT)
+	a.strike()
+	check(a.state == Angling.State.MISS and a.fish == 0 and said.size() == 1, "too early")
+	until.call(Angling.State.BITE)
+	a.strike()
+	check(a.state == Angling.State.LIFT and a.fish == 0, "at the right moment; not in the basket yet")
+	until.call(Angling.State.CAST)
+	check(a.fish + boots[0] == 1, "in the basket now")
+	until.call(Angling.State.BITE)
+	until.call(Angling.State.MISS)
+	check(a.fish + boots[0] == 1 and a.state == Angling.State.MISS, "too late")
+	for i: int in 9000:
+		if a.state == Angling.State.BITE:
+			a.strike()
+		a.step(0.05)
+	check(a.fish == Angling.BASKET and not a.busy(), "a full basket is enough")
+	a.start()
+	check(not a.busy(), "no more fits in")
+	for words: String in said:
+		check(words.length() > 5 and words.length() < 75, words)
+
+
+func _deeds() -> void:
+	var sim := _sim()
+	var before := sim.stockpile.amount(&"fish")
+	sim.submit(GovernorBringsCommand.new(&"fish", 3))
+	sim.step()
+	check(sim.stockpile.amount(&"fish") == before + 3 and sim.governor.brought[&"fish"] == 3, "the catch is in the store")
+	sim.submit(GovernorBringsCommand.new(&"gold", 99))
+	sim.submit(GovernorBringsCommand.new(&"fish", 9999))
+	sim.submit(GovernorBringsCommand.new(&"fish", -2))
+	sim.step()
+	check(sim.stockpile.amount(&"fish") == before + 3 + GovernorDeeds.LOAD, "nobody carries more than a basket, or gold")
+	var told := 0
+	for entry: Dictionary in sim.chronicle.entries:
+		told += 1 if entry["k"] == "first_deed" else 0
+	check(told == 1, "written down once")
+	var again := _sim()
+	again.governor.from_dict(JSON.parse_string(JSON.stringify(sim.governor.to_dict())))
+	check(again.governor.to_dict() == sim.governor.to_dict(), "saved")
+
+
+func _tail() -> void:
+	var t := ChildTail.new()
+	t.free = func(_at: Vector2) -> bool: return true
+	var who: Array[Vector2] = [Vector2.ZERO]
+	var homes: Dictionary[int, Vector2] = {1: Vector2(2, 1), 2: Vector2(-2, 2), 3: Vector2(1, 4), 4: Vector2(0, 2), 5: Vector2(1, 1)}
+	var play: Dictionary[int, bool] = {1: true, 2: true, 3: true, 4: true, 5: true}
+	var plays := func(id: int) -> bool: return play[id]
+	var place := func(id: int) -> Vector2: return homes[id]
+	var on := func(way: Vector2, seconds: float) -> float:
+		var most := 0.0
+		for i: int in roundi(seconds * 20.0):
+			who[0] += way * 0.05
+			var before: Dictionary[int, Vector2] = {}
+			for id: int in t.followers:
+				before[id] = t.followers[id].at
+			t.step(who[0], plays, place, 0.05)
+			for id: int in before:
+				if t.has(id):
+					most = maxf(most, t.followers[id].at.distance_to(before[id]) / 0.05)
+		return most
+	on.call(Vector2(0, 2.5), 1.0)
+	for id: int in homes:
+		if t.fits(id, homes[id], who[0]):
+			t.join(id, homes[id])
+	check(t.followers.size() == ChildTail.MOST, "only a few come along (%d)" % t.followers.size())
+	for f: ChildTail.Follower in t.followers.values():
+		f.stay = 100.0
+	var fast: float = on.call(Vector2(0, 2.5), 8.0)
+	check(fast <= ChildTail.HURRY + 0.1, "nobody jumps (%.1f m/s)" % fast)
+	var seen: Array[Vector2] = []
+	for f: ChildTail.Follower in t.followers.values():
+		check(f.at.distance_to(who[0]) < 8.0 and f.at.distance_to(who[0]) > 0.6, "behind the governor (%.1f)" % f.at.distance_to(who[0]))
+		for other: Vector2 in seen:
+			check(other.distance_to(f.at) > 0.5, "one after the other")
+		seen.append(f.at)
+	on.call(Vector2.ZERO, 3.0)
+	check(t.pose(1) == 0.0, "they wait when the governor stands")
+	play[1] = false
+	on.call(Vector2.ZERO, 8.0)
+	check(not t.has(1) and t.followers.size() == ChildTail.MOST - 1, "called home, one runs back")
+	check(not t.fits(1, who[0], who[0]), "and has had enough for a while")
+	on.call(Vector2(0, 5.0), 12.0)
+	on.call(Vector2.ZERO, 20.0)
+	check(t.followers.is_empty(), "too far: all of them go home")
 
 
 func _frames(n: int) -> void:
@@ -260,6 +374,38 @@ func _game() -> void:
 		if said:
 			break
 	check(said > 0, "somebody answers the wave (%d)" % said)
+	# to the water, fishing, and the basket to the camp
+	var shape := RegionShape.of(sim.region)
+	var z := roundi(shape.coast_z(shape.bay_x)) - 8
+	while not sim.region.is_water(floori(shape.bay_x), z + 1):
+		z += 1
+	mode.walker.start(Vector2(shape.bay_x, z))
+	mode.walker.yaw = 0.0
+	mode._offer_wait = 0.0
+	mode.step(0.05)
+	check(mode.controls.offered() == "Łów" and mode.controls._act.node.visible, "at the water one can fish (%s)" % mode.controls.offered())
+	mode.act()
+	var stock := sim.stockpile.amount(&"fish")
+	for i: int in 4000:
+		if mode.angling.fish >= 2:
+			break
+		if mode.angling.state == Angling.State.BITE:
+			mode.act()
+		mode.step(0.05)
+	mode.step(3.0)
+	check(mode.angling.fish >= 2 and sim.stockpile.amount(&"fish") == stock and mode.tackle.gull > 0.0, "fish in the basket count for nothing yet, a gull comes")
+	mode.controls.stick = Vector2(0, -1)
+	mode.step(0.05)
+	mode.controls.stick = Vector2.ZERO
+	check(not mode.angling.busy() and mode.angling.fish >= 2 and mode.figure.pose() >= 15.0 and mode.figure.pose() < 17.0, "going away: the basket in the arms (%.1f)" % mode.figure.pose())
+	var caught := mode.angling.fish
+	mode.walker.start(Walk.centre(sim.routine.camp(), sim.region.size) + Vector2(1.5, 1.5))
+	mode._offer_wait = 0.0
+	mode.step(0.05)
+	check(mode.controls.offered() == "Oddaj", "at the store it can be given (%s, %.1f m)" % [mode.controls.offered(), mode.walker.at.distance_to(Walk.centre(sim.routine.camp(), sim.region.size))])
+	mode.act()
+	sim.step()
+	check(sim.stockpile.amount(&"fish") == stock + caught and mode.angling.fish == 0, "now it counts")
 	# the menu over it, and up again
 	game.open_menu()
 	check(not mode.controls.visible, "the menu takes the thumbs")

@@ -133,6 +133,16 @@ func _stroll(game: Node) -> void:
 		root.size = Vector2i(wide, 720)
 		await _frames(2)
 		var screen := root.get_visible_rect()
+		mode.controls.offer("Usiądź", UiTheme.symbol("bench"))
+		mode.controls.task("Ryby: 5. Zanieś: Magazyn portowy, 128 m", 1.0)
+		await _frames(1)
+		_inside(mode.controls.note_box(), screen, "the word on top, %d" % wide)
+		check(mode.controls.note_box().get_global_rect().position.y >= TimeBar.HEIGHT, "under the top row")
+		var rects: Array[Rect2] = []
+		for one: Control in mode.controls.knobs():
+			for other: Rect2 in rects:
+				check(not other.grow(4.0).intersects(one.get_global_rect()), "buttons apart")
+			rects.append(one.get_global_rect())
 		for one: Control in mode.controls.knobs():
 			var r := one.get_global_rect()
 			check(screen.grow(-20.0).encloses(r) and minf(r.size.x, r.size.y) >= 60.0, "a button for the thumb (%s)" % r)

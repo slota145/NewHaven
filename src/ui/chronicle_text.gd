@@ -221,6 +221,8 @@ static func line(entry: Dictionary) -> String:
 			return "Od morza idzie sztorm! Mewy już siedzą na dachach. Mewy zawsze wiedzą pierwsze."
 		"first_park":
 			return "Mamy swój park! Na tych drzewach siekiery kończą robotę, a my zaczynamy odpoczynek."
+		"first_deed":
+			return "Kosz ryb prosto z rąk gubernatora! Rybacy twierdzą, że to szczęście początkującego."
 		"first_planted":
 			return "Pierwsze drzewo, które posadziliśmy sami, już wyrosło! Ptaki oglądają je z bliska i kłócą się o gałęzie."
 		"amber_shore":

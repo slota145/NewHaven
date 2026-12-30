@@ -367,9 +367,13 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
 - **Zrobione 2026-12-30:** spacer w trzeciej osobie osobnym ludzikiem, gubernatorem w kapeluszu z piórem (nie osadnikiem). Gracz sam go ubiera
   (garderoba: pan lub pani, fryzura, zarost, cera, włosy, płaszcz, kapelusz, pióro). Chodzi, biega i macha, ludzie kłaniają się i zagadują, mewy ustępują z drogi.
   Świat płynie dalej. Do środka domów i na statki jeszcze nie wchodzi.
-- Następne (przyjęte przez autora 2026-12-30): **2–3 proste prace w wiosce**, dla zabawy, nigdy z obowiązku. Towar trafia do osady, a osada świetnie radzi sobie i bez tego.
+- **Proste prace w wiosce** (przyjęte przez autora 2026-12-30), dla zabawy, nigdy z obowiązku. Towar trafia do osady, a osada świetnie radzi sobie i bez tego.
+  - **Zrobione: łowienie ryb** z brzegu, pomostu i nabrzeża. Spławik znika, trzeba w porę pociągnąć; czasem trafi się stary but. Ryby liczą się dopiero po zaniesieniu kosza do składu.
+    Zazdrosna mewa siada przy koszu i tylko patrzy.
+  - Następne: rąbanie drewna na pieńku (dobry moment), potem noszenie skrzyń ze statku do magazynu.
+  - **Zrobione przy okazji:** siadanie na ławce w parku i ogonek dzieci maszerujący za gubernatorem.
 - Potem: ster okrętu w zatoce (przy okazji latarnia morska z pilotem), zamek (mury rysowane palcem jak nabrzeża), na końcu bitwy.
-- Propozycje do dyskusji: siadanie na ławce, ogonek dzieci za gubernatorem, wejście na pokład zacumowanego statku, zdjęcia ze spaceru.
+- Propozycje do dyskusji: wejście na pokład zacumowanego statku, zdjęcia ze spaceru.
 
 **Za sterem okrętu**
 - Gracz przejmuje stery i wypływa **na otwarty ocean**, także z całą swoją flotą, i bierze udział w **bitwach morskich**.

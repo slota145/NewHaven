@@ -32,7 +32,7 @@ func _lines() -> void:
 	var seen: Dictionary[String, bool] = {}
 	var names: Dictionary[String, String] = {"osada": "Nowa Przystań", "statek": "Złota Mewa", "kuter": "Niezatapialny 2",
 		"maz_zona": "Małgorzata", "dziecko": "Bartłomiej", "rodzina": "Zduń",
-		"gub": "pani gubernator", "Gub": "Pani gubernator", "pan": "pani", "pana": "panią", "panu": "pani"}
+		"gub": "pani gubernator", "Gub": "Pani gubernator", "kto": "pani gubernator", "Kto": "Pani gubernator", "pan": "pani", "pana": "panią", "panu": "pani"}
 	var bad: Array[String] = []
 	var twice: Array[String] = []
 	var all: Array[String] = []

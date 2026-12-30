@@ -55,13 +55,21 @@ func pose() -> float:
 	return _pose
 
 
-func show_at(who: Stroll, delta: float) -> void:
+## seat: where they sit (null: they stand). holds: something is in both hands.
+func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) -> void:
 	position = Vector3(who.at.x, who.height, who.at.y)
 	rotation.y = who.yaw
 	_wave = maxf(_wave - delta, 0.0)
 	_nod = maxf(_nod - delta, 0.0)
 	var phase := fmod(_wave * 1.6, 1.0) * 0.98
-	if who.running:
+	if seat != null:
+		var at := seat as Transform3D
+		position = at.origin + Vector3(0, HomeYard.SEAT - CitizensView.SITTING * 1.04, 0)
+		rotation.y = atan2(at.basis.z.x, at.basis.z.z)
+		_pose = 11.0
+	elif holds and (who.speed > 0.25 or _wave <= 0.0):
+		_pose = 15.0 + (fmod(who.walked / CitizensView.STEP_LENGTH, 1.0) * 0.98 if who.speed > 0.25 else 0.0)
+	elif who.running:
 		_pose = RUNS + fmod(who.walked / STRIDE_RUN, 1.0) * 0.98
 	elif who.speed > 0.25:
 		var stride := fmod(who.walked / CitizensView.STEP_LENGTH, 1.0) * 0.98

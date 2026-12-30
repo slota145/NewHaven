@@ -119,6 +119,9 @@ func _run() -> void:
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.COW))], out.path_join("symbol_cow.png"), -62.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.HORSE_BROWN))], out.path_join("symbol_horse.png"), -62.0, 12.0)
 	await _take([_tall(PersonMeshes.governor_hat(Color("#33498a"), PersonMeshes.WHITE), 1.6)], out.path_join("symbol_hat.png"), 150.0, 12.0)
+	var bench := MeshBuilder.new()
+	HomeYard.put_bench(bench, Transform3D.IDENTITY)
+	await _take([_opaque(bench.build())], out.path_join("symbol_bench.png"), 28.0, 20.0)
 	await _take([_hand()], out.path_join("symbol_wave.png"), 18.0, 6.0)
 	await _take([_opaque(PortMeshes.gull())], out.path_join("symbol_gull.png"), 205.0, 58.0)
 	# the brig of the harbour panel

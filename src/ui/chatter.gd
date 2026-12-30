@@ -339,11 +339,13 @@ func _say(c: Citizen, text: String) -> String:
 
 
 ## What somebody says to the governor who comes along (or waves): "" = nothing new.
-func hail(c: Citizen, waved := false) -> String:
+func hail(c: Citizen, waved := false, about := &"") -> String:
 	if not c.outside() or situations(c).has(&"asleep") or situations(c).has(&"baby"):
 		return ""
 	var tags: Dictionary[StringName, float] = {&"hail": 3.0}
-	if c.stage == Citizen.Stage.CHILD:
+	if about != &"":
+		tags = {about: 1.0}
+	elif c.stage == Citizen.Stage.CHILD:
 		tags = {&"hail_child": 1.0}
 	elif waved:
 		tags = {&"hail_wave": 1.0}
@@ -367,6 +369,9 @@ func _names(c: Citizen) -> Dictionary[String, String]:
 	var out: Dictionary[String, String] = {"osada": _sim.setup.settlement_name, "rodzina": c.family_name}
 	out["gub"] = "pani gubernator" if lady else "gubernatorze"
 	out["Gub"] = "Pani gubernator" if lady else "Gubernatorze"
+	# not called by the title, but spoken of
+	out["kto"] = "pani gubernator" if lady else "gubernator"
+	out["Kto"] = "Pani gubernator" if lady else "Gubernator"
 	out["pan"] = "pani" if lady else "pan"
 	out["pana"] = "panią" if lady else "pana"
 	out["panu"] = "pani" if lady else "panu"
