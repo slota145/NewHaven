@@ -173,6 +173,16 @@ static func line(entry: Dictionary) -> String:
 			return "Całe zboże zebrane! Dziś wieczorem święto plonów."
 		"feast":
 			return "Święto plonów trwa! Grają, tańczą i nikt nie myśli o spaniu."
+		"first_beds":
+			return "Pierwsza taczka obornika trafiła do prochowni. Prochmistrz jest zachwycony. Nikt inny."
+		"first_powder":
+			return "Mamy pierwszą beczułkę czarnego prochu! Wszyscy chodzą wokół niej na palcach i mówią szeptem."
+		"first_puff":
+			return "W prochowni zrobiło się „puf”. Nikomu nic się nie stało, tylko teraz widać głównie oczy. Do mycia: %s." % a
+		"first_blast":
+			return "Pierwszy odstrzał w kamieniołomie! Lont podpala %s. Kamienia jest cała góra, a uszy dzwonią do teraz." % a
+		"fireworks":
+			return "Fajerwerki nad świętem plonów! Osada patrzy w niebo, a koty i mewy mają osobne zdanie."
 		"feast_barrel":
 			return "Na święto wtoczyła się beczka: %s. Orkiestra od razu gra weselej!" % ("cydr" if a == "cider" else "miód pitny" if a == "mead" else "piwo")
 		"first_forage":
@@ -315,11 +325,11 @@ static func symbol(kind: String) -> String:
 			return "cow"
 		"horses_landed", "horses_left", "first_horses", "first_foal", "first_trained", "first_team":
 			return "horse"
-		"feast_today", "feast", "feast_barrel":
+		"feast_today", "feast", "feast_barrel", "fireworks":
 			return "bell"
 		"letter_came", "letters_came", "letter_done", "privilege", "mail_back":
 			return "letter"
-		"built", "extended", "first_tools", "first_shod", "hat_eaten":
+		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast":
 			return "hammer"
 		"scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony":
 			return "road"

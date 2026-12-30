@@ -30,6 +30,10 @@ const STANDING := GUESTS - SEATS - DANCERS - MUSICIANS
 ## What grown-ups drink there if there is any, and how much of it one of them rolls to the place in a barrel.
 const DRINKS: Array[StringName] = [&"cider", &"beer", &"mead", &"wine"]
 const BARREL := 8
+## A barrel of powder is brought as well, very carefully, and late in the evening there are fireworks.
+const BROUGHT: Array[StringName] = [&"cider", &"beer", &"mead", &"wine", BlackPowder.GOOD]
+const SHOW_FROM := 22 * 60 + 10
+const SHOW_TO := 23 * 60 + 20
 
 ## The cell of the fire (-1 = no feast now), and the midnight its day began.
 var place := -1
@@ -86,6 +90,23 @@ func step() -> void:
 	elif not begun and (since >= BEGINS and here * 2 >= guests.size() or since == BEGINS + 90):
 		begun = true
 		_sim.chronicle.add(&"feast", [])
+	if show_since() == 0:
+		_sim.chronicle.add(&"fireworks", [])
+
+
+## Barrels one can drink from.
+func drinks() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for good: StringName in barrels:
+		if good != BlackPowder.GOOD:
+			out.append(good)
+	return out
+
+
+## Rockets are flying: ticks since the first one (-1 = none now).
+func show_since() -> int:
+	var t := _sim.tick - day_tick - SHOW_FROM
+	return t if begun and soon() and barrels.has(BlackPowder.GOOD) and t >= 0 and t < SHOW_TO - SHOW_FROM else -1
 
 
 ## Everything is on the way to the evening (or it is on): for the player.
@@ -132,7 +153,7 @@ func _send_for_drinks() -> void:
 		var store := _sim.logistics.store_near(here)
 		far[id] = Walk.centre(here, _sim.region.size).distance_to(Walk.centre(maxi(store, 0), _sim.region.size)) + (1000.0 if c.workplace_id else 0.0)
 	free.sort_custom(func(a: int, b: int) -> bool: return far[a] > far[b] if far[a] != far[b] else a < b)
-	for good: StringName in DRINKS:
+	for good: StringName in BROUGHT:
 		if _sim.stockpile.amount(good) > 0 and not free.is_empty():
 			rollers[free.pop_back()] = good
 
@@ -140,10 +161,10 @@ func _send_for_drinks() -> void:
 ## Somebody on the way for a barrel, or with one: where they go next (they carry it through a brook rather than stay away).
 ## False = there is nothing (more) to bring.
 func brings(c: Citizen) -> bool:
-	if c.errand != &"" and c.errand not in DRINKS:
+	if c.errand != &"" and c.errand not in BROUGHT:
 		return false  # first the window at home
 	if not rollers.has(c.id) or not calls(c):
-		if c.errand in DRINKS:
+		if c.errand in BROUGHT:
 			_put_back(c)
 		return false
 	var good := rollers[c.id]
@@ -155,7 +176,7 @@ func brings(c: Citizen) -> bool:
 				return false
 			_sim.routine.stay(c, Citizen.Act.ERRAND, store, 1, 0)
 			return true
-		var n := mini(_sim.stockpile.amount(good), BARREL)
+		var n := mini(_sim.stockpile.amount(good), 1 if good == BlackPowder.GOOD else BARREL)
 		if n <= 0:
 			rollers.erase(c.id)
 			return false
@@ -173,7 +194,8 @@ func brings(c: Citizen) -> bool:
 	c.errand = &""
 	c.errand_n = 0
 	rollers.erase(c.id)
-	_sim.chronicle.add(&"feast_barrel", [good])
+	if good != BlackPowder.GOOD:
+		_sim.chronicle.add(&"feast_barrel", [good])
 	return false
 
 

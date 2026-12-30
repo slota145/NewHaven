@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets", &"woad", &"blue_dye", &"blue_cloth", &"blue_coat"] or id in Crops.KINDS:
+		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets", &"woad", &"blue_dye", &"blue_cloth", &"blue_coat", &"powder", &"saltpetre", &"dung"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -95,6 +95,13 @@ func _run() -> void:
 			var turf := MeshBuilder.new()
 			TarModels.turf(turf, TarModels.TURF.size())
 			looks.append(turf.build())
+		if id == PowderMillModels.MILL:
+			_offsets = []
+			for i: int in 6:
+				_offsets.append(PowderWork.on_rack(i).origin + Vector3(0, -0.2, 0))
+				looks.append(CitizenMeshes.load_of(&"powder_barrel"))
+			_offsets.append(Vector3.ZERO)
+			looks.append(CitizenMeshes.load_of(&"powder_bar"))
 		if id == MineModels.MINE:
 			_offsets = [Vector3(MineModels.MOUTH, BuildingModels.FLOOR_Y + 0.11, 1.4), Vector3(MineModels.MOUTH, BuildingModels.FLOOR_Y + 0.11, 1.4), MineModels.SHAFT, MineModels.HEAP + Vector3(0, BuildingModels.FLOOR_Y, 0)]
 			for part: StringName in [&"mine_cart", &"mine_load", &"mine_drum", &"ore_big"]:
@@ -458,6 +465,8 @@ static func _good(id: StringName) -> ArrayMesh:
 			OilWork.thing(m, StringName(id + "_big"))
 		&"wine", &"raisins":
 			WineWork.thing(m, StringName(id + "_big"))
+		&"powder", &"saltpetre", &"dung":
+			PowderWork.thing(m, StringName(id + "_big"))
 		&"tar":
 			TarWork.thing(m, &"tar_big")
 		&"coal":

@@ -212,6 +212,13 @@ var _keeping: Dictionary[int, Array] = {}
 ## building and changing places is walked, not jumped.
 var _places: Dictionary[int, Vector3] = {}
 var _behind: Dictionary[int, Vector3] = {}
+## Quarries; how far their blasts were in the last frame; the puffs of the powder mills already seen.
+var _pit_ids: Array[int] = []
+var _blast_seen: Dictionary[int, float] = {}
+var _puffed: Dictionary[int, int] = {}
+## Where something has just gone off, for whoever listens (SoundView takes them away).
+var bangs: Array[Vector3] = []
+var puffs: Array[Vector3] = []
 var _last_time := 0.0
 ## Where the heads of the people drawn in this frame are (for the speech bubbles and for taps).
 var heads: Dictionary[int, Vector3] = {}
@@ -626,13 +633,21 @@ func _process(delta: float) -> void:
 				elif not _on_water(pos):
 					pose = 15.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
 				var keeper: Building = _sim.buildings.buildings.get(c.workplace_id)
-				if keeper and keeper.def_id == GranaryModels.GRANARY and haul.good in LogisticsSystem.RAW_FOOD and not (c.walk and _on_water(pos)):
+				if haul.good == BlackPowder.GOOD and not (c.walk and _on_water(pos)):
+					# nobody wants to be the one who stumbles with this
+					pose = PowderWork.TIPTOE + (fmod(c.walk.progress(time) / PowderWork.STEP, 1.0) * 0.998 if c.walk else 0.0)
+					_show_load(BlackPowder.GOOD, Transform3D(basis, pos + basis * LOAD))
+				elif keeper and keeper.def_id == GranaryModels.GRANARY and haul.good in LogisticsSystem.RAW_FOOD and not (c.walk and _on_water(pos)):
 					# keepers take a sack on the shoulder
 					pose += GranaryWork.SHOULDER - 15.0
 					_show_load(&"grain_sack" if haul.good == &"grain" else &"flour_sack", Transform3D(basis, pos)
 						* Transform3D(Basis(Vector3.BACK, 1.45), GranaryWork.ON_SHOULDER + (Vector3.ZERO if haul.good == &"grain" else Vector3(0.28, -0.03, 0))))
 				else:
 					_show_load(_packed(haul), Transform3D(basis, pos + basis * LOAD))
+			elif c.errand == BlackPowder.GOOD and c.walk and not _on_water(pos):
+				# for the fireworks of the feast
+				pose = PowderWork.TIPTOE + fmod(c.walk.progress(time) / PowderWork.STEP, 1.0) * 0.998
+				_show_load(BlackPowder.GOOD, Transform3D(basis, pos + basis * LOAD))
 			elif c.errand in HarvestFeast.DRINKS and c.walk and not _on_water(pos):
 				# a whole barrel for the feast
 				var gone := c.walk.progress(time)
@@ -674,6 +689,13 @@ func _process(delta: float) -> void:
 				var throw := fposmod(_seconds * 0.55, 1.0)
 				pose = 32.0 + throw * 0.999
 				_scatter(id, throw, pos, yaw, &"dung")
+			elif inside == Indoors.WORK and _pit_ids.has(c.building_id):
+				var b: Building = _sim.buildings.buildings[c.building_id]
+				if behind.length_squared() >= 0.01 and _sim.powder.since(b) >= 0 and BlastWork.carries(_blast_turn(c, b, _sim.building_defs[b.def_id]), _sim.powder.since(b)) != &"":
+					pose = PowderWork.TIPTOE + fmod(behind.length() / PowderWork.STEP, 1.0) * 0.998
+					_show_load(BlackPowder.GOOD, Transform3D(basis, pos + basis * LOAD))
+			elif inside == Indoors.WORK and pose >= PowderWork.TIPTOE and pose < PowderWork.TIPTOE + 2.0:
+				_show_load(BlackPowder.GOOD, Transform3D(basis, pos + basis * LOAD))
 			elif inside == Indoors.WORK and behind.length_squared() >= 0.01 and _crafts.has(c.building_id):
 				var what := _craft_load(c)
 				if what != &"":
@@ -713,6 +735,7 @@ func _process(delta: float) -> void:
 		_moor()
 		_bakeries(time)
 		_leather()
+		_blasts()
 		_blossom_bees()
 		_granaries(time)
 		_storehouses(time)
@@ -2021,7 +2044,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
 		if def.market or def.office or def.bath or def.watch:
 			return Indoors.WORK
-		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == WineryModels.WINERY or def.id == OilMillModels.MILL_HOUSE or def.id == SpiceHouseModels.HOUSE or def.id == DyeHouseModels.HOUSE or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
+		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == PowderMillModels.MILL or def.id == WineryModels.WINERY or def.id == OilMillModels.MILL_HOUSE or def.id == SpiceHouseModels.HOUSE or def.id == DyeHouseModels.HOUSE or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
 		return Indoors.WORK
 	if def.dwellings.is_empty():
@@ -2153,6 +2176,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		return (buildings.field(b.id) as PastureNode).shepherd(b.herd, _sim.tick + _part_of_tick()).at
 	elif def.sown() and buildings and buildings.field(b.id):
 		return _farms(c, b, def).at
+	elif def.pit and how == Indoors.WORK and _hides(c, b, def):
+		local = BlastWork.place(_blast_turn(c, b, def), _sim.powder.since(b) + _part_of_tick())
+		local.z = deg_to_rad(local.z)
 	elif def.pit and how == Indoors.WORK and b.status == ProductionSystem.Status.WORKING:
 		local = StoneWork.job(_spot_of(c, def), ProductionSystem.smooth_progress(b, def, _part_of_tick()))[0]
 		local.z = deg_to_rad(local.z)
@@ -2620,6 +2646,68 @@ func _scatter(who: int, phase: float, at: Vector3, yaw: float, what := &"seed") 
 		_show_load(what, Transform3D(Basis.IDENTITY, p))
 
 
+## Whether a stonecutter has something to do with a blast just now, and not with the stones.
+func _hides(c: Citizen, b: Building, def: BuildingDef) -> bool:
+	var t := _sim.powder.since(b)
+	return t >= 0 and (t >= 4 or _blast_turn(c, b, def) == 0)
+
+
+## 0 = who lights the fuse, then the others.
+func _blast_turn(c: Citizen, b: Building, def: BuildingDef) -> int:
+	var who: int = _sim.powder.lighters.get(b.id, 0)
+	if c.id == who:
+		return 0
+	var own := _spot_of(c, def)
+	if not _sim.population.citizens.has(who):
+		return own + 1
+	return own + (1 if own < _spot_of(_sim.population.citizens[who], def) else 0)
+
+
+## Shields, kegs, fuses, clouds and flying stones at the quarries, and what goes "puff" at the powder mill.
+func _blasts() -> void:
+	var part := _part_of_tick()
+	for id: int in _pit_ids:
+		var b: Building = _sim.buildings.buildings.get(id)
+		if b == null or not b.done:
+			continue
+		var kegs: int = b.input.get(BlackPowder.GOOD, 0)
+		var since := _sim.powder.since(b)
+		var t := since + part if since >= 0 else -1.0
+		var before: float = _blast_seen.get(id, t)
+		_blast_seen[id] = t
+		if before < BlackPowder.BANG and before >= 0.0 and t >= BlackPowder.BANG and t < BlackPowder.BANG + 4:
+			bangs.append(BuildingModels.within(b, Transform3D(Basis.IDENTITY, BlastWork.KEG)).origin)
+		if kegs == 0 and t < 0.0 or _unseen(b, 170.0):
+			continue
+		var walking := false
+		var who: int = _sim.powder.lighters.get(id, 0)
+		if t >= 0.0 and t < BlackPowder.LAID:
+			walking = _behind.has(who) and _behind[who].length_squared() >= 0.01
+		for thing: Array in BlastWork.things(kegs, t, walking, id + _sim.powder.count):
+			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+	for id: int in _sim.powder.puffs:
+		var b: Building = _sim.buildings.buildings.get(id)
+		var t := _sim.tick - _sim.powder.puffs[id] + part
+		if b == null or t > PowderWork.PUFF:
+			continue
+		if not _puffed.has(id) or _puffed[id] != _sim.powder.puffs[id]:
+			_puffed[id] = _sim.powder.puffs[id]
+			puffs.append(BuildingModels.within(b, Transform3D(Basis.IDENTITY, PowderMillModels.ROUND)).origin)
+		if not _unseen(b, 170.0):
+			for thing: Array in PowderWork.puff(t):
+				_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
+
+
+## Somebody black with soot still smokes a little.
+func _smoulders(c: Citizen, at: Transform3D) -> void:
+	var left: int = _sim.powder.sooty[c.id] - _sim.tick
+	if left < BlackPowder.SOOTY - 120:
+		return
+	for i: int in 3:
+		var t := fposmod(_seconds * 0.45 + i / 3.0, 1.0)
+		_show_load(&"smoke_dark", Transform3D(at.basis.scaled_local(Vector3.ONE * (0.6 + t) * (1.0 - t * t)), at * Vector3(0.12 * sin(i * 2.6 + t * 2.0), 1.68 + 0.55 * t, 0.1 * cos(i * 2.0 + t))))
+
+
 ## Pose of a stonecutter, with what is in the hands and the chips.
 func _quarry_pose(c: Citizen, b: Building, def: BuildingDef, chop: float, at: Transform3D, yaw: float) -> float:
 	var job := StoneWork.job(_spot_of(c, def), ProductionSystem.smooth_progress(b, def, _part_of_tick()))
@@ -2694,6 +2782,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return _lodge_pose(b, spot, beat, at)
 	if def.pasture:
 		return _shepherd_pose(c, b, beat, chop, at, yaw)
+	if def.pit and _hides(c, b, def):
+		return BlastWork.pose(_blast_turn(c, b, def), _sim.powder.since(b) + _part_of_tick(), _seconds)
 	var tends := def.sown() and b.status == ProductionSystem.Status.GROWING
 	if not tends and b.status != ProductionSystem.Status.WORKING or spot >= def.work_poses.size():
 		return 0.0
@@ -2713,7 +2803,7 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
 		# at the brewery two push the same bar
-		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE] else c.id * 1.7), b.second, b.recipe)
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, PowderMillModels.MILL] else c.id * 1.7), b.second, b.recipe)
 	if _cranks(c, b):
 		_cranking[b.id] = at
 		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)
@@ -2741,6 +2831,7 @@ func _number_workers() -> void:
 	_sawmills.clear()
 	_coop_ids.clear()
 	_pasture_ids.clear()
+	_pit_ids.clear()
 	_huts.clear()
 	_fisheries.clear()
 	_moorings.clear()
@@ -2750,6 +2841,8 @@ func _number_workers() -> void:
 	for house: Building in _sim.buildings.buildings.values():
 		if (_sim.building_defs[house.def_id] as BuildingDef).harvest == &"fish":
 			_moorings.append(house.id)
+		if (_sim.building_defs[house.def_id] as BuildingDef).pit:
+			_pit_ids.append(house.id)
 		if house.def_id == &"net_house":
 			_net_houses.append(house.id)
 		elif house.def_id == &"hunter_lodge":
@@ -3010,6 +3103,10 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 	data.a = pose
 	if l.stage != Citizen.Stage.CHILD and not _sim.shoes.wears(c):
 		data.g += 64.0
+	if _sim.powder.is_sooty(c):
+		data.g += 128.0
+		if inside != Indoors.BED:
+			_smoulders(c, at)
 	if l.stage == Citizen.Stage.CHILD:
 		# the smaller, the bigger the head
 		data.b += 8 * roundi(remap(at.basis.y.length(), BABY_SIZE, GROWN_CHILD_SIZE, 13.0, 3.0))
@@ -3144,6 +3241,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if pose >= PowderWork.TIPTOE:
+		return &""
 	if pose >= WatchView.ATTENTION:
 		return WatchView.tool_of(pose)
 	if pose >= OilWork.POUR:
@@ -3164,6 +3263,11 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 		if pose >= IronWork.LADLE and pose < IronWork.LADLE + 2.0:
 			return &"iron_ladle"
 		if pose >= IronWork.DIG and pose < IronWork.DIG + 2.0:
+			return &"spade"
+	if outfit == PowderMillModels.MILL and c.act == Citizen.Act.WORK:
+		if pose >= PowderWork.RAKE and pose < PowderWork.RAKE + 2.0:
+			return &"salt_rake"
+		if pose >= PowderWork.DIG and pose < PowderWork.DIG + 2.0:
 			return &"spade"
 	if outfit == TarModels.YARD and c.act == Citizen.Act.WORK:
 		if pose >= TarWork.RAKE:

@@ -129,6 +129,11 @@ func look(c: Citizen, time: float) -> Array:
 	var beat := fposmod(song * 0.5 if song >= 0.0 else ms / STEP, 1.0)
 	var own := fposmod(ms / STEP + c.id * 0.31, 1.0)
 	var playing := feast.begun and music(time).x > 0.0
+	if feast.show_since() >= 0 and role != HarvestFeast.Role.TABLE and role != HarvestFeast.Role.MUSIC:
+		# everybody looks up, a little towards the rockets
+		var stands := _centre + off * (1.15 if role == HarvestFeast.Role.DANCE else 1.0)
+		var way := FireworkView.RACK - off
+		return [Vector4(stands.x, _ground(stands), stands.y, atan2(way.x, way.y)), PowderWork.ADMIRE + fposmod(ms / 3.6 + c.id * 0.37, 1.0) * 0.998]
 	var pose := 0.0
 	var up := 0.0
 	var yaw := atan2(-off.x, -off.y)
@@ -165,7 +170,7 @@ func look(c: Citizen, time: float) -> Array:
 				pose = 70.0 + (own if c.id % 4 else beat) * 0.99
 			elif c.id % 4 == 0 and feast.begun:
 				pose = 17.0 + own
-			if feast.begun and c.id % 4 and c.stage != Citizen.Stage.CHILD and not feast.barrels.is_empty() and (c.id + floori(time / 26.0)) % 3 != 0:
+			if feast.begun and c.id % 4 and c.stage != Citizen.Stage.CHILD and not feast.drinks().is_empty() and (c.id + floori(time / 26.0)) % 3 != 0:
 				# a sip now and then, between the claps
 				pose = BreweryWork.TASTE + fposmod(ms / 5.2 + c.id * 0.31, 1.0) * 0.99
 	var at := _centre + off
@@ -205,10 +210,13 @@ func _build() -> void:
 	_add(_poles(false), Vector3(_centre.x, 0, _centre.y))
 	_add(_wreath(), Vector3(_centre.x, _ground(_centre + Vector2(0, -5.2)), _centre.y - 5.2))
 	var side := -1.0
-	for good: StringName in _sim.feast.barrels:
+	for good: StringName in _sim.feast.drinks():
 		var here := _centre + Vector2(side, 1.0) * BARREL_AT
 		_node(_barrel(good).build(), _wood, Vector3(here.x, _ground(here), here.y))
 		side = 1.0
+	if _sim.feast.barrels.has(BlackPowder.GOOD):
+		var rockets := _centre + FireworkView.RACK
+		_node(FireworkView.rack().build(), _wood, Vector3(rockets.x, _ground(rockets), rockets.y))
 	_lamps = _node(_poles(true).build(), _glow, Vector3(_centre.x, 0, _centre.y))
 	for i: int in 8:
 		var d := Vector2.ZERO if i == 0 else Vector2.from_angle(i * TAU / 7.0) * (0.42 + 0.1 * (i % 2))

@@ -6,7 +6,7 @@
 script = ExtResource("1_4tlcg")
 id = &"quarry"
 display_name = "Kamieniołom"
-description = "Kamieniarze wycinają bloki z dużej skały. Postaw go obok niej, a sam się do niej przyklei; przy jednej skale zmieści się kilka. Kamień się nie kończy. Przyda się do nabrzeży."
+description = "Kamieniarze wycinają bloki z dużej skały. Postaw go obok niej, a sam się do niej przyklei; przy jednej skale zmieści się kilka. Kamień się nie kończy. Z beczką prochu raz dziennie robią odstrzał: wszyscy za osłonę, palce w uszy i bum, osiem kamieni naraz. Przyda się do nabrzeży."
 category = &"production"
 footprint = Vector2i(8, 8)
 build_cost = Dictionary[StringName, int]({
@@ -24,6 +24,9 @@ recipe_outputs = Dictionary[StringName, int]({
 &"stone": 2
 })
 recipe_time = 100
+extra_inputs = Dictionary[StringName, int]({
+&"powder": 2
+})
 wall_color = Color(0.6, 0.58, 0.55, 1)
 roof_color = Color(0.5, 0.4, 0.3, 1)
 wall_height = 2.0

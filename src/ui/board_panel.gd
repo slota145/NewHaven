@@ -308,7 +308,7 @@ func _next_guest() -> void:
 		var grid := GridContainer.new()
 		grid.columns = 4
 		grid.add_theme_constant_override("h_separation", 12)
-		grid.add_theme_constant_override("v_separation", 4)
+		grid.add_theme_constant_override("v_separation", 0)
 		_side.add_child(grid)
 		for good: StringName in who.wants:
 			var n := guests.spare(good)

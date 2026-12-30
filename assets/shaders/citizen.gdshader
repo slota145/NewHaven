@@ -42,6 +42,9 @@
 //   290..291 = lifting the lantern and looking around, 292..293 = the left hand to the heart, 294..295 = asleep on the halberd,
 //   296..297 = a wooden sword against a dummy, 298..299 = and stuck in it, 300..301 = polishing a shield, 302..303 = a hand
 //   above the eyes, 304..305 = giving orders (WatchView),
+//   306..307 = on tiptoe with a barrel, 308..309 = on one knee with the fingers in the ears, 310..311 = shaking a sieve,
+//   312..313 = black with soot: first stiff, then a cough, 314..315 = looking up at fireworks, 316..317 = standing with the
+//   fingers in the ears (PowderWork). 128 more in INSTANCE_CUSTOM.y = soot on everything but the eyes,
 //   274..275 = lifting wet cloth out of a vat, 276..277 = blue hands, and then a blue cheek (DyeWork),
 //   258..259 = pouring a thin stream from a jug, on one leg (OilWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
@@ -75,6 +78,7 @@ const float ARM_X = 0.33;
 varying vec3 tint;
 varying vec3 local_pos;
 varying flat float smeared;  // a blue hand on the cheek
+varying flat float soot;
 varying flat float glow;  // flames and red-hot iron
 
 vec3 to_linear(vec3 c) {
@@ -114,6 +118,8 @@ void vertex() {
 	int slot = int(round(UV.x));
 	int bone = int(round(UV.y));
 	int lower = int(round(INSTANCE_CUSTOM.y));
+	soot = lower >= 128 && slot != 5 && slot != 6 && slot != 10 ? 1.0 : 0.0;
+	lower %= 128;
 	int head = int(round(INSTANCE_CUSTOM.z));
 	float seed = fract(float(INSTANCE_ID) * 0.6180339 + INSTANCE_CUSTOM.x * 0.13);
 	float pose = INSTANCE_CUSTOM.w;
@@ -148,7 +154,7 @@ void vertex() {
 		}
 	} else if (slot >= 5) {
 		// eyes: they blink now and then, and are shut in bed
-		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || (pose > 270.05 && pose < 271.5 && VERTEX.x > 0.0) || (pose > 272.3 && pose < 272.75) || (pose > 294.03 && pose < 294.86) || fract(TIME * 0.23 + seed) < 0.035;
+		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || (pose > 270.05 && pose < 271.5 && VERTEX.x > 0.0) || (pose > 272.3 && pose < 272.75) || (pose > 294.03 && pose < 294.86) || (pose > 307.999 && pose < 309.5) || pose > 315.999 || fract(TIME * 0.23 + seed) < 0.035;
 		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
 	}
 	if (pose > 245.5 && pose < 249.5 && (slot == 7 || slot == 8 || bone == 8 || bone == 9)) {
@@ -190,6 +196,78 @@ void vertex() {
 		lean = 0.018 * sin(t * 0.37);
 		arm = vec2(0.03 * sin(t * 1.3), -0.03 * sin(t * 1.3));
 		nod = 0.05 * sin(t * 0.6);
+	} else if (pose > 305.5) {
+		// at the powder mill, and wherever there is a barrel from it
+		int kind = int(floor(pose * 0.5)) * 2;
+		float t = pose - float(kind);
+		float a = t * TAU;
+		float s = sin(a);
+		float c = cos(a);
+		if (kind == 306) {
+			// high knees, short steps, and a look to both sides
+			hip = vec2(s, -s) * 0.34 - 0.3;
+			knee = 0.42 + 1.05 * vec2(max(-c, 0.0), max(c, 0.0));
+			jump = 0.05 + 0.02 * abs(s);
+			arm = vec2(-0.85);
+			elbow = vec2(-0.85);
+			grip = 0.42;
+			bend = -0.05;
+			lean = 0.07 * s;
+			nod = 0.06;
+			turned = 0.0;
+		} else if (kind == 308 || kind == 316) {
+			float shiver = 0.02 * sin(TIME * 17.0 + seed * 40.0);
+			arm = vec2(-1.95 + 0.05 * s, -1.95 - 0.05 * s) + shiver;
+			elbow = vec2(-1.95);
+			spread = vec2(0.32);
+			nod = 0.3 + shiver;
+			if (kind == 308) {
+				hip = vec2(-1.5, -0.12);
+				knee = vec2(1.55, 1.72);
+				bend = 0.42 + 0.02 * s;
+			} else {
+				bend = 0.14 + 0.02 * s;
+				hip = vec2(-0.2, -0.2);
+				knee = vec2(0.36, 0.36);
+				lean = 0.04 * sin(a * 0.5);
+			}
+		} else if (kind == 310) {
+			arm = vec2(-0.78) + vec2(0.1, -0.1) * s;
+			elbow = vec2(-0.72);
+			grip = 0.1;
+			lean = 0.09 * s;
+			twist = 0.1 * s;
+			bend = 0.1;
+			nod = 0.22;
+			hip = vec2(-0.05, 0.12);
+			knee = vec2(0.1, 0.05);
+		} else if (kind == 312) {
+			// nobody moves; then a cough that shakes the whole figure, and a look at the own hands
+			float still = 1.0 - smoothstep(0.24, 0.32, t);
+			float cough = smoothstep(0.3, 0.38, t) * (1.0 - smoothstep(0.66, 0.74, t));
+			float look = smoothstep(0.72, 0.8, t);
+			float shake = pow(max(sin(t * 70.0), 0.0), 2.0) * cough;
+			arm = vec2(-0.15 * still - 0.75 * look, -0.15 * still - 1.5 * cough - 0.75 * look);
+			elbow = vec2(-0.2 - 0.9 * look, -0.2 - 1.75 * cough - 0.9 * look);
+			spread = vec2(0.75 * still + 0.12, 0.75 * still + 0.1);
+			grip = 0.2 * cough;
+			bend = -0.05 * still + 0.12 * cough + 0.3 * shake;
+			nod = 0.2 * shake + 0.35 * look;
+			hip = vec2(-0.08, 0.12) * cough;
+			knee = vec2(0.2, 0.1) * cough;
+			lean = 0.03 * sin(t * 25.0) * look;
+		} else {
+			// one hand goes up and points, now and then both and a little jump
+			float point = smoothstep(0.08, 0.18, t) * (1.0 - smoothstep(0.52, 0.62, t));
+			float joy = smoothstep(0.66, 0.72, t) * (1.0 - smoothstep(0.9, 0.98, t));
+			arm = vec2(-2.5 * joy, -2.45 * point - 2.6 * joy);
+			elbow = vec2(-0.25 - 0.3 * joy * s, -0.12 - 0.2 * joy);
+			spread = vec2(0.06 + 0.3 * joy, 0.1 + 0.25 * joy);
+			bend = -0.1;
+			nod = -0.42 + 0.05 * s;
+			turned = 0.12 * sin(TIME * 0.6 + seed * 40.0);
+			jump = 0.12 * joy * abs(sin(t * 42.0));
+		}
 	} else if (pose > 283.5) {
 		// the guards
 		int kind = int(floor(pose * 0.5)) * 2;
@@ -1990,6 +2068,12 @@ void fragment() {
 		bool palm = q.x >= 0.0 && q.x <= 4.0 && q.y >= 0.0 && q.y <= 2.0;
 		bool finger = q.y > 2.0 && q.y <= 5.0 && mod(q.x, 2.0) < 0.5 && q.x >= 0.0 && q.x <= 4.0;
 		c = palm || finger ? vec3(0.17, 0.30, 0.62) : c;
+	}
+	if (soot > 0.5) {
+		// smudges in little voxels: here thick, there one still sees who it is
+		vec3 q = floor(local_pos * 26.0 + 0.01);
+		float thick = 0.62 + 0.38 * hash(q) - 0.4 * step(0.8, hash(floor(local_pos * 11.0 + 0.3) + 7.0));
+		c = mix(c, vec3(0.21, 0.20, 0.20) * (0.8 + 0.4 * hash(q + 3.0)), clamp(thick, 0.0, 0.93));
 	}
 	ALBEDO = to_linear(c * (0.95 + 0.09 * h));
 	EMISSION = ALBEDO * glow * 1.4;

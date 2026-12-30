@@ -236,7 +236,7 @@ func _decide(c: Citizen) -> void:
 			_go(c, Citizen.Act.BRING, door_cell(hut), 1, hut.id)
 			return
 		_put_wood(c, hut)
-	if c.errand in HarvestFeast.DRINKS and _sim.feast.brings(c):
+	if c.errand in HarvestFeast.BROUGHT and _sim.feast.brings(c):
 		return
 	if c.errand == FishMarket.FISH:
 		if _sim.market.go_on(c):
@@ -842,7 +842,7 @@ func _arrive(c: Citizen) -> void:
 		if not _sim.market.go_on(c):
 			_decide(c)
 	elif c.act == Citizen.Act.ERRAND:
-		if c.errand in HarvestFeast.DRINKS or c.errand == &"" and _sim.feast.rollers.has(c.id):
+		if c.errand in HarvestFeast.BROUGHT or c.errand == &"" and _sim.feast.rollers.has(c.id):
 			if not _sim.feast.brings(c):
 				_decide(c)
 		elif not _sim.comforts.go_on(c):

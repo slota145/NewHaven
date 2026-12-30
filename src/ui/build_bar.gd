@@ -158,6 +158,9 @@ func _fill() -> void:
 			card.praise("skarb", GiftRow.GOLD)
 		if def.fertile != &"":
 			card.praise("żyzność")
+		if not _sim.buildings.allowed(def):
+			card.praise("przywilej", GiftRow.GOLD)
+			card.tooltip_text += "\nNajpierw przywilej z Księgi: „%s”." % _sim.privileges.def(def.privilege).title
 		if _sim.gifts.percent(id):
 			card.praise("+%d%%" % _sim.gifts.percent(id))
 		card.pressed.connect(func() -> void:

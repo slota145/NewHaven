@@ -79,6 +79,7 @@ var spring: HotSpring
 var bath: BathLife
 ## The guards of the watch houses.
 var watch: NightWatch
+var powder: BlackPowder
 ## What this land is known for.
 var gifts: LandGifts
 var chronicle: Chronicle
@@ -126,6 +127,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	spring = HotSpring.new(self)
 	bath = BathLife.new(self)
 	watch = NightWatch.new(self)
+	powder = BlackPowder.new(self)
 	buildings = BuildingSystem.new(self)
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
@@ -239,6 +241,7 @@ func step() -> void:
 	tavern.step()
 	bath.step()
 	watch.step()
+	powder.step()
 	chores.step()
 	tarring.step()
 	fitting.step()
@@ -305,6 +308,7 @@ func to_dict() -> Dictionary:
 		"spring": spring.to_dict(),
 		"bath": bath.to_dict(),
 		"watch": watch.to_dict(),
+		"powder": powder.to_dict(),
 		"chores": chores.to_dict(),
 		"tarring": tarring.to_dict(),
 		"fitting": fitting.to_dict(),
@@ -412,6 +416,7 @@ func from_dict(d: Dictionary) -> void:
 	tavern.from_dict(d.get("tavern", {}))
 	bath.from_dict(d.get("bath", {}))
 	watch.from_dict(d.get("watch", {}))
+	powder.from_dict(d.get("powder", {}))
 	chores.from_dict(d.get("chores", {}))
 	tarring.from_dict(d.get("tarring", {}))
 	fitting.from_dict(d.get("fitting", {}))

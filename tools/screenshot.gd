@@ -219,6 +219,10 @@ func _run() -> void:
 		await _ore(game, out, part)
 		quit()
 		return
+	if part.begins_with("powder_"):
+		await _powder(game, out, part)
+		quit()
+		return
 	if part.begins_with("tar_"):
 		await _tar(game, out, part)
 		quit()
@@ -7591,6 +7595,165 @@ func _tar(game: Node, out: String, part: String) -> void:
 	_look(game, middle, 20.0, 15.0)
 	await _frames(40)
 	_save(out, "work_wide")
+
+
+## Black powder: the mill (powder_look, _site, _open, _work, _bed, _puff), a blast in the quarry (powder_blast, _near) and
+## the fireworks of the feast (powder_show).
+func _powder(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	sim.privileges.grant(&"black_powder")
+	sim.weather.forced = 0.0
+	sim.population.add_settlers(16 if part == "powder_show" else 4, 8 if part == "powder_show" else 0)
+	sim.stockpile.add(&"bread", 900)
+	var size := sim.region.size
+	if part == "powder_show":
+		sim.stockpile.add(&"cider", 90)
+		sim.stockpile.add(&"powder", 4)
+		_place_apart(sim, &"storehouse")
+		for i: int in 5:
+			_place_apart(sim, &"house_medium")
+		_hour(sim, 12)
+		sim.farming.harvest_year = 0
+		_hour(sim, 18)
+		var feast := sim.feast
+		_clear_around(game, feast.place, 22.0)
+		for i: int in 200:
+			sim.step()
+			var with := sim.population.citizens.values().filter(func(c: Citizen) -> bool: return c.errand == &"powder" and c.errand_n > 0 and c.walk != null)
+			if not with.is_empty() and with[0].walk.progress(sim.tick) > 6.0:
+				_look(game, sim.routine.cell_now(with[0]), 40.0, 7.0)
+				_arrive(game)
+				await _frames(8)
+				_save(out, "tiptoe")
+				break
+		while feast.show_since() < 0 and sim.calendar.minute_of_day(sim.tick) < 23 * 60:
+			sim.step()
+		print("ERROR? show ", feast.show_since(), " ", feast.barrels)
+		for i: int in 5:
+			for k: int in 8:
+				sim.step()
+			_look(game, feast.place, [30.0, 30.0, 200.0, 20.0, 110.0][i], [34.0, 48.0, 44.0, 15.0, 60.0][i])
+			_arrive(game)
+			await _frames(10)
+			_save(out, "show_%d" % i)
+		return
+	if part in ["powder_blast", "powder_near"]:
+		var rock: RegionShape.Rock = RegionShape.of(sim.region).rocks[0]
+		var spot := RockFace.nearest(sim, sim.building_defs[&"quarry"], Vector2i(rock.at) + Vector2i(-14, 0), 34)
+		var q: Building = sim.buildings.buildings[sim.buildings.place(&"quarry", Vector2i(spot.x, spot.y), spot.z)]
+		sim.scheduler.cancel(q.finish_event)
+		sim.buildings._on_finished({"data": {"id": q.id}})
+		_clear_around(game, size * int(q.middle().y) + int(q.middle().x), 9.0)
+		_hour(sim, 9)
+		q.input[&"powder"] = 2
+		while sim.powder.since(q) < 0 and sim.calendar.minute_of_day(sim.tick) < 17 * 60:
+			sim.step()
+		print("ERROR? since ", sim.powder.since(q), " workers ", q.workers)
+		var turn := spot.z * 90.0 + 25.0 + (0.0 if part == "powder_blast" else 170.0)
+		for goal: int in ([4, 12, 25, 34, 35] if part == "powder_blast" else [4, 20, 37, 47, 53]):
+			while sim.powder.since(q) >= 0 and sim.powder.since(q) < goal:
+				sim.step()
+				await process_frame
+			if goal > 20:
+				_arrive(game)
+			_look_at(game, q, Vector3(-0.5, 1.0, 1.0), turn, 12.0 if part == "powder_blast" else 8.0)
+			await _frames(3)
+			_save(out, "blast_%d" % goal)
+		return
+	@warning_ignore("integer_division")
+	var camp := Vector2i(sim.routine.camp() % size, sim.routine.camp() / size)
+	var o := Vector2i.ZERO
+	for r: int in range(24, 80, 3):
+		for x: int in range(-r, r + 1, 3):
+			for z: int in range(-r, r + 1, 3 if absi(x) == r else maxi(r * 2, 1)):
+				var at := camp + Vector2i(x, z)
+				if o == Vector2i.ZERO and sim.buildings.check(&"powder_mill", at, 0) == BuildingSystem.Problem.NONE:
+					o = at
+		if o != Vector2i.ZERO:
+			break
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"powder_mill", o, 0)]
+	sim.scheduler.cancel(b.finish_event)
+	var middle := size * int(b.middle().y) + int(b.middle().x)
+	_clear_around(game, middle, 16.0)
+	_hour(sim, 10)
+	if part == "powder_site":
+		for p: float in [0.1, 0.35, 0.6, 0.8, 0.95]:
+			b.started_tick = sim.tick - roundi(p * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look(game, middle, 25.0, 24.0)
+			await _frames(10)
+			_save(out, "site_%d" % roundi(p * 100.0))
+		return
+	sim.buildings._on_finished({"data": {"id": b.id}})
+	game.citizens_view._stations_old = true
+	_hour(sim, 9)
+	b.input = {&"coal": 4, &"saltpetre": 5, &"dung": 3}
+	b.output[&"powder"] = 8
+	if part == "powder_look":
+		for yaw: float in [25.0, 335.0, 90.0, 200.0]:
+			_look(game, middle, yaw, 23.0)
+			await _frames(12)
+			_save(out, "around_%d" % roundi(yaw))
+		_look(game, middle, 25.0, 70.0)
+		await _frames(10)
+		_save(out, "far")
+		return
+	var def: BuildingDef = sim.building_defs[&"powder_mill"]
+	for i: int in 900:
+		sim.step()
+		b.input = {&"coal": 4, &"saltpetre": 5, &"dung": 3}
+		b.output[&"powder"] = 8
+		var who := sim.workforce.workers_of(b.id)
+		if who.size() > 1 and who.all(func(c: Citizen) -> bool: return c.act == Citizen.Act.WORK and c.walk == null) and b.status == ProductionSystem.Status.WORKING:
+			break
+	game.runner.clock.set_paused(true)
+	b.cycle_active = true
+	if part == "powder_book":
+		game._ui.visible = false
+		b.work = roundi(0.88 * ProductionSystem.cycle_work(b, def))
+		_look(game, middle, 25.0, 17.0)
+		await _frames(25)
+		_save(out, "black_powder")
+		return
+	b.recipe = 1 if part == "powder_bed" else 0
+	if part == "powder_work2":
+		game.buildings_view.open(b.id)
+	if part == "powder_puff":
+		b.work = roundi(0.05 * ProductionSystem.cycle_work(b, def))
+		for one: Citizen in sim.workforce.workers_of(b.id):
+			sim.powder.sooty[one.id] = sim.tick + BlackPowder.SOOTY
+		for t: int in [1, 4, 9, 15]:
+			sim.powder.puffs[b.id] = sim.tick - t
+			_look(game, middle, 25.0, 17.0)
+			game.citizens_view._process(0.0)
+			_arrive(game)
+			await _frames(8)
+			_save(out, "puff_%d" % t)
+		sim.powder.puffs.clear()
+		for yaw: float in [20.0, 75.0]:
+			_look_at(game, b, Vector3(-1.0, 0.9, -1.0), yaw, 6.0)
+			await _frames(8)
+			_save(out, "sooty_%d" % roundi(yaw))
+		return
+	if part == "powder_open":
+		b.work = roundi(0.4 * ProductionSystem.cycle_work(b, def))
+		game.build_tool.selected.emit(b.id)
+		_look(game, middle, 25.0, 18.0)
+		_arrive(game)
+		await _frames(30)
+		_save(out, "open")
+		return
+	for goal: float in ([0.05, 0.3, 0.68, 0.88] if part.begins_with("powder_work") else [0.2, 0.7]):
+		b.work = roundi(goal * ProductionSystem.cycle_work(b, def))
+		for one: int in ([0] if part == "powder_work2" else [1] if part == "powder_work" else [0, 1]):
+			var at := PowderWork.place(one, goal, b.second)
+			_look_at(game, b, Vector3(at.x, 0.9, at.y), 40.0 if one == 0 else (-35.0 if goal < 0.7 else -60.0), 6.5)
+			game.citizens_view._process(0.0)
+			_arrive(game)
+			await _frames(8)
+			_save(out, "work_%d_%d" % [roundi(goal * 100.0), one])
 
 
 ## A ship of ours at the quay of the harbour, and its sailors with tar.

@@ -30,6 +30,9 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"tree_falls": [["tree_a"], -3.0, SoundSettings.WORK],
 	&"tree_lands": [["tree_b"], 0.0, SoundSettings.WORK],
 	&"load_down": [["load_down_a"], -10.0, SoundSettings.WORK],
+	&"boom": [["boom_a"], 0.0, SoundSettings.WORK],
+	&"poof": [["boom_a"], -15.0, SoundSettings.WORK],
+	&"rocket": [["rocket_a", "rocket_b"], -9.0, SoundSettings.WORK],
 	&"cheer": [["cheer_a"], -8.0, SoundSettings.WORK],
 	&"purr": [["purr_a", "purr_b"], -7.0, SoundSettings.NATURE],
 	&"flock": [["wings_a"], -9.0, SoundSettings.NATURE],
@@ -59,6 +62,8 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"place": [["place_a"], -9.0, SoundSettings.INTERFACE],
 	&"done": [["done_b", "done_c"], -11.0, SoundSettings.INTERFACE],
 }
+## What is heard much farther than everything else (m).
+const FAR_AWAY: Dictionary[StringName, float] = {&"boom": 190.0, &"rocket": 170.0}
 ## Sounds without an end: [recordings, volume (dB), bus]. Several recordings of different length play together, so that
 ## the ear does not find where they begin again.
 const LOOPS: Dictionary[StringName, Array] = {

@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING, NO_PRIVILEGE, NEAR_HOMES, NEAR_POWDER }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -23,6 +23,9 @@ const PROBLEM_TEXT := {
 	Problem.NO_SEA: "Sól jest w morzu, więc morze musi być tuż obok",
 	Problem.NO_SPRING: "Łaźnia musi objąć gorące źródło",
 	Problem.SPRING: "Tu bije gorące źródło: to miejsce na łaźnię",
+	Problem.NO_PRIVILEGE: "Najpierw przywilej „Czarny proch” z Księgi Przywilejów",
+	Problem.NEAR_HOMES: "Za blisko domów albo ognia: prochownia lubi samotność (%d m odstępu)" % BlackPowder.SAFE,
+	Problem.NEAR_POWDER: "Za blisko prochowni: tu nikt nie chce mieszkać ani palić ognia (%d m odstępu)" % BlackPowder.SAFE,
 	Problem.TOO_SMALL: "Za małe pole",
 	Problem.TOO_BIG: "Za duże pole",
 }
@@ -130,6 +133,8 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 		return Problem.UNKNOWN
 	if not _sim.gifts.allows(def):
 		return Problem.NOT_HERE
+	if not allowed(def):
+		return Problem.NO_PRIVILEGE
 	var map := _sim.region
 	var rect := Rect2i(origin, rotated_size(def, rotation))
 	if rect.position.x < 0 or rect.position.y < 0 or rect.end.x > map.size or rect.end.y > map.size:
@@ -195,9 +200,16 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 		return Problem.NO_WATER
 	if def.harvest == ProductionSystem.SALT and not _sim.region.sea_within(rect, def.work_radius):
 		return Problem.NO_SEA
+	if _sim.powder.too_near(def, rect):
+		return Problem.NEAR_HOMES if def.id == BlackPowder.MILL else Problem.NEAR_POWDER
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
 		return Problem.COST
 	return Problem.NONE
+
+
+## The king has allowed it, or nobody asks him.
+func allowed(def: BuildingDef) -> bool:
+	return def.privilege == &"" or _sim.setup.free_building or def.privilege in _sim.privileges.granted or _sim.privileges.def(def.privilege) == null
 
 
 ## Height (steps) of the quay a building would stand on, -1 = it stands on the ground.

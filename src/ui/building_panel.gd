@@ -512,6 +512,8 @@ func _refresh() -> void:
 		lines.append("Czekają na świeże przyprawy z ogrodu. Na woreczki biorą wełnę dopiero wtedy, gdy starcza jej na płaszcze dla wszystkich.")
 	elif def.id == &"dye_house" and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Czekają na urzet z pola i drewno pod kadzie. Na sukno biorą wełnę dopiero wtedy, gdy starcza jej na płaszcze dla wszystkich.")
+	elif def.id == BlackPowder.MILL and status == ProductionSystem.Status.NO_INPUT:
+		lines.append("Czekają na węgiel drzewny ze smolarni i na saletrę. Saletra rośnie tu sama w grządkach, gdy krowiarz albo świniarz przywiezie taczkę obornika.")
 	elif def.id == &"oil_mill" and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Oliwiarze biorą tylko nadwyżkę oliwek: najpierw każdy ma co jeść, na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))
 	elif def.luxury and status == ProductionSystem.Status.NO_INPUT:
@@ -566,6 +568,10 @@ func _refresh() -> void:
 			lines.append("Narzędzia z kuźni: praca o 1/5 szybsza, jeszcze %s" % days_text(sharp))
 		elif _sim.stockpile.amount(ToolKits.GOOD) > 0:
 			lines.append("Narzędzia z kuźni są już w drodze")
+	if def.id == &"quarry" and _sim.powder.since(b) >= 0:
+		lines.append("Odstrzał! Wszyscy za tarczę, palce w uszy.")
+	elif def.id == &"quarry" and b.input.get(BlackPowder.GOOD, 0) > 0:
+		lines.append("Beczułki prochu: %d. Raz dziennie wielkie BUM i od razu %d bloków kamienia." % [b.input[BlackPowder.GOOD], BlackPowder.STONE])
 	if def.id == HorseShoes.FORGE:
 		var visit := _sim.horse_shoes.at_forge(b.id)
 		if visit:

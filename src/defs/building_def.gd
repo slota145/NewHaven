@@ -102,6 +102,12 @@ extends Resource
 ## A watch house: its guards work in shifts, also at night, and walk around (the night watch in the simulation).
 @export var watch := false
 @export var pool := Rect2i()
+## The royal page that allows it (empty = none is needed).
+@export var privilege: StringName = &""
+## What it gladly uses, but works as well without: how much of it is kept ready there.
+@export var extra_inputs: Dictionary[StringName, int] = {}
+## Goods that are only made for its own use and never leave it, or come there without a store.
+@export var inner_goods: Array[String] = []
 ## The harbour master's office with the board of ships.
 @export var office := false
 ## Its workers drive carts (one each), which go only on roads.

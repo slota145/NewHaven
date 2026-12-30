@@ -62,9 +62,17 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		out[&"baby"] = 1.0
 		return out
 	var home: Household = _sim.population.households.get(c.household_id)
+	if c.errand == BlackPowder.GOOD and c.errand_n > 0 or c.basket_good == BlackPowder.GOOD and c.basket > 0:
+		out[&"powder_haul"] = 12.0
+		return out
+	if _sim.feast.show_since() >= 0 and _sim.feast.is_here(c):
+		out[&"fireworks"] = 9.0
+		return out
+	if _sim.powder.is_sooty(c):
+		out[&"sooty"] = 14.0
 	if _sim.feast.is_here(c) or c.act == Citizen.Act.FEAST:
 		out[&"feast"] = 6.0
-		if c.stage != Citizen.Stage.CHILD and not _sim.feast.barrels.is_empty():
+		if c.stage != Citizen.Stage.CHILD and not _sim.feast.drinks().is_empty():
 			out[&"feast_drinks"] = 4.0
 		if child:
 			out[&"child"] = 1.0
@@ -218,6 +226,9 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 		out[&"bear_keeper"] = 6.0
 	if SpeechLines.LINES.has(work.def_id):
 		out[work.def_id] = 5.0 if c.act != Citizen.Act.STROLL else 2.0
+	var blast := _sim.powder.since(work)
+	if blast >= 0 and c.act == Citizen.Act.WORK:
+		out[&"blast" if blast < BlackPowder.BANG else &"after_blast"] = 16.0
 	if _sim.watch.is_sergeant(c) and c.act == Citizen.Act.WORK:
 		out[&"sergeant"] = 7.0
 	if c.basket_good == Truffles.LEASH and _sim.truffles.outings.has(c.id):

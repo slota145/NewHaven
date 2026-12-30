@@ -37,7 +37,7 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, PowderMillModels.MILL, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
@@ -55,6 +55,8 @@ static func place(id: StringName, turn: int, p: float, second := false, recipe :
 		return PotteryWork.place(turn, p, recipe)
 	if id == TarModels.YARD:
 		return TarWork.place(turn, p)
+	if id == PowderMillModels.MILL:
+		return PowderWork.place(turn, p, recipe == 1)
 	if id == WineryModels.WINERY:
 		return WineWork.place(turn, p, second)
 	if id == OilMillModels.MILL_HOUSE:
@@ -92,6 +94,8 @@ static func pose(id: StringName, turn: int, p: float, time: float, second := fal
 		return PotteryWork.pose(turn, p, time, recipe)
 	if id == TarModels.YARD:
 		return TarWork.pose(turn, p, time)
+	if id == PowderMillModels.MILL:
+		return PowderWork.pose(turn, p, time, recipe == 1)
 	if id == WineryModels.WINERY:
 		return WineWork.pose(turn, p, time, second)
 	if id == OilMillModels.MILL_HOUSE:
@@ -148,6 +152,8 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 		return PotteryWork.carries(turn, p, recipe)
 	if id == TarModels.YARD:
 		return TarWork.carries(turn, p)
+	if id == PowderMillModels.MILL:
+		return PowderWork.carries(turn, p, recipe == 1)
 	if id == WineryModels.WINERY:
 		return WineWork.carries(turn, p, recipe)
 	if id == OilMillModels.MILL_HOUSE:
@@ -176,6 +182,8 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 		return PotteryWork.things(b, p, walking, time)
 	if b.def_id == TarModels.YARD:
 		return TarWork.things(b, p, walking, time)
+	if b.def_id == PowderMillModels.MILL:
+		return PowderWork.things(b, p, walking, time)
 	if b.def_id == WineryModels.WINERY:
 		return WineWork.things(b, p, walking, time)
 	if b.def_id == OilMillModels.MILL_HOUSE:

@@ -438,6 +438,10 @@ static func load_of(good: StringName) -> ArrayMesh:
 			PotteryWork.thing(b, good)
 		&"tar", &"tar_barrel", &"tar_barrel_open", &"tar_bucket", &"tar_wood", &"tar_log", &"tar_turf0", &"tar_turf1", &"tar_turf2", &"tar_turf3", &"tar_coals", &"tar_stream", &"tar_drop", &"tar_pool", &"tar_smoke", &"tar_strands":
 			TarWork.thing(b, good)
+		&"powder", &"powder_barrel", &"saltpetre", &"saltpetre_heap", &"dung_heap", &"powder_bar", &"powder_roller", &"powder_mash", &"powder_dust", &"powder_grain", &"powder_tub", &"powder_sieve", &"smoke_white", &"smoke_dark":
+			PowderWork.thing(b, good)
+		&"blast_shield", &"blast_stone", &"fuse", &"flash":
+			BlastWork.thing(b, good)
 		&"grapes", &"grapes_empty", &"grape_bunch", &"grape", &"vine_leaf", &"grape_hod", &"grape_hod_empty":
 			VineModels.thing(b, good)
 		&"olives", &"olive_sheet", &"olive_sheet_half", &"olive_sheet_full", &"olive_haul", &"olive_bundle", &"olive_roll", &"olive_rake", &"olive", &"olive_green", &"olive_leaf":

@@ -51,7 +51,7 @@ func _model(def: BuildingDef) -> void:
 	for progress: float in [0.0, 0.2, 0.5, 0.7, 0.9]:
 		heights.append(snappedf(BuildingModels.build(def, b, progress).get_aabb().end.y, 0.1))
 	# the linden tree of the inn was there before the house, and so were the boulders of the hot spring
-	check((InnModels.has(def) or BathModels.has(def) or heights[0] < 1.4 and heights[1] < 2.6) and heights[2] > 4.0 and heights[4] > heights[1], "%s: built in stages %s" % [def.id, heights])
+	check((InnModels.has(def) or BathModels.has(def) or heights[0] < 1.4 and heights[1] < 2.6) and heights[2] > (2.2 if def.id == PowderMillModels.MILL else 4.0) and heights[4] > heights[1], "%s: built in stages %s" % [def.id, heights])
 	b.done = true
 	# nobody works inside a thing: around the chest of everyone at a station there is only air
 	var faces := (WorkshopModels.parts(def, b)["base"] as ArrayMesh).get_faces()

@@ -315,7 +315,7 @@ for sub in ('symbols', 'icons'):
 letters()
 book()
 if sys.argv[1:2] == ['book']:  # and the pictures from the game: a strip of the middle
-    for n in ('deep_harbour', 'big_fields'):
+    for n in ('deep_harbour', 'big_fields', 'black_powder'):
         p = Image.open(os.path.join(sys.argv[2], n + '.png')).convert('RGB')
         w = p.width
         h = round(w * .35)

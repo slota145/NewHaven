@@ -30,6 +30,7 @@ var citizens: CitizensView
 var ships: ShipView
 var fleet: FleetView
 var feast: FeastView
+var fireworks: FireworkView
 var tavern: TavernView
 var bath: BathView
 ## What was played, newest last (for the tests).
@@ -141,7 +142,7 @@ func _on_chronicle(entry: Dictionary) -> void:
 	match String(entry.get("k", "")):
 		"ship_sighted", "ship_moored", "ship_launched", "mail_back", "guest_moored":
 			UiSound.play(&"bell", 5000)
-		"first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_woad", "first_bath", "first_watch", "tavern_gold", "feast_today":
+		"first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_woad", "first_bath", "first_watch", "first_powder", "tavern_gold", "feast_today":
 			UiSound.play(&"done", 4000)
 
 
@@ -195,7 +196,7 @@ func work_volume() -> float:
 
 ## Plays a sound at a place, if it is near enough and a voice is free.
 func play(what: StringName, at: Vector3, strength := 1.0) -> void:
-	if strength <= 0.0 or not is_inside_tree() or at.distance_squared_to(_ear.global_position) > REACH * REACH:
+	if strength <= 0.0 or not is_inside_tree() or at.distance_to(_ear.global_position) > SoundBook.FAR_AWAY.get(what, REACH):
 		return
 	var now := Time.get_ticks_msec()
 	if now - _last.get(what, -100000) < GAP:
@@ -215,6 +216,8 @@ func play(what: StringName, at: Vector3, strength := 1.0) -> void:
 		v.volume_db = float(entry[1]) + linear_to_db(strength) + _rng.randf_range(-2.0, 0.5)
 		v.pitch_scale = _rng.randf_range(0.93, 1.07)
 		v.global_position = at
+		v.max_distance = SoundBook.FAR_AWAY.get(what, REACH)
+		v.unit_size = NEAR * (3.0 if SoundBook.FAR_AWAY.has(what) else 1.0)
 		v.play()
 		heard.append(what)
 		if heard.size() > 200:
@@ -234,6 +237,7 @@ func _process(delta: float) -> void:
 		_look_timer = 0.25
 		_look()
 	_go_on(delta)
+	_bangs()
 	_call(delta)
 	_play_dance(delta)
 	_play_shanty(delta)
@@ -325,6 +329,26 @@ func _go_on(delta: float) -> void:
 		l.player.volume_db = float(SoundBook.LOOPS[l.what][1]) + linear_to_db(l.level)
 		if not l.player.playing:
 			l.player.play(_rng.randf() * l.player.stream.get_length() * 0.9)
+
+
+## A blast in a quarry, a puff at the powder mill, the rockets of the feast: loud at every speed. Birds do not like it.
+func _bangs() -> void:
+	var strength := 0.0 if _clock and _clock.paused else maxf(work_volume(), 0.45)
+	if citizens:
+		for at: Vector3 in citizens.bangs:
+			play(&"boom", at, strength)
+			if birds:
+				birds.startle(Vector2(at.x, at.z), 60.0)
+		for at: Vector3 in citizens.puffs:
+			play(&"poof", at, strength)
+			if birds:
+				birds.startle(Vector2(at.x, at.z), 22.0)
+		citizens.bangs.clear()
+		citizens.puffs.clear()
+	if fireworks:
+		for at: Vector3 in fireworks.pops:
+			play(&"rocket", at, strength)
+		fireworks.pops.clear()
 
 
 ## Birds call from where they are, and builders hammer on a construction site.

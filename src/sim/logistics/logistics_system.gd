@@ -459,6 +459,8 @@ func _load(h: Haul, b: Building, capacity: int) -> void:
 
 ## How much of a good may be taken out of the stores for a building: for a brewery only what nobody will miss.
 func to_spare(def: BuildingDef, good: StringName) -> int:
+	if good == BlackPowder.GOOD:
+		return maxi(_sim.stockpile.amount(good) - BlackPowder.KEPT, 0)
 	if not def.luxury:
 		return _sim.stockpile.amount(good)
 	if good == GRAIN:
@@ -523,8 +525,8 @@ func _best(from: int, only: int, cart := false, food_only := false, takes := 0) 
 							count -= _sim.coats.blue_kept(b)
 				if count <= 0:
 					continue
-				var by_hand := deliver and good == ToolKits.GOOD
-				if by_hand and count < kit:
+				var by_hand := deliver and (good == ToolKits.GOOD or def.extra_inputs.has(good))
+				if good == ToolKits.GOOD and by_hand and count < kit:
 					continue
 				var served := not by_hand and not cart and not only and _is_served(b, food)
 				if not deliver:

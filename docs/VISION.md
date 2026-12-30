@@ -235,7 +235,7 @@ Możliwe kontakty z lokalnymi frakcjami i konflikty terytorialne — rozwiązywa
 
 1. ✅ **Strażnica i strażnicy** (2026-12-30): granatowe płaszcze ze złotem, warta i jej zmiana, nocny patrol z latarnią, trening na kukłach; ktoś czasem przysypia. Wystarczy 2–4 osoby na osadę, zawsze z wyboru gracza.
    Bez straży nie ma żadnej kary; ze strażą są spokojniejsze noce i ładniejszy port.
-2. **Czarny proch** (pomysł autora), odblokowywany w Księdze Przywilejów: węgiel drzewny od smolarza i **saletra** z obornika krów i świń, bez siarki, żeby łańcuch był krótki. Prochownia stoi z dala od domów i ognia;
+2. ✅ **Czarny proch** (pomysł autora, 2026-12-30), odblokowywany w Księdze Przywilejów: węgiel drzewny od smolarza i **saletra** z obornika krów i świń, bez siarki, żeby łańcuch był krótki. Prochownia stoi z dala od domów i ognia;
    wypadki tylko śmieszne (prochmistrz w sadzy). Zastosowania: odstrzał w kamieniołomie (wszyscy kucają, więcej kamienia naraz), fajerwerki na święto plonów, działa.
 3. **Działa** odlewane w hucie: najpierw bateria na nabrzeżu, która salutuje wpływającym statkom.
 4. **Wojenne wersje okrętów:** przebudowa brygu i galeonu w dużej stoczni, furty na działa; więcej dział, mniej miejsca na towar. Działa na okrętach strzelają prochem.

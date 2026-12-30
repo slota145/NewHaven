@@ -139,7 +139,8 @@ static func needs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 		if _stages_to_begin(b) == 0:
 			return {}
 		return ShipOrder.stage_cost(b, def)
-	return def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs).merged(def.third_inputs).merged(def.fourth_inputs)
+	var all := def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs).merged(def.third_inputs).merged(def.fourth_inputs)
+	return all if def.extra_inputs.is_empty() else all.merged(def.extra_inputs)
 
 
 ## How much of a good it keeps ready: a shipyard only what the ordered ship still needs.
@@ -154,6 +155,10 @@ static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 		return BathLife.KEEP
 	if def.market:
 		return FishMarket.KEEP
+	if def.extra_inputs.has(good):
+		return def.extra_inputs[good]
+	if not def.inner_goods.is_empty():
+		return BlackPowder.DUNG_KEPT if good == BlackPowder.DUNG else maxi(def.recipe_inputs.get(good, 0), def.second_inputs.get(good, 0)) * 3
 	if not def.recipe_inputs.has(good):
 		return maxi(maxi(def.second_inputs.get(good, 0), def.third_inputs.get(good, 0)), def.fourth_inputs.get(good, 0)) * 3
 	return buffer_limit(def, def.recipe_inputs, good)
@@ -295,6 +300,8 @@ func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.NO_TREES
 	if not working_hours:
 		return Status.OFF_HOURS
+	if def.pit and _sim.powder.blasting(b, progress(b, def)):
+		return Status.WORKING
 	var all := cycle_work(b, def)
 	b.work = mini(b.work + _hands(b, def), all)
 	if def.harvest == &"tree":
@@ -309,10 +316,10 @@ func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 
 ## What costs nothing and is only used up there (clay) is not dug for a store: enough of it lies ready.
 static func _dug_enough(b: Building, def: BuildingDef, recipe: Dictionary[StringName, int], gives: Dictionary[StringName, int]) -> bool:
-	if not recipe.is_empty():
-		return false
 	var own := needs(b, def)
 	for good: StringName in gives:
+		if not recipe.is_empty() and good not in def.inner_goods:
+			return false
 		if not own.has(good) or b.input.get(good, 0) < wanted(b, def, good):
 			return false
 	return true
@@ -345,12 +352,14 @@ func _finish(b: Building, def: BuildingDef) -> void:
 		var n := _sim.gifts.add(b, made[good])
 		if own.has(good):
 			# what it needs itself for another recipe stays there
-			var kept := clampi(wanted(b, def, good) - b.input.get(good, 0), 0, n)
+			var kept := n if good in def.inner_goods else clampi(wanted(b, def, good) - b.input.get(good, 0), 0, n)
 			b.input[good] = b.input.get(good, 0) + kept
 			n -= kept
 		b.output[good] = b.output.get(good, 0) + n
 	b.cycle_active = false
 	b.work = 0
+	if made.has(BlackPowder.GOOD):
+		_sim.powder.made(b)
 
 
 ## The work on a tree: it falls and leaves the tree's place only when somebody stands there with the axe.

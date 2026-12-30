@@ -1193,3 +1193,10 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Kto zejdzie ze zmiany w połowie obchodu, traci go (inaczej blokowałby następnych).
   Co strażnicy robią na placu, wybiera tylko widok: `WatchView` (`src/view/guard`), czas w sekundach jak w `OfficeView`; miejsca w `PLACES`, drogi między nimi w `path()`. Pozy 284–305 w `citizen.gdshader`.
   `WatchHouseModels` oznacza wnętrza własnym `_mark`, który omija szyby (inaczej nie świecą w nocy). Latarnie patroli to 3 prawdziwe światła najbliżej kamery. Nowa grupa „Straż” w `BuildBar` czeka na proch, działa i zamek.
+- **Czarny proch** (2026-12-30): `BlackPowder` (`sim.powder`, `src/sim/production`). Przywilej `black_powder` (`BuildingDef.privilege`, `BuildingSystem.allowed()`; w menu budowy widać go od razu z napisem „przywilej”).
+  Prochownia ma dwa przepisy: obornik → saletra i saletra + węgiel → proch. Obornik i saletra to `inner_goods`: nie wychodzą z budynku. Obornik przywozi krowiarz albo świniarz.
+  Prochownia i domy albo budynki z ogniem trzymają `SAFE` metrów odstępu w obie strony (`NEAR_HOMES`, `NEAR_POWDER`), ale to, co już stoi, zostaje.
+  Kamieniołom ma `extra_inputs`: bez prochu pracuje jak dotąd, a z beczułką raz dziennie robi odstrzał (`since(b)`: LAID, HIDDEN, BANG, OVER) i dostaje `STONE` bloków naraz.
+  Jedna beczułka zostaje zawsze w składzie na fajerwerki święta plonów (`HarvestFeast.show_since()`). Wypadki są tylko śmieszne: `sooty` = kto jest w sadzy (do powrotu do domu).
+  Widok: `PowderMillModels`, `PowderWork`, `BlastWork` (tarcza, lont, dym, kamienie), `FireworkView`. Pozy 306–317 w `citizen.gdshader`, **następna wolna 318**; +128 w `INSTANCE_CUSTOM.y` = sadza.
+  Odgłosy `boom_a`, `rocket_a`, `rocket_b` są zsyntetyzowane; słychać je dalej niż inne (`SoundBook.FAR_AWAY`). Test: `test_powder`, zrzuty: `powder_look`, `_site`, `_open`, `_work`, `_work2`, `_bed`, `_puff`, `_blast`, `_near`, `_show`, `_book`.

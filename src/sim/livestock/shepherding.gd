@@ -37,6 +37,8 @@ const HAY_DAYS := 7
 const SPREADS := 2
 const DUNG_LOAD := 1800
 const DUNG_REACH := 45.0
+## To a powder mill one goes further: it has to stand far from everything.
+const MILL_REACH := 100.0
 const EVERY := 10
 const CLOSING := 19 * 60 + 10
 const LAST_HAUL := 18 * 60 + 20
@@ -295,6 +297,9 @@ func next(c: Citizen, b: Building, left: int) -> bool:
 		h.cell = -1
 		_once(tells[2])
 	elif c.basket and c.basket_good == DUNG:
+		var mill := _sim.powder.mill_at(c.cell)
+		if mill:
+			_sim.powder.bring_dung(mill)
 		var field := field_at(c.cell)
 		if field and c.basket == 1:
 			c.basket = SPREADS
@@ -430,9 +435,11 @@ func _carry_dung(c: Citizen, b: Building, h: FarmHerd) -> bool:
 	return true
 
 
-## The nearest field or garden not far away that has had none since its last harvest.
+## A powder mill whose beds need it, or the nearest field or garden not far away that has had none since its last harvest.
 func _field_near(b: Building) -> Building:
-	var best: Building = null
+	var best := _sim.powder.mill_near(b.door(), MILL_REACH)
+	if best:
+		return best
 	var best_way := DUNG_REACH
 	for other: Building in _sim.buildings.buildings.values():
 		var def: BuildingDef = _sim.building_defs.get(other.def_id)
