@@ -77,7 +77,20 @@ func _look() -> void:
 	var berth := _sim.harbour.berth()
 	var pile := _sim.letters.pile_cell()
 	var table := _sim.letters.desk_cell() if not _sim.letter_defs.is_empty() else -1
-	var state := "%d %d %s %s" % [pile, table, _sim.letters.quay, berth.out if berth else Vector2i.ZERO]
+	# what is to go to the stores is in crates
+	var parts: Dictionary[StringName, int] = {}
+	var of: Dictionary[StringName, StringName] = {}
+	for good: StringName in _sim.letters.quay:
+		var n: int = _sim.letters.quay[good]
+		var crates := 0 if good == HorseKeeping.HORSE else clampi(-_sim.letters.short(good), 0, n)
+		if n > crates:
+			parts[good] = n - crates
+			of[good] = good
+		if crates:
+			var key := StringName("crated_" + good)
+			parts[key] = crates
+			of[key] = good
+	var state := "%d %d %s %s" % [pile, table, parts, berth.out if berth else Vector2i.ZERO]
 	if state == _shown:
 		return
 	_shown = state
@@ -89,7 +102,7 @@ func _look() -> void:
 	tall.resize(COLUMNS)
 	tall.fill(0.13)
 	var i := 0
-	var kinds := _sim.letters.quay.keys()
+	var kinds := parts.keys()
 	for good: StringName in kinds:
 		if not _meshes.has(good):
 			_meshes[good] = CitizenMeshes.piece_of(good)
@@ -100,7 +113,7 @@ func _look() -> void:
 		return wide.x * wide.z > narrow.x * narrow.z if not is_equal_approx(wide.x * wide.z, narrow.x * narrow.z) else String(a) < String(b))
 	_pallet.visible = not kinds.is_empty()
 	for good: StringName in kinds:
-		for k: int in CitizenMeshes.pieces_of(good, _sim.letters.quay[good]):
+		for k: int in CitizenMeshes.pieces_of(of[good], parts[good]):
 			if i >= MOST:
 				break
 			if i >= _loads.size():

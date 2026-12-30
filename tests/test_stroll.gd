@@ -13,6 +13,8 @@ func run() -> void:
 	_deeds()
 	_chopping()
 	_knots()
+	_crates()
+	_gull()
 	_tail()
 	await _game()
 
@@ -201,7 +203,7 @@ func _words() -> void:
 			for poke: int in 6:
 				check(not chatter.line(c, poke) in SpeechLines.LINES[&"poked"], "no word of a finger from the sky")
 	check(greeted > 6, "people greet (%d)" % greeted)
-	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail_chopping", &"hail_streak", &"hail_wood", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
+	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail_chopping", &"hail_streak", &"hail_wood", &"hail_crate", &"hail_gull", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
 		check(SpeechLines.LINES.has(tag) and not SpeechLines.LINES[tag].is_empty(), "words for %s" % tag)
 
 
@@ -364,6 +366,86 @@ func _knots() -> void:
 			for stand: Vector3 in ChoppingView.stands(b):
 				var flat := Vector2(stand.x - block.x, stand.z - block.z).length()
 				check(absf(flat - 1.09) < 0.02, "an axe away from the block (%.2f)" % flat)
+
+
+func _harbour(sim: Simulation) -> void:
+	sim.setup.free_building = true
+	var shape := RegionShape.of(sim.region)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	sim.roads.build(at + Vector2i(-7, -1), at + Vector2i(7, 15), RoadSystem.Kind.QUAY_HIGH)
+
+
+## Crates from a ship: one at a time, and only a store counts.
+func _crates() -> void:
+	var setup: GameSetup = defs.setup(&"normal")
+	setup.world_seed = 1234
+	setup.region_size = 128
+	var sim := Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names)
+	sim.letter_defs = defs.letters
+	_harbour(sim)
+	check(sim.harbour.berth() != null and sim.letters.porter_cell() >= 0 and sim.governor.landings().is_empty(), "a quay with nothing on it")
+	var had := sim.stockpile.amount(&"planks")
+	check(sim.harbour.leave_on_quay(&"planks", 11) and sim.stockpile.amount(&"planks") == had, "goods of a ship lie on the quay, and do not count yet")
+	check(not sim.harbour.leave_on_quay(&"bread", 5), "food does not lie about")
+	check(sim.governor.landings() == ([Letters.QUAY] as Array[int]) and sim.governor.waits(Letters.QUAY) == &"planks", "they wait to be carried")
+	sim.governor.lift(Letters.QUAY)
+	sim.governor.lift(Letters.QUAY)
+	var load_ := sim.balance.carry_capacity
+	check(sim.governor.crate_count == load_ and sim.letters.quay[&"planks"] == 11 - load_ and sim.stockpile.amount(&"planks") == had, "one crate in the arms, in no stock")
+	var copy := _sim()
+	copy.governor.from_dict(JSON.parse_string(JSON.stringify(sim.governor.to_dict())))
+	check(copy.governor.to_dict() == sim.governor.to_dict() and copy.governor.crate_good == &"planks", "saved with the crate")
+	sim.governor.put_down(false)
+	check(sim.letters.quay[&"planks"] == 11 and sim.governor.crate_count == 0 and sim.governor.crates == 0, "put down on the way: back to the quay")
+	sim.governor.lift(Letters.QUAY)
+	sim.governor.put_down(true)
+	sim.governor.put_down(true)
+	check(sim.stockpile.amount(&"planks") == had + load_ and sim.governor.crates == 1, "in the store it counts, once")
+	sim.letters.put(Letters.GOLD, 2)
+	check(sim.governor.waits(Letters.QUAY) == Letters.GOLD, "gold goes first")
+	sim.harbour._clear_quay()
+	check(sim.letters.quay.is_empty() and sim.stockpile.amount(Letters.GOLD) == 2 and sim.stockpile.amount(&"planks") == had + 11, "before they sail the sailors carry the rest")
+	sim.governor.lift(Letters.QUAY)
+	sim.governor.lift(-999)
+	check(sim.governor.crate_count == 0, "nothing from nowhere")
+	# goods that go aboard are left alone
+	var l := Letter.new()
+	l.id = 7
+	l.def_id = &"king_throne"
+	l.wants.assign({&"stone": 20})
+	l.state = Letter.State.ACCEPTED
+	sim.letters.list.append(l)
+	sim.letters.put(&"stone", 12)
+	check(sim.governor.landings().is_empty(), "what goes to the king is not carried back")
+
+
+func _gull() -> void:
+	var g := StowawayGull.new()
+	g.rng.seed = 5
+	var said: Array[String] = []
+	g.told.connect(func(words: String) -> void: said.append(words))
+	var run_ := func(seconds: float, carries: bool, speed: float, awake := true) -> void:
+		for i: int in roundi(seconds * 20.0):
+			g.step(0.05, carries, speed, awake)
+	run_.call(10.0, false, 2.0)
+	check(not g.seen(), "no crate, no gull")
+	run_.call(10.0, true, 2.0, false)
+	check(not g.seen(), "it sleeps at night")
+	run_.call(7.0, true, 2.0)
+	check(g.rides() and said.size() == 1, "the first crate has a passenger")
+	var seat := Transform3D(Basis(Vector3.UP, 0.7), Vector3(3, 1, 4))
+	var hat := Vector3(3, 2, 4)
+	check(g.up == 0.0 and g.pose(seat, hat, false).origin.is_equal_approx(seat.origin), "it sits on the crate")
+	run_.call(7.0, true, 2.0)
+	check(g.rides() and said.size() == 2 and g.pose(seat, hat, false).origin.is_equal_approx(hat), "and then on the hat")
+	g.step(0.05, false, 0.0, true)
+	check(not g.rides() and g.seen() and said.size() == 3 and g.pose(seat, hat, false).origin.distance_to(hat) < 0.5, "put down: it gets off")
+	run_.call(4.0, false, 0.0)
+	check(not g.seen(), "and is gone")
+	for words: String in StowawayGull.ON + StowawayGull.UP + StowawayGull.OFF:
+		check(words.length() < 75, words)
 
 
 func _tail() -> void:
@@ -541,6 +623,37 @@ func _game() -> void:
 	mode.act()
 	sim.step()
 	check(sim.stockpile.amount(&"wood") >= wood + 2 and mode.chopping.wood == 0, "the wood counts")
+	# a crate from a ship
+	_harbour(sim)
+	sim.letters.put(&"planks", 10)
+	var at_pile := Walk.centre(sim.letters.porter_cell(), sim.region.size)
+	mode.walker.start(at_pile)
+	mode._told_cargo = false
+	mode._offer_wait = 0.0
+	mode.step(0.05)
+	check(mode.controls.offered() == "Weź", "at the quay there is a crate (%s)" % mode.controls.offered())
+	mode.act()
+	sim.step()
+	mode._offer_wait = 0.0
+	mode.step(0.05)
+	check(sim.governor.crate_count == 8 and mode.crate._crate.visible and mode.figure.pose() >= 15.0 and mode.figure.pose() < 17.0, "in the arms")
+	mode.controls.stick = Vector2(0, 1)
+	for i: int in 160:
+		mode.step(0.05)
+	mode.controls.stick = Vector2.ZERO
+	check(mode.crate.gull.rides() or PortLifeView.night_of(sim) >= 0.5 or sim.weather.rough(), "with a gull on it")
+	mode.walker.start(Walk.centre(sim.routine.camp(), sim.region.size) + Vector2(1.5, 1.5))
+	mode._offer_wait = 0.0
+	mode.step(0.05)
+	var planks := sim.stockpile.amount(&"planks")
+	check(mode.controls.offered() == "Oddaj", "to be given (%s)" % mode.controls.offered())
+	mode.act()
+	mode.act()
+	sim.apply_commands()
+	check(sim.stockpile.amount(&"planks") == planks + 8 and sim.governor.crates == 1, "it counts")
+	mode.walker.start(at_pile)
+	sim.governor.lift(Letters.QUAY)
+	check(sim.governor.crate_count > 0, "another one")
 	# the menu over it, and up again
 	game.open_menu()
 	check(not mode.controls.visible, "the menu takes the thumbs")

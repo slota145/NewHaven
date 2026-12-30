@@ -33,9 +33,26 @@ static func pieces_of(good: StringName, n: int) -> int:
 	return n if good == HorseKeeping.HORSE else ceili(n / float(CargoView.PER_LOAD))
 
 
+## In a crate from a ship: the goods look out at the top.
+static func _crated(good: StringName) -> ArrayMesh:
+	var b := MeshBuilder.new()
+	OrchardModels.crate(b, Vector3(0, -0.14, 0), false)
+	var inside := load_of(good)
+	var box := inside.get_aabb()
+	var small := minf(minf(0.74 / box.size.x, 0.34 / box.size.z), minf(0.34 / box.size.y, 1.0))
+	var low := maxf(-0.09, 0.16 - box.size.y * small * 0.6)
+	var out := SurfaceTool.new()
+	out.append_from(b.build(), 0, Transform3D.IDENTITY)
+	var middle := box.get_center() * small
+	out.append_from(inside, 0, Transform3D(Basis.from_scale(Vector3.ONE * small), Vector3(-middle.x, low - box.position.y * small, -middle.z)))
+	return out.commit()
+
+
 static func load_of(good: StringName) -> ArrayMesh:
 	if good in [&"blue_coat", &"blue_coat_hanging", &"blue_coat_open", &"blue_coat_lap"]:
 		return DyeWork.in_blue(load_of(StringName(good.trim_prefix("blue_"))))
+	if good.begins_with("crated_"):
+		return _crated(StringName(good.trim_prefix("crated_")))
 	var b := MeshBuilder.new()
 	match good:
 		&"wood":

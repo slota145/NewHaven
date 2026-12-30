@@ -1999,6 +1999,54 @@ func _stroll(game: Node, out: String, part: String) -> void:
 			mode.step(0.05)
 			game.rig._process(0.05)
 		game.region_view.settle()
+	if part.begins_with("stroll_crate"):
+		sim.setup.free_building = true
+		var shape := RegionShape.of(sim.region)
+		var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+		while not sim.region.is_water(at.x, at.y + 1):
+			at.y += 1
+		sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
+		var foot := at
+		while sim.roads.has_deck(sim.region.index(foot.x, foot.y - 1)):
+			foot.y -= 1
+		sim.roads.build(foot + Vector2i(0, -1), foot + Vector2i(0, -14), RoadSystem.Kind.DIRT)
+		while sim.harbour.ship == null or sim.harbour.ship.phase != Ship.Phase.MOORED:
+			sim.step()
+		while not sim.harbour.ship.unloading.is_empty() or sim.tick < sim.harbour.ship.moor_tick + 20:
+			sim.step()
+		print("triangles quay ", sim.letters.quay, " day ", sim.calendar.minute_of_day(sim.tick) / 60)
+		_arrive(game)
+		var pile := Walk.centre(sim.letters.porter_cell(), size)
+		_look(game, sim.letters.pile_cell(), 30.0, 22.0)
+		await _frames(30)
+		_save(out, "crate_above")
+		mode.enter(pile)
+		game.rig.yaw = PI
+		await go.call(Vector2.ZERO, false, 1.0)
+		print("triangles offered ", mode.controls.offered())
+		await _frames(3)
+		_save(out, "crate_offer")
+		mode.act()
+		sim.step()
+		game.rig.yaw = deg_to_rad(30.0)
+		await go.call(Vector2(0, 1), false, 2.6)
+		var shots := 0
+		for i: int in 24:
+			await go.call(Vector2(0.35 if i % 2 else -0.35, 1.0 if i % 8 < 4 else -1.0), false, 0.5)
+			var g := mode.crate.gull
+			if g.does == StowawayGull.Does.COME and g.since > 1.2 and shots == 0:
+				shots = 1
+				await _frames(3)
+				_save(out, "crate_comes")
+			if g.rides() and shots < 4 and (g.since > 1.5 and shots < 2 or g.up == 1.0):
+				shots = maxi(shots, 1)
+				game.rig.yaw = mode.walker.yaw + [0.0, 0.9, PI, 2.4][shots]
+				await go.call(Vector2.ZERO, false, 0.6)
+				await _frames(3)
+				_save(out, "crate_ride_%d" % shots)
+				shots += 1
+		print("triangles crate ", sim.governor.crate_good, " ", sim.governor.crate_count, " ", mode._store_name)
+		return
 	if part == "stroll_chop":
 		var b: Building = sim.buildings.buildings[_place_apart(sim, &"woodcutter")]
 		_clear_around(game, sim.region.index(floori(b.middle().x), floori(b.middle().y)), 14.0)

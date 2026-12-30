@@ -1168,6 +1168,9 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   `GovernorBringsCommand` → `GovernorDeeds.bring()` przy składzie (tylko dozwolone towary, najwyżej jeden kosz naraz, licznik w zapisie). Kosz w rękach nie jest zapisywany.
   Rąbanie: `Chopping` (moment ciosu) i `ChoppingView` (kloce i siekiery przy wszystkich chatach, podest, szczapy; widać je też z góry). `GovernorSplitsCommand` zużywa kloc
   (`GovernorDeeds.knots()`, 5 na chatę dziennie), a `bring()` przyjmie tylko tyle drewna, ile naprawdę rozłupano. Poza 282 w `citizen.gdshader`: ułamek to wysokość siekiery.
+  Skrzynie: `GovernorDeeds.lift()` bierze towar z `Quayside` tak samo jak tragarz (`crate_good`, `crate_count`: w niczyich zapasach), `put_down()` oddaje do składu albo na nabrzeże
+  (także przy końcu spaceru i po wczytaniu gry). Towar statku króla kładzie `HarbourSystem.leave_on_quay()` do `letters.quay`, a `_clear_quay()` sprząta resztę przed odpłynięciem.
+  Widok: `CrateView`, `StowawayGull`, siatki `crated_<towar>` w `CitizenMeshes`.
   Przycisk środkowy (`StrollControls.offer`) pokazuje, co tu można zrobić; następne prace dokładaj w `StrollMode._offer()` i `act()`.
   `ChildTail`: dzieci idą po śladach gubernatora tylko w obrazie, `CitizensView` podmienia im miejsce i pozę, a dla symulacji bawią się dalej tam, gdzie były.
-  Testy: `tests/test_stroll.gd`, zrzuty: `stroll_fish`, `stroll_chop`, `stroll_tail`, `stroll_bench`, `stroll_village`, `stroll_wood`, `stroll_port`, `stroll_port_night`, `stroll_ui`.
+  Testy: `tests/test_stroll.gd`, zrzuty: `stroll_fish`, `stroll_chop`, `stroll_crate`, `stroll_tail`, `stroll_bench`, `stroll_village`, `stroll_wood`, `stroll_port`, `stroll_port_night`, `stroll_ui`.

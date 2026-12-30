@@ -110,7 +110,7 @@ func _first_letter() -> void:
 	check(sim.letters.list.size() == Letters.NEW_ONES, "and one more (%d)" % sim.letters.list.size())
 	check(sim.harbour.ship.offers.any(func(o: Dictionary) -> bool: return o["give"] == Letters.GOLD), "the merchant takes gold")
 	_steps(sim, 60)
-	check(sim.letters.quay.is_empty(), "nobody carries anything before the player says yes")
+	check(sim.letters.quay.get(&"wood", 0) == 0, "nobody carries anything before the player says yes")
 	sim.submit(LetterCommand.new(l.id, LetterCommand.What.OPEN))
 	sim.step()
 	check(l.state == Letter.State.OPEN, "the seal is broken")
@@ -131,7 +131,7 @@ func _first_letter() -> void:
 	check(l.complete() and l not in sim.letters.list, "the wood has sailed away")
 	check(seen >= mini(wanted, 5), "it lay on the quay first (%d)" % seen)
 	check(lost == 0, "and none got lost (%d)" % lost)
-	check(not gold_early and sim.stockpile.amount(Letters.GOLD) == l.reward[Letters.GOLD], "gold is carried ashore: %d" % sim.stockpile.amount(Letters.GOLD))
+	check(not gold_early and _until(sim, func() -> bool: return sim.letters.quay.get(Letters.GOLD, 0) == 0 and sim.logistics.carried().get(Letters.GOLD, 0) == 0 and sim.stockpile.amount(Letters.GOLD) > 0, 2) and sim.stockpile.amount(Letters.GOLD) == l.reward[Letters.GOLD], "gold is carried ashore: %d" % sim.stockpile.amount(Letters.GOLD))
 	check(sim.letters.thanked == &"king_first", "the king says thank you")
 
 

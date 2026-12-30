@@ -372,7 +372,9 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
     Zazdrosna mewa siada przy koszu i tylko patrzy.
   - **Zrobione: rąbanie drewna** na pieńku przy chacie drwala. Kółko zwęża się na klocu i trzeba trafić w moment; czysty cios rozłupuje od razu, słabszy nadpęka.
     Przy każdej chacie leży codziennie 5 sękatych kloców, których drwale nie chcą ruszyć, więc gubernator nie podbiera im drewna. Szczapy liczą się dopiero w składzie.
-  - Następne: noszenie skrzyń ze statku do magazynu.
+  - **Zrobione: noszenie skrzyń ze statku.** Ładunek królewskiego statku (oprócz jedzenia) czeka w skrzyniach na nabrzeżu i liczy się dopiero w składzie. Noszą go tragarze i gubernator,
+    który nosi też złoto i towary z naszych i obcych statków przy pomostach. Czego nikt nie zdąży zanieść, donoszą marynarze przed odpłynięciem. Na skrzyni czasem jedzie mewa na gapę.
+  - Następne: ster okrętu w zatoce i latarnia z łodzią pilotową.
   - **Zrobione przy okazji:** siadanie na ławce w parku i ogonek dzieci maszerujący za gubernatorem.
 - Potem: ster okrętu w zatoce (przy okazji latarnia morska z pilotem), zamek (mury rysowane palcem jak nabrzeża), na końcu bitwy.
 - Propozycje do dyskusji: wejście na pokład zacumowanego statku, zdjęcia ze spaceru.

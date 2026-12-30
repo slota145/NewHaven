@@ -70,7 +70,7 @@ func run() -> void:
 	_until(sim, func() -> bool: return boat.mail == 0, 1)
 	check(boat.mail == 0 and sim.letters.list.size() == Letters.MOST, "and gets it as soon as there is one")
 	_told(sim)
-	check(sim.logistics._quayside(SeaTrade.place_id(1)) == null, "porters bring it no goods")
+	check(sim.logistics.quayside(SeaTrade.place_id(1)) == null, "porters bring it no goods")
 	var before_speed := FleetSystem.SPEED * sim.ship_defs[&"caravel"].speed
 	check(before_speed > FleetSystem.SPEED * 1.2, "it is faster than the others")
 

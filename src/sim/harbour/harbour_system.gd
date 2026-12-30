@@ -167,7 +167,8 @@ func _sail() -> void:
 				_land_settlers()
 			while not ship.unloading.is_empty() and tick >= ship.unloading[0]["at"]:
 				var lot: Dictionary = ship.unloading.pop_front()
-				_sim.stockpile.add(lot["good"], lot["n"])
+				if not leave_on_quay(lot["good"], lot["n"]):
+					_sim.stockpile.add(lot["good"], lot["n"])
 			if tick >= ship.leave_tick and ship.unloading.is_empty() and not _sim.letters.busy() and _may_leave():
 				var drinking := _sim.tavern.recall(0)
 				var cooking := _sim.market.recall(0)
@@ -238,7 +239,26 @@ func _unload(good: StringName, n: int) -> void:
 	ship.unloading.append({"good": good, "n": n, "at": maxi(from, _sim.tick) + _sim.cranes.lot_ticks(LOT_TICKS)})
 
 
+## Puts goods from a ship down beside the desk, for porters or the governor to carry to the stores. Food is not left there:
+## whoever is hungry fetches it at once. False when it cannot lie there.
+func leave_on_quay(good: StringName, n: int) -> bool:
+	if _sim.logistics.instant or _sim.letter_defs.is_empty() or _sim.logistics.is_food(good) or _sim.letters.porter_cell() < 0:
+		return false
+	_sim.letters.put(good, n)
+	return true
+
+
+## Before they sail, the sailors carry what is still there to the stores: nothing may lie for want of porters.
+func _clear_quay() -> void:
+	for good: StringName in _sim.letters.quay.keys():
+		var n := -_sim.letters.short(good)
+		if n > 0:
+			_sim.letters.take(good, n)
+			_sim.stockpile.add(good, n)
+
+
 func _leave() -> void:
+	_clear_quay()
 	ship.phase = Ship.Phase.LEAVING
 	_plan_departure()
 	next_tick = _sim.tick + (_sim.balance.ship_gap_days - 1) * GameCalendar.MINUTES_PER_DAY

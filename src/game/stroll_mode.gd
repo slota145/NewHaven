@@ -16,6 +16,9 @@ const ANSWERS := 2
 const AT_STORE := 2.7
 const AT_CAMP := 4.2
 const AT_BLOCK := 2.4
+const AT_CARGO := 2.9
+## From so far they see that there is something to carry.
+const SEES_CARGO := 16.0
 const AT_BENCH := 1.7
 
 var on := false
@@ -28,6 +31,12 @@ var tackle := AnglingView.new()
 var tail := ChildTail.new()
 var chopping := Chopping.new()
 var logs := ChoppingView.new()
+var crate := CrateView.new()
+## The place at the water whose crates are within reach (0 = none; numbers of Quayside), and when they last asked for one.
+var _landing := 0
+var _asked := -1
+var _told_cargo := false
+var _gull_talk := false
 ## The hut at whose block they stand (null = none), the block, and where the feet are.
 var _hut: Building
 var _block := Vector3.ZERO
@@ -42,6 +51,7 @@ var _store_name := ""
 var _offer_wait := 0.0
 var look: GovernorLook
 var sim: Simulation
+var goods: Dictionary[StringName, GoodDef] = {}
 var clock: SimClock
 var rig: CameraRig
 var region: RegionView
@@ -67,6 +77,12 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	world.add_child(tackle)
 	logs.setup(sim, citizens._wood)
 	world.add_child(logs)
+	crate.setup(citizens._wood)
+	world.add_child(crate)
+	crate.gull.told.connect(controls.note)
+	crate.gull.called.connect(func() -> void: _hear(&"gull"))
+	if sim.governor.crate_count > 0:
+		sim.submit(GovernorPutsCommand.new(false))  # saved in the middle of the way
 	chopping.told.connect(controls.note)
 	chopping.hit.connect(_struck)
 	chopping.split.connect(_split)
@@ -100,6 +116,7 @@ func enter(near: Vector2, as_is := false) -> bool:
 	on = true
 	_wait = 1.5
 	_answers = 0
+	_told_cargo = false
 	walker.yaw = rig.yaw + PI
 	rig.walk(true)
 	region.see_through(true)
@@ -124,6 +141,9 @@ func leave() -> void:
 	tail.clear()
 	tackle.hide_all()
 	logs.hide_all()
+	crate.hide_all()
+	if sim.governor.crate_count > 0:
+		sim.submit(GovernorPutsCommand.new(false))
 	on = false
 	controls.let_go()
 	controls.hide()
@@ -253,13 +273,14 @@ func step(delta: float) -> void:
 func _place(delta: float) -> void:
 	var holds := angling.busy() or angling.fish > 0 or chopping.wood > 0
 	figure.work = GovernorView.CHOPS + 0.98 * chopping.lift() if _hut else -1.0
-	figure.show_at(walker, delta, _seat() if not sits.is_empty() else null, holds)
+	figure.show_at(walker, delta, _seat() if not sits.is_empty() else null, holds or _crate() > 0)
 	if _hut:
 		figure.position.y = _stand.y
 	var at := figure.position
 	var body := Transform3D(Basis(Vector3.UP, figure.rotation.y), at)
 	if tackle.show_at(angling, body, citizens._water_y(), not sits.is_empty() or figure.waves() and walker.speed < 0.25, delta):
 		_hear(&"gull")
+	crate.show_at(sim.governor.crate_good, body, walker.speed, walker.running, PortLifeView.night_of(sim) < 0.5 and not sim.weather.rough(), delta)
 	logs.show_at(chopping, body, _block, _hut != null, delta)
 	controls.float_at = _block + Vector3(0, 0.3, 0) if chopping.state == Chopping.State.AIM else tackle.float_at
 	controls.ring = chopping.ring()
@@ -291,12 +312,19 @@ func act() -> void:
 		get_up()
 	elif _at_store():
 		_hand_over()
+	elif _landing and _load() == 0:
+		if _asked != sim.tick:
+			_asked = sim.tick
+			sim.submit(GovernorTakesCommand.new(_landing))
+			crate.lift()
+			walker.speed = 0.0
+			_hear(&"load_down")
 	elif not _bench().is_empty():
 		sits = _bench()
 		walker.speed = 0.0
 	elif _can_chop():
 		_take_axe()
-	elif not angling.full() and chopping.wood == 0:
+	elif not angling.full() and chopping.wood + _crate() == 0:
 		_fish()
 	_offer_wait = 0.0
 
@@ -312,7 +340,7 @@ func get_up() -> void:
 
 ## A block with logs is near, and the hands are free for it.
 func _can_chop() -> bool:
-	if angling.fish > 0 or chopping.full():
+	if angling.fish + _crate() > 0 or chopping.full():
 		return false
 	var b := logs.hut_near(walker.at, AT_BLOCK)
 	return b != null and sim.governor.knots(b.id) > 0 and _stand_at(b) != Vector3.INF
@@ -427,29 +455,80 @@ func _landed(boot: bool) -> void:
 	_hear(&"load_down")
 
 
+## Pieces in the crate in their arms.
+func _crate() -> int:
+	return sim.governor.crate_count
+
+
+## All that is in their arms; it is always one kind.
+func _load() -> int:
+	return angling.fish + chopping.wood + _crate()
+
+
+## The nearest place with goods from a ship within so many metres (0 = none).
+func _cargo(reach: float) -> int:
+	var best := 0
+	for id: int in sim.governor.landings():
+		var cells: Array[int] = [sim.logistics.quayside(id).porter_cell()]
+		if id == Letters.QUAY:
+			cells.append(sim.letters.pile_cell())
+		for cell: int in cells:
+			var d := walker.at.distance_to(Walk.centre(cell, sim.region.size))
+			if d < reach:
+				reach = d
+				best = id
+	return best
+
+
+func _in_crate() -> String:
+	var def: GoodDef = goods.get(sim.governor.crate_good)
+	return def.display_name.to_lower() if def else String(sim.governor.crate_good)
+
+
+func _put_crate() -> void:
+	if _asked == sim.tick:
+		return
+	_asked = sim.tick
+	controls.note("%s: %s +%d. Dziękujemy!" % [_store_name, _in_crate(), _crate()])
+	sim.submit(GovernorPutsCommand.new(true))
+	crate.put_down(_before_the_feet().translated(Vector3(0, 0.12, 0)))
+	_thanked(&"hail_crate")
+
+
 func _at_store() -> bool:
-	return angling.fish + chopping.wood > 0 and _hut == null and _store >= 0 and walker.at.distance_to(Walk.centre(_store, sim.region.size)) < (AT_CAMP if _store == sim.routine.campfire else AT_STORE)
+	return _load() > 0 and _hut == null and _store >= 0 and walker.at.distance_to(Walk.centre(_store, sim.region.size)) < (AT_CAMP if _store == sim.routine.campfire else AT_STORE)
 
 
 ## Only what lies in a store counts.
 func _hand_over() -> void:
+	if _crate() > 0:
+		_put_crate()
+		return
 	var fish := angling.fish > 0
 	var count := angling.fish if fish else chopping.wood
 	sim.submit(GovernorBringsCommand.new(&"fish" if fish else &"wood", count))
 	controls.note("%s: %s +%d. Dziękujemy!" % [_store_name, "ryby" if fish else "drewno", count])
-	var ahead := Vector2(sin(walker.yaw), cos(walker.yaw)) * 0.75
-	var at := walker.at + ahead if walker.open(walker.at + ahead) else walker.at - ahead * 0.8
-	var spot := Transform3D(Basis(Vector3.UP, walker.yaw), Vector3(at.x, citizens.ground_at(at) + 0.02, at.y))
+	var spot := _before_the_feet()
 	if fish:
 		tackle.put_down(spot.translated(Vector3(0, 0.15, 0)), count)
 	else:
 		logs.put_down(spot, count)
 	angling.fish = 0
 	chopping.wood = 0
+	_thanked(&"hail_fish" if fish else &"hail_wood")
+
+
+func _before_the_feet() -> Transform3D:
+	var ahead := Vector2(sin(walker.yaw), cos(walker.yaw)) * 0.75
+	var at := walker.at + ahead if walker.open(walker.at + ahead) else walker.at - ahead * 0.8
+	return Transform3D(Basis(Vector3.UP, walker.yaw), Vector3(at.x, citizens.ground_at(at) + 0.02, at.y))
+
+
+func _thanked(how: StringName) -> void:
 	_hear(&"load_down")
 	figure.nod()
 	for id: int in _around(12.0):
-		if speech.hail(id, false, &"hail_fish" if fish else &"hail_wood"):
+		if speech.hail(id, false, how):
 			break
 
 
@@ -457,7 +536,7 @@ func _hand_over() -> void:
 func _find_store() -> void:
 	var size := sim.region.size
 	var here := clampi(floori(walker.at.y), 0, size - 1) * size + clampi(floori(walker.at.x), 0, size - 1)
-	_store = sim.logistics.nearest_store_or_camp(here, angling.fish > 0)
+	_store = sim.logistics.nearest_store_or_camp(here, angling.fish > 0 or _crate() > 0 and sim.logistics.is_food(sim.governor.crate_good))
 	_store_name = "Obóz"
 	for b: Building in sim.logistics.stores():
 		if sim.routine.door_cell(b) == _store:
@@ -522,6 +601,12 @@ func _work(delta: float) -> void:
 			for id: int in _around(9.0):
 				if sim.population.citizens[id].stage != Citizen.Stage.CHILD and speech.hail(id, false, &"hail_fishing"):
 					break
+	if crate.gull.rides() != _gull_talk:
+		_gull_talk = crate.gull.rides()
+		if _gull_talk:
+			for id: int in _around(12.0):
+				if speech.hail(id, false, &"hail_gull"):
+					break
 	_offer_wait -= delta
 	if _offer_wait > 0.0 and not angling.busy() and _hut == null:
 		return
@@ -538,24 +623,30 @@ func _offer() -> void:
 	if _hut:
 		_offer_chopping()
 		return
-	if angling.fish + chopping.wood > 0:
+	if _load() > 0:
 		_find_store()
+	_landing = _cargo(AT_CARGO) if _load() == 0 else 0
+	if not _told_cargo and _load() == 0 and _cargo(SEES_CARGO):
+		_told_cargo = true
+		controls.note("Skrzynie ze statku czekają na nabrzeżu. Podejdź i weź jedną!")
 	if not sits.is_empty():
 		controls.offer("Wstań", UiTheme.symbol("bench"))
 	elif _at_store():
 		controls.offer("Oddaj", UiTheme.symbol("crate"))
+	elif _landing:
+		controls.offer("Weź", UiTheme.symbol("crate"))
 	elif not _bench().is_empty():
 		controls.offer("Usiądź", UiTheme.symbol("bench"))
 	elif _can_chop():
 		controls.offer("Rąb", UiTheme.symbol("axe"))
-	elif not angling.full() and chopping.wood == 0 and _water() != INF:
+	elif not angling.full() and chopping.wood + _crate() == 0 and _water() != INF:
 		controls.offer("Łów", fish)
 	else:
 		controls.offer("")
-	if angling.fish + chopping.wood > 0 and _store >= 0:
+	if _load() > 0 and _store >= 0:
 		var to := Walk.centre(_store, sim.region.size) - walker.at
 		var ahead := Vector2(-sin(rig.yaw), -cos(rig.yaw))
-		controls.task("%s: %d. Zanieś: %s, %d m" % ["Ryby" if angling.fish else "Drewno", angling.fish + chopping.wood, _store_name, roundi(to.length())], ahead.angle_to(to))
+		controls.task("%s: %d. Zanieś: %s, %d m" % ["Ryby" if angling.fish else "Drewno" if chopping.wood else "Skrzynia (%s)" % _in_crate(), _load(), _store_name, roundi(to.length())], ahead.angle_to(to))
 	else:
 		controls.task("")
 

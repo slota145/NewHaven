@@ -158,6 +158,7 @@ var _hops: Dictionary[int, float] = {}
 var _boats: MultiMesh
 ## Loads in people's arms, one MultiMesh per kind of goods.
 var _loads: Dictionary[StringName, MultiMesh] = {}
+var _crated: Dictionary[StringName, StringName] = {}
 var _load_counts: Dictionary[StringName, int] = {}
 ## Horses with carts: on the road and waiting in the sheds. Metres each driver has gone, for legs and wheels.
 var _carts: MultiMesh
@@ -604,9 +605,9 @@ func _process(delta: float) -> void:
 				var barrow := Transform3D(basis, pos)
 				_show_load(&"barrow", barrow)
 				if haul.loaded:
-					_show_load(haul.good, barrow * Transform3D(Basis.IDENTITY, ON_BARROW))
+					_show_load(_packed(haul), barrow * Transform3D(Basis.IDENTITY, ON_BARROW))
 					if haul.count > _sim.balance.carry_capacity:
-						_show_load(haul.good, barrow * Transform3D(Basis(Vector3.UP, 0.12), ON_BARROW + Vector3(0, 0.34, 0.02)))
+						_show_load(_packed(haul), barrow * Transform3D(Basis(Vector3.UP, 0.12), ON_BARROW + Vector3(0, 0.34, 0.02)))
 			elif haul and haul.loaded:
 				if c.walk == null:
 					pose = 15.0
@@ -619,7 +620,7 @@ func _process(delta: float) -> void:
 					_show_load(&"grain_sack" if haul.good == &"grain" else &"flour_sack", Transform3D(basis, pos)
 						* Transform3D(Basis(Vector3.BACK, 1.45), GranaryWork.ON_SHOULDER + (Vector3.ZERO if haul.good == &"grain" else Vector3(0.28, -0.03, 0))))
 				else:
-					_show_load(haul.good, Transform3D(basis, pos + basis * LOAD))
+					_show_load(_packed(haul), Transform3D(basis, pos + basis * LOAD))
 			elif c.errand in HarvestFeast.DRINKS and c.walk and not _on_water(pos):
 				# a whole barrel for the feast
 				var gone := c.walk.progress(time)
@@ -1967,6 +1968,15 @@ func _smooth_ground(at: Vector2) -> float:
 	var a := p.floor() + Vector2(0.5, 0.5)
 	var t := p - p.floor()
 	return lerpf(lerpf(_ground(a), _ground(a + Vector2(1, 0)), t.x), lerpf(_ground(a + Vector2(0, 1)), _ground(a + Vector2(1, 1)), t.x), t.y)
+
+
+## What comes from a ship is in crates.
+func _packed(h: Haul) -> StringName:
+	if h.deliver or h.building_id != 0 or h.good == HorseKeeping.HORSE:
+		return h.good
+	if not _crated.has(h.good):
+		_crated[h.good] = StringName("crated_" + h.good)
+	return _crated[h.good]
 
 
 func _show_load(good: StringName, at: Transform3D) -> void:

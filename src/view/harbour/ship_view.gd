@@ -340,7 +340,7 @@ func _carry(ship: Ship, time: float, i: int, look: Color, aboard: bool) -> void:
 	var across := Vector3(absi(b.out.y), 0, absi(b.out.x))
 	var foot := _foot(b) + Vector3(0, 0.02, 0)
 	var pile := foot - Vector3(b.out.x, 0, b.out.y) * 1.3 + across * 0.9
-	if aboard and waiting:
+	if waiting:
 		pile = waiting.beside()
 	var points: Array[Vector3] = [_ship.transform * Vector3(side * 0.6, ShipMesh.DECK, 0.75), _ship.transform * Vector3(side * 2.3, ShipMesh.DECK, 0.0) + Vector3(0, 0.12, 0), foot + Vector3(0, 0.12, 0), pile]
 	var lengths := PackedFloat32Array([0.0])
@@ -360,10 +360,10 @@ func _carry(ship: Ship, time: float, i: int, look: Color, aboard: bool) -> void:
 	_crew.set_instance_custom_data(i, look)
 	if loaded:
 		var good: StringName = _sim.letters.loading["good"] if aboard else ship.unloading[0]["good"]
-		var key := StringName("%s%d" % [good, i])
+		var key := StringName("%s%d%s" % [good, i, "" if aboard else "c"])
 		if not _loads.has(key):
 			var node := MeshInstance3D.new()
-			node.mesh = CitizenMeshes.load_of(good)
+			node.mesh = CitizenMeshes.load_of(good if aboard else StringName("crated_" + good))
 			node.material_override = _load_material
 			add_child(node)
 			_loads[key] = node

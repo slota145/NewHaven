@@ -284,7 +284,7 @@ func next_cell(c: Citizen) -> int:
 
 ## The same for goods that go to a ship, or back from the quay. -2 = from here on it is a trip to a store.
 func _next_at_quay(c: Citizen, h: Haul) -> int:
-	var place := _quayside(h.building_id)
+	var place := quayside(h.building_id)
 	var quay := place.porter_cell() if place else -1
 	if not h.loaded:
 		if quay < 0 or (place.short(h.good) <= 0 if h.deliver else place.short(h.good) >= 0):
@@ -328,7 +328,7 @@ func _next_at_quay(c: Citizen, h: Haul) -> int:
 
 
 ## The quay, or the hold of one of our ships; null when it has sailed.
-func _quayside(id: int) -> Quayside:
+func quayside(id: int) -> Quayside:
 	if id == Letters.QUAY:
 		return _sim.letters
 	return _sim.fleet.guests.dock() if _sim.fleet.guests.is_place(id) else _sim.fleet.trade.dock(id)
@@ -354,7 +354,7 @@ func _for_the_ships(from: int, loads := 1) -> Haul:
 ## The best trip between the stores and one place at the water, if it is better than the best so far.
 func _for_the_ship(from: int, id: int, so_far: Haul, extra: float, loads: int) -> Haul:
 	var best := so_far
-	var place := _quayside(id)
+	var place := quayside(id)
 	var quay := place.porter_cell() if place else -1
 	if quay < 0:
 		return best

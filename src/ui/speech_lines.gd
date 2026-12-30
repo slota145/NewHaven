@@ -1048,6 +1048,18 @@ const LINES: Dictionary[StringName, Array] = {
 		"Dziękujemy, {gub}! Będzie z czego budować.",
 		"Równiutkie! Prawie jak od drwala. Tylko proszę mu nie mówić.",
 	],
+	&"hail_crate": [
+		"O, i to z kolan podniesione, nie z pleców! Szacunek, {gub}.",
+		"Dziękujemy, {gub}! Jedna skrzynia mniej, jeden łyk cydru więcej.",
+		"{Kto} nosi skrzynie! A mnie bolą plecy od samego patrzenia.",
+		"Postawić tu, dnem do dołu. Tak, {gub}, idealnie!",
+	],
+	&"hail_gull": [
+		"{Gub}, na skrzyni siedzi mewa. Mówić jej coś czy udajemy, że nie widać?",
+		"Tej mewy nie ma na liście przewozowej!",
+		"Mnie też ktoś mógłby tak ponosić.",
+		"To ta sama, co wczoraj ukradła mi śledzia. Poznaję po minie.",
+	],
 	&"hail_harbour": [
 		"{Kto} w porcie! Mewy, baczność!",
 		"Dzień dobry! Mewy {pan} pilnuje, czy one {pana}?",

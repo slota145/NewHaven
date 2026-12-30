@@ -184,6 +184,12 @@ func _state_text(h: HarbourSystem) -> String:
 		for lot: Dictionary in ship.unloading:
 			goods[lot["good"]] = goods.get(lot["good"], 0) + lot["n"]
 		lines.append("Rozładunek: %s." % UiStyle.goods_text(goods, _goods))
+	var waits: Dictionary[StringName, int] = {}
+	for good: StringName in _sim.letters.quay:
+		if _sim.letters.short(good) < 0:
+			waits[good] = -_sim.letters.short(good)
+	if not waits.is_empty():
+		lines.append("Na nabrzeżu czeka na tragarzy: %s." % UiStyle.goods_text(waits, _goods))
 	if ship.families:
 		lines.append("Na pokładzie czekają osadnicy (rodzin: %d)." % ship.families)
 	lines.append("Kupiec bierze towary, a za złoto ma coś lepszego. Dotknij, by się wymienić:")
