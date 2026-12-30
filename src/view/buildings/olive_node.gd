@@ -165,7 +165,7 @@ func _tree_place(i: int, age: int) -> Transform3D:
 func _tend(j: Job, rank: int, pick: int) -> void:
 	super._tend(j, rank, pick)
 	var turn := floori(now / TEND)
-	var here := absi(hash(Vector2i(turn, rank))) % crop.size()
+	var here := _whose(turn, rank)
 	if j.does == &"prune" and _looks[here].x == 3 and turn % 3 == 0:
 		_facing(j, here, _side(here, turn, lerpf(1.45, 1.0, smoothstep(0.3, 0.42, now / TEND - turn))))
 		j.does = &"listen"

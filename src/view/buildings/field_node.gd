@@ -165,6 +165,11 @@ func job(rank: int, p: float, pick: int) -> Job:
 	elif p < Farming.MOW_FROM:
 		var q := _pos(crop[(pick & 0xffff) % crop.size()])
 		j.at = Vector4(q.x + 0.3 + ((pick >> 8) & 15) / 40.0, _y(q.x, q.y), q.y + 0.3 + ((pick >> 12) & 15) / 40.0, ((pick >> 16) & 255) / 255.0 * TAU)
+		# not over the fence: at the edge they turn to the field
+		for i: int in 7:
+			if _mine(floori(j.at.x + sin(j.at.w) * 1.5), floori(j.at.z + cos(j.at.w) * 1.5)):
+				break
+			j.at.w += PI * 0.25
 	elif p < Farming.GATHER_FROM:
 		# a step behind what is cut, the standing grain ahead
 		_along(j, rank, (p - Farming.MOW_FROM) / (Farming.GATHER_FROM - Farming.MOW_FROM), 1.0)

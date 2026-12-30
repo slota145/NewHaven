@@ -26,6 +26,7 @@ var trade_panel: TradePanel
 var board_panel: BoardPanel
 var port_life: PortLifeView
 var fleet_view: FleetView
+var wakes: WakeView
 var felling: FellingView
 var birds: BirdsView
 var wildlife: WildlifeView
@@ -242,7 +243,13 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	world.add_child(roads_view)
 	roads_view.setup(sim, region_view)
 	citizens_view.roads = roads_view
+	wakes = WakeView.new()
+	wakes.name = "Wakes"
+	world.add_child(wakes)
+	wakes.setup(runner.clock, sim.region.water_level_m() - 0.1, sim.region.size)
+	citizens_view.wakes = wakes
 	ship_view = ShipView.new()
+	ship_view.wakes = wakes
 	ship_view.name = "Ships"
 	world.add_child(ship_view)
 	ship_view.setup(sim, runner.clock, region_view.ground_material)
@@ -253,6 +260,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	cargo.setup(sim, region_view.ground_material)
 	ship_view.waiting = cargo
 	fleet_view = FleetView.new()
+	fleet_view.wakes = wakes
 	fleet_view.name = "Fleet"
 	world.add_child(fleet_view)
 	fleet_view.setup(sim, runner.clock)

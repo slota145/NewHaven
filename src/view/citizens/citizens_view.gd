@@ -111,6 +111,7 @@ var roads: RoadsView
 var ships: ShipView
 ## The cutters, for those on board (may be missing in tests).
 var fleet: FleetView
+var wakes: WakeView
 ## Draws the game hunters carry (optional).
 var feast: FeastView
 var tavern: TavernView
@@ -1070,9 +1071,11 @@ func _boat(c: Citizen, time: float, turn: float) -> Vector4:
 	_bow[c.id] = bow
 	if number >= 0:
 		_out[Vector2i(c.building_id, number)] = true
-	var hull := Transform3D(Basis(Vector3.UP, bow), Vector3(at.x, _water_y() + PortLifeView.BOAT_ABOVE, at.y)) \
-		* PortLifeView.boat_rocking(Time.get_ticks_msec() / 1000.0, c.id * 1.7)
+	var hull := Transform3D(Basis(Vector3.UP, bow), Vector3(at.x, _water_y() + PortLifeView.BOAT_ABOVE, at.y))
+	hull = hull * PortLifeView.boat_on_waves(hull, Time.get_ticks_msec() / 1000.0, c.id * 1.7)
 	_hull = hull
+	if wakes and c.walk:
+		wakes.sail(-1 - c.id, Vector3(at.x, at.y, bow), Vector2(0.55, 1.7), 3.5)
 	_show_load(&"rowboat_out" if c.walk else &"rowboat", hull)
 	_show_fish(c.id + 1, _caught(c, time), hull * Transform3D(Basis.IDENTITY, PortMeshes.BOAT_FISH))
 	if c.walk:
@@ -1099,8 +1102,8 @@ func _moor() -> void:
 		for i: int in g.boats:
 			if not _out.has(Vector2i(id, i)):
 				var at := g.berth(i)
-				var hull := Transform3D(Basis(Vector3.UP, at.z), Vector3(at.x, _water_y() + PortLifeView.BOAT_ABOVE, at.y)) \
-					* PortLifeView.boat_rocking(now, id + i * 2.3)
+				var hull := Transform3D(Basis(Vector3.UP, at.z), Vector3(at.x, _water_y() + PortLifeView.BOAT_ABOVE, at.y))
+				hull = hull * PortLifeView.boat_on_waves(hull, now, id + i * 2.3)
 				_show_load(&"rowboat", hull)
 				_show_mooring(g, i, hull)
 
@@ -1214,8 +1217,8 @@ func _unload(c: Citizen, time: float) -> Array:
 		return [position_of(c, time), 0.0]
 	_out[Vector2i(c.building_id, number)] = true
 	var home := g.berth(number)
-	var hull := Transform3D(Basis(Vector3.UP, home.z), Vector3(home.x, _water_y() + PortLifeView.BOAT_ABOVE, home.y)) \
-		* PortLifeView.boat_rocking(Time.get_ticks_msec() / 1000.0, c.building_id + number * 2.3)
+	var hull := Transform3D(Basis(Vector3.UP, home.z), Vector3(home.x, _water_y() + PortLifeView.BOAT_ABOVE, home.y))
+	hull = hull * PortLifeView.boat_on_waves(hull, Time.get_ticks_msec() / 1000.0, c.building_id + number * 2.3)
 	_show_load(&"rowboat", hull)
 	_show_mooring(g, number, hull)
 	var out := Vector2(g.landing.z, g.landing.w)
@@ -2175,7 +2178,7 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 			up = IronModels.floor_at(Vector2(local.x, local.y)) - BuildingModels.FLOOR_Y
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and b.def_id == GranaryModels.GRANARY:
-		local = GranaryWork.AT[_keeps(c, b)]
+		local = GranaryWork.place(_keeps(c, b), maxi(_turn_of(c, b.id), 0))
 		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and b.def_id == CoopModels.COOP and b.flock:
 		local = CoopWork.place(b.flock, _sim.tick + _part_of_tick())
@@ -2221,7 +2224,7 @@ func _ship_job(c: Citizen, b: Building, def: BuildingDef) -> ShipWork.Job:
 	var spot := _spot_of(c, def)
 	var big := ShoreFace.yard(b).big
 	if b.status == ProductionSystem.Status.WORKING:
-		return BigYardWork.job(spot, ShipOrder.built(b, def, _part_of_tick()), ShipLook.of(b.order.kind).boards_at.x + 0.65 if b.order else 4.0) if big else ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
+		return BigYardWork.job(spot, ShipOrder.built(b, def, _part_of_tick()), ShipLook.of(b.order.kind).boards_at.x + 0.65 if b.order else 4.0, BigYardModels.dry_to(ShipyardModels.high_of(b))) if big else ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
 	if b.order and b.order.launch_tick >= 0:
 		var left := b.order.launch_tick - _sim.tick - _part_of_tick()
 		return BigYardWork.launch(spot, left) if big else ShipWork.launch(spot, left)

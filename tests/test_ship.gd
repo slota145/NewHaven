@@ -305,7 +305,10 @@ func _view() -> void:
 	_gulls(sim, life, "no ship")
 	_until(sim, Ship.Phase.ARRIVING)
 	await wait_frames(3)
-	check(view.visible and view._sails[0][0].scale.y > 0.99 and view._wake.visible, "at sea: full sails and a wake")
+	check(view.visible and view._sails[0][0].scale.y > 0.99, "at sea: full sails")
+	game.wakes.steered = true
+	await wait_frames(20)
+	check(view._half.x > 1.5 and view._half.y > 8.0, "it knows its size at the water (%s)" % view._half)
 	check(view._gaff.position.y > 8.5, "the gaff is up")
 	_until(sim, Ship.Phase.MOORED)
 	for i: int in HarbourSystem.PLANK_TICKS + 3:

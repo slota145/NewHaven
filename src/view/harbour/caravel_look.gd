@@ -21,7 +21,7 @@ func _init() -> void:
 	helm = Vector3(0.75, CASTLE, -3.3)
 	bow_hand = Vector3(-0.75, DECK, 3.0)
 	lantern = Vector3(0.0, 4.0, -5.75)
-	wake = Vector2(0.55, 0.55)
+	wake = 0.55
 	tall = 0.5
 
 

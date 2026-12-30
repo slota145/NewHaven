@@ -147,7 +147,7 @@ Sama produkcja nie wystarczy — trzeba zadbać o przewóz. W przyszłości: woz
 - Niskie na łodzie i małe statki, wysokie na średnie i duże okręty. Ulepszenia ze stolicy pozwalają budować **głębiej**.
 - Pierwszy statek to **wydarzenie**: pojawia się na horyzoncie, dzwoni dzwon portowy, wolni mieszkańcy idą popatrzeć,
   statek zwija żagle, cumuje, schodzą osadnicy z tobołkami, załoga i mieszkańcy noszą skrzynie. Odpływa aż za horyzont.
-- Kołysanie, kilwater, piana przy dziobie i palach; mokre, porośnięte glonami drewno i kamień przy wodzie.
+- Kołysanie na prawdziwych falach (te same fale niosą wodę, statki i łódki), kilwater wyginający się za statkiem, piana przy dziobie i palach; mokre, porośnięte glonami drewno i kamień przy wodzie.
 - Port sam obrasta życiem: beczki, skrzynie, liny, sieci, pachołki tam, gdzie coś się dzieje; mewy zrywają się przy cumowaniu.
 - Latarnie nocą odbijają się w wodzie. Kamera „śledź statek”. Dźwięki (fale, mewy, skrzypienie) jako osobny krok.
 

@@ -196,7 +196,7 @@ func _process(delta: float) -> void:
 	_light_nearest(delta, night)
 	for i: int in _boat_places.size():
 		var phase := i * 2.1
-		_boats.set_instance_transform(i, _boat_places[i] * boat_rocking(now, phase))
+		_boats.set_instance_transform(i, _boat_places[i] * boat_on_waves(_boat_places[i], now, phase))
 	_hide()
 	_fly(minf(delta, 0.1), now, night)
 
@@ -229,10 +229,18 @@ func how_near(at: Vector3) -> float:
 	return 1.0 - smoothstep(_spread * 0.8, _spread + 26.0, Vector2(at.x - _centre.x, at.z - _centre.z).length())
 
 
+## What the waves do to a rowing boat that lies there (its own space), and how it sways by itself.
+static func boat_on_waves(at: Transform3D, now: float, phase: float) -> Transform3D:
+	var ride := Waves.ride(at.origin.x, at.origin.z, atan2(at.basis.z.x, at.basis.z.z), 1.3, 0.6)
+	# in a storm the short waves are steeper than a boat can follow: it dances on top of them
+	ride.origin.y += 0.27 * maxf(Waves.room(at.origin.x, at.origin.z) - 1.0, 0.0)
+	return ride * boat_rocking(now, phase)
+
+
 static func boat_rocking(now: float, phase: float) -> Transform3D:
 	var much := 1.0 + 1.5 * RainView.gale
 	return Transform3D(Basis(Vector3.BACK, sin(now * 1.3 + phase) * 0.055 * much) * Basis(Vector3.RIGHT, sin(now * 0.9 + phase) * 0.015),
-		Vector3(sin(now * 0.5 + phase) * 0.06, sin(now * 1.1 + phase) * 0.04 * much, 0))
+		Vector3(sin(now * 0.5 + phase) * 0.06, sin(now * 1.1 + phase) * 0.02 * much, 0))
 
 
 ## 0 by day, 1 at night: when lanterns burn.

@@ -9,7 +9,9 @@ const FALL := 1.15
 
 var _sim: Simulation
 var _clock: SimClock
-var _white := StandardMaterial3D.new()
+## The foam around the hulls, and the wakes of all of them.
+var _white: ShaderMaterial
+var wakes: WakeView
 var _nodes: Dictionary[int, Ship3D] = {}
 var _drops := MultiMesh.new()
 var _drops_node := MultiMeshInstance3D.new()
@@ -29,7 +31,8 @@ class Ship3D:
 	var look: ShipLook
 	var rig: ShipRig
 	var foam := MeshInstance3D.new()
-	var wake := MeshInstance3D.new()
+	## Half its width and length at the water.
+	var half := Vector2.ONE
 	var ties := MeshInstance3D.new()
 	var tied_to := Vector3i.ZERO
 	var light := OmniLight3D.new()
@@ -53,10 +56,7 @@ class Ship3D:
 func setup(sim: Simulation, clock: SimClock) -> void:
 	_sim = sim
 	_clock = clock
-	_white.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_white.vertex_color_use_as_albedo = true
-	_white.vertex_color_is_srgb = true
-	_white.roughness = 1.0
+	_white = WakeView.edge_look(_water())
 	var drop := BoxMesh.new()
 	drop.size = Vector3.ONE * 0.16
 	_drops.transform_format = MultiMesh.TRANSFORM_3D
@@ -113,12 +113,12 @@ func _make(boat: Boat) -> Ship3D:
 	s.light.omni_range = 6.0
 	s.light.position = s.look.lantern
 	s.hull.add_child(s.light)
-	for flat: Array in [[s.foam, s.look.foam_part()], [s.wake, ShipMesh.wake()]]:
-		var node: MeshInstance3D = flat[0]
-		node.mesh = flat[1]
-		node.material_override = _white
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		s.add_child(node)
+	s.foam.mesh = s.look.foam_part()
+	s.foam.material_override = _white
+	s.foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	s.foam.extra_cull_margin = 2.0
+	s.add_child(s.foam)
+	s.half = ShipLook.half_of(s.foam.mesh)
 	s.ties.material_override = s.wood
 	s.add_child(s.ties)
 	s.crew.transform_format = MultiMesh.TRANSFORM_3D
@@ -199,6 +199,8 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	var night := PortLifeView.night_of(_sim)
 	_splash = 0.0
+	if wakes and aboard == 0:
+		wakes.steered = false
 	_nets.begin()
 	for id: int in boats:
 		if not _nodes.has(id):
@@ -213,6 +215,8 @@ func _process(_delta: float) -> void:
 ## Moves the ship the governor is on at once, and says where its hull is now.
 func show_aboard(id: int, steered: Variant, sail: float) -> Transform3D:
 	aboard = id
+	if wakes:
+		wakes.steered = steered != null
 	_steered = steered
 	_steered_sail = sail
 	if not _nodes.has(id):
@@ -241,6 +245,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		sails = _steered_sail
 	var fast := clampf(speed / FleetSystem.SPEED, 0.0, 1.0)
 	var rocking := ShipView.rocking(now * 1.25 + boat.id * 1.7, fast * 0.6 + 0.25, sails)
+	rocking = ShipView.on_waves(pose, s.half) * rocking
 	var level := Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, _water(), pose.y))
 	var afloat := 1.0
 	var yard: Building = _sim.buildings.buildings.get(boat.yard)
@@ -258,12 +263,10 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		var since := time - boat.end_tick() if boat.phase == Boat.Phase.REST else 99.0
 		rocking.basis = rocking.basis * Basis(Vector3.BACK, 0.16 * exp(-since / 9.0) * sin(now * 2.1))
 		s.hull.transform = level * rocking
-	var flat := level.translated(Vector3(0, 0.09, 0))
 	s.foam.visible = afloat > 0.5
-	s.foam.transform = flat.scaled_local(Vector3(1.0 + 0.05 * sin(now * 1.7 + boat.id), 1.0, 1.0))
-	s.wake.visible = speed > 0.3 and afloat > 0.5 and boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT, Boat.Phase.VOYAGE, Boat.Phase.HELM]
-	s.wake.transform = flat.scaled_local(Vector3(s.look.wake.x, 1.0, s.look.wake.y * clampf(fast, 0.2, 1.0)))
-	s.wake.transparency = 1.0 - fast
+	s.foam.transform = level.scaled_local(Vector3(1.0 + 0.05 * sin(now * 1.7 + boat.id), 1.0, 1.0))
+	if wakes and afloat > 0.5 and boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT, Boat.Phase.VOYAGE, Boat.Phase.HELM]:
+		wakes.sail(boat.id, pose, s.half, 4.0 + 4.0 * s.look.wake)
 	# the boom is swung away from the net that hangs over the hold
 	var part := SeaWork.stage(boat, time)
 	var aside := smoothstep(0.3, 0.6, part.y) if part.x == 1.0 else 1.0 - smoothstep(0.9, 1.0, part.y) if part.x == 2.0 else 0.0

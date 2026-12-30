@@ -119,6 +119,8 @@ func begin(map: RegionMap, terrain_defs: Dictionary[StringName, TerrainDef]) -> 
 		_colors.append(def.color if def else Color.MAGENTA)
 		_vegetation.append(def.vegetation if def else 0.0)
 	_map = map
+	Waves.begin(map.size)
+	Waves.join(water_material)
 	_stream = map.size > STREAM_FROM
 	_puddles.clear()
 	_shore.clear()
@@ -244,6 +246,7 @@ func _chunk_of(cell: int) -> Vector2i:
 # --- near and far -------------------------------------------------------------------------------------------
 
 func _process(_delta: float) -> void:
+	Waves.roll()
 	if rig == null:
 		return
 	_look_at_shadows()
@@ -620,8 +623,7 @@ func put_sea() -> void:
 		_sea_texture.update(image)
 	else:
 		_sea_texture = ImageTexture.create_from_image(image)
-	water_material.set_shader_parameter("sea_map", _sea_texture)
-	water_material.set_shader_parameter("region_size", float(_map.size))
+	Waves.know(_sea, _map.size, _sea_texture)
 
 
 ## The slow part of the first show_wear, ahead of time; may run beside the main thread.
@@ -675,7 +677,8 @@ func set_rain(wet: float, rain: float) -> void:
 
 ## How hard a storm blows, 0..1.
 func set_gale(gale: float) -> void:
-	for m: ShaderMaterial in [water_material, tree_material, FieldNode.crop_material()]:
+	Waves.blow(gale)
+	for m: ShaderMaterial in [tree_material, FieldNode.crop_material()]:
 		m.set_shader_parameter("gale", gale)
 
 

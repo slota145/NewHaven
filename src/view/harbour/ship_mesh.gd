@@ -447,26 +447,3 @@ static func foam() -> ArrayMesh:
 		for s: int in [-1, 1]:
 			m.quad(Vector3(s * (w - V), 0, z), Vector3(s * (w + wide), 0, z), Vector3(s * (w + wide), 0, z + V), Vector3(s * (w - V), 0, z + V), Vector3.UP, Color(0.93, 0.98, 0.97, 0.75))
 	return m.build()
-
-
-## The wake behind a sailing ship: two spreading lines of foam and churned water between them.
-static func wake() -> ArrayMesh:
-	var m := MeshBuilder.new()
-	for i: int in 90:
-		var z := 8.0 - i * 0.4
-		var k := i / 90.0
-		var side := 1.2 + (8.0 - z) * 0.16
-		for s: int in [-1, 1]:
-			for j: int in 3:
-				var n := fposmod(sin(i * 12.9898 + j * 78.233 + s * 3.1) * 43758.5453, 1.0)
-				if n < 0.35 + k * 0.45:
-					continue
-				var x := s * (side + (j - 1) * 0.4 + n * 0.3)
-				m.quad(Vector3(x, 0, z), Vector3(x + 0.4, 0, z), Vector3(x + 0.4, 0, z + 0.4), Vector3(x, 0, z + 0.4), Vector3.UP, Color(0.93, 0.98, 0.97, 0.8 * (1.0 - k)))
-		if z < -9.5:
-			for j: int in 7:
-				var n := fposmod(sin(i * 39.346 + j * 11.135) * 24634.6345, 1.0)
-				if n > 0.42 + k * 0.5:
-					var x := (j - 3) * 0.5
-					m.quad(Vector3(x, 0, z), Vector3(x + 0.4, 0, z), Vector3(x + 0.4, 0, z + 0.4), Vector3(x, 0, z + 0.4), Vector3.UP, Color(0.93, 0.98, 0.97, 0.7 * (1.0 - k)))
-	return m.build()

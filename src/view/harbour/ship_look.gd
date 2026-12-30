@@ -29,8 +29,8 @@ var keel_from := -5.6
 var keel_to := 7.0
 ## Where its bow and stern are when it stands in the yard: how much nearer to the water than a brig (ShipDef.seaward).
 var seaward := 0.0
-## Size of the wake (across, along) compared with the brig's.
-var wake := Vector2(0.55, 0.5)
+## How long its wake is compared with the brig's.
+var wake := 0.5
 ## Up to where the hull is tarred (m): below its painted belt.
 var tar_top := 0.68
 ## How much higher its mast is than a cutter's (m), for the gulls.
@@ -100,6 +100,12 @@ func ready_parts() -> Array[ArrayMesh]:
 	if _meshes.is_empty():
 		_meshes = {&"hull": hull(7.0), &"rigging": rigging(1.0), &"boards": boards(), &"foam": foam()}
 	return [_meshes[&"hull"], _meshes[&"rigging"], _meshes[&"boards"]]
+
+
+## Half the width and length of a hull at the water, from the foam around it.
+static func half_of(foam_mesh: ArrayMesh) -> Vector2:
+	var box := foam_mesh.get_aabb().size
+	return Vector2(box.x * 0.5 - 0.3, box.z * 0.5)
 
 
 func foam_part() -> ArrayMesh:

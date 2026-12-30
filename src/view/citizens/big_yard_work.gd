@@ -9,26 +9,27 @@ const ROUNDS := 3
 const TURNS := 11.0
 
 
-## built: ShipOrder.built(); boards: how far from the middle the scaffolds are.
-static func job(spot: int, built: float, boards := 4.0) -> ShipWork.Job:
+## built: ShipOrder.built(); boards: how far from the middle the scaffolds are; dry: how far down the slip one can stand
+## (BigYardModels.dry_to).
+static func job(spot: int, built: float, boards := 4.0, dry := 5.0) -> ShipWork.Job:
 	var stage := clampi(floori(built), 0, ShipOrder.STAGES - 1)
 	var part := built - stage
 	match spot % 6:
 		0:
-			return _hull(stage, part, -1, 0.0, boards)
+			return _hull(stage, part, -1, 0.0, boards, dry)
 		1:
 			return walker(part)
 		2:
 			return _smith(part)
 		3:
-			return ShipWork._job(Vector2(BigYardModels.PIT.x, BigYardModels.PIT.z - 0.72), 0.0, &"saw")
+			return ShipWork._job(Vector2(BigYardModels.PIT.x - 0.72, BigYardModels.PIT.z), 90.0, &"saw")
 		4:
-			return ShipWork._job(Vector2(BigYardModels.PIT.x, BigYardModels.PIT.z + 0.72), 180.0, &"saw_end")
-	return _hull(stage, part, 1, 5.0, boards)
+			return ShipWork._job(Vector2(BigYardModels.PIT.x + 0.72, BigYardModels.PIT.z), 270.0, &"saw_end")
+	return _hull(stage, part, 1, 5.0, boards, dry)
 
 
 ## Along the scaffold, a new place every now and then: walks there and works.
-static func _hull(stage: int, part: float, side: int, offset: float, boards: float) -> ShipWork.Job:
+static func _hull(stage: int, part: float, side: int, offset: float, boards: float, dry: float) -> ShipWork.Job:
 	var rounds := 10
 	var turn := mini(floori(part * rounds), rounds - 1)
 	var t := part * rounds - turn
@@ -40,7 +41,7 @@ static func _hull(stage: int, part: float, side: int, offset: float, boards: flo
 	var j: ShipWork.Job
 	if stage == 0:
 		# the keel, from the slipway itself
-		here = 5.0 - fposmod(turn * 2.3 + offset, 12.0)
+		here = dry - fposmod(turn * 2.3 + offset, dry + 8.0)
 		j = ShipWork._job(Vector2(1.35 * side, here), -90.0 * side, &"hammer")
 		return j
 	if t < 0.22 and absf(here - before) > 0.1:

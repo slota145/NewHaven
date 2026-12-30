@@ -52,6 +52,11 @@ static func job(b: Building, turn: int, tick: int, grain: int) -> Job:
 	return now
 
 
+## Where the keeper of this turn stands. With no grain several of them count at once, each their own corner.
+static func place(what: Job, turn: int) -> Vector3:
+	return AT[what] - (Vector3(0.95 * turn, 0, 0) if what == Job.COUNT else Vector3.ZERO)
+
+
 static func in_open(what: Job) -> bool:
 	return what != Job.POUR
 

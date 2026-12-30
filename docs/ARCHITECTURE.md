@@ -1181,3 +1181,9 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Przycisk środkowy (`StrollControls.offer`) pokazuje, co tu można zrobić; następne prace dokładaj w `StrollMode._offer()` i `act()`.
   `ChildTail`: dzieci idą po śladach gubernatora tylko w obrazie, `CitizensView` podmienia im miejsce i pozę, a dla symulacji bawią się dalej tam, gdzie były.
   Testy: `tests/test_stroll.gd`, zrzuty: `stroll_fish`, `stroll_chop`, `stroll_crate`, `stroll_tail`, `stroll_bench`, `stroll_village`, `stroll_wood`, `stroll_port`, `stroll_port_night`, `stroll_ui`.
+- **Fale i ślad za statkiem** (2026-12-30): jedna suma trzech fal liczona dwa razy tak samo: w `waves.gdshaderinc` (woda, piana) i w `Waves` (`src/view/world/waves.gd`: `height()`, `ride()`
+  daje podniesienie i przechył kadłuba danej wielkości). Kto coś kładzie na wodzie, pyta `Waves`, zamiast wymyślać własne bujanie. Fale cichną przy murach, brzegu i w rzekach (`room()`),
+  w sztormie rosną 2,7 raza, a daleko od kamery i na skraju mapy woda jest płaska (tam siatka jest rzadka). Fale nie odbijają się od nabrzeży, a statki nie spiętrzają wody. Symulacja o nich nie wie.
+  `WakeView`: jeden MultiMesh na wszystkie statki i łodzie; drobiny piany zostają tam, gdzie statek je zostawił, więc ślad sam wygina się w zakrętach. Test: `test_waves`, zrzuty: `wake`, `wake_gale`, `wake_<statek>`.
+- **Miejsca przy pracy**: obchód wszystkich warsztatów (2026-12-30) poprawił traczy w dużej stoczni, cieśli po szyję w wodzie, motyki za płotem i osoby stojące jedna w drugiej (spichlerz bez zboża, sad, gaj, wytwórnia trunków).
+  Nowe miejsca pracy oglądaj z bliska z dwóch stron, przy pełnej obsadzie i na kilku etapach pracy.

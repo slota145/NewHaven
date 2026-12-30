@@ -41,7 +41,7 @@ func _init() -> void:
 	lantern = Vector3(0, 8.0, -14.1)
 	rail = 3.3
 	tie_ends = Vector2(10.0, -11.5)
-	wake = Vector2(1.3, 1.35)
+	wake = 1.35
 	tall = 11.0
 	name_width = 3.2
 	boards_at = Vector2(4.15, 5.35)

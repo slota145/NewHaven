@@ -50,6 +50,15 @@ static func floor_y(high: float, x: float, z: float) -> float:
 	return BuildingModels.FLOOR_Y - high + step * RegionMap.HEIGHT_STEP
 
 
+## How far down the slip one walks with dry feet, or nearly (z).
+static func dry_to(high: float) -> float:
+	var water := BuildingModels.FLOOR_Y - high - 0.1
+	var z := -6
+	while z < 5 and floor_y(high, 1.35, z + 1) > water - 0.2:
+		z += 1
+	return z + 0.5
+
+
 static func rail_y(high: float, z: float) -> float:
 	return ShoreFace.slip_y(high, z, DEEP) - high + BuildingModels.FLOOR_Y
 

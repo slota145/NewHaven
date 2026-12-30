@@ -17,12 +17,13 @@ var _ship := Node3D.new()
 var _wood := ShaderMaterial.new()
 var _sail := ShaderMaterial.new()
 var _flag := ShaderMaterial.new()
-var _white := StandardMaterial3D.new()
 ## [node, basis when furled]
 var _sails: Array[Array] = []
 var _gaff: MeshInstance3D
 var _foam := MeshInstance3D.new()
-var _wake := MeshInstance3D.new()
+## The wakes of all ships; how far the hull reaches at the water (half its width and length).
+var wakes: WakeView
+var _half := Vector2.ONE
 var _ties := MeshInstance3D.new()
 var _ties_for: Ship
 var _plank := MeshInstance3D.new()
@@ -47,10 +48,6 @@ func setup(sim: Simulation, clock: SimClock, load_material: Material) -> void:
 		m.set_shader_parameter("water_y", sim.region.water_level_m() - 0.1)
 	_sail.set_shader_parameter("swell", 0.07)
 	_flag.set_shader_parameter("wave", 0.09)
-	_white.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_white.vertex_color_use_as_albedo = true
-	_white.vertex_color_is_srgb = true
-	_white.roughness = 1.0
 	visible = false
 
 
@@ -69,12 +66,12 @@ func _build() -> void:
 	_light.omni_range = 11.0
 	_light.position = Vector3(0, 5.6, -9.0)
 	_ship.add_child(_light)
-	for flat: Array in [[_foam, ShipMesh.foam()], [_wake, ShipMesh.wake()]]:
-		var node: MeshInstance3D = flat[0]
-		node.mesh = flat[1]
-		node.material_override = _white
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+	_foam.mesh = ShipMesh.foam()
+	_foam.material_override = WakeView.edge_look(_sim.region.water_level_m() - 0.1)
+	_foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_foam.extra_cull_margin = 2.0
+	add_child(_foam)
+	_half = ShipLook.half_of(_foam.mesh)
 	_ties.material_override = _wood
 	add_child(_ties)
 	_plank.material_override = _wood
@@ -120,12 +117,11 @@ func _process(_delta: float) -> void:
 	var speed := Vector2(pose.x - before.x, pose.y - before.y).length() / HarbourSystem.SPEED
 	var water := _sim.region.water_level_m() - 0.1
 	var set_sails := ship.sails(time)
-	_ship.transform = Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, water, pose.y)) * rocking(now, clampf(speed, 0.0, 1.0), set_sails)
-	var flat := Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, water + 0.09, pose.y))
+	_ship.transform = Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, water, pose.y)) * on_waves(pose, _half) * rocking(now, clampf(speed, 0.0, 1.0), set_sails)
+	var flat := Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, water, pose.y))
 	_foam.transform = flat.scaled_local(Vector3(1.0 + 0.03 * sin(now * 1.7), 1.0, 1.0))
-	_wake.visible = speed > 0.25
-	_wake.transform = flat.scaled_local(Vector3(1.0, 1.0, clampf(speed, 0.2, 1.0)))
-	_wake.transparency = 1.0 - clampf(speed, 0.0, 1.0)
+	if wakes:
+		wakes.sail(0, pose, _half, 7.0)
 	for i: int in _sails.size():
 		# one after another
 		var k := smoothstep(0.0, 1.0, clampf(set_sails * 1.8 - i * 0.8 / _sails.size(), 0.0, 1.0))
@@ -154,13 +150,19 @@ func _process(_delta: float) -> void:
 	_show_crew(ship, time, moored)
 
 
-## How waves move the ship: rolling, pitching and heaving, much more at sea than at the wall. Waves of different
+## The hull on the waves that are under it now (Waves). A little more than they would: it looks livelier.
+static func on_waves(pose: Vector3, half: Vector2) -> Transform3D:
+	var ride := Waves.ride(pose.x, pose.y, pose.z, half.y * 0.55, half.x)
+	return Transform3D(Basis.IDENTITY.slerp(ride.basis.orthonormalized(), 0.6), ride.origin)
+
+
+## How the ship moves by itself besides: rolling, pitching and heaving, much more at sea than at the wall. Waves of different
 ## lengths meet, so it never looks like a clock. Full sails also make it lean a little.
 static func rocking(now: float, speed: float, sails: float) -> Transform3D:
 	speed += 0.75 * RainView.gale * (1.0 - 0.4 * speed)
 	var roll := (sin(now * 0.95) + 0.45 * sin(now * 0.57 + 1.3)) * lerpf(0.02, 0.055, speed) + 0.03 * sails
 	var pitch := (sin(now * 1.15 + 0.7) + 0.4 * sin(now * 0.71)) * lerpf(0.005, 0.028, speed)
-	var heave := (sin(now * 1.05 + 2.0) + 0.4 * sin(now * 0.63)) * lerpf(0.06, 0.16, speed)
+	var heave := (sin(now * 1.05 + 2.0) + 0.4 * sin(now * 0.63)) * lerpf(0.03, 0.08, speed)
 	return Transform3D(Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll), Vector3(0, heave, 0))
 
 

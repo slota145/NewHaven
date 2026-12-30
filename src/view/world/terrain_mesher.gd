@@ -113,7 +113,8 @@ static func build_coarse(map: RegionMap, x0: int, z0: int, n: int, block: int, c
 		slabs.end_row(j)
 	slabs.finish()
 	if wet:
-		water.top(x0, WATER_Y, z0, n, Color.WHITE)
+		# (no blue: too big for waves)
+		water.top(x0, WATER_Y, z0, n, Color(1, 1, 0))
 	for kind: int in trees.size():
 		var crowns: Dictionary[int, int] = {}
 		for cell: int in trees[kind]:

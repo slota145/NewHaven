@@ -27,7 +27,7 @@ const BAR := 0.95
 const AT_BASKETS := Vector3(5.12, 1.72, 90)
 const AT_BAR := Vector3(4.0, 1.5, 90)
 const AT_BAR_2 := Vector3(5.0, -0.4, -90)
-const TASTES_CIDER := Vector3(3.3, 2.0, 0)
+const TASTES_CIDER := Vector3(4.25, 2.0, 0)
 ## Beer: until when the mash is stirred, and when the other one fetches the hops, tips them in, and tastes.
 const STIRRED := 0.62
 const TO_HOPS := 0.34

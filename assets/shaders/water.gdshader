@@ -1,18 +1,13 @@
 // Water: turquoise shallows to a deep blue sea by the depth of the bed, foam breaking at the shore and at
-// walls and posts standing in it, slow swells and glints, all in 20 cm voxels. The bed shows through where it
+// walls and posts standing in it, waves that run in from the open sea (waves.gdshaderinc) and glints, all in 20 cm voxels. The bed shows through where it
 // is shallow (terrain.gdshader darkens what is deep under water). Kept simple for the Mobile renderer.
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_opaque;
 
-uniform float wave_height = 0.04;
-// one texel per cell: red = depth / 10 m, green = way to the nearest shore / 8 m; around the region the same
-// values are in COLOR.rg
-uniform sampler2D sea_map : filter_linear, repeat_disable, hint_default_white;
-uniform float region_size = 1.0;
+// around the region depth and way to the shore are in COLOR.rg; blue: made of cells of one metre, which waves can bend
+#include "waves.gdshaderinc"
 // how hard it rains, 0..1
 uniform float rain = 0.0;
-// a storm, 0..1: high dark waves with white crests on the open water, broad surf
-uniform float gale = 0.0;
 
 varying vec3 world_pos;
 
@@ -31,16 +26,9 @@ float inside(vec2 at) {
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// flat at the region's edge, where bigger blocks of water join it
-	vec2 at = world_pos.xz / region_size;
-	vec2 d = min(at, 1.0 - at) * region_size;
-	float calm = clamp(min(d.x, d.y) / 6.0, 0.0, 1.0);
-	VERTEX.y += (sin(TIME * 1.3 + world_pos.x * 0.8 + world_pos.z * 0.55) * wave_height
-		+ sin(TIME * 0.9 - world_pos.z * 0.9) * wave_height * 0.5) * calm;
-	if (gale > 0.0) {
-		// where there is room for them: not in the river nor right by a wall
-		float room = smoothstep(0.25, 1.0, textureLod(sea_map, at, 0.0).g);
-		VERTEX.y += (sin(TIME * 1.7 - world_pos.z * 0.62 + world_pos.x * 0.21) * 0.2 + sin(TIME * 2.3 - world_pos.z * 0.4 - world_pos.x * 0.5) * 0.12) * gale * room * calm;
+	float edge = wave_edge(world_pos.xz, CAMERA_POSITION_WORLD) * COLOR.b;
+	if (edge > 0.0) {
+		VERTEX.y += waves(world_pos.xz).x * wave_room(textureLod(sea_map, world_pos.xz / region_size, 0.0).rg) * edge;
 	}
 }
 
@@ -58,17 +46,18 @@ void fragment() {
 	col = mix(col, vec3(0.13, 0.46, 0.58), smoothstep(1.5, 4.5, depth));
 	col = mix(col, vec3(0.08, 0.28, 0.43), smoothstep(4.0, 9.0, depth));
 
-	// long swells coming in from the sea
-	float bend = sin(voxel.x * 0.11 + TIME * 0.12) * 2.0 + sin(voxel.x * 0.31) * 0.7;
-	float swell = sin((voxel.y + bend) * 0.55 - TIME * 0.7) * sin(voxel.x * 0.17 + voxel.y * 0.08 + TIME * 0.2);
-	col *= 1.0 + 0.07 * swell + 0.03 * (h - 0.5) * near;
+	// waves coming in from the sea: light on their backs, dark between them
+	float room = wave_room(sea);
+	vec3 wave = waves(voxel) * room;
+	float swell = wave.x * 3.6;
+	col *= 1.0 + 0.17 * clamp(swell, -1.3, 1.3) + 0.03 * (h - 0.5) * near;
 	// little crests on the open water
 	float gusts = sin(voxel.x * 0.071 + voxel.y * 0.043 + TIME * 0.11) * sin(voxel.y * 0.057 - voxel.x * 0.029 - TIME * 0.07)
 		+ 0.35 * sin(voxel.x * 0.9 + voxel.y * 0.37);
-	float crest = step(0.9, swell) * step(0.62, h) * step(0.35, gusts) * smoothstep(2.5, 5.0, depth);
+	float crest = step(0.72, swell) * step(0.62, h) * step(0.35, gusts) * smoothstep(2.5, 5.0, depth);
 	if (gale > 0.0) {
 		// rollers one behind the other, their tops torn into foam
-		float row = sin((voxel.y + bend * 1.6) * 0.62 - TIME * 1.7) + 0.55 * sin(voxel.x * 0.23 + voxel.y * 0.15 - TIME * 0.8) + 0.4 * sin(voxel.x * 0.51 - TIME * 0.6);
+		float row = wave.x / max(room, 0.01) * 6.0;
 		col = mix(col, col * vec3(0.50, 0.62, 0.66) + vec3(0.02, 0.035, 0.035), gale * 0.85);
 		col *= 1.0 + 0.16 * row * gale;
 		float torn = step(1.22 - 0.35 * h, row) * step(0.28, hash(voxel + floor(TIME * 3.0)));
@@ -106,7 +95,8 @@ void fragment() {
 	ALPHA = mix(mix(0.5, 0.86, smoothstep(0.3, 6.0, depth)), 0.95, foam);
 	// every voxel leans a little its own way: the sun breaks up into glitter instead of one white spot
 	float lean = (0.07 + 0.03 * sin(TIME * 1.5 + h * 40.0)) * near;
-	vec3 normal = normalize(vec3((h - 0.5) * lean * 2.0, 1.0, (hash(voxel + 9.0) - 0.5) * lean * 2.0 + 0.05 * swell));
+	vec2 steep = wave.yz * mix(0.5, 1.0, near);
+	vec3 normal = normalize(vec3((h - 0.5) * lean * 2.0 - steep.x, 1.0, (hash(voxel + 9.0) - 0.5) * lean * 2.0 - steep.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.2;

@@ -335,7 +335,7 @@ func _live(e: Extra, delta: float, pace: float) -> void:
 	var size := 1.0 if e.model != AnimalMeshes.Model.SQUIRREL else 0.9
 	var at := Transform3D(Basis(Vector3.UP, s.yaw).scaled(Vector3.ONE * size), Vector3(s.at.x, 0.0, s.at.y))
 	if swims:
-		at.origin.y = _sim.region.water_level_m() - 0.24 + 0.02 * sin(Time.get_ticks_msec() / 600.0 + s.at.x)
+		at.origin.y = _sim.region.water_level_m() - 0.24 + Waves.height(s.at.x, s.at.y) + 0.02 * sin(Time.get_ticks_msec() / 600.0 + s.at.x)
 	else:
 		at.origin.y = ground(s.at) + e.up
 	put(e.model, at, Color(gait, s.head, 0.0, 0.0))

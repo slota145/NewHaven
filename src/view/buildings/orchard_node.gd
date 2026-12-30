@@ -484,14 +484,21 @@ func job(rank: int, p: float, pick: int) -> Job:
 		var t := _turn(rank, p / Farming.SOWN)
 		var i := floori(t.x)
 		@warning_ignore("integer_division")
-		var side := rank / maxi(lanes, 1)
+		var side := rank / maxi(lanes, 1) + (rank % maxi(lanes, 1) - _same_before(rank))
 		var at := _side(i, side, 0.72)
-		if t.y < 0.2 and i > _strip(rank % lanes):
-			_step(j, _side(i - 1, side, 0.72), at, t.y / 0.2, &"walk")
+		# one after the other, or they would walk through each other
+		var goes := 0.2 * mini(side, 2)
+		if t.y < goes and i > _strip(rank % lanes):
+			_facing(j, i - 1, _side(i - 1, side, 0.72))
+			j.does = &"plant"
+			j.step = 0.999
+			return j
+		if t.y < goes + 0.2 and i > _strip(rank % lanes):
+			_step(j, _side(i - 1, side, 0.72), at, (t.y - goes) / 0.2, &"walk")
 			return j
 		_facing(j, i, at)
 		j.does = &"plant"
-		j.step = clampf((t.y - 0.2) / 0.8, 0.0, 0.999)
+		j.step = clampf((t.y - goes - 0.2) / (0.8 - goes), 0.0, 0.999)
 	elif p < Farming.MOW_FROM:
 		_tend(j, rank, pick)
 	elif p < Farming.GATHER_FROM:
@@ -501,12 +508,17 @@ func job(rank: int, p: float, pick: int) -> Job:
 	return j
 
 
+## The tree somebody looks after now: another one than the others.
+func _whose(turn: int, rank: int) -> int:
+	return (absi(hash(turn)) % crop.size() + rank * maxi(floori(crop.size() / 3.0), 1)) % crop.size()
+
+
 ## Goes from tree to tree: with a can while they are small, later with shears in spring.
 func _tend(j: Job, rank: int, _pick_: int) -> void:
 	var turn := floori(now / TEND)
 	var u := now / TEND - turn
-	var here := absi(hash(Vector2i(turn, rank))) % crop.size()
-	var before := absi(hash(Vector2i(turn - 1, rank))) % crop.size()
+	var here := _whose(turn, rank)
+	var before := _whose(turn - 1, rank)
 	var large := _size() >= GROWN_FROM
 	var out := 1.45 if large else 0.85
 	if u < 0.3 and here != before:

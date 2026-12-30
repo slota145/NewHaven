@@ -99,6 +99,10 @@ func _run() -> void:
 		await _settlers(game, out)
 		quit()
 		return
+	if part.begins_with("wake"):
+		await _wake(game, out, part)
+		quit()
+		return
 	if part.begins_with("stroll"):
 		await _stroll(game, out, part)
 		quit()
@@ -1978,6 +1982,42 @@ func _stroll_fish(game: Node, out: String, go: Callable) -> void:
 	await _frames(3)
 	_save(out, "fish_given")
 	print("triangles carry ", mode._store_name, " ", mode.angling.fish)
+
+
+## A ship that sails a bend in the bay: its wake and the waves (wake, wake_galleon, wake_gale, ...).
+func _wake(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var size := sim.region.size
+	var shape := RegionShape.of(sim.region)
+	var storm := part == "wake_gale"
+	_hour(sim, 11)
+	if storm:
+		sim.weather.forced_gale = 1.0
+	var boat := Boat.new()
+	boat.id = 1
+	boat.kind = StringName(part.trim_prefix("wake_")) if part.length() > 5 and not storm else &"cog"
+	boat.name = "Złota Mewa"
+	boat.phase = Boat.Phase.HELM
+	boat.add_key(sim.tick, Vector2(shape.bay_x, size - 6.0), 0.0)
+	sim.fleet.boats[1] = boat
+	var at := Vector2(shape.bay_x - 26.0, size - 42.0)
+	var yaw := 0.4
+	await _frames(3)
+	game.fleet_view.set_process(false)
+	game.wakes.set_process(false)
+	for i: int in 300:
+		yaw += 0.05 * (0.02 if i < 90 else 0.34)
+		at += Vector2(sin(yaw), cos(yaw)) * 5.0 * 0.05
+		game.fleet_view.show_aboard(1, Vector4(at.x, at.y, yaw, 5.0), 1.0)
+		game.wakes._process(0.05)
+	var middle := sim.region.index(clampi(int(at.x), 0, size - 1), clampi(int(at.y), 0, size - 1))
+	for d: Array in [[60.0, 60.0], [24.0, 34.0], [150.0, 20.0]]:
+		_look(game, middle, d[0], d[1])
+		for i: int in 8:
+			game.fleet_view.show_aboard(1, Vector4(at.x, at.y, yaw, 5.0), 1.0)
+			await process_frame
+		_save(out, "wake_%d" % int(d[1]))
+	print("triangles voxels ", game.wakes.left(), " wave ", Waves.height(at.x, at.y))
 
 
 func _stroll(game: Node, out: String, part: String) -> void:

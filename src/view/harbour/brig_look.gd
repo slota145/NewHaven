@@ -25,7 +25,7 @@ func _init() -> void:
 	sun_size = 1.15
 	rail = 2.9
 	tie_ends = Vector2(7.6, -8.0)
-	wake = Vector2(1.0, 1.0)
+	wake = 1.0
 	tall = 6.0
 	name_width = 2.6
 

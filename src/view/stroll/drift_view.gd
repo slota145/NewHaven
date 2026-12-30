@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 		if _nodes[i].visible:
 			var t := _seconds + i * 2.1
 			_nodes[i].rotation = Vector3(0.16 * sin(t * 1.1), i * 1.3 + 0.25 * sin(t * 0.3), 0.2 * sin(t * 0.9 + 1.0))
-			_nodes[i].position.y = _sim.region.water_level_m() - 0.06 + 0.07 * sin(t * 1.3)
+			_nodes[i].position.y = _sim.region.water_level_m() - 0.06 + 0.04 * sin(t * 1.3) + Waves.height(_nodes[i].position.x, _nodes[i].position.z)
 
 
 func look() -> void:

@@ -161,7 +161,7 @@ func show_net(boat: Boat, hull: Transform3D, time: float, now: float) -> void:
 
 
 func _on_water(p: Vector2, now: float, i: int) -> Vector3:
-	return Vector3(p.x, _water + 0.07 + 0.045 * sin(now * 1.9 + i * 0.9), p.y)
+	return Vector3(p.x, _water + 0.07 + Waves.height(p.x, p.y) + 0.025 * sin(now * 1.9 + i * 0.9), p.y)
 
 
 func _float(at: Vector3, next: Vector3, i: int) -> void:

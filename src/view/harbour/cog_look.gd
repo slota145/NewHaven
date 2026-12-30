@@ -26,7 +26,7 @@ func _init() -> void:
 	bow_hand = Vector3(-0.8, DECK, 2.7)
 	lantern = Vector3(1.05, 2.9, 3.2)
 	rail = 1.85
-	wake = Vector2(0.65, 0.5)
+	wake = 0.5
 	tall = 1.0
 	sun = Vector3(0, 2.0, 6.95)
 	sun_size = 0.75
