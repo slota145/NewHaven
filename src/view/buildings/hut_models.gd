@@ -81,7 +81,7 @@ static func site(m: MeshBuilder, b: Building, s: WorkshopModels.Look, progress: 
 		roof(m, s, true, 0.6)
 
 
-## In front of a hut with its lean-to: the block for splitting, trestles for sawing, an axe in a stump. No wood lies about
+## In front of a hut with its lean-to: the block for splitting, trestles for sawing, a stump whose axe and logs ChoppingView draws. No wood lies about
 ## here but what somebody has brought (HutWork).
 static func yard(m: MeshBuilder) -> void:
 	var y := BuildingModels.FLOOR_Y
@@ -95,8 +95,6 @@ static func yard(m: MeshBuilder) -> void:
 	WorkshopModels._heap(m, Vector3(1.22, y, 0.85), 0.24, 0.08, WorkshopModels.DUST)
 	var stump := Vector3(-2.05, y, 2.05)
 	WorkshopModels._stump(m, stump, 0.24, 0.38)
-	m.beam(stump + Vector3(0.02, 0.46, 0), stump + Vector3(0.52, 0.86, 0.1), 0.05, WorkshopModels.LIGHT)
-	m.box(stump + Vector3(-0.07, 0.3, -0.035), stump + Vector3(0.09, 0.54, 0.035), WorkshopModels.STEEL)
 	WorkshopModels._basket(m, Vector3(-2.05, y, 0.85), 0.22, WorkshopModels.PLANK)
 
 

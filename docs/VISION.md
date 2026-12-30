@@ -370,7 +370,9 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
 - **Proste prace w wiosce** (przyjęte przez autora 2026-12-30), dla zabawy, nigdy z obowiązku. Towar trafia do osady, a osada świetnie radzi sobie i bez tego.
   - **Zrobione: łowienie ryb** z brzegu, pomostu i nabrzeża. Spławik znika, trzeba w porę pociągnąć; czasem trafi się stary but. Ryby liczą się dopiero po zaniesieniu kosza do składu.
     Zazdrosna mewa siada przy koszu i tylko patrzy.
-  - Następne: rąbanie drewna na pieńku (dobry moment), potem noszenie skrzyń ze statku do magazynu.
+  - **Zrobione: rąbanie drewna** na pieńku przy chacie drwala. Kółko zwęża się na klocu i trzeba trafić w moment; czysty cios rozłupuje od razu, słabszy nadpęka.
+    Przy każdej chacie leży codziennie 5 sękatych kloców, których drwale nie chcą ruszyć, więc gubernator nie podbiera im drewna. Szczapy liczą się dopiero w składzie.
+  - Następne: noszenie skrzyń ze statku do magazynu.
   - **Zrobione przy okazji:** siadanie na ławce w parku i ogonek dzieci maszerujący za gubernatorem.
 - Potem: ster okrętu w zatoce (przy okazji latarnia morska z pilotem), zamek (mury rysowane palcem jak nabrzeża), na końcu bitwy.
 - Propozycje do dyskusji: wejście na pokład zacumowanego statku, zdjęcia ze spaceru.

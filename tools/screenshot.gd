@@ -1999,6 +1999,50 @@ func _stroll(game: Node, out: String, part: String) -> void:
 			mode.step(0.05)
 			game.rig._process(0.05)
 		game.region_view.settle()
+	if part == "stroll_chop":
+		var b: Building = sim.buildings.buildings[_place_apart(sim, &"woodcutter")]
+		_clear_around(game, sim.region.index(floori(b.middle().x), floori(b.middle().y)), 14.0)
+		_hour(sim, 11)
+		_arrive(game)
+		_look(game, sim.region.index(floori(b.middle().x), floori(b.middle().y)), -28.0, 16.0)
+		await _frames(40)
+		_save(out, "chop_above")
+		var p := ChoppingView.stands(b)[0]
+		mode.enter(Vector2(p.x, p.z) + Vector2(0.2, 0.5))
+		await go.call(Vector2.ZERO, false, 1.5)
+		print("triangles offered ", mode.controls.offered())
+		await _frames(3)
+		_save(out, "chop_offer")
+		mode.act()
+		var seen: Dictionary[int, bool] = {}
+		for i: int in 900:
+			var c := mode.chopping
+			if c.state == Chopping.State.AIM and c.would() == Chopping.Hit.CLEAN:
+				if not seen.has(1):
+					seen[1] = true
+					await _frames(3)
+					_save(out, "chop_aim")
+				mode.act()
+			elif not c.busy() and mode._hut:
+				if c.wood == 3:
+					break
+				mode.act()
+				sim.step()
+			if c.state == Chopping.State.SPLIT and c.part > 0.25 and not seen.has(2):
+				seen[2] = true
+				await _frames(3)
+				_save(out, "chop_split")
+			mode.step(0.04)
+			game.rig._process(0.04)
+		await _frames(3)
+		_save(out, "chop_heap")
+		mode.get_up()
+		game.rig.yaw = mode.walker.yaw + 0.6
+		await go.call(Vector2.ZERO, false, 0.8)
+		await _frames(3)
+		_save(out, "chop_carry")
+		print("triangles wood ", mode.chopping.wood, " ", mode._store_name)
+		return
 	if part == "stroll_tail":
 		_hour(sim, 11)
 		for i: int in 4:

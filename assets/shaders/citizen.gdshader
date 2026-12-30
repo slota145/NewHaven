@@ -37,7 +37,7 @@
 //   250..251 = on one knee, toasting bread on a long fork (IronWork),
 //   252..253 = shoeing a horse, 254..255 = at the lever of the bellows (ForgeWork), 256..257 = brushing a horse (StudNode),
 //   268..269 = grinding in a mortar sitting, 270..271 = holding up scales with one eye shut, 272..273 = a sneeze (SpiceWork),
-//   278..279 = running, 280..281 = walking and waving (GovernorView),
+//   278..279 = running, 280..281 = walking and waving, 282 (axe in the log) .. 283 (over the head) (GovernorView),
 //   274..275 = lifting wet cloth out of a vat, 276..277 = blue hands, and then a blue cheek (DyeWork),
 //   258..259 = pouring a thin stream from a jug, on one leg (OilWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
@@ -178,6 +178,7 @@ void vertex() {
 	float whirl = 0.0;    // of the whole person
 	float splay = 0.0;    // of the knees, with the shins folded under them
 	bool feet_down = true;
+	bool straight = false;  // the tool points ahead, however far the hands are turned in
 	if (pose < 0.5) {
 		// standing: breathes, looks around a little
 		float t = TIME * 0.9 + seed * 40.0;
@@ -185,6 +186,19 @@ void vertex() {
 		lean = 0.018 * sin(t * 0.37);
 		arm = vec2(0.03 * sin(t * 1.3), -0.03 * sin(t * 1.3));
 		nod = 0.05 * sin(t * 0.6);
+	} else if (pose > 281.5) {
+		// at the block, the blade right in the middle of it
+		float lift = (pose - 282.0) / 0.98;
+		float hit = 1.0 - lift;
+		arm = vec2(mix(-1.15, -2.5, lift));
+		elbow = vec2(mix(-0.05, -1.15, lift));
+		wrist = mix(1.05, 0.2, lift);
+		grip = mix(0.7, 0.85, lift);
+		straight = true;
+		bend = mix(0.2, -0.12, lift);
+		nod = 0.12 * hit;
+		hip = vec2(-0.45, 0.3) * (0.4 + 0.6 * hit);
+		knee = vec2(0.5, 0.12) * (0.4 + 0.6 * hit);
 	} else if (pose > 277.5) {
 		// running (278), and walking with a hand in the air (280)
 		bool run = pose < 279.5;
@@ -1813,6 +1827,16 @@ void vertex() {
 			}
 			turn_x(v, n, u, SHOULDER, 0.0);
 			turn_y(v, n, -side * grip - (right == 1 ? swing : -turned), x);
+			if (tool && straight) {
+				vec3 hand = vec3(x, HAND, 0.0);
+				vec3 none = vec3(0.0);
+				turn_x(hand, none, e, ELBOW, 0.0);
+				turn_x(hand, none, u, SHOULDER, 0.0);
+				turn_y(hand, none, -grip, x);
+				v.z -= hand.z;
+				turn_y(v, n, grip, hand.x);
+				v.z += hand.z;
+			}
 			turn_z(v, n, side * (right == 1 ? spread.y : spread.x) * (1.0 - grip), x, SHOULDER);
 		}
 		if (bone != 12) {

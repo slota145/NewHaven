@@ -1186,7 +1186,7 @@ static func _yard(m: MeshBuilder, def: BuildingDef, annex := false) -> void:
 			_stump(m, Vector3(-1.4, y, 1.3), 0.25, 0.36)  # the block for splitting (CitizensView)
 			_stump(m, Vector3(2.1, y, 1.75), 0.22, 0.4)
 			_log(m, Vector3(0.1, y + 0.2, 2.2), Vector3(1.6, y + 0.2, 2.2), 0.2)
-			_basket(m, Vector3(-1.95, y, 1.35), 0.24, PLANK)
+			_basket(m, Vector3(-2.05, y, 0.9), 0.22, PLANK)
 		&"fisher_hut":
 			# nets and fish drying on a rack, a table for gutting, barrels of salted fish, an anchor
 			var rack := MeshBuilder.new()

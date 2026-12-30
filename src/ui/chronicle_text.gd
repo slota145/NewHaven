@@ -223,6 +223,8 @@ static func line(entry: Dictionary) -> String:
 			return "Mamy swój park! Na tych drzewach siekiery kończą robotę, a my zaczynamy odpoczynek."
 		"first_deed":
 			return "Kosz ryb prosto z rąk gubernatora! Rybacy twierdzą, że to szczęście początkującego."
+		"first_deed_wood":
+			return "Gubernator porąbał kloc, z którym dwóch drwali kłóciło się od wiosny! Kloc przegrał."
 		"first_planted":
 			return "Pierwsze drzewo, które posadziliśmy sami, już wyrosło! Ptaki oglądają je z bliska i kłócą się o gałęzie."
 		"amber_shore":

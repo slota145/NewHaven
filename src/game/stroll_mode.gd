@@ -15,6 +15,7 @@ const ANSWERS := 2
 ## How near one has to come to a store or a bench.
 const AT_STORE := 2.7
 const AT_CAMP := 4.2
+const AT_BLOCK := 2.4
 const AT_BENCH := 1.7
 
 var on := false
@@ -25,6 +26,12 @@ var panel := GovernorPanel.new()
 var angling := Angling.new()
 var tackle := AnglingView.new()
 var tail := ChildTail.new()
+var chopping := Chopping.new()
+var logs := ChoppingView.new()
+## The hut at whose block they stand (null = none), the block, and where the feet are.
+var _hut: Building
+var _block := Vector3.ZERO
+var _stand := Vector3.ZERO
 ## [the cell of the bench, the side of it], or empty: on their feet.
 var sits: Array[int] = []
 var _fish_yaw := 0.0
@@ -58,6 +65,11 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	world.add_child(figure)
 	tackle.setup(citizens._wood)
 	world.add_child(tackle)
+	logs.setup(sim, citizens._wood)
+	world.add_child(logs)
+	chopping.told.connect(controls.note)
+	chopping.hit.connect(_struck)
+	chopping.split.connect(_split)
 	angling.told.connect(controls.note)
 	angling.splashed.connect(func(strong: bool) -> void: _hear(&"fish" if strong else &"splash"))
 	angling.landed.connect(_landed)
@@ -111,6 +123,7 @@ func leave() -> void:
 	get_up()
 	tail.clear()
 	tackle.hide_all()
+	logs.hide_all()
 	on = false
 	controls.let_go()
 	controls.hide()
@@ -197,6 +210,9 @@ func _tap(at: Vector2) -> void:
 	if angling.state == Angling.State.BITE:
 		angling.strike()
 		return
+	if chopping.state == Chopping.State.AIM:
+		chopping.strike()
+		return
 	var id := citizens.person_at(at, rig.camera)
 	if id:
 		figure.nod()
@@ -220,7 +236,7 @@ func step(delta: float) -> void:
 		var right := Vector2(cos(rig.yaw), -sin(rig.yaw))
 		if stick.length() > 0.25:
 			get_up()
-		if sits.is_empty() and not angling.busy():
+		if sits.is_empty() and not angling.busy() and _hut == null:
 			walker.step(right * stick.x + ahead * stick.y, wish[1], delta)
 		else:
 			walker.speed = 0.0
@@ -235,13 +251,19 @@ func step(delta: float) -> void:
 
 
 func _place(delta: float) -> void:
-	var holds := angling.busy() or angling.fish > 0
+	var holds := angling.busy() or angling.fish > 0 or chopping.wood > 0
+	figure.work = GovernorView.CHOPS + 0.98 * chopping.lift() if _hut else -1.0
 	figure.show_at(walker, delta, _seat() if not sits.is_empty() else null, holds)
+	if _hut:
+		figure.position.y = _stand.y
 	var at := figure.position
 	var body := Transform3D(Basis(Vector3.UP, figure.rotation.y), at)
 	if tackle.show_at(angling, body, citizens._water_y(), not sits.is_empty() or figure.waves() and walker.speed < 0.25, delta):
 		_hear(&"gull")
-	controls.float_at = tackle.float_at
+	logs.show_at(chopping, body, _block, _hut != null, delta)
+	controls.float_at = _block + Vector3(0, 0.3, 0) if chopping.state == Chopping.State.AIM else tackle.float_at
+	controls.ring = chopping.ring()
+	controls.ring_fits = chopping.would() == Chopping.Hit.CLEAN
 	rig.target = at
 	citizens.walker = at
 	gulls.walker = at
@@ -260,6 +282,11 @@ func _hear(what: StringName) -> void:
 func act() -> void:
 	if angling.busy():
 		angling.strike()
+	elif _hut:
+		if chopping.busy():
+			chopping.strike()
+		else:
+			chopping.start()
 	elif not sits.is_empty():
 		get_up()
 	elif _at_store():
@@ -267,7 +294,9 @@ func act() -> void:
 	elif not _bench().is_empty():
 		sits = _bench()
 		walker.speed = 0.0
-	elif not angling.full():
+	elif _can_chop():
+		_take_axe()
+	elif not angling.full() and chopping.wood == 0:
 		_fish()
 	_offer_wait = 0.0
 
@@ -276,6 +305,77 @@ func act() -> void:
 func get_up() -> void:
 	sits = []
 	angling.stop()
+	chopping.stop()
+	_hut = null
+	logs.hut = 0
+
+
+## A block with logs is near, and the hands are free for it.
+func _can_chop() -> bool:
+	if angling.fish > 0 or chopping.full():
+		return false
+	var b := logs.hut_near(walker.at, AT_BLOCK)
+	return b != null and sim.governor.knots(b.id) > 0 and _stand_at(b) != Vector3.INF
+
+
+## The nearest place to stand at the block of a hut (INF = both are taken).
+func _stand_at(b: Building) -> Vector3:
+	var best := Vector3.INF
+	for p: Vector3 in ChoppingView.stands(b):
+		var flat := Vector2(p.x, p.z)
+		if walker.free_at(flat) and absf(citizens.level_at(flat) - p.y) < 0.8 \
+				and (best == Vector3.INF or flat.distance_to(walker.at) < Vector2(best.x, best.z).distance_to(walker.at)):
+			best = p
+	return best
+
+
+func _take_axe() -> void:
+	var b := logs.hut_near(walker.at, AT_BLOCK)
+	_stand = _stand_at(b)
+	_block = ChoppingView.block(b)
+	_hut = b
+	logs.hut = b.id
+	walker.at = Vector2(_stand.x, _stand.z)
+	walker.speed = 0.0
+	walker.running = false
+	walker.yaw = atan2(_block.x - _stand.x, _block.z - _stand.z)
+	_fish_talk = randf_range(8.0, 16.0)
+	var ahead := Vector2(sin(walker.yaw), cos(walker.yaw))
+	# the split wood beside the step, where there is room
+	for side: float in [1.0, -1.0]:
+		var at := walker.at + ahead.orthogonal() * side * 0.95 - ahead * 0.15
+		if side < 0.0 or walker.open(at):
+			logs.heap = Transform3D(Basis(Vector3.UP, walker.yaw), Vector3(at.x, citizens.ground_at(at) + 0.02, at.y))
+			break
+	# from the side where nothing hides the log
+	var best := -1.0
+	for turn: float in [0.7, -0.7]:
+		var yaw := walker.yaw + PI + turn
+		var eye := _block + Vector3(sin(yaw), 0.55, cos(yaw)) * 5.0
+		var free := walker.sight(_block + Vector3(0, 0.8, 0), eye)
+		if free > best + 0.05:
+			best = free
+			rig.yaw = wrapf(yaw, -PI, PI)
+	rig._shown_yaw = rig.yaw - wrapf(rig.yaw - rig._shown_yaw, -PI, PI)
+	rig.walk_pitch = maxf(rig.walk_pitch, 0.32)
+	chopping.start()
+
+
+func _struck(how: Chopping.Hit) -> void:
+	logs.struck()
+	_hear(&"mallet" if how == Chopping.Hit.MISS else &"split")
+	if chopping.streak > 0 and chopping.streak % 3 == 0:
+		for id: int in _around(12.0):
+			if speech.hail(id, false, &"hail_streak"):
+				break
+
+
+func _split() -> void:
+	if _hut:
+		sim.submit(GovernorSplitsCommand.new(_hut.id))
+	if chopping.full():
+		controls.note("Więcej nie uniesiesz! Zanieś szczapy do składu.")
+		get_up()
 
 
 func _fish() -> void:
@@ -328,29 +428,36 @@ func _landed(boot: bool) -> void:
 
 
 func _at_store() -> bool:
-	return angling.fish > 0 and _store >= 0 and walker.at.distance_to(Walk.centre(_store, sim.region.size)) < (AT_CAMP if _store == sim.routine.campfire else AT_STORE)
+	return angling.fish + chopping.wood > 0 and _hut == null and _store >= 0 and walker.at.distance_to(Walk.centre(_store, sim.region.size)) < (AT_CAMP if _store == sim.routine.campfire else AT_STORE)
 
 
 ## Only what lies in a store counts.
 func _hand_over() -> void:
-	sim.submit(GovernorBringsCommand.new(&"fish", angling.fish))
-	controls.note("%s: ryby +%d. Dziękujemy!" % [_store_name, angling.fish])
+	var fish := angling.fish > 0
+	var count := angling.fish if fish else chopping.wood
+	sim.submit(GovernorBringsCommand.new(&"fish" if fish else &"wood", count))
+	controls.note("%s: %s +%d. Dziękujemy!" % [_store_name, "ryby" if fish else "drewno", count])
 	var ahead := Vector2(sin(walker.yaw), cos(walker.yaw)) * 0.75
 	var at := walker.at + ahead if walker.open(walker.at + ahead) else walker.at - ahead * 0.8
-	tackle.put_down(Transform3D(Basis(Vector3.UP, walker.yaw), Vector3(at.x, citizens.ground_at(at) + 0.17, at.y)), angling.fish)
+	var spot := Transform3D(Basis(Vector3.UP, walker.yaw), Vector3(at.x, citizens.ground_at(at) + 0.02, at.y))
+	if fish:
+		tackle.put_down(spot.translated(Vector3(0, 0.15, 0)), count)
+	else:
+		logs.put_down(spot, count)
 	angling.fish = 0
+	chopping.wood = 0
 	_hear(&"load_down")
 	figure.nod()
 	for id: int in _around(12.0):
-		if speech.hail(id, false, &"hail_fish"):
+		if speech.hail(id, false, &"hail_fish" if fish else &"hail_wood"):
 			break
 
 
-## The nearest store for food, or the camp.
+## The nearest store for what is carried, or the camp.
 func _find_store() -> void:
 	var size := sim.region.size
 	var here := clampi(floori(walker.at.y), 0, size - 1) * size + clampi(floori(walker.at.x), 0, size - 1)
-	_store = sim.logistics.nearest_store_or_camp(here, true)
+	_store = sim.logistics.nearest_store_or_camp(here, angling.fish > 0)
 	_store_name = "Obóz"
 	for b: Building in sim.logistics.stores():
 		if sim.routine.door_cell(b) == _store:
@@ -394,6 +501,17 @@ func _work(delta: float) -> void:
 			sits[1] = 1 - sits[1]
 		else:
 			get_up()
+	if _hut:
+		if not sim.buildings.buildings.has(_hut.id):
+			get_up()
+		elif not panel.visible and controls.visible:
+			chopping.step(delta)
+			_fish_talk -= delta
+			if _fish_talk <= 0.0:
+				_fish_talk = randf_range(25.0, 45.0)
+				for id: int in _around(9.0):
+					if sim.population.citizens[id].stage != Citizen.Stage.CHILD and speech.hail(id, false, &"hail_chopping"):
+						break
 	if angling.busy():
 		walker.yaw = lerp_angle(walker.yaw, _fish_yaw, 1.0 - exp(-delta * 8.0))
 		if not panel.visible and controls.visible:
@@ -405,7 +523,7 @@ func _work(delta: float) -> void:
 				if sim.population.citizens[id].stage != Citizen.Stage.CHILD and speech.hail(id, false, &"hail_fishing"):
 					break
 	_offer_wait -= delta
-	if _offer_wait > 0.0 and not angling.busy():
+	if _offer_wait > 0.0 and not angling.busy() and _hut == null:
 		return
 	_offer_wait = 0.2
 	_offer()
@@ -417,7 +535,10 @@ func _offer() -> void:
 		controls.offer("Ciągnij!", fish, angling.state == Angling.State.BITE)
 		controls.task("Kosz: %d z %d. Ciągnij, gdy spławik zniknie." % [angling.fish, Angling.BASKET])
 		return
-	if angling.fish > 0:
+	if _hut:
+		_offer_chopping()
+		return
+	if angling.fish + chopping.wood > 0:
 		_find_store()
 	if not sits.is_empty():
 		controls.offer("Wstań", UiTheme.symbol("bench"))
@@ -425,16 +546,32 @@ func _offer() -> void:
 		controls.offer("Oddaj", UiTheme.symbol("crate"))
 	elif not _bench().is_empty():
 		controls.offer("Usiądź", UiTheme.symbol("bench"))
-	elif not angling.full() and _water() != INF:
+	elif _can_chop():
+		controls.offer("Rąb", UiTheme.symbol("axe"))
+	elif not angling.full() and chopping.wood == 0 and _water() != INF:
 		controls.offer("Łów", fish)
 	else:
 		controls.offer("")
-	if angling.fish > 0 and _store >= 0:
+	if angling.fish + chopping.wood > 0 and _store >= 0:
 		var to := Walk.centre(_store, sim.region.size) - walker.at
 		var ahead := Vector2(-sin(rig.yaw), -cos(rig.yaw))
-		controls.task("Ryby: %d. Zanieś: %s, %d m" % [angling.fish, _store_name, roundi(to.length())], ahead.angle_to(to))
+		controls.task("%s: %d. Zanieś: %s, %d m" % ["Ryby" if angling.fish else "Drewno", angling.fish + chopping.wood, _store_name, roundi(to.length())], ahead.angle_to(to))
 	else:
 		controls.task("")
+
+
+func _offer_chopping() -> void:
+	var axe := UiTheme.symbol("axe")
+	var left := sim.governor.knots(_hut.id)
+	if chopping.busy():
+		controls.offer("Rąb!", axe, false, true)
+		controls.task("Szczapy: %d z %d. Rąb, gdy kółka się zejdą." % [chopping.wood, GovernorDeeds.LOAD])
+	elif left > 0:
+		controls.offer("Następny", axe)
+		controls.task("Szczapy: %d. Sękatych kloców: %d. Odejdź, żeby je zanieść." % [chopping.wood, left])
+	else:
+		controls.note("Koniec kloców na dziś. Rano drwale podrzucą nowe, bez obaw.")
+		get_up()
 
 
 # --- children who come along ----------------------------------------------------------------------------------

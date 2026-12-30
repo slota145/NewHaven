@@ -44,6 +44,11 @@ var _arrow := INF
 var _pointer := Control.new()
 ## The float in the water (INF = none), marked so that it is found behind a railing too; strong while a fish pulls.
 var float_at := Vector3.INF
+## A ring that closes on that place: how wide (0 = it fits, INF = none), and whether a stroke would be right now.
+var ring := INF
+var ring_fits := false
+## The button works as soon as it is touched.
+var _at_once := false
 var _mark := Control.new()
 var _thumb := -1
 var _thumb_from := Vector2.ZERO
@@ -138,8 +143,9 @@ func _make_note() -> void:
 
 
 ## What the button in the middle does now ("" = nothing here); hurry: it has to be pressed at once.
-func offer(word: String, picture: Texture2D = null, hurry := false) -> void:
+func offer(word: String, picture: Texture2D = null, hurry := false, at_once := false) -> void:
 	_hurry = hurry
+	_at_once = at_once or hurry
 	if word == _doing:
 		return
 	_doing = word
@@ -182,6 +188,13 @@ func _draw_mark() -> void:
 	if float_at == Vector3.INF or rig.camera.is_position_behind(float_at):
 		return
 	var at := rig.camera.unproject_position(float_at) * (size / get_viewport_rect().size)
+	if ring != INF:
+		var gold := Color("#ffd257") if ring_fits else Color("#f6e8c8")
+		_mark.draw_arc(at, 24.0, 0.0, TAU, 32, Color(0.12, 0.08, 0.05, 0.75), 8.0, true)
+		_mark.draw_arc(at, 24.0, 0.0, TAU, 32, gold, 4.0, true)
+		_mark.draw_arc(at, maxf(24.0 + ring * 74.0, 3.0), 0.0, TAU, 40, Color(0.12, 0.08, 0.05, 0.6), 7.0, true)
+		_mark.draw_arc(at, maxf(24.0 + ring * 74.0, 3.0), 0.0, TAU, 40, gold, 4.0, true)
+		return
 	if not _hurry:
 		_mark.draw_arc(at, 17.0, 0.0, TAU, 28, Color(Color("#f6e8c8"), 0.55), 2.5, true)
 		return
@@ -268,7 +281,7 @@ func _down(index: int, at: Vector2) -> void:
 			_held = index
 			_pressed = k
 			k.node.scale = Vector2.ONE * 0.9
-			if k == _act and _hurry:
+			if k == _act and _at_once:
 				# a fish does not wait until the finger is up again
 				_held = -1
 				_pressed = null

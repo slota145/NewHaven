@@ -1032,6 +1032,22 @@ const LINES: Dictionary[StringName, Array] = {
 		"Sam kosz aż pachnie portem. To komplement, {gub}.",
 		"{Kto} z rybami! A mówili, że od rządzenia ręce są za czyste.",
 	],
+	&"hail_chopping": [
+		"Ten kloc leży tu od zeszłego roku. Mówiliśmy na niego Uparciuch.",
+		"Piękny zamach, {gub}! Tylko palce proszę zabrać.",
+		"U nas się mówi: sęk nie wróg, sęk to charakter.",
+		"{Kto} z siekierą! Jak dobrze, że to tylko na drewno.",
+	],
+	&"hail_streak": [
+		"Trzy razy czysto! {Kto} minął się z powołaniem.",
+		"I to bez zdejmowania kapelusza!",
+		"Patrzcie, jak idzie! Szczapy same się układają.",
+	],
+	&"hail_wood": [
+		"Szczapy jak malowane, {gub}!",
+		"Dziękujemy, {gub}! Będzie z czego budować.",
+		"Równiutkie! Prawie jak od drwala. Tylko proszę mu nie mówić.",
+	],
 	&"hail_harbour": [
 		"{Kto} w porcie! Mewy, baczność!",
 		"Dzień dobry! Mewy {pan} pilnuje, czy one {pana}?",

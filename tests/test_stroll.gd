@@ -11,6 +11,8 @@ func run() -> void:
 	_words()
 	_angling()
 	_deeds()
+	_chopping()
+	_knots()
 	_tail()
 	await _game()
 
@@ -199,7 +201,7 @@ func _words() -> void:
 			for poke: int in 6:
 				check(not chatter.line(c, poke) in SpeechLines.LINES[&"poked"], "no word of a finger from the sky")
 	check(greeted > 6, "people greet (%d)" % greeted)
-	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
+	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail_chopping", &"hail_streak", &"hail_wood", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
 		check(SpeechLines.LINES.has(tag) and not SpeechLines.LINES[tag].is_empty(), "words for %s" % tag)
 
 
@@ -266,6 +268,102 @@ func _deeds() -> void:
 	var again := _sim()
 	again.governor.from_dict(JSON.parse_string(JSON.stringify(sim.governor.to_dict())))
 	check(again.governor.to_dict() == sim.governor.to_dict(), "saved")
+
+
+func _chopping() -> void:
+	var c := Chopping.new()
+	c.rng.seed = 3
+	var done := [0]
+	var said: Array[String] = []
+	c.split.connect(func() -> void: done[0] += 1)
+	c.told.connect(func(words: String) -> void: said.append(words))
+	var until := func(how: Chopping.Hit) -> bool:
+		for i: int in 900:
+			if c.state == Chopping.State.AIM and c.would() == how and (how != Chopping.Hit.FAIR or c.part < Chopping.RIGHT):
+				return true
+			c.step(0.02)
+		return false
+	c.start()
+	c.strike()
+	check(c.state == Chopping.State.PLACE, "first the log on the block")
+	check(until.call(Chopping.Hit.MISS), "far from it")
+	check(c.ring() > 0.3, "the ring is wide")
+	c.strike()
+	check(until.call(Chopping.Hit.FAIR) and c.cracked == 0 and said.size() == 1, "a miss does nothing to the log")
+	c.strike()
+	check(until.call(Chopping.Hit.FAIR) and c.cracked == 2 and c.wood == 0, "a fair stroke cracks it")
+	c.strike()
+	for i: int in 100:
+		c.step(0.02)
+	check(c.wood == 1 and done[0] == 1 and not c.busy(), "the second one splits it")
+	for i: int in 10:
+		c.start()
+		if not c.busy():
+			break
+		until.call(Chopping.Hit.CLEAN)
+		check(absf(c.ring()) < 0.15, "a clean stroke is where the rings meet")
+		c.strike()
+		for k: int in 100:
+			c.step(0.02)
+	check(c.wood == GovernorDeeds.LOAD and done[0] == GovernorDeeds.LOAD and c.streak == GovernorDeeds.LOAD - 1, "one clean stroke each, until the arms are full (%d, %d)" % [c.wood, c.streak])
+	for words: String in said:
+		check(words.length() > 5 and words.length() < 75, words)
+
+
+## Where a woodcutters' hut can stand with free ground around, nearest to the camp.
+func _hut_place(sim: Simulation) -> Vector2i:
+	var size := sim.region.size
+	var camp := Walk.centre(sim.routine.camp(), size)
+	var best := Vector2i(-1, -1)
+	for z: int in range(4, size - 14, 2):
+		for x: int in range(4, size - 14, 2):
+			if best.x >= 0 and Vector2(x, z).distance_to(camp) >= Vector2(best).distance_to(camp) \
+					or sim.buildings.check(&"woodcutter", Vector2i(x, z), 0) != BuildingSystem.Problem.NONE:
+				continue
+			var fits := true
+			for cell: int in FieldPlan.rect_cells(Rect2i(x - 1, z - 1, 11, 9), size):
+				fits = fits and not sim.region.has_tree(cell) and sim.paths.can_stand(cell % size, floori(float(cell) / size)) \
+					and absf(sim.region.height_m(cell % size, floori(float(cell) / size)) - sim.region.height_m(x, z)) < 0.6
+			if fits:
+				best = Vector2i(x, z)
+	return best
+
+
+## The knotty logs at the huts: a few each day, and only what was split can be brought.
+func _knots() -> void:
+	var sim := _sim()
+	var id := sim.buildings.place(&"woodcutter", _hut_place(sim), 0)
+	check(id > 0 and sim.governor.knots(id) == 0, "nothing before the hut is built")
+	var b: Building = sim.buildings.buildings[id]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": id}})
+	check(sim.governor.knots(id) == GovernorDeeds.KNOTS, "then there are logs")
+	var before := sim.stockpile.amount(&"wood")
+	sim.governor.bring(&"wood", 5)
+	check(sim.stockpile.amount(&"wood") == before, "no wood that nobody has split")
+	for i: int in 7:
+		sim.submit(GovernorSplitsCommand.new(id))
+	sim.submit(GovernorSplitsCommand.new(9999))
+	sim.step()
+	check(sim.governor.knots(id) == 0 and sim.governor.split_wood == GovernorDeeds.KNOTS and sim.stockpile.amount(&"wood") == before, "all split, and still worth nothing")
+	var copy := _sim()
+	copy.governor.from_dict(JSON.parse_string(JSON.stringify(sim.governor.to_dict())))
+	check(copy.governor.to_dict() == sim.governor.to_dict() and copy.governor.split_wood == GovernorDeeds.KNOTS, "saved")
+	sim.governor.bring(&"wood", 5)
+	check(sim.stockpile.amount(&"wood") == before + 5 and sim.governor.split_wood == 0, "in the store it counts")
+	var day := sim.calendar.day(sim.tick)
+	while sim.calendar.day(sim.tick) == day:
+		sim.step()
+	check(sim.governor.knots(id) == GovernorDeeds.KNOTS, "new ones in the morning")
+	# the block, from both sides of the building
+	for turn: int in 4:
+		for flip: bool in [false, true]:
+			b.rotation = turn
+			b.flip = flip
+			var block := ChoppingView.block(b)
+			for stand: Vector3 in ChoppingView.stands(b):
+				var flat := Vector2(stand.x - block.x, stand.z - block.z).length()
+				check(absf(flat - 1.09) < 0.02, "an axe away from the block (%.2f)" % flat)
 
 
 func _tail() -> void:
@@ -406,6 +504,43 @@ func _game() -> void:
 	mode.act()
 	sim.step()
 	check(sim.stockpile.amount(&"fish") == stock + caught and mode.angling.fish == 0, "now it counts")
+	# a woodcutters' hut: the axe, two logs, and the wood to the camp
+	sim.setup.free_building = true
+	var hut := sim.buildings.place(&"woodcutter", _hut_place(sim), 0)
+	var b: Building = sim.buildings.buildings[hut]
+	sim.scheduler.cancel(b.finish_event)
+	sim.buildings._on_finished({"data": {"id": hut}})
+	await _frames(3)
+	var stand := ChoppingView.stands(b)[0]
+	mode.walker.start(Vector2(stand.x, stand.z))
+	mode._offer_wait = 0.0
+	mode.step(0.05)
+	check(mode.controls.offered() == "Rąb", "at the block there is an axe (%s)" % mode.controls.offered())
+	mode.act()
+	check(mode._hut == b and mode.chopping.busy(), "takes it")
+	for i: int in 2000:
+		if mode.chopping.wood >= 2 or mode._hut == null:
+			break
+		if not mode.chopping.busy() or mode.chopping.state == Chopping.State.AIM and mode.chopping.would() == Chopping.Hit.CLEAN:
+			mode.act()
+		mode.step(0.03)
+		if i % 20 == 0:
+			sim.step()
+	sim.step()
+	check(mode.chopping.wood == 2 and sim.governor.knots(hut) == GovernorDeeds.KNOTS - 2, "two split (%d)" % mode.chopping.wood)
+	check(mode.figure.pose() >= 282.0 and mode.controls._act.node.visible, "with the axe")
+	mode.controls.stick = Vector2(0, -1)
+	mode.step(0.05)
+	mode.controls.stick = Vector2.ZERO
+	check(mode._hut == null and mode.figure.pose() < 17.0 and mode.figure.pose() >= 15.0, "goes, the wood in the arms")
+	mode.walker.start(Walk.centre(sim.routine.camp(), sim.region.size) + Vector2(1.5, 1.5))
+	mode._offer_wait = 0.0
+	mode.step(0.05)
+	var wood := sim.stockpile.amount(&"wood")
+	check(mode.controls.offered() == "Oddaj", "gives it (%s)" % mode.controls.offered())
+	mode.act()
+	sim.step()
+	check(sim.stockpile.amount(&"wood") >= wood + 2 and mode.chopping.wood == 0, "the wood counts")
 	# the menu over it, and up again
 	game.open_menu()
 	check(not mode.controls.visible, "the menu takes the thumbs")

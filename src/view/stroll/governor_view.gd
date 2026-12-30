@@ -4,12 +4,18 @@ extends Node3D
 
 const RUNS := 278.0
 const WAVES_WALKING := 280.0
+## 282 = the axe is in the log, 282.98 = over the head.
+const CHOPS := 282.0
 const HAT_OFF := 222.0
 const STRIDE_RUN := 2.5
 const WAVE := 2.2
 const NOD := 1.3
 
 var look: GovernorLook
+## A pose that work asks for (below 0 = none), and the tool in the hands.
+var work := -1.0
+var _tool := MultiMesh.new()
+var _tool_node: MultiMeshInstance3D
 var _mesh := MultiMesh.new()
 var _wave := 0.0
 var _nod := 0.0
@@ -28,6 +34,16 @@ func _init() -> void:
 	node.material_override = material
 	node.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3.5, 3))
 	add_child(node)
+	_tool.transform_format = MultiMesh.TRANSFORM_3D
+	_tool.use_custom_data = true
+	_tool.mesh = PersonMeshes.tool(&"axe")
+	_tool.instance_count = 1
+	_tool.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.04), Vector3.ZERO))
+	_tool_node = MultiMeshInstance3D.new()
+	_tool_node.multimesh = _tool
+	_tool_node.material_override = material
+	_tool_node.custom_aabb = node.custom_aabb
+	add_child(_tool_node)
 	visible = false
 
 
@@ -62,7 +78,10 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 	_wave = maxf(_wave - delta, 0.0)
 	_nod = maxf(_nod - delta, 0.0)
 	var phase := fmod(_wave * 1.6, 1.0) * 0.98
-	if seat != null:
+	_tool_node.visible = work >= 0.0
+	if work >= 0.0:
+		_pose = work
+	elif seat != null:
 		var at := seat as Transform3D
 		position = at.origin + Vector3(0, HomeYard.SEAT - CitizensView.SITTING * 1.04, 0)
 		rotation.y = atan2(at.basis.z.x, at.basis.z.z)
@@ -81,3 +100,5 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 	else:
 		_pose = 0.0
 	_mesh.set_instance_custom_data(0, look.colours(_pose))
+	if work >= 0.0:
+		_tool.set_instance_custom_data(0, look.colours(_pose))
