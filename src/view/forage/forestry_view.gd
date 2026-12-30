@@ -6,6 +6,10 @@ extends Node3D
 const RIBBON := Color("#e2602f", 0.0)
 const STAKE := Color("#b98d5a", 0.0)
 const FLAG := Color("#2f6fc4", 0.0)
+const PETALS: Array[Color] = [Color("#f3efe2", 0.0), Color("#f0c33c", 0.0), Color("#d9708f", 0.0), Color("#7f8fe0", 0.0)]
+const STALK := Color("#4f8a35", 0.0)
+## Flowers around a tree of the park.
+const FLOWERS := 7
 const SOIL := Color("#6b4a2e", 0.0)
 ## Tops of the crowns (leafy, conifer) before scaling.
 const TOPS: Array[float] = [3.2, 4.6]
@@ -18,7 +22,11 @@ var _sim: Simulation
 var _clock: SimClock
 var _marks := MeshInstance3D.new()
 var _young: Array[MultiMesh] = []
+## Benches and flowers of the park.
+var _benches := MeshInstance3D.new()
+var _flowers := MeshInstance3D.new()
 var _shown := -1
+var _park_shown := -1
 var _grown_at := -EVERY
 
 
@@ -28,6 +36,10 @@ func setup(sim: Simulation, clock: SimClock, ground: Material, tree_material: Ma
 	_marks.material_override = ground
 	_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_marks)
+	for part: MeshInstance3D in [_benches, _flowers] as Array[MeshInstance3D]:
+		part.material_override = ground
+		add_child(part)
+	_flowers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mesh: ArrayMesh in [TreeMeshes.leafy(), TreeMeshes.conifer()] as Array[ArrayMesh]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -49,6 +61,10 @@ func _process(_delta: float) -> void:
 		_shown = woods.version
 		_grown_at = -EVERY
 		_draw_marks()
+	if _park_shown != _sim.park.version:
+		_park_shown = _sim.park.version
+		_draw_park()
+	_flowers.visible = not _sim.coats.winter()
 	if absi(_sim.tick - _grown_at) >= EVERY:
 		_grown_at = _sim.tick
 		_draw_young()
@@ -57,6 +73,36 @@ func _process(_delta: float) -> void:
 ## How large a tree is that has grown so far (0..1).
 static func size_of(grown: float) -> float:
 	return lerpf(SMALLEST, 1.0, pow(grown, 1.15))
+
+
+## A bench with its back to the tree, looking away from it.
+@warning_ignore("integer_division")
+static func bench_at(map: RegionMap, seat: int, tree: int) -> Transform3D:
+	var at := Vector2i(seat % map.size, seat / map.size)
+	var away := at - Vector2i(tree % map.size, tree / map.size)
+	return Transform3D(Basis(Vector3.UP, atan2(away.x, away.y)), Vector3(at.x + 0.5 - away.x * 0.12, map.height_m(at.x, at.y), at.y + 0.5 - away.y * 0.12))
+
+
+func _draw_park() -> void:
+	var map := _sim.region
+	var wood := MeshBuilder.new()
+	for seat: int in _sim.park.benches:
+		HomeYard.put_bench(wood, bench_at(map, seat, _sim.park.benches[seat]))
+	_benches.mesh = null if wood.is_empty() else wood.build()
+	var m := MeshBuilder.new()
+	for cell: int in _sim.park.trees():
+		var root := FellingView.tree_at(map, cell).origin
+		for i: int in FLOWERS:
+			var luck := absi(hash(Vector3i(cell, i, 19)))
+			var turn := (i + (luck % 100) * 0.007) * TAU / FLOWERS
+			var at := root + Vector3(cos(turn), 0, sin(turn)) * (0.42 + (luck / 100 % 100) * 0.0045)
+			var spot := map.index(floori(at.x), floori(at.z))
+			if _sim.park.benches.has(spot) or _sim.roads.has(spot) or not is_equal_approx(map.height_m(floori(at.x), floori(at.z)), root.y):
+				continue
+			var high := 0.13 + (luck / 7 % 10) * 0.012
+			m.box(at + Vector3(-0.015, 0, -0.015), at + Vector3(0.015, high, 0.015), STALK)
+			m.box(at + Vector3(-0.055, high, -0.055), at + Vector3(0.055, high + 0.06, 0.055), PETALS[(luck / 3 + cell) % PETALS.size()], true)
+	_flowers.mesh = null if m.is_empty() else m.build()
 
 
 func _draw_young() -> void:

@@ -1,10 +1,12 @@
 class_name ForestTool
 extends FieldTool
-## Drawing around woods: what shall be felled, or where a new wood shall be planted (def_id FELL or PLANT). A stroke works
+## Drawing around woods: what shall be felled, or where a new wood shall be planted (def_id FELL or PLANT), or which trees shall stay for good (PARK). A stroke works
 ## as for a field; a tap on a single tree (or a free place) takes just that one. The same over what is marked calls it off.
 
 const FELL := &"fell"
 const PLANT := &"plant"
+const PARK := &"park"
+const COLORS: Array[Color] = [Color(1.0, 0.5, 0.2), Color(0.35, 0.95, 0.45), Color(1.0, 0.55, 0.8)]
 ## How far beside the trunk a finger may be (cells).
 const NEAR_TREE := 2.6
 
@@ -21,6 +23,10 @@ func _init() -> void:
 
 func fells() -> bool:
 	return def_id == FELL
+
+
+func parks() -> bool:
+	return def_id == PARK
 
 
 ## Mixed, leafy, conifers, mixed...
@@ -44,6 +50,8 @@ func ready_to_go() -> bool:
 func why_not() -> String:
 	if fells():
 		return "tu nie ma ani jednego drzewa"
+	if parks():
+		return "tu nie ma drzew, najpierw je posadź"
 	var counts: Dictionary[String, int] = {}
 	for cell: int in _wanted:
 		var why := runner.simulation.forestry.fits(cell)
@@ -57,18 +65,18 @@ func why_not() -> String:
 
 
 func _kind() -> Forestry.Kind:
-	return Forestry.Kind.FELL if fells() else Forestry.Kind.PLANT
+	return Forestry.Kind.FELL if fells() else Forestry.Kind.PARK if parks() else Forestry.Kind.PLANT
 
 
 ## A single tree or place.
 func _tap(cell: Vector2i) -> void:
 	var map := runner.simulation.region
 	var at := map.index(cell.x, cell.y)
-	if fells():
+	if fells() or parks():
 		var near := NEAR_TREE
 		for z: int in range(cell.y - 2, cell.y + 3):
 			for x: int in range(cell.x - 2, cell.x + 3):
-				if map.in_bounds(x, z) and map.has_tree(map.index(x, z)):
+				if map.in_bounds(x, z) and _tree_at(map.index(x, z)):
 					var d := Vector2(x - cell.x, z - cell.y).length()
 					if d < near:
 						near = d
@@ -77,6 +85,11 @@ func _tap(cell: Vector2i) -> void:
 	_wanted[at] = true
 	_one = true
 	_refresh()
+
+
+func _tree_at(cell: int) -> bool:
+	var woods := runner.simulation.forestry
+	return runner.simulation.region.has_tree(cell) or woods.saplings.has(cell) or woods.plant.has(cell)
 
 
 func _begin(cell: Vector2i) -> void:
@@ -92,7 +105,7 @@ func _in_plan(cell: Vector2i) -> bool:
 	var map := runner.simulation.region
 	@warning_ignore("integer_division")
 	var there := Vector2i(_wanted.keys()[0] % map.size, _wanted.keys()[0] / map.size)
-	return Vector2(there - cell).length() < (NEAR_TREE if fells() else 1.5)
+	return Vector2(there - cell).length() < (NEAR_TREE if fells() or parks() else 1.5)
 
 
 func _clear() -> void:
@@ -125,7 +138,7 @@ func _picture() -> ArrayMesh:
 	var map := runner.simulation.region
 	var woods := runner.simulation.forestry
 	var m := MeshBuilder.new()
-	var color := Color(1.0, 0.5, 0.2) if fells() else Color(0.35, 0.95, 0.45)
+	var color := COLORS[_kind()]
 	for cell: int in _wanted:
 		_square(m, map, cell, Color(color, 0.2))
 	if order:
@@ -133,8 +146,9 @@ func _picture() -> ArrayMesh:
 			_square(m, map, cell, Color(color, 0.75))
 		for cell: int in order.dropped:
 			_square(m, map, cell, Color(1.0, 1.0, 1.0, 0.6))
-	for list: Dictionary in [woods.fell, woods.plant]:
-		for cell: int in list:
+	var before: Array[Dictionary] = [woods.fell, woods.plant, runner.simulation.park.cells]
+	for kind: int in before.size():
+		for cell: int in before[kind]:
 			if not _wanted.has(cell):
-				_square(m, map, cell, Color(1.0, 0.5, 0.2, 0.5) if woods.fell.has(cell) else Color(0.35, 0.95, 0.45, 0.5))
+				_square(m, map, cell, Color(COLORS[kind], 0.5))
 	return null if m.is_empty() else m.build()

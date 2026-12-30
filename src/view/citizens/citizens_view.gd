@@ -61,7 +61,7 @@ const LEVELS_FRAMES := 120
 ## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
 const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
 	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
-	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST]
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST, Citizen.Act.PARK]
 
 
 ## What was drawn of somebody far away, to be drawn again a little further on.
@@ -505,6 +505,9 @@ func _process(delta: float) -> void:
 						_show_load(&"rod", Transform3D(basis, pos + basis * ROD_HANDS))
 				elif _sim.harbour.sight() == 2 and (id + floori(time / 9.0)) % 3 == 0:
 					pose = 17.0 + fmod(Time.get_ticks_msec() / 700.0 + id * 0.37, 1.0)  # waves to the ship
+			elif _sim.park.seat_of(c) >= 0:
+				pose = 11.0
+				pos.y += HomeYard.SEAT - SITTING * tall
 			elif c.act == Citizen.Act.FISH:
 				var spot := _shore_place(c)
 				if spot != Vector4i.ZERO:
@@ -806,7 +809,7 @@ func _idle(c: Citizen, at: Vector3, yaw: float, inside: Indoors, step: float) ->
 	if _rainy and inside == Indoors.NO and c.act == Citizen.Act.STROLL and _sim.routine.splashes(c):
 		return Vector2(_puddle_jump(c.id, at, still), yaw)
 	var other: int = chats.get(c.id, 0)
-	if inside == Indoors.NO and c.walk == null and (c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK
+	if inside == Indoors.NO and c.walk == null and (c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK or c.act == Citizen.Act.PARK
 			or c.act == Citizen.Act.WATCH and c.building_id == 0 and _sim.harbour.sight() == 0):
 		_standing[c.id] = at
 	if other and _standing_before.has(other):
@@ -2793,6 +2796,9 @@ func position_of(c: Citizen, time: float) -> Vector4:
 		if c.act == Citizen.Act.CHOP and work and work.target >= 0:
 			var to_tree := Walk.centre(work.target, size) - at
 			return Vector4(at.x, _ground(at), at.y, atan2(to_tree.x, to_tree.y))
+		if _sim.park.seat_of(c) >= 0:
+			var seat := ForestryView.bench_at(_sim.region, c.cell, _sim.park.benches[c.cell]) * Transform3D(Basis.IDENTITY, Vector3(-0.29 + 0.58 * _sim.park.seat_of(c), 0, 0.16))
+			return Vector4(seat.origin.x, seat.origin.y, seat.origin.z, atan2(seat.basis.z.x, seat.basis.z.z))
 		if c.act == Citizen.Act.WARM:
 			# close to the fire, looking into it
 			var fire := Walk.centre(_sim.routine.campfire, size)

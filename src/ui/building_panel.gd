@@ -524,6 +524,9 @@ func _refresh() -> void:
 	if def.harvest == &"tree":
 		lines.append("Drzewa w zasięgu %d m: %d" % [def.work_radius,
 			_sim.production.trees_in_radius(ProductionSystem.centre(b), def.work_radius)])
+		var kept := _sim.production.trees_in_radius(ProductionSystem.centre(b), def.work_radius, true)
+		if kept:
+			lines.append("W parku, tych nie ruszają: %d" % kept)
 	elif def.harvest == ProductionSystem.BEES:
 		var near := Pollination.around(_sim, ProductionSystem.centre(b), def.work_radius)
 		lines.append("Pszczoły pomagają sadom i ogrodom do %d m stąd (+%d%%): %s" % [def.work_radius, Pollination.MORE, str(near) if near else "żadnego tu jeszcze nie ma"])

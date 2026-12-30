@@ -400,7 +400,7 @@ static func cut_share(b: Building, def: BuildingDef) -> float:
 
 ## Keeps a tree to cut: the chosen one while it stands, else the nearest free one in range.
 func _has_target(b: Building, def: BuildingDef) -> bool:
-	if b.target >= 0 and b.felled_tick < 0 and _sim.region.has_tree(b.target):
+	if b.target >= 0 and b.felled_tick < 0 and _sim.region.has_tree(b.target) and not _sim.park.has(b.target):
 		return true
 	if b.felled_tick >= 0:
 		if b.target >= 0 and _sim.buildings.at(_pos(b.target)) == 0 and not _sim.roads.has(b.target):
@@ -462,7 +462,7 @@ func nearest_tree(from: Vector2, radius: int) -> int:
 		var z := corner.y + d.y
 		if map.in_bounds(x, z):
 			var cell := map.index(x, z)
-			if map.has_tree(cell) and not _reserved.has(cell) and not _sim.forestry.claimed(cell):
+			if map.has_tree(cell) and not _reserved.has(cell) and not _sim.park.has(cell) and not _sim.forestry.claimed(cell):
 				return cell
 	return -1
 
@@ -487,13 +487,14 @@ static func _ring(inside: Vector2, radius: int) -> Array:
 
 
 ## Standing trees within the radius (for the build preview and the info panel).
-func trees_in_radius(from: Vector2, radius: int) -> int:
+## Those a woodcutter may fell; parked: those in the park instead.
+func trees_in_radius(from: Vector2, radius: int, parked := false) -> int:
 	var map := _sim.region
 	var count := 0
 	for z: int in range(floori(from.y) - radius, floori(from.y) + radius + 1):
 		for x: int in range(floori(from.x) - radius, floori(from.x) + radius + 1):
 			if map.in_bounds(x, z) and Vector2(x + 0.5, z + 0.5).distance_squared_to(from) < radius * radius \
-					and map.has_tree(map.index(x, z)):
+					and map.has_tree(map.index(x, z)) and _sim.park.has(map.index(x, z)) == parked:
 				count += 1
 	return count
 

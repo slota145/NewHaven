@@ -505,7 +505,7 @@ func _idle(c: Citizen) -> bool:
 		return false
 	if _sim.logistics.hauls.has(c.id) or _sim.logistics.carts.has(c.id) or _sim.hunting.hunt_of(c) or _sim.fleet.fishing.ship_of(c) or _sim.horse_shoes.job_of(c.id):
 		return false
-	return c.act in [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.STROLL, Citizen.Act.WATCH, Citizen.Act.REST]
+	return c.act in [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.STROLL, Citizen.Act.WATCH, Citizen.Act.REST, Citizen.Act.PARK]
 
 
 ## Where they get their food: at the nearest store, or at the fire of the camp.

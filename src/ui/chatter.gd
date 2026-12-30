@@ -105,6 +105,8 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(c.id):
 		out[&"bring_wood" if c.wood else &"fells_for_us" if _sim.forestry.jobs[c.id].kind == Forestry.Kind.FELL else &"plants_tree"] = 12.0
 		return out
+	if c.act == Citizen.Act.PARK and c.walk == null:
+		out[&"park_child" if child else &"park_bench" if _sim.park.seat_of(c) >= 0 else &"park"] = 9.0
 	if _sim.weather.stormy() and c.outside():
 		out[&"storm"] = 9.0
 	elif _sim.weather.raining():

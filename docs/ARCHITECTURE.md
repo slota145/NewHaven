@@ -1156,3 +1156,5 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   `plan()` mówi, co zrobi pociągnięcie palcem, a `OrderTreesCommand` to wykonuje. Praca to `Citizen.Act.FOREST` ze stanem w `Forestry.jobs`; ekipa `most()`: połowa ludzi bez zawodu, 2–8.
   Posadzone drzewa są w `RegionMap.added_trees` (dopisane do `tree_cells`, osobno w zapisie), a dopóki rosną, leżą też w `removed_trees`, więc dla reszty gry jeszcze ich nie ma.
   Widok: `FellingView.Cut` to wspólny opis ścinanego drzewa dla drwali i zleceń, `ForestryView` rysuje wstążki, paliki i rosnące drzewka, `ForestTool` dziedziczy po `FieldTool`.
+- **Park** (2026-12-30): `ParkLife` trzyma chronione drzewa (także sadzonki i zaplanowane miejsca), ławki i gości. `ProductionSystem` pomija te drzewa przy wyborze i w liczniku zasięgu.
+  Zaznacza się je tym samym `OrderTreesCommand` (`Kind.PARK`). Goście to `Citizen.Act.PARK`: wybór w `_leisure`, limit `most()`, miejsce na ławce w `visitors`. Kwiaty i ławki rysuje `ForestryView`.

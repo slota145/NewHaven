@@ -359,14 +359,20 @@ static func _free(sim: Simulation, b: Building, cell: int) -> bool:
 
 # --- models -------------------------------------------------------------------------------------------------
 
+static func put_bench(to: MeshBuilder, at: Transform3D) -> void:
+	var m := MeshBuilder.new()
+	for x: float in [-0.5, 0.42]:
+		m.box(Vector3(x, 0, -0.15), Vector3(x + 0.08, SEAT - 0.05, 0.15), HouseModels.WOOD)
+	for z: float in [-0.17, 0.01]:
+		m.box(Vector3(-0.6, SEAT - 0.06, z), Vector3(0.6, SEAT, z + 0.16), HouseModels.WOOD_LIGHT, true)
+	to.append(m, at)
+
+
 static func model(what: StringName) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	match what:
 		&"bench":
-			for x: float in [-0.5, 0.42]:
-				m.box(Vector3(x, 0, -0.15), Vector3(x + 0.08, SEAT - 0.05, 0.15), HouseModels.WOOD)
-			for z: float in [-0.17, 0.01]:
-				m.box(Vector3(-0.6, SEAT - 0.06, z), Vector3(0.6, SEAT, z + 0.16), HouseModels.WOOD_LIGHT, true)
+			put_bench(m, Transform3D.IDENTITY)
 		&"dishes":
 			m.box(Vector3(-0.42, 0.3, -0.14), Vector3(0.42, 0.35, 0.14), HouseModels.WOOD_LIGHT, true)
 			for x: float in [-0.38, 0.32]:

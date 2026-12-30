@@ -314,10 +314,11 @@ Te pomysły celują w każdą z tych potrzeb. Żaden nie jest obowiązkowy do gr
 - Dekoracje lekko podnoszą zadowolenie okolicy, ale nigdy nie są warunkiem rozwoju.
 
 **Las tam, gdzie chce go gracz** (pomysł autora 2026-12-30)
-- ✅ W grupie „Pola, sady i las”: „Wytnij las” i „Posadź las”. Obrysowuje się miejsce palcem albo dotyka jednego drzewa; to samo jeszcze raz odwołuje zlecenie.
+- ✅ W grupie „Drogi, las i park”: „Wytnij las”, „Posadź las” i „Park”. Obrysowuje się miejsce palcem albo dotyka jednego drzewa; to samo jeszcze raz odwołuje zlecenie.
   Pracują ludzie bez zawodu (najwyżej połowa z nich) i tragarze bez zajęcia, a drwale najpierw biorą zaznaczone drzewa w swoim zasięgu. Drewno liczy się dopiero w magazynie.
   Wycięte tak miejsce już nie zarasta; posadzone drzewka rosną 5 dni. Sadzenie nic nie kosztuje, do wyboru las mieszany, liściasty albo iglasty.
-- Do rozważenia: park, czyli drzewa, których drwale nie ruszają.
+- ✅ Park (2026-12-30): zaznaczonych drzew drwale nie ruszają, a gracz nadal może je wyciąć sam. Pod drzewami rosną kwiaty, na każde 5 drzew staje ławka (najwyżej 8).
+  W wolnej chwili zagląda tam najwyżej 8 osób naraz; dorośli po takim odpoczynku są wypoczęci do południa następnego dnia. Niczego nie wymaga i nic nie kosztuje.
 
 **Prestiż — drogie, wymarzone rzeczy**
 - **Okręty jako inwestycja** — statki same w sobie drogie, a duże (np. trójmasztowiec) to bardzo kosztowny cel.
@@ -363,6 +364,7 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
 
 **Spacer po własnym mieście**
 - Gracz wciela się w swojego ludzika i ogląda wioskę lub miasto **z pierwszej albo trzeciej osoby**.
+- Pomysł autora 2026-12-30 (jeszcze niepewny): własny ludzik mógłby też podjąć się prostych prac w wiosce.
 
 **Za sterem okrętu**
 - Gracz przejmuje stery i wypływa **na otwarty ocean**, także z całą swoją flotą, i bierze udział w **bitwach morskich**.

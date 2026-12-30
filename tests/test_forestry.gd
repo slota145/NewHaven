@@ -11,6 +11,8 @@ func run() -> void:
 	_plans()
 	_built_over()
 	_drawn()
+	_park()
+	_park_life()
 	await _touched()
 
 
@@ -211,6 +213,79 @@ func _plans() -> void:
 			break
 
 
+## Woodcutters leave the park alone; felling it needs the player's word.
+func _park() -> void:
+	var sim := _sim()
+	var size := sim.region.size
+	var cells := _square(sim, 11, true)
+	var at := Vector2i(cells[60] % size, cells[60] / size)
+	for i: int in 400:
+		var p := at + Vector2i(i % 20 - 14, i / 20 - 14)
+		if sim.buildings.check(&"woodcutter", p, 0) == BuildingSystem.Problem.NONE:
+			sim.buildings.place(&"woodcutter", p, 0)
+			break
+	var hut: Building = sim.buildings.buildings[sim.buildings.next_id() - 1]
+	sim.scheduler.cancel(hut.finish_event)
+	sim.buildings._on_finished({"data": {"id": hut.id}})
+	for i: int in 60:
+		sim.step()
+	var chosen := hut.target
+	var range_ := FieldPlan.rect_cells(Rect2i(at - Vector2i(30, 30), Vector2i(60, 60)).intersection(Rect2i(0, 0, size, size)), size)
+	var trees := _trees_in(sim, range_)
+	sim.submit(OrderTreesCommand.new(Forestry.Kind.PARK, range_))
+	sim.step()
+	check(chosen >= 0 and sim.park.cells.size() == trees, "a whole wood becomes a park (%d)" % trees)
+	for i: int in DAY:
+		sim.step()
+	check(_trees_in(sim, range_) == trees and hut.target < 0, "the woodcutters leave it alone, also the tree they had chosen")
+	check(sim.production.trees_in_radius(ProductionSystem.centre(hut), 20) == 0 and sim.production.trees_in_radius(ProductionSystem.centre(hut), 20, true) > 0, "and it does not count for them")
+	check(_copy(sim).park.to_dict() == sim.park.to_dict(), "the park is saved")
+	check(sim.forestry.plan(Forestry.Kind.PARK, range_).undo, "the same again gives it up")
+	sim.forestry.order(Forestry.Kind.FELL, cells)
+	check(sim.park.cells.size() == trees - sim.forestry.fell.size() and not sim.forestry.fell.is_empty(), "the player may still fell some of it")
+	sim.forestry.order(Forestry.Kind.PARK, cells)
+	check(sim.park.cells.size() == trees and sim.forestry.fell.is_empty(), "or save them again")
+	sim.forestry.order(Forestry.Kind.PARK, range_)
+	check(sim.park.cells.is_empty() and sim.park.benches.is_empty() and _trees_in(sim, range_) == trees, "given up, the trees still stand")
+
+
+## People sit on the benches, never too many, and feel better for it.
+func _park_life() -> void:
+	var sim := _sim()
+	var cells := _square(sim, 13, false)
+	sim.forestry.order(Forestry.Kind.PLANT, cells)
+	var places := sim.forestry.plant.keys()
+	sim.forestry.order(Forestry.Kind.PARK, cells)
+	check(sim.park.cells.size() >= places.size() and sim.park.benches.size() <= _trees_in(sim, cells) / ParkLife.TREES, "a park can be planned with its trees")
+	for cell: int in places:
+		sim.forestry._put_in(cell)
+		sim.forestry._grown(cell)
+	for i: int in 61:
+		sim.step()
+	var benches := sim.park.benches
+	check(benches.size() >= 3 and benches.size() <= ParkLife.MOST_BENCHES, "benches stand there (%d for %d trees)" % [benches.size(), places.size()])
+	check(benches.keys().all(func(seat: int) -> bool: return not sim.region.has_tree(seat) and sim.region.has_tree(benches[seat])), "each beside a tree")
+	var most := 0
+	var sat := 0
+	var double := false
+	var rested := false
+	for i: int in 3 * DAY:
+		sim.step()
+		most = maxi(most, sim.park.visitors.size())
+		var seats := {}
+		for id: int in sim.park.visitors:
+			var c := sim.population.citizens[id]
+			var side := sim.park.seat_of(c)
+			if side >= 0:
+				sat += 1
+				double = double or seats.has([c.cell, side])
+				seats[[c.cell, side]] = true
+				rested = rested or sim.tavern.rested(c)
+	check(sat > 0 and not double, "people sit on them, each on a place of their own (%d ticks)" % sat)
+	check(most <= ParkLife.CROWD and rested, "never too many (%d), and it does them good" % most)
+	check(_copy(sim).park.to_dict() == sim.park.to_dict(), "visitors are saved")
+
+
 ## A house on the saplings: they are gone, and so are the marks.
 func _built_over() -> void:
 	var sim := _sim()
@@ -319,6 +394,12 @@ func _touched() -> void:
 	check(tool.order == null and not tool.fells(), "the other tool begins anew")
 	tool.next_sort()
 	check(tool.sort == Forestry.Sort.LEAFY, "sorts of trees go round")
+	tool.start(ForestTool.PARK)
+	_touch(tool, at.call(tree))
+	check(tool.order != null and tool.order.trees.keys() == [tree], "a tap picks one tree for the park")
+	_touch(tool, at.call(tree))
+	sim.step()
+	check(sim.park.has(tree) and not sim.forestry.fell.has(tree), "and it is safe from the axe")
 	tool.free()
 	camera.free()
 	runner.free()

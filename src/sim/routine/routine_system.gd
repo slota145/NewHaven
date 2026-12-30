@@ -46,7 +46,7 @@ const COMPANY_REACH := 14
 const REST_TICKS := 25
 const TEND_TICKS := 24
 ## What nobody does in the rain.
-const IN_THE_SUN: Array[Citizen.Act] = [Citizen.Act.STROLL, Citizen.Act.BREAK, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.WATCH, Citizen.Act.MEND]
+const IN_THE_SUN: Array[Citizen.Act] = [Citizen.Act.STROLL, Citizen.Act.BREAK, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.WATCH, Citizen.Act.MEND, Citizen.Act.PARK]
 ## People hurry home through the rain. Of so many children one stays out: there are puddles.
 const RAIN_PACE := 1.35
 const PUDDLES := 3
@@ -657,6 +657,11 @@ func _leisure(c: Citizen, minute: int) -> void:
 		return
 	if not child and _pick(c, 64, 3) == 0 and _tend(c, left):
 		return
+	if _pick(c, 97, ParkLife.TURNS) == 0:
+		var shade := _sim.park.place_for(c, home_cell(c))
+		if shade >= 0:
+			_go(c, Citizen.Act.PARK, shade, mini(REST_TICKS + _pick(c, 8, REST_TICKS), LEISURE_END - minute), 0)
+			return
 	var view := _harbour_spot(c, child)
 	if view >= 0:
 		_go(c, Citizen.Act.WATCH, view, mini(12 + _pick(c, 8, 30), left), 0)
@@ -771,7 +776,7 @@ func _arrive(c: Citizen) -> void:
 		_decide(c)
 	elif c.act == Citizen.Act.STROLL or c.act == Citizen.Act.BREAK or c.act == Citizen.Act.WATCH:
 		c.until_tick = _sim.tick + 10 + _pick(c, 8, 25)
-	elif c.act == Citizen.Act.REST:
+	elif c.act == Citizen.Act.REST or c.act == Citizen.Act.PARK:
 		c.until_tick = _sim.tick + REST_TICKS + _pick(c, 8, REST_TICKS)
 	elif c.act == Citizen.Act.TEND:
 		c.until_tick = _sim.tick + TEND_TICKS + _pick(c, 65, TEND_TICKS)

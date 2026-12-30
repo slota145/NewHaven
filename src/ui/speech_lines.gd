@@ -488,6 +488,15 @@ const LINES: Dictionary[StringName, Array] = {
 		"Szukam bursztynu! Na razie mam piasek w bucie.", "To kamyk. To też kamyk. O! …kamyk.", "Jak znajdę z muchą, dam jej imię.",
 		"Morze zgubiło, ja znalazłem!", "Świeci! Świeci! To MOJE!", "Mama mówi, że to żywica. A ja mówię, że skarb.",
 		"Bucik mokry, ale bursztyn suchy!", "Ten wygląda jak pierniczek. Nie jest."],
+	&"park_bench": [
+		"Siedzę. Proszę nie przeszkadzać, to poważne zajęcie.", "Ławka ma dwa miejsca: jedno dla mnie, drugie dla mojego lenistwa.",
+		"Słyszysz? Nic. Cudowne, prawda?", "Wiewiórka patrzy na mnie, jakbym zaj[ął|ęła] jej miejsce.",
+		"Jeszcze chwilka. Ta poprzednia się nie liczyła.", "Drwal też tu siada. Tylko siekierę musi zostawić w domu."],
+	&"park": [
+		"Tu nawet drwal chodzi z rękami w kieszeniach.", "Kwiatki pod drzewem, a ja nad kwiatkami. Wszystko na swoim miejscu.",
+		"To drzewo już zna mnie z widzenia.", "Obiecuję niczego nie wąchać dłużej niż trzeba.", "Tak pachnie dzień bez roboty."],
+	&"park_child": [
+		"Schowam się za tym drzewem i nikt mnie nie… O, cześć.", "Policzy[łem|łam] wszystkie szyszki. Jedna uciekła!", "To drzewo jest moje. To drugie też."],
 	&"fells_for_us": [
 		"Zawsze chcia[łem|łam] krzyknąć „uwaga, leci!”. Dziś mam okazję.", "Drwal mówi, że to łatwe. Drwal ma inne plecy.",
 		"Wstążka jest, siekiera jest, zapał… zaraz będzie.", "Drzewko, nic osobistego.", "Będzie tu widniej. I będzie co wrzucić do pieca.",

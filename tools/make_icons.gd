@@ -146,13 +146,13 @@ func _run() -> void:
 	for road: Array in [["dirt", _road(false)], ["planks", _road(true)], ["remove", _road(false)], ["pier_low", _pier(1.0, 0.16)], ["pier_high", _pier(2.2, 0.26)],
 			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
 		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
-	for wood: String in ["fell", "plant"]:
-		await _take([_grove(wood == "plant")], out.path_join("forest_%s.png" % wood))
+	for wood: String in ["fell", "plant", "park"]:
+		await _take([_grove(wood)], out.path_join("forest_%s.png" % wood))
 	quit()
 
 
-## A few trees: with a stump and logs before them, or with a sapling.
-func _grove(young: bool) -> ArrayMesh:
+## A few trees: with a stump and logs before them, with saplings, or with a bench and flowers.
+func _grove(what: String) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	var ground := MeshBuilder.new()
 	ground.box(Vector3(-2.6, -0.4, -2.4), Vector3(2.6, 0.0, 2.4), Color("#7fae3c"))
@@ -160,7 +160,15 @@ func _grove(young: bool) -> ArrayMesh:
 	st.append_from(ground.build(), 0, Transform3D.IDENTITY)
 	st.append_from(TreeMeshes.conifer(), 0, Transform3D(Basis.from_scale(Vector3.ONE * 0.95), Vector3(-1.4, 0, -1.3)))
 	st.append_from(TreeMeshes.leafy(), 0, Transform3D(Basis(Vector3.UP, 0.4), Vector3(1.1, 0, -1.2)))
-	if young:
+	if what == "park":
+		var park := MeshBuilder.new()
+		HomeYard.put_bench(park, Transform3D(Basis(Vector3.UP, 0.0).scaled(Vector3.ONE * 1.9), Vector3(0.2, 0, 0.7)))
+		for i: int in 11:
+			var at := Vector3(-2.2 + i * 0.44, 0, 1.75 + 0.3 * (i % 2))
+			park.box(at + Vector3(-0.03, 0, -0.03), at + Vector3(0.03, 0.25, 0.03), ForestryView.STALK)
+			park.box(at + Vector3(-0.13, 0.25, -0.13), at + Vector3(0.13, 0.42, 0.13), ForestryView.PETALS[i % 4], true)
+		st.append_from(park.build(), 0, Transform3D.IDENTITY)
+	elif what == "plant":
 		for at: Vector3 in [Vector3(-1.2, 0, 1.2), Vector3(0.6, 0, 1.5), Vector3(1.8, 0, 0.7)]:
 			var small := TreeMeshes.leafy() if at.x > 0.0 else TreeMeshes.conifer()
 			st.append_from(small, 0, Transform3D(Basis.from_scale(Vector3.ONE * 0.42), at))

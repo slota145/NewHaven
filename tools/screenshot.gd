@@ -99,6 +99,9 @@ func _run() -> void:
 		await _settlers(game, out)
 		quit()
 		return
+	if part.begins_with("park"):
+		await _in_park(game, out, part)
+		return
 	if part.begins_with("forest"):
 		await _forest(game, out, part)
 		return
@@ -1902,6 +1905,65 @@ func _clear_around(game: Node, tree: int, radius: float) -> void:
 
 
 ## One tree from the first stroke to the logs in front of the hut.
+## The park: drawing it, and people on its benches after work.
+func _in_park(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var size := sim.region.size
+	var camp := Walk.centre(sim.routine.camp(), size)
+	var best := Vector2i.ZERO
+	var most := -INF
+	for i: int in 900:
+		var at := Vector2i(camp) + Vector2i((i % 30 - 15) * 2, (i / 30 - 15) * 2)
+		var worth := -0.6 * (Vector2(at) + Vector2(6, 5)).distance_to(camp)
+		for cell: int in FieldPlan.rect_cells(Rect2i(at, Vector2i(12, 10)), size):
+			worth += float(sim.forestry.fits(cell) == "")
+		if worth > most:
+			most = worth
+			best = at
+	var area := FieldPlan.rect_cells(Rect2i(best, Vector2i(12, 10)), size)
+	sim.forestry.order(Forestry.Kind.PLANT, area)
+	for cell: int in sim.forestry.plant.keys():
+		if hash(cell) % 2:
+			sim.forestry.plant.erase(cell)
+			continue
+		sim.forestry._put_in(cell)
+		sim.forestry._grown(cell)
+	var middle := sim.region.index(best.x + 6, best.y + 5)
+	_hour(sim, 11)
+	_look(game, middle, 30.0, 24.0)
+	game.build_bar.open(BuildBar.WOODS_GROUP)
+	await _frames(20)
+	_save(out, "cards")
+	game.forest_tool.start(ForestTool.PARK)
+	game.forest_tool.draw_stroke([best, best + Vector2i(11, 9)] as Array[Vector2i])
+	await _frames(20)
+	_save(out, "drawing")
+	game.forest_tool.confirm()
+	game.forest_tool.cancel()
+	game.build_bar.close()
+	await _frames(20)
+	_save(out, "made")
+	print("triangles benches ", sim.park.benches.size())
+	var shots := 0
+	for i: int in 900:
+		sim.step()
+		if i % 3 or shots > 2:
+			continue
+		for id: int in sim.park.visitors:
+			var c := sim.population.citizens[id]
+			if sim.park.seat_of(c) >= 0 and c.until_tick > sim.tick + 12:
+				await _frames(15)
+				var seat := ForestryView.bench_at(sim.region, c.cell, sim.park.benches[c.cell])
+				_look_near(game, seat.origin + Vector3(0, 0.6, 0), rad_to_deg(atan2(seat.basis.z.x, seat.basis.z.z)) + 25.0, 6.5)
+				await _frames(12)
+				shots += 1
+				_save(out, "bench_%d" % shots)
+				for k: int in 25:
+					sim.step()
+				break
+	print("triangles shots ", shots)
+
+
 ## Woods the player ordered: forest_mark (drawing, cards), forest_fell (people at work), forest_plant (planting and growing).
 func _forest(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation

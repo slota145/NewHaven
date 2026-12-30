@@ -8,10 +8,10 @@ signal opened
 
 ## The groups: [symbol, name, categories of buildings (BuildingDef.category), single buildings that belong here].
 const GROUPS: Array[Array] = [
-	["road", "Drogi", [], []],
+	["road", "Drogi, las i park", [], []],
 	["house", "Domy", [&"housing"], [&"bathhouse"]],
 	["bread", "Jedzenie", [&"food"], []],
-	["apples", "Pola, sady i las", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard", &"olive_grove", &"spice_garden", &"woad_field"]],
+	["apples", "Pola i sady", [], [&"field", &"garden", &"orchard", &"hop_garden", &"vineyard", &"olive_grove", &"spice_garden", &"woad_field"]],
 	["sheep", "Zwierzęta", [], [&"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"stud", &"dairy", &"apiary"]],
 	["hammer", "Warsztaty i magazyny", [&"production", &"storage"], []],
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor", &"dye_house"]],
@@ -33,11 +33,12 @@ const ROADS: Array[Array] = [
 	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "road_quay_high", QUAY_COST, "", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam.", [7]],
 	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 7]]]
 
-## [ForestTool.def_id, name, picture, note, tooltip], in the group with the orchards.
+## [ForestTool.def_id, name, picture, note, tooltip], in the group with the roads.
 const WOODS: Array[Array] = [
 	[ForestTool.FELL, "Wytnij las", "forest_fell", "daje drewno", "Zaznacz drzewa, które mają zniknąć. Wytną je drwale w swoim zasięgu i ludzie bez pracy. Nic tu już samo nie odrośnie."],
-	[ForestTool.PLANT, "Posadź las", "forest_plant", "za darmo", "Zaznacz, gdzie ma rosnąć las. Ludzie bez pracy posadzą drzewka, a te urosną w kilka dni."]]
-const WOODS_GROUP := 3
+	[ForestTool.PLANT, "Posadź las", "forest_plant", "za darmo", "Zaznacz, gdzie ma rosnąć las. Ludzie bez pracy posadzą drzewka, a te urosną w kilka dni."],
+	[ForestTool.PARK, "Park", "forest_park", "za darmo", "Zaznacz drzewa, których drwale mają nie ruszać. Pod nimi wyrosną kwiaty, a przy pięciu i więcej staną ławki, na których ludzie odpoczną po pracy."]]
+const WOODS_GROUP := 0
 const SORTS: Array[String] = ["Las: mieszany", "Las: liściasty", "Las: iglasty"]
 
 ## By RoadSystem.Stairs.
@@ -362,7 +363,7 @@ func _write() -> void:
 	_stairs.visible = _roads.active() and RoadSystem.is_harbour(_roads.kind)
 	_stairs.text = STAIRS[_roads.stairs]
 	_crops.visible = _fields.active() and _sim.building_defs[_fields.def_id].garden
-	_sorts.visible = _woods.active() and not _woods.fells()
+	_sorts.visible = _woods.active() and _woods.def_id == ForestTool.PLANT
 	_sorts.text = SORTS[_woods.sort]
 	_place.text = "Postaw"
 	if _woods.active():
@@ -396,13 +397,21 @@ func _refresh_woods() -> void:
 	_place.disabled = not _woods.ready_to_go()
 	_place.text = "Odwołaj" if o and o.undo else "Wytnij" if fells else "Zasadź"
 	_info.add_theme_color_override("font_color", UiTheme.INK)
+	if _woods.parks():
+		_place.text = "Zlikwiduj" if o and o.undo else "Chroń"
+		if o == null:
+			_info.text = "Park — obrysuj drzewa palcem albo dotknij jednego: drwale ich nie ruszą (dwa palce przesuwają widok)"
+			return
 	if o == null:
 		_info.text = "Wytnij las — obrysuj drzewa palcem albo dotknij jednego (dwa palce przesuwają widok)" if fells \
 			else "Posadź las — obrysuj miejsce palcem albo dotknij, by posadzić jedno drzewo (dwa palce przesuwają widok)"
 		return
 	if not _woods.ready_to_go():
-		_info.text = ("Wytnij las — " if fells else "Posadź las — ") + _woods.why_not()
+		_info.text = ("Wytnij las — " if fells else "Park — " if _woods.parks() else "Posadź las — ") + _woods.why_not()
 		_info.add_theme_color_override("font_color", GoodsBar.RED)
+		return
+	if _woods.parks():
+		_info.text = ("Już w parku: %s · dotknij jeszcze raz, by drwale znów mogli je ścinać" if o.undo else "Do parku: %s · drwale ich nie ruszą · dotknij, by je chronić") % trees_text(o.dropped.size() if o.undo else o.trees.size())
 		return
 	var hands := _sim.workforce.unemployed()
 	var parts: PackedStringArray = []
@@ -414,6 +423,11 @@ func _refresh_woods() -> void:
 			parts.append("Pieńki i drzewka stąd znikną" if fells else "Zostaną: %s" % trees_text(o.dropped.size()))
 		else:
 			parts.append(("Do wycięcia: %s" if fells else "Do posadzenia: %s") % trees_text(o.trees.size()))
+		var kept := 0
+		for cell: int in o.trees:
+			kept += int(fells and _sim.park.has(cell))
+		if kept:
+			parts.append("w tym z parku: %d" % kept)
 		if hands:
 			parts.append("wolne ręce: %d" % hands)
 		else:

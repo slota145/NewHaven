@@ -219,6 +219,8 @@ static func line(entry: Dictionary) -> String:
 			return "%s znalazła truflę i od razu ją zjadła. Twierdzi, że żadnej trufli nie było." % a
 		"storm":
 			return "Od morza idzie sztorm! Mewy już siedzą na dachach. Mewy zawsze wiedzą pierwsze."
+		"first_park":
+			return "Mamy swój park! Na tych drzewach siekiery kończą robotę, a my zaczynamy odpoczynek."
 		"first_planted":
 			return "Pierwsze drzewo, które posadziliśmy sami, już wyrosło! Ptaki oglądają je z bliska i kłócą się o gałęzie."
 		"amber_shore":

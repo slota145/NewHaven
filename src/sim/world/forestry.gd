@@ -5,7 +5,8 @@ extends RefCounted
 ## brings its wood to a store, and only then it counts. Where trees were cleared none grow back. What was planted grows
 ## for some days, then it is a tree like any other.
 
-enum Kind { FELL, PLANT }
+## PARK: the trees stay for good (ParkLife).
+enum Kind { FELL, PLANT, PARK }
 ## Which trees are planted.
 enum Sort { MIXED, LEAFY, CONIFER }
 
@@ -128,6 +129,12 @@ func plan(kind: Kind, cells: PackedInt32Array, sort := Sort.MIXED, one := false)
 				p.dropped.append(cell)
 		if p.trees.is_empty() and p.dropped.is_empty():
 			p.dropped.append_array(_stumps_in(cells))
+	elif kind == Kind.PARK:
+		for cell: int in cells:
+			if _sim.park.has(cell):
+				before.append(cell)
+			elif map.has_tree(cell) or plant.has(cell) or saplings.has(cell):
+				p.trees[cell] = map.kind_of(cell) if not plant.has(cell) else plant[cell]
 	else:
 		for cell: int in cells:
 			if fell.has(cell):
@@ -220,11 +227,23 @@ func _taken(cell: int) -> bool:
 ## The player has decided (OrderTreesCommand).
 func order(kind: Kind, cells: PackedInt32Array, sort := Sort.MIXED, one := false) -> void:
 	var p := plan(kind, cells, sort, one)
+	if kind == Kind.PARK:
+		if p.undo:
+			_sim.park.give_up(p.dropped)
+		else:
+			for cell: int in p.trees:
+				fell.erase(cell)
+			_sim.park.keep(PackedInt32Array(p.trees.keys()))
+		version += 1
+		return
+	if kind == Kind.FELL:
+		_sim.park.give_up(PackedInt32Array(p.trees.keys()))
 	for cell: int in p.dropped:
 		if fell.erase(cell):
 			continue
 		plant.erase(cell)
 		saplings.erase(cell)
+		_sim.park.cells.erase(cell)
 		if kind == Kind.FELL and not p.undo:
 			cleared[cell] = true
 	for cell: int in p.trees:
