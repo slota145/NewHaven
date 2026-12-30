@@ -15,6 +15,9 @@ const NEWS: Dictionary[String, StringName] = {"built": &"built", "born_girl": &"
 var random := RandomNumberGenerator.new()
 ## Lines said (for the gap before the next word to the player).
 var said := 0
+## The player walks among the people: nobody wonders about the finger from the sky. And whether it is a lady.
+var among := false
+var lady := false
 var _sim: Simulation
 var _recent: Array[String] = []
 var _when: Dictionary[String, float] = {}
@@ -244,9 +247,9 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 func line(c: Citizen, pokes := 0) -> String:
 	var all := situations(c)
 	var awake := not all.has(&"asleep") and not all.has(&"baby")
-	if awake and pokes >= 3 and pokes % 2 == 1:
+	if awake and pokes >= 3 and pokes % 2 == 1 and not among:
 		return _say(c, _fresh(&"poked", true))
-	if awake and c.stage != Citizen.Stage.CHILD and pokes == 0 and _since_fourth >= FOURTH_GAP and random.randf() < 0.25:
+	if awake and c.stage != Citizen.Stage.CHILD and pokes == 0 and not among and _since_fourth >= FOURTH_GAP and random.randf() < 0.25:
 		var special := _fresh(&"fourth")
 		if special != "":
 			_since_fourth = 0
@@ -335,8 +338,38 @@ func _say(c: Citizen, text: String) -> String:
 	return SpeechLines.spoken(text, c.female, _names(c))
 
 
+## What somebody says to the governor who comes along (or waves): "" = nothing new.
+func hail(c: Citizen, waved := false) -> String:
+	if not c.outside() or situations(c).has(&"asleep") or situations(c).has(&"baby"):
+		return ""
+	var tags: Dictionary[StringName, float] = {&"hail": 3.0}
+	if c.stage == Citizen.Stage.CHILD:
+		tags = {&"hail_child": 1.0}
+	elif waved:
+		tags = {&"hail_wave": 1.0}
+	else:
+		if c.act == Citizen.Act.WATCH or c.act == Citizen.Act.UNLOAD or c.act == Citizen.Act.LOAD:
+			tags[&"hail_harbour"] = 3.0
+		if _sim.weather.raining():
+			tags[&"hail_rain"] = 3.0
+		if _sim.calendar.season(_sim.tick) == 3:
+			tags[&"hail_winter"] = 1.5
+	while not tags.is_empty():
+		var tag := _draw(tags)
+		var found := _fresh(tag)
+		if found != "":
+			return _say(c, found)
+		tags.erase(tag)
+	return ""
+
+
 func _names(c: Citizen) -> Dictionary[String, String]:
 	var out: Dictionary[String, String] = {"osada": _sim.setup.settlement_name, "rodzina": c.family_name}
+	out["gub"] = "pani gubernator" if lady else "gubernatorze"
+	out["Gub"] = "Pani gubernator" if lady else "Gubernatorze"
+	out["pan"] = "pani" if lady else "pan"
+	out["pana"] = "panią" if lady else "pana"
+	out["panu"] = "pani" if lady else "panu"
 	if _sim.harbour.ship:
 		out["statek"] = _sim.harbour.ship.name
 	var boat := _sim.fleet.fishing.boat_of(c.workplace_id) if c.workplace_id else null

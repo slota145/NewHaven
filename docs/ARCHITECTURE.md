@@ -1158,3 +1158,10 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Widok: `FellingView.Cut` to wspólny opis ścinanego drzewa dla drwali i zleceń, `ForestryView` rysuje wstążki, paliki i rosnące drzewka, `ForestTool` dziedziczy po `FieldTool`.
 - **Park** (2026-12-30): `ParkLife` trzyma chronione drzewa (także sadzonki i zaplanowane miejsca), ławki i gości. `ProductionSystem` pomija te drzewa przy wyborze i w liczniku zasięgu.
   Zaznacza się je tym samym `OrderTreesCommand` (`Kind.PARK`). Goście to `Citizen.Act.PARK`: wybór w `_leisure`, limit `most()`, miejsce na ławce w `visitors`. Kwiaty i ławki rysuje `ForestryView`.
+- **Spacer gubernatora** (2026-12-30): tylko widok, symulacja o nim nie wie. `StrollMode` (`src/game`) łączy: `Stroll` (ruch w sekundach rzeczywistych,
+  kolizje z `PathGrid`, pniami, ogniskiem i namiotami, próg `STEP`, `sight()` dla kamery), `GovernorView` (jedna instancja na `citizen.gdshader`, pozy 278 i 280),
+  `GovernorLook` (wygląd zapisany na urządzeniu obok głośności, wspólny dla wszystkich gier), `StrollControls` (dżojstik i okrągłe przyciski obsługiwane
+  wprost z dotyku, bo `Button` nie czuje drugiego palca) i `GovernorPanel`. `CameraRig.walk()` sprowadza kamerę za postać; `distance` i `target` są nadal prawdziwe,
+  więc LOD, cienie i dźwięk działają bez zmian, a zapis pamięta widok z góry. `RegionView.see_through()` tylko na czas spaceru podmienia shader drzew na wersję
+  z `#define HOLES` (`discard` spowalnia telefony). `SkyView` (słońce, księżyc, gwiazdy, chmury) też widać tylko na spacerze. Test wydajności mierzy spacer w osobnym wierszu.
+  Testy: `tests/test_stroll.gd`, zrzuty: `stroll_village`, `stroll_wood`, `stroll_port`, `stroll_port_night`, `stroll_ui`.

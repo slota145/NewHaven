@@ -113,11 +113,26 @@ func poke(id: int) -> void:
 	for b: Bubble in bubbles.duplicate():
 		if b.who == id or not b.own:
 			_remove(b)
-	var text := chatter.line(c, _pokes)
+	var text := chatter.hail(c) if chatter.among and _pokes == 1 else ""
+	if text == "":
+		text = chatter.line(c, _pokes)
 	if text == "":
 		return
 	citizens.greet(id)
 	say(id, text, false)
+
+
+## Somebody greets the governor; false when they have nothing to say.
+func hail(id: int, waved := false) -> bool:
+	var c: Citizen = _sim.population.citizens.get(id)
+	if c == null or not citizens.heads.has(id) or bubbles.any(func(b: Bubble) -> bool: return b.who == id or b.next_who == id):
+		return false
+	var text := chatter.hail(c, waved)
+	if text == "":
+		return false
+	citizens.greet(id)
+	say(id, text)
+	return true
 
 
 ## Shows a bubble over somebody.

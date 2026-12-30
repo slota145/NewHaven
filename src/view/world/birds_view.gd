@@ -40,6 +40,8 @@ var _geese: Array[Bird] = []
 var _next_geese := 25.0
 var _next_check := 0.0
 var _people: Dictionary[Vector2i, bool] = {}
+## The player's own figure (INF = nobody walks).
+var walker := Vector3.INF
 
 
 class Bird:
@@ -373,6 +375,8 @@ func _see_people() -> void:
 		if c.outside() and (c.cell >= 0 or c.walk):
 			var p := c.walk.point(c.walk.progress(now), _sim.region.size) if c.walk else Walk.centre(c.cell, _sim.region.size)
 			_add_person(p)
+	if walker != Vector3.INF:
+		_add_person(Vector2(walker.x, walker.z))
 	if citizens:
 		for at: Vector3 in citizens.places():
 			_add_person(Vector2(at.x, at.z))

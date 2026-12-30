@@ -118,6 +118,9 @@ func _run() -> void:
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.PIG))], out.path_join("symbol_pig.png"), -62.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.COW))], out.path_join("symbol_cow.png"), -62.0, 12.0)
 	await _take([_opaque(AnimalMeshes.mesh(AnimalMeshes.Model.HORSE_BROWN))], out.path_join("symbol_horse.png"), -62.0, 12.0)
+	await _take([_tall(PersonMeshes.governor_hat(Color("#33498a"), PersonMeshes.WHITE), 1.6)], out.path_join("symbol_hat.png"), 150.0, 12.0)
+	await _take([_hand()], out.path_join("symbol_wave.png"), 18.0, 6.0)
+	await _take([_opaque(PortMeshes.gull())], out.path_join("symbol_gull.png"), 205.0, 58.0)
 	# the brig of the harbour panel
 	var brig: Array[ArrayMesh] = [ShipMesh.hull(), ShipMesh.rigging()]
 	_offsets = [Vector3.ZERO]
@@ -246,6 +249,29 @@ func _take(parts: Array[ArrayMesh], path: String, yaw := 38.0, pitch := 30.0, si
 	for i: int in 2:
 		await process_frame
 	_box.get_texture().get_image().save_png(path)
+
+
+## Stretched upwards: a button is as high as it is wide.
+static func _tall(mesh: ArrayMesh, k: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.append_from(mesh, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1, k, 1)), Vector3.ZERO))
+	return st.commit()
+
+
+## An open hand in the cuff of the governor.
+static func _hand() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var add := func(at: Vector3, size: Vector3, c: Color) -> void: m.box(at, at + size, c, true)
+	var skin := Color("#f3c39b")
+	add.call(Vector3(-0.5, 0.0, -0.18), Vector3(1.0, 0.95, 0.36), skin)
+	for i: int in 4:
+		add.call(Vector3(-0.5 + i * 0.265, 0.95, -0.15), Vector3(0.2, [0.62, 0.8, 0.76, 0.54][i], 0.3), skin.lightened(0.08 * (i % 2)))
+	add.call(Vector3(-0.82, 0.25, -0.13), Vector3(0.32, 0.28, 0.28), skin.darkened(0.06))
+	add.call(Vector3(-0.92, 0.45, -0.13), Vector3(0.22, 0.42, 0.28), skin)
+	add.call(Vector3(-0.62, -0.3, -0.3), Vector3(1.24, 0.32, 0.6), Color("#f4f0e6"))
+	add.call(Vector3(-0.7, -0.75, -0.36), Vector3(1.4, 0.48, 0.72), Color("#2b4a88"))
+	add.call(Vector3(-0.72, -0.42, -0.38), Vector3(1.44, 0.12, 0.76), Color("#e3b23f"))
+	return m.build()
 
 
 ## PortMeshes.gull() without its legs and with the wings raised (up = -1..1).

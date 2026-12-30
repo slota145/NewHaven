@@ -209,10 +209,11 @@ func run() -> void:
 			sim.weather.forced = 1.0
 			rain = await _measure(NEAR)
 			sim.weather.forced = 0.0
+		var walk := await _walk()
 		runner.clock.set_paused(true)
 		if _stopped != "":
 			break
-		_add_row(tick_ms, far, near, port, rain)
+		_add_row(tick_ms, far, near, port, rain, walk)
 		if minf(minf(far["fps"], rain["fps"]), minf(near["fps"], port["fps"])) < 6.0:
 			_stopped = "zakończony wcześniej: za wolno na większą wioskę"
 			break
@@ -433,6 +434,18 @@ func _pass_day() -> float:
 
 
 ## Watches the village from a distance while the camera turns slowly around it.
+## The view of the governor who walks in the middle of the settlement.
+func _walk() -> Dictionary[String, float]:
+	var mode: StrollMode = get_parent().get("stroll")
+	if mode == null or not mode.enter(Vector2(_centre), true):
+		return {}
+	mode.listen(false)
+	runner.clock.set_speed_index(SimClock.SPEEDS.size() - 1)
+	var out := await _measure(rig.walk_distance)
+	mode.leave()
+	return out
+
+
 func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 	var view := get_viewport().get_viewport_rid()
 	rig.distance = distance
@@ -500,7 +513,7 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 
 
 func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[String, float], port: Dictionary[String, float],
-		rain: Dictionary[String, float]) -> void:
+		rain: Dictionary[String, float], walk: Dictionary[String, float] = {}) -> void:
 	var sim := runner.simulation
 	var people := sim.population.count()
 	if minf(minf(far["fps"], rain["fps"]), minf(near["fps"], port["fps"])) >= 30.0:
@@ -511,6 +524,8 @@ func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[S
 		var v: Dictionary[String, float] = [far, near, port, rain][i]
 		parts.append("%s %.1f / %.1f / %.0f / %.0f" % [names[i], v["gpu"], v["scripts"], v["triangles"] / 1000.0, v["sum"]])
 	_views.append("%d osób, GPU ms / skrypty ms / trójkąty tys. / próbka tempa telefonu µs: %s" % [people, ", ".join(parts)])
+	if not walk.is_empty():
+		_views.append("%d osób, spacer: %.0f FPS (najgorzej %.0f), %.1f / %.1f / %.0f / %.0f" % [people, walk["fps"], walk["low"], walk["gpu"], walk["scripts"], walk["triangles"] / 1000.0, walk["sum"]])
 	if _flight != "":
 		_views.append("%d osób, w locie najdłużej liczą (ms): %s" % [people, _flight])
 		_flight = ""

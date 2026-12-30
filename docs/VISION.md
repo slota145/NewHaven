@@ -364,7 +364,12 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
 
 **Spacer po własnym mieście**
 - Gracz wciela się w swojego ludzika i ogląda wioskę lub miasto **z pierwszej albo trzeciej osoby**.
-- Pomysł autora 2026-12-30 (jeszcze niepewny): własny ludzik mógłby też podjąć się prostych prac w wiosce.
+- **Zrobione 2026-12-30:** spacer w trzeciej osobie osobnym ludzikiem, gubernatorem w kapeluszu z piórem (nie osadnikiem). Gracz sam go ubiera
+  (garderoba: pan lub pani, fryzura, zarost, cera, włosy, płaszcz, kapelusz, pióro). Chodzi, biega i macha, ludzie kłaniają się i zagadują, mewy ustępują z drogi.
+  Świat płynie dalej. Do środka domów i na statki jeszcze nie wchodzi.
+- Następne (przyjęte przez autora 2026-12-30): **2–3 proste prace w wiosce**, dla zabawy, nigdy z obowiązku. Towar trafia do osady, a osada świetnie radzi sobie i bez tego.
+- Potem: ster okrętu w zatoce (przy okazji latarnia morska z pilotem), zamek (mury rysowane palcem jak nabrzeża), na końcu bitwy.
+- Propozycje do dyskusji: siadanie na ławce, ogonek dzieci za gubernatorem, wejście na pokład zacumowanego statku, zdjęcia ze spaceru.
 
 **Za sterem okrętu**
 - Gracz przejmuje stery i wypływa **na otwarty ocean**, także z całą swoją flotą, i bierze udział w **bitwach morskich**.

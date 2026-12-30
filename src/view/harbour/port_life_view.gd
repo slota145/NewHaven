@@ -20,6 +20,8 @@ const DECK_REACH := 35.0
 const GULLS_AT_HUT := 3
 const TREE := 5.5
 const ROOF := 9.0
+## So near a gull lets the player's figure come.
+const SHY := 2.6
 const SHIP_TOP := 21.5
 ## Waterline of the rowing boats above the surface of the sea as it is drawn (m).
 const BOAT_ABOVE := 0.02
@@ -58,6 +60,8 @@ var _roofs: Array[Vector3] = []
 var _first_roof := 0
 var _houses: Array[Building] = []
 var _hiding := false
+## The player's own figure (INF = nobody walks).
+var walker := Vector3.INF
 var _lights: Array[OmniLight3D] = []
 var _layout: PortLayout
 var _centre := Vector3.ZERO
@@ -716,6 +720,8 @@ func _avoid_ship(g: Gull, ship: Hull, delta: float, above: bool) -> void:
 		g.at += out * 0.1
 
 
-## Nobody sits under the yards of a ship.
+## Nobody sits under the yards of a ship, or where the governor comes along.
 func _perch_clear(p: int) -> bool:
+	if _perches[p].distance_squared_to(walker) < SHY * SHY:
+		return false
 	return _hulls.all(func(h: Hull) -> bool: return h.by(_perches[p]) > 1.2)

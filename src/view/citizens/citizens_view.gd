@@ -228,6 +228,8 @@ var _next_bees := 0.0
 var _seconds := 0.0
 var _talks: Dictionary[int, float] = {}
 var _greets: Dictionary[int, float] = {}
+## Where the player walks about (INF = looks from above): people wave to the figure, not to the sky.
+var walker := Vector3.INF
 var _pair_timer := 0.0
 var _hour := 0
 var _camp := Node3D.new()
@@ -804,7 +806,7 @@ func _idle(c: Citizen, at: Vector3, yaw: float, inside: Indoors, step: float) ->
 	_still[c.id] = still
 	if _greets.has(c.id):
 		if _greets[c.id] > _seconds:
-			return Vector2(17.0 + fmod(_seconds * 1.6, 1.0), atan2(_eye.x - at.x, _eye.z - at.z))
+			return Vector2(17.0 + fmod(_seconds * 1.6, 1.0), atan2(walker.x - at.x, walker.z - at.z) if walker != Vector3.INF else atan2(_eye.x - at.x, _eye.z - at.z))
 		_greets.erase(c.id)
 	if _rainy and inside == Indoors.NO and c.act == Citizen.Act.STROLL and _sim.routine.splashes(c):
 		return Vector2(_puddle_jump(c.id, at, still), yaw)
@@ -1925,6 +1927,11 @@ func _lodge_pose(b: Building, spot: int, beat: float, at: Transform3D) -> float:
 ## Height of the ground, on roads their surface.
 func ground_at(at: Vector2) -> float:
 	return _smooth_ground(at)
+
+
+## The same in steps, cell by cell: how high somebody has to climb.
+func level_at(at: Vector2) -> float:
+	return _find_ground(at)
 
 
 ## Between the hands of somebody bending down (pose 21..22 of citizen.gdshader), from their feet.

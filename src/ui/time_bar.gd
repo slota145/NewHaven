@@ -1,12 +1,13 @@
 class_name TimeBar
 extends HBoxContainer
 ## The top row: a parchment plaque with the season, the day and the hour, round buttons for the pause and the speeds,
-## the goods in the middle (GoodsBar), a compass (turns the camera to the north) and the menu on the right.
+## the goods in the middle (GoodsBar), the hat of the governor (a walk), a compass (turns the camera to the north) and the menu on the right.
 ## Buttons are big enough for a finger (docs/ARCHITECTURE.md: touch-ready from the start).
 ## Keyboard (handled by the game scene): Space = pause, 1–4 = speed, F3 = debug panel, Esc = menu.
 
 signal menu_pressed
 signal north_pressed
+signal stroll_pressed
 
 const HEIGHT := 62.0
 const BUTTON := 48.0
@@ -22,6 +23,8 @@ var _shown := ""
 var _pause: Button
 var _speed_buttons: Array[Button] = []
 var _needle: Control
+## Down among the people.
+var stroll: Button
 var _goods_place: CenterContainer
 
 
@@ -88,6 +91,11 @@ func _ready() -> void:
 	_goods_place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(_goods_place)
 
+	stroll = UiTheme.badge(UiTheme.RING, 58, "hat")
+	stroll.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	stroll.tooltip_text = "Spacer gubernatora (G)"
+	stroll.pressed.connect(stroll_pressed.emit)
+	add_child(stroll)
 	var north := UiTheme.badge(UiTheme.RING, 58)
 	north.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	north.tooltip_text = "Obróć kamerę na północ (N)"

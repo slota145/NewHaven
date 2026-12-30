@@ -99,6 +99,10 @@ func _run() -> void:
 		await _settlers(game, out)
 		quit()
 		return
+	if part.begins_with("stroll"):
+		await _stroll(game, out, part)
+		quit()
+		return
 	if part.begins_with("park"):
 		await _in_park(game, out, part)
 		return
@@ -1906,6 +1910,130 @@ func _clear_around(game: Node, tree: int, radius: float) -> void:
 
 ## One tree from the first stroke to the logs in front of the hut.
 ## The park: drawing it, and people on its benches after work.
+func _stroll(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var size := sim.region.size
+	SoundSettings.file = "user://stroll_pictures.cfg"
+	var mode: StrollMode = game.stroll
+	mode.look = GovernorLook.new()
+	mode.look.chosen = true
+	mode.figure.dress(mode.look)
+	sim.setup.free_building = true
+	sim.stockpile.add(&"bread", 2000)
+	# somebody who walks this way for so many seconds
+	var go := func(stick: Vector2, run: bool, seconds: float) -> void:
+		mode.controls.stick = stick
+		mode.controls.run = run
+		for i: int in roundi(seconds * 20.0):
+			mode.controls.untouched = 0.0
+			mode.step(0.05)
+			game.rig._process(0.05)
+		game.region_view.settle()
+	if part.begins_with("stroll_port"):
+		await _port(game, out, true)
+		_hour(sim, 21 if part.ends_with("_night") else 11)
+		_arrive(game)
+		var shape := RegionShape.of(sim.region)
+		var at := Vector2(shape.bay_x, shape.coast_z(shape.bay_x) - 1.0)
+		game.rig.yaw = deg_to_rad(20.0)
+		mode.enter(at)
+		await go.call(Vector2.ZERO, false, 2.0)
+		if part.ends_with("_night"):
+			mode.rig.walk_pitch = 0.02
+			for i: int in 3:
+				game.rig.yaw = deg_to_rad(150.0 + i * 100.0)
+				await go.call(Vector2(0, 1), false, 1.5)
+				await _frames(20)
+				_save(out, "night_%d" % i)
+			return
+		await _frames(30)
+		_save(out, "quay_in")
+		game.rig.yaw = PI
+		await go.call(Vector2(0, 1), false, 3.0)
+		await _frames(12)
+		_save(out, "quay_walk")
+		await go.call(Vector2(0.3, 1), true, 2.0)
+		await _frames(12)
+		_save(out, "quay_run")
+		game.rig.yaw = deg_to_rad(-60.0)
+		await go.call(Vector2.ZERO, false, 1.0)
+		mode.wave()
+		await _frames(25)
+		_save(out, "quay_wave")
+		return
+	if part == "stroll_wood":
+		_hour(sim, 11)
+		var wood := -1
+		var most := 0
+		var camp := Vector2i(Walk.centre(sim.routine.camp(), size))
+		for i: int in 3600:
+			var c := (camp + Vector2i(i % 60 - 30, i / 60 - 30) * 2).clamp(Vector2i.ONE * 14, Vector2i.ONE * (size - 14))
+			var n := 0
+			for d: int in 121:
+				var p := c + Vector2i(d % 11 - 5, d / 11 - 5)
+				n += 1 if sim.region.in_bounds(p.x, p.y) and sim.region.has_tree(sim.region.index(p.x, p.y)) else 0
+			if n > most and n < 26:
+				most = n
+				wood = sim.region.index(c.x, c.y)
+		game.rig.yaw = 0.6
+		mode.enter(Walk.centre(wood, size))
+		await go.call(Vector2.ZERO, false, 2.0)
+		await _frames(20)
+		_save(out, "wood_1")
+		for i: int in 4:
+			await go.call(Vector2(0.2 * (i % 2), 1), i == 3, 1.7)
+			await _frames(10)
+			_save(out, "wood_%d" % (i + 2))
+			print("triangles at ", mode.walker.at, " walked ", mode.walker.walked)
+		return
+	for id: StringName in [&"house_small", &"house_medium", &"bakery", &"house_small", &"sawmill", &"house_medium"]:
+		_place_apart(sim, id)
+	_hour(sim, 6)
+	_hour(sim, 13)
+	if part == "stroll_ui":
+		_arrive(game)
+		_look(game, sim.routine.camp(), 20.0, 40.0)
+		await _frames(20)
+		_save(out, "ui_before")
+		mode.look.chosen = false
+		mode.enter(Walk.centre(sim.routine.camp(), size))
+		await go.call(Vector2.ZERO, false, 2.5)
+		await _frames(30)
+		_save(out, "ui_wardrobe")
+		mode.look.female = true
+		mode.look.coat = 2
+		mode.look.hat = 4
+		mode.look.hair = 3
+		mode.look.style = 2
+		mode.look.feather = 1
+		mode.panel._changed()
+		await _frames(20)
+		_save(out, "ui_wardrobe_lady")
+		mode.panel.close()
+		await go.call(Vector2(0.4, 0.9), true, 2.0)
+		await _frames(20)
+		_save(out, "ui_walk")
+		return
+	_arrive(game)
+	game.rig.yaw = deg_to_rad(20.0)
+	var where := Walk.centre(sim.routine.camp(), size)
+	for c: Citizen in sim.population.citizens.values():
+		if c.outside() and c.walk == null and c.act == Citizen.Act.STROLL:
+			where = Walk.centre(c.cell, size) + Vector2(1.5, 3.0)
+	mode.enter(where)
+	await go.call(Vector2.ZERO, false, 2.0)
+	await _frames(20)
+	_save(out, "village_1")
+	mode.wave()
+	await _frames(45)
+	_save(out, "village_wave")
+	for i: int in 5:
+		game.rig.yaw += 1.1
+		await go.call(Vector2(0, 1), i % 2 == 1, 1.6)
+		await _frames(15)
+		_save(out, "village_%d" % (i + 2))
+
+
 func _in_park(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	var size := sim.region.size

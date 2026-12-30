@@ -25,6 +25,7 @@ const SUN_STEP_DEG := 0.2
 ## The camera, to fit the shadow distance to the zoom (optional).
 var rig: CameraRig
 
+var _sky := SkyView.new()
 var _sim: Simulation
 var _clock: SimClock
 var _region: RegionView
@@ -65,6 +66,7 @@ func _ready() -> void:
 	var world_env := WorldEnvironment.new()
 	world_env.environment = _env
 	add_child(world_env)
+	add_child(_sky)
 
 
 ## The clouds come and go gently, also when the game runs fast.
@@ -109,6 +111,8 @@ func _process(delta: float) -> void:
 		# shadows only as far as needed: more detail when zoomed in (in steps, so zooming does not shimmer)
 		_light.directional_shadow_max_distance = clampf(snappedf(rig.distance * 2.2 + 30.0, 20.0), 60.0, maxf(380.0, rig.distance * 1.6))
 	var night := 1.0 - smoothstep(-0.08, 0.12, elevation) if is_day else 1.0
+	if rig:
+		_sky.show_from(rig.camera, rig.walk_part(), sky, night, clouds, _light.global_basis.z, Time.get_ticks_msec() / 1000.0)
 	_env.ambient_light_color = sky.lerp(Color("#9fb0d0"), 0.35)
 	_env.ambient_light_energy = lerpf(0.55, 0.3, night) * (1.0 + 0.35 * clouds - 0.05 * gale)
 	if _region:

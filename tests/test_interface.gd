@@ -110,6 +110,60 @@ func _letters() -> void:
 			check(font.has_char(c.unicode_at(0)), "%s has %s" % [font.get_font_name(), c])
 
 
+## The governor walks: what belongs to the view from above is gone, the buttons for the thumbs are on the screen.
+func _stroll(game: Node) -> void:
+	SoundSettings.file = "user://test_stroll_ui.cfg"
+	DirAccess.remove_absolute(SoundSettings.file)
+	var mode: StrollMode = game.stroll
+	mode.look = GovernorLook.read()
+	game.build_bar.open(1)
+	game.start_stroll()
+	check(mode.on and mode.panel.visible and not game.build_bar.visible and not mode.controls.visible, "the first time the wardrobe is open")
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		for lady: bool in [true, false]:
+			mode.look.female = lady
+			mode.panel._changed()
+			await _frames(3)
+			_inside(mode.panel, root.get_visible_rect(), "wardrobe, %d" % wide)
+			check(mode.panel.get_global_rect().position.y >= TimeBar.HEIGHT and mode.panel.size.x < wide * 0.4, "room for the figure (%s)" % mode.panel.get_global_rect())
+	mode.panel.close()
+	check(mode.controls.visible and GovernorLook.read().chosen, "then the way is free and the clothes are kept")
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		await _frames(2)
+		var screen := root.get_visible_rect()
+		for one: Control in mode.controls.knobs():
+			var r := one.get_global_rect()
+			check(screen.grow(-20.0).encloses(r) and minf(r.size.x, r.size.y) >= 60.0, "a button for the thumb (%s)" % r)
+			check(r.position.x > screen.size.x * 0.75 and r.position.y > TimeBar.HEIGHT + 20.0, "within reach of the right hand")
+	root.size = Vector2i(1280, 720)
+	await _frames(2)
+	# two fingers: one leads, the other one waves and turns the look
+	var c := mode.controls
+	c._down(0, c._home())
+	c._drag(0, c._home() + Vector2(0, -40))
+	check(c.stick.y > 0.4 and not c.run, "the thumb leads (%s)" % c.stick)
+	c._drag(0, c._home() + Vector2(0, -120))
+	check(c.stick.y > 0.95 and c.run, "to the rim: running")
+	var hand := c.knobs()[0].get_global_rect().get_center()
+	c._down(1, hand)
+	c._up(1, hand, false)
+	check(mode.figure.waves() and c.stick.y > 0.95, "waves while walking")
+	var yaw: float = game.rig.yaw
+	c._down(1, Vector2(700, 300))
+	c._drag(1, Vector2(720, 300))
+	c._drag(1, Vector2(800, 300))
+	check(absf(wrapf(game.rig.yaw - yaw, -PI, PI)) > 0.2 and c.run, "a second finger turns the look")
+	c._up(1, Vector2(800, 300), false)
+	c._up(0, c._home(), false)
+	check(c.stick == Vector2.ZERO, "stands still")
+	game._back()
+	check(not mode.on and game.build_bar.visible and not c.visible, "Esc: up again")
+	DirAccess.remove_absolute(SoundSettings.file)
+	SoundSettings.file = "user://settings.cfg"
+
+
 func _on_screen() -> void:
 	var setup: GameSetup = _defs().setup(&"normal")
 	setup.world_seed = 1234
@@ -140,6 +194,8 @@ func _on_screen() -> void:
 		bar.close()
 	root.size = Vector2i(1280, 720)
 	await _frames(2)
+
+	await _stroll(game)
 
 	# one thing at a time
 	game.stock_panel.toggle()

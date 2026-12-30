@@ -44,6 +44,8 @@ const LEATHER_DARK := Color("#4a3020")
 const LEATHER_LIGHT := Color("#8a5c36")
 const LINEN := Color("#e6dcc3")
 const WHITE := Color("#f4f0e6")
+## What the player's own figure wears; not a trade, so not among OUTFITS.
+const GOVERNOR := &"governor"
 const IRON := Color("#8f9498")
 const IRON_LIGHT := Color("#c3c8ca")
 const HANDLE := Color("#9a6b3e")
@@ -68,6 +70,12 @@ var _detail := true
 
 
 ## Colours and pieces of one set of clothes.
+## The colours the governor has chosen, while the figure is being made.
+static var _coat := NAVY
+static var _hat_color := NAVY
+static var _feather := WHITE
+
+
 class Clothes:
 	extends RefCounted
 	var shirt := Tint.SHIRT
@@ -101,6 +109,28 @@ static func body(outfit: StringName, female: bool) -> ArrayMesh:
 
 static func hair(style: StringName) -> ArrayMesh:
 	return _keep(StringName("hair " + style), func(p: PersonMeshes) -> void: p._hair(style))
+
+
+## The player's own figure, all in one.
+static func governor(female: bool, hair_style: StringName, beard_style: StringName, coat: Color, hat: Color, feather: Color) -> ArrayMesh:
+	_coat = coat
+	_hat_color = hat
+	_feather = feather
+	var p := PersonMeshes.new()
+	p._body(GOVERNOR, female)
+	p._hair(hair_style)
+	if beard_style != &"":
+		p._beard(beard_style)
+	return p._build()
+
+
+## Only the hat, for the button.
+static func governor_hat(hat: Color, feather: Color) -> ArrayMesh:
+	_hat_color = hat
+	_feather = feather
+	var p := PersonMeshes.new()
+	p._hat(GOVERNOR)
+	return p._build()
 
 
 static func beard(style: StringName) -> ArrayMesh:
@@ -320,6 +350,14 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.coat = Color("#2b4a88")
 			c.boots = Color("#25211f")
 			c.hat = &"captain"
+		GOVERNOR:
+			c.shirt = Tint.FIXED
+			c.shirt_color = WHITE
+			c.lower = Tint.FIXED
+			c.lower_color = _light(_coat, 1.25) if female else Color("#e9dfc6")
+			c.coat = _coat
+			c.boots = Color("#2c2320")
+			c.hat = GOVERNOR
 		&"inn":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#f4ecd8")
@@ -841,6 +879,25 @@ func _torso(c: Clothes, outfit: StringName, female: bool) -> void:
 				_b(t, Tint.FIXED, GOLD, minf(s * 3.6, s * 6.3), 23.0, -1.8, maxf(s * 3.6, s * 6.3), 23.9, 1.8)
 				_b(t, Tint.FIXED, _dark(GOLD, 0.85), minf(s * 5.9, s * 6.6), 22.0, -1.7, maxf(s * 5.9, s * 6.6), 23.2, 1.7)
 			_b(t, Tint.FIXED, Color("#e3b23f"), -5.4, 12.9, -3.15, 5.4, 14.0, 3.35)
+		GOVERNOR:
+			# lace at the neck, a golden sash across the chest, braid on the shoulders and along the coat
+			_b(t, Tint.FIXED, WHITE, -1.7, 20.4, 2.9, 1.7, 23.7, 3.8 if not female else 4.2)
+			_b(t, Tint.FIXED, _dark(WHITE, 0.9), -1.2, 18.4, 2.9, 1.2, 20.6, 3.6 if not female else 4.0)
+			var sash := Color("#e3b23f")
+			for i: int in 7:
+				_b(t, Tint.FIXED, sash if i % 2 else _light(sash, 1.08), 3.0 - i * 1.15, 21.6 - i * 1.35, 3.0, 5.2 - i * 1.15, 23.4 - i * 1.35, 3.45 if not female or i > 2 else 4.0)
+				_b(t, Tint.FIXED, sash if i % 2 else _light(sash, 1.08), 3.0 - i * 1.15, 21.6 - i * 1.35, -3.4, 5.2 - i * 1.15, 23.4 - i * 1.35, -3.0)
+			_b(t, Tint.FIXED, sash, -5.9, 10.4, -1.2, -5.1, 14.6, 1.6)
+			for s: int in [-1, 1]:
+				_b(t, Tint.FIXED, GOLD, minf(s * 3.8, s * 6.6), 23.0, -1.9, maxf(s * 3.8, s * 6.6), 24.0, 1.9)
+				for i: int in 4:
+					_b(t, Tint.FIXED, _dark(GOLD, 0.85 + 0.1 * (i % 2)), minf(s * 6.0, s * 7.0), 21.8, -1.9 + i * 0.98, maxf(s * 6.0, s * 7.0), 23.2, -1.1 + i * 0.98)
+				_b(Bone.SKIRT, Tint.FIXED, GOLD, minf(s * 1.7, s * 2.3), 7.9, 2.4, maxf(s * 1.7, s * 2.3), 13.2, 3.3 if not female else 5.25)
+				_b(Bone.SKIRT, Tint.FIXED, GOLD, minf(s * 1.7, s * 5.45), 7.8, 2.4, maxf(s * 1.7, s * 5.45), 8.5, 3.3 if not female else 5.25)
+			_b(Bone.SKIRT, Tint.FIXED, GOLD, -5.5, 7.5, -3.32 if not female else -5.12, 5.5, 8.2, -2.0)
+			_b(t, Tint.FIXED, _dark(_coat, 0.8), -0.25, 11.6, -3.15, 0.25, 22.8, -3.0)
+			for s: int in [-1, 1]:
+				_b(t, Tint.FIXED, GOLD, s * 1.2 - 0.4, 13.6, -3.3, s * 1.2 + 0.4, 14.4, -3.0)
 		&"fish_market":
 			# a striped shirt under the apron, and a small wooden fish on a string
 			for i: int in 3:
@@ -1308,6 +1365,29 @@ func _hat(hat: StringName) -> void:
 			_b(h, f, GOLD, -4.7, 36.4, -5.3, 4.7, 37.0, -3.8)
 			_b(h, f, WHITE, 1.4, 32.8, 5.4, 3.6, 35.0, 5.7)
 			_b(h, f, Color("#e3b23f"), 2.0, 33.4, 5.7, 3.0, 34.4, 5.95)
+		GOVERNOR:
+			# a broad brim turned up at one side, a golden band, and a feather that says who is in charge
+			var c := _hat_color
+			_round(f, _dark(c, 0.85), 8.4, 31.5, 32.3, 2.6, 0.0, false)
+			_round(f, c, 8.0, 32.3, 32.8, 2.6, 0.0)
+			_round(f, GOLD, 5.0, 32.6, 33.9, 0.8, 0.0)
+			_round(f, _light(c, 1.15), 4.8, 32.8, 36.6, 1.0, 0.0, false)
+			_round(f, _light(c, 1.25), 4.0, 36.6, 37.2, 1.2, 0.0)
+			_b(h, f, c, 6.6, 32.4, -4.2, 7.7, 35.6, 4.2, false)
+			_b(h, f, c, 6.8, 35.4, -2.6, 7.6, 36.6, 2.6)
+			_b(h, f, GOLD, 6.5, 35.3, -4.3, 7.8, 35.8, -2.5)
+			_b(h, f, GOLD, 6.5, 35.3, 2.5, 7.8, 35.8, 4.3)
+			_b(h, f, GOLD, 6.5, 36.4, -2.7, 7.8, 36.9, 2.7)
+			# the feather rises from the band, bends back and hangs over the brim behind
+			var points: Array[Vector3] = [Vector3(5.6, 34.2, 1.6), Vector3(5.8, 36.0, 0.6), Vector3(5.7, 37.6, -0.8), Vector3(5.4, 38.7, -2.5), Vector3(5.0, 39.1, -4.4),
+				Vector3(4.5, 38.7, -6.2), Vector3(4.0, 37.6, -7.6), Vector3(3.6, 36.2, -8.5), Vector3(3.3, 34.9, -8.8)]
+			for i: int in points.size():
+				var w := [0.5, 0.8, 1.1, 1.3, 1.4, 1.3, 1.1, 0.8, 0.5][i] as float
+				var p := points[i]
+				_b(h, f, _feather if i % 2 else _light(_feather, 1.08), p.x - w * 0.75, p.y - 1.0, p.z - 1.15, p.x + w * 0.75, p.y + 0.9, p.z + 1.15, i % 2 == 0)
+				_b(h, f, _dark(_feather, 0.86), p.x - w, p.y - 0.8, p.z - 0.5, p.x + w, p.y - 0.1, p.z + 0.5)
+			_b(h, f, Color("#e3b23f"), 4.6, 32.9, 2.4, 6.2, 34.7, 4.2)
+			_b(h, f, Color("#7fc4e8"), 5.0, 33.3, 4.0, 5.8, 34.3, 4.4)
 		&"sailor":
 			_round(f, _dark(NAVY, 0.8), 4.8, 31.4, 32.6, 0.7, 0.0)
 			_round(f, NAVY, 5.5, 32.6, 34.6, 1.2, 0.0, false)

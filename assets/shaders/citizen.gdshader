@@ -37,6 +37,7 @@
 //   250..251 = on one knee, toasting bread on a long fork (IronWork),
 //   252..253 = shoeing a horse, 254..255 = at the lever of the bellows (ForgeWork), 256..257 = brushing a horse (StudNode),
 //   268..269 = grinding in a mortar sitting, 270..271 = holding up scales with one eye shut, 272..273 = a sneeze (SpiceWork),
+//   278..279 = running, 280..281 = walking and waving (GovernorView),
 //   274..275 = lifting wet cloth out of a vat, 276..277 = blue hands, and then a blue cheek (DyeWork),
 //   258..259 = pouring a thin stream from a jug, on one leg (OilWork),
 //   162..163 = at an anvil, 164..165 = pushing a barrow, 156..157 = sitting at a grindstone, 158..159 = milking on a low stool, 160..161 = pulling at a rope, braced,
@@ -184,6 +185,30 @@ void vertex() {
 		lean = 0.018 * sin(t * 0.37);
 		arm = vec2(0.03 * sin(t * 1.3), -0.03 * sin(t * 1.3));
 		nod = 0.05 * sin(t * 0.6);
+	} else if (pose > 277.5) {
+		// running (278), and walking with a hand in the air (280)
+		bool run = pose < 279.5;
+		float a = (pose - (run ? 278.0 : 280.0)) * TAU;
+		float s = sin(a);
+		float c = cos(a);
+		if (run) {
+			hip = vec2(s, -s) * 0.86 - 0.16;
+			knee = 0.3 + 1.35 * vec2(max(-c, 0.0), max(c, 0.0));
+			arm = vec2(-s, s) * 0.85 + 0.1;
+			elbow = vec2(-1.35);
+			twist = 0.18 * s;
+			bend = 0.2;
+			nod = -0.12;
+			jump = 0.06 * abs(c);
+		} else {
+			hip = vec2(s, -s) * 0.56 - 0.06;
+			knee = 0.12 + 0.95 * vec2(max(-c, 0.0), max(c, 0.0)) * (0.55 + 0.45 * vec2(s, -s));
+			arm = vec2(-0.5 * s, -2.8);
+			spread.y = -0.4;
+			elbow = vec2(-0.35, -0.35 + 0.45 * sin(TIME * 10.0));
+			twist = 0.08 * s;
+			bend = 0.03;
+		}
 	} else if (pose > 167.5 && pose < 169.5) {
 		// both hands at a spyglass before the eye
 		arm = vec2(-1.55, -1.25);

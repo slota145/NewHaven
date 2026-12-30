@@ -26,6 +26,12 @@ uniform vec3 snow_color : source_color = vec3(0.94, 0.95, 0.97);
 // trees only: a storm, 0..1
 uniform float gale = 0.0;
 
+#ifdef HOLES
+// trees while somebody walks (RegionView.see_through): what stands between the eye and them fades, cube by cube
+uniform vec3 eye = vec3(0.0);
+uniform vec3 who = vec3(0.0);
+#endif
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -67,6 +73,16 @@ void fragment() {
 	// a 10 cm voxel pattern: every voxel slightly lighter or darker
 	vec3 voxel = floor(world_pos * 10.0 - world_normal * 0.05);
 	float h = hash(voxel);
+#ifdef HOLES
+	{
+		vec3 way = who - eye;
+		float along = dot(world_pos - eye, way) / max(dot(way, way), 0.01);
+		float off = distance(world_pos, eye + way * clamp(along, 0.0, 1.0));
+		// wide before the camera, narrow at the figure; the edge is ragged in cubes of 20 cm
+		float r = mix(1.9, 1.15, clamp(along, 0.0, 1.0));
+		if (off < r + 0.45 * hash(floor(world_pos * 5.0 - world_normal * 0.05))) discard;
+	}
+#endif
 	col *= 0.92 + 0.16 * h;
 
 	// trodden ground: voxel by voxel the grass gives way to bare earth

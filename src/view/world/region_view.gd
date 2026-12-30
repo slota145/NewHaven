@@ -34,6 +34,7 @@ const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
 ## Shared materials (the environment view sets the season on them).
 var ground_material := ShaderMaterial.new()
 var tree_material := ShaderMaterial.new()
+var _holes: Shader
 var water_material := ShaderMaterial.new()
 ## The ground's own material: like ground_material (used by buildings too), with the trodden paths.
 var land_material := ShaderMaterial.new()
@@ -283,6 +284,20 @@ func _look_at_shadows() -> void:
 	_simple_shadows = simple
 	for chunk: RegionChunk in _chunks.values():
 		_cast(chunk)
+
+
+## While somebody walks through the wood the crowns between the camera and them get holes. Only then: leaving out pixels
+## costs a phone much of its speed.
+func see_through(on: bool) -> void:
+	if on and _holes == null:
+		_holes = Shader.new()
+		_holes.code = TERRAIN_SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define HOLES")
+	tree_material.shader = _holes if on else TERRAIN_SHADER
+
+
+func look_through(eye: Vector3, who: Vector3) -> void:
+	tree_material.set_shader_parameter("eye", eye)
+	tree_material.set_shader_parameter("who", who)
 
 
 ## Works out everything that waits at once (pictures, tests, after loading).

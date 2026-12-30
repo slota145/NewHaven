@@ -65,6 +65,10 @@ var _was_paused := false
 var _leave_anyway := false
 var _debug: Label
 var build_bar: BuildBar
+var building_panel: BuildingPanel
+## The walk of the governor, and what of the interface is only for the view from above.
+var stroll: StrollMode
+var _overlook: Array[Control] = []
 var stock_panel: StockPanel
 var population_panel: PopulationPanel
 var _message: Label
@@ -501,6 +505,11 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	bar.rig = rig
 	bar.menu_pressed.connect(open_menu)
 	bar.north_pressed.connect(rig.face_north)
+	bar.stroll_pressed.connect(func() -> void:
+		if stroll.on:
+			stroll.back()
+		else:
+			start_stroll())
 	var goods := GoodsBar.new()
 	bar.add_goods(goods)
 	ui.add_child(goods.alerts)
@@ -510,6 +519,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	ui.add_child(build_bar)
 	build_bar.setup(sim, build_tool, road_tool, field_tool, forest_tool, DefDatabase.goods)
 	var panel := BuildingPanel.new()
+	building_panel = panel
 	ui.add_child(panel)
 	panel.setup(sim, DefDatabase.goods)
 	build_tool.selected.connect(panel.show_building)
@@ -589,6 +599,20 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 				letters_panel.toggle()
 		else:
 			trade_panel.open())
+	_overlook = [goods, goods.alerts]
+	stroll = StrollMode.new()
+	stroll.name = "Stroll"
+	stroll.sim = sim
+	stroll.clock = runner.clock
+	stroll.rig = rig
+	stroll.region = region_view
+	stroll.citizens = citizens_view
+	stroll.gulls = port_life
+	stroll.birds = birds
+	stroll.speech = speech
+	add_child(stroll)
+	stroll.setup(world, ui)
+	stroll.turned.connect(_on_stroll)
 	# these take the middle of the screen
 	var wide: Array[Control] = [letters_panel, book_panel, trade_panel, board_panel, ferry_panel]
 	for one: Control in wide:
@@ -688,17 +712,48 @@ func _on_map_turned(on: bool) -> void:
 		field_tool.cancel()
 		forest_tool.cancel()
 		build_bar.close()
-	build_bar.visible = not on
+	build_bar.visible = not on and not stroll.on
 	speech.visible = not on
 	if menu == null:
 		_let_tools(true)
 
 
+## The governor comes down to where the player looks.
+func start_stroll() -> void:
+	if menu or benchmark or stroll.on:
+		return
+	if rig.on_map():
+		parchment.toggle()
+	_close_panels()
+	if not stroll.enter(Vector2(rig.target.x, rig.target.z)):
+		_show_message("Tu gubernator nie ma gdzie stanąć. Spójrz na suchy ląd.")
+
+
+## Everything that belongs to the view from above goes away: its cards, tools and panels.
+func _close_panels() -> void:
+	for tool: Variant in [build_tool, road_tool, field_tool, forest_tool]:
+		tool.cancel()
+	build_bar.close()
+	building_panel.show_building(0)
+	town_panel.close()
+	explore_panel.close()
+	for one: Control in [population_panel, stock_panel, port_panel, guest_panel, letters_panel, book_panel, trade_panel, ferry_panel, board_panel]:
+		one.hide()
+
+
+func _on_stroll(on: bool) -> void:
+	build_bar.visible = not on
+	for one: Control in _overlook:
+		one.visible = not on
+	_let_tools(menu == null and benchmark == null)
+
+
 ## The camera and the tools listen, the tools not on the map.
 func _let_tools(listen: bool) -> void:
-	_input.process_mode = Node.PROCESS_MODE_INHERIT if listen else Node.PROCESS_MODE_DISABLED
+	stroll.listen(listen)
+	_input.process_mode = Node.PROCESS_MODE_INHERIT if listen and not stroll.on else Node.PROCESS_MODE_DISABLED
 	for tool: Node in [build_tool, road_tool, field_tool, forest_tool]:
-		tool.process_mode = Node.PROCESS_MODE_INHERIT if listen and not parchment.on else Node.PROCESS_MODE_DISABLED
+		tool.process_mode = Node.PROCESS_MODE_INHERIT if listen and not parchment.on and not stroll.on else Node.PROCESS_MODE_DISABLED
 
 
 static func _mist_words() -> String:
@@ -890,7 +945,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if (menu or benchmark) and key.physical_keycode != KEY_ESCAPE:
 		return
+	if stroll.on and key.physical_keycode in [KEY_M, KEY_P]:
+		return
 	match key.physical_keycode:
+		KEY_G:
+			if stroll.on:
+				stroll.back()
+			else:
+				start_stroll()
 		KEY_SPACE:
 			runner.clock.toggle_pause()
 		KEY_1, KEY_2, KEY_3, KEY_4:
@@ -928,6 +990,8 @@ func _back() -> void:
 		_close_volumes()
 	elif menu:
 		close_menu()
+	elif stroll.on:
+		stroll.back()
 	elif road_tool.active():
 		road_tool.cancel()
 	elif field_tool.active():
