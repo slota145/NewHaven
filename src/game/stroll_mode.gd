@@ -49,6 +49,9 @@ var _tail_wait := 3.0
 var _store := -1
 var _store_name := ""
 var _offer_wait := 0.0
+var ship: HelmMode
+var drift := DriftView.new()
+var fleet: FleetView
 var look: GovernorLook
 var sim: Simulation
 var goods: Dictionary[StringName, GoodDef] = {}
@@ -77,6 +80,9 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	world.add_child(tackle)
 	logs.setup(sim, citizens._wood)
 	world.add_child(logs)
+	ship = HelmMode.new(self, fleet)
+	drift.setup(sim, citizens._wood)
+	world.add_child(drift)
 	crate.setup(citizens._wood)
 	world.add_child(crate)
 	crate.gull.told.connect(controls.note)
@@ -138,6 +144,7 @@ func leave() -> void:
 		return
 	panel.close()
 	get_up()
+	ship.leave()
 	tail.clear()
 	tackle.hide_all()
 	logs.hide_all()
@@ -174,6 +181,9 @@ func listen(yes: bool) -> void:
 
 
 func open_wardrobe() -> void:
+	if ship.on():
+		controls.note("Garderoba została na brzegu. Na pokładzie wieje i tak wszystko jedno.")
+		return
 	get_up()
 	controls.let_go()
 	controls.hide()
@@ -247,6 +257,15 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_time += delta
+	ship.step(controls.wish()[0] if controls.visible else Vector2.ZERO, delta)
+	if ship.on():
+		ship.place(delta)
+		_surroundings()
+		crate.show_at(&"", figure.transform, 0.0, false, false, delta)
+		if _answers > 0:
+			_meet(delta)
+		ship.offer()
+		return
 	if panel.visible:
 		walker.step(Vector2.ZERO, false, delta)
 	elif controls.visible:
@@ -286,6 +305,12 @@ func _place(delta: float) -> void:
 	controls.ring = chopping.ring()
 	controls.ring_fits = chopping.would() == Chopping.Hit.CLEAN
 	rig.target = at
+	_surroundings()
+
+
+## Everybody around knows where the governor is.
+func _surroundings() -> void:
+	var at := figure.position
 	citizens.walker = at
 	gulls.walker = at
 	birds.walker = at
@@ -301,7 +326,9 @@ func _hear(what: StringName) -> void:
 
 ## The button in the middle.
 func act() -> void:
-	if angling.busy():
+	if ship.on():
+		ship.act()
+	elif angling.busy():
 		angling.strike()
 	elif _hut:
 		if chopping.busy():
@@ -322,6 +349,8 @@ func act() -> void:
 	elif not _bench().is_empty():
 		sits = _bench()
 		walker.speed = 0.0
+	elif _load() == 0 and ship.near() != null:
+		ship.board()
 	elif _can_chop():
 		_take_axe()
 	elif not angling.full() and chopping.wood + _crate() == 0:
@@ -637,6 +666,8 @@ func _offer() -> void:
 		controls.offer("Weź", UiTheme.symbol("crate"))
 	elif not _bench().is_empty():
 		controls.offer("Usiądź", UiTheme.symbol("bench"))
+	elif _load() == 0 and ship.near() != null:
+		controls.offer("Czekaj…" if ship.waiting() else "Na pokład", UiTheme.symbol("helm"))
 	elif _can_chop():
 		controls.offer("Rąb", UiTheme.symbol("axe"))
 	elif not angling.full() and chopping.wood + _crate() == 0 and _water() != INF:

@@ -890,6 +890,8 @@ func _add_cutter(lines: PackedStringArray, b: Building) -> void:
 		if n >= 0:
 			doing = ["", "zarzuca sieć", "wciąga sieć", "opróżnia sieć"][part]
 			doing += " (%d z %d)" % [n + 1, boat.casts_planned()]
+	elif boat.phase == Boat.Phase.HELM:
+		doing = "gubernator pływa nim po zatoce"
 	elif boat.phase == Boat.Phase.SAIL:
 		doing = "wraca z ładunkiem" if boat.hold else "płynie do pomostu"
 	elif not boat.crew.is_empty():

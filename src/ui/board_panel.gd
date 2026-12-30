@@ -259,6 +259,8 @@ static func what_text(sim: Simulation, l: HarbourOffice.Line) -> String:
 			does = "płynie do portu"
 		Boat.Phase.MOORED:
 			does = ("stoi przy pomoście" if boat.has_place else "stoi na kotwicy") + (", czeka, aż sztorm minie" if sim.weather.rough() else "")
+		Boat.Phase.HELM:
+			does = "gubernator za kołem"
 		Boat.Phase.OUT:
 			does = "na połowie"
 		Boat.Phase.VOYAGE:

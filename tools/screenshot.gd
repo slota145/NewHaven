@@ -2047,6 +2047,87 @@ func _stroll(game: Node, out: String, part: String) -> void:
 				shots += 1
 		print("triangles crate ", sim.governor.crate_good, " ", sim.governor.crate_count, " ", mode._store_name)
 		return
+	if part.begins_with("stroll_helm"):
+		var kind: StringName = StringName(part.trim_prefix("stroll_helm_")) if part.length() > 11 else &"cog"
+		sim.setup.free_building = true
+		var shape := RegionShape.of(sim.region)
+		var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+		while not sim.region.is_water(at.x, at.y + 1):
+			at.y += 1
+		sim.roads.build(at + Vector2i(-10, -1), at + Vector2i(9, 13), RoadSystem.Kind.QUAY_HIGH)
+		var z := roundi(shape.coast_z(shape.bay_x + 17)) - 4
+		sim.roads.build(Vector2i(roundi(shape.bay_x) + 17, z), Vector2i(roundi(shape.bay_x) + 21, mini(z + 40, size - 2)), RoadSystem.Kind.QUAY_HIGH)
+		var boat := Boat.new()
+		boat.id = 1
+		boat.kind = kind
+		boat.name = "Złota Mewa"
+		boat.phase = Boat.Phase.REST
+		boat.add_key(sim.tick - 100, Vector2(shape.bay_x, size - 6.0), 0.0)
+		sim.fleet.boats[1] = boat
+		_hour(sim, 10)
+		for i: int in 800:
+			sim.step()
+			if boat.phase == Boat.Phase.MOORED:
+				break
+		_arrive(game)
+		mode.enter(Walk.centre(sim.governor.helm.gangway(boat), size))
+		await go.call(Vector2.ZERO, false, 1.0)
+		await _frames(3)
+		print("triangles offered ", mode.controls.offered())
+		_save(out, "helm_offer")
+		mode.act()
+		if kind == &"galleon":
+			# no quay on this little map is long enough: it starts in the bay
+			boat.track.clear()
+			boat.add_key(sim.tick, Vector2(shape.bay_x, size - 6.0), 0.0)
+			boat.phase = Boat.Phase.HELM
+			sim.governor.helm.aboard = 1
+			mode.ship._asked_for = 1
+		sim.apply_commands()
+		for i: int in 300:
+			mode.step(0.05)
+			game.rig._process(0.05)
+			sim.step()
+			if mode.ship.state == HelmMode.State.STEERING:
+				break
+		var ship := mode.ship.helm
+		var shots := 0
+		for i: int in 1100:
+			# towards the nearest crate, as a player would
+			var goal := Vector2(shape.bay_x, size + 30.0)
+			for c: Array in sim.governor.helm.drifting().values():
+				if (c[0] as Vector2).distance_to(ship.at) < goal.distance_to(ship.at):
+					goal = c[0]
+			var off := wrapf(atan2(goal.x - ship.at.x, goal.y - ship.at.y) - ship.yaw, -PI, PI)
+			mode.controls.stick = Vector2(clampf(-off * 2.0, -1, 1), 0.7 if absf(off) < 1.0 and ship.sail < 0.8 else -0.5 if absf(off) > 1.4 and ship.sail > 0.3 else 0.0)
+			mode.controls.untouched = 9.0
+			mode.step(0.05)
+			game.rig._process(0.05)
+			if i % 6 == 0:
+				sim.step()
+			if shots == 0 and goal.distance_to(ship.at) < 17.0:
+				shots = -1
+				mode.controls._note_left = 0.0
+				mode.controls.task(mode.controls._task, mode.controls._arrow)
+				await _frames(2)
+				_save(out, "helm_crate")
+			if sim.governor.helm.fished == 1:
+				if sim.governor.helm.fished == 1:
+					shots = 1
+				await _frames(2)
+				_save(out, "helm_sea_%d" % i)
+				print("triangles at ", ship.at, " speed ", ship.speed, " sail ", ship.sail, " fished ", sim.governor.helm.fished)
+				if shots == 1:
+					break
+		mode.controls.stick = Vector2.ZERO
+		game.rig.yaw = ship.yaw + 0.6
+		game.rig.walk_distance = 13.0
+		game.rig.distance = 13.0
+		game.rig.walk_pitch = 0.2
+		await go.call(Vector2.ZERO, false, 0.8)
+		await _frames(3)
+		_save(out, "helm_face")
+		return
 	if part == "stroll_chop":
 		var b: Building = sim.buildings.buildings[_place_apart(sim, &"woodcutter")]
 		_clear_around(game, sim.region.index(floori(b.middle().x), floori(b.middle().y)), 14.0)

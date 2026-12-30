@@ -319,6 +319,8 @@ static func mail_text(sim: Simulation) -> String:
 			doing = "płynie po pocztę."
 		Boat.Phase.AWAY:
 			doing = "odbiera pocztę. Wróci %s." % PortPanel.days_text(sim, maxi(boat.back_tick, sim.tick))
+		Boat.Phase.HELM:
+			doing = "pływa po zatoce. Gubernator sam stoi za kołem!"
 		Boat.Phase.SAIL:
 			doing = "wraca z listem!" if boat.mail else "płynie na swoje miejsce."
 		_:

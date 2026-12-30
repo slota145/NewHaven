@@ -1171,6 +1171,10 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Skrzynie: `GovernorDeeds.lift()` bierze towar z `Quayside` tak samo jak tragarz (`crate_good`, `crate_count`: w niczyich zapasach), `put_down()` oddaje do składu albo na nabrzeże
   (także przy końcu spaceru i po wczytaniu gry). Towar statku króla kładzie `HarbourSystem.leave_on_quay()` do `letters.quay`, a `_clear_quay()` sprząta resztę przed odpłynięciem.
   Widok: `CrateView`, `StowawayGull`, siatki `crated_<towar>` w `CitizenMeshes`.
+  Ster okrętu: `GovernorHelm` (`sim.governor.helm`), faza `Boat.Phase.HELM`. `GovernorBoardsCommand` (najpierw `recall` załogi, dlatego widok ponawia prośbę), `GovernorSteersCommand` (tylko położenie:
+  skoki powyżej 40 m, ląd i pełne morze odrzucone), `GovernorDocksCommand` → `sail_to_place()`. Statek bez sternika (np. po wczytaniu) wraca sam, a jego miejsce przy pomoście czeka. Pływanie liczy `Helm`
+  w sekundach (widok, bez uszkodzeń), `HelmMode` łączy je ze spacerem, `FleetView.show_aboard()` stawia statek dokładnie tam, gdzie jest ster. Skrzynie w zatoce wynikają z ziarna świata i dnia;
+  wyłowione leżą w `helm.hold` (nie w `boat.cargo`, żeby kupiec ich nie sprzedał), a po zacumowaniu trafiają na `leave_on_quay()`. Widok: `DriftView`.
   Przycisk środkowy (`StrollControls.offer`) pokazuje, co tu można zrobić; następne prace dokładaj w `StrollMode._offer()` i `act()`.
   `ChildTail`: dzieci idą po śladach gubernatora tylko w obrazie, `CitizensView` podmienia im miejsce i pozę, a dla symulacji bawią się dalej tam, gdzie były.
   Testy: `tests/test_stroll.gd`, zrzuty: `stroll_fish`, `stroll_chop`, `stroll_crate`, `stroll_tail`, `stroll_bench`, `stroll_village`, `stroll_wood`, `stroll_port`, `stroll_port_night`, `stroll_ui`.

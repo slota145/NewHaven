@@ -46,6 +46,7 @@ const LANDING := 1.1
 var walking := false
 var walk_pitch := 0.26
 var walk_distance := 6.0
+var walk_reach := WALK_DISTANCE
 var sight: Callable
 ## The walker stands so far to the right of the middle (m): room for a panel.
 var beside := 0.0
@@ -134,7 +135,7 @@ func rotate_by(radians: float) -> void:
 
 func zoom(factor: float) -> void:
 	if walking:
-		walk_distance = clampf(walk_distance * factor, WALK_DISTANCE.x, WALK_DISTANCE.y)
+		walk_distance = clampf(walk_distance * factor, walk_reach.x, walk_reach.y)
 		distance = walk_distance
 		return
 	_outwards = factor > 1.0

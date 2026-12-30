@@ -74,11 +74,11 @@ func pose() -> float:
 ## seat: where they sit (null: they stand). holds: something is in both hands.
 func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) -> void:
 	position = Vector3(who.at.x, who.height, who.at.y)
-	rotation.y = who.yaw
+	rotation = Vector3(0, who.yaw, 0)
 	_wave = maxf(_wave - delta, 0.0)
 	_nod = maxf(_nod - delta, 0.0)
 	var phase := fmod(_wave * 1.6, 1.0) * 0.98
-	_tool_node.visible = work >= 0.0
+	_tool_node.visible = work >= CHOPS
 	if work >= 0.0:
 		_pose = work
 	elif seat != null:
@@ -100,5 +100,5 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 	else:
 		_pose = 0.0
 	_mesh.set_instance_custom_data(0, look.colours(_pose))
-	if work >= 0.0:
+	if work >= CHOPS:
 		_tool.set_instance_custom_data(0, look.colours(_pose))

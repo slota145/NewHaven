@@ -15,6 +15,8 @@ func run() -> void:
 	_knots()
 	_crates()
 	_gull()
+	_helm()
+	_ship()
 	_tail()
 	await _game()
 
@@ -203,7 +205,7 @@ func _words() -> void:
 			for poke: int in 6:
 				check(not chatter.line(c, poke) in SpeechLines.LINES[&"poked"], "no word of a finger from the sky")
 	check(greeted > 6, "people greet (%d)" % greeted)
-	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail_chopping", &"hail_streak", &"hail_wood", &"hail_crate", &"hail_gull", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
+	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail_chopping", &"hail_streak", &"hail_wood", &"hail_crate", &"hail_gull", &"hail_helm", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
 		check(SpeechLines.LINES.has(tag) and not SpeechLines.LINES[tag].is_empty(), "words for %s" % tag)
 
 
@@ -448,6 +450,117 @@ func _gull() -> void:
 		check(words.length() < 75, words)
 
 
+func _own_ship(sim: Simulation, kind: StringName, id: int) -> Boat:
+	var b := Boat.new()
+	b.id = id
+	b.kind = kind
+	b.name = "Próba"
+	b.phase = Boat.Phase.REST
+	var shape := RegionShape.of(sim.region)
+	b.add_key(sim.tick - 100, Vector2(shape.bay_x, sim.region.size - 8.0), 0.0)
+	# a second quay beside the way of the king's ship
+	var x := roundi(shape.bay_x) + 17
+	var z := roundi(shape.coast_z(x)) - 4
+	sim.roads.build(Vector2i(x, z), Vector2i(x + 4, mini(z + 24, sim.region.size - 6)), RoadSystem.Kind.QUAY_HIGH)
+	sim.fleet.boats[id] = b
+	for i: int in 900:
+		sim.step()
+		if b.phase == Boat.Phase.MOORED:
+			break
+	return b
+
+
+func _helm() -> void:
+	var h := Helm.new()
+	var knocks: Array[bool] = []
+	h.bumped.connect(func(ship: bool) -> void: knocks.append(ship))
+	h.water = func(p: Vector2) -> bool: return p.y > 0.0 and p.y < 400.0
+	h.start(Vector3(0, 10, 0))
+	var go := func(stick: Vector2, seconds: float) -> void:
+		for i: int in roundi(seconds * 30.0):
+			h.step(stick, 1.0 / 30.0)
+	go.call(Vector2(1, 0), 3.0)
+	check(h.at == Vector2(0, 10) and h.speed == 0.0, "without sails it stays where it is")
+	h.start(Vector3(0, 10, 0))
+	go.call(Vector2(0, 1), 9.0)
+	check(h.sail == 1.0 and is_equal_approx(h.speed, Helm.TOP) and h.at.y > 30.0, "all sails set (%.1f m/s)" % h.speed)
+	go.call(Vector2(1, 0), 3.0)
+	check(h.at.x < -2.0 and h.yaw < -0.5 and h.sail == 1.0, "to the right, the sails stay as they are")
+	h.start(Vector3(0, 30, PI))
+	go.call(Vector2(0, 1), 12.0)
+	check(knocks == ([false] as Array[bool]) and h.at.y >= 6.0 and absf(h.speed) < 0.7, "sand stops it, said once (%.1f)" % h.at.y)
+	go.call(Vector2(0, -1), 8.0)
+	check(h.speed < 0.0 and h.at.y > 8.0, "and astern it comes off")
+	h.start(Vector3(0, 100, 0))
+	h.ships = [[Vector2(0, 140), PI * 0.5, 6.0, 2.1, false]]
+	go.call(Vector2(0, 1), 14.0)
+	check(knocks.back() == true and h.at.y < 140.0 - 6.0 - 2.0, "never through another ship (%.1f)" % h.at.y)
+	h.start(Vector3(0, 100, 0))
+	h.ships = [[Vector2(3, 100), 0.0, 6.0, 2.1, true]]
+	go.call(Vector2.ZERO, 6.0)
+	check(h.at.x < -4.0, "one that comes along pushes it aside")
+
+
+## One of our ships in the governor's hand, as the simulation sees it.
+func _ship() -> void:
+	for kind: StringName in [&"cutter", &"cog", &"brig"]:
+		var sim := _sim()
+		_harbour(sim)
+		var b := _own_ship(sim, kind, 1)
+		var helm := sim.governor.helm
+		check(b.phase == Boat.Phase.MOORED and helm.suits(b), "%s lies at the pier" % kind)
+		var drift := helm.drifting()
+		check(drift.size() == GovernorHelm.CRATES, "crates drift in the bay (%d)" % drift.size())
+		sim.submit(GovernorSteersCommand.new(Vector2(3, 3), 0.0))
+		sim.submit(GovernorBoardsCommand.new(1))
+		sim.step()
+		check(b.phase == Boat.Phase.HELM and helm.aboard == 1 and not helm.afloat() and not helm.suits(b), "it casts off")
+		for i: int in 60:
+			sim.step()
+		check(helm.afloat(), "off the wall")
+		var before := b.pose(sim.tick)
+		sim.submit(GovernorSteersCommand.new(Vector2(before.x, before.y) + Vector2(500, 0), 0.0))
+		sim.step()
+		check(b.pose(sim.tick) == before, "no leaps")
+		# to the first crate, in steps
+		var goal: Vector2 = drift[0][0]
+		var good: StringName = drift[0][1]
+		var had := sim.stockpile.amount(good)
+		var path := sim.fleet.chart_for(b).way(Vector2(before.x, before.y), goal, [])
+		check(path.size() >= 2, "a ship can get there")
+		for i: int in path.size() - 1:
+			var parts := ceili(path[i].distance_to(path[i + 1]) / 3.0)
+			for k: int in parts:
+				sim.submit(GovernorSteersCommand.new(path[i].lerp(path[i + 1], (k + 1.0) / parts), 0.0))
+				sim.step()
+		check(helm.fished == 1 and helm.hold.get(good, 0) == int(drift[0][2]) and b.cargo.is_empty() and helm.drifting().size() == GovernorHelm.CRATES - 1, "it is in the hold")
+		var saved: Dictionary = JSON.parse_string(JSON.stringify(sim.governor.to_dict()))
+		var copy := _sim()
+		copy.governor.from_dict(saved)
+		check(copy.governor.to_dict() == sim.governor.to_dict() and copy.governor.helm.aboard == 1, "saved at sea")
+		sim.submit(GovernorDocksCommand.new())
+		for i: int in 900:
+			sim.step()
+			if b.phase == Boat.Phase.MOORED:
+				break
+		check(b.phase == Boat.Phase.MOORED and helm.aboard == 0 and helm.gangway(b) >= 0, "and home at a pier by itself")
+		sim.step()
+		check(helm.hold.is_empty() and (sim.letters.quay.get(good, 0) == int(drift[0][2]) or sim.stockpile.amount(good) == had + int(drift[0][2])), "the crate is ashore, once")
+	# left alone in a corner near the shore
+	var sim := _sim()
+	_harbour(sim)
+	var b := _own_ship(sim, &"brig", 1)
+	sim.governor.helm.board(1)
+	for i: int in 60:
+		sim.step()
+	sim.governor.helm.aboard = 0
+	for i: int in 900:
+		sim.step()
+		if b.phase == Boat.Phase.MOORED:
+			break
+	check(b.phase == Boat.Phase.MOORED, "nobody at the helm: it does not stay out there")
+
+
 func _tail() -> void:
 	var t := ChildTail.new()
 	t.free = func(_at: Vector2) -> bool: return true
@@ -651,6 +764,43 @@ func _game() -> void:
 	mode.act()
 	sim.apply_commands()
 	check(sim.stockpile.amount(&"planks") == planks + 8 and sim.governor.crates == 1, "it counts")
+	sim.letters.quay.clear()
+	# a ship of ours
+	var own := _own_ship(sim, &"cog", 41)
+	mode.walker.start(Walk.centre(sim.governor.helm.gangway(own), sim.region.size))
+	mode._offer_wait = 0.0
+	mode.step(0.05)
+	if not sim.weather.rough() and mode.controls.offered() == "Na pokład":
+		mode.act()
+		sim.apply_commands()
+		mode.step(0.05)
+		check(mode.ship.on() and mode.controls.offered() == "" and game.fleet_view.aboard == 41, "aboard")
+		for i: int in 60:
+			sim.step()
+			mode.step(0.05)
+		check(mode.ship.state == HelmMode.State.STEERING and mode.controls.offered() == "Do portu", "at the helm")
+		var was := own.pose(sim.tick)
+		mode.controls.stick = Vector2(0.1, 1)
+		for i: int in 160:
+			mode.step(0.05)
+			if i % 6 == 0:
+				sim.step()
+		mode.controls.stick = Vector2.ZERO
+		var is_ := own.pose(sim.tick)
+		check(Vector2(was.x - is_.x, was.y - is_.y).length() > 1.0, "it sails (%.1f m)" % Vector2(was.x - is_.x, was.y - is_.y).length())
+		check(mode.figure.position.distance_to(Vector3(is_.x, mode.figure.position.y, is_.y)) < 9.0 and mode.figure.pose() >= HelmMode.POSE and mode.figure.pose() < HelmMode.POSE + 1.0, "the governor stands on it")
+		mode.open_wardrobe()
+		check(not mode.panel.visible, "no wardrobe on board")
+		mode.act()
+		for i: int in 900:
+			sim.step()
+			mode.step(0.05)
+			if not mode.ship.on():
+				break
+		check(not mode.ship.on() and mode.on and own.phase == Boat.Phase.MOORED and mode.walker.open(mode.walker.at) and absf(mode.figure.rotation.x) < 0.001, "and ashore again")
+	else:
+		check(false, "a ship to board (%s)" % mode.controls.offered())
+	sim.letters.put(&"planks", 10)
 	mode.walker.start(at_pile)
 	sim.governor.lift(Letters.QUAY)
 	check(sim.governor.crate_count > 0, "another one")

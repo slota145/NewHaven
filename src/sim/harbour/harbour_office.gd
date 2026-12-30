@@ -200,7 +200,7 @@ func lines() -> Array[Line]:
 		match boat.phase:
 			Boat.Phase.SAIL:
 				out.append(_line(what, Where.COMING, id, boat.end_tick()))
-			Boat.Phase.OUT, Boat.Phase.VOYAGE:
+			Boat.Phase.OUT, Boat.Phase.VOYAGE, Boat.Phase.HELM:
 				out.append(_line(what, Where.AWAY, id, -1))
 			Boat.Phase.AWAY:
 				out.append(_line(what, Where.AWAY, id, maxi(boat.back_tick, _sim.tick)))

@@ -374,9 +374,12 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
     Przy każdej chacie leży codziennie 5 sękatych kloców, których drwale nie chcą ruszyć, więc gubernator nie podbiera im drewna. Szczapy liczą się dopiero w składzie.
   - **Zrobione: noszenie skrzyń ze statku.** Ładunek królewskiego statku (oprócz jedzenia) czeka w skrzyniach na nabrzeżu i liczy się dopiero w składzie. Noszą go tragarze i gubernator,
     który nosi też złoto i towary z naszych i obcych statków przy pomostach. Czego nikt nie zdąży zanieść, donoszą marynarze przed odpłynięciem. Na skrzyni czasem jedzie mewa na gapę.
-  - Następne: ster okrętu w zatoce i latarnia z łodzią pilotową.
+  - **Zrobione: ster okrętu w zatoce.** Przy naszym zacumowanym statku (każdym, od kutra po galeon) gubernator wchodzi na pokład, załoga wraca z karczmy i wyprowadza statek, a gracz steruje:
+    na boki ster, do przodu więcej żagli, do siebie mniej i wsteczny bieg. Mielizna i inne statki tylko zatrzymują, nic się nie psuje. W zatoce dryfują codziennie 3 skrzynie; wyłowione załoga wystawia
+    na nabrzeże po powrocie. „Do portu” oddaje koło sternikowi, w sztorm przejmuje je sam. Na otwarte morze jeszcze się nie wypływa.
+  - Następne: latarnia z łodzią pilotową.
   - **Zrobione przy okazji:** siadanie na ławce w parku i ogonek dzieci maszerujący za gubernatorem.
-- Potem: ster okrętu w zatoce (przy okazji latarnia morska z pilotem), zamek (mury rysowane palcem jak nabrzeża), na końcu bitwy.
+- Potem: latarnia morska z łodzią pilotową, zamek (mury rysowane palcem jak nabrzeża), na końcu bitwy.
 - Propozycje do dyskusji: wejście na pokład zacumowanego statku, zdjęcia ze spaceru.
 
 **Za sterem okrętu**

@@ -1060,6 +1060,13 @@ const LINES: Dictionary[StringName, Array] = {
 		"Mnie też ktoś mógłby tak ponosić.",
 		"To ta sama, co wczoraj ukradła mi śledzia. Poznaję po minie.",
 	],
+	&"hail_helm": [
+		"{Kto} za kołem! Mewy proszone o ustąpienie pierwszeństwa.",
+		"Ahoj, {gub}! Ładnie idzie!",
+		"Więcej żagla, {gub}! Babcia szybciej wiosłuje.",
+		"Patrz, {kto} pływa! I nawet w dobrą stronę.",
+		"Tylko nie w pomost! Dopiero co go zamiatałem.",
+	],
 	&"hail_harbour": [
 		"{Kto} w porcie! Mewy, baczność!",
 		"Dzień dobry! Mewy {pan} pilnuje, czy one {pana}?",

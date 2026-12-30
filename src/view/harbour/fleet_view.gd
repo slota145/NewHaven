@@ -14,6 +14,10 @@ var _nodes: Dictionary[int, Ship3D] = {}
 var _drops := MultiMesh.new()
 var _drops_node := MultiMeshInstance3D.new()
 var _splash := 0.0
+## The ship the governor is on (0 = none), where it is steered: x, z, direction, speed (m/s), or null: it goes as planned.
+var aboard := 0
+var _steered: Variant
+var _steered_sail := 0.0
 var _nets := NetsView.new()
 ## The catch in a hold, by how full it is (0..8).
 var _heaps: Dictionary[int, ArrayMesh] = {}
@@ -173,7 +177,7 @@ func hulls() -> Dictionary[int, Vector3]:
 	var out: Dictionary[int, Vector3] = {}
 	for id: int in _nodes:
 		var boat: Boat = _sim.fleet.boats.get(id)
-		if boat and boat.phase in [Boat.Phase.REST, Boat.Phase.SAIL, Boat.Phase.MOORED, Boat.Phase.VOYAGE]:
+		if boat and boat.phase in [Boat.Phase.REST, Boat.Phase.SAIL, Boat.Phase.MOORED, Boat.Phase.VOYAGE, Boat.Phase.HELM]:
 			var pose := boat.pose(_sim.tick)
 			out[id] = Vector3(pose.x, _water() + 1.5, pose.y)
 	return out
@@ -199,10 +203,22 @@ func _process(_delta: float) -> void:
 	for id: int in boats:
 		if not _nodes.has(id):
 			_nodes[id] = _make(boats[id])
-		_show(boats[id], _nodes[id], time, now, night)
+		if id != aboard:
+			_show(boats[id], _nodes[id], time, now, night)
 	_nets.end()
 	if _splash <= 0.0 and _drops_node.visible:
 		_drops_node.visible = false
+
+
+## Moves the ship the governor is on at once, and says where its hull is now.
+func show_aboard(id: int, steered: Variant, sail: float) -> Transform3D:
+	aboard = id
+	_steered = steered
+	_steered_sail = sail
+	if not _nodes.has(id):
+		_nodes[id] = _make(_sim.fleet.boats[id])
+	_show(_sim.fleet.boats[id], _nodes[id], _sim.tick + (_clock.alpha() if _clock else 0.0), Time.get_ticks_msec() / 1000.0, PortLifeView.night_of(_sim))
+	return _nodes[id].hull.transform
 
 
 static func _room(yard: Building) -> Transform3D:
@@ -218,6 +234,11 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	var before := boat.pose(time - 0.5)
 	var speed := Vector2(pose.x - before.x, pose.y - before.y).length() * 2.0
 	var sails := boat.sails(time)
+	if boat.id == aboard and _steered != null:
+		var s4: Vector4 = _steered
+		pose = Vector3(s4.x, s4.y, s4.z)
+		speed = absf(s4.w) / Helm.TOP
+		sails = _steered_sail
 	var fast := clampf(speed / FleetSystem.SPEED, 0.0, 1.0)
 	var rocking := ShipView.rocking(now * 1.25 + boat.id * 1.7, fast * 0.6 + 0.25, sails)
 	var level := Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, _water(), pose.y))
@@ -240,7 +261,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	var flat := level.translated(Vector3(0, 0.09, 0))
 	s.foam.visible = afloat > 0.5
 	s.foam.transform = flat.scaled_local(Vector3(1.0 + 0.05 * sin(now * 1.7 + boat.id), 1.0, 1.0))
-	s.wake.visible = speed > 0.3 and afloat > 0.5 and boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT, Boat.Phase.VOYAGE]
+	s.wake.visible = speed > 0.3 and afloat > 0.5 and boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT, Boat.Phase.VOYAGE, Boat.Phase.HELM]
 	s.wake.transform = flat.scaled_local(Vector3(s.look.wake.x, 1.0, s.look.wake.y * clampf(fast, 0.2, 1.0)))
 	s.wake.transparency = 1.0 - fast
 	# the boom is swung away from the net that hangs over the hold
@@ -248,7 +269,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	var aside := smoothstep(0.3, 0.6, part.y) if part.x == 1.0 else 1.0 - smoothstep(0.9, 1.0, part.y) if part.x == 2.0 else 0.0
 	var boom := lerpf(0.38 * sails + 0.03 * sin(now * 0.8 + boat.id), -0.75 * boat.side, aside)
 	s.rig.pose(sails, boom)
-	if boat.home:
+	if boat.home and boat.id != aboard:
 		_nets.show_net(boat, s.hull.transform, time, now)
 	if boat.kind == &"caravel":
 		_stow_mail(boat, s)
@@ -397,6 +418,9 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) ->
 			s.glass.transform = up * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.47, 0.2))
 			s.crew.set_instance_transform(i, up)
 			s.crew.set_instance_custom_data(i, look)
+			continue
+		if i == 0 and boat.id == aboard:
+			s.crew.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), s.look.helm))  # the governor stands there
 			continue
 		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), s.look.helm if i == 0 else s.look.bow_hand if i == 1 else s.look.more_hands[i - 2]))
 		s.crew.set_instance_custom_data(i, look)

@@ -322,6 +322,7 @@ func step() -> void:
 			Boat.Phase.MOORED:
 				if boat.crew.is_empty() and tick % 60 == boat.id % 60 and _in_the_way(boat):
 					sail_to_place(boat)
+	_sim.governor.helm.step()
 	fishing.step()
 	trade.step()
 	mail.step()

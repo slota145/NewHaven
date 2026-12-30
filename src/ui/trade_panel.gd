@@ -401,6 +401,8 @@ static func ship_text(sim: Simulation, boat: Boat, goods: Dictionary[StringName,
 	match boat.phase:
 		Boat.Phase.SLIDE, Boat.Phase.REST:
 			return "właśnie zeszła na wodę"
+		Boat.Phase.HELM:
+			return "pływa po zatoce z gubernatorem za kołem"
 		Boat.Phase.SAIL:
 			return "wraca ze złotem: %d" % boat.cargo[Letters.GOLD] if boat.cargo.has(Letters.GOLD) else "płynie na swoje miejsce"
 		Boat.Phase.VOYAGE:

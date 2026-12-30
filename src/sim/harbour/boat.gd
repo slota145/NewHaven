@@ -4,7 +4,8 @@ extends RefCounted
 
 ## SLIDE: down the slipway. REST: afloat, before its way is planned. SAIL: under way. MOORED: at a deck or at anchor.
 ## OUT: on a fishing trip, until it turns for home. VOYAGE: outward bound for the Old CoastSites. AWAY: out of sight.
-enum Phase { SLIDE, REST, SAIL, MOORED, OUT, VOYAGE, AWAY }
+## HELM: the governor steers it (GovernorHelm).
+enum Phase { SLIDE, REST, SAIL, MOORED, OUT, VOYAGE, AWAY, HELM }
 
 var id := 0
 ## ShipDef.

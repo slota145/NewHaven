@@ -10,6 +10,7 @@ const HUT := &"woodcutter"
 ## Knotty logs at a hut in the morning.
 const KNOTS := 5
 
+var helm: GovernorHelm
 var brought: Dictionary[StringName, int] = {}
 ## Split by the governor and not brought to a store yet.
 var split_wood := 0
@@ -26,6 +27,7 @@ var _sim: Simulation
 
 func _init(sim: Simulation) -> void:
 	_sim = sim
+	helm = GovernorHelm.new(sim)
 
 
 ## Knotty logs that still lie at this hut.
@@ -126,6 +128,8 @@ func to_dict() -> Dictionary:
 		for id: int in _used:
 			used[str(id)] = _used[id]
 		out["_split"] = {"day": _day, "used": used, "ready": split_wood}
+	if not helm.to_dict().is_empty():
+		out["_helm"] = helm.to_dict()
 	if crates or crate_count:
 		out["_crates"] = {"n": crates, "good": String(crate_good), "has": crate_count}
 	return out
@@ -136,12 +140,13 @@ func from_dict(d: Dictionary) -> void:
 	_used.clear()
 	_day = -1
 	split_wood = 0
+	helm.from_dict(d.get("_helm", {}))
 	var c: Dictionary = d.get("_crates", {})
 	crates = int(c.get("n", 0))
 	crate_good = StringName(c.get("good", ""))
 	crate_count = int(c.get("has", 0))
 	for key: String in d:
-		if key == "_crates":
+		if key == "_crates" or key == "_helm":
 			continue
 		if key != "_split":
 			brought[StringName(key)] = int(d[key])
