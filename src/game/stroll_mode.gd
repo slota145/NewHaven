@@ -257,7 +257,7 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_time += delta
-	ship.step(controls.wish()[0] if controls.visible else Vector2.ZERO, delta)
+	ship.step(controls.rudder() if controls.visible else 0.0, delta)
 	if ship.on():
 		ship.place(delta)
 		_surroundings()

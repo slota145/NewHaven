@@ -478,13 +478,13 @@ func _helm() -> void:
 	h.start(Vector3(0, 10, 0))
 	var go := func(stick: Vector2, seconds: float) -> void:
 		for i: int in roundi(seconds * 30.0):
-			h.step(stick, 1.0 / 30.0)
+			h.step(stick.x, stick.y, 1.0 / 30.0)
 	go.call(Vector2(1, 0), 3.0)
 	check(h.at == Vector2(0, 10) and h.speed == 0.0, "without sails it stays where it is")
 	h.start(Vector3(0, 10, 0))
 	go.call(Vector2(0, 1), 9.0)
 	check(h.sail == 1.0 and is_equal_approx(h.speed, Helm.TOP) and h.at.y > 30.0, "all sails set (%.1f m/s)" % h.speed)
-	go.call(Vector2(1, 0), 3.0)
+	go.call(Vector2(1, 1), 3.0)
 	check(h.at.x < -2.0 and h.yaw < -0.5 and h.sail == 1.0, "to the right, the sails stay as they are")
 	h.start(Vector3(0, 30, PI))
 	go.call(Vector2(0, 1), 12.0)
@@ -780,7 +780,8 @@ func _game() -> void:
 			mode.step(0.05)
 		check(mode.ship.state == HelmMode.State.STEERING and mode.controls.offered() == "Do portu", "at the helm")
 		var was := own.pose(sim.tick)
-		mode.controls.stick = Vector2(0.1, 1)
+		mode.controls.stick = Vector2(0.1, 0)
+		mode.controls.sails = 1.0
 		for i: int in 160:
 			mode.step(0.05)
 			if i % 6 == 0:

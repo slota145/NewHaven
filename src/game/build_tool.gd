@@ -57,7 +57,7 @@ var _preview_material := StandardMaterial3D.new()
 var _grid := MeshInstance3D.new()
 var _grid_material := StandardMaterial3D.new()
 var _press_pos := Vector2.ZERO
-var _touches := 0
+var _touches := Fingers.Held.new()
 var _multi := false
 ## Finger dragging the preview: its touch index (-1 = none) and the offset from the cell under it.
 var _drag_index := -1
@@ -193,30 +193,30 @@ func _unhandled_input(event: InputEvent) -> void:
 	if runner == null:
 		return
 	if (roads and roads.active()) or (fields and fields.active()) or (woods and woods.active()):
-		_touches = 0
+		_touches.clear()
 		return
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
 			if t.position.distance_to(_last_hover) > 2.0:
 				_mouse_mode = false
-			_touches += 1
-			_multi = _touches > 1
-			if _touches == 1:
+			_multi = _touches.press(t.index) > 1
+			if not _multi:
+				_drag_index = -1
 				_press_pos = t.position
 				if claims_touch(t.position):
 					_drag_index = t.index
 					_drag_offset = origin - _cell_at(t.position)
 					_drag_moved = false
 		else:
-			_touches = maxi(_touches - 1, 0)
+			var left := _touches.lift(t.index)
 			if t.index == _drag_index:
 				_drag_index = -1
 				if not _drag_moved and not _multi:
 					confirm()
 			elif not _multi and t.position.distance_to(_press_pos) <= TAP_MAX_MOVE:
 				_tap(t.position)
-			if _touches == 0:
+			if left == 0:
 				_multi = false
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag

@@ -42,19 +42,15 @@ static func ahead_of(angle: float) -> Vector2:
 	return Vector2(sin(angle), cos(angle))
 
 
-## stick: x turns to the right, y sets more sail (above 0) or takes it in, and then goes astern.
-func step(stick: Vector2, delta: float) -> void:
+## rudder: 1 = to the right; order: how much sail there should be (0..1), below 0 = none, and astern.
+func step(rudder: float, order: float, delta: float) -> void:
 	_rest = maxf(_rest - delta, 0.0)
-	var astern := false
-	if stick.y > 0.3:
-		sail = minf(sail + SET * stick.y * delta, 1.0)
-	elif stick.y < -0.3:
-		sail = maxf(sail + SET * 2.0 * stick.y * delta, 0.0)
-		astern = sail <= 0.0
+	sail = move_toward(sail, maxf(order, 0.0), SET * delta * (1.0 if order > sail else 2.0))
+	var astern := order < 0.0 and sail <= 0.0
 	var wanted := -BACK if astern else sail * TOP * quick
 	speed = move_toward(speed, wanted, EASE * delta * (1.6 if absf(wanted) < absf(speed) else 1.0))
 	var rate := TURN * pow(6.0 / half_long, 0.75) * clampf(absf(speed) / 2.2, 0.3, 1.0)
-	turning = lerpf(turning, -stick.x * rate, 1.0 - exp(-delta * 2.2))
+	turning = lerpf(turning, -rudder * rate, 1.0 - exp(-delta * 2.2))
 	_shoved(delta)
 	var bad := _bad(at, yaw)
 	var turned := yaw + turning * delta
@@ -73,7 +69,7 @@ func step(stick: Vector2, delta: float) -> void:
 		_rest = 4.0
 		bumped.emit(_hit_ship)
 	speed = 0.0
-	sail = minf(sail, 0.25)
+	sail = 0.0
 
 
 ## Ships that come along push this one aside: they cannot see who is steering.

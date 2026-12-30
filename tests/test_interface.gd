@@ -138,6 +138,13 @@ func _stroll(game: Node) -> void:
 		await _frames(1)
 		_inside(mode.controls.note_box(), screen, "the word on top, %d" % wide)
 		check(mode.controls.note_box().get_global_rect().position.y >= TimeBar.HEIGHT, "under the top row")
+		mode.controls.sail(true)
+		var beside: Array[Rect2] = []
+		for one: Control in mode.controls.knobs():
+			var r := one.get_global_rect()
+			check(screen.grow(-20.0).encloses(r) and not beside.any(func(o: Rect2) -> bool: return o.grow(4.0).intersects(r)), "at the helm: within the screen and apart (%s)" % r)
+			beside.append(r)
+		mode.controls.sail(false)
 		var rects: Array[Rect2] = []
 		for one: Control in mode.controls.knobs():
 			for other: Rect2 in rects:

@@ -26,7 +26,7 @@ var _before: Dictionary[int, bool] = {}
 var _stroke: Array[Vector2i] = []
 var _mesh := MeshInstance3D.new()
 var _touch := -1
-var _touches := 0
+var _touches := Fingers.Held.new()
 var _press_pos := Vector2.ZERO
 var _press_cell := NONE
 var _moved := false
@@ -102,13 +102,12 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not active():
-		_touches = 0
+		_touches.clear()
 		return
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
-			_touches += 1
-			if _touches == 1:
+			if _touches.press(t.index) == 1:
 				_press_pos = t.position
 				_press_cell = _cell_at(t.position)
 				_moved = false
@@ -120,7 +119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_wanted = _before.duplicate()
 					_refresh()
 		else:
-			_touches = maxi(_touches - 1, 0)
+			_touches.lift(t.index)
 			if t.index == _touch:
 				_touch = -1
 				if not _moved and _in_plan(_press_cell):

@@ -446,6 +446,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 		if id.is_valid_hex_number():
 			saver.game_id = id
 		saver.restore_view(saved.get("view", {}))
+	add_child(Fingers.new())
 	_input = CameraInput.new()
 	var input := _input
 	input.rig = rig

@@ -17,6 +17,7 @@ var rig: CameraRig
 var touch_filter: Callable
 var _touches: Dictionary[int, Vector2] = {}
 var _ignored: Dictionary[int, Vector2] = {}
+var _held := Fingers.Held.new()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -25,6 +26,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	var height := get_viewport().get_visible_rect().size.y
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
+		if t.pressed:
+			_held.press(t.index)
+			for some: Dictionary[int, Vector2] in [_touches, _ignored]:
+				for i: int in some.keys():
+					if i == t.index or not _held.has(i):
+						some.erase(i)  # it was lifted over a button or a menu
+		else:
+			_held.lift(t.index)
 		if t.pressed and not _ignored.is_empty():
 			# a second finger: now both move the camera
 			for i: int in _ignored:

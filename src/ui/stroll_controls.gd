@@ -16,6 +16,11 @@ const LOOK := 0.0062
 const TAP_SECONDS := 0.3
 const TAP_WAY := 16.0
 const RIM := 0.93
+## The lever of the sails: where its middle is from the bottom right corner, how long and how wide it is to the thumb. From
+## the top down to FURLED it says how much sail is set, below that the ship goes astern.
+const LEVER_OFF := Vector2(236, 330)
+const LEVER := Vector2(76, 236)
+const FURLED := 0.76
 
 ## A round button: what it does, its symbol, size, and where its middle is from the bottom right corner.
 class Knob:
@@ -57,6 +62,15 @@ var _fingers: Dictionary[int, Vector2] = {}
 var _began: Dictionary[int, Vector2] = {}
 var _since: Dictionary[int, float] = {}
 var _held := -1
+## Fingers whose lifting was seen by somebody else are not down any more.
+var _down_now := Fingers.Held.new()
+## At the helm: the thumb only steers, the lever says how much sail there should be (1 = all, 0 = none, -1 = astern).
+var at_sea := false
+var sails := 0.0
+## How much is set by now, for the picture.
+var sails_set := 0.0
+var _lever := Control.new()
+var _lever_finger := -1
 ## The finger whose press has already done something.
 var _eaten := -1
 var _pressed: Knob
@@ -74,6 +88,7 @@ func _ready() -> void:
 	_knob(acted, "bench", "", 92.0, Vector2(236, 128))
 	_act = _knobs[-1]
 	_act.node.hide()
+	_make_lever()
 	_make_note()
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mark.draw.connect(_draw_mark)
@@ -111,6 +126,84 @@ func _knob(emits: Signal, symbol: String, word: String, size_: float, off: Vecto
 	k.label = label
 	add_child(k.node)
 	_knobs.append(k)
+
+
+func _make_lever() -> void:
+	_lever.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lever.size = LEVER
+	_lever.draw.connect(_draw_lever)
+	for one: Array in [["Żagle", -26.0], ["Wstecz", LEVER.y + 1.0]]:
+		var label := UiStyle.label(one[0], 16)
+		label.add_theme_constant_override("outline_size", 6)
+		label.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.05, 0.85))
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.position = Vector2(-20, one[1])
+		label.size = Vector2(LEVER.x + 40, 22)
+		_lever.add_child(label)
+	_lever.hide()
+	add_child(_lever)
+
+
+## The thumb steers and the lever is there, or the governor is on their feet again.
+func sail(on: bool) -> void:
+	at_sea = on
+	sails = 0.0
+	sails_set = 0.0
+	_lever_finger = -1
+	stick = Vector2.ZERO
+	_lever.visible = on
+	for k: Knob in _knobs:
+		if k.emits == wardrobe:
+			k.node.visible = not on
+	queue_redraw()
+
+
+## Where along the lever that much sail is (0 = top, 1 = bottom), and back; near a mark it stops there.
+static func lever_at(much: float) -> float:
+	return FURLED * (1.0 - much) if much >= 0.0 else lerpf(FURLED, 1.0, -much)
+
+
+static func much_at(share: float) -> float:
+	if absf(share - FURLED) < 0.07:
+		return 0.0
+	if share > FURLED:
+		return -1.0
+	return clampf(1.0 - share / FURLED, 0.0, 1.0)
+
+
+func lever() -> Control:
+	return _lever
+
+
+func _pull_lever(at: Vector2) -> void:
+	const END := 20.0
+	sails = much_at(clampf((at.y - _lever.position.y - END) / (LEVER.y - END * 2.0), 0.0, 1.0))
+	_lever.queue_redraw()
+
+
+func _draw_lever() -> void:
+	const END := 20.0
+	var x := LEVER.x * 0.5
+	var y := func(much: float) -> float: return END + lever_at(much) * (LEVER.y - END * 2.0)
+	var rail := StyleBoxFlat.new()
+	rail.bg_color = Color(0.13, 0.09, 0.06, 0.62)
+	rail.border_color = Color("#f1e3c0")
+	rail.set_border_width_all(3)
+	rail.set_corner_radius_all(17)
+	_lever.draw_style_box(rail, Rect2(x - 17, 0, 34, LEVER.y))
+	var from: float = y.call(0.0)
+	var to: float = y.call(sails_set)
+	if from - to > 1.0:
+		_lever.draw_rect(Rect2(x - 8, to, 16, from - to), Color("#f6e8c8"))
+	for i: int in 5:
+		var at: float = y.call(i / 4.0)
+		_lever.draw_line(Vector2(x - 30, at), Vector2(x - 20, at), Color("#f1e3c0"), 3.0 if i else 5.0, true)
+	var knob := Vector2(x, y.call(sails))
+	_lever.draw_circle(knob, 25.0, Color("#8a5a30"), true, -1.0, true)
+	_lever.draw_circle(knob, 25.0, Color("#e9b44c"), false, 3.5, true)
+	for i: int in [-1, 0, 1]:
+		_lever.draw_line(knob + Vector2(-9, i * 7), knob + Vector2(9, i * 7), Color("#e9b44c"), 2.5, true)
 
 
 func _make_note() -> void:
@@ -213,6 +306,7 @@ func _arrange() -> void:
 	var side := UiTheme.side_margin(get_viewport())
 	for k: Knob in _knobs:
 		k.node.position = size - k.off - Vector2(side, 0) - Vector2(k.size, k.size) * 0.5
+	_lever.position = size - LEVER_OFF - Vector2(side, 0) - LEVER * 0.5
 	queue_redraw()
 
 
@@ -220,7 +314,10 @@ func _arrange() -> void:
 func knobs() -> Array[Control]:
 	var out: Array[Control] = []
 	for k: Knob in _knobs:
-		out.append(k.node)
+		if k.node.visible or k == _act:
+			out.append(k.node)
+	if at_sea:
+		out.append(_lever)
 	return out
 
 
@@ -230,6 +327,7 @@ func _home() -> Vector2:
 
 func let_go() -> void:
 	_thumb = -1
+	_lever_finger = -1
 	_fingers.clear()
 	_began.clear()
 	_since.clear()
@@ -276,6 +374,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _down(index: int, at: Vector2) -> void:
+	_down_now.press(index)
+	if at_sea and Rect2(_lever.position, LEVER).grow_individual(6, 14, 6, 6).has_point(at):
+		_lever_finger = index
+		_pull_lever(at)
+		return
 	for k: Knob in _knobs:
 		if k.node.visible and at.distance_to(k.node.position + k.node.pivot_offset) < k.size * 0.5 + 8.0:
 			_held = index
@@ -302,7 +405,9 @@ func _down(index: int, at: Vector2) -> void:
 
 
 func _drag(index: int, at: Vector2) -> void:
-	if index == _thumb:
+	if index == _lever_finger:
+		_pull_lever(at)
+	elif index == _thumb:
 		_thumb_at = at
 		_lead()
 	elif _fingers.has(index):
@@ -320,6 +425,10 @@ func _drag(index: int, at: Vector2) -> void:
 
 
 func _up(index: int, at: Vector2, lost: bool) -> void:
+	_down_now.lift(index)
+	if index == _lever_finger:
+		_lever_finger = -1
+		return
 	if index == _eaten:
 		_eaten = -1
 		return
@@ -346,6 +455,11 @@ func _up(index: int, at: Vector2, lost: bool) -> void:
 
 func _lead() -> void:
 	var way := (_thumb_at - _thumb_from) / REACH
+	if at_sea:
+		run = false
+		stick = Vector2(clampf(way.x, -1.0, 1.0) if absf(way.x) > 0.1 else 0.0, 0.0)
+		queue_redraw()
+		return
 	run = way.length() > RIM
 	way = way.limit_length(1.0)
 	stick = Vector2(way.x, -way.y) if way.length() > 0.14 else Vector2.ZERO
@@ -374,8 +488,27 @@ func wish() -> Array:
 	return [stick, run]
 
 
+## How far the wheel is turned: 1 = to the right.
+func rudder() -> float:
+	var keys := float(_key(KEY_D) or _key(KEY_RIGHT)) - float(_key(KEY_A) or _key(KEY_LEFT))
+	return keys if keys else stick.x
+
+
+## A finger lifted over a button of the top row, or in a menu.
+func _lost_fingers() -> void:
+	for index: int in [_thumb, _lever_finger] + _fingers.keys():
+		if index >= 0 and not _down_now.has(index):
+			_up(index, Vector2.INF, true)
+
+
 func _process(delta: float) -> void:
 	_time += delta
+	_lost_fingers()
+	if at_sea:
+		var more := float(_key(KEY_W) or _key(KEY_UP)) - float(_key(KEY_S) or _key(KEY_DOWN))
+		if more and visible:
+			sails = clampf(sails + more * delta * 0.8, -1.0, 1.0)
+		_lever.queue_redraw()
 	untouched += delta
 	_mark.queue_redraw()
 	if _note_left > 0.0:
@@ -401,6 +534,8 @@ func _draw() -> void:
 	draw_circle(middle, REACH, Color(0.13, 0.09, 0.06, 0.34 * strong), true, -1.0, true)
 	draw_circle(middle, REACH, Color(Color("#e9b44c") if run else Color("#f1e3c0"), 0.85 * strong), false, 3.5, true)
 	for i: int in 4:
+		if at_sea and i % 2 == 0:
+			continue
 		var way := Vector2.UP.rotated(i * PI * 0.5)
 		var tip := middle + way * (REACH - 9.0)
 		var side := way.orthogonal() * 6.0

@@ -375,7 +375,7 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
   - **Zrobione: noszenie skrzyń ze statku.** Ładunek królewskiego statku (oprócz jedzenia) czeka w skrzyniach na nabrzeżu i liczy się dopiero w składzie. Noszą go tragarze i gubernator,
     który nosi też złoto i towary z naszych i obcych statków przy pomostach. Czego nikt nie zdąży zanieść, donoszą marynarze przed odpłynięciem. Na skrzyni czasem jedzie mewa na gapę.
   - **Zrobione: ster okrętu w zatoce.** Przy naszym zacumowanym statku (każdym, od kutra po galeon) gubernator wchodzi na pokład, załoga wraca z karczmy i wyprowadza statek, a gracz steruje:
-    na boki ster, do przodu więcej żagli, do siebie mniej i wsteczny bieg. Mielizna i inne statki tylko zatrzymują, nic się nie psuje. W zatoce dryfują codziennie 3 skrzynie; wyłowione załoga wystawia
+    lewy kciuk kręci kołem, a osobny suwak po prawej stawia i zwija żagle (na samym dole wstecz). Mielizna i inne statki tylko zatrzymują, nic się nie psuje. W zatoce dryfują codziennie 3 skrzynie; wyłowione załoga wystawia
     na nabrzeże po powrocie. „Do portu” oddaje koło sternikowi, w sztorm przejmuje je sam. Na otwarte morze jeszcze się nie wypływa.
   - Następne: latarnia z łodzią pilotową.
   - **Zrobione przy okazji:** siadanie na ławce w parku i ogonek dzieci maszerujący za gubernatorem.

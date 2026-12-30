@@ -12,7 +12,7 @@ const ASIDE := 0.55
 ## The governor waits so long for the crew to come back, and calls it so often (ticks).
 const PATIENCE := 150
 const CALL_EVERY := 5
-const SANDS := ["Mielizna! Dno też chciało poznać gubernatora.", "Piasek. Sternik udaje, że tak miało być.", "Stoimy na mieliźnie. Pociągnij do siebie, cofniemy się."]
+const SANDS := ["Mielizna! Dno też chciało poznać gubernatora.", "Piasek. Sternik udaje, że tak miało być.", "Stoimy na mieliźnie. Suwak na „Wstecz” i spływamy."]
 const EDGE := "Dalej jest już wielkie morze. Kapitan mówi: jeszcze nie dziś!"
 const SHIPS := ["Puk! Przepraszamy sąsiada, to tylko burta.", "Za blisko! Ktoś na drugim statku rozlał herbatę.", "Stuknięcie na dzień dobry. Farba wytrzymała."]
 const REFUSED: Dictionary[int, String] = {
@@ -43,6 +43,7 @@ func _init(mode: StrollMode, fleet: FleetView) -> void:
 	_sim = mode.sim
 	_fleet = fleet
 	helm.bumped.connect(func(ship: bool) -> void:
+		_mode.controls.sails = 0.0  # the crew takes them in
 		var words: Array = SHIPS if ship else SANDS
 		_mode.controls.note(EDGE if not ship and _at_edge() else words[randi() % words.size()])
 		if not ship and _at_edge():
@@ -120,6 +121,7 @@ func act() -> void:
 	if state == State.STEERING:
 		_sim.submit(GovernorDocksCommand.new())
 		state = State.HOMEWARD
+		_mode.controls.sail(false)
 		_mode.controls.note("Sternik przejmuje koło. Płyniemy do pomostu.")
 
 
@@ -133,6 +135,7 @@ func leave() -> void:
 
 func _ashore() -> void:
 	state = State.ASHORE
+	_mode.controls.sail(false)
 	_fleet.aboard = 0
 	_boat = null
 	_asked_for = 0
@@ -144,7 +147,7 @@ func _ashore() -> void:
 		rig.distance = rig.walk_distance
 
 
-func step(stick: Vector2, delta: float) -> void:
+func step(rudder: float, delta: float) -> void:
 	if state == State.ASHORE:
 		if _asked_for:
 			_wait()
@@ -157,9 +160,11 @@ func step(stick: Vector2, delta: float) -> void:
 			if _sim.governor.helm.afloat():
 				helm.start(_boat.pose(_sim.tick))
 				state = State.STEERING
+				_mode.controls.sail(true)
 		State.STEERING:
 			_note_ships()
-			helm.step(stick, delta)
+			helm.step(rudder, _mode.controls.sails, delta)
+			_mode.controls.sails_set = helm.sail
 			# also while the game is paused, or the ship would have to leap afterwards
 			_since += delta
 			if _sent != _sim.tick or _since > 0.25:
@@ -175,6 +180,7 @@ func step(stick: Vector2, delta: float) -> void:
 				_mode.controls.note("Idzie sztorm! Sternik przejmuje koło i wracamy.")
 				_sim.submit(GovernorDocksCommand.new())
 				state = State.HOMEWARD
+				_mode.controls.sail(false)
 		State.HOMEWARD:
 			if _boat.phase == Boat.Phase.MOORED:
 				_land()
@@ -275,17 +281,18 @@ func offer() -> void:
 		controls.task("Gra stoi na pauzie, statek też." if _mode.clock.paused else "Odbijamy…" if state == State.CASTING_OFF else "Sternik prowadzi do pomostu.")
 		return
 	controls.offer("Do portu", UiTheme.symbol("anchor"))
-	var sails: String = ["zwinięte", "trochę", "połowa", "prawie wszystkie", "wszystkie"][roundi(helm.sail * 4.0)]
-	var words := "Żagle: %s." % sails
+	if helm.sail < 0.02 and controls.sails == 0.0:
+		controls.task("Suwakiem stawiasz żagle, kciukiem kręcisz kołem.")
+		return
 	var best := Vector2.INF
 	for crate: Array in _sim.governor.helm.drifting().values():
 		if (crate[0] as Vector2).distance_to(helm.at) < best.distance_to(helm.at):
 			best = crate[0]
 	if best == Vector2.INF:
-		controls.task(words + (" Do przodu: więcej, do siebie: mniej." if helm.sail < 0.05 else ""))
+		controls.task("")
 		return
 	var to := best - helm.at
 	var yaw := _mode.rig.yaw
 	if to.length() < 60.0:
 		controls.float_at = Vector3(best.x, _sim.region.water_level_m() + 0.3, best.y)
-	controls.task("%s Dryfuje skrzynia, %d m" % [words, roundi(to.length())], Vector2(-sin(yaw), -cos(yaw)).angle_to(to))
+	controls.task("Dryfuje skrzynia, %d m" % roundi(to.length()), Vector2(-sin(yaw), -cos(yaw)).angle_to(to))

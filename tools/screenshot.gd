@@ -2099,7 +2099,8 @@ func _stroll(game: Node, out: String, part: String) -> void:
 				if (c[0] as Vector2).distance_to(ship.at) < goal.distance_to(ship.at):
 					goal = c[0]
 			var off := wrapf(atan2(goal.x - ship.at.x, goal.y - ship.at.y) - ship.yaw, -PI, PI)
-			mode.controls.stick = Vector2(clampf(-off * 2.0, -1, 1), 0.7 if absf(off) < 1.0 and ship.sail < 0.8 else -0.5 if absf(off) > 1.4 and ship.sail > 0.3 else 0.0)
+			mode.controls.stick = Vector2(clampf(-off * 2.0, -1, 1), 0)
+			mode.controls.sails = 0.8 if absf(off) < 1.2 else 0.3
 			mode.controls.untouched = 9.0
 			mode.step(0.05)
 			game.rig._process(0.05)

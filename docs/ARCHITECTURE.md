@@ -1175,6 +1175,9 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   skoki powyżej 40 m, ląd i pełne morze odrzucone), `GovernorDocksCommand` → `sail_to_place()`. Statek bez sternika (np. po wczytaniu) wraca sam, a jego miejsce przy pomoście czeka. Pływanie liczy `Helm`
   w sekundach (widok, bez uszkodzeń), `HelmMode` łączy je ze spacerem, `FleetView.show_aboard()` stawia statek dokładnie tam, gdzie jest ster. Skrzynie w zatoce wynikają z ziarna świata i dnia;
   wyłowione leżą w `helm.hold` (nie w `boat.cargo`, żeby kupiec ich nie sprzedał), a po zacumowaniu trafiają na `leave_on_quay()`. Widok: `DriftView`.
+  Kciuki na morzu: `StrollControls.sail(true)` zostawia lewemu tylko ster (`rudder()`), a po prawej pokazuje suwak żagli (`sails`: 1..0 żagle, -1 wstecz).
+- **Palce** (`src/input/fingers.gd`): kto liczy palce na ekranie, używa `Fingers.Held`, nigdy zwykłego licznika. Podniesienie palca nad przyciskiem, w menu albo podczas spaceru
+  nie dociera do narzędzi i licznik uznawałby każde tapnięcie za drugi palec (błąd z kompilacji 154). Pilnuje tego `tests/test_touch.gd` prawdziwymi dotknięciami.
   Przycisk środkowy (`StrollControls.offer`) pokazuje, co tu można zrobić; następne prace dokładaj w `StrollMode._offer()` i `act()`.
   `ChildTail`: dzieci idą po śladach gubernatora tylko w obrazie, `CitizensView` podmienia im miejsce i pozę, a dla symulacji bawią się dalej tam, gdzie były.
   Testy: `tests/test_stroll.gd`, zrzuty: `stroll_fish`, `stroll_chop`, `stroll_crate`, `stroll_tail`, `stroll_bench`, `stroll_village`, `stroll_wood`, `stroll_port`, `stroll_port_night`, `stroll_ui`.

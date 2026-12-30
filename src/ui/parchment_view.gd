@@ -79,7 +79,7 @@ var _emblem := Rect2()
 var _textures: Dictionary[String, Texture2D] = {}
 var _press := Vector2.INF
 var _press_ms := 0
-var _fingers := 0
+var _fingers := Fingers.Held.new()
 var _bay := ""
 
 
@@ -808,11 +808,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if t == null or not on:
 		return
 	if t.pressed:
-		_fingers += 1
-		_press = t.position if _fingers == 1 else Vector2.INF
+		_press = t.position if _fingers.press(t.index) == 1 else Vector2.INF
 		_press_ms = Time.get_ticks_msec()
 	else:
-		_fingers = maxi(_fingers - 1, 0)
+		_fingers.lift(t.index)
 		if _press != Vector2.INF and t.position.distance_to(_press) < TAP_MOVES and Time.get_ticks_msec() - _press_ms < TAP_MS:
 			tap(t.position)
 		_press = Vector2.INF

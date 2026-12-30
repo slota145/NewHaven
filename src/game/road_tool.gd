@@ -23,7 +23,7 @@ var _from := NONE
 var _to := NONE
 var _mesh := MeshInstance3D.new()
 var _touch := -1
-var _touches := 0
+var _touches := Fingers.Held.new()
 var _press_pos := Vector2.ZERO
 var _press_cell := NONE
 var _moved := false
@@ -99,13 +99,12 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not active():
-		_touches = 0
+		_touches.clear()
 		return
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
-			_touches += 1
-			if _touches == 1:
+			if _touches.press(t.index) == 1:
 				_press(t)
 			elif _touch >= 0:
 				# a second finger: this is for the camera, the line stays as it was
@@ -114,7 +113,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_to = _before[1]
 				_refresh()
 		else:
-			_touches = maxi(_touches - 1, 0)
+			_touches.lift(t.index)
 			if t.index == _touch:
 				_touch = -1
 				if not _moved and plan and _near_line(_press_cell):
