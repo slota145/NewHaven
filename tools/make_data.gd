@@ -136,9 +136,9 @@ func _initialize() -> void:
 		{"workers": 2, "inputs": {}, "outputs": {&"ore": 4}, "time": 100, "land": &"stony", "buffer": 6, "jobs": ["górnik", "górniczka"]}, [],
 		{"open": true, "spots": [Vector3(1.15, -0.5, 180), Vector3(5.65, -0.6, -90)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 2, 2), Rect2i(10, 8, 3, 3)], "door": Vector2i(8, 11), "fill": 8})
 	_building(&"iron_works", "Huta żelaza", &"production", Vector2i(14, 12), {&"wood": 24, &"planks": 16, &"stone": 40}, 600,
-		"Wielki piec topi rudę na żelazo. Pali się w nim drewnem, a na węglu drzewnym ze smolarni żelaza wychodzi więcej. Jedno wtacza rudę po rampie, drugie maszeruje w kole, które porusza miechy, a potem świecące żelazo płynie do form. Przy takim piecu wychodzą też najlepsze grzanki w okolicy. Żelazo chętnie kupują za morzem.",
+		"Wielki piec topi rudę na żelazo. Pali się w nim drewnem, a na węglu drzewnym ze smolarni żelaza wychodzi więcej. Jedno wtacza rudę po rampie, drugie maszeruje w kole, które porusza miechy, a potem świecące żelazo płynie do form. Przy takim piecu wychodzą też najlepsze grzanki w okolicy. Żelazo chętnie kupują za morzem. Gdy bateria na nabrzeżu czeka na działo, huta odleje je w glinianej formie.",
 		Color(0.5, 0.34, 0.2), Color(0.38, 0.43, 0.48), 2.6, true,
-		{"workers": 2, "inputs": {&"ore": 4, &"wood": 2}, "outputs": {&"iron": 3}, "second": [{&"ore": 4, &"coal": 1}, {&"iron": 4}], "time": 160, "land": &"stony", "buffer": 6, "jobs": ["hutnik", "hutniczka"]}, [],
+		{"workers": 2, "inputs": {&"ore": 4, &"wood": 2}, "outputs": {&"iron": 3}, "second": [{&"ore": 4, &"coal": 1}, {&"iron": 4}], "third": [{&"iron": 12, &"wood": 6}, {&"cannon": 1}], "time": 160, "land": &"stony", "buffer": 6, "jobs": ["hutnik", "hutniczka"]}, [],
 		{"spots": [Vector3(4.05, 1.65, 125), Vector3(-5.25, -1.2, 0)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 0, 3, 3), Rect2i(11, 9, 3, 3)], "door": Vector2i(8, 12), "fill": 8})
 	_building(&"forge", "Kuźnia", &"production", Vector2i(13, 11), {&"wood": 22, &"planks": 14, &"stone": 36}, 540,
 		"Z żelaza wykuwa narzędzia i okucia, na zmianę. Z narzędziami drwale, tracze, kamieniarze, górnicy, garncarze, smolarze i szkutnicy pracują o 1/5 szybciej, a okuty statek kupiecki zabiera o 1/4 więcej towarów. Woźnice prowadzą tu konie z wozowni do podkucia: podkuty koń ciągnie wóz o 1/4 szybciej. Kapelusze proszę wieszać wysoko. Żelazo daje huta w kamienistej krainie.",
@@ -288,6 +288,11 @@ func _initialize() -> void:
 		"inner": ["saltpetre", "dung"], "privilege": &"black_powder", "jobs": ["prochmistrz", "prochmistrzyni"]}, [],
 		{"open": true, "spots": [Vector3(0.2, 3.0, 0), Vector3(1.6, 2.4, 0)], "poses": ["stand", "stand"],
 		"gaps": [Rect2i(6, 11, 4, 2)], "door": Vector2i(8, 13)})
+	_building(&"battery", "Bateria", &"guard", Vector2i(13, 7), {&"wood": 16, &"planks": 24, &"stone": 90}, 640,
+		"Kamienna bateria na skraju nabrzeża, na trzy działa. Działa odlewa huta żelaza, a gdzie huty nie ma, przywozi je za złoto królewski statek. Toczy się je tu po jednym, powoli i z sapaniem. Potem załoga wita salutem każdy duży statek: ładuje sam proch, zatyka uszy i bum, bum, bum. Goście czują się docenieni i dają o 1/10 więcej za wszystko, a czasem odpowiadają z własnych dział. Mewy są przeciwne.",
+		Color(0.86, 0.81, 0.7), Color(0.32, 0.36, 0.43), 1.9, false,
+		{"workers": 3, "time": 60, "battery": true, "extra": {&"cannon": 3, &"powder": 4}, "privilege": &"black_powder", "jobs": ["kanonier", "kanonierka"]}, [],
+		{"open": true, "spots": [Vector3(0, -0.6, 0), Vector3(-3.0, -0.6, 0), Vector3(3.0, -0.6, 0)], "poses": ["stand", "stand", "stand"]})
 	_building(&"inn", "Gospoda", &"housing", Vector2i(15, 14), {&"wood": 30, &"planks": 44, &"stone": 40}, 760,
 		"Duży pokój całej osady, z lipą na podwórku. Wieczorem jest potańcówka albo kręgle, starsi grają w warcaby, a dziadek zasypia w fotelu. Zagląda kilkoro sąsiadów, codziennie kto inny, i nikt nie płaci. Dorośli piją piwo, cydr i wino, dzieci sok z jabłek, a do tego jest ser i szarlotka, a od święta jajecznica z truflami. Gdy zimno, ze szczyptą przypraw robi się grzaniec, po którym jeszcze rano jest ciepło. Wszystko tylko z nadwyżek. Czasem trafi tu marynarz i ten akurat płaci.",
 		Color(0.93, 0.83, 0.6), Color(0.42, 0.29, 0.17), 5.4, true,
@@ -318,7 +323,7 @@ func _initialize() -> void:
 		"Pola i ogrody dwa razy większe: do 800 m². Król pytał, czy widać je z pałacu. Jeszcze nie, ale to dobry początek.",
 		"icons/build_field", "big_fields", [], {&"planks": 60, &"stone": 40, &"bread": 40, &"gold": 15}, {&"field_cells": 800.0})
 	_privilege(&"black_powder", &"crafts", Vector2i(0, 2), "Czarny proch",
-		"Król przysyła przepis z nadpalonym rogiem. Wolno Wam zbudować prochownię. Na dole dopisek: „Nie próbować w kuchni.”",
+		"Król przysyła przepis z nadpalonym rogiem. Wolno Wam zbudować prochownię i baterię na nabrzeżu. Na dole dopisek: „Nie próbować w kuchni.”",
 		"icons/build_powder_mill", "black_powder", [], {&"planks": 80, &"stone": 60, &"leather": 15, &"gold": 40})
 	for page: Array in [[&"lighthouse", &"port", Vector2i(2, 1), "Latarnia morska", [&"ship_plan", &"crane"]],
 			[&"big_herds", &"fields", Vector2i(1, 0), "Większe stada", [&"big_fields"]], [&"new_crops", &"fields", Vector2i(1, 2), "Nowe uprawy", [&"big_fields"]],
@@ -476,6 +481,7 @@ func _guests() -> void:
 	_good(&"horse", "Koń", &"goods", Color(0.5, 0.31, 0.18))
 	_good(&"coal", "Węgiel drzewny", &"raw", Color(0.2, 0.19, 0.2))
 	_good(&"powder", "Proch", &"raw", Color(0.3, 0.29, 0.31))
+	_good(&"cannon", "Działo", &"raw", Color(0.74, 0.5, 0.2))
 	_good(&"saltpetre", "Saletra", &"raw", Color(0.93, 0.94, 0.95))
 	_good(&"dung", "Obornik", &"raw", Color(0.43, 0.3, 0.17))
 	_good(&"tar", "Smoła", &"goods", Color(0.16, 0.13, 0.12))
@@ -690,6 +696,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 		def.pool = production.get("pool", Rect2i())
 		def.office = production.get("office", false)
 		def.watch = production.get("watch", false)
+		def.battery = production.get("battery", false)
 		def.inn = production.get("inn", false)
 		def.privilege = production.get("privilege", &"")
 		def.extra_inputs.assign(production.get("extra", {}))

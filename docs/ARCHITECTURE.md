@@ -1198,5 +1198,13 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   Prochownia i domy albo budynki z ogniem trzymają `SAFE` metrów odstępu w obie strony (`NEAR_HOMES`, `NEAR_POWDER`), ale to, co już stoi, zostaje.
   Kamieniołom ma `extra_inputs`: bez prochu pracuje jak dotąd, a z beczułką raz dziennie robi odstrzał (`since(b)`: LAID, HIDDEN, BANG, OVER) i dostaje `STONE` bloków naraz.
   Jedna beczułka zostaje zawsze w składzie na fajerwerki święta plonów (`HarvestFeast.show_since()`). Wypadki są tylko śmieszne: `sooty` = kto jest w sadzy (do powrotu do domu).
-  Widok: `PowderMillModels`, `PowderWork`, `BlastWork` (tarcza, lont, dym, kamienie), `FireworkView`. Pozy 306–317 w `citizen.gdshader`, **następna wolna 318**; +128 w `INSTANCE_CUSTOM.y` = sadza.
+  Widok: `PowderMillModels`, `PowderWork`, `BlastWork` (tarcza, lont, dym, kamienie), `FireworkView`. Pozy 306–317 w `citizen.gdshader`, dalej działa; +128 w `INSTANCE_CUSTOM.y` = sadza.
   Odgłosy `boom_a`, `rocket_a`, `rocket_b` są zsyntetyzowane; słychać je dalej niż inne (`SoundBook.FAR_AWAY`). Test: `test_powder`, zrzuty: `powder_look`, `_site`, `_open`, `_work`, `_work2`, `_bed`, `_puff`, `_blast`, `_near`, `_show`, `_book`.
+- **Działa i bateria** (2026-12-31): `Battery` (`sim.battery`, `src/sim/guard`). Bateria (`BuildingDef.battery`, `at_edge()` jak dźwig) stoi na skraju wysokiego nabrzeża, przed nią `FIELD` metrów wolnej wody
+  (`Problem.IN_FIELD`; `FleetSystem` niechętnie cumuje przed lufami). Działa w baterii to `b.input[&"cannon"]`, najwyżej trzy. Towar z listy `LogisticsSystem.SINGLE` nosi się po jednym, a działo do danej baterii jedzie zawsze tylko jedno
+  naraz i powoli (`Battery.burden()`). Huta ma trzeci przepis (`third_inputs/outputs`), którego używa tylko przy `b.casting`: czeka bateria albo gracz włączył zapas (`ReserveCommand`).
+  Salwa to ticki od `Salute.tick`: THERE, PULLED, BEFORE, RAMMED, BEHIND, OUT, READY, FIRE, potem `bang(i)` i odpowiedź statku `answer(s, i)`. Zaczyna się tak, żeby huk wypadł tuż przed cumowaniem. Koszt: jedna beczułka.
+  Nasze okręty wita się tylko powyżej `FOR_GUESTS` beczułek. Przycisk „Salutuj!” = `SaluteCommand`.
+  Widok: `BatteryModels`, `BatteryView` (musztra według ticków, codzienne zajęcia w sekundach; `things()` rysuje `CitizensView`), odlewanie w `IronWork` (`gun = true`). Pozy 318–329, **następna wolna 330**; 318 (kapelusz) robi też kapitan portu.
+  Nowe działo wtacza na rampę kanonier (`Does.BRING`). Test wydajności: `TEST` 26. Testy: `test_battery`, `test_battery_view`, zrzuty: `battery_look`, `_site`, `_drill`, `_salute`, `_hat`, `_haul`, `_peek`, `_clean`, `_rub`, `_heap`, `_glass`, `_sit`, `_ui`, `iron_gun`.
+  Pozy w `citizen.gdshader` są w trzech osobnych łańcuchach `if` (powyżej 167,5, poniżej 63,5 i reszta): jeden łańcuch z ponad 75 członami gubił ostatnie pozy (60 = klęczenie) i ludzie stali. Pilnuje tego `test_people`.

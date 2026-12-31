@@ -293,7 +293,10 @@ func _make_offers() -> void:
 		var fine := FOR_GOLD.filter(func(good: StringName) -> bool: return _sim.stockpile.amount(good) == 0)
 		var good: StringName = (FOR_GOLD if fine.is_empty() else fine)[rng.randi_range(0, (FOR_GOLD if fine.is_empty() else fine).size() - 1)]
 		var price := rng.randi_range(4, 7)
-		ship.offers.append({"give": Letters.GOLD, "n": price, "get": good, "m": maxi(1, floori(price * values[Letters.GOLD] / float(values[good]))), "left": 2})
+		if _sim.battery.wants_to_buy():
+			good = Battery.GUN
+			price = ceili(values[good] / float(values[Letters.GOLD]))
+		ship.offers.append({"give": Letters.GOLD, "n": price, "get": good, "m": maxi(1, floori(price * values[Letters.GOLD] / float(values[good]))), "left": 3 if good == Battery.GUN else 2})
 
 
 ## The player takes an offer once. False when it is not possible (the player is told why).

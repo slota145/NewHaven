@@ -39,6 +39,15 @@ const IRON := &"iron"
 const ORE := &"ore"
 const LUMPS := 26
 const ON_RACK := 24
+## A gun: until when the furnace is as usual, the mould is filled, the iron is left alone, the clay is broken off; then the
+## gun lies on trestles and both rub it until they can see themselves in it.
+const CAST := 0.52
+const FILLED := 0.66
+const COLD := 0.74
+const FREED := 0.84
+const MOULD := Vector3(-2.7, 0, 4.35)
+const TRESTLES := Vector3(-0.2, 0, 4.3)
+const AT_MOULD := Vector3(-2.7, 3.35, 0)
 
 
 ## 0 = at the foot of the ramp, 1 = on the landing.
@@ -56,7 +65,35 @@ static func with_barrow(p: float) -> Vector3:
 	return Vector3(LANE + turned / 90.0 * 0.35, lerpf(FOOT, TOP, climbed(p)), 180.0 + turned)
 
 
-static func place(turn: int, p: float) -> Vector3:
+## The progress of iron in bars that looks like this progress of a gun.
+static func as_iron(p: float) -> float:
+	return minf(p / CAST, 0.999) * OPENED
+
+
+static func _gun_place(turn: int, p: float) -> Vector3:
+	if p < CAST:
+		return place(turn, as_iron(p))
+	if p < FREED:
+		return AT_TOAST if turn else AT_MOULD
+	var along := 0.55 * sin((p - FREED) * 60.0 + turn * 2.2)
+	return Vector3(TRESTLES.x + along, TRESTLES.z + (0.72 if turn else -0.72), 180 if turn else 0)
+
+
+static func _gun_pose(turn: int, p: float, time: float) -> float:
+	if p < CAST:
+		return pose(turn, as_iron(p), time)
+	if p >= FREED:
+		return BatteryView.RUB + fmod(time / 1.5 + turn * 0.4, 1.0) * 0.998
+	if turn:
+		return pose(1, OPENED, time)
+	if p < FILLED:
+		return LADLE + fmod(time / 2.4, 1.0) * 0.998
+	return WIPE + fmod(time / 2.6, 1.0) * 0.998 if p < COLD else BREAK + fmod(time / 1.8, 1.0) * 0.998
+
+
+static func place(turn: int, p: float, gun := false) -> Vector3:
+	if gun:
+		return _gun_place(turn, p)
 	if turn:
 		return IN_WHEEL if p < OPENED else AT_TOAST
 	if p < LOADED - 0.02:
@@ -73,7 +110,9 @@ static func ladling(p: float) -> float:
 	return lerpf(IronModels.mould_at(0).x, IronModels.mould_at(3).x, clampf((p - OPENED) / (POURED - OPENED), 0.0, 1.0))
 
 
-static func pose(turn: int, p: float, time: float) -> float:
+static func pose(turn: int, p: float, time: float, gun := false) -> float:
+	if gun:
+		return _gun_pose(turn, p, time)
 	if turn:
 		return WALK + fposmod(time * PACE / 1.5, 1.0) * 0.998 if p < OPENED else TOAST + fposmod(time / SLICE, 1.0) * 0.998
 	if p < LOADED - 0.02:
@@ -98,6 +137,16 @@ static func things(b: Building, p: float, time: float) -> Array[Array]:
 	var busy := b.cycle_active and b.status == ProductionSystem.Status.WORKING
 	if not b.cycle_active:
 		p = 0.0
+	var gun := b.cycle_active and b.recipe == 2
+	if gun or b.output.get(Battery.GUN, 0) > 0 or b.casting:
+		_casting(out, b, p if gun else -1.0, time)
+	if gun:
+		p = as_iron(p) if p < CAST else OPENED
+	elif b.output.get(Battery.GUN, 0) == 0 and b.casting:
+		for i: int in mini(b.input.get(IRON, 0), 12):
+			# the iron for it waits beside the ore
+			@warning_ignore("integer_division")
+			out.append([&"iron_bar", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(4.35, y + 0.02 + 0.15 * (i / 3), 2.0 + 0.3 * (i % 3)))])
 	for i: int in clampi(b.output.get(IRON, 0), 0, ON_RACK):
 		out.append([&"iron_bar", racked(i)])
 	for i: int in clampi(b.input.get(ORE, 0), 0, LUMPS):
@@ -141,6 +190,8 @@ static func things(b: Building, p: float, time: float) -> Array[Array]:
 	for i: int in 5:
 		var flame := 0.75 + 0.3 * sin(time * (5.0 + i) + i * 1.9)
 		out.append([&"glow", Transform3D(Basis.from_scale(Vector3(4.0, flame * (1.5 if p < OPENED else 2.2), 0.5)), IronModels.ARCH + Vector3(-0.36 + i * 0.18, -0.62, 0.08))])
+	if gun:
+		return out
 	if p >= OPENED and p < POURED:
 		out.append([&"iron_stream", Transform3D.IDENTITY])
 	for i: int in 8:
@@ -159,6 +210,34 @@ static func things(b: Building, p: float, time: float) -> Array[Array]:
 				var s := fposmod(time * 0.6 + i * 0.5, 1.0)
 				out.append([&"tar_smoke", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (0.25 + 0.3 * s) * (1.0 - smoothstep(0.7, 1.0, s))), tip + Vector3(0.05 * i, 0.1 + 0.5 * s, 0))])
 	return out
+
+
+## The clay mould in its ring of stones, and the gun that comes out of it. p < 0: nothing is being cast.
+static func _casting(out: Array[Array], b: Building, p: float, time: float) -> void:
+	var y := BuildingModels.FLOOR_Y
+	out.append([&"mould_pit", Transform3D(Basis.IDENTITY, MOULD + Vector3(0, y, 0))])
+	out.append([&"trestle", Transform3D(Basis.IDENTITY, TRESTLES + Vector3(-0.62, y, 0))])
+	out.append([&"trestle", Transform3D(Basis.IDENTITY, TRESTLES + Vector3(0.62, y, 0))])
+	var lies := Transform3D(Basis(Vector3.UP, PI * 0.5), TRESTLES + Vector3(-0.1, y + 0.95, 0))
+	if b.output.get(Battery.GUN, 0) > 0 or p >= FREED:
+		out.append([&"cannon_barrel" if p < FREED or p > 0.93 else &"cannon_raw", lies])
+	if p < 0.0 or p >= FREED:
+		return
+	var stands := MOULD + Vector3(0, y, 0)
+	if p < COLD:
+		out.append([&"mould_clay", Transform3D(Basis.IDENTITY, stands)])
+		if p >= CAST and p < FILLED + 0.05:
+			out.append([&"mould_glow", Transform3D(Basis.IDENTITY, stands + Vector3(0, 2.02, 0))])
+			for i: int in 3:
+				var s := fposmod(time * 0.5 + i * 0.33, 1.0)
+				out.append([&"tar_smoke", Transform3D(Basis(Vector3.UP, i * 2.0).scaled(Vector3.ONE * (0.4 + 0.5 * s) * (1.0 - smoothstep(0.7, 1.0, s))), stands + Vector3(0.1 * i - 0.1, 2.15 + 0.9 * s, 0.05))])
+		return
+	# half of the clay is off already, and lies there
+	out.append([&"cannon_raw", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), stands + Vector3(0, 0.98, 0))])
+	var off := smoothstep(COLD, COLD + 0.05, p)
+	out.append([&"mould_half", Transform3D(Basis(Vector3.RIGHT, -1.25 * off), stands + Vector3(0, 0.02, -0.12 - 0.12 * off))] if off < 1.0 else [&"mould_bits", Transform3D(Basis.IDENTITY, stands + Vector3(0, 0, 0))])
+	if p < FREED - 0.03:
+		out.append([&"mould_half", Transform3D(Basis(Vector3.UP, PI), stands + Vector3(0, 0.02, 0.1))])
 
 
 ## A stick (one metre along z) from here to there.

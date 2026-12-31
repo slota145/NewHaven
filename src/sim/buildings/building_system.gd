@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING, NO_PRIVILEGE, NEAR_HOMES, NEAR_POWDER }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING, NO_PRIVILEGE, NEAR_HOMES, NEAR_POWDER, IN_FIELD }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -18,7 +18,8 @@ const PROBLEM_TEXT := {
 	Problem.NO_WATER: "Rybacy muszą mieć blisko do wody",
 	Problem.NO_SHORE: "Stocznia musi stać na płaskim brzegu, przodem do głębokiej wody",
 	Problem.HIGH_SHORE: "Brzeg jest tu za wysoki na pomost nad wodą",
-	Problem.NO_QUAY: "Dźwig musi stać na równym kamiennym nabrzeżu, przodem do wody i z przejściem za plecami",
+	Problem.NO_QUAY: "Musi stać na skraju równego kamiennego nabrzeża, przodem do wody i z przejściem za plecami",
+	Problem.IN_FIELD: "Przed działami musi być wolna woda: tu stają statki",
 	Problem.NOT_HERE: "Tej krainie brakuje do tego skarbu",
 	Problem.NO_SEA: "Sól jest w morzu, więc morze musi być tuż obok",
 	Problem.NO_SPRING: "Łaźnia musi objąć gorące źródło",
@@ -144,7 +145,7 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 	if def.slip:
 		return _check_shore(def, rect, rotation)
 	var deck := quay_under(def, rect)
-	if def.crane or deck >= 0:
+	if def.at_edge() or deck >= 0:
 		return _check_quay(def, rect, rotation, deck)
 	var bad_terrain := false
 	var rock := 0
@@ -214,19 +215,19 @@ func allowed(def: BuildingDef) -> bool:
 
 ## Height (steps) of the quay a building would stand on, -1 = it stands on the ground.
 func quay_under(def: BuildingDef, rect: Rect2i) -> int:
-	return HarbourCranes.quay_level(_sim, rect) if def.crane or def.on_quay else -1
+	return HarbourCranes.quay_level(_sim, rect) if def.at_edge() or def.on_quay else -1
 
 
 func _check_quay(def: BuildingDef, rect: Rect2i, rotation: int, deck: int) -> Problem:
-	if deck < 0 or def.crane and not HarbourCranes.faces_water(_sim, rect, rotation):
+	if deck < 0 or def.at_edge() and not HarbourCranes.faces_water(_sim, rect, rotation):
 		return Problem.NO_QUAY
 	# a way past it: behind a crane, before the doors of a warehouse
 	var width := def.footprint.x
 	for u: int in width:
-		var p := RockFace.cell_at(rect, rotation, u, -1 if def.crane else def.footprint.y)
+		var p := RockFace.cell_at(rect, rotation, u, -1 if def.at_edge() else def.footprint.y)
 		if not _sim.region.in_bounds(p.x, p.y) or occupancy[_sim.region.index(p.x, p.y)] != 0 \
 				or _sim.region.is_water(p.x, p.y) and not _sim.roads.has_deck(_sim.region.index(p.x, p.y)):
-			return Problem.NO_QUAY if def.crane else Problem.OCCUPIED
+			return Problem.NO_QUAY if def.at_edge() else Problem.OCCUPIED
 	var keep := _sim.harbour.lane()
 	var things := _sim.letters.blocked()
 	if _sim.harbour.ship and rect.grow(1).has_point(_sim.harbour.ship.berth.foot):
@@ -234,6 +235,11 @@ func _check_quay(def: BuildingDef, rect: Rect2i, rotation: int, deck: int) -> Pr
 	for cell: int in FieldPlan.rect_cells(rect, _sim.region.size):
 		if occupancy[cell] != 0 or keep.has(cell) or _sim.fleet.occupied.has(cell) or cell in things:
 			return Problem.OCCUPIED
+	if def.battery:
+		# no ship may look into the guns
+		for p: Vector2i in Battery.field_of(rect, rotation):
+			if _sim.region.in_bounds(p.x, p.y) and (keep.has(_sim.region.index(p.x, p.y)) or _sim.fleet.occupied.has(_sim.region.index(p.x, p.y))):
+				return Problem.IN_FIELD
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(def.build_cost):
 		return Problem.COST
 	return Problem.NONE
@@ -622,7 +628,7 @@ func _start(b: Building, def: BuildingDef) -> int:
 		b.quay = true
 		b.base_height = quay_under(def, b.rect())
 		b.ground_low = b.base_height
-		if def.crane:
+		if def.at_edge():
 			@warning_ignore("integer_division")
 			b.gate = RockFace.cell_at(b.rect(), b.rotation, def.footprint.x / 2, -1)
 	else:

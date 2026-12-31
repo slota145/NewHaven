@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_ku30j"]
+
+[resource]
+script = ExtResource("1_ku30j")
+id = &"battery"
+display_name = "Bateria"
+description = "Kamienna bateria na skraju nabrzeża, na trzy działa. Działa odlewa huta żelaza, a gdzie huty nie ma, przywozi je za złoto królewski statek. Toczy się je tu po jednym, powoli i z sapaniem. Potem załoga wita salutem każdy duży statek: ładuje sam proch, zatyka uszy i bum, bum, bum. Goście czują się docenieni i dają o 1/10 więcej za wszystko, a czasem odpowiadają z własnych dział. Mewy są przeciwne."
+category = &"guard"
+footprint = Vector2i(13, 7)
+build_cost = Dictionary[StringName, int]({
+&"planks": 24,
+&"stone": 90,
+&"wood": 16
+})
+build_time = 640
+workers = 3
+job_male = "kanonier"
+job_female = "kanonierka"
+recipe_time = 60
+battery = true
+privilege = &"black_powder"
+extra_inputs = Dictionary[StringName, int]({
+&"cannon": 3,
+&"powder": 4
+})
+wall_color = Color(0.86, 0.81, 0.7, 1)
+roof_color = Color(0.32, 0.36, 0.43, 1)
+wall_height = 1.9
+open_walls = true
+work_spots = Array[Vector3]([Vector3(0, -0.6, 0), Vector3(-3, -0.6, 0), Vector3(3, -0.6, 0)])
+work_poses = Array[String](["stand", "stand", "stand"])

@@ -643,7 +643,7 @@ func _piers(from: Vector2, boat: Boat) -> Array[Array]:
 			if _alongside(def, at, d, kind, keep):
 				var middle := Vector2(at) + Vector2(0.5, 0.5) + Vector2(d) * (0.5 + half_width(boat))
 				out.append([middle.distance_to(near) + (0.0 if RoadSystem.is_low(kind) else 40.0) - 1000.0 \
-					- (CRANE_WORTH if (def.trades or def.foreign) and _sim.cranes.is_near(middle, Vector2(d.y, d.x).abs(), def.half_long) else 0.0), middle, d])
+					- (CRANE_WORTH if (def.trades or def.foreign) and _sim.cranes.is_near(middle, Vector2(d.y, d.x).abs(), def.half_long) else 0.0) + (Battery.IN_THE_WAY if _sim.battery.before(middle) else 0.0), middle, d])
 	out.sort()
 	if base >= 0:
 		# only those its crew can walk to, unless there are none

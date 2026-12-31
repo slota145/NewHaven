@@ -396,7 +396,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		if cell >= 0:
 			_go(c, Citizen.Act.CHOP, cell, mini(OUTSIDE_WORK_TICKS, left), work.id)
 			return
-	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not def.crane and not def.tavern and not def.bath and not def.market and not def.office and not _sim.weather.raining():
+	if c.act == Citizen.Act.WORK and c.cell == door and minute > b.work_start_minute and not harvest and not def.crane and not def.tavern and not def.bath and not def.market and not def.office and not def.battery and not _sim.weather.raining():
 		var spot := _company(c)
 		if spot < 0:
 			spot = _spot(c, door, 3)
@@ -757,7 +757,7 @@ func _go(c: Citizen, act: Citizen.Act, cell: int, ticks: int, building_id: int) 
 		if way.is_empty():
 			way = _on_foot(c.cell, cell)
 		if not way.is_empty():
-			c.walk = _sim.paths.walk(way, _sim.tick, _sim.balance.cart_pace * _sim.horse_shoes.pace(c) if cart else pace(c) * (RAIN_PACE if act == Citizen.Act.HOME and _sim.weather.raining() else 1.0))
+			c.walk = _sim.paths.walk(way, _sim.tick, _sim.battery.burden(c, cart) * _sim.balance.cart_pace * _sim.horse_shoes.pace(c) if cart else _sim.battery.burden(c, false) * pace(c) * (RAIN_PACE if act == Citizen.Act.HOME and _sim.weather.raining() else 1.0))
 			c.until_tick = c.walk.arrive_tick
 			return
 		c.cell = cell  # no way there (walled in): just be there

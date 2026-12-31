@@ -6,7 +6,7 @@
 script = ExtResource("1_hbimr")
 id = &"iron_works"
 display_name = "Huta żelaza"
-description = "Wielki piec topi rudę na żelazo. Pali się w nim drewnem, a na węglu drzewnym ze smolarni żelaza wychodzi więcej. Jedno wtacza rudę po rampie, drugie maszeruje w kole, które porusza miechy, a potem świecące żelazo płynie do form. Przy takim piecu wychodzą też najlepsze grzanki w okolicy. Żelazo chętnie kupują za morzem."
+description = "Wielki piec topi rudę na żelazo. Pali się w nim drewnem, a na węglu drzewnym ze smolarni żelaza wychodzi więcej. Jedno wtacza rudę po rampie, drugie maszeruje w kole, które porusza miechy, a potem świecące żelazo płynie do form. Przy takim piecu wychodzą też najlepsze grzanki w okolicy. Żelazo chętnie kupują za morzem. Gdy bateria na nabrzeżu czeka na działo, huta odleje je w glinianej formie."
 category = &"production"
 footprint = Vector2i(14, 12)
 gaps = Array[Rect2i]([Rect2i(0, 0, 3, 3), Rect2i(11, 9, 3, 3)])
@@ -36,6 +36,13 @@ second_inputs = Dictionary[StringName, int]({
 })
 second_outputs = Dictionary[StringName, int]({
 &"iron": 4
+})
+third_inputs = Dictionary[StringName, int]({
+&"iron": 12,
+&"wood": 6
+})
+third_outputs = Dictionary[StringName, int]({
+&"cannon": 1
 })
 buffer_cycles = 6
 wall_color = Color(0.5, 0.34, 0.2, 1)

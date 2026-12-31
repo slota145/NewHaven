@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GoodDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/good_def.gd" id="1_re7fs"]
+
+[resource]
+script = ExtResource("1_re7fs")
+id = &"cannon"
+display_name = "Działo"
+category = &"raw"
+color = Color(0.74, 0.5, 0.2, 1)

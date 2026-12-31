@@ -170,8 +170,8 @@ static func quay_level(sim: Simulation, rect: Rect2i) -> int:
 
 ## Its front is the edge of the quay, with water before it.
 static func faces_water(sim: Simulation, rect: Rect2i, rotation: int) -> bool:
-	for u: int in rect.size.x:
-		var p := ShoreFace.cell_at(rect, rotation, u, rect.size.y)
+	for u: int in rect.size.y if rotation % 2 else rect.size.x:
+		var p := ShoreFace.cell_at(rect, rotation, u, rect.size.x if rotation % 2 else rect.size.y)
 		if not sim.region.in_bounds(p.x, p.y) or not sim.region.is_water(p.x, p.y) or sim.roads.has(sim.region.index(p.x, p.y)):
 			return false
 	return true
@@ -189,8 +189,9 @@ static func nearest(sim: Simulation, def: BuildingDef, centre: Vector2i, reach: 
 			for turn: int in 4:
 				if only >= 0 and turn != only:
 					continue
-				var from := Vector2i(x, z) - def.footprint / 2
-				if faces_water(sim, Rect2i(from, def.footprint), turn) and sim.buildings.check(def.id, from, turn) in [BuildingSystem.Problem.NONE, BuildingSystem.Problem.COST]:
+				var size := Vector2i(def.footprint.y, def.footprint.x) if turn % 2 else def.footprint
+				var from := Vector2i(x, z) - size / 2
+				if faces_water(sim, Rect2i(from, size), turn) and sim.buildings.check(def.id, from, turn) in [BuildingSystem.Problem.NONE, BuildingSystem.Problem.COST]:
 					best = Vector3i(from.x, from.y, turn)
 					best_d = d
 					break

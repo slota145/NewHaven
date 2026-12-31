@@ -101,6 +101,8 @@ extends Resource
 @export var bath := false
 ## A watch house: its guards work in shifts, also at night, and walk around (the night watch in the simulation).
 @export var watch := false
+## A battery: stands like a crane at the edge of a quay, and its crew salutes ships with the guns that were brought to it.
+@export var battery := false
 @export var pool := Rect2i()
 ## The royal page that allows it (empty = none is needed).
 @export var privilege: StringName = &""
@@ -122,7 +124,12 @@ func employs() -> bool:
 ## Has work of its own (others who are employed carry goods): also a shipyard, whose ships are no goods, and the
 ## harbour master's office, which makes nothing at all but knows everything, and the bathhouse.
 func works() -> bool:
-	return produces() or slip or office or bath or watch
+	return produces() or slip or office or bath or watch or battery
+
+
+## Its front must be the edge of a quay, with a way behind its back.
+func at_edge() -> bool:
+	return crane or battery
 
 
 func produces() -> bool:

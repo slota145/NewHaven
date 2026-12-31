@@ -56,6 +56,9 @@ class Office:
 
 
 var rig: CameraRig
+## After each bang the hat has to be held.
+var gunners: BatteryView
+const HAT_TICKS := 6.0
 var _sim: Simulation
 var _clock: SimClock
 var _wood: Material
@@ -380,6 +383,9 @@ func look(b: Building) -> Array:
 				pose = HOIST + fposmod(o.since / 1.5, 1.0) * 0.998
 			_:
 				pose = SPYGLASS + 0.5 if o.since > 0.6 and o.since < LOOKS else 0.0
+	var bang := gunners.since_bang() if gunners else -1.0
+	if bang >= 0.0 and bang < HAT_TICKS:
+		pose = BatteryView.HAT + bang / HAT_TICKS * 0.998
 	return [Vector4(o.at.x, o.at.y, o.at.z, o.yaw), pose]
 
 

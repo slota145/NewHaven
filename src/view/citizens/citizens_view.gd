@@ -120,6 +120,8 @@ var market: MarketView
 var office: OfficeView
 ## The guards, who choose what they do by themselves.
 var guards: WatchView
+## The gunners on the quay.
+var gunners: BatteryView
 var wildlife: WildlifeView
 var pigs: PigsView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
@@ -484,6 +486,8 @@ func _process(delta: float) -> void:
 					_show_craft(c, pose, Transform3D(basis, pos))
 				elif guards and WatchView.sits(pose) and (_sim.building_defs[_sim.buildings.buildings[c.building_id].def_id] as BuildingDef).watch:
 					pos.y -= SITTING * tall
+				elif gunners and BatteryView.sits(pose) and _battery(c.building_id):
+					pos.y += BatteryModels.SEAT - SITTING * tall
 				if pose >= 3.0 and pose < 4.0:
 					_split(c, pose - 3.0, pos, yaw)
 				if _splits(c, FisherModels.HUT) and FishWork.carries(_left(c)):
@@ -619,6 +623,11 @@ func _process(delta: float) -> void:
 			elif haul and haul.loaded and haul.good == HorseKeeping.HORSE:
 				pose = TruffleWork.LEASH + (fposmod(c.walk.progress(time) / STEP_LENGTH, 1.0) * 0.998 if c.walk else 0.0)
 				_horses.rope(c, Transform3D(basis, pos), pose)
+			elif haul and haul.loaded and haul.good == Battery.GUN and not (c.walk and _on_water(pos)):
+				# on its own wheels, with a lot of puffing
+				var gone := c.walk.progress(time) if c.walk else 0.0
+				pose = PUSHING + fposmod(gone / STEP_LENGTH, 1.0) * 0.999 if c.walk else PUSHING
+				_show_load(&"cannon_gun", Transform3D(basis, pos) * BatteryView.before(gone))
 			elif haul and _barrows(c, haul):
 				pose = PUSHING if c.walk == null or _on_water(pos) else PUSHING + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0) * 0.999
 				var barrow := Transform3D(basis, pos)
@@ -723,6 +732,8 @@ func _process(delta: float) -> void:
 					basis = Basis(Vector3.UP, yaw).scaled(Vector3.ONE * tall)
 			else:
 				_still.erase(id)
+			if gunners and inside == Indoors.WORK and pose >= OfficeView.SPYGLASS and pose < OfficeView.SPYGLASS + 1.5 and _battery(c.building_id):
+				gunners.hold(_sim.buildings.buildings[c.building_id], Transform3D(basis, pos), pose)
 			if watches:
 				office.hold(_sim.buildings.buildings[c.workplace_id], Transform3D(basis, pos), pose)
 			_show_person(c, Transform3D(basis, pos), pose, inside)
@@ -736,6 +747,10 @@ func _process(delta: float) -> void:
 		_bakeries(time)
 		_leather()
 		_blasts()
+		if gunners:
+			for b: Building in _sim.battery.batteries():
+				for thing: Array in gunners.things(b):
+					_show_load(thing[0], thing[1])
 		_blossom_bees()
 		_granaries(time)
 		_storehouses(time)
@@ -1008,7 +1023,9 @@ func _drive(c: Citizen, time: float, passed: float, turn: float) -> void:
 		rolling[c.id] = pos
 	_show_person(c, Transform3D(basis, pos + basis * CartMesh.SEAT), 11.0, Indoors.NO)
 	var haul: Haul = _sim.logistics.hauls.get(c.id)
-	if haul and haul.loaded:
+	if haul and haul.loaded and haul.good == Battery.GUN:
+		_show_load(&"cannon_gun", Transform3D(basis * Basis.from_scale(Vector3(0.9, 0.9, 0.86)), pos + basis * (CartMesh.BED + Vector3(0, -0.12, -0.1))))
+	elif haul and haul.loaded:
 		for i: int in clampi(ceili(haul.count / 8.0), 1, 6):
 			var spot := CartMesh.BED + Vector3(0.0, 0.3 * [0, 0, 0, 1, 1, 2][i], [-0.55, 0.0, 0.32, -0.3, 0.12, -0.1][i])
 			_show_load(haul.good, Transform3D(basis * Basis.from_scale(Vector3(0.75, 0.9, 1.0)), pos + basis * spot))
@@ -1458,7 +1475,7 @@ func _craft_load(c: Citizen) -> StringName:
 		return TavernWork.carries(_sim, b, _turn_of(c, b.id), _seconds)
 	if b.def_id == BathModels.HOUSE:
 		return BathWork.carries(maxi(_turn_of(c, b.id), 0), _seconds, _dangles()) if b.status == ProductionSystem.Status.WORKING else &""
-	if b.def_id in [HarbourOfficeModels.OFFICE, WatchHouseModels.HOUSE]:
+	if b.def_id in [HarbourOfficeModels.OFFICE, WatchHouseModels.HOUSE, BatteryModels.BATTERY]:
 		return &""
 	if b.def_id == FishMarketModels.MARKET:
 		return MarketWork.carries(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
@@ -1843,7 +1860,7 @@ func _storehouses(time: float) -> void:
 			_show_load(m.good, lies)
 		for thing: Array in things:
 			var lies := BuildingModels.within(b, thing[1] as Transform3D)
-			if thing[0] == HorseKeeping.HORSE:
+			if thing[0] == HorseKeeping.HORSE or thing[0] == &"cannon_gun":
 				lies.origin.y = _ground(Vector2(lies.origin.x, lies.origin.z))  # the yard is a piece of meadow
 			_show_load(thing[0], lies)
 		var cat := StoreWork.cat(b, time, _seconds, petted, stock)
@@ -2009,7 +2026,7 @@ func _smooth_ground(at: Vector2) -> float:
 
 ## What comes from a ship is in crates.
 func _packed(h: Haul) -> StringName:
-	if h.deliver or h.building_id != 0 or h.good == HorseKeeping.HORSE:
+	if h.deliver or h.building_id != 0 or h.good in [HorseKeeping.HORSE, Battery.GUN]:
 		return h.good
 	if not _crated.has(h.good):
 		_crated[h.good] = StringName("crated_" + h.good)
@@ -2042,7 +2059,7 @@ func _indoors(c: Citizen) -> Indoors:
 			return Indoors.WORK
 		if def.tavern:
 			return Indoors.WORK if open or TavernWork.in_open(_sim) else Indoors.UNSEEN
-		if def.market or def.office or def.bath or def.watch:
+		if def.market or def.office or def.bath or def.watch or def.battery:
 			return Indoors.WORK
 		if def.work_spots.is_empty() or not (open or def.id == DairyModels.DAIRY or def.id == ApiaryModels.APIARY or def.id == SaltModels.WORKS or def.id == PotteryModels.WORKS or def.id == TarModels.YARD or def.id == PowderMillModels.MILL or def.id == WineryModels.WINERY or def.id == OilMillModels.MILL_HOUSE or def.id == SpiceHouseModels.HOUSE or def.id == DyeHouseModels.HOUSE or def.id == MineModels.MINE or def.id == IronModels.WORKS or def.id == ForgeModels.FORGE or def.id == BreweryModels.BREWERY or def.spot_in_open(_spot_of(c, def))):
 			return Indoors.UNSEEN
@@ -2200,6 +2217,10 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 		up = stands.y - BuildingModels.FLOOR_Y
 	elif how == Indoors.WORK and def.watch:
 		var stands: Vector4 = guards.look(b, c)[0] if guards else Vector4(def.work_spots[0].x, WatchHouseModels.SAND_Y, def.work_spots[0].y, 0.0)
+		local = Vector3(stands.x, stands.z, stands.w)
+		up = stands.y - BuildingModels.FLOOR_Y
+	elif how == Indoors.WORK and def.battery:
+		var stands: Vector4 = gunners.look(b, c)[0] if gunners else Vector4(def.work_spots[0].x, BatteryModels.DECK, def.work_spots[0].y, 0.0)
 		local = Vector3(stands.x, stands.z, stands.w)
 		up = stands.y - BuildingModels.FLOOR_Y
 	elif how == Indoors.WORK and def.market:
@@ -2760,6 +2781,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return office.look(b)[1] if office else 0.0
 	if def.watch:
 		return guards.look(b, c)[1] if guards else 0.0
+	if def.battery:
+		return gunners.look(b, c)[1] if gunners else 0.0
 	if def.docks:
 		return 21.0 + fposmod(_seconds * 0.3 + c.id * 0.37, 1.0) * 0.999 if spot < 2 else 0.0
 	var tidies := _tidies(c, b)
@@ -3014,6 +3037,11 @@ func _at_low_edge(c: Citizen) -> bool:
 	return _sim.harbour.layout.views.has(c.cell) and RoadSystem.is_low(_sim.roads.kinds[c.cell])
 
 
+func _battery(id: int) -> bool:
+	var b: Building = _sim.buildings.buildings.get(id)
+	return b != null and (_sim.building_defs[b.def_id] as BuildingDef).battery
+
+
 func _guard_house(id: int) -> bool:
 	var b: Building = _sim.buildings.buildings.get(id)
 	return b != null and (_sim.building_defs[b.def_id] as BuildingDef).watch
@@ -3241,6 +3269,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if pose >= BatteryView.HAT:
+		return BatteryView.tool_of(pose)
 	if pose >= PowderWork.TIPTOE:
 		return &""
 	if pose >= WatchView.ATTENTION:

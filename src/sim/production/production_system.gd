@@ -139,8 +139,13 @@ static func needs(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
 		if _stages_to_begin(b) == 0:
 			return {}
 		return ShipOrder.stage_cost(b, def)
-	var all := def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs).merged(def.third_inputs).merged(def.fourth_inputs)
+	var all := def.recipe_inputs if def.second_inputs.is_empty() else def.recipe_inputs.merged(def.second_inputs).merged(def.third_inputs if casts(b, def) else {} as Dictionary[StringName, int]).merged(def.fourth_inputs)
 	return all if def.extra_inputs.is_empty() else all.merged(def.extra_inputs)
+
+
+## The third recipe may be made now: guns are cast only when somebody waits for one (Battery).
+static func casts(b: Building, def: BuildingDef) -> bool:
+	return b.casting or not def.third_outputs.has(Battery.GUN)
 
 
 ## How much of a good it keeps ready: a shipyard only what the ordered ship still needs.
@@ -159,6 +164,8 @@ static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 		return def.extra_inputs[good]
 	if not def.inner_goods.is_empty():
 		return BlackPowder.DUNG_KEPT if good == BlackPowder.DUNG else maxi(def.recipe_inputs.get(good, 0), def.second_inputs.get(good, 0)) * 3
+	if def.third_outputs.has(Battery.GUN) and def.third_inputs.has(good) and not def.recipe_inputs.has(good):
+		return def.third_inputs[good]
 	if not def.recipe_inputs.has(good):
 		return maxi(maxi(def.second_inputs.get(good, 0), def.third_inputs.get(good, 0)), def.fourth_inputs.get(good, 0)) * 3
 	return buffer_limit(def, def.recipe_inputs, good)
@@ -225,6 +232,8 @@ func _work(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return _sim.office.status(b)
 	if def.watch:
 		return _sim.watch.status(b)
+	if def.battery:
+		return _sim.battery.status(b)
 	if not _plain.has(def.id):
 		_plain[def.id] = not (SeaFishing.fishes(def) or def.harvest == &"fish" or Hunting.hunts_here(def) or ForageSystem.gathers(def)
 			or Poultry.keeps(def) or _sim.herder(def) != null)
@@ -284,6 +293,8 @@ func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 			var all_ways := def.recipes()
 			for i: int in range(1, all_ways.size() + 1):
 				var next := (b.recipe + i) % all_ways.size()
+				if next == 2 and not casts(b, def):
+					continue
 				recipe = all_ways[next][0]
 				if _enough(b, recipe) and not _dug_enough(b, def, recipe, all_ways[next][1]):
 					b.recipe = next
@@ -360,6 +371,8 @@ func _finish(b: Building, def: BuildingDef) -> void:
 	b.work = 0
 	if made.has(BlackPowder.GOOD):
 		_sim.powder.made(b)
+	if made.has(Battery.GUN):
+		_sim.battery.cast()
 
 
 ## The work on a tree: it falls and leaves the tree's place only when somebody stands there with the axe.

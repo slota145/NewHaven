@@ -65,6 +65,10 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if c.errand == BlackPowder.GOOD and c.errand_n > 0 or c.basket_good == BlackPowder.GOOD and c.basket > 0:
 		out[&"powder_haul"] = 12.0
 		return out
+	var haul: Haul = _sim.logistics.hauls.get(c.id)
+	if haul and haul.loaded and haul.good == Battery.GUN:
+		out[&"cannon_haul"] = 14.0
+		return out
 	if _sim.feast.show_since() >= 0 and _sim.feast.is_here(c):
 		out[&"fireworks"] = 9.0
 		return out
@@ -229,6 +233,9 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 	var blast := _sim.powder.since(work)
 	if blast >= 0 and c.act == Citizen.Act.WORK:
 		out[&"blast" if blast < BlackPowder.BANG else &"after_blast"] = 16.0
+	var salute := _sim.battery.since(work)
+	if salute >= 0 and c.act == Citizen.Act.WORK:
+		out[&"salute" if salute < Battery.bang(Battery.guns(work) - 1) else &"after_salute"] = 16.0
 	if _sim.watch.is_sergeant(c) and c.act == Citizen.Act.WORK:
 		out[&"sergeant"] = 7.0
 	if c.basket_good == Truffles.LEASH and _sim.truffles.outings.has(c.id):

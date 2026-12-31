@@ -207,6 +207,10 @@ func _stock() -> void:
 		var box := (thing[1] as Transform3D) * CitizenMeshes.load_of(thing[0]).get_aabb()
 		var x0 := minf(absf(box.position.x), absf(box.end.x))
 		var x1 := maxf(absf(box.position.x), absf(box.end.x))
+		if thing[0] == &"cannon_gun":
+			check(x1 < StoreWings.X0 + 0.1 and x0 > 0.9 and box.position.z > 4.2 and box.end.z < StoreWings.Z1 and boxes.all(func(b: AABB) -> bool: return not b.intersects(box)), "a gun stands in the yard, beside the way (%s)" % box)
+			boxes.append(box)
+			continue
 		if thing[0] == &"horse":
 			# not in a shed, but in the yard between them
 			check(x1 < StoreWings.X0 + 0.1 and box.position.z > 4.2 and box.end.z < StoreWings.Z1, "a horse stands in the yard (%s)" % box)

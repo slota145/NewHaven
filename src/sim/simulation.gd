@@ -80,6 +80,8 @@ var bath: BathLife
 ## The guards of the watch houses.
 var watch: NightWatch
 var powder: BlackPowder
+## Guns on the quay, and their salutes.
+var battery: Battery
 ## What this land is known for.
 var gifts: LandGifts
 var chronicle: Chronicle
@@ -128,6 +130,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	bath = BathLife.new(self)
 	watch = NightWatch.new(self)
 	powder = BlackPowder.new(self)
+	battery = Battery.new(self)
 	buildings = BuildingSystem.new(self)
 	roads = RoadSystem.new(self)
 	paths = PathGrid.new(self)
@@ -242,6 +245,7 @@ func step() -> void:
 	bath.step()
 	watch.step()
 	powder.step()
+	battery.step()
 	chores.step()
 	tarring.step()
 	fitting.step()
@@ -309,6 +313,7 @@ func to_dict() -> Dictionary:
 		"bath": bath.to_dict(),
 		"watch": watch.to_dict(),
 		"powder": powder.to_dict(),
+		"battery": battery.to_dict(),
 		"chores": chores.to_dict(),
 		"tarring": tarring.to_dict(),
 		"fitting": fitting.to_dict(),
@@ -417,6 +422,7 @@ func from_dict(d: Dictionary) -> void:
 	bath.from_dict(d.get("bath", {}))
 	watch.from_dict(d.get("watch", {}))
 	powder.from_dict(d.get("powder", {}))
+	battery.from_dict(d.get("battery", {}))
 	chores.from_dict(d.get("chores", {}))
 	tarring.from_dict(d.get("tarring", {}))
 	fitting.from_dict(d.get("fitting", {}))

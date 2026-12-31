@@ -12,6 +12,8 @@ extends RefCounted
 ## Smaller loads wait for more, unless the building stands or the day is ending.
 const MIN_LOAD := 3
 const CART_MIN_LOAD := 10
+## Nobody carries more than one of these: a horse on a rope, a gun on its wheels.
+const SINGLE: Array[StringName] = [HorseKeeping.HORSE, Battery.GUN]
 ## A buffer this full is a matter for everyone, not only for carts.
 const CROWDED := 0.7
 const TIDY_FROM := 17 * 60
@@ -275,6 +277,8 @@ func next_cell(c: Citizen) -> int:
 		return goal
 	if h.deliver:
 		b.input[h.good] = b.input.get(h.good, 0) + h.count
+		if h.good == Battery.GUN:
+			_sim.battery.brought(b)
 	else:
 		_sim.stockpile.add(h.good, h.count)
 	_end(c.id)
@@ -368,11 +372,11 @@ func _for_the_ship(from: int, id: int, so_far: Haul, extra: float, loads: int) -
 		var deliver := short > 0
 		var left := absi(short) - _promised(id, good, deliver)
 		# one horse on one rope
-		var count := mini(left, 1 if good == HorseKeeping.HORSE else capacity)
+		var count := mini(left, 1 if good in SINGLE else capacity)
 		if deliver:
 			left = mini(left, room)
 			count = mini(mini(count, room), place.spare(good) - _booked.get(good, 0))
-		if count <= 0 or count < mini(left, MIN_LOAD) and good != HorseKeeping.HORSE:
+		if count <= 0 or count < mini(left, MIN_LOAD) and good not in SINGLE:
 			continue
 		var store := store_near(quay, good)
 		var score := metres(from, store if deliver else quay) + metres(store, quay) + extra
@@ -445,6 +449,8 @@ func carried() -> Dictionary[StringName, int]:
 func _load(h: Haul, b: Building, capacity: int) -> void:
 	_count(h, -1)
 	_open_tick = -1
+	if h.good in SINGLE:
+		capacity = 1
 	if h.deliver:
 		h.count = mini(h.count, _sim.stockpile.amount(h.good))
 		_sim.stockpile.add(h.good, -h.count)
@@ -528,14 +534,17 @@ func _best(from: int, only: int, cart := false, food_only := false, takes := 0) 
 				var by_hand := deliver and (good == ToolKits.GOOD or def.extra_inputs.has(good))
 				if good == ToolKits.GOOD and by_hand and count < kit:
 					continue
+				if good == Battery.GUN and deliver and _promised(id, good, true) > 0:
+					# one after the other, there is no overtaking with guns
+					continue
 				var served := not by_hand and not cart and not only and _is_served(b, food)
 				if not deliver:
 					urgent = b.status == ProductionSystem.Status.OUTPUT_FULL \
 						or (served and b.output.get(good, 0) >= ProductionSystem.buffer_limit(def, recipe, good) * CROWDED)
-				count = mini(count, capacity)
+				count = mini(count, 1 if good in SINGLE else capacity)
 				if served and not urgent and not b.paused:
 					continue
-				if count < least and not by_hand and not urgent and not (late and not deliver) and not b.paused:
+				if count < least and good not in SINGLE and not by_hand and not urgent and not (late and not deliver) and not b.paused:
 					continue
 				var way := _way_of(b, food)
 				if not seen:

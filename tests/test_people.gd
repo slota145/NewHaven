@@ -4,6 +4,7 @@ extends "res://tests/test_base.gd"
 
 
 func run() -> void:
+	_chains()
 	_pieces()
 	_clothes()
 	await _view()
@@ -83,3 +84,17 @@ func _view() -> void:
 	await wait_frames(2)
 	check(view.shown > 0, "drawn")
 	view.queue_free()
+
+
+## Some graphics drivers forget the end of a very long chain of "else if": then people stand who should kneel.
+func _chains() -> void:
+	var now: Dictionary[int, int] = {}
+	var longest := 0
+	for line: String in FileAccess.get_file_as_string("res://assets/shaders/citizen.gdshader").split("\n"):
+		var deep := line.length() - line.lstrip("\t").length()
+		if line.strip_edges().begins_with("} else if"):
+			now[deep] = now.get(deep, 0) + 1
+			longest = maxi(longest, now[deep])
+		elif line.strip_edges().begins_with("if ("):
+			now[deep] = 0
+	check(longest > 10 and longest < 50, "no chain of poses is too long (%d)" % longest)

@@ -219,6 +219,10 @@ func _run() -> void:
 		await _ore(game, out, part)
 		quit()
 		return
+	if part.begins_with("battery"):
+		await _battery(game, out, part)
+		quit()
+		return
 	if part.begins_with("powder_"):
 		await _powder(game, out, part)
 		quit()
@@ -3061,7 +3065,7 @@ func _annexes(game: Node, out: String, part: String) -> void:
 	var what := StringName({"medium": "house_medium", "large": "house_large", "bakery": "bakery", "storehouse": "storehouse", "sawmill": "sawmill", "hut": "woodcutter", "fisher": "fisher_hut"}[part.get_slice("_", 1)])
 	if what == &"storehouse":
 		var some: Dictionary[StringName, int] = {&"planks": 34, &"stone": 46, &"hide": 14, &"leather": 9, &"shoes": 12, &"coat": 6, &"fish": 15, &"meat": 8, &"grain": 66, &"flour": 40,
-			&"carrots": 18, &"cabbages": 12, &"onions": 9, &"pumpkins": 14, &"apples": 6}
+			&"carrots": 18, &"cabbages": 12, &"onions": 9, &"pumpkins": 14, &"apples": 6, &"cannon": 2}
 		for good: StringName in some:
 			sim.stockpile.add(good, some[good])
 	var b: Building = sim.buildings.buildings[_place_apart(sim, what)]
@@ -3081,7 +3085,7 @@ func _annexes(game: Node, out: String, part: String) -> void:
 		_look(game, middle, -28.0 if what != &"bakery" else 28.0, 22.0)
 		await _frames(12)
 		_save(out, "look_%d" % which)
-	for yaw: float in ([] if site or inner else [35.0, 140.0, 220.0, 0.0, -50.0] if what == &"storehouse" else [35.0, 140.0, 220.0]):
+	for yaw: float in ([] if site or inner else [35.0, 0.0] if what == &"storehouse" else [35.0, 140.0, 220.0]):
 		_look(game, middle, yaw, 22.0)
 		await _frames(12)
 		_save(out, "around_%d" % roundi(yaw))
@@ -7313,8 +7317,14 @@ func _ore(game: Node, out: String, part: String) -> void:
 			b.input[&"iron"] = 13
 			b.input[&"wood"] = 3
 			b.output[&"fittings"] = 7
+	if what == "gun":
+		sim.battery.reserve = true
+		sim.privileges.grant(&"black_powder")
+		b.output.clear()
 	fill.call()
 	b.output[gives] = 15
+	if what == "gun":
+		game.find_children("*", "BuildingPanel", true, false)[0].show_building(b.id)
 	if what == "look":
 		for yaw: float in [25.0, 335.0, 70.0, 180.0]:
 			_look(game, middle, yaw, 17.0)
@@ -7337,11 +7347,16 @@ func _ore(game: Node, out: String, part: String) -> void:
 	var shots: Array[Array] = [[0.15, 0, 60.0], [0.2, 1, 30.0], [0.55, 0, 40.0], [0.72, 0, 20.0], [0.9, 1, 60.0], [0.97, 1, 30.0]]
 	if id == IronModels.WORKS:
 		shots = [[0.1, 0, 20.0], [0.29, 0, 75.0], [0.4, 0, 60.0], [0.3, 1, 30.0], [0.62, 0, 40.0], [0.7, 0, 30.0], [0.85, 0, 160.0], [0.85, 1, -35.0], [0.94, 1, -75.0]]
+	if what == "gun":
+		b.recipe = 2
+		b.output.clear()
+		b.output[&"cannon"] = 0
+		shots = [[0.54, 0, 30.0], [0.6, 1, 20.0], [0.7, 0, 30.0], [0.76, 0, 30.0], [0.82, 0, -30.0], [0.86, 0, 30.0], [0.96, 1, -30.0], [0.97, 0, 200.0]]
 	if id == ForgeModels.FORGE:
 		shots = [[0.05, 0, 40.0], [0.2, 0, 20.0], [0.3, 0, -30.0], [0.8, 0, 30.0], [0.93, 0, 20.0], [0.2, 1, -40.0], [0.7, 1, 0.0]]
 	for shot: Array in shots:
 		b.work = roundi((shot[0] as float) * ProductionSystem.cycle_work(b, def))
-		var at := LeatherWork.place(id, shot[1], shot[0])
+		var at := LeatherWork.place(id, shot[1], shot[0], false, b.recipe)
 		_look_at(game, b, Vector3(at.x, 0.9 + (IronModels.floor_at(Vector2(at.x, at.y)) if id == IronModels.WORKS else 0.0), at.y), shot[2], 5.0 if id == ForgeModels.FORGE else 7.0)
 		game.citizens_view._process(0.0)
 		_arrive(game)
@@ -7595,6 +7610,153 @@ func _tar(game: Node, out: String, part: String) -> void:
 	_look(game, middle, 20.0, 15.0)
 	await _frames(40)
 	_save(out, "work_wide")
+
+
+## The battery on the quay: battery_look, _site, one kind of work each (battery_<does>), battery_salute for the king's ship
+## (_drill: from close up), battery_haul: a gun on its way, battery_ui, battery_hat: the harbour master.
+func _battery(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.weather.forced = 0.0
+	sim.population.add_settlers(12, 4)
+	sim.stockpile.add_all({&"bread": 3000, &"wood": 700, &"planks": 700, &"stone": 700} as Dictionary[StringName, int])
+	var shape := RegionShape.of(map)
+	var x := roundi(shape.bay_x)
+	var z := roundi(shape.coast_z(x)) - 6
+	while not map.is_water(x, z + 1):
+		z += 1
+	for wide: int in [26, 22, 18]:
+		if sim.roads.plan(Vector2i(x - wide, z - 1), Vector2i(x + wide, z + 21), RoadSystem.Kind.QUAY_HIGH).problem == RoadSystem.Problem.NONE:
+			sim.roads.build(Vector2i(x - wide, z - 1), Vector2i(x + wide, z + 21), RoadSystem.Kind.QUAY_HIGH)
+			break
+	map.remove_trees_in(Rect2i(x - 40, z - 40, 80, 60))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	sim.harbour.next_tick = 9 * GameCalendar.MINUTES_PER_DAY
+	var near := Vector2i(x + 16, z + 18) if part != "battery_place" else Vector2i(x, z + 18)
+	var spot := HarbourCranes.nearest(sim, sim.building_defs[&"battery"], near, 24)
+	var b: Building = sim.buildings.buildings[sim.buildings.place(&"battery", Vector2i(spot.x, spot.y), spot.z)]
+	print("saved? battery ", spot, " ", b.quay)
+	var yaw := spot.z * 90.0
+	game._ui.visible = part == "battery_ui"
+	if part == "battery_site":
+		for share: float in [0.15, 0.4, 0.65, 0.88]:
+			b.started_tick = sim.tick - roundi(share * 1000.0)
+			b.finish_tick = b.started_tick + 1000
+			game.buildings_view._refresh(b.id)
+			_look_at(game, b, Vector3(0, 1.0, 0), yaw + 25.0, 20.0)
+			await _frames(12)
+			_save(out, "site_%d" % roundi(share * 100))
+		return
+	_done_at_once(sim, b)
+	var office: Building = null
+	if part == "battery_hat":
+		office = sim.buildings.buildings[sim.buildings.place(&"harbour_office", Vector2i(x - 14, z + 4), 0)]
+		_done_at_once(sim, office)
+	b.wanted_workers = 3
+	if office:
+		office.wanted_workers = 1
+	sim.workforce.mark_changed()
+	if part == "battery_haul":
+		sim.stockpile.add(&"cannon", 3)
+		_hour(sim, 7)
+		var seen := 0
+		for i: int in 3000:
+			sim.step()
+			for id: int in sim.logistics.hauls:
+				var c: Citizen = sim.population.citizens[id]
+				if sim.logistics.hauls[id].good == &"cannon" and sim.logistics.hauls[id].loaded and c.walk and i % 40 == 0:
+					_arrive(game)
+					_look(game, sim.routine.cell_now(c), 35.0 + 60.0 * seen, 9.0)
+					await _frames(10)
+					_save(out, "haul_%d_%s" % [seen, "cart" if sim.logistics.hauls[id].cart else "hand"])
+					seen += 1
+					if seen > 5:
+						return
+		return
+	b.input[&"cannon"] = 3
+	b.input[&"powder"] = 4
+	_hour(sim, 9)
+	while sim.battery.present(b).size() < 3:
+		sim.step()
+	while office and sim.population.citizens.values().all(func(c: Citizen) -> bool: return c.workplace_id != office.id or c.building_id != office.id or c.walk != null):
+		sim.step()
+	_arrive(game)
+	if part == "battery_look":
+		for view: Array in [["front", 25.0, 22.0], ["left", -50.0, 20.0], ["right", 80.0, 20.0], ["back", 200.0, 20.0], ["far", 30.0, 60.0]]:
+			_look_at(game, b, Vector3(0, 1.5, 0), yaw + view[1], view[2])
+			await _frames(20)
+			_save(out, "look_" + str(view[0]))
+		return
+	if part == "battery_ui":
+		game.find_children("*", "BuildingPanel", true, false)[0].show_building(b.id)
+		await _frames(20)
+		_save(out, "panel")
+		return
+	var view: BatteryView = game.gunners
+	view.update(0.0)
+	var f: BatteryView.Fort = view._forts[b.id]
+	if part in ["battery_salute", "battery_drill", "battery_hat"]:
+		if part == "battery_salute":
+			sim.harbour.next_tick = sim.tick + 1
+			while sim.battery.since(b) < 0:
+				sim.step()
+		else:
+			for i: int in 120:
+				if office:
+					game.office.update(0.25)
+			sim.battery.fire(b)
+		var s := sim.battery.salutes[b.id]
+		var goals: Array = [1, 10, 16, 25, 33, 40, 45, 47] if part == "battery_drill" else [49, 57, 66, 76, 88] if part == "battery_salute" else [48, 50, 53]
+		for goal: int in goals:
+			while sim.battery.since(b) >= 0 and sim.battery.since(b) < goal:
+				sim.step()
+				view.update(0.29)
+			_arrive(game)
+			view.update(0.0)
+			if part == "battery_hat":
+				var o: OfficeView.Office = game.office._offices[office.id]
+				o.does = OfficeView.Does.WRITE
+				o.way.clear()
+				o.since = 1.0
+				o.at = OfficeView._place_of(o.does, 0.0)
+				o.yaw = PI
+				var who: Array = game.office.look(office)
+				_look_at(game, office, Vector3((who[0] as Vector4).x, (who[0] as Vector4).y + 1.0, (who[0] as Vector4).z), rad_to_deg((who[0] as Vector4).w) + 140.0, 6.0)
+				await _frames(6)
+				_save(out, "hat_%d" % goal)
+				continue
+			_look_at(game, b, Vector3(0, 1.2, 1.0), yaw + (205.0 if part == "battery_drill" else 60.0), 11.0 if part == "battery_drill" else 34.0)
+			await _frames(6)
+			_save(out, "%s_%d" % [part, goal])
+			if part == "battery_salute":
+				_look_at(game, b, Vector3(0, 1.5, 1.0), yaw - 30.0, 17.0)
+				await _frames(6)
+				_save(out, "near_%d" % goal)
+		return
+	var cases := {"battery_clean": [BatteryView.Does.CLEAN, 0, [1.0, 5.0, 11.0]], "battery_rub": [BatteryView.Does.RUB, 1, [3.0]], "battery_heap": [BatteryView.Does.HEAP, 0, [3.0]],
+		"battery_glass": [BatteryView.Does.LOOK, 0, [3.0]], "battery_sit": [BatteryView.Does.SIT, 0, [3.0]], "battery_peek": [BatteryView.Does.PEEK, 0, [6.5, 13.0]]}
+	var which: Array = cases[part]
+	var ids := f.crew.keys()
+	for t: float in which[2]:
+		for i: int in ids.size():
+			var g: BatteryView.Gunner = f.crew[ids[i]]
+			g.does = which[0] if i == 0 else BatteryView.Does.RESCUE if i == 1 and part == "battery_peek" else BatteryView.Does.SIT if i == 1 else BatteryView.Does.WAIT
+			g.gun = which[1]
+			g.way.clear()
+			g.since = (t if i == 0 or part != "battery_peek" else t - 3.0) - 0.8
+			g.long = 99.0
+			g.at = BatteryView.place_of(g.does, g.gun, i)
+			g.yaw = BatteryView.yaw_of(g.does, g.gun)
+		view.update(0.8)
+		view.update(0.0)
+		_arrive(game)
+		var g: BatteryView.Gunner = f.crew[ids[0]]
+		for turn: int in 2:
+			_look_at(game, b, g.at + Vector3(0, 0.9, 0), yaw + rad_to_deg(g.yaw) + (60.0 if turn == 0 else 150.0), 6.0)
+			await _frames(4)
+			_save(out, "%s_%d_%d" % [part, roundi(t * 10), turn])
+			print("saved? pose ", g.pose, " ", g.at, " ", BatteryView.Does.keys()[g.does])
 
 
 ## Black powder: the mill (powder_look, _site, _open, _work, _bed, _puff), a blast in the quarry (powder_blast, _near) and

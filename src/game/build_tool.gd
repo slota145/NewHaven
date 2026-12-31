@@ -342,7 +342,7 @@ func _seeks_shore() -> bool:
 
 func _seeks_quay() -> bool:
 	var def: BuildingDef = runner.simulation.building_defs.get(def_id)
-	return def != null and def.crane
+	return def != null and def.at_edge()
 
 
 func _seeks_spring() -> bool:
@@ -391,7 +391,7 @@ func _snap_deck(cell: Vector2i, ways: Array[int] = []) -> bool:
 func _snap(cell: Vector2i, only := -1) -> bool:
 	var sim := runner.simulation
 	var def: BuildingDef = sim.building_defs[def_id]
-	var spot := HarbourCranes.nearest(sim, def, cell, QUAY_REACH, only) if def.crane else ShoreFace.nearest(sim, def, cell, SHORE_REACH, only) if def.slip else RockFace.nearest(sim, def, cell, ROCK_REACH, only)
+	var spot := HarbourCranes.nearest(sim, def, cell, QUAY_REACH, only) if def.at_edge() else ShoreFace.nearest(sim, def, cell, SHORE_REACH, only) if def.slip else RockFace.nearest(sim, def, cell, ROCK_REACH, only)
 	if spot.z < 0:
 		return false
 	if spot.z != rotation_q:
@@ -510,7 +510,7 @@ func _grid_mesh(foot: Rect2i, cells: PackedInt32Array, ok: bool, dry: Rect2i) ->
 	const W := 0.06
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
-			if def and def.crane and map.is_water(x, z) and not sim.roads.has_deck(map.index(x, z)):
+			if def and def.at_edge() and map.is_water(x, z) and not sim.roads.has_deck(map.index(x, z)):
 				continue  # it belongs at the edge
 			var y := maxf(map.surface_m(x, z), sim.roads.height_m(x, z)) + 0.06
 			var inside := cells.has(map.index(x, z))
@@ -561,7 +561,7 @@ func _cell_blocks(def: BuildingDef, x: int, z: int) -> bool:
 		return false
 	var sim := runner.simulation
 	var map := sim.region
-	if def and (def.crane or def.on_quay) and RoadSystem.is_quay(sim.roads.kinds.get(map.index(x, z), RoadSystem.Kind.NONE)):
+	if def and (def.at_edge() or def.on_quay) and RoadSystem.is_quay(sim.roads.kinds.get(map.index(x, z), RoadSystem.Kind.NONE)):
 		return sim.buildings.at(Vector2i(x, z)) != 0
 	if (map.is_water(x, z) and not (def and def.slip)) or sim.buildings.at(Vector2i(x, z)) != 0 or sim.roads.has(map.index(x, z)):
 		return true

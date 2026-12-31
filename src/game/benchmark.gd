@@ -19,12 +19,12 @@ const MORE: Array[Array] = [
 	[&"pig_pen", &"shoemaker", &"tailor", &"gatherer_hut", &"house_small", &"town_house", &"quarry"],
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
 	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"vineyard", &"winery", &"ore_mine", &"iron_works", &"forge", &"stud", &"olive_grove", &"oil_mill", &"bathhouse", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"watch_house", &"powder_mill"]]
-const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office"]
+const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office", &"battery"]
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 25
+const TEST := 26
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -258,6 +258,17 @@ func _build_port() -> void:
 	_place(&"harbour_store", _port - Vector2i(9, 14))
 	_place(&"fish_market", _port - Vector2i(-12, 14))
 	_place(&"harbour_office", _port + Vector2i(-6, 2))
+	# the guns have a quay of their own, out of the way of the ships
+	for dx: int in [-50, -58, 46, 54, 86, -70]:
+		var foot := Vector2i(clampi(x + dx, 12, map.size - 13), 0)
+		foot.y = _coast(foot.x)
+		if sim.roads.plan(foot + Vector2i(-8, -1), foot + Vector2i(8, 11), RoadSystem.Kind.QUAY_HIGH).problem != RoadSystem.Problem.NONE:
+			continue
+		sim.roads.build(foot + Vector2i(-8, -1), foot + Vector2i(8, 11), RoadSystem.Kind.QUAY_HIGH)
+		var guns := HarbourCranes.nearest(sim, sim.building_defs[&"battery"], foot + Vector2i(0, 7), 8)
+		if guns.z >= 0:
+			sim.buildings.place(&"battery", Vector2i(guns.x, guns.y), guns.z)
+			break
 	await get_tree().process_frame
 	var yard: Building = null
 	var spot := ShoreFace.nearest(sim, sim.building_defs[&"shipyard"], _port + Vector2i(34, 0), 60)

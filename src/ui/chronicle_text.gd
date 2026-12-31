@@ -181,6 +181,14 @@ static func line(entry: Dictionary) -> String:
 			return "W prochowni zrobiło się „puf”. Nikomu nic się nie stało, tylko teraz widać głównie oczy. Do mycia: %s." % a
 		"first_blast":
 			return "Pierwszy odstrzał w kamieniołomie! Lont podpala %s. Kamienia jest cała góra, a uszy dzwonią do teraz." % a
+		"first_cannon":
+			return "Huta odlała pierwsze działo! Lśni tak, że hutnicy poprawiają w nim fryzury."
+		"first_battery_gun":
+			return "Pierwsze działo stoi na nabrzeżu. Mewy już je obsiadły i twierdzą, że to dla nich."
+		"battery_full":
+			return "Bateria jest gotowa: trzy działa patrzą na zatokę. Teraz czekamy tylko na kogoś, kogo można głośno przywitać."
+		"first_salute":
+			return "Pierwsza salwa z nabrzeża! Statek powitany, mewy obrażone, a w całym porcie trzymają kapelusze."
 		"fireworks":
 			return "Fajerwerki nad świętem plonów! Osada patrzy w niebo, a koty i mewy mają osobne zdanie."
 		"feast_barrel":
@@ -329,8 +337,12 @@ static func symbol(kind: String) -> String:
 			return "bell"
 		"letter_came", "letters_came", "letter_done", "privilege", "mail_back":
 			return "letter"
-		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast":
+		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon":
 			return "hammer"
+		"first_battery_gun", "battery_full":
+			return "shield"
+		"first_salute":
+			return "bell"
 		"scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony":
 			return "road"
 	if kind == "trade_back":

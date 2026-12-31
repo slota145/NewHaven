@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets", &"woad", &"blue_dye", &"blue_cloth", &"blue_coat", &"powder", &"saltpetre", &"dung"] or id in Crops.KINDS:
+		elif id in [&"cannon", &"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets", &"woad", &"blue_dye", &"blue_cloth", &"blue_coat", &"powder", &"saltpetre", &"dung"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -115,6 +115,18 @@ func _run() -> void:
 			for part: StringName in [&"iron_wheel", &"iron_fire", &"iron_stream", &"iron_bellows"]:
 				looks.append(CitizenMeshes.load_of(part))
 			looks.append(_good(&"ore"))
+		if id == BatteryModels.BATTERY:
+			_offsets = []
+			for i: int in Battery.GUNS:
+				var p := BatteryModels.port(i)
+				var turned := MeshBuilder.new()
+				var one := MeshBuilder.new()
+				BatteryModels.gun(one)
+				turned.append(one, Transform3D(p.basis, Vector3.ZERO))
+				_offsets.append(p * Vector3(0, 0, -BatteryView.AHEAD))
+				looks.append(turned.build())
+			_offsets.append(BatteryModels.MAST + Vector3(0, BatteryModels.MAST_TOP - 0.1, 0))
+			looks.append(ShipMesh.flag())
 		if id == WatchHouseModels.HOUSE:
 			_offsets = [WatchHouseModels.DUMMIES[0], WatchHouseModels.DUMMIES[1], WatchHouseModels.BELL, Vector3(-4.0, WatchHouseModels.PEAK + 1.3, -2.3)]
 			looks.append_array([WatchHouseModels.dummy(0), WatchHouseModels.dummy(1), WatchHouseModels.bell(), WatchHouseModels.pennant()] as Array[ArrayMesh])
@@ -465,6 +477,8 @@ static func _good(id: StringName) -> ArrayMesh:
 			OilWork.thing(m, StringName(id + "_big"))
 		&"wine", &"raisins":
 			WineWork.thing(m, StringName(id + "_big"))
+		&"cannon":
+			BatteryModels.gun(m)
 		&"powder", &"saltpetre", &"dung":
 			PowderWork.thing(m, StringName(id + "_big"))
 		&"tar":

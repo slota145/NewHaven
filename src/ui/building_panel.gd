@@ -46,6 +46,9 @@ var _offered := ""
 var _ship_name: LineEdit
 var _cancel_ship: Button
 var _board: Button
+## A salute just for joy (a battery), and guns for the stores (the iron works).
+var _salute: Button
+var _reserve: Button
 ## Adding a wing, tower, … to an older building: the question, its price, and the choice of the side.
 var _extend: Button
 var _annex_text: RichTextLabel
@@ -143,6 +146,12 @@ func _ready() -> void:
 	_board = UiStyle.button("Tablica portu", Vector2(0, 50), 19)
 	_board.pressed.connect(board_wanted.emit)
 	stack.add_child(_board)
+	_salute = UiStyle.button("Salutuj!", Vector2(0, 50), 19)
+	_salute.pressed.connect(func() -> void: _sim.submit(SaluteCommand.new(_id)))
+	stack.add_child(_salute)
+	_reserve = UiStyle.button("", Vector2(0, 48), 17)
+	_reserve.pressed.connect(func() -> void: _sim.submit(ReserveCommand.new(not _sim.battery.reserve)))
+	stack.add_child(_reserve)
 	_add_annex_rows(stack)
 	_add_roof_rows(stack)
 	var row := HBoxContainer.new()
@@ -388,6 +397,10 @@ func _refresh() -> void:
 	_refresh_roof(b)
 	var producer := def != null and def.works()
 	_board.visible = b.done and def != null and def.office
+	_salute.visible = b.done and def != null and def.battery
+	_salute.disabled = _salute.visible and not _sim.battery.ready(b)
+	_reserve.visible = b.done and def != null and def.third_outputs.has(Battery.GUN) and &"black_powder" in _sim.privileges.granted
+	_reserve.text = "Działa na zapas: tak" if _sim.battery.reserve else "Działa na zapas: nie"
 	_order_row.visible = b.done and def != null and def.slip and b.order == null
 	_cancel_ship.visible = b.done and b.order != null and b.order.launch_tick < 0
 	if _order_row.visible:
@@ -452,6 +465,8 @@ func _refresh() -> void:
 		recipe = "Kapitan portu wypatruje statków, wciąga na maszt banderę gościa i wita każdy duży statek przy trapie. Trzy dni naprzód wie, który obcy kupiec płynie i co lubi, więc zdążysz to odłożyć."
 	elif def.watch:
 		recipe = "W dzień straż ćwiczy i zmienia się przy budce, w nocy chodzi z latarnią od domu do domu. Kto usłyszy kroki pod oknem, śpi spokojnie, a rano jest wypoczęty i pracuje trochę żwawiej. Bez straży nic złego się nie dzieje."
+	elif def.battery:
+		recipe = "Trzy działa na nabrzeżu. W dzień witają salwą statek króla, obcych kupców i nasze duże okręty. Powitani goście mają dobry humor i dają za wszystko o 1/10 więcej. Salwa to jedna beczułka prochu."
 	elif def.market:
 		recipe = "Z każdego domu ktoś przychodzi z koszykiem po rybę na kolację. Świeża ryba syci mocniej: dwie z targu wystarczą tam, gdzie z magazynu poszłyby trzy. Kucharze obcych statków płacą złotem."
 	elif Poultry.keeps(def):
@@ -489,7 +504,7 @@ func _refresh() -> void:
 	if def.sown():
 		_add_field(lines, b, def)
 	else:
-		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.bath or def.market or def.office or def.watch else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
+		lines.append(recipe if def.harvest in OWN_PACE or def.tavern or def.bath or def.market or def.office or def.watch or def.battery else "%s  (%d h %02d min pracy)" % [recipe, time / 60, time % 60])
 	if gift != "":
 		lines.append(gift)
 	if not b.cells.is_empty():
@@ -506,6 +521,8 @@ func _refresh() -> void:
 		_add_office(lines)
 	elif def.watch:
 		_add_watch(lines, b)
+	elif def.battery:
+		_add_battery(lines, b)
 	elif def.id == &"winery" and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Winiarze biorą tylko nadwyżkę winogron: najpierw każdy ma co jeść, na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))
 	elif def.id == &"spice_house" and status == ProductionSystem.Status.NO_INPUT:
@@ -560,6 +577,10 @@ func _refresh() -> void:
 		_add_pigs(lines, b)
 	elif Hunting.hunts_here(def):
 		_add_hunt(lines, b, def)
+	if def.third_outputs.has(Battery.GUN) and _sim.battery.reserve:
+		lines.append("Hutnicy odleją %d działa do składu, na sprzedaż albo na później." % Battery.RESERVE)
+	elif b.casting:
+		lines.append("Na nabrzeżu czekają na działo, więc następny wytop idzie do formy.")
 	if not def.recipe_inputs.is_empty() or not def.second_inputs.is_empty():
 		lines.append("W budynku: %s" % (UiStyle.goods_text(b.input, _goods) if _any(b.input) else "nic"))
 	if ToolKits.uses(def):
@@ -579,13 +600,13 @@ func _refresh() -> void:
 	if _any(b.output):
 		lines.append("Czeka na odbiór: %s" % UiStyle.goods_text(b.output, _goods))
 	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b), _sim.logistics.makes_food(b))
-	if not def.office and not def.watch and way >= 0.0:
+	if not def.office and not def.watch and not def.battery and way >= 0.0:
 		lines.append("Do najbliższego składu: %d m" % roundi(way))
-	if not def.office and not def.watch and not _sim.logistics.sheds().is_empty():
+	if not def.office and not def.watch and not def.battery and not _sim.logistics.sheds().is_empty():
 		lines.append("Dojazd wozem: %s" % ("jest" if _sim.logistics.on_cart_road(b, _sim.logistics.makes_food(b)) else "brak — doprowadź drogę do drzwi i do magazynu"))
 	_write(lines)
 	_bar.value = ProductionSystem.progress(b, def)
-	_bar.visible = def.harvest not in OWN_PACE and not def.office and not def.watch and not def.bath
+	_bar.visible = def.harvest not in OWN_PACE and not def.office and not def.watch and not def.battery and not def.bath
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
 
 
@@ -1030,6 +1051,26 @@ func _add_watch(lines: PackedStringArray, b: Building) -> void:
 			lines.append("%s: %s." % [c.given_name, "nocny obchód z latarnią" if _sim.watch.is_night() else "obchód po osadzie"])
 	if _sim.watch.nights:
 		lines.append("Spokojnie przespane domy ostatniej nocy: %d." % _sim.watch.calm_homes)
+
+
+## The guns that stand there, the powder, and what is missing.
+func _add_battery(lines: PackedStringArray, b: Building) -> void:
+	var guns := Battery.guns(b)
+	lines.append("%s Działa: %d z %d" % [UiTheme.inline("icons/good_cannon"), guns, Battery.GUNS])
+	lines.append("%s Beczułki prochu: %d" % [UiTheme.inline("icons/good_powder"), b.input.get(Battery.POWDER, 0)])
+	if guns < Battery.GUNS:
+		if _sim.battery.wants_to_buy():
+			lines.append("Bez huty żelaza działa kupisz za złoto na statku króla.")
+		else:
+			lines.append("Działo odlewa huta żelaza (12 sztabek i trochę drewna). Droga na nabrzeże chwilę trwa, bo swoje waży.")
+	if guns and b.input.get(Battery.POWDER, 0) == 0:
+		lines.append("Bez prochu działa milczą. Robi go prochownia.")
+	elif guns and b.input.get(Battery.POWDER, 0) <= Battery.FOR_GUESTS:
+		lines.append("Ostatnie beczułki trzymają dla gości.")
+	if _sim.battery.since(b) >= 0:
+		lines.append("Uwaga, salwa! Palce w uszy, kapelusze w dłoń!")
+	if _sim.battery.count:
+		lines.append("Salw do tej pory: %d." % _sim.battery.count)
 
 
 ## Who has been there today, and what it needs.
