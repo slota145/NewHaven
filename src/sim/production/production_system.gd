@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP, NO_PIGS, NO_COWS, WINTERING, NO_HORSES }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP, NO_PIGS, NO_COWS, WINTERING, NO_HORSES, SHIP_COMES }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -32,6 +32,7 @@ const STATUS_TEXT := {
 	Status.NO_PIGS: "Czeka na pierwsze świnie",
 	Status.NO_COWS: "Czeka na pierwsze krowy",
 	Status.NO_HORSES: "Czeka na pierwsze konie",
+	Status.SHIP_COMES: "Czeka, aż okręt stanie na pochylni",
 	Status.WINTERING: "Pszczoły zimują w ulach",
 }
 ## Statuses that need the player's attention (the view marks the building).
@@ -173,7 +174,7 @@ static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 
 ## Stages of the ordered ship whose timber has not been used yet.
 static func _stages_to_begin(b: Building) -> int:
-	return ShipOrder.STAGES - b.order.stage - (1 if b.cycle_active else 0) if b.order else 0
+	return b.order.stages() - b.order.stage - (1 if b.cycle_active else 0) if b.order and not b.order.called_off else 0
 
 
 ## One stage after another, each from its own timber.
@@ -182,6 +183,8 @@ func _build_ship(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 		return Status.NO_ORDER
 	if b.order.ready():
 		return Status.LAUNCH
+	if b.order.waits:
+		return Status.SHIP_COMES
 	if b.paused:
 		return Status.PAUSED
 	if b.wanted_workers <= 0:

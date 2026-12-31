@@ -277,7 +277,7 @@ func next_cell(c: Citizen) -> int:
 		return goal
 	if h.deliver:
 		b.input[h.good] = b.input.get(h.good, 0) + h.count
-		if h.good == Battery.GUN:
+		if h.good == Battery.GUN and (_sim.building_defs[b.def_id] as BuildingDef).battery:
 			_sim.battery.brought(b)
 	else:
 		_sim.stockpile.add(h.good, h.count)

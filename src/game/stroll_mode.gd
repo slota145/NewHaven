@@ -108,6 +108,7 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	controls.wardrobe.connect(open_wardrobe)
 	controls.tapped.connect(_tap)
 	controls.acted.connect(act)
+	controls.fired.connect(func() -> void: ship.fire())
 	panel.changed.connect(func() -> void:
 		figure.dress(look)
 		speech.chatter.lady = look.female)

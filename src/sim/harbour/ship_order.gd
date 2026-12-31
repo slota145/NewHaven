@@ -15,6 +15,13 @@ var name := ""
 var stage := 0
 ## When the finished ship goes into the water (-1 = not said yet).
 var launch_tick := -1
+## Not a new ship but one of ours that gets guns, or loses them (Gunnery): its number, what it was like when it came, whether
+## it is still on its way here, and whether the player has called it off.
+var ship := 0
+var boat: Dictionary = {}
+var arm := false
+var waits := false
+var called_off := false
 
 
 ## Goods for one stage of what stands on the slipway (of a cutter, when nothing does).
@@ -23,16 +30,31 @@ static func stage_cost(b: Building, def: BuildingDef) -> Dictionary[StringName, 
 
 
 func ready() -> bool:
-	return stage >= STAGES
+	return stage >= stages() or called_off
 
 
-## 0..STAGES with the part of the stage under way.
+func refits() -> bool:
+	return ship != 0
+
+
+func stages() -> int:
+	return STAGES if ship == 0 else Gunnery.STAGES if arm else Gunnery.UNARMED_STAGES
+
+
+func stage_text() -> String:
+	return STAGE_TEXT[mini(stage, STAGES - 1)] if ship == 0 else (Gunnery.STAGE_TEXT if arm else Gunnery.UNARMED_TEXT)[mini(stage, stages() - 1)]
+
+
+## 0..stages() with the part of the stage under way.
 static func built(b: Building, def: BuildingDef, alpha := 0.0) -> float:
 	return b.order.stage + ProductionSystem.smooth_progress(b, def, alpha) if b.order else 0.0
 
 
 func to_dict() -> Dictionary:
-	return {"name": name, "kind": kind, "cost": cost.duplicate(), "stage": stage, "launch": launch_tick}
+	var d := {"name": name, "kind": kind, "cost": cost.duplicate(), "stage": stage, "launch": launch_tick}
+	if ship:
+		d["refit"] = {"ship": ship, "boat": boat.duplicate(true), "arm": arm, "waits": waits, "off": called_off}
+	return d
 
 
 static func from_dict(d: Dictionary) -> ShipOrder:
@@ -43,4 +65,10 @@ static func from_dict(d: Dictionary) -> ShipOrder:
 		o.cost[StringName(good)] = int(d["cost"][good])
 	o.stage = int(d["stage"])
 	o.launch_tick = int(d.get("launch", -1))
+	var r: Dictionary = d.get("refit", {})
+	o.ship = int(r.get("ship", 0))
+	o.boat = r.get("boat", {})
+	o.arm = bool(r.get("arm", false))
+	o.waits = bool(r.get("waits", false))
+	o.called_off = bool(r.get("off", false))
 	return o

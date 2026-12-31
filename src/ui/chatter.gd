@@ -111,6 +111,10 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		var party := _sim.explorers.party_of(c)
 		out[&"mover" if party and party.settles() else &"scout_home" if party and party.stage == Expedition.Stage.HOME else &"scout"] = 6.0
 		return out
+	if c.act == Citizen.Act.WORK:
+		var yard: Building = _sim.buildings.buildings.get(c.building_id)
+		if yard and yard.order and yard.order.refits():
+			out[&"warship"] = 6.0
 	if c.act == Citizen.Act.LAMPS:
 		out[&"lamplighter"] = 6.0
 		return out

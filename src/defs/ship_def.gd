@@ -39,6 +39,11 @@ extends Resource
 @export var fittings := 0
 ## Pieces of blue cloth for its sails (0 = they stay as they are).
 @export var cloth := 0
+## Guns it can get in the big yard (0 = none; half of them on each side), what each stage of that takes, and barrels of
+## powder in its magazine. A barrel is good for one broadside.
+@export var guns := 0
+@export var arms_cost: Dictionary[StringName, int] = {}
+@export var powder := 0
 ## Compared with the others.
 @export var speed := 1.0
 ## Names offered to the player.

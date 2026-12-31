@@ -151,8 +151,12 @@ func step() -> void:
 			continue
 		for c: Citizen in present(b):
 			c.until_tick = maxi(c.until_tick, _sim.tick + 2)
-		if t == bang(0) and salutes[b.id].ship >= 0:
-			_thank(salutes[b.id].ship)
+		var s := salutes[b.id]
+		if t == bang(0) and s.ship >= 0:
+			_thank(s.ship)
+		if t == bang(s.guns - 1) + ANSWER and s.ship > 0 and _sim.fleet.boats.has(s.ship):
+			# a warship of ours answers with a whole broadside
+			_sim.gunnery.fire(_sim.fleet.boats[s.ship], _sim.gunnery.side_to(_sim.fleet.boats[s.ship], b.middle()))
 	if _sim.tick % 4 == 1 and daylight():
 		_look_out()
 
@@ -170,12 +174,12 @@ func _look_out() -> void:
 		var boat: Boat = _sim.fleet.boats[id]
 		var def := _sim.fleet.def_of(boat.kind)
 		if boat.phase == Boat.Phase.SAIL and (def.big or id == _sim.fleet.guests.boat_id):
-			_greet(id, boat.end_tick(), id == _sim.fleet.guests.boat_id)
+			_greet(id, boat.end_tick(), id == _sim.fleet.guests.boat_id, Gunnery.EARLIER if _sim.gunnery.ready(boat) else 0)
 
 
 ## One of the batteries welcomes it, if it is the right moment.
-func _greet(ship: int, there: int, guest: bool) -> void:
-	var left := there - _sim.tick
+func _greet(ship: int, there: int, guest: bool, earlier := 0) -> void:
+	var left := there - _sim.tick - earlier
 	if left > FROM or left < UNTIL or greeted.get(ship, 0) == there:
 		return
 	var best: Building = null
@@ -187,6 +191,17 @@ func _greet(ship: int, there: int, guest: bool) -> void:
 	greeted[ship] = there
 	# every second guest has a gun on board, the king's ship always
 	_begin(best, ship, guest and (ship == 0 or count % 2 == 0))
+
+
+## The governor has fired in the bay: the nearest battery with powder to spare answers. False = none can.
+func echo(at: Vector2, far: float) -> bool:
+	var best: Building = null
+	for b: Building in batteries():
+		if ready(b) and daylight() and b.input[POWDER] > FOR_GUESTS and b.middle().distance_to(at) < (best.middle().distance_to(at) if best else far):
+			best = b
+	if best:
+		_begin(best, -1, false)
+	return best != null
 
 
 func _begin(b: Building, ship: int, answered: bool) -> void:
@@ -238,6 +253,7 @@ func wants_to_buy() -> bool:
 		if def.third_outputs.has(GUN) or def.recipe_outputs.has(GUN):
 			return false
 		short = short or def.battery and guns(b) < GUNS
+	short = short or _sim.gunnery.short() > 0
 	return short and _sim.stockpile.amount(GUN) == 0
 
 
@@ -252,7 +268,7 @@ func burden(c: Citizen, cart: bool) -> float:
 ## Whether each iron works should cast a gun: only for a battery that waits, or for the reserve the player asked for.
 func _call_founders() -> void:
 	var works: Array[Building] = []
-	var short := RESERVE if reserve else 0
+	var short := (RESERVE if reserve else 0) + _sim.gunnery.short()
 	short -= _sim.stockpile.amount(GUN)
 	for h: Haul in _sim.logistics.hauls.values():
 		if h.good == GUN and h.loaded:

@@ -145,6 +145,11 @@ func cancel(building_id: int) -> void:
 	var b: Building = _sim.buildings.buildings.get(building_id)
 	if b == null or b.order == null:
 		return
+	if b.order.refits():
+		_sim.gunnery.call_off(b)
+		_wake(b)
+		refresh()
+		return
 	_give_back(b)
 	b.order = null
 	b.cycle_active = false
@@ -339,17 +344,21 @@ func _plan_launch(b: Building) -> void:
 	elif minute > LAUNCH_TO:
 		at += GameCalendar.MINUTES_PER_DAY - minute + LAUNCH_FROM
 	b.order.launch_tick = at
-	_sim.chronicle.add(&"ship_ready", [b.order.name])
+	if not b.order.called_off:
+		_sim.chronicle.add(&"ship_ready", [b.order.name])
 	_wake(b)
 	_sim.events.fleet_changed.emit()
 
 
 func _launch(b: Building) -> void:
-	var boat := Boat.new()
-	boat.id = _next_id
-	_next_id += 1
-	boat.name = b.order.name
-	boat.kind = b.order.kind
+	var again := b.order.refits()
+	var boat := _sim.gunnery.released(b.order) if again else Boat.new()
+	if not again:
+		boat.id = _next_id
+		_next_id += 1
+		boat.name = b.order.name
+		boat.kind = b.order.kind
+	boat.phase = Boat.Phase.SLIDE
 	boat.yard = b.id
 	# faster and faster down the slipway, then the water stops it. The stern goes first.
 	var angle := b.rotation * 90.0 + 180.0
@@ -365,7 +374,8 @@ func _launch(b: Building) -> void:
 		z = minf(z + speed, end)
 		boat.add_key(time, ShoreFace.at(b, 0.0, z), angle)
 	boats[boat.id] = boat
-	_sim.chronicle.add(&"ship_launched", [boat.name])
+	if not again:
+		_sim.chronicle.add(&"ship_launched", [boat.name])
 	_wake(b)
 	_sim.events.fleet_changed.emit()
 
@@ -757,7 +767,9 @@ static func _pull(boat: Boat, time: float, from: Vector2, to: Vector2, angle: fl
 # --- save ---------------------------------------------------------------------------------------------------
 
 func on_building_removed(b: Building) -> void:
-	if b.order:
+	if b.order and b.order.refits():
+		_sim.gunnery.on_yard_removed(b)
+	elif b.order:
 		_give_back(b)
 
 

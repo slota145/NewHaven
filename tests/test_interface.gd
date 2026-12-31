@@ -138,7 +138,7 @@ func _stroll(game: Node) -> void:
 		await _frames(1)
 		_inside(mode.controls.note_box(), screen, "the word on top, %d" % wide)
 		check(mode.controls.note_box().get_global_rect().position.y >= TimeBar.HEIGHT, "under the top row")
-		mode.controls.sail(true)
+		mode.controls.sail(true, true)
 		var beside: Array[Rect2] = []
 		for one: Control in mode.controls.knobs():
 			var r := one.get_global_rect()

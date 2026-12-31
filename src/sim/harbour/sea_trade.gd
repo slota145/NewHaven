@@ -76,7 +76,7 @@ class Dock:
 			return trade._fleet.ferries.short(ferry, boat, good)
 		if good == Letters.GOLD or not trade.sale.has(good):
 			return -there
-		if boat.cargo.has(Letters.GOLD) or boat.leaving:
+		if boat.cargo.has(Letters.GOLD) or boat.leaving or trade._sim.gunnery.awaited(boat.id):
 			return 0
 		return mini(trade.surplus(good), room())
 
@@ -171,7 +171,7 @@ func price(good: StringName) -> float:
 
 ## How gladly they buy from this ship.
 func renown_of(boat: Boat) -> float:
-	return _fleet.def_of(boat.kind).renown * (SUN_RENOWN if boat.sun else 1.0) * (SAILS_RENOWN if boat.blue_sails else 1.0)
+	return _fleet.def_of(boat.kind).renown * (SUN_RENOWN if boat.sun else 1.0) * (SAILS_RENOWN if boat.blue_sails else 1.0) * (Gunnery.RENOWN if boat.guns else 1.0)
 
 
 ## It has no sun yet, and there has been amber here.
@@ -297,7 +297,7 @@ func step() -> void:
 	var tick := _sim.tick
 	var voyage := _fleet.voyage
 	for boat: Boat in _fleet.boats.values():
-		if not trades(boat) or _sim.explorers.of_ship(boat.id) or _fleet.ferries.has(boat.id):
+		if not trades(boat) or _sim.explorers.of_ship(boat.id) or _fleet.ferries.has(boat.id) or _sim.gunnery.awaited(boat.id):
 			continue
 		if boat.phase == Boat.Phase.VOYAGE and tick >= boat.end_tick():
 			voyage.vanish(boat, _sim.tarring.days_away(boat, AWAY_DAYS))

@@ -4,8 +4,8 @@ extends RefCounted
 
 ## SLIDE: down the slipway. REST: afloat, before its way is planned. SAIL: under way. MOORED: at a deck or at anchor.
 ## OUT: on a fishing trip, until it turns for home. VOYAGE: outward bound for the Old CoastSites. AWAY: out of sight.
-## HELM: the governor steers it (GovernorHelm).
-enum Phase { SLIDE, REST, SAIL, MOORED, OUT, VOYAGE, AWAY, HELM }
+## HELM: the governor steers it (GovernorHelm). TO_YARD: on its way to the slipway, HAUL: up on it (Gunnery).
+enum Phase { SLIDE, REST, SAIL, MOORED, OUT, VOYAGE, AWAY, HELM, TO_YARD, HAUL }
 
 var id := 0
 ## ShipDef.
@@ -56,12 +56,23 @@ var tar := 0
 ## It has iron fittings (HullFitting), and pieces on board that wait to be nailed on.
 var fitted := false
 var fittings := 0
+## A warship (Gunnery): its guns, barrels of powder in the magazine, and others that wait to be stowed; when it last fired,
+## and which side (1 = its +x, -1 = the other, 0 = both).
+var guns := 0
+var powder := 0
+var kegs := 0
+var fired_tick := -1
+var fired_side := 0
 ## It belongs to another of our settlements (Ferries).
 var visitor := false
 
 
 func pose(time: float) -> Vector3:
 	return Ship.pose_on(track, time)
+
+
+func start_tick() -> float:
+	return track[0] / 100.0
 
 
 func end_tick() -> int:
@@ -82,7 +93,7 @@ func sails(time: float) -> float:
 		return k
 	if phase == Phase.VOYAGE:
 		return smoothstep(0.0, 12.0, time - set_tick)
-	if phase != Phase.SAIL:
+	if phase != Phase.SAIL and phase != Phase.TO_YARD:
 		return 0.0
 	return smoothstep(0.0, 12.0, time - set_tick) * (1.0 - smoothstep(0.0, 12.0, time - furl_tick))
 
@@ -119,6 +130,8 @@ func to_dict() -> Dictionary:
 		d["tar"] = [tarred_until, tar]
 	if fitted or fittings:
 		d["fit"] = [fitted, fittings]
+	if guns:
+		d["guns"] = [guns, powder, kegs, fired_tick, fired_side]
 	return d
 
 
@@ -164,4 +177,11 @@ static func from_dict(d: Dictionary) -> Boat:
 	var fit: Array = d.get("fit", [false, 0])
 	b.fitted = bool(fit[0])
 	b.fittings = int(fit[1])
+	var war: Array = d.get("guns", [])
+	if not war.is_empty():
+		b.guns = int(war[0])
+		b.powder = int(war[1])
+		b.kegs = int(war[2])
+		b.fired_tick = int(war[3])
+		b.fired_side = int(war[4])
 	return b

@@ -303,7 +303,7 @@ func _go_on(h: Hand) -> bool:
 			if _sim.tick >= h.until or not outdoors() or h.spot not in _sim.harbour.layout.props:
 				_send_back(h)
 		Phase.GOING:
-			if _sim.tick >= h.walk.arrive_tick:
+			if h.walk and _sim.tick >= h.walk.arrive_tick:
 				_sim.paths.tread(h.walk.cells)
 				h.walk = null
 	return h.phase != Phase.GOING or h.walk != null

@@ -15,6 +15,8 @@ const CALL_EVERY := 5
 const SANDS := ["Mielizna! Dno też chciało poznać gubernatora.", "Piasek. Sternik udaje, że tak miało być.", "Stoimy na mieliźnie. Suwak na „Wstecz” i spływamy."]
 const EDGE := "Dalej jest już wielkie morze. Kapitan mówi: jeszcze nie dziś!"
 const SHIPS := ["Puk! Przepraszamy sąsiada, to tylko burta.", "Za blisko! Ktoś na drugim statku rozlał herbatę.", "Stuknięcie na dzień dobry. Farba wytrzymała."]
+const FIRE := ["„%s” wita całą zatokę! Trzymaj kapelusz!", "Salwa z „%s”! Śledzie proszą o ciszę.", "„%s” kaszle dymem na wiwat!"]
+const LOADING := ["Chwilka, kanonierzy wycierają nosy i ładują.", "Jeszcze ładujemy! Armaty nie lubią pośpiechu."]
 const REFUSED: Dictionary[int, String] = {
 	GovernorHelm.No.STORM: "Sztorm! Sternik kładzie się na trapie i nie puszcza.",
 	GovernorHelm.No.SHIP: "Chwilę, w porcie manewruje duży okręt.",
@@ -125,6 +127,20 @@ func act() -> void:
 		_mode.controls.note("Sternik przejmuje koło. Płyniemy do pomostu.")
 
 
+## All guns, with powder alone.
+func fire() -> void:
+	if state != State.STEERING:
+		return
+	if _boat.powder <= 0:
+		_mode.controls.note("Prochownia pusta. Załoga przyniesie proch, gdy wrócimy do pomostu.")
+		return
+	if not _sim.gunnery.ready(_boat):
+		_mode.controls.note(LOADING[randi() % LOADING.size()])
+		return
+	_sim.submit(GovernorFiresCommand.new())
+	_mode.controls.note(FIRE[randi() % FIRE.size()] % _boat.name)
+
+
 ## Out of the picture, wherever the ship is: it comes home without the governor.
 func leave() -> void:
 	if _sim.governor.helm.aboard or _asked_for:
@@ -160,11 +176,12 @@ func step(rudder: float, delta: float) -> void:
 			if _sim.governor.helm.afloat():
 				helm.start(_boat.pose(_sim.tick))
 				state = State.STEERING
-				_mode.controls.sail(true)
+				_mode.controls.sail(true, Gunnery.armed(_boat))
 		State.STEERING:
 			_note_ships()
 			helm.step(rudder, _mode.controls.sails, delta)
 			_mode.controls.sails_set = helm.sail
+			_mode.controls.hush(not _sim.gunnery.ready(_boat))
 			# also while the game is paused, or the ship would have to leap afterwards
 			_since += delta
 			if _sent != _sim.tick or _since > 0.25:

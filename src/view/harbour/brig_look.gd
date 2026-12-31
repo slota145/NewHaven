@@ -28,6 +28,7 @@ func _init() -> void:
 	wake = 1.0
 	tall = 6.0
 	name_width = 2.6
+	streamer = Vector3(0, 15.0, ShipMesh.FORE_MAST)
 
 
 func bow_at(y: float) -> float:
@@ -83,6 +84,15 @@ func rig() -> ShipRig:
 
 func foam() -> ArrayMesh:
 	return ShipMesh.foam()
+
+
+## Where an ordinary brig has round windows in its belt.
+func gun_ports() -> Array[Vector3]:
+	return _ports(1.2, [-3.4, -1.2, 2.2, 4.4])
+
+
+func _repainted() -> ArrayMesh:
+	return ShipGuns.painted(hull(7.0), GREEN, 2.2)
 
 
 func name_board(s: int) -> Transform3D:

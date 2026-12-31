@@ -30,13 +30,9 @@ func _has_it(boat: Boat) -> bool:
 	return boat.fitted
 
 
-func _others() -> bool:
-	return _sim.tarring.ship != 0
-
-
 ## Goods that go into the hold of a ship.
 func hold(boat: Boat) -> int:
-	return roundi(_sim.fleet.def_of(boat.kind).hold * (ROOMIER if boat.fitted else 1.0))
+	return roundi(_sim.fleet.def_of(boat.kind).hold * (ROOMIER if boat.fitted else 1.0) * (Gunnery.ROOM if boat.guns else 1.0))
 
 
 func _done(boat: Boat) -> void:

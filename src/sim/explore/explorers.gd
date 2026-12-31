@@ -149,6 +149,8 @@ func trouble(boat_id: int) -> String:
 		return "Kuter pilnuje śledzi"
 	if _sim.fleet.ferries.has(boat_id):
 		return "Statek kursuje między osadami"
+	if _sim.gunnery.awaited(boat_id):
+		return "Statek zaraz wchodzi na pochylnię"
 	if boat.phase != Boat.Phase.MOORED:
 		return "Statek jest teraz w drodze"
 	if _sim.fleet.voyage.foot(boat) < 0:

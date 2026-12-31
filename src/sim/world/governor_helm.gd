@@ -43,7 +43,7 @@ func boat() -> Boat:
 ## One of ours that lies at a pier with nothing else to do.
 func suits(b: Boat) -> bool:
 	return b != null and not b.visitor and b.id != _sim.fleet.guests.boat_id and b.phase == Boat.Phase.MOORED and b.crew.is_empty() and not b.leaving \
-		and gangway(b) >= 0 and _sim.explorers.of_ship(b.id) == null and not _sim.fleet.ferries.has(b.id)
+		and gangway(b) >= 0 and _sim.explorers.of_ship(b.id) == null and not _sim.fleet.ferries.has(b.id) and not _sim.gunnery.awaited(b.id)
 
 
 ## The cell of the deck beside it (-1 = it lies at anchor).
@@ -77,7 +77,7 @@ func board(id: int) -> void:
 		return
 	# everybody who is ashore or at work on it has to come back first (all are asked)
 	var busy := false
-	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.chores.recall(id)]:
+	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.stowing.recall(id), _sim.chores.recall(id)]:
 		busy = busy or one
 	if busy:
 		return

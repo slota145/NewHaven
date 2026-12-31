@@ -810,6 +810,13 @@ const LINES: Dictionary[StringName, Array] = {
 		"Smoła pachnie przygodą. I trochę moim płaszczem.",
 		"Deska po desce i nagle: okręt! Za każdym razem mnie to dziwi.",
 	],
+	&"warship": [
+		"Dziury w burcie! Specjalnie! Pierwszy raz mi za to płacą.",
+		"Nowe okna z widokiem na morze. Tylko coś w nich stoi.",
+		"Ładny okręt. Teraz jeszcze kaszle.",
+		"Pytam, do kogo będzie strzelał. „Na wiwat”. Uff.",
+		"Klapy skrzypią. Oliwy dajcie, bo wróg nas usłyszy i się roześmieje!",
+	],
 	&"big_shipyard": [
 		"Chodzę w kole od rana. Widoki się nie zmieniają.",
 		"Ten okręt jest większy od mojego domu. I ma lepszy taras.",

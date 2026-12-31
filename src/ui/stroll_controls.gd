@@ -8,6 +8,7 @@ signal waved
 signal left
 signal wardrobe
 signal acted
+signal fired
 signal tapped(at: Vector2)
 
 const REACH := 74.0
@@ -66,6 +67,7 @@ var _held := -1
 var _down_now := Fingers.Held.new()
 ## At the helm: the thumb only steers, the lever says how much sail there should be (1 = all, 0 = none, -1 = astern).
 var at_sea := false
+var armed := false
 var sails := 0.0
 ## How much is set by now, for the picture.
 var sails_set := 0.0
@@ -84,6 +86,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_knob(waved, "wave", "Machaj", 92.0, Vector2(118, 128))
 	_knob(wardrobe, "hat", "Strój", 66.0, Vector2(105, 250))
+	_knob(fired, "bell", "Ognia!", 84.0, Vector2(105, 250))
+	_knobs[-1].picture.texture = UiTheme.icon("good_cannon")
+	_knobs[-1].node.hide()
 	_knob(left, "gull", "Z góry", 66.0, Vector2(105, 352))
 	_knob(acted, "bench", "", 92.0, Vector2(236, 128))
 	_act = _knobs[-1]
@@ -146,7 +151,8 @@ func _make_lever() -> void:
 
 
 ## The thumb steers and the lever is there, or the governor is on their feet again.
-func sail(on: bool) -> void:
+## guns: a warship, with a knob to fire them.
+func sail(on: bool, guns := false) -> void:
 	at_sea = on
 	sails = 0.0
 	sails_set = 0.0
@@ -156,6 +162,9 @@ func sail(on: bool) -> void:
 	for k: Knob in _knobs:
 		if k.emits == wardrobe:
 			k.node.visible = not on
+		elif k.emits == fired:
+			k.node.visible = on and guns
+			armed = on and guns
 	queue_redraw()
 
 
@@ -311,6 +320,13 @@ func _arrange() -> void:
 
 
 ## Everything on the screen, for the test of the interface.
+## Not to be fired just now: the gunners are loading, or there is no powder.
+func hush(quiet: bool) -> void:
+	for k: Knob in _knobs:
+		if k.emits == fired:
+			k.picture.modulate = Color(0.55, 0.55, 0.55, 0.75) if quiet else Color.WHITE
+
+
 func knobs() -> Array[Control]:
 	var out: Array[Control] = []
 	for k: Knob in _knobs:
@@ -368,6 +384,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var k := event as InputEventKey
 		if k.pressed and not k.echo and k.physical_keycode == KEY_E:
 			waved.emit()
+		elif k.pressed and not k.echo and k.physical_keycode == KEY_G and armed:
+			fired.emit()
 		elif k.pressed and not k.echo and k.physical_keycode in [KEY_F, KEY_SPACE] and _doing != "":
 			acted.emit()
 			get_viewport().set_input_as_handled()

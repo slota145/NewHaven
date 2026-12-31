@@ -353,7 +353,7 @@ func ships_in() -> Dictionary[int, Array]:
 		out[0] = [_sim.region.index(king.berth.foot.x, king.berth.foot.y), FROM_KING, king.name]
 	for id: int in _sim.fleet.boats:
 		var boat: Boat = _sim.fleet.boats[id]
-		if boat.phase != Boat.Phase.MOORED or boat.leaving or not _sim.fleet.has_sailors(boat):
+		if boat.phase != Boat.Phase.MOORED or boat.leaving or _sim.gunnery.awaited(id) or not _sim.fleet.has_sailors(boat):
 			continue
 		var guest := id == _sim.fleet.guests.boat_id
 		if guest and (_sim.fleet.guests.leaving or _sim.tick > _sim.fleet.guests.leave_tick - 2 * 60):

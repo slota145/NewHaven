@@ -45,6 +45,11 @@ var _order: Button
 var _offered := ""
 var _ship_name: LineEdit
 var _cancel_ship: Button
+## One of our big ships gets guns, or loses them; with more of them the arrow goes on to the next.
+var _arms_row: HBoxContainer
+var _arms: Button
+var _next_ship: Button
+var _arms_for := 0
 var _board: Button
 ## A salute just for joy (a battery), and guns for the stores (the iron works).
 var _salute: Button
@@ -143,6 +148,26 @@ func _ready() -> void:
 	_cancel_ship = UiStyle.button("Anuluj zamówienie", Vector2(0, 44), 17)
 	_cancel_ship.pressed.connect(func() -> void: _sim.submit(OrderShipCommand.new(_id, "", true)))
 	stack.add_child(_cancel_ship)
+	_arms_row = HBoxContainer.new()
+	_arms_row.add_theme_constant_override("separation", 8)
+	stack.add_child(_arms_row)
+	_arms = UiStyle.button("", Vector2(0, 48), 16)
+	_arms.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_arms.icon = UiTheme.icon("good_cannon")
+	_arms.expand_icon = true
+	_arms.add_theme_constant_override("icon_max_width", 34)
+	_arms.clip_text = true
+	_arms.pressed.connect(func() -> void:
+		var boat := _arms_boat()
+		if boat:
+			_sim.submit(ArmShipCommand.new(_id, boat.id, not Gunnery.armed(boat))))
+	_arms_row.add_child(_arms)
+	_next_ship = UiStyle.button("›", Vector2(52, 48), 24)
+	_next_ship.tooltip_text = "Następny statek"
+	_next_ship.pressed.connect(func() -> void:
+		_arms_for += 1
+		_refresh())
+	_arms_row.add_child(_next_ship)
 	_board = UiStyle.button("Tablica portu", Vector2(0, 50), 19)
 	_board.pressed.connect(board_wanted.emit)
 	stack.add_child(_board)
@@ -346,6 +371,22 @@ func _choose_ship(def: ShipDef, card: Button) -> void:
 	_refresh()
 
 
+## The ship the button is about: those without guns come first.
+func _arms_boat() -> Boat:
+	var all := _sim.gunnery.candidates()
+	all.sort_custom(func(a: Boat, c: Boat) -> bool: return a.guns < c.guns or a.guns == c.guns and a.id < c.id)
+	return all[_arms_for % all.size()] if not all.is_empty() else null
+
+
+func _arms_lines(lines: PackedStringArray, boat: Boat) -> void:
+	if Gunnery.armed(boat):
+		lines.append("Działa z „%s” wrócą do magazynu, a w ładowni znów będzie więcej miejsca." % UiTheme.plain(boat.name))
+	elif not _sim.gunnery.allowed():
+		lines.append("Okręt wojenny: najpierw przywilej „%s” z Księgi Przywilejów." % _sim.privileges.def(&"black_powder").title)
+	else:
+		lines.append("Okręt wojenny: %d etapy, na każdy %s. Zabierze mniej towaru, ale kupcy zapłacą o 1/10 więcej, bo nikt go nie zaczepi." % [Gunnery.STAGES, UiStyle.goods_text(_sim.fleet.def_of(boat.kind).arms_cost, _goods)])
+
+
 func _order_ship() -> void:
 	_ship_name.release_focus()
 	_sim.submit(OrderShipCommand.new(_id, _ship_name.text, false, _kind))
@@ -408,6 +449,15 @@ func _refresh() -> void:
 	if _order_row.visible and _ship_name.text == "" and not _ship_name.has_focus():
 		_offer_name()
 	_kinds.visible = _order_row.visible
+	var warship := _arms_boat() if _order_row.visible and ShoreFace.yard(b).big else null
+	_arms_row.visible = warship != null
+	if warship:
+		_arms.text = "Zdejmij działa: „%s”" % warship.name if Gunnery.armed(warship) else "Uzbrój „%s”: %d dział" % [warship.name, _sim.gunnery.guns_of(warship)]
+		_arms.disabled = not Gunnery.armed(warship) and not _sim.gunnery.allowed()
+		_next_ship.visible = _sim.gunnery.candidates().size() > 1
+	_cancel_ship.text = "Anuluj przebudowę" if b.order and b.order.refits() else "Anuluj zamówienie"
+	if b.order and b.order.called_off:
+		_cancel_ship.visible = false
 	_pause.visible = b.done and producer
 	_crops.visible = b.done and def != null and def.garden
 	if _crops.visible and b.crop != _crops.current and b.crop != &"":
@@ -880,15 +930,19 @@ func _show_yard(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 			lines.append(ship.description)
 		var cost := def.recipe_inputs if ship.stage_cost.is_empty() else ship.stage_cost
 		lines.append("%d etapów budowy, na każdy %s." % [ShipOrder.STAGES, UiStyle.goods_text(cost, _goods)])
+		if _arms_row.visible:
+			_arms_lines(lines, _arms_boat())
 	else:
 		var ship := _sim.fleet.def_of(b.order.kind)
 		lines.append("%s „%s”" % [ship.display_name if ship.display_name != "" else "Kuter", UiTheme.plain(b.order.name)])
+		if b.order.refits():
+			lines.append("Wraca na wodę bez zmian" if b.order.called_off else "Przebudowa na okręt wojenny" if b.order.arm else "Działa schodzą na brzeg")
 		if b.order.ready():
 			var left := maxi(b.order.launch_tick - _sim.tick, 0) if b.order.launch_tick >= 0 else 0
 			@warning_ignore("integer_division")
 			lines.append("Wodowanie za %d h %02d min!" % [left / 60, left % 60])
 		else:
-			lines.append("Etap %d z %d: %s" % [b.order.stage + 1, ShipOrder.STAGES, ShipOrder.STAGE_TEXT[b.order.stage]])
+			lines.append("Etap %d z %d: %s" % [b.order.stage + 1, b.order.stages(), b.order.stage_text()])
 			lines.append(_status_line(status))
 			lines.append("Na miejscu: %s" % (UiStyle.goods_text(b.input, _goods) if _any(b.input) else "nic"))
 	var team: PackedStringArray = []
@@ -900,10 +954,10 @@ func _show_yard(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 		if boat.yard == b.id:
 			names.append("„%s”" % UiTheme.plain(boat.name))
 	if not names.is_empty():
-		lines.append("Zbudowane tutaj: %s" % ", ".join(names))
+		lines.append("Stąd zeszły na wodę: %s" % ", ".join(names))
 	_set_places(b, def)
 	_write(lines)
-	_bar.value = built / ShipOrder.STAGES
+	_bar.value = built / (b.order.stages() if b.order else ShipOrder.STAGES)
 	_bar.visible = b.order != null
 	_pause.text = "Wznów" if b.paused else "Wstrzymaj"
 

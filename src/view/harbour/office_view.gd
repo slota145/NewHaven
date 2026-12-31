@@ -327,7 +327,7 @@ func _sail(b: Building) -> Vector3:
 	if king and king.phase != Ship.Phase.MOORED:
 		ways.append(king.pose(_sim.tick))
 	for boat: Boat in _sim.fleet.boats.values():
-		if boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT, Boat.Phase.VOYAGE, Boat.Phase.HELM]:
+		if boat.phase in [Boat.Phase.SAIL, Boat.Phase.OUT, Boat.Phase.VOYAGE, Boat.Phase.HELM, Boat.Phase.TO_YARD]:
 			ways.append(boat.pose(_sim.tick))
 	for w: Vector3 in ways:
 		var far := Vector2(w.x - here.x, w.y - here.z).length()

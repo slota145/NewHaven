@@ -36,6 +36,9 @@ const WHEEL := Vector3(8.6, 2.0, -5.0)
 const WHEEL_RADIUS := 1.75
 const PICK := Vector3(6.9, 0, 1.2)
 const PIT := Vector3(8.0, 0, 7.4)
+## Where ships are hauled up: the capstan, and the block at the head of the slip.
+const CAPSTAN := Vector3(6.1, BuildingModels.FLOOR_Y, -14.4)
+const HEAD_BLOCK := Vector3(0.0, BuildingModels.FLOOR_Y, -12.9)
 const POND := Rect2(10.6, -8.6, 2.8, 15.6)
 const STEAM := Vector3(7.2, 0, 12.2)
 ## Boards beside the ship to stand on, over the rails (where they are: ShipLook.boards_at).
@@ -419,6 +422,29 @@ static func sling_mesh(mast: bool) -> ArrayMesh:
 	for i: int in 3:
 		for k: int in 3:
 			m.box(Vector3(-0.31 + k * 0.21, y + i * 0.12, -2.3 + 0.12 * i), Vector3(-0.12 + k * 0.21, y + i * 0.12 + 0.1, 2.3 - 0.1 * k), YardParts.tint(PLANK, 0.92 + 0.05 * ((i + k) % 3)), true)
+	return m.build()
+
+
+## A gun without its carriage, on its way into the ship.
+static func gun_sling() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	for s: int in [-1, 1]:
+		m.beam(Vector3.ZERO, Vector3(0, -1.1, s * 0.55), 0.06, ROPE)
+		m.box(Vector3(-0.29, -1.62, s * 0.55 - 0.05), Vector3(0.29, -1.05, s * 0.55 + 0.05), ROPE, true)
+	var barrel := MeshBuilder.new()
+	BatteryModels.barrel(barrel)
+	m.append(barrel, Transform3D(Basis.IDENTITY, Vector3(0, -1.34, -0.18)))
+	return m.build()
+
+
+## A stout post with a wheel for the rope.
+static func block_mesh() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	for s: int in [-1, 1]:
+		m.box(Vector3(s * 0.3 - 0.12, 0, -0.2), Vector3(s * 0.3 + 0.12, 0.95, 0.2), WOOD)
+	m.box(Vector3(-0.42, 0.85, -0.16), Vector3(0.42, 1.05, 0.16), TIMBER)
+	m.box(Vector3(-0.17, 0.32, -0.2), Vector3(0.17, 0.72, 0.2), IRON, true)
+	m.box(Vector3(-0.1, 0.38, -0.24), Vector3(0.1, 0.66, 0.24), LIGHT, true)
 	return m.build()
 
 

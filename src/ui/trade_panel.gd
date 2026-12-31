@@ -382,6 +382,10 @@ static func hull_text(sim: Simulation, boat: Boat) -> String:
 	if sim.tarring.ship == boat.id:
 		return "\nZałoga smołuje kadłub" if sim.tarring.since else "\nZałoga nosi smołę: %d z %d" % [boat.tar, sim.tarring.needs(boat)]
 	var fitted := "\nOkuty: zabiera o 1/4 więcej" if boat.fitted else ""
+	if Gunnery.armed(boat):
+		fitted += "\n%s Okręt wojenny: %d dział, proch %d z %d" % [UiTheme.inline("icons/good_cannon"), boat.guns, boat.powder, sim.gunnery.magazine(boat)]
+		if sim.stowing.ship == boat.id:
+			fitted += " (załoga nosi beczułki)"
 	if sim.fitting.ship == boat.id:
 		return "\nZałoga przybija okucia" if sim.fitting.since else "\nZałoga nosi okucia: %d z %d" % [boat.fittings, sim.fitting.needs(boat)]
 	if not sim.tarring.tarred(boat):
@@ -403,12 +407,16 @@ static func ship_text(sim: Simulation, boat: Boat, goods: Dictionary[StringName,
 			return "właśnie zeszła na wodę"
 		Boat.Phase.HELM:
 			return "pływa po zatoce z gubernatorem za kołem"
+		Boat.Phase.TO_YARD, Boat.Phase.HAUL:
+			return "wchodzi na pochylnię stoczni"
 		Boat.Phase.SAIL:
 			return "wraca ze złotem: %d" % boat.cargo[Letters.GOLD] if boat.cargo.has(Letters.GOLD) else "płynie na swoje miejsce"
 		Boat.Phase.VOYAGE:
 			return "płynie na kontynent. Przywiezie złoto: %d" % boat.earned
 		Boat.Phase.AWAY:
 			return "jest na kontynencie. Wróci %s ze złotem: %d" % [PortPanel.days_text(sim, maxi(boat.back_tick, sim.tick)), boat.earned]
+	if sim.gunnery.awaited(boat.id):
+		return "czeka na załogę i płynie na pochylnię"
 	if trade.foot(boat) < 0:
 		return "stoi na kotwicy. " + UiTheme.colored("Potrzebuje wolnego pomostu, do którego tragarze dojdą z magazynu", UiTheme.RED)
 	if boat.cargo.has(Letters.GOLD):

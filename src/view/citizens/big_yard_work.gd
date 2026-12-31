@@ -101,6 +101,31 @@ static func from_crane(at: Vector3) -> float:
 	return atan2(at.x - BigYardModels.CRANE.x, at.z - BigYardModels.CRANE.z)
 
 
+## A ship that gets its guns looks to the people like the planking and the tarring of a new one.
+static func like(o: ShipOrder, built: float) -> float:
+	if not o.refits():
+		return built
+	var stage := mini(floori(built), o.stages() - 1)
+	return (5.0 if stage == o.stages() - 1 else 3.0) + minf(built - stage, 0.999)
+
+
+## Radians the capstan has gone round for a ship on the ropes.
+const PER_METRE := 0.85
+
+static func turned(b: Building, boat: Boat, time: float) -> float:
+	return (BigShipOnStocks.far_out(b, boat, boat.start_tick()) - BigShipOnStocks.far_out(b, boat, time)) * PER_METRE
+
+
+## A ship is hauled up: four go round the capstan, two watch the bow come and wave it in.
+static func haul(spot: int, round_: float, moves: bool) -> ShipWork.Job:
+	if spot % 6 >= 4:
+		return launch(4 if spot % 6 == 4 else 0, 99.0) if not moves else ShipWork._job(Vector2(-5.7, 5.5 if spot % 6 == 4 else -1.0), 55.0, &"wave")
+	var a := round_ + (spot % 6) * PI * 0.5
+	# behind the end of a bar, along the circle
+	var at := Vector2(BigYardModels.CAPSTAN.x, BigYardModels.CAPSTAN.z) + Vector2(cos(a), sin(a)) * 1.1 - Vector2(-sin(a), cos(a)) * 0.5
+	return ShipWork._job(at, rad_to_deg(atan2(-sin(a), cos(a))), &"capstan" if moves else &"stand", round_ * 1.1)
+
+
 static func launch(spot: int, minutes: float) -> ShipWork.Job:
 	var places: Array[Vector2] = [Vector2(-5.7, 2.0), Vector2(5.8, -9.0), Vector2(5.9, 4.0), Vector2(5.9, 9.5), Vector2(-5.7, 7.5), Vector2(-5.7, -3.0)]
 	var at := places[spot % 6]

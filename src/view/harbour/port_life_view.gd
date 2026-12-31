@@ -576,7 +576,7 @@ func note_ships() -> void:
 	for boat: Boat in _sim.fleet.boats.values():
 		_hulls.append(_cutter(boat.pose(_sim.tick), (14.5 if boat.phase == Boat.Phase.SLIDE else 11.5) + ShipLook.of(boat.kind).tall, _sim.fleet.def_of(boat.kind)))
 	for b: Building in _sim.fleet.yards():
-		if b.order and b.order.stage > 0:
+		if b.order and (b.order.stage > 0 or b.order.refits() and not b.order.waits):
 			var at := ShoreFace.at(b, 0.0, ShoreFace.stocks(b, _sim.fleet.def_of(b.order.kind)))
 			_hulls.append(_cutter(Vector3(at.x, at.y, b.rotation * PI * 0.5 + PI), 14.5 + ShipLook.of(b.order.kind).tall, _sim.fleet.def_of(b.order.kind)))
 

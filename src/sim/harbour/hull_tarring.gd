@@ -78,7 +78,10 @@ func _has_it(boat: Boat) -> bool:
 
 ## Somebody else is busy at a ship: one job at a time.
 func _others() -> bool:
-	return _sim.fitting.ship != 0
+	for job: HullTarring in [_sim.tarring, _sim.fitting, _sim.stowing]:
+		if job != self and job.ship:
+			return true
+	return false
 
 
 func tarred(boat: Boat) -> bool:
@@ -166,7 +169,7 @@ func _late() -> bool:
 ## Our own ship, not tarred this year, and there is enough for all of it.
 func wants(boat: Boat) -> bool:
 	var def := _sim.fleet.def_of(boat.kind)
-	return needs(boat) > 0 and not def.foreign and not boat.visitor and not boat.leaving and not _has_it(boat) \
+	return needs(boat) > 0 and not def.foreign and not boat.visitor and not boat.leaving and not _sim.gunnery.awaited(boat.id) and not _has_it(boat) \
 		and on_board(boat) + _sim.stockpile.amount(good) >= needs(boat)
 
 

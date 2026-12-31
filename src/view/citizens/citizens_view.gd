@@ -751,6 +751,9 @@ func _process(delta: float) -> void:
 			for b: Building in _sim.battery.batteries():
 				for thing: Array in gunners.things(b):
 					_show_load(thing[0], thing[1])
+		if fleet:
+			for thing: Array in fleet.smoke():
+				_show_load(thing[0], thing[1])
 		_blossom_bees()
 		_granaries(time)
 		_storehouses(time)
@@ -2286,7 +2289,11 @@ func _ship_job(c: Citizen, b: Building, def: BuildingDef) -> ShipWork.Job:
 	var spot := _spot_of(c, def)
 	var big := ShoreFace.yard(b).big
 	if b.status == ProductionSystem.Status.WORKING:
-		return BigYardWork.job(spot, ShipOrder.built(b, def, _part_of_tick()), ShipLook.of(b.order.kind).boards_at.x + 0.65 if b.order else 4.0, BigYardModels.dry_to(ShipyardModels.high_of(b))) if big else ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
+		return BigYardWork.job(spot, BigYardWork.like(b.order, ShipOrder.built(b, def, _part_of_tick())) if b.order else 0.0, ShipLook.of(b.order.kind).boards_at.x + 0.65 if b.order else 4.0, BigYardModels.dry_to(ShipyardModels.high_of(b))) if big else ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
+	var hauled: Boat = _sim.fleet.boats.get(b.order.ship) if b.order and b.order.waits else null
+	if hauled and hauled.phase == Boat.Phase.HAUL:
+		var time := _sim.tick + _part_of_tick()
+		return BigYardWork.haul(spot, BigYardWork.turned(b, hauled, time), time > hauled.start_tick() + Gunnery.TIE)
 	if b.order and b.order.launch_tick >= 0:
 		var left := b.order.launch_tick - _sim.tick - _part_of_tick()
 		return BigYardWork.launch(spot, left) if big else ShipWork.launch(spot, left)
@@ -2334,6 +2341,8 @@ func _ship_pose(c: Citizen, b: Building, def: BuildingDef, chop: float, at: Tran
 				var middle := at.origin + turn * Vector3(0, 0, -0.95 if shared else 0.0) + at.basis * Vector3(-0.2, 1.47, 0)
 				_show_load(&"long_plank", Transform3D(turn, middle))
 			return 54.0 + walked * 0.99
+		&"capstan":
+			return PUSHING + walked * 0.99
 		&"walk":
 			return 1.0 + walked
 		&"wave":

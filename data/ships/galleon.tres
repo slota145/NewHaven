@@ -27,4 +27,10 @@ lookout = 360.0
 tar = 8
 fittings = 10
 cloth = 24
+guns = 12
+arms_cost = Dictionary[StringName, int]({
+&"cannon": 3,
+&"planks": 12
+})
+powder = 4
 names = Array[String](["Złoty Konik", "Królowa Mórz", "Jego Wielkość", "Słońce Osady", "Nie Ma Mocnych", "Pani Admirałowa", "Wielka Ciotka", "Szczyt Skromności", "Trzy Maszty Radości", "Złota Korona", "Duma Króla", "Morski Pałac"])

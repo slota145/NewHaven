@@ -40,6 +40,8 @@ var sun := Vector3(0, 2.1, 6.0)
 var sun_size := 0.7
 ## Room for the name on the bow (m).
 var name_width := 1.75
+## Where the long pennant of a warship flies.
+var streamer := Vector3.ZERO
 var _meshes: Dictionary[StringName, ArrayMesh] = {}
 
 
@@ -97,8 +99,8 @@ func dressing() -> Array[ArrayMesh]:
 
 ## Parts of the finished ship, made once for all ships of the kind.
 func ready_parts() -> Array[ArrayMesh]:
-	if _meshes.is_empty():
-		_meshes = {&"hull": hull(7.0), &"rigging": rigging(1.0), &"boards": boards(), &"foam": foam()}
+	if not _meshes.has(&"hull"):
+		_meshes.merge({&"hull": hull(7.0), &"rigging": rigging(1.0), &"boards": boards(), &"foam": foam()} as Dictionary[StringName, ArrayMesh])
 	return [_meshes[&"hull"], _meshes[&"rigging"], _meshes[&"boards"]]
 
 
@@ -106,6 +108,38 @@ func ready_parts() -> Array[ArrayMesh]:
 static func half_of(foam_mesh: ArrayMesh) -> Vector2:
 	var box := foam_mesh.get_aabb().size
 	return Vector2(box.x * 0.5 - 0.3, box.z * 0.5)
+
+
+## Middles of the gun ports of its +x side, from the stern to the bow (none for ships that never get guns), and of those
+## that are only painted on.
+func gun_ports() -> Array[Vector3]:
+	return []
+
+
+func painted_ports() -> Array[Vector3]:
+	return []
+
+
+func _repainted() -> ArrayMesh:
+	return hull(7.0)
+
+
+## The finished hull of a warship.
+func war_hull() -> ArrayMesh:
+	if not _meshes.has(&"war"):
+		_meshes[&"war"] = _repainted()
+	return _meshes[&"war"]
+
+
+func _ports(y: float, places: Array[float]) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for z: float in places:
+		var x := 0.0
+		for dz: float in [-0.38, 0.0, 0.38]:
+			for dy: float in [-0.38, 0.0, 0.38]:
+				x = maxf(x, side(y + dy, z + dz))
+		out.append(Vector3(x, y, z))
+	return out
 
 
 func foam_part() -> ArrayMesh:

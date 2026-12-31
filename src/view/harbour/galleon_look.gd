@@ -44,6 +44,7 @@ func _init() -> void:
 	wake = 1.35
 	tall = 11.0
 	name_width = 3.2
+	streamer = Vector3(0, MIZZEN.y, MIZZEN.x)
 	boards_at = Vector2(4.15, 5.35)
 	board_ends = Vector2(-8.6, 13.4)
 	keel_from = -8.5
@@ -458,6 +459,19 @@ static func capstan_mesh() -> ArrayMesh:
 		var d := Vector3(cos(i * PI * 0.5), 0, sin(i * PI * 0.5))
 		m.beam(d * 0.3 + Vector3(0, 0.92, 0), d * 1.35 + Vector3(0, 0.92, 0), 0.1, HULL[2])
 	return m.build()
+
+
+func gun_ports() -> Array[Vector3]:
+	return _ports(1.2, [-6.5, -4.0, -1.5, 2.1, 4.4, 6.7])
+
+
+## Guns are dear: the upper row is paint and carpentry. From afar nobody can tell.
+func painted_ports() -> Array[Vector3]:
+	return _ports(2.23, [5.6, 3.4, 1.4, -3.75])
+
+
+func _repainted() -> ArrayMesh:
+	return ShipGuns.painted(hull(7.0), BLUE, 0.0)
 
 
 func cargo(pieces: Array[StringName]) -> ArrayMesh:

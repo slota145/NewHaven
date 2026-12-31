@@ -219,6 +219,10 @@ func _run() -> void:
 		await _ore(game, out, part)
 		quit()
 		return
+	if part.begins_with("war_"):
+		await _war(game, out, part)
+		quit()
+		return
 	if part.begins_with("battery"):
 		await _battery(game, out, part)
 		quit()
@@ -2100,6 +2104,8 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles crate ", sim.governor.crate_good, " ", sim.governor.crate_count, " ", mode._store_name)
 		return
 	if part.begins_with("stroll_helm"):
+		var war := part.ends_with("_war")
+		part = part.trim_suffix("_war")
 		var kind: StringName = StringName(part.trim_prefix("stroll_helm_")) if part.length() > 11 else &"cog"
 		sim.setup.free_building = true
 		var shape := RegionShape.of(sim.region)
@@ -2114,6 +2120,9 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		boat.kind = kind
 		boat.name = "Złota Mewa"
 		boat.phase = Boat.Phase.REST
+		if war:
+			boat.guns = sim.gunnery.guns_of(boat)
+			boat.powder = 3
 		boat.add_key(sim.tick - 100, Vector2(shape.bay_x, size - 6.0), 0.0)
 		sim.fleet.boats[1] = boat
 		_hour(sim, 10)
@@ -2164,6 +2173,18 @@ func _stroll(game: Node, out: String, part: String) -> void:
 				mode.controls.task(mode.controls._task, mode.controls._arrow)
 				await _frames(2)
 				_save(out, "helm_crate")
+				if war:
+					for shot: int in 2:
+						if shot == 0:
+							mode.ship.fire()
+							sim.apply_commands()
+						for k: int in 13 if shot == 0 else 8:
+							mode.step(0.05)
+							game.rig._process(0.05)
+							sim.step()
+						await _frames(3)
+						_save(out, "helm_fire_%d" % shot)
+					return
 			if sim.governor.helm.fished == 1:
 				if sim.governor.helm.fished == 1:
 					shots = 1
@@ -5411,7 +5432,7 @@ func _big(game: Node, out: String, part: String) -> void:
 		await _frames(40)
 		_save(out, "stage_%d" % goal[0])
 		var near := ShoreFace.at(yard, 7.5, -2.0)
-		_look(game, map.index(int(near.x), int(near.y)), yaw + (-28.0 if goal[0] % 2 else 60.0), 17.0)
+		_look(game, map.index(int(near.x), int(near.y)), yaw + (62.0 if goal[0] % 2 else 118.0), 19.0)
 		await _frames(30)
 		_save(out, "stage_%d_near" % goal[0])
 	if not goals.is_empty():
@@ -9092,3 +9113,135 @@ func _look_near(game: Node, at: Vector3, yaw: float, distance: float) -> void:
 	game.rig.target.y = at.y
 	game.rig._shown_target = game.rig.target
 	game.rig._place()
+
+
+## A warship: made in the big yard (war_yard, war_yard2, war_haul), at the pier, at sea, a broadside (war_fire); gal: a galleon.
+func _war(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	var kind: StringName = &"galleon" if part.ends_with("_gal") else &"brig"
+	part = part.trim_suffix("_gal")
+	sim.setup.free_building = true
+	sim.weather.forced = 0.0
+	sim.population.add_settlers(10, 6)
+	sim.stockpile.add_all({&"bread": 1900, &"wood": 300, &"planks": 700, &"iron": 200, &"fish": 60, &"cannon": 20, &"powder": 0} as Dictionary[StringName, int])
+	var def: BuildingDef = sim.building_defs[&"big_shipyard"]
+	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(map.size * 0.5), map.size - 40), 90)
+	map.remove_trees_in(Rect2i(spot.x, spot.y, 40, 40).grow(12))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	var yard: Building = sim.buildings.buildings[sim.buildings.place(&"big_shipyard", Vector2i(spot.x, spot.y), spot.z)]
+	var middle := ShoreFace.at(yard, 0.0, -1.0)
+	var c := map.index(int(middle.x), int(middle.y))
+	var yaw := yard.rotation * 90.0
+	_done_at_once(sim, yard)
+	yard.wanted_workers = 6
+	sim.workforce.mark_changed()
+	sim.privileges.granted.append_array([&"ship_plan", &"black_powder"] as Array[StringName])
+	_big_quay(sim, yard, kind)
+	var boat := Boat.new()
+	boat.id = 1
+	boat.kind = kind
+	boat.name = "Postrach Śledzi"
+	boat.phase = Boat.Phase.REST
+	boat.yard = yard.id
+	boat.add_key(sim.tick - 100, ShoreFace.at(yard, 0.0, 34.0), yaw + 180.0)
+	sim.fleet.boats[1] = boat
+	_hour(sim, 9)
+	while boat.phase != Boat.Phase.MOORED:
+		sim.step()
+	if part.begins_with("war_yard") or part == "war_haul":
+		sim.gunnery.order(yard.id, 1, true)
+		while boat.phase != Boat.Phase.HAUL:
+			sim.step()
+		if part == "war_haul":
+			for gone: float in [0.3, 0.75]:
+				while sim.tick < lerpf(boat.start_tick(), boat.end_tick(), gone):
+					sim.step()
+				_arrive(game)
+				_look(game, map.index(int(ShoreFace.at(yard, 2.0, 0.0).x), int(ShoreFace.at(yard, 2.0, 0.0).y)), yaw + 50.0, 44.0)
+				await _frames(14)
+				_save(out, "haul_%d" % roundi(gone * 100))
+				var near := ShoreFace.at(yard, 5.0, -13.0)
+				_look(game, map.index(int(near.x), int(near.y)), yaw + 38.0, 19.0)
+				await _frames(14)
+				_save(out, "capstan_%d" % roundi(gone * 100))
+				_look(game, map.index(int(near.x), int(near.y)), yaw + 150.0, 19.0)
+				await _frames(14)
+				_save(out, "capstan_back_%d" % roundi(gone * 100))
+			return
+		while yard.order.waits:
+			sim.step()
+		yard.input[&"planks"] = 60
+		yard.input[&"iron"] = 40
+		yard.input[&"cannon"] = 12
+		_hour(sim, 10)
+		for k: int in 400:
+			if sim.workforce.workers_of(yard.id).all(func(w: Citizen) -> bool: return w.walk == null and w.act == Citizen.Act.WORK):
+				break
+			sim.step()
+		game.citizens_view.frozen = Vector2(0.2, 0.78)
+		for goal: Array in {"war_yard": [[0, 0.75], [1, 0.52]], "war_yard2": [[2, 0.5], [3, 0.85]]}[part]:
+			yard.order.stage = goal[0]
+			yard.cycle_active = true
+			yard.work = roundi(ProductionSystem.cycle_work(yard, def) * float(goal[1]))
+			yard.status = ProductionSystem.Status.WORKING
+			_arrive(game)
+			_look(game, c, yaw + 38.0, 36.0)
+			await _frames(14)
+			_save(out, "stage_%d" % goal[0])
+			var near := ShoreFace.at(yard, 3.0, -2.0)
+			_look(game, map.index(int(near.x), int(near.y)), yaw + (-28.0 if goal[0] % 2 else 60.0), 17.0)
+			await _frames(14)
+			_save(out, "stage_%d_near" % goal[0])
+		return
+	if part == "war_ui":
+		sim.stockpile.add(&"cannon", 8)
+		game.build_tool.selected.emit(yard.id)
+		await _frames(14)
+		_save(out, "offer")
+		sim.gunnery.order(yard.id, 1, true)
+		await _frames(14)
+		_save(out, "waits")
+		return
+	boat.guns = sim.gunnery.guns_of(boat)
+	boat.powder = 3
+	if part == "war_powder":
+		boat.powder = 0
+		sim.stockpile.add(&"powder", 6)
+		for goal: int in [1, 2]:
+			for i: int in 900:
+				sim.step()
+				if goal == 1 and boat.kegs == 1 and sim.stowing.hands.any(func(h: HullTarring.Hand) -> bool: return h.phase == HullTarring.Phase.BRING and h.walk.progress(sim.tick) > h.walk.cells.size() - 5) or goal == 2 and sim.stowing.since and sim.tick > sim.stowing.since + 3:
+					break
+			_arrive(game)
+			_sail_look(game, boat, 280.0, 20.0)
+			await _frames(14)
+			_save(out, "powder_%d" % goal)
+		return
+	if part == "war_port":
+		_hour(sim, 11)
+		_arrive(game)
+		for view: Array in [["wide", 60.0, 46.0], ["water", 100.0, 26.0], ["wall", 280.0, 26.0], ["near", 75.0, 13.0]]:
+			_sail_look(game, boat, view[1], view[2])
+			await _frames(14)
+			_save(out, str(view[0]))
+		return
+	boat.cargo[&"stone"] = 40
+	boat.leaving = true
+	while boat.phase != Boat.Phase.VOYAGE or sim.tick < boat.set_tick + 16:
+		sim.step()
+	if part == "war_sea":
+		for view: Array in [["side", 80.0, 40.0], ["bow", 35.0, 32.0], ["back", 205.0, 34.0], ["near", 70.0, 15.0]]:
+			_sail_look(game, boat, view[1], view[2])
+			await _frames(14)
+			_save(out, str(view[0]))
+		return
+	_sail_look(game, boat, 70.0, 34.0)
+	await _frames(14)
+	sim.gunnery.fire(boat, 0)
+	for t: int in [4, 8, 10, 14, 22, 32]:
+		while sim.tick < boat.fired_tick + t:
+			sim.step()
+		_sail_look(game, boat, 70.0, 34.0)
+		await _frames(12)
+		_save(out, "fire_%02d" % t)

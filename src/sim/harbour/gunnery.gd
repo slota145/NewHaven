@@ -1,0 +1,362 @@
+class_name Gunnery
+extends RefCounted
+## Guns on our own big ships (assets/concepts/military/warships_v01.jpg). A brig or a galleon that lies at a pier can be made
+## a warship in the big shipyard, and an ordinary ship again: it sails to the slipway, is hauled up by the capstan, gets its
+## gun ports and its guns, stage by stage, and is launched like a new one. It takes less on board then. Its sailors fetch powder
+## (PowderStowing). With powder alone it answers a battery that greets it, and the governor may fire from the helm.
+## No harm comes from it to anybody. Nothing obliges anyone to have such a ship.
+
+const GUN := Battery.GUN
+const POWDER := Battery.POWDER
+## Of the hold, what the guns and their crews leave free; what merchants pay more to a ship nobody dares to rob.
+const ROOM := 0.7
+const RENOWN := 1.1
+## Stages of making a warship, and an ordinary ship again.
+const STAGES := 4
+const UNARMED_STAGES := 2
+const STAGE_TEXT: Array[String] = ["maszty w dół, furty wycięte", "klapy i kolejne działa", "działa z dźwigu", "maszty, liny i malowanie"]
+const UNARMED_TEXT: Array[String] = ["działa wracają na brzeg", "furty zabite deskami"]
+const UNARMED_COST: Dictionary[StringName, int] = {&"planks": 6}
+## A broadside, in ticks: the lids go up and the guns run out, then one bang after another on each side.
+const FIRST := 7
+const EACH := 2
+const SMOKES := 26
+## Hauled up the slipway: metres per tick.
+const HAUL := 0.32
+## Making the rope fast before that; and how many shipwrights it takes at the least.
+const TIE := 12.0
+const HAULERS := 2
+const LAST_HOUR := 17
+## The crew is called so often until all are back.
+const CALL_EVERY := 5
+## Ships are greeted earlier than others when they are going to answer, so that they do it before they are at the wall (ticks).
+const EARLIER := 44
+## A battery answers a broadside in the bay from so far (m), once a day.
+const HEARD := 220.0
+
+## Broadsides fired so far.
+var count := 0
+var _echo_day := -1
+var _sim: Simulation
+
+
+func _init(sim: Simulation) -> void:
+	_sim = sim
+
+
+static func armed(boat: Boat) -> bool:
+	return boat != null and boat.guns > 0
+
+
+func guns_of(boat: Boat) -> int:
+	return _sim.fleet.def_of(boat.kind).guns
+
+
+func magazine(boat: Boat) -> int:
+	return _sim.fleet.def_of(boat.kind).powder if armed(boat) else 0
+
+
+func allowed() -> bool:
+	return _sim.privileges.def(&"black_powder") == null or &"black_powder" in _sim.privileges.granted
+
+
+# --- made a warship -----------------------------------------------------------------------------------------
+
+## Our big ships that have nothing else to do.
+func suits(boat: Boat) -> bool:
+	return boat != null and guns_of(boat) > 0 and _sim.governor.helm.suits(boat)
+
+
+func candidates() -> Array[Boat]:
+	var out: Array[Boat] = []
+	for boat: Boat in _sim.fleet.boats.values():
+		if suits(boat):
+			out.append(boat)
+	return out
+
+
+## The player wants a ship with guns, or without them.
+func order(yard_id: int, boat_id: int, arm: bool) -> bool:
+	var b: Building = _sim.buildings.buildings.get(yard_id)
+	var boat: Boat = _sim.fleet.boats.get(boat_id)
+	if b == null or not b.done or not (_sim.building_defs[b.def_id] as BuildingDef).slip or b.order:
+		_sim.events.command_failed.emit("Pochylnia jest teraz zajęta")
+		return false
+	if not suits(boat) or armed(boat) == arm:
+		_sim.events.command_failed.emit("Ten statek nie może teraz wejść na pochylnię")
+		return false
+	var def := _sim.fleet.def_of(boat.kind)
+	if arm and not allowed():
+		_sim.events.command_failed.emit("Najpierw przywilej „%s” z Księgi Przywilejów" % _sim.privileges.def(&"black_powder").title)
+		return false
+	if not ShoreFace.builds(_sim.building_defs[b.def_id], def) or ShoreFace.float_place(_sim, b.rect(), b.rotation, def.half_long) == 0:
+		_sim.events.command_failed.emit("Przed tą stocznią jest za mało miejsca na głębokiej wodzie na tak długi statek")
+		return false
+	var o := ShipOrder.new()
+	o.kind = boat.kind
+	o.name = boat.name
+	o.ship = boat.id
+	o.arm = arm
+	o.waits = true
+	o.cost = (def.arms_cost if arm else UNARMED_COST).duplicate()
+	b.order = o
+	b.cycle_active = false
+	b.work = 0
+	_sim.chronicle.add(&"ship_arms" if arm else &"ship_disarms", [o.name])
+	_sim.fleet._wake(b)
+	_sim.fleet.refresh()
+	return true
+
+
+## Guns the yards still want.
+func short() -> int:
+	var n := 0
+	for b: Building in _sim.fleet.yards():
+		if b.order and b.order.cost.has(GUN):
+			n += maxi(b.order.cost[GUN] * (b.order.stages() - b.order.stage - (1 if b.cycle_active else 0)) - b.input.get(GUN, 0), 0)
+	return n
+
+
+func step() -> void:
+	for b: Building in _sim.fleet.yards():
+		if b.order and b.order.refits() and b.order.waits:
+			_fetch(b)
+	for boat: Boat in _sim.fleet.boats.values():
+		if boat.phase in [Boat.Phase.TO_YARD, Boat.Phase.HAUL] and not awaited(boat.id):
+			_let_go(boat)
+
+
+## A yard waits for this ship.
+func awaited(boat_id: int) -> bool:
+	for b: Building in _sim.fleet.yards():
+		if b.order and b.order.waits and b.order.ship == boat_id:
+			return true
+	return false
+
+
+## The yard is gone or the player has changed their mind: it goes back to a pier.
+func _let_go(boat: Boat) -> void:
+	if boat.phase == Boat.Phase.TO_YARD and _sim.tick < boat.end_tick():
+		return
+	if boat.phase == Boat.Phase.HAUL:
+		# down again to where it floats
+		var from := Vector3(boat.track[1], boat.track[2], boat.track[3]) / 100.0
+		var here := boat.pose(_sim.tick)
+		boat.track.clear()
+		boat.add_key(_sim.tick, Vector2(here.x, here.y), from.z)
+		boat.add_key(_sim.tick + Vector2(here.x, here.y).distance_to(Vector2(from.x, from.y)) / HAUL / 2.0 + 1.0, Vector2(from.x, from.y), from.z)
+		boat.phase = Boat.Phase.SLIDE
+	else:
+		boat.phase = Boat.Phase.REST
+	boat.out = Vector2i.ZERO
+	_sim.events.fleet_changed.emit()
+
+
+func _fetch(b: Building) -> void:
+	var boat: Boat = _sim.fleet.boats.get(b.order.ship)
+	if boat == null:
+		b.order = null
+		_sim.fleet.refresh()
+		return
+	match boat.phase:
+		Boat.Phase.MOORED:
+			if _sim.tick % CALL_EVERY == 0 and _hauliers(b) and _sim.fleet.voyage.may_sail() and _all_aboard(boat.id):
+				_sail(b, boat)
+		Boat.Phase.TO_YARD:
+			if _sim.tick >= boat.end_tick() and _hauliers(b):
+				_haul(b, boat)
+		Boat.Phase.HAUL:
+			if _sim.tick >= boat.end_tick():
+				_take_in(b, boat)
+
+
+## Everybody who is ashore or at work on it comes back first (all are asked).
+func _all_aboard(id: int) -> bool:
+	var busy := false
+	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.stowing.recall(id), _sim.chores.recall(id)]:
+		busy = busy or one
+	return not busy and not _sim.logistics.expected(SeaTrade.place_id(id))
+
+
+## Enough shipwrights are there, and will be for a while.
+func _hauliers(b: Building) -> bool:
+	if _sim.calendar.minute_of_day(_sim.tick) > LAST_HOUR * 60:
+		return false
+	var there := 0
+	for c: Citizen in _sim.workforce.workers_of(b.id):
+		there += 1 if c.act == Citizen.Act.WORK and c.walk == null else 0
+	return there >= HAULERS
+
+
+func _sail(b: Building, boat: Boat) -> void:
+	var fleet := _sim.fleet
+	var here := boat.pose(_sim.tick)
+	var from := Vector2(here.x, here.y)
+	var rest := ShoreFace.at(b, 0.0, fleet.afloat(b))
+	for other: Boat in fleet.boats.values():
+		var at := other.pose(_sim.tick)
+		if other != boat and Vector2(at.x, at.y).distance_to(rest) < 20.0:
+			return  # somebody is there
+	var way := fleet.chart_for(boat).way(fleet.clear_of(boat, from, boat.out), rest, fleet.others(boat))
+	if way.size() < 2:
+		return
+	var path := SeaChart.rounded(way)
+	var time := fleet.follow(boat, fleet.leave(boat, from, path), path)
+	boat.furl_tick = maxi(roundi(time) - 26, boat.set_tick + 12)
+	FleetSystem._turn(boat, time, path[path.size() - 1], boat.track[-1] / 100.0, b.rotation * 90.0 + 180.0)
+	boat.phase = Boat.Phase.TO_YARD
+	boat.out = Vector2i.ZERO
+	boat.has_place = false
+	fleet.refresh()
+
+
+## Up the slipway, its bow first, slowly at both ends.
+func _haul(b: Building, boat: Boat) -> void:
+	var from := float(_sim.fleet.afloat(b))
+	var to := ShoreFace.stocks(b, _sim.fleet.def_of(boat.kind))
+	var angle := b.rotation * 90.0 + 180.0
+	var here := boat.pose(_sim.tick)
+	boat.track.clear()
+	boat.add_key(_sim.tick, Vector2(here.x, here.y), angle)
+	var time := _sim.tick + TIE
+	boat.add_key(time, ShoreFace.at(b, 0.0, from), angle)
+	var z := from
+	while z - to > 0.05:
+		time += 1.0
+		z = maxf(z - minf(HAUL, 0.06 + minf(from - z, z - to) * 0.08), to)
+		boat.add_key(time, ShoreFace.at(b, 0.0, z), angle)
+	boat.phase = Boat.Phase.HAUL
+	boat.yard = b.id
+	_sim.events.fleet_changed.emit()
+
+
+func _take_in(b: Building, boat: Boat) -> void:
+	b.order.boat = boat.to_dict()
+	b.order.waits = false
+	_sim.fleet.boats.erase(boat.id)
+	_sim.fleet._wake(b)
+	_sim.fleet.refresh()
+
+
+## The ship that goes down the slipway again.
+func released(o: ShipOrder) -> Boat:
+	var boat := Boat.from_dict(o.boat)
+	boat.track.clear()
+	if o.called_off:
+		return boat
+	if o.arm:
+		boat.guns = guns_of(boat)
+		_sim.chronicle.add(&"ship_armed", [boat.name, str(boat.guns)])
+	else:
+		_sim.stockpile.add(GUN, boat.guns)
+		_sim.stockpile.add(POWDER, boat.powder + boat.kegs)
+		boat.guns = 0
+		boat.powder = 0
+		boat.kegs = 0
+	return boat
+
+
+## The player does not want it any more. A ship that is still afloat stays there, one on the stocks is launched as it was.
+## Half of the timber is lost, no gun is.
+func call_off(b: Building) -> void:
+	var o := b.order
+	if o.called_off or o.launch_tick >= 0 or o.ready():
+		return
+	give_back(b)
+	if o.waits:
+		b.order = null
+	else:
+		o.called_off = true
+	b.cycle_active = false
+	b.work = 0
+
+
+func give_back(b: Building) -> void:
+	var o := b.order
+	if o.called_off:
+		return
+	var begun := o.stage + (1 if b.cycle_active else 0)
+	for good: StringName in o.cost:
+		var used := o.cost[good] * begun
+		@warning_ignore("integer_division")
+		_sim.stockpile.add(good, (used if good == GUN else 0 if _sim.setup.free_building else used / 2) + b.input.get(good, 0))
+		b.input.erase(good)
+
+
+## The yard is torn down with a ship on it.
+func on_yard_removed(b: Building) -> void:
+	give_back(b)
+	if b.order.waits or b.order.boat.is_empty():
+		return
+	var boat := Boat.from_dict(b.order.boat)
+	boat.track.clear()
+	boat.add_key(_sim.tick, ShoreFace.at(b, 0.0, _sim.fleet.afloat(b)), b.rotation * 90.0 + 180.0)
+	boat.phase = Boat.Phase.REST
+	_sim.fleet.boats[boat.id] = boat
+
+
+# --- broadsides ---------------------------------------------------------------------------------------------
+
+static func sides(boat: Boat) -> int:
+	@warning_ignore("integer_division")
+	return boat.guns / 2
+
+
+static func length(boat: Boat) -> int:
+	return FIRST + EACH * sides(boat) + SMOKES
+
+
+## Ticks since its last broadside began (-1 = long ago).
+func since(boat: Boat) -> int:
+	if boat.fired_tick < 0 or _sim.tick - boat.fired_tick >= length(boat):
+		return -1
+	return _sim.tick - boat.fired_tick
+
+
+## The tick of the bang of a gun, counted from the beginning; gun: from the stern to the bow, so that the smoke, which stays behind, makes one long bank.
+static func bang(gun: int) -> int:
+	return FIRST + EACH * gun
+
+
+func ready(boat: Boat) -> bool:
+	return armed(boat) and boat.powder > 0 and since(boat) < 0
+
+
+## side: 1 = the ship's +x, -1 = the other, 0 = both.
+func fire(boat: Boat, side: int) -> bool:
+	if not ready(boat):
+		return false
+	boat.powder -= 1
+	boat.fired_tick = _sim.tick
+	boat.fired_side = side
+	count += 1
+	if count == 1:
+		_sim.chronicle.add(&"first_broadside", [boat.name])
+	return true
+
+
+## The governor at the helm would like to hear it.
+func fire_at_helm() -> void:
+	var boat := _sim.governor.helm.boat()
+	if boat == null or not _sim.governor.helm.afloat() or not fire(boat, 0):
+		return
+	var day := _sim.calendar.day(_sim.tick)
+	if day != _echo_day:
+		var at := boat.pose(_sim.tick)
+		if _sim.battery.echo(Vector2(at.x, at.y), HEARD):
+			_echo_day = day
+
+
+## The side of the ship that looks at a place.
+func side_to(boat: Boat, at: Vector2) -> int:
+	var pose := boat.pose(_sim.tick)
+	return 1 if Vector2(cos(pose.z), -sin(pose.z)).dot(at - Vector2(pose.x, pose.y)) > 0.0 else -1
+
+
+func to_dict() -> Dictionary:
+	return {"n": count, "echo": _echo_day}
+
+
+func from_dict(d: Dictionary) -> void:
+	count = int(d.get("n", 0))
+	_echo_day = int(d.get("echo", -1))

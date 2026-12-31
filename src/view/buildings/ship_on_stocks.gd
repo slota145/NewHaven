@@ -28,6 +28,9 @@ var _poles := MeshInstance3D.new()
 var _cloth := MeshInstance3D.new()
 var _wood := ShaderMaterial.new()
 var _look := -1
+var _alpha := 0.0
+## A ship of ours that is being armed, or disarmed (Gunnery).
+var _guns: ShipGuns
 ## Pennants from mast to mast, for the launch of a big ship.
 var _dressing: Array[MeshInstance3D] = []
 
@@ -102,6 +105,13 @@ func _change(kind: StringName) -> void:
 	_sails = _model.rig()
 	_ship.add_child(_sails)
 	_sails.setup(_wood, _sim.region.water_level_m() - 0.1)
+	if _guns:
+		_guns.queue_free()
+		_guns = null
+	if not _model.gun_ports().is_empty():
+		_guns = ShipGuns.new()
+		_ship.add_child(_guns)
+		_guns.setup(_model, _wood, _sim.region.water_level_m() - 0.1)
 	for old: MeshInstance3D in _dressing:
 		old.queue_free()
 	_dressing.clear()
@@ -115,22 +125,30 @@ func _change(kind: StringName) -> void:
 
 
 func advance(alpha: float) -> void:
+	_alpha = alpha
 	if _b.order:
 		_change(_b.order.kind)
 	var built := ShipOrder.built(_b, _def, alpha)
 	var look := ceili(built * LOOKS - 0.001) if _b.order else 0
+	if _b.order and _b.order.refits():
+		look = 1000 + ceili(built * 24.0) + (500 if _b.order.waits else 0) + (300 if _b.order.called_off else 0)
 	if look != _look:
 		_look = look
-		_show(look / float(LOOKS))
+		_show(built if _b.order and _b.order.refits() else look / float(LOOKS))
 	var festive := _sim.fleet.festive() == _b
 	_poles.visible = festive
 	_cloth.visible = festive
 	for line: MeshInstance3D in _dressing:
-		line.visible = festive and built >= ShipOrder.STAGES
+		line.visible = festive and _b.order and _b.order.ready()
 	_swing(built)
 
 
 func _show(built: float) -> void:
+	if _guns:
+		_guns.visible = false
+	if _b.order and _b.order.refits():
+		_refit(built)
+		return
 	_ship.visible = built > 0.0
 	_staging.visible = built > 0.0
 	_sails.visible = built > 6.8
@@ -140,6 +158,35 @@ func _show(built: float) -> void:
 	_staging.mesh = _scaffold(built)
 	_rigging.mesh = _model.rigging(built - 6.0) if built > 6.0 else null
 	_sails.pose(0.0, 0.0)
+
+
+## Its masts come down first; ports are cut one after another, and the guns come from the crane into them. At last the masts
+## stand again and the hull is painted. The other way round when the guns go.
+func _refit(built: float) -> void:
+	var o := _b.order
+	_ship.visible = not o.waits
+	_staging.visible = not o.waits and not o.ready()
+	_sails.visible = false
+	if o.waits:
+		return
+	var all := float(o.stages())
+	var t := all if o.ready() else built
+	if o.called_off:
+		t = 0.0
+	var masts := maxf(1.0 - t / 0.2, (t - all + 0.55) / 0.5)
+	_rigging.mesh = _model.ready_parts()[1] if masts >= 1.0 else _model.rigging(masts) if masts > 0.0 else null
+	_sails.visible = masts >= 1.0
+	_sails.pose(0.0, 0.0)
+	var painted := t > all - 0.35 if o.arm else t < 0.4
+	if o.called_off:
+		painted = not o.arm
+	_hull.mesh = _model.war_hull() if painted else _model.ready_parts()[0]
+	_staging.mesh = _scaffold(4.5 if t > all - 1.0 else 2.0)  # one floor, at the height of the ports, and two for the painters
+	if _guns:
+		_guns.visible = true
+		var cut := clampf(t, 0.0, 1.0) if o.arm else clampf(2.0 - t, 0.0, 1.0)
+		var there := clampf((t - 1.0) * 0.5, 0.0, 1.0) if o.arm else clampf(1.0 - t, 0.0, 1.0)
+		_guns.show_guns(cut, there, Vector2.ONE * (0.0 if o.ready() else 1.0), -1.0, 0, painted)
 
 
 ## The arm with what hangs from it.

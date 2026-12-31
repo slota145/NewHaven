@@ -50,7 +50,7 @@ func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
 	var treat := MeshBuilder.new()
 	TruffleWork.thing(treat, &"plate_truffles")
 	_things[&"plate_truffles"] = _many(treat.build(), _wood, false)
-	for what: StringName in [HullFitting.FITTINGS, &"new_ring"]:
+	for what: StringName in [HullFitting.FITTINGS, &"new_ring", &"powder_barrel"]:
 		_things[what] = _many(CitizenMeshes.load_of(what), _wood, false)
 	for what: StringName in [&"tar_barrel", &"tar_barrel_open", &"tar_bucket"]:
 		var m := MeshBuilder.new()
@@ -121,6 +121,7 @@ func update(delta: float) -> void:
 		_hand(h, time)
 	_tarring(_sim.tarring, time)
 	_tarring(_sim.fitting, time)
+	_tarring(_sim.stowing, time)
 	for c: FishMarket.Cook in _sim.market.cooks:
 		_cook(c, time)
 	for id: int in tavern.evening:
@@ -370,10 +371,11 @@ func _hand(h: HarbourChores.Hand, time: float) -> void:
 
 
 ## Two sailors who tar the hull of their ship: with barrels on the way, then along the quay with brushes (HullTarring).
-## Those who nail fittings on do the same with boxes and hammers (HullFitting).
+## Those who fetch powder for the guns hand it down the hatch (PowderStowing). Those who nail fittings on do the same with boxes and hammers (HullFitting).
 func _tarring(job: HullTarring, time: float) -> void:
 	var iron := job is HullFitting
-	var what := HullFitting.FITTINGS if iron else &"tar_barrel"
+	var powder := job is PowderStowing
+	var what := HullFitting.FITTINGS if iron else &"powder_barrel" if powder else &"tar_barrel"
 	var boat: Boat = _sim.fleet.boats.get(job.ship)
 	if boat == null or not boat.has_place:
 		return
@@ -383,7 +385,7 @@ func _tarring(job: HullTarring, time: float) -> void:
 	var need := job.needs(boat)
 	var done := job.painted(boat.id, time)
 	for i: int in ceili(need * (1.0 - done)) if job.since else mini(job.on_board(boat), need):
-		_put(&"tar_barrel_open" if job.since and i == 0 and not iron else what, HarbourWork.tar_barrel(_sim, boat, i) * Transform3D(Basis.IDENTITY, Vector3(0, 0.17 if iron else 0.0, 0)))
+		_put(&"tar_barrel_open" if job.since and i == 0 and not iron and not powder else what, HarbourWork.tar_barrel(_sim, boat, i) * Transform3D(Basis.IDENTITY, Vector3(0, 0.17 if iron else 0.0, 0)))
 	for h: HullTarring.Hand in job.hands:
 		var number := h.number + 6  # other faces than those at the sails
 		if h.walk:
@@ -397,6 +399,9 @@ func _tarring(job: HullTarring, time: float) -> void:
 			var works := (how[1] as float) >= HarbourWork.MOP
 			if iron and works:
 				how[1] = HarbourWork.NAILING + fposmod(_seconds / 0.9 + h.number * 0.41, 1.0) * 0.998
+			if powder:
+				_person(job.ship, number, how[0], 64.0 + fposmod(_seconds / 1.3 + h.number * 0.5, 1.0) * 0.99)
+				continue
 			_person(job.ship, number, how[0], how[1], &"", (&"mallet" if iron else &"brush") if works else &"")
 			_put(&"new_ring" if iron else &"tar_bucket", how[2])
 		else:
