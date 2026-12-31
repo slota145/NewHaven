@@ -247,6 +247,8 @@ func _on_the_ship() -> void:
 			var mesh := (node as MeshInstance3D).mesh
 			changed += int(mesh != before[i])
 			i += 1
+			if mesh == null:
+				continue  # where a pennant from the ship workshop could hang
 			for c: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray:
 				white += int(c.a > 0.9 and c.s < 0.25 and c.v > 0.8)
 		check(changed > 0 and changed < before.size() and white == 0, "%s: blue sails, the rest as it was (%d of %d, %d)" % [kind, changed, before.size(), white])
