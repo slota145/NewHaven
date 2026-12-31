@@ -34,6 +34,10 @@ func _run() -> void:
 		await _menu(out)
 		quit()
 		return
+	if args.size() > 2 and args[2].begins_with("trial"):
+		await _trial(out, args[2])
+		quit()
+		return
 	var screen: Node = current_scene.open_new_game()
 	screen.set_seed(1234)
 	await _frames(60)
@@ -6736,6 +6740,74 @@ func _menu(out: String) -> void:
 	menu.open_new_game()
 	await _frames(30)
 	_save(out, "menu_new")
+
+
+## "Bitwa próbna": the board in the menu, every kind of ship against its raven sister, the board again, a trip without anybody.
+func _trial(out: String, part: String) -> void:
+	var board: Node = current_scene.open_trial()
+	var plan: BattlePlan = board.plan
+	plan.ours.assign([&"brig", &"schooner", &"gunboat"])
+	plan.theirs.assign([&"brig", &"galleon", &"schooner"])
+	board._refresh()
+	for wide: int in [1600, 1280]:
+		root.size = Vector2i(wide, 720)
+		await _frames(6)
+		_save(out, "trial_0_board_%d" % wide)
+	var launch := load("res://src/game/game_launch.gd") as GDScript
+	launch.set("at_once", true)
+	if part.contains("_"):
+		plan.ours.assign([StringName(part.get_slice("_", 1))])
+	plan.theirs.assign(BattlePlan.kinds((root.get_node("DefDatabase")).ships))
+	plan.ravens = BattlePlan.Ravens.TARGETS
+	launch.set("trial", plan)
+	change_scene_to_file("res://scenes/game.tscn")
+	await _frames(12)
+	var game: Node = current_scene
+	var mode: StrollMode = game.stroll
+	var sea := mode.ship.sea
+	mode.set_process(false)
+	var run := func(seconds: float) -> void:
+		for k: int in roundi(seconds / 0.05):
+			mode.controls.untouched = 0.0
+			mode.step(0.05)
+			game._show_curtain()
+			game.rig._process(0.05)
+	run.call(4.0)
+	await _frames(4)
+	_save(out, "trial_1_sea")
+	mode.controls.hide()
+	for s: BattleShip in sea.battle.ships:
+		if s.team == BattleShip.Team.RAVENS:
+			await _around(game, s.at, s.yaw, out, "trial_2_%s" % s.boat.kind)
+	for s: BattleShip in sea.battle.ships:
+		if s.team == BattleShip.Team.RAVENS and s.boat.kind != &"brig":
+			sea.battle._weaken(s, 9999)
+			sea.view.show_at(0.0, 0.05, mode.ship.helm.at)
+			mode.controls.show()
+			(game.rig.camera as Camera3D).make_current()
+			await _frames(1)
+			run.call(4.0)
+			mode.controls.hide()
+			await _around(game, s.at, s.yaw, out, "trial_3_struck_%s" % s.boat.kind)
+			break
+	mode.controls.show()
+	(game.rig.camera as Camera3D).make_current()
+	run.call(1.0)
+	sea.go_home()
+	run.call(3.0)
+	await _frames(4)
+	_save(out, "trial_4_again")
+	var again: Node = game.trial.panel
+	(again.plan as BattlePlan).theirs.clear()
+	again.start_pressed.emit(again.plan)
+	mode.set_process(false)
+	run.call(4.0)
+	await _frames(4)
+	_save(out, "trial_5_alone")
+	mode.ship.fire()
+	run.call(1.0)
+	await _frames(3)
+	_save(out, "trial_6_alone_fires")
 
 
 ## The panels in the game: a workshop, a house, the harbour with a ship, people, the chronicle, saves.

@@ -16,11 +16,12 @@ const TALL := 1159.0
 const SIGN_TOP := 48.0
 ## Where the ropes hold on to the beam.
 const HOOK := Vector2(400, 60)
-const BUTTONS := Rect2(180, 484, 437, 84)
+const BUTTONS := Rect2(180, 476, 437, 80)
 
 var _continue: Button
 var _new_game: Button
 var _load: Button
+var _trial: Button
 var _settings: Button
 var _quit: Button
 var _version: Label
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_continue.pressed.connect(_on_continue)
 	_new_game.pressed.connect(open_new_game)
 	_load.pressed.connect(open_saves)
+	_trial.pressed.connect(open_trial)
 	_settings.pressed.connect(open_sound)
 	_quit.pressed.connect(get_tree().quit)
 	_update_button.pressed.connect(_on_update_pressed)
@@ -118,6 +120,7 @@ func _build() -> void:
 	_continue = _plank("Continue", "Kontynuuj")
 	_new_game = _plank("NewGame", "Nowa gra")
 	_load = _plank("Load", "Wczytaj grę")
+	_trial = _plank("Trial", "Bitwa próbna")
 	_settings = _plank("Settings", "Ustawienia")
 	_quit = _plank("Quit", "Wyjdź")
 	_rounds.add_theme_constant_override("separation", 22)
@@ -166,7 +169,7 @@ func _plank(id: String, text: String) -> Button:
 ## The first button shines.
 func _shine() -> void:
 	var first := _continue if _continue.visible else _new_game
-	for b: Button in [_continue, _new_game, _load, _settings, _quit]:
+	for b: Button in [_continue, _new_game, _load, _trial, _settings, _quit]:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			var golden := b == first or state in ["pressed", "hover_pressed", "focus"]
 			b.add_theme_stylebox_override(state, UiTheme.box("menu_button_gold" if golden else "menu_button", 24, Vector2(28, 4)))
@@ -217,9 +220,9 @@ func _place() -> void:
 	_tagline.size = Vector2(516, 50) * k
 	_tagline.add_theme_font_size_override("font_size", roundi(30 * k))
 	_column.position = BUTTONS.position * k
-	_column.size = Vector2(BUTTONS.size.x, BUTTONS.size.y * 5.0 + 4.0 * 11.0) * k
+	_column.size = Vector2(BUTTONS.size.x, BUTTONS.size.y * 6.0 + 5.0 * 11.0) * k
 	_column.add_theme_constant_override("separation", roundi(11 * k))
-	_rounds.position = Vector2(BUTTONS.get_center().x * k - 75.0, 990 * k)
+	_rounds.position = Vector2(BUTTONS.get_center().x * k - 75.0, 1031 * k)
 	_settle()
 
 
@@ -243,6 +246,19 @@ func open_benchmark() -> BenchmarkScreen:
 		Benchmark.big = region > 0
 		Benchmark.big_size = region if region else 512
 		GameLaunch.benchmark = true
+		GameLaunch.enter(get_tree()))
+	_cover(screen)
+	return screen
+
+
+## Two fleets to choose, then straight to the open sea.
+func open_trial() -> TrialPanel:
+	var screen := TrialPanel.new()
+	screen.plan = TrialBattle.last_plan()
+	screen.back_pressed.connect(_close_screen)
+	screen.start_pressed.connect(func(plan: BattlePlan) -> void:
+		TrialBattle.keep(plan)
+		GameLaunch.trial = plan
 		GameLaunch.enter(get_tree()))
 	_cover(screen)
 	return screen

@@ -153,6 +153,13 @@ func _step_aboard() -> void:
 	_mode.controls.note("„%s” odbija od brzegu. Trzymaj kapelusz!" % _boat.name)
 
 
+## Straight out in the water, without a pier (a trial battle).
+func put_to_sea(at: Vector2) -> void:
+	_step_aboard()
+	state = State.STEERING
+	helm.start(Vector3(at.x, at.y, 0.0))
+
+
 ## Where the ship may sail near home.
 func bay_water() -> Callable:
 	var size := _sim.region.size

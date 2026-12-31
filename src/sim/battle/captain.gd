@@ -40,6 +40,10 @@ func step(battle: SeaBattle, me: BattleShip) -> void:
 	var enemy := _choose(battle, me)
 	target = enemy.id if enemy else 0
 	me.push = 1.0
+	if enemy == null and not me.struck and battle.state == SeaBattle.State.FIGHT and me.team == BattleShip.Team.OURS:
+		# nobody else is here: a trip in company
+		me.rudder = clampf(-_around(battle, me, _follow(battle, me)) * 1.8, -1.0, 1.0)
+		return
 	if me.struck or enemy == null:
 		me.order = 0.0
 		me.rudder = 0.0

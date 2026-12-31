@@ -443,6 +443,13 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 ## Its paint, its sails and all that was put on it (ShipDress); while it is being painted the new colour grows from the middle.
 func _dress(boat: Boat, s: Ship3D, time: float) -> void:
 	if boat.corsair:
+		if boat.kind != &"brig" and s.shown != "raven":
+			# built like one of ours, painted and rigged like one of theirs
+			s.shown = "raven"
+			var colours: Dictionary[StringName, StringName] = {&"paint": ShipPaint.RAVEN}
+			s.planks.mesh = ShipPaint.hull(s.look, boat.kind, boat.guns > 0, colours)
+			ShipPaint.sails(s.rig, ShipPaint.RAVEN, false)
+			s.rig.hoist(RavenRig.flag_mesh(), RavenRig._shirt_mesh())
 		return
 	var work: Array = _sim.dressing.at_work(boat.id, time) if battle == null else [&"", 0.0]
 	var painting: bool = work[0] == &"paint"
@@ -475,7 +482,7 @@ func _arm(boat: Boat, s: Ship3D, time: float) -> void:
 		else:
 			s.guns = s.look.guns()
 			s.hull.add_child(s.guns)
-			s.guns.setup(s.look, _plain, _water())
+			s.guns.setup(s.look, _plain, _water(), boat.corsair)
 			s.open = _lids_of(boat, s)
 	if s.guns == null:
 		return
@@ -539,7 +546,7 @@ func _shoot(boat: Boat, s: Ship3D, side: int, t: float, before: float) -> void:
 		if before < bang and t >= bang and t < bang + 4.0:
 			s.left[key] = s.hull.transform * s.guns.muzzle(i, side).origin
 			if citizens and before >= 0.0:
-				citizens.bangs.append(s.left[key])
+				(citizens.big_bangs if Gunnery.bow_gun(boat) else citizens.bangs).append(s.left[key])
 		if shot.is_empty() or t < bang or not s.left.has(key):
 			continue
 		var place := Cannonade.fall(shot, i, guns, side, tick)

@@ -67,7 +67,7 @@ var _meshes: Dictionary[StringName, ArrayMesh] = {}
 
 
 static func look_of(boat: Boat) -> ShipLook:
-	return of(RAVEN if boat.corsair else boat.kind)
+	return of(RAVEN if boat.corsair and boat.kind == &"brig" else boat.kind)
 
 
 static func of(kind: StringName) -> ShipLook:

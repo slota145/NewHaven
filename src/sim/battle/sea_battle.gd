@@ -88,38 +88,65 @@ func _init(p_seed := 0) -> void:
 static func meeting(p_seed: int, ours: Boat, pose: Vector3, commission: CommissionDef = null, mates: Array[Boat] = []) -> SeaBattle:
 	var b := SeaBattle.new(p_seed)
 	var me := b.join(ours, BattleShip.Team.OURS, Vector2(pose.x, pose.y), pose.z)
-	var last := me
-	for boat: Boat in mates:
-		var s := b.join(boat, BattleShip.Team.OURS, Vector2.ZERO, pose.z)
-		s.at = last.at - last.ahead() * (last.hull.half_long + s.hull.half_long + Captain.LINE)
-		s.speed = 3.0
-		s.sail = 0.6
-		s.captain = Captain.new()
-		s.captain.errs = ERRS
-		s.captain.loads = LOADING
-		s.captain.hurry = 0.9
-		last = s
+	b._line_up(me, mates)
 	if commission == null:
 		commission = CommissionDef.new()
 		commission.ships = [NAMES[absi(p_seed) % NAMES.size()]]
 	var turn := 0.5 if b.chance() < 0.5 else -0.5
 	var names := Commissions.ships_of(commission, mates.size())
 	for i: int in names.size():
-		var raven := Boat.new()
-		raven.kind = &"brig"
-		raven.corsair = true
-		raven.name = names[i]
-		raven.guns = WarHull.of(&"brig").guns * 2
-		# two by two, from both sides, the later ones farther out
-		@warning_ignore("integer_division")
-		var aside := pose.z + turn * (1.0 if i % 2 == 0 else -1.0) * (1.0 + 0.5 * (i / 2))
-		var them := b.join(raven, BattleShip.Team.RAVENS, me.at + Vector2(sin(aside), cos(aside)) * (MEETING + (LATER * i if i < 2 else LATER + 45.0 * (i - 1))), aside + PI * 0.6)
-		them.captain = Captain.new()
-		them.captain.errs = commission.errs
-		them.captain.loads = commission.loads
-		them.captain.hurry = commission.hurry
+		var them := b._raven(&"brig", names[i], i, me.at, pose.z, turn)
+		them.captain = _captain(commission.errs, commission.loads, commission.hurry)
 		them.strength = commission.strength
 	return b
+
+
+## A battle just for trying ships out: the first of ours is the governor's, and there need not be any raven.
+static func trial(p_seed: int, plan: BattlePlan, ours: Array[Boat], pose: Vector3) -> SeaBattle:
+	var b := SeaBattle.new(p_seed)
+	var me := b.join(ours[0], BattleShip.Team.OURS, Vector2(pose.x, pose.y), pose.z)
+	b._line_up(me, ours.slice(1))
+	var turn := 0.5 if b.chance() < 0.5 else -0.5
+	var skill: Array = BattlePlan.SKILL[plan.ravens]
+	for i: int in plan.theirs.size():
+		var them := b._raven(plan.theirs[i], NAMES[(absi(p_seed) + i) % NAMES.size()], i, me.at, pose.z, turn)
+		if plan.ravens != BattlePlan.Ravens.TARGETS:
+			them.captain = _captain(skill[0], skill[1], skill[2])
+		them.strength = roundi(them.hull.strength * (skill[3] as float))
+	return b
+
+
+static func _captain(errs: float, loads: int, hurry: float) -> Captain:
+	var c := Captain.new()
+	c.errs = errs
+	c.loads = loads
+	c.hurry = hurry
+	return c
+
+
+## The other ships of ours, in a line behind the first.
+func _line_up(me: BattleShip, mates: Array[Boat]) -> void:
+	var last := me
+	for boat: Boat in mates:
+		var s := join(boat, BattleShip.Team.OURS, Vector2.ZERO, me.yaw)
+		s.at = last.at - last.ahead() * (last.hull.half_long + s.hull.half_long + Captain.LINE)
+		s.speed = 3.0
+		s.sail = 0.6
+		s.captain = _captain(ERRS, LOADING, 0.9)
+		last = s
+
+
+## The next ship of the Raven Brotherhood: they come two by two, from both sides, the later ones farther out.
+func _raven(kind: StringName, name: String, i: int, from: Vector2, yaw: float, turn: float) -> BattleShip:
+	var raven := Boat.new()
+	raven.kind = kind
+	raven.corsair = true
+	raven.name = name
+	var hull := WarHull.of(kind)
+	raven.guns = 1 if hull.bow_gun else hull.guns * 2
+	@warning_ignore("integer_division")
+	var aside := yaw + turn * (1.0 if i % 2 == 0 else -1.0) * (1.0 + 0.5 * (i / 2))
+	return join(raven, BattleShip.Team.RAVENS, from + Vector2(sin(aside), cos(aside)) * (MEETING + (LATER * i if i < 2 else LATER + 45.0 * (i - 1))), aside + PI * 0.6)
 
 
 ## Ships of the unlucky.

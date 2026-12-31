@@ -150,6 +150,9 @@ func enter(near: Vector2, as_is := false) -> bool:
 func leave() -> void:
 	if not on:
 		return
+	if ship.sea.trial:
+		ship.sea.go_home()
+		return
 	panel.close()
 	get_up()
 	ship.leave()

@@ -68,6 +68,8 @@ var speech: SpeechBubbles
 var day_night: DayNightView
 ## The performance test, when this is one.
 var benchmark: Benchmark
+## A trial battle, when this is only that.
+var trial: TrialBattle
 var _ui: CanvasLayer
 var _input: CameraInput
 var _was_paused := false
@@ -118,6 +120,10 @@ func _ready() -> void:
 	if testing:
 		GameLaunch.setup = Benchmark.setup()
 		saved = {}
+	var plan := GameLaunch.trial
+	if plan:
+		GameLaunch.setup = TrialBattle.setup()
+		saved = {}
 	var realm := GameLaunch.realm
 	if realm:
 		saved = GameLaunch.travel
@@ -142,6 +148,8 @@ func _ready() -> void:
 		if not is_inside_tree():
 			return
 		_furnish(saved, testing)
+		GameLaunch.trial = null
+		_start_trial(plan)
 		LoadProgress.finish()
 		# the first pictures are the slowest: behind the cover
 		for i: int in 3:
@@ -152,6 +160,8 @@ func _ready() -> void:
 		_go()
 		return
 	_furnish(saved, testing)
+	GameLaunch.trial = null
+	_start_trial(plan)
 	_go()
 
 
@@ -762,6 +772,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 					for one: Control in wide:
 						one.hide())
 	_message = UiStyle.label("", 22)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.add_theme_color_override("font_color", UiStyle.BAD)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -1026,6 +1037,18 @@ func _start_benchmark() -> void:
 	add_child(benchmark)
 
 
+## Only the open sea of this world is ever seen.
+func _start_trial(plan: BattlePlan) -> void:
+	if plan == null:
+		return
+	saver.enabled = false
+	trial = TrialBattle.new()
+	trial.game = self
+	_ui.add_child(trial)
+	trial.left.connect(func() -> void: get_tree().change_scene_to_file.call_deferred(MENU_SCENE))
+	trial.begin(plan)
+
+
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
@@ -1046,8 +1069,9 @@ func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
 	# long ones in two lines, or they would lie on the buttons
 	var font := _message.get_theme_font("font")
 	var wide := font.get_string_size(_message.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _message.get_theme_font_size("font_size")).x
-	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide > MESSAGE_WIDE else TextServer.AUTOWRAP_OFF
-	_message.custom_minimum_size.x = MESSAGE_WIDE if wide > MESSAGE_WIDE else 0.0
+	var most := MESSAGE_WIDE - 100.0 if stroll.on else MESSAGE_WIDE
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide > most else TextServer.AUTOWRAP_OFF
+	_message.custom_minimum_size.x = most if wide > most else 0.0
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.reset_size()
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -1068,7 +1092,8 @@ func _process(delta: float) -> void:
 	if _message_left > 0.0:
 		_message_left -= delta
 		_message.visible = _message_left > 0.0 and not stroll.at_war() and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not ferry_panel.visible and not board_panel.visible and not commissions_panel.visible and not king_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
-		_message.offset_bottom = -build_bar.height() - 12.0
+		# on a walk and at the helm there are big round buttons on both sides
+		_message.offset_bottom = -230.0 if stroll.on else -build_bar.height() - 12.0
 	if _debug.visible:
 		var sim := runner.simulation
 		_debug.text = ("tick %d\nprędkość %s\nticków/s %.1f (cel %.1f)\nzaplanowane zdarzenia %d\n"
@@ -1139,6 +1164,8 @@ func _back() -> void:
 		commissions_panel.hide()
 	elif stroll.at_war():
 		open_menu()
+	elif trial:
+		trial.left.emit()
 	elif stroll.on:
 		stroll.back()
 	elif road_tool.active():
@@ -1185,6 +1212,7 @@ func open_menu() -> void:
 	_leave_anyway = false
 	speech.silent = true
 	menu = GameMenu.new()
+	menu.trial = trial != null
 	_ui.add_child(menu)
 	menu.resume_pressed.connect(close_menu)
 	menu.save_pressed.connect(open_saves.bind(true))

@@ -17,7 +17,7 @@ var _ropes: Array[MeshInstance3D] = []
 var _rail := 1.4
 
 
-func setup(look: ShipLook, wood: Material, _water_y: float) -> void:
+func setup(look: ShipLook, wood: Material, _water_y: float, _raven := false) -> void:
 	_look = look
 	_rail = look.side(1.2, 2.9) - 0.22
 	if _parts.is_empty():

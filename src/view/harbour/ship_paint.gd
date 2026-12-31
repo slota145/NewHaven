@@ -8,7 +8,10 @@ const PAINTS: Dictionary[StringName, Array] = {
 	&"brown": [Color("#8a5836"), Color("#6b4128"), Color("#d9a83a")], &"navy": [Color("#2f5194"), Color("#1f3768"), Color("#d9a83a")],
 	&"black": [Color("#403e3d"), Color("#2b2928"), Color("#dccfab")], &"green": [Color("#3f7048"), Color("#2c5236"), Color("#dccfab")],
 	&"white": [Color("#e7e6e0"), Color("#35579b"), Color("#35579b")], &"teal": [Color("#3d8f8f"), Color("#2a6c70"), Color("#dcb964")],
-	&"plum": [Color("#663257"), Color("#4a2340"), Color("#d9a83a")], &"honey": [Color("#d39c37"), Color("#60391f"), Color("#60391f")]}
+	&"plum": [Color("#663257"), Color("#4a2340"), Color("#d9a83a")], &"honey": [Color("#d39c37"), Color("#60391f"), Color("#60391f")],
+	&"raven": [Color("#453931"), Color("#2b2420"), Color("#ddd1b2")]}
+## The colours of the Raven Brotherhood: nobody can order them (ShipDress).
+const RAVEN := &"raven"
 enum Role { KEEP, PLANK, BELT, TRIM, FIGURE, LAMP }
 ## Steps in which the paint gets on, from the middle to both ends.
 const STEPS := 10
@@ -16,6 +19,7 @@ const STEPS := 10
 const CREAM := Color("#f1e8d0")
 const NAVY := Color("#2c4f97")
 const TEAL := Color("#2f8a80")
+const MOSS := Color("#2f5a3a")
 const GOLD := Color("#dfae3c")
 
 static var _roles: Dictionary[String, PackedByteArray] = {}
@@ -132,7 +136,7 @@ static func sails(rig: ShipRig, option: StringName, blue: bool) -> void:
 			var box := (part.get_meta(&"plain") as Mesh).get_aabb().size
 			most = maxf(most, maxf(box.x, box.z) * box.y)
 			wide = maxf(wide, maxf(box.x, box.z))
-	var tiles := option in [&"blue_stripes", &"teal_stripes", &"chess", &"patches"]
+	var tiles := option in [&"blue_stripes", &"teal_stripes", &"chess", &"patches", RAVEN]
 	var emblem := option in [&"sun", &"ship", &"anchor"]
 	for part: MeshInstance3D in parts:
 		var base: ArrayMesh = part.get_meta(&"plain")
@@ -145,7 +149,7 @@ static func sails(rig: ShipRig, option: StringName, blue: bool) -> void:
 		var m := part.material_override as ShaderMaterial
 		if _swells(m):
 			m.set_shader_parameter("dressed", 1.0 if tiles else 2.0 if emblem else 0.0)
-			m.set_shader_parameter("tile", clampf(wide / 3.2, 1.3, 2.6) * (2.2 if option == &"patches" else 0.62 if option == &"chess" else 1.0))
+			m.set_shader_parameter("tile", clampf(wide / 3.2, 1.3, 2.6) * (2.2 if option in [&"patches", RAVEN] else 0.62 if option == &"chess" else 1.0))
 			if tiles or emblem:
 				m.set_shader_parameter("dress", picture(&"anchor_light" if option == &"anchor" and blue else option))
 
@@ -172,12 +176,16 @@ static func _cloth(base: ArrayMesh, option: StringName, blue: bool, bears: bool)
 		for s: int in 3:
 			if ShipRig._near(c, ShipMesh.CLOTH[s]):
 				k = s
+			elif option == RAVEN and ShipRig._near(c, Color(ShipMesh.CLOTH[s].r * 0.88, ShipMesh.CLOTH[s].g * 0.88, ShipMesh.CLOTH[s].b * 0.88)):
+				k = s  # the sides of a box
 		if k < 0 and c.a > 0.9 and stripes.any(func(s: Color) -> bool: return ShipRig._near(c, s)):
 			k = 0
 		if k >= 0:
 			is_cloth = true
 			var to := ShipRig.DYED[0 if k != 2 else 2] if blue else ShipMesh.CLOTH[k]
-			if c.a < 0.5 and k == 1:  # tied up under the yard: something of the pattern can be seen
+			if option == RAVEN and c.a < 0.5:
+				to = [MOSS, Color("#4f7f58"), MOSS.darkened(0.12)][k]
+			elif c.a < 0.5 and k == 1:  # tied up under the yard: something of the pattern can be seen
 				to = {&"blue_stripes": NAVY, &"teal_stripes": TEAL, &"chess": GOLD, &"patches": NAVY}.get(option, to)
 			colors[i] = Color(to, c.a)
 		elif c.a > 0.9 and ShipRig._near(c, ShipMesh.FLAG_GOLD):
@@ -277,6 +285,12 @@ static func picture(what: StringName) -> ImageTexture:
 					for spot: Vector2i in [Vector2i(at.position.x + i, at.position.y), Vector2i(at.position.x + i, at.end.y - 1), Vector2i(at.position.x, at.position.y + i), Vector2i(at.end.x - 1, at.position.y + i)]:
 						if at.has_point(spot):
 							img.set_pixelv(spot, (p[4] as Color).darkened(0.4))
+		RAVEN:
+			img.fill(MOSS)
+			for y: int in 8:
+				for x: int in 8:
+					var n := RegionGenerator.hash01(77, x, y)
+					img.fill_rect(Rect2i(x * 4, y * 4, 4, 4), [Color("#6f9c6c"), Color("#86a878"), Color("#4f7f58")][(x + y) % 3] if n < 0.12 else MOSS.lightened(0.05) if n < 0.5 else MOSS)
 		&"sun":
 			for y: int in size:
 				for x: int in size:

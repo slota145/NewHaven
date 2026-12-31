@@ -236,7 +236,7 @@ func _happened(e: Array, middle: Vector2) -> void:
 			for b: SeaBattle.Ball in _battle.balls:
 				if b.from_ship == id and b.gun == gun and b.side == side and b.flies and not _left.has(b.id):
 					_left[b.id] = at
-			_hear(&"boom", at)
+			_hear(&"big_boom" if side == Cannonade.AHEAD else &"boom", at)
 			if id == _battle.flagship().id:
 				shake = minf(shake + (0.2 if side == Cannonade.AHEAD else 0.05), 0.25)
 		&"splash":
@@ -393,7 +393,7 @@ func _give_up(id: int, delta: float, level: float) -> void:
 	var ship := _battle.ship(id)
 	if not ship.boat.corsair:
 		return
-	(node.rig as RavenRig).give_up(since)
+	node.rig.give_up(since)
 	# the crew has something better to do than to work the ropes
 	node.deserted = since >= BOAT_AFTER
 	if since < BOAT_AFTER:

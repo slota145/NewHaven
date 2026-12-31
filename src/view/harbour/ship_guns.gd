@@ -30,8 +30,9 @@ var _state := -1
 var _streamer := MeshInstance3D.new()
 
 
-func setup(look: ShipLook, wood: Material, water_y: float) -> void:
-	var raven := look is RavenLook
+## raven: a ship of the Raven Brotherhood, whatever it was built as.
+func setup(look: ShipLook, wood: Material, water_y: float, raven := false) -> void:
+	raven = raven or look is RavenLook
 	_look = look
 	_ports = look.gun_ports()
 	_painted = look.painted_ports()

@@ -16,7 +16,9 @@ const LOSES := 6.5
 const MOST := 6
 const OUTWARD := ["Wypływamy na pełne morze…", "Fale rosną, śniadanie prosi o ostrożność."]
 const HOMEWARD := ["Wracamy do zatoki…", "Dziurami miło wieje. Mewy pokazują drogę."]
+const TRIED := ["Koniec próby!", "Bosman zapisuje wyniki na serwetce."]
 const MEETS := "Zielone żagle na horyzoncie! To „%s” z Bractwa Kruka."
+const NOBODY := "Pusto aż po horyzont. Kruki dziś śpią, a działa mamy całe dla siebie!"
 const ABOARD := ["Szalupa wiezie gubernatora…", "Kapelusz suchy. Nowy pokład już czeka!"]
 ## A look at the own ship that has had enough, before the boat comes (s).
 const SWAPS := 2.6
@@ -46,6 +48,8 @@ const LOST := "Kapitan zarządza odwrót. Król na pewno coś napisze."
 signal went(out: bool)
 ## How it ended, once the curtain is up again.
 signal told(commission: CommissionDef, won: bool)
+## The curtain is shut after a trial battle.
+signal tried(ended: SeaBattle.State)
 
 var state := State.ASHORE
 var battle: SeaBattle
@@ -76,6 +80,9 @@ var _tells := false
 ## What the king gives for the last victory.
 var gold := 0
 var _with: Array[int] = []
+## A battle just for trying ships out: nothing of it reaches a settlement, and the next one begins behind the same curtain.
+var trial := false
+var _away := false
 ## Still to be told that one can give orders.
 var _greets := false
 
@@ -118,13 +125,13 @@ func go_home() -> void:
 	_ended = battle.state
 	state = State.HOME
 	_since = 0.0
-	words = HOMEWARD
+	words = TRIED if trial else HOMEWARD
 	_mode.controls.sail(false)
 
 
 ## Without a curtain, because the walk is over.
 func drop() -> void:
-	if battle:
+	if battle and not trial:
 		_ended = battle.state
 		_arrive_home()
 	state = State.ASHORE
@@ -141,6 +148,9 @@ func step(rudder: float, delta: float) -> void:
 		State.HOME:
 			curtain = clampf(_since / CLOSES, 0.0, 1.0)
 			if curtain >= 1.0:
+				if trial:
+					_end_trial()
+					return
 				_arrive_home()
 				state = State.ASHORE
 				_since = 0.0
@@ -162,6 +172,8 @@ func step(rudder: float, delta: float) -> void:
 
 ## The curtain opens again over the bay.
 func settle(delta: float) -> void:
+	if trial:
+		return
 	if curtain > 0.0:
 		_since += delta
 		curtain = 1.0 - smoothstep(SHUT * 0.5, SHUT * 0.5 + OPENS, _since)
@@ -185,12 +197,31 @@ func _arrive() -> void:
 			twin.tarred_until = 1 << 40 if other.tarred_until > _mode.sim.tick else 0
 			twin.track = PackedInt32Array()
 			mates.append(twin)
-	battle = SeaBattle.meeting(hash([_mode.sim.world_seed, _mode.sim.tick, boat.id]), copy, _at_home, _wish, mates)
+	_open(SeaBattle.meeting(hash([_mode.sim.world_seed, _mode.sim.tick, boat.id]), copy, _at_home, _wish, mates))
+
+
+## The curtain is shut: a trial battle is there at once.
+func try_out(plan: BattlePlan, number: int) -> void:
+	trial = true
+	var helm := _helm_mode.helm
+	_at_home = Vector3(helm.at.x, helm.at.y, helm.yaw)
+	var ours := plan.boats(_mode.sim.ship_defs)
+	words = OUTWARD
+	curtain = 1.0
+	_open(SeaBattle.trial(number, plan, ours, _at_home))
+
+
+func _open(with: SeaBattle) -> void:
+	battle = with
+	var helm := _helm_mode.helm
+	var alone := battle.line().size() < 2
 	helm.water = func(_p: Vector2) -> bool: return true
 	helm.speed = 3.0
 	helm.sail = 0.6
 	helm.turning = 0.0
-	went.emit(true)
+	if not _away:
+		_away = true
+		went.emit(true)
 	view.begin(battle)
 	state = State.FIGHT
 	_since = 0.0
@@ -206,15 +237,15 @@ func _arrive() -> void:
 	_mode.controls.sail(true, true)
 	_mode.controls.sails = 0.6
 	var them := battle.nearest_enemy(battle.flagship())
-	_mode.controls.command(not mates.is_empty())
+	_mode.controls.command(not alone)
 	_mode.controls.ordered = battle.orders
-	var to := them.at - helm.at
+	var to := them.at - helm.at if them else Vector2(sin(helm.yaw), cos(helm.yaw))
 	_mode.rig.yaw = wrapf(atan2(to.x, to.y) + PI, -PI, PI)
 	_mode.rig._shown_yaw = _mode.rig.yaw
 	_mode.controls.untouched = 0.0
-	_mode.controls.note(MEETS % them.boat.name if battle.ravens() == 1 else MEETS_TWO % [them.boat.name, battle.ships.back().boat.name] if battle.ravens() == 2
+	_mode.controls.note(NOBODY if them == null else MEETS % them.boat.name if battle.ravens() == 1 else MEETS_TWO % [them.boat.name, battle.ships.back().boat.name] if battle.ravens() == 2
 		else MEETS_MANY % [battle.ravens(), them.boat.name])
-	_greets = not mates.is_empty()
+	_greets = not alone
 
 
 ## The curtain is shut: the governor climbs on board of the next one.
@@ -255,7 +286,20 @@ func give_order(order: int) -> void:
 	_mode._hear(&"bell")
 
 
+func _end_trial() -> void:
+	view.end()
+	battle = null
+	_helm_mode.side = 0
+	_helm_mode.helm.start(_at_home)
+	_mode.controls.command(false)
+	_mode.controls.show_fleet([] as Array[Array])
+	state = State.ASHORE
+	curtain = 1.0
+	tried.emit(_ended)
+
+
 func _arrive_home() -> void:
+	_away = false
 	var hurt := []
 	var with: Dictionary[int, Array] = {}
 	for s: BattleShip in battle.ships:
@@ -442,12 +486,13 @@ func offer() -> void:
 		controls.offer("")
 		controls.task("")
 		return
-	controls.offer("Do domu" if state == State.OVER else "Odwrót", UiTheme.symbol("anchor"))
+	controls.offer("Koniec" if trial else "Do domu" if state == State.OVER else "Odwrót", UiTheme.symbol("anchor"))
 	if state == State.OVER:
 		controls.task("Bractwo Kruka wiosłuje do domu. My też możemy." if battle.state == SeaBattle.State.WON else "")
 		return
 	var them := battle.nearest_enemy(battle.flagship())
 	if them == null:
+		controls.task("Morze tylko dla nas. Pływaj i strzelaj, ile chcesz!")
 		return
 	var to := them.at - battle.flagship().at
 	var yaw := _mode.rig.yaw

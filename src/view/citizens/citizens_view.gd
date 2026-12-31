@@ -220,6 +220,8 @@ var _blast_seen: Dictionary[int, float] = {}
 var _puffed: Dictionary[int, int] = {}
 ## Where something has just gone off, for whoever listens (SoundView takes them away).
 var bangs: Array[Vector3] = []
+## The same from the big gun of a gunboat.
+var big_bangs: Array[Vector3] = []
 var puffs: Array[Vector3] = []
 var _last_time := 0.0
 ## Where the heads of the people drawn in this frame are (for the speech bubbles and for taps).

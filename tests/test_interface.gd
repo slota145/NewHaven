@@ -88,6 +88,22 @@ func _menu() -> void:
 	menu._screen.test_pressed.emit()
 	check(menu._screen is BenchmarkScreen, "the test is in the settings")
 	menu._close_screen()
+	var trial: Node = menu.open_trial()
+	trial.plan = BattlePlan.new()
+	for kind: StringName in [&"brig", &"galleon", &"schooner", &"gunboat", &"brig", &"brig", &"brig"]:
+		trial.add(0, kind)
+		trial.add(1, kind)
+	check(trial.plan.ours.size() == BattlePlan.OURS and trial.plan.theirs.size() == BattlePlan.THEIRS and trial.plan.ours[0] == &"brig", "no more ships than there is room for")
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		await _frames(3)
+		_inside(trial, root.get_visible_rect(), "trial battle %d" % wide)
+	for i: int in 9:
+		trial.remove(0, trial.plan.ours.size() - 1)
+		if not trial.plan.theirs.is_empty():
+			trial.remove(1, 0)
+	check(trial.plan.ours.size() == 1 and trial.plan.theirs.is_empty(), "nobody else, but one of ours stays")
+	menu._close_screen()
 	menu.open_new_game()
 	await _frames(3)
 	check(root.get_visible_rect().encloses(menu._screen._start.get_global_rect()), "the start button is on the screen")

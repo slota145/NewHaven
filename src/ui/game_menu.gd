@@ -9,6 +9,8 @@ signal sound_pressed
 signal leave_pressed
 
 var _note: Label
+## Nothing here can be saved: a trial battle.
+var trial := false
 
 
 func _ready() -> void:
@@ -26,11 +28,13 @@ func _ready() -> void:
 	column.add_child(UiTheme.ribbon("Przerwa"))
 	for item: Array in [["Wróć do gry", resume_pressed], ["Zapisz grę", save_pressed],
 			["Wczytaj grę", load_pressed], ["Ustawienia", sound_pressed], ["Wyjdź do menu", leave_pressed]]:
+		if trial and item[1] in [save_pressed, load_pressed]:
+			continue
 		var b := UiStyle.button(item[0], Vector2(360, 60), 24)
 		var chosen: Signal = item[1]
 		b.pressed.connect(func() -> void: chosen.emit())
 		column.add_child(b)
-	_note = UiStyle.label("Przy wyjściu gra zapisuje się sama.", 16)
+	_note = UiStyle.label("To tylko próba: niczego nie zapisujemy i nic nie przepada." if trial else "Przy wyjściu gra zapisuje się sama.", 16)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_note)
 

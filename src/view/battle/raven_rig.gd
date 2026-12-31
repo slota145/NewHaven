@@ -24,11 +24,10 @@ const RAVEN: Array[String] = [
 	"..........##.##...##"]
 ## Where the shirt hangs, on the pole at the stern, and how long all that takes (s).
 const POLE := Vector3(0, 7.3, -11.0)
-const LOWERS := 2.4
 
 static var _sewn: Array[Array] = []
 static var _raven: ArrayMesh
-static var _shirt: ArrayMesh
+static var _shirt_cloth: ArrayMesh
 
 var flags: Array[MeshInstance3D] = []
 var _tops: Array[float] = []
@@ -41,7 +40,7 @@ func setup(wood: Material, water_y: float) -> void:
 		for i: int in _sewn.size():
 			_sewn[i][0] = _patched(_sewn[i][0], i)
 		_raven = flag_mesh()
-		_shirt = _shirt_mesh()
+		_shirt_cloth = _shirt_mesh()
 	var canvas := cloth(water_y, &"swell", 0.07)
 	for s: Array in _sewn:
 		_sails.append([_part(s[0], canvas, s[1]), s[2]])
@@ -51,7 +50,7 @@ func setup(wood: Material, water_y: float) -> void:
 	flags[1].scale = Vector3.ONE * 0.9
 	for f: MeshInstance3D in flags:
 		_tops.append(f.position.y)
-	_white = _part(_shirt, waving, POLE)
+	_white = _part(_shirt_cloth, waving, POLE)
 	_white.visible = false
 
 

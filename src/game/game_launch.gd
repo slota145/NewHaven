@@ -14,6 +14,8 @@ static var travel: Dictionary = {}
 ## The next game scene is the performance test; and its report, for the menu to show.
 static var benchmark := false
 static var benchmark_report := ""
+## The next game scene is only there for a trial battle, this one.
+static var trial: BattlePlan
 ## The game scene is ready in its first frame, without a loading screen (tests, pictures).
 static var at_once := DisplayServer.get_name() == "headless"
 
@@ -56,6 +58,8 @@ static func enter(tree: SceneTree) -> void:
 static func heading(save: Dictionary) -> String:
 	if realm:
 		return "Płyniemy do osady %s" % realm.active.setup.settlement_name
+	if trial:
+		return "Wypływamy na bitwę próbną"
 	if benchmark or save.is_empty():
 		return "Płyniemy ku nowym ziemiom"
 	var state: Dictionary = save["sim"]
