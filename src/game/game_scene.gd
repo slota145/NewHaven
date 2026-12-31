@@ -671,16 +671,22 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	stroll.fleet = fleet_view
 	stroll.setup(world, ui)
 	stroll.turned.connect(_on_stroll)
+	stroll.reads = func() -> bool: return commissions_panel.visible or king_panel.visible
 	stroll.board_wanted.connect(commissions_panel.open)
 	commissions_panel.chosen.connect(stroll.ship.sea.set_out)
 	stroll.ship.sea.told.connect(func(def: CommissionDef, won: bool) -> void:
-		king_panel.show_letter(def, won, won and sim.commissions.wins[def.level - 1] == 1))
+		king_panel.show_letter(def, won, won and sim.commissions.wins[def.level - 1] == 1, stroll.ship.sea.gold))
+	# the king has the word: no levers on top of what he writes
+	for paper: Control in [commissions_panel, king_panel]:
+		paper.visibility_changed.connect(func() -> void:
+			stroll.controls.let_go()
+			stroll.controls.visible = stroll.on and menu == null and not commissions_panel.visible and not king_panel.visible and not stroll.panel.visible)
 	_make_open_sea(world, ui)
 	# these take the middle of the screen
 	var wide: Array[Control] = [letters_panel, book_panel, trade_panel, board_panel, ferry_panel, commissions_panel]
 	for one: Control in wide:
 		one.visibility_changed.connect(func() -> void:
-			goods.alerts.visible = not wide.any(func(w: Control) -> bool: return w.visible)
+			goods.alerts.visible = not stroll.on and not wide.any(func(w: Control) -> bool: return w.visible)
 			if one.visible:
 				panel.show_building(0)
 				for other: Control in [population_panel, stock_panel, port_panel, guest_panel] + wide:
@@ -740,7 +746,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 		panel.show_building(0)
 		for other: Control in [population_panel, stock_panel, port_panel, guest_panel] + wide:
 			other.hide())
-	population_panel.visibility_changed.connect(func() -> void: goods.alerts.visible = not population_panel.visible)
+	population_panel.visibility_changed.connect(func() -> void: goods.alerts.visible = not stroll.on and not population_panel.visible)
 	for other: Control in [panel, population_panel, stock_panel, port_panel, guest_panel] + wide:
 		other.visibility_changed.connect(func() -> void:
 			if other.visible:

@@ -470,6 +470,67 @@ func _own_ship(sim: Simulation, kind: StringName, id: int) -> Boat:
 	return b
 
 
+## With two others: orders, a change of ships when the own one has had enough, and everybody comes home with their holes.
+func _whole_fleet(game: Node, sim: Simulation, mode: StrollMode, own: Boat) -> void:
+	var sea := mode.ship.sea
+	own.phase = Boat.Phase.HELM
+	own.powder = 3
+	sim.governor.helm.aboard = own.id
+	mode.ship._asked_for = own.id
+	for i: int in 200:
+		sim.step()
+		mode.step(0.05)
+		if mode.ship.state == HelmMode.State.STEERING:
+			break
+	for i: int in 2:
+		var mate := Boat.new()
+		mate.id = 800 + i
+		mate.kind = &"galleon" if i else &"brig"
+		mate.name = "Druh %d" % i
+		mate.guns = sim.gunnery.guns_of(mate)
+		mate.powder = 2
+		mate.phase = Boat.Phase.MOORED
+		mate.add_key(sim.tick, Vector2(RegionShape.of(sim.region).bay_x - 30.0 - i * 20.0, sim.region.size - 6.0), 0.0)
+		sim.fleet.boats[mate.id] = mate
+	game.commissions_panel.open(true)
+	check(game.commissions_panel._with.size() == 2 and not mode.controls.visible, "both would come along")
+	game.commissions_panel.chosen.emit(sim.commissions.list[1], game.commissions_panel._with.duplicate())
+	game.commissions_panel.hide()
+	for i: int in 70:
+		mode.step(0.05)
+	var battle := sea.battle
+	check(mode.controls.visible and not (game._overlook[1] as Control).visible, "nothing of the settlement in the way")
+	check(sea.there() and battle.line().size() == 3 and mode.controls.commands() and mode.controls._fleet.size() == 3, "three ships, three orders")
+	mode.controls.order_given.emit(1)
+	check(battle.orders == SeaBattle.Orders.ATTACK and mode.controls.ordered == 1, "attack!")
+	battle.ships[1].strength -= 40
+	battle._weaken(battle.flagship(), 9999)
+	mode.step(0.05)
+	check(sea.state == BattleMode.State.SWAP and not mode.controls.commands(), "the boat is coming")
+	for i: int in 110:
+		mode.step(0.05)
+	check(sea.state == BattleMode.State.FIGHT and battle.flag == 3 and sea.curtain == 0.0 and mode.ship.helm.at.distance_to(battle.flagship().at) < 1.0, "at the helm of the galleon")
+	mode._process(0.0)
+	check(game.fleet_view.aboard == 3, "seen from there (%d)" % game.fleet_view.aboard)
+	battle.ships[1].holes[0].append(Vector3(0, 1.8, 0.6))
+	for s: BattleShip in battle.ships:
+		if s.team == BattleShip.Team.RAVENS:
+			battle._weaken(s, 9999)
+	mode.step(0.05)
+	check(sea.state == BattleMode.State.OVER, "won with what was left")
+	mode.act()
+	for i: int in 70:
+		mode.step(0.05)
+	sim.apply_commands()
+	check(not sea.on() and mode.ship._boat == own and own.mast_down and sim.fleet.boats[800].holes[0].size() == 1 and sim.fleet.boats[801].powder == 1, "all of them are home")
+	check(sea.gold > sim.commissions.def(&"gingerbread").gold, "the king knows how many there were")
+	game.king_panel.hide()
+	mode.ship.leave()
+	sim.apply_commands()
+	for i: int in 2:
+		sim.fleet.boats.erase(800 + i)
+
+
 ## Out to the Raven Brotherhood and back.
 func _open_sea(game: Node, sim: Simulation, mode: StrollMode, own: Boat) -> void:
 	var sea := mode.ship.sea
@@ -496,7 +557,7 @@ func _open_sea(game: Node, sim: Simulation, mode: StrollMode, own: Boat) -> void
 	check(not game.commissions_panel.visible and mode.on, "one step back is only that")
 	var wish := sim.commissions.list[0]
 	game.commissions_panel.open(true)
-	game.commissions_panel.chosen.emit(wish)
+	game.commissions_panel.chosen.emit(wish, [] as Array[int])
 	game.commissions_panel.hide()
 	check(sea.on() and mode.controls.knobs().size() < knobs, "the curtain falls")
 	for i: int in 70:
@@ -553,6 +614,8 @@ func _open_sea(game: Node, sim: Simulation, mode: StrollMode, own: Boat) -> void
 	check(sea.there() and sea.battle.ships.size() == 3, "out again, against two")
 	mode.ship.leave()
 	check(not sea.there() and game.region_view.visible and game.runner.is_processing(), "straight home")
+	sim.apply_commands()
+	_whole_fleet(game, sim, mode, own)
 	own.track.clear()
 	sim.fleet.boats.erase(own.id)
 	mode.step(0.05)

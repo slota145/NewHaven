@@ -6,13 +6,16 @@ var ended: SeaBattle.State
 ## CommissionDef.
 var commission: StringName
 var hurt: Array
+## The same of the ships that sailed along, by their numbers.
+var with: Dictionary[int, Array]
 
 
-func _init(p_ended := SeaBattle.State.FIGHT, p_commission := &"", p_hurt: Array = []) -> void:
+func _init(p_ended := SeaBattle.State.FIGHT, p_commission := &"", p_hurt: Array = [], p_with: Dictionary[int, Array] = {}) -> void:
 	ended = p_ended
 	commission = p_commission
 	hurt = p_hurt
+	with = p_with
 
 
 func apply(sim: Simulation) -> void:
-	sim.gunnery.back_from_sea(ended, commission, hurt)
+	sim.gunnery.back_from_sea(ended, commission, hurt, with)

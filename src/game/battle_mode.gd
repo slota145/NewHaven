@@ -3,7 +3,7 @@ extends RefCounted
 ## The part of steering a warship (HelmMode) that takes place on the open sea: a curtain while the ship sails out, the battle
 ## (SeaBattle) with the governor at the helm, and home again. The settlement stands still meanwhile (`went`).
 
-enum State { ASHORE, OUT, FIGHT, OVER, HOME }
+enum State { ASHORE, OUT, FIGHT, SWAP, OVER, HOME }
 
 ## Out and back: the curtain closes, stays shut for a moment, and opens (s).
 const CLOSES := 0.7
@@ -17,8 +17,21 @@ const MOST := 6
 const OUTWARD := ["Wypływamy na pełne morze…", "Fale rosną, śniadanie prosi o ostrożność."]
 const HOMEWARD := ["Wracamy do zatoki…", "Dziurami miło wieje. Mewy pokazują drogę."]
 const MEETS := "Zielone żagle na horyzoncie! To „%s” z Bractwa Kruka."
+const ABOARD := ["Szalupa wiezie gubernatora…", "Kapelusz suchy. Nowy pokład już czeka!"]
+## A look at the own ship that has had enough, before the boat comes (s).
+const SWAPS := 2.6
+const MEETS_MANY := "Zielono na horyzoncie! Kruków: %d, prowadzi „%s”."
+const WE_ARE := "Płynie z Tobą cała flota. Rozkazy wydajesz po lewej!"
 const MEETS_TWO := "Dwa okręty Bractwa! „%s” już tu jest, „%s” jeszcze szuka drogi."
-const ONE_LESS := "Jeden odpływa szalupą, drugi udaje, że go nie zna. Gonimy!"
+const ONE_LESS := "Jeden Kruk wiosłuje do domu! Zostało: %d. Gonimy!"
+const MATE_OUT := "„%s” ma dość i stawia zupę. Załoga cała, walczymy dalej!"
+const MATE_MAST := "„%s” traci czubek masztu, ale nie humor."
+const SWAPPING := "Nasz okręt ma dość! Szalupa wiezie nas na „%s”."
+const ORDERED: Array[Array] = [
+	["„%s”: Płyniemy za kapeluszem!", "„%s”: Za Tobą choćby na obiad!"],
+	["„%s”: Do ataku! Kucharz trzyma garnki!", "„%s”: Nareszcie! Kruki, idziemy!"],
+	["„%s”: Czekamy z tyłu. Herbata się parzy.", "„%s”: Rozumiemy, najpierw popatrzymy."]]
+const IN_LINE := "Nasi w linii strzału! Kanonierzy czekają."
 const HITS: Array[Array] = [
 	["Jest dziura! Kucharz Kruków ma teraz okno.", "Trafiony! Klapki poleciały aż do chmur.", "W burtę! Ktoś tam stracił półkę z przyprawami."],
 	["Dwie kule w celu! Kruki łapią kapelusze.", "Podwójnie! Bosman bije brawo łokciami."],
@@ -53,10 +66,18 @@ var _strength := 0
 var _masts: Array[int] = []
 var _beaten: Array[int] = []
 var _target := false
+## A ship of ours is before the guns.
+var _friend := false
+
 var _count := 0
 ## What the king wanted (null = just a battle).
 var _wish: CommissionDef
 var _tells := false
+## What the king gives for the last victory.
+var gold := 0
+var _with: Array[int] = []
+## Still to be told that one can give orders.
+var _greets := false
 
 
 func _init(helm_mode: HelmMode, mode: StrollMode) -> void:
@@ -73,10 +94,17 @@ func there() -> bool:
 	return battle != null
 
 
-func set_out(commission := &"") -> void:
+## The ship the governor stands on: out there another one than in the bay, once they have changed ships.
+func boat() -> Boat:
+	return battle.flagship().boat if battle else _helm_mode._boat
+
+
+## mates: the ships that sail along (their numbers).
+func set_out(commission := &"", mates: Array[int] = []) -> void:
 	if state != State.ASHORE or not _mode.sim.gunnery.may_go_out(_helm_mode._boat):
 		return
 	_wish = _mode.sim.commissions.def(commission)
+	_with = mates.duplicate()
 	state = State.OUT
 	_since = 0.0
 	words = OUTWARD
@@ -85,7 +113,7 @@ func set_out(commission := &"") -> void:
 
 ## Enough of it, whatever has happened so far.
 func go_home() -> void:
-	if state not in [State.FIGHT, State.OVER]:
+	if state not in [State.FIGHT, State.SWAP, State.OVER]:
 		return
 	_ended = battle.state
 	state = State.HOME
@@ -116,6 +144,12 @@ func step(rudder: float, delta: float) -> void:
 				_arrive_home()
 				state = State.ASHORE
 				_since = 0.0
+		State.SWAP:
+			curtain = clampf((_since - SWAPS) / CLOSES, 0.0, 1.0)
+			if curtain < 1.0:
+				_sail(0.0, delta)
+			if state == State.SWAP and curtain >= 1.0:
+				_change_ships()
 		State.FIGHT, State.OVER:
 			curtain = 1.0 - smoothstep(SHUT, SHUT + OPENS, _since) if _count == 0 else 0.0
 			if curtain < 0.6:
@@ -144,7 +178,14 @@ func _arrive() -> void:
 	# tar lasts longer than a battle (whose clock is another one)
 	copy.tarred_until = 1 << 40 if boat.tarred_until > _mode.sim.tick else 0
 	copy.track = PackedInt32Array([0, roundi(helm.at.x * 100.0), roundi(helm.at.y * 100.0), roundi(rad_to_deg(helm.yaw) * 100.0)])
-	battle = SeaBattle.meeting(hash([_mode.sim.world_seed, _mode.sim.tick, boat.id]), copy, _at_home, _wish)
+	var mates: Array[Boat] = []
+	for other: Boat in _mode.sim.gunnery.mates():
+		if other.id in _with:
+			var twin := Boat.from_dict(other.to_dict())
+			twin.tarred_until = 1 << 40 if other.tarred_until > _mode.sim.tick else 0
+			twin.track = PackedInt32Array()
+			mates.append(twin)
+	battle = SeaBattle.meeting(hash([_mode.sim.world_seed, _mode.sim.tick, boat.id]), copy, _at_home, _wish, mates)
 	helm.water = func(_p: Vector2) -> bool: return true
 	helm.speed = 3.0
 	helm.sail = 0.6
@@ -158,32 +199,87 @@ func _arrive() -> void:
 	_volley = -1
 	_masts.clear()
 	_beaten.clear()
-	if battle.flagship().mast_down:
-		_masts.append(battle.flagship().id)
+	for s: BattleShip in battle.ships:
+		if s.mast_down:
+			_masts.append(s.id)
 	_strength = battle.flagship().strength
 	_mode.controls.sail(true, true)
 	_mode.controls.sails = 0.6
-	var them := battle.ships[1]
+	var them := battle.nearest_enemy(battle.flagship())
+	_mode.controls.command(not mates.is_empty())
+	_mode.controls.ordered = battle.orders
 	var to := them.at - helm.at
 	_mode.rig.yaw = wrapf(atan2(to.x, to.y) + PI, -PI, PI)
 	_mode.rig._shown_yaw = _mode.rig.yaw
 	_mode.controls.untouched = 0.0
-	_mode.controls.note(MEETS % them.boat.name if battle.ships.size() == 2 else MEETS_TWO % [them.boat.name, battle.ships[2].boat.name])
+	_mode.controls.note(MEETS % them.boat.name if battle.ravens() == 1 else MEETS_TWO % [them.boat.name, battle.ships.back().boat.name] if battle.ravens() == 2
+		else MEETS_MANY % [battle.ravens(), them.boat.name])
+	_greets = not mates.is_empty()
+
+
+## The curtain is shut: the governor climbs on board of the next one.
+func _change_ships() -> void:
+	_beaten.append(battle.flag)
+	_masts.append(battle.flag)
+	battle.take_over()
+	var me := battle.flagship()
+	var helm := _helm_mode.helm
+	helm.start(me.pose())
+	helm.half_long = me.hull.half_long
+	helm.half_width = me.hull.half_width
+	helm.quick = _mode.sim.fleet.def_of(me.boat.kind).speed
+	helm.speed = me.speed
+	helm.sail = me.sail
+	helm.turning = me.turning
+	_helm_mode.side = 0
+	_volley = -1
+	_strength = me.strength
+	state = State.FIGHT
+	_since = SHUT * 0.6
+	_count = 0
+	_mode.controls.sail(true, true)
+	_mode.controls.sails = me.sail
+	_mode.controls.command(battle.line().size() > 1)
+	_mode.rig.yaw = wrapf(helm.yaw + PI, -PI, PI)
+	_mode.rig._shown_yaw = _mode.rig.yaw
+
+
+## To all captains at once.
+func give_order(order: int) -> void:
+	if battle == null or battle.state != SeaBattle.State.FIGHT or battle.line().size() < 2:
+		return
+	battle.orders = order as SeaBattle.Orders
+	_mode.controls.ordered = order
+	var words: Array = ORDERED[order]
+	_mode.controls.note(words[randi() % words.size()] % battle.line()[1 + randi() % (battle.line().size() - 1)].boat.name)
+	_mode._hear(&"bell")
 
 
 func _arrive_home() -> void:
-	var me := battle.flagship()
-	var hurt := [me.holes[0], me.holes[1], me.torn, me.mast_down]
+	var hurt := []
+	var with: Dictionary[int, Array] = {}
+	for s: BattleShip in battle.ships:
+		var state_ := [s.holes[0], s.holes[1], s.torn, s.mast_down]
+		if s.real == _helm_mode._boat.id:
+			hurt = state_
+		elif s.real:
+			with[s.real] = state_
+	gold = Commissions.gold_of(_wish, with.size()) if _wish else 0
 	view.end()
 	battle = null
 	_helm_mode.side = 0
 	_helm_mode.helm.start(_at_home)
+	var def := _mode.sim.fleet.def_of(_helm_mode._boat.kind)
+	_helm_mode.helm.half_long = def.half_long
+	_helm_mode.helm.half_width = def.half_width
+	_helm_mode.helm.quick = def.speed
+	_mode.controls.command(false)
 	_helm_mode.helm.water = _helm_mode.bay_water()
 	went.emit(false)
-	_mode.sim.submit(GovernorBattlesCommand.new(_ended, _wish.id if _wish else &"", hurt))
+	_mode.sim.submit(GovernorBattlesCommand.new(_ended, _wish.id if _wish else &"", hurt, with))
 	_tells = _wish != null and _ended != SeaBattle.State.FIGHT
 	_mode.controls.sail(true, Gunnery.armed(_helm_mode._boat))
-	_mode.controls.note("Znowu w zatoce. Dziury są, humory też: załoga opowiada już o trzech okrętach." if _ended == SeaBattle.State.WON
+	_mode.controls.note("Znowu w zatoce. Dziury są, humory też: załoga dolicza Krukom po dwa okręty." if _ended == SeaBattle.State.WON
 		else "Znowu w zatoce. Ważne, że wszyscy cali i że zupa jeszcze ciepła.")
 
 
@@ -206,11 +302,24 @@ func _sail(rudder: float, delta: float) -> void:
 	for i: int in steps:
 		battle.steer(helm.at, helm.yaw, helm.speed, helm.turning, helm.sail)
 		battle.step()
-	_tell()
+	_show_fleet()
+	if state != State.SWAP:
+		_tell()
+	if state == State.FIGHT and me.struck and battle.state == SeaBattle.State.FIGHT:
+		state = State.SWAP
+		_since = 0.0
+		words = ABOARD
+		_helm_mode.side = 0
+		var next: Array[BattleShip] = battle.line().slice(1)
+		next.sort_custom(func(a: BattleShip, b: BattleShip) -> bool: return a.health() > b.health())
+		_mode.controls.sail(true)
+		_mode.controls.command(false)
+		_mode.controls.note(SWAPPING % next[0].boat.name)
 	match state:
-		State.FIGHT:
+		State.FIGHT, State.SWAP:
 			if battle.state != SeaBattle.State.FIGHT:
 				state = State.OVER
+				_mode.controls.command(false)
 				_since = SHUT + OPENS
 				_mode.controls.note(WON if battle.state == SeaBattle.State.WON else LOST)
 				if battle.state == SeaBattle.State.WON:
@@ -222,6 +331,17 @@ func _sail(rudder: float, delta: float) -> void:
 				go_home()
 
 
+## Small bars for our ships, the governor's first.
+func _show_fleet() -> void:
+	var list: Array[Array] = []
+	for s: BattleShip in battle.ships:
+		if s.team == BattleShip.Team.OURS:
+			list.append([s.boat.name, s.health(), s == battle.flagship()])
+	if list.size() < 2:
+		list.clear()
+	_mode.controls.show_fleet(list)
+
+
 ## What the crew has to say about it.
 func _tell() -> void:
 	var controls := _mode.controls
@@ -229,15 +349,23 @@ func _tell() -> void:
 	for s: BattleShip in battle.ships:
 		if s.struck and s != me and s.id not in _beaten:
 			_beaten.append(s.id)
+			if battle.state == SeaBattle.State.FIGHT and s.team == me.team:
+				controls.note(MATE_OUT % s.boat.name)
+				controls.command(battle.line().size() > 1)
+				return
 			if battle.state == SeaBattle.State.FIGHT:
-				controls.note(ONE_LESS)
+				controls.note(ONE_LESS % battle.ravens())
 				_mode._hear(&"cheer")
 				return
 		if s.mast_down and s.id not in _masts:
 			_masts.append(s.id)
-			controls.note(MAST_OURS if s == me else MAST_THEIRS)
+			controls.note(MAST_OURS if s == me else MATE_MAST % s.boat.name if s.team == me.team else MAST_THEIRS)
 			return
 	if battle.state != SeaBattle.State.FIGHT:
+		return
+	if _greets and _since > SHUT + OPENS + 5.0:
+		_greets = false
+		controls.note(WE_ARE)
 		return
 	if _volley >= 0 and not battle.balls.any(func(b: SeaBattle.Ball) -> bool: return b.from_ship == me.id):
 		_volley = -1
@@ -254,6 +382,7 @@ func _tell() -> void:
 ## As HelmMode._aim, with the open sea all around.
 func aim() -> void:
 	_target = false
+	_friend = false
 	if state != State.FIGHT or battle.state != SeaBattle.State.FIGHT:
 		_helm_mode.side = 0
 		return
@@ -261,10 +390,11 @@ func aim() -> void:
 	_helm_mode.side = side
 	if side:
 		var rig := _mode.rig
-		_helm_mode.shot = battle.helped(side, rig.yaw + PI, ShipLook.of(_helm_mode._boat.kind).gun_eye.y / tan(maxf(rig.walk_pitch, 0.05)))
-		_target = battle.would_hit(battle.flagship(), side, _helm_mode.shot) > 0
+		_helm_mode.shot = battle.helped(side, rig.yaw + PI, ShipLook.of(boat().kind).gun_eye.y / tan(maxf(rig.walk_pitch, 0.05)))
+		_friend = battle.friend_in_way(battle.flagship(), side, _helm_mode.shot)
+		_target = not _friend and battle.would_hit(battle.flagship(), side, _helm_mode.shot) > 0
 	_mode.controls.gun_word("Spójrz w bok" if side == 0 else "Lewa burta" if side > 0 else "Prawa burta")
-	_mode.controls.hush(side == 0 or battle.waits(battle.flagship(), side))
+	_mode.controls.hush(side == 0 or _friend or battle.waits(battle.flagship(), side))
 
 
 ## A broadside now would do something.
@@ -278,6 +408,8 @@ func fire() -> void:
 		return
 	if side == 0:
 		_mode.controls.note("Spójrz w bok, za burtę, a działa same się wycelują.")
+	elif _friend:
+		_mode.controls.note(IN_LINE)
 	elif battle.waits(battle.flagship(), side):
 		_mode.controls.note(HelmMode.LOADING[randi() % HelmMode.LOADING.size()])
 	elif battle.fire(battle.flagship(), side, _helm_mode.shot):
@@ -292,14 +424,18 @@ func show_aim() -> void:
 		marks.hide_marks()
 		return
 	var fleet := _mode.fleet
-	marks.show_marks(_helm_mode.shot, side, fleet.muzzles(1, side), fleet.water(),
-		CannonadeView.LOADING if battle.waits(battle.flagship(), side) else CannonadeView.ON_TARGET if _target else CannonadeView.READY)
+	marks.show_marks(_helm_mode.shot, side, fleet.muzzles(battle.flag, side), fleet.water(),
+		CannonadeView.BLOCKED if _friend else CannonadeView.LOADING if battle.waits(battle.flagship(), side) else CannonadeView.ON_TARGET if _target else CannonadeView.READY)
 
 
 func offer() -> void:
 	var controls := _mode.controls
 	controls.float_at = Vector3.INF
 	if battle == null or curtain > 0.6:
+		controls.offer("")
+		controls.task("")
+		return
+	if state == State.SWAP:
 		controls.offer("")
 		controls.task("")
 		return
@@ -312,4 +448,5 @@ func offer() -> void:
 		return
 	var to := them.at - battle.flagship().at
 	var yaw := _mode.rig.yaw
-	controls.task("%s: %d m" % [them.boat.name, roundi(to.length())], Vector2(-sin(yaw), -cos(yaw)).angle_to(to))
+	var more := battle.ravens()
+	controls.task("%s: %d m%s" % [them.boat.name, roundi(to.length()), " · Kruków: %d" % more if more > 1 else ""], Vector2(-sin(yaw), -cos(yaw)).angle_to(to))

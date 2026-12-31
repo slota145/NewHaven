@@ -7,6 +7,10 @@ extends RefCounted
 
 const LEVELS := 3
 const LOOK_EVERY := 10
+## The Brotherhood has good ears: of every ship that sails with the governor's, so many more of theirs come along, by level,
+## and for each of those the king gives more gold.
+const COME_ALONG: Array[float] = [0.6, 0.8, 1.0]
+const MORE_GOLD: Array[int] = [5, 8, 10]
 
 ## What hangs there now, by level.
 var list: Array[StringName] = []
@@ -45,6 +49,22 @@ func _next(level: int, last: StringName) -> StringName:
 	fits.sort()
 	_drawn += 1
 	return fits[absi(hash(Vector3i(_sim.world_seed, _drawn, level))) % fits.size()]
+
+
+## The ships one meets there with so many others beside the governor's, and the gold for it.
+static func ships_of(one: CommissionDef, mates: int) -> Array[String]:
+	var out: Array[String] = one.ships.duplicate()
+	var more := roundi(mates * COME_ALONG[one.level - 1])
+	for name: String in SeaBattle.NAMES:
+		if out.size() >= one.ships.size() + more:
+			break
+		if name not in out:
+			out.append(name)
+	return out
+
+
+static func gold_of(one: CommissionDef, mates: int) -> int:
+	return one.gold + MORE_GOLD[one.level - 1] * (ships_of(one, mates).size() - one.ships.size())
 
 
 ## It was tried to the end: the gold is in the hold of the ship, and something else hangs in its place.

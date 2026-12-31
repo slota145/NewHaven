@@ -71,7 +71,7 @@ func _init(mode: StrollMode, fleet: FleetView) -> void:
 	helm.bumped.connect(func(ship: bool) -> void:
 		_mode.controls.sails = 0.0  # the crew takes them in
 		if sea.there():
-			_mode.controls.note("Burta w burtę! Bosman przeprasza, Kruki też.")
+			_mode.controls.note("Burta w burtę! Bosman przeprasza, sąsiedzi też.")
 			_mode._hear(&"load_down")
 			return
 		var words: Array = SHIPS if ship else SANDS
@@ -423,8 +423,8 @@ func place(delta: float) -> void:
 	var steered: Variant = null
 	if state == State.STEERING:
 		steered = Vector4(helm.at.x, helm.at.y, helm.yaw, helm.speed)
-	var hull := _fleet.show_aboard(1 if sea.there() else _boat.id, steered, helm.sail)
-	var look := ShipLook.of(_boat.kind)
+	var hull := _fleet.show_aboard(sea.battle.flag if sea.there() else _boat.id, steered, helm.sail)
+	var look := ShipLook.of(sea.boat().kind)
 	var figure := _mode.figure
 	var walker := _mode.walker
 	var at := hull * look.helm

@@ -21,7 +21,7 @@ func _ready() -> void:
 
 
 ## fresh: this victory brought the first flag of its level.
-func show_letter(def: CommissionDef, won: bool, fresh: bool) -> void:
+func show_letter(def: CommissionDef, won: bool, fresh: bool, gold := 0) -> void:
 	for old: Node in _stack.get_children():
 		_stack.remove_child(old)
 		old.queue_free()
@@ -39,7 +39,7 @@ func show_letter(def: CommissionDef, won: bool, fresh: bool) -> void:
 	text.text = def.thanks if won else def.comfort
 	_stack.add_child(text)
 	if won:
-		_line(UiTheme.icon("good_gold"), "%d złota leży w ładowni. Zejdzie na ląd, gdy okręt wróci do pomostu." % def.gold)
+		_line(UiTheme.icon("good_gold"), "%d złota leży w ładowni. Zejdzie na ląd, gdy okręt wróci do pomostu." % (gold if gold else def.gold))
 		if fresh:
 			_line(UiTheme.symbol("ship"), "Zdobyta bandera zawisła nad tablicą zleceń w porcie.")
 	else:

@@ -27,6 +27,8 @@ const AT_BOARD := 2.6
 var on := false
 var walker: Stroll
 var figure := GovernorView.new()
+## Something to read is in the way of the levers.
+var reads := func() -> bool: return false
 var controls := StrollControls.new()
 var panel := GovernorPanel.new()
 var angling := Angling.new()
@@ -112,6 +114,7 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	controls.tapped.connect(_tap)
 	controls.acted.connect(act)
 	controls.fired.connect(func() -> void: ship.fire())
+	controls.order_given.connect(func(order: int) -> void: ship.sea.give_order(order))
 	controls.ventured.connect(func() -> void: board_wanted.emit(true))
 	panel.changed.connect(func() -> void:
 		figure.dress(look)
@@ -187,7 +190,7 @@ func back() -> void:
 ## The menu is open: the thumbs rest.
 func listen(yes: bool) -> void:
 	controls.let_go()
-	controls.visible = on and yes and not panel.visible
+	controls.visible = on and yes and not panel.visible and not reads.call()
 
 
 func open_wardrobe() -> void:

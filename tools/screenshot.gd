@@ -2104,6 +2104,8 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles crate ", sim.governor.crate_good, " ", sim.governor.crate_count, " ", mode._store_name)
 		return
 	if part.begins_with("stroll_helm"):
+		var whole := part.ends_with("_fleet")
+		part = part.replace("_fleet", "_sea")
 		var open_sea := part.ends_with("_sea")
 		part = part.replace("_sea", "_aim")
 		var targets := part.ends_with("_barrels")
@@ -2160,7 +2162,10 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		var ship := mode.ship.helm
 		var shots := 0
 		if open_sea:
-			await _open_sea(game, mode, out)
+			if whole:
+				await _whole_fleet(game, mode, out)
+			else:
+				await _open_sea(game, mode, out)
 			return
 		for i: int in 1100:
 			# towards the nearest crate, as a player would
@@ -9380,7 +9385,7 @@ func _open_sea(game: Node, mode: StrollMode, out: String) -> void:
 	var rig: Node = game.rig
 	await _frames(3)
 	_save(out, "sea_0_bay")
-	sea.set_out(mode.sim.commissions.list[2])  # two ships
+	sea.set_out(mode.sim.commissions.list[2])
 	var run := func(seconds: float) -> void:
 		for k: int in roundi(seconds / 0.05):
 			mode.controls.untouched = 0.0
@@ -9450,6 +9455,80 @@ func _open_sea(game: Node, mode: StrollMode, out: String) -> void:
 	await _frames(4)
 	_save(out, "sea_9_home")
 	print("triangles home ", sea.state, " powder ", mode.ship._boat.powder, " won ", mode.sim.gunnery.won)
+
+
+## Five ships of ours against six: the board, in line, at them, the boat to another ship, the end.
+func _whole_fleet(game: Node, mode: StrollMode, out: String) -> void:
+	var sim := mode.sim
+	var sea := mode.ship.sea
+	var rig: Node = game.rig
+	var bay := RegionShape.of(sim.region).bay_x
+	for i: int in 4:
+		var mate := Boat.new()
+		mate.id = 10 + i
+		mate.kind = &"galleon" if i == 1 else &"brig"
+		mate.name = ["Gruba Wanda", "Postrach Śledzi", "Kapitan Naleśnik", "Niezatapialny 2"][i]
+		mate.guns = sim.gunnery.guns_of(mate)
+		mate.powder = 3
+		mate.phase = Boat.Phase.MOORED
+		mate.add_key(sim.tick, Vector2(bay - 40.0 - 20.0 * i, sim.region.size - 6.0), 0.0)
+		sim.fleet.boats[mate.id] = mate
+	game.commissions_panel.open(true)
+	await _frames(5)
+	_save(out, "fleet_0_board")
+	game.commissions_panel.chosen.emit(sim.commissions.list[2], game.commissions_panel._with.duplicate())
+	game.commissions_panel.hide()
+	var run := func(seconds: float, free := false) -> void:
+		for k: int in roundi(seconds / 0.05):
+			mode.controls.untouched = 9.0 if free else 0.0
+			mode.step(0.05)
+			game._show_curtain()
+			rig._process(0.05)
+	run.call(4.2)
+	var b := sea.battle
+	mode.controls.sails = 0.7
+	await _frames(4)
+	_save(out, "fleet_1_meets")
+	var from_above := func(word: String) -> void:
+		var middle := Vector2.ZERO
+		for s: BattleShip in b.line():
+			middle += s.at / b.line().size()
+		var cam := Camera3D.new()
+		game.add_child(cam)
+		cam.look_at_from_position(Vector3(middle.x - 55, 70, middle.y - 75), Vector3(middle.x, 0, middle.y))
+		cam.make_current()
+		await _frames(4)
+		_save(out, word)
+		cam.queue_free()
+		(rig.camera as Camera3D).make_current()
+	run.call(9.0, true)
+	rig.yaw = mode.ship.helm.yaw + 0.35
+	run.call(0.2)
+	await _frames(3)
+	_save(out, "fleet_2_line")
+	await from_above.call("fleet_2_line_above")
+	mode.controls.order_given.emit(1)
+	for i: int in 5:
+		run.call(9.0, i % 2 == 0)
+		await _frames(3)
+		_save(out, "fleet_3_attack_%d" % i)
+		await from_above.call("fleet_3_attack_above_%d" % i)
+	print("triangles ", b.line().size(), " ravens ", b.ravens(), " draw calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " primitives ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	b._weaken(b.flagship(), 9999)
+	run.call(1.0)
+	await _frames(3)
+	_save(out, "fleet_4_enough")
+	run.call(2.4)
+	await _frames(3)
+	_save(out, "fleet_4_boat")
+	run.call(3.0, true)
+	await _frames(3)
+	_save(out, "fleet_5_other")
+	mode.controls.order_given.emit(2)
+	run.call(12.0, true)
+	await _frames(3)
+	_save(out, "fleet_6_back")
+	await from_above.call("fleet_6_back_above")
 
 
 ## Home from a battle: holes, two sailors on a stage before them, light planks, the mast that goes up again; the king's board.

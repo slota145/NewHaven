@@ -1,7 +1,8 @@
 class_name Captain
 extends RefCounted
 ## Sails a ship in a battle: comes near, turns a side to the enemy, fires as soon as the guns point there, and keeps at
-## a distance while they are loaded. Everybody on board of a raven ship is a little unlucky, so the aim is so-so.
+## a distance while they are loaded. Everybody on board of a raven ship is a little unlucky, so the aim is so-so. The captains
+## of our own ships do what the governor has told them (SeaBattle.orders).
 
 ## Where a captain likes to be (m from the other one).
 const NEAREST := 30.0
@@ -9,27 +10,76 @@ const LIKES := 44.0
 const COMES := 78.0
 ## Nobody is this quick to give the order (ticks).
 const THINKS := 4
+## An enemy that somebody else is after already counts as so much farther away (m).
+const TAKEN := 38.0
+## In a line behind the governor: from stem to stern (m), and how much quicker who is late may sail.
+const LINE := 17.0
+const HURRIES := 1.18
+## "Keep back": so far behind the governor, and never this near to an enemy (m).
+const BEHIND := 85.0
+const SAFE := 112.0
+## Other hulls are kept clear of by so much (m), looking so far ahead (s).
+const ROOM := 9.0
+const LOOKS: Array[float] = [2.0, 4.0, 6.5]
 
 ## How far off the shots fall (m), and how long the crew loads (ticks).
 var errs := 6.0
 var loads := 40
 ## Of the wind, what it lets into the sails.
 var hurry := 0.78
+## The ship it is after (0 = none).
+var target := 0
 var _way := 0
 var _ready_since := [-1, -1]
 var _shots := 0
 
 
 func step(battle: SeaBattle, me: BattleShip) -> void:
-	var enemy := battle.nearest_enemy(me)
+	var enemy := _choose(battle, me)
+	target = enemy.id if enemy else 0
+	me.push = 1.0
 	if me.struck or enemy == null:
 		me.order = 0.0
 		me.rudder = 0.0
 		return
+	var orders := battle.orders if me.team == BattleShip.Team.OURS and me != battle.flagship() else SeaBattle.Orders.ATTACK
+	var turn := 0.0
+	match orders:
+		SeaBattle.Orders.ATTACK:
+			turn = _attack(me, enemy)
+		SeaBattle.Orders.FOLLOW:
+			turn = _follow(battle, me)
+		SeaBattle.Orders.BACK:
+			turn = _keep_back(battle, me, battle.nearest_enemy(me))
+	turn = _around(battle, me, turn)
+	me.rudder = clampf(-turn * 1.8, -1.0, 1.0)
+	_fire(battle, me, enemy)
+
+
+## The nearest one, but rather one that nobody else of us is busy with.
+func _choose(battle: SeaBattle, me: BattleShip) -> BattleShip:
+	var best: BattleShip = null
+	var least := INF
+	for s: BattleShip in battle.ships:
+		if s.team == me.team or s.struck:
+			continue
+		var d := s.at.distance_to(me.at)
+		for o: BattleShip in battle.ships:
+			if o != me and o.team == me.team and not o.struck and o.captain and o.captain.target == s.id:
+				d += TAKEN
+		if s.id == target:
+			d -= 15.0  # nobody changes their mind all the time
+		if d < least:
+			least = d
+			best = s
+	return best
+
+
+## Towards the other from afar, side on at the right distance, away when too near.
+func _attack(me: BattleShip, enemy: BattleShip) -> float:
 	var to := enemy.at - me.at
 	var d := to.length()
 	var straight := atan2(to.x, to.y)
-	# towards the other from afar, side on at the right distance, away when too near
 	var off := PI * 0.5
 	if d > LIKES:
 		off = lerpf(PI * 0.5, 0.15, smoothstep(LIKES, COMES, d))
@@ -39,10 +89,67 @@ func step(battle: SeaBattle, me: BattleShip) -> void:
 	var other := wrapf(straight - off - me.yaw, -PI, PI)
 	if _way == 0 or absf(one if _way > 0 else other) > absf(other if _way > 0 else one) + 0.5:
 		_way = 1 if absf(one) < absf(other) else -1
-	var turn := one if _way > 0 else other
-	me.rudder = clampf(-turn * 1.8, -1.0, 1.0)
 	me.order = hurry * (0.7 if d < LIKES and d > NEAREST else 1.0)
-	_fire(battle, me, enemy)
+	return one if _way > 0 else other
+
+
+## In the wake of the one before it, the first one behind the governor.
+func _follow(battle: SeaBattle, me: BattleShip) -> float:
+	var before := battle.before(me)
+	var place := before.at - before.ahead() * (before.hull.half_long + me.hull.half_long + LINE)
+	return _sail_to(me, place, before.yaw, before.speed)
+
+
+## Behind the governor as seen from the enemy, and out of reach of everybody.
+func _keep_back(battle: SeaBattle, me: BattleShip, near: BattleShip) -> float:
+	var flag := battle.flagship()
+	var from := near.at - me.at
+	if from.length() < SAFE:
+		me.order = 1.0
+		return wrapf(atan2(-from.x, -from.y) - me.yaw, -PI, PI)
+	var away := (flag.at - battle.nearest_enemy(flag).at).normalized()
+	var aside := away.orthogonal() * (battle.rank(me) - 1) * 32.0
+	return _sail_to(me, flag.at + away * BEHIND + aside, me.yaw, 0.0)
+
+
+## Comes to a place and is as quick there as whoever it keeps company with.
+func _sail_to(me: BattleShip, place: Vector2, yaw: float, speed: float) -> float:
+	var to := place - me.at
+	var d := to.length()
+	var late := to.dot(me.ahead())
+	var top := SeaBattle.TOP * me.quick
+	if d > 12.0:
+		me.push = lerpf(1.0, HURRIES, smoothstep(12.0, 40.0, d))
+		# who has to turn round first does it slowly, or it would sail in rings
+		var bends := absf(wrapf(atan2(to.x, to.y) - me.yaw, -PI, PI))
+		me.order = clampf((speed + d * 0.16) / top, 0.0, 1.0) * lerpf(1.0, 0.55, smoothstep(0.9, 2.2, bends))
+		if late < 0.0 and d < 40.0:
+			me.order = clampf(speed * 0.55 / top, 0.0, 1.0)  # too far ahead: it lets the other one come up
+			return wrapf(yaw - me.yaw, -PI, PI)
+		return wrapf(atan2(to.x, to.y) - me.yaw, -PI, PI)
+	me.order = clampf((speed + late * 0.12) / top, 0.0, 1.0)
+	return wrapf(yaw - me.yaw, -PI, PI) * 0.8 + clampf(to.dot(Vector2(cos(me.yaw), -sin(me.yaw))) * 0.03, -0.3, 0.3)
+
+
+## Another hull in the way: round it in time.
+func _around(battle: SeaBattle, me: BattleShip, turn: float) -> float:
+	for o: BattleShip in battle.ships:
+		if o == me or o.at.distance_to(me.at) > 75.0:
+			continue
+		var room := me.hull.half_width + o.hull.half_width + ROOM
+		for i: int in LOOKS.size():
+			var mine := me.ahead_in(LOOKS[i])
+			var its := o.ahead_in(LOOKS[i])
+			var on := SeaBattle.between(Vector2(mine.x, mine.y), mine.z, me.hull.half_long, Vector2(its.x, its.y), its.z, o.hull.half_long)
+			if on.length() >= room:
+				continue
+			var to := Vector2(its.x, its.y) - me.at
+			var where := wrapf(atan2(to.x, to.y) - me.yaw, -PI, PI)
+			if absf(where) > 2.0:
+				continue
+			var side := signf(where) if absf(where) > 0.06 else (1.0 if me.id % 2 else -1.0)
+			return lerpf(turn, -side * 1.2, 1.0 - 0.25 * i)
+	return turn
 
 
 func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
@@ -53,6 +160,8 @@ func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
 			continue
 		var shot := battle.lead(me, side, enemy)
 		if shot.is_empty() or shot[3] > Cannonade.FAR - 8.0:
+			shot = _another(battle, me, side)
+		if shot.is_empty() or battle.friend_in_way(me, side, shot):
 			_ready_since[k] = -1
 			continue
 		if _ready_since[k] < 0:
@@ -69,3 +178,13 @@ func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
 		shot[3] += cos(a - shot[2]) * far
 		_shots += 1
 		battle.fire(me, side, shot)
+
+
+## Whoever else happens to be before that side.
+func _another(battle: SeaBattle, me: BattleShip, side: int) -> Array[float]:
+	for s: BattleShip in battle.ships:
+		if s.team != me.team and not s.struck and s.id != target:
+			var shot := battle.lead(me, side, s)
+			if not shot.is_empty() and shot[3] <= Cannonade.FAR - 8.0:
+				return shot
+	return []

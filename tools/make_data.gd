@@ -590,9 +590,9 @@ func _commission(id: StringName, level: int, title: String, text: String, ships:
 	def.thanks = thanks
 	def.comfort = comfort
 	def.gold = [10, 20, 36][level - 1]
-	def.strength = [65, 95, 68][level - 1]
-	def.errs = [9.0, 6.0, 8.3][level - 1]
-	def.loads = [50, 40, 48][level - 1]
+	def.strength = [65, 95, 84][level - 1]
+	def.errs = [9.0, 6.0, 7.6][level - 1]
+	def.loads = [50, 40, 46][level - 1]
 	def.hurry = [0.68, 0.78, 0.72][level - 1]
 	DirAccess.make_dir_recursive_absolute("res://data/commissions")
 	ResourceSaver.save(def, "res://data/commissions/%s.tres" % id)

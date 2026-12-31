@@ -139,12 +139,23 @@ func _stroll(game: Node) -> void:
 		_inside(mode.controls.note_box(), screen, "the word on top, %d" % wide)
 		check(mode.controls.note_box().get_global_rect().position.y >= TimeBar.HEIGHT, "under the top row")
 		mode.controls.sail(true, true)
+		mode.controls.command(true)
+		var five: Array[Array] = []
+		for i: int in 5:
+			five.append(["Niezatapialny Postrach Śledzi %d" % i, 1.0 - 0.2 * i, i == 0])
+		mode.controls.show_fleet(five)
+		await _frames(2)
+		var bars := mode.controls.fleet_box()
+		check(screen.grow(-20.0).encloses(bars) and not bars.intersects(mode.controls.note_box().get_global_rect()), "our ships beside the orders %s" % bars)
+		check(mode.controls.knobs().all(func(k: Control) -> bool: return not k.get_global_rect().intersects(bars)), "nothing on top of them")
+		check(mode.controls.knobs().all(func(k: Control) -> bool: return k.get_global_rect().get_center().distance_to(mode.controls._home()) > StrollControls.REACH + k.size.x * 0.5), "the joystick is free")
 		var beside: Array[Rect2] = []
 		for one: Control in mode.controls.knobs():
 			var r := one.get_global_rect()
 			check(screen.grow(-20.0).encloses(r) and not beside.any(func(o: Rect2) -> bool: return o.grow(4.0).intersects(r)), "at the helm: within the screen and apart (%s)" % r)
 			beside.append(r)
 		mode.controls.sail(false)
+		mode.controls.command(false)
 		var rects: Array[Rect2] = []
 		for one: Control in mode.controls.knobs():
 			for other: Rect2 in rects:
@@ -281,12 +292,43 @@ func _on_screen() -> void:
 			for place: Control in wishes._places:
 				check(place.get_child(0).get_combined_minimum_size().y <= CommissionsPanel.PLACE.y + 0.5, "%s fits its parchment (%d)" % [id, place.get_child(0).get_combined_minimum_size().y])
 			wishes.hide()
+			check(CommissionsPanel.whom(c, 4).length() < 44 and CommissionsPanel.whom(c, 0).length() < 60, "whom: %s" % CommissionsPanel.whom(c, 4))
 			for won: bool in [true, false]:
 				game.king_panel.show_letter(c, won, won)
 				await _frames(3)
 				_inside(game.king_panel.paper, root.get_visible_rect(), "the king about %s" % id)
 				check(game.king_panel.paper.size.y < 480.0 and absf(game.king_panel.paper.get_global_rect().get_center().x - root.get_visible_rect().size.x * 0.5) < 2.0, "in the middle %s" % game.king_panel.paper.get_global_rect())
 			game.king_panel.hide()
+	# at the helm, with six ships that could come along
+	var bay := RegionShape.of(sim.region).bay_x
+	for i: int in 7:
+		var boat := Boat.new()
+		boat.id = 700 + i
+		boat.kind = &"brig"
+		boat.name = ["Mewa", "Niezatapialny Postrach Śledzi", "Gruba Wanda", "Kapitan Naleśnik", "Złota Łyżka", "Piąte Koło", "Ostatni"][i]
+		boat.guns = sim.gunnery.guns_of(boat)
+		boat.powder = 2
+		boat.phase = Boat.Phase.MOORED if i else Boat.Phase.HELM
+		boat.add_key(sim.tick, Vector2(bay, sim.region.size - 6.0), 0.0)
+		sim.fleet.boats[boat.id] = boat
+	sim.governor.helm.aboard = 700
+	sim.weather.forced = 0.0
+	if not sim.gunnery.may_go_out(sim.fleet.boats[700]):
+		sim.step()
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		wishes.open(true)
+		await _frames(3)
+		check(wishes._fleet.get_child_count() == 7 and wishes._with.size() == CommissionsPanel.MATES, "six to choose from, four sail (%d)" % wishes._fleet.get_child_count())
+		_inside(wishes, root.get_visible_rect(), "the board with a fleet")
+	var before := wishes._with.size()
+	(wishes._fleet.get_child(1) as Button).pressed.emit()
+	await _frames(2)
+	check(wishes._with.size() == before - 1, "this one stays at home")
+	wishes.hide()
+	sim.governor.helm.aboard = 0
+	for i: int in 7:
+		sim.fleet.boats.erase(700 + i)
 	wishes.open()
 	letters.toggle()
 	await _frames(2)

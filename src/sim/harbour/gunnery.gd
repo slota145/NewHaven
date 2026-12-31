@@ -390,29 +390,53 @@ func may_go_out(boat: Boat) -> bool:
 	return armed(boat) and boat.id == _sim.governor.helm.aboard and _sim.governor.helm.afloat() and boat.powder > 0 and not _sim.weather.rough()
 
 
+## Warships that could sail along with the governor's, those in the best state first.
+func mates() -> Array[Boat]:
+	var out: Array[Boat] = []
+	for b: Boat in _sim.fleet.boats.values():
+		if armed(b) and not b.visitor and not b.corsair and b.id != _sim.governor.helm.aboard and b.phase == Boat.Phase.MOORED and b.powder > 0 and not awaited(b.id):
+			out.append(b)
+	out.sort_custom(func(a: Boat, b: Boat) -> bool:
+		var x := HullMending.holes(a) + (6 if a.mast_down else 0)
+		var y := HullMending.holes(b) + (6 if b.mast_down else 0)
+		return x < y if x != y else a.id < b.id)
+	return out
+
+
 ## The ship is in the bay again, with all its holes (HullMending). The king's gold is in its hold, if there is any.
 ## hurt: [holes of the -x side, of the +x side, balls through the sails, whether the mast has lost its top].
-func back_from_sea(ended: SeaBattle.State, commission := &"", hurt: Array = []) -> void:
+## with: the same of the ships that sailed along (their number -> hurt); these lie at their piers again.
+func back_from_sea(ended: SeaBattle.State, commission := &"", hurt: Array = [], with: Dictionary[int, Array] = {}) -> void:
 	var boat := _sim.governor.helm.boat()
 	if not armed(boat):
 		return
-	boat.powder = maxi(boat.powder - 1, 0)
-	if not hurt.is_empty():
-		boat.holes = [hurt[0].duplicate(), hurt[1].duplicate()]
-		boat.torn = hurt[2]
-		boat.mast_down = hurt[3]
+	_was_there(boat, hurt)
+	for id: int in with:
+		var other: Boat = _sim.fleet.boats.get(id)
+		if armed(other):
+			_was_there(other, with[id])
 	var one := _sim.commissions.def(commission)
 	if one and ended != SeaBattle.State.FIGHT:
 		_sim.commissions.finish(commission, ended == SeaBattle.State.WON)
 	if ended == SeaBattle.State.WON:
 		won += 1
 		if one:
-			_sim.governor.helm.bring(Letters.GOLD, one.gold)
+			_sim.governor.helm.bring(Letters.GOLD, Commissions.gold_of(one, with.size()))
 		_sim.chronicle.add(&"first_raven" if won == 1 else &"raven_beaten", [boat.name])
 	elif ended == SeaBattle.State.LOST:
 		lost += 1
 		_sim.chronicle.add(&"king_thanks", [boat.name])
 	_sim.events.fleet_changed.emit()
+
+
+func _was_there(boat: Boat, hurt: Array) -> void:
+	_sim.mending.recall(boat.id)
+	boat.powder = maxi(boat.powder - 1, 0)
+	if hurt.is_empty():
+		return
+	boat.holes = [hurt[0].duplicate(), hurt[1].duplicate()]
+	boat.torn = hurt[2]
+	boat.mast_down = hurt[3]
 
 
 ## The side of the ship that looks at a place.

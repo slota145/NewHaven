@@ -31,6 +31,10 @@ var turning := 0.0
 var order := 0.0
 var rudder := 0.0
 var quick := 1.0
+## Of that, for a while: who is late hurries.
+var push := 1.0
+## Its number in the settlement (0 = it is not ours).
+var real := 0
 ## Who commands it (null = the governor, SeaBattle.steer).
 var captain: Captain
 var strength := 0

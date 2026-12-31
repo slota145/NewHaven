@@ -6,8 +6,8 @@ extends Node3D
 const RINGS := 74
 const PARTS := 168
 const FARTHEST := 1150.0
-const SMOKE := 420
-const FLASHES := 14
+const SMOKE := 620
+const FLASHES := 30
 ## A mast top: seconds until it has toppled, and until the sea has taken it.
 const TOPPLES := 1.5
 const FLOATS := 9.0

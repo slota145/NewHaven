@@ -6,6 +6,8 @@ extends RefCounted
 ## game in the middle finds the ship in the bay again.
 
 enum State { FIGHT, WON, LOST }
+## What the governor tells the captains of the other ships of ours: in a line behind me, everybody at one of them, keep back.
+enum Orders { FOLLOW, ATTACK, BACK }
 
 const STEPS := 6
 const STEP_SECONDS := 0.05
@@ -30,6 +32,9 @@ const LATER := 90.0
 const GAP := 0.7
 ## Friends keep farther apart, so that their yards do not catch.
 const FRIENDS := 13.0
+## How our own captains shoot and load: well, but the governor does it better.
+const ERRS := 6.5
+const LOADING := 38
 
 
 class Ball:
@@ -54,6 +59,9 @@ class Ball:
 
 
 var state := State.FIGHT
+var orders := Orders.FOLLOW
+## The ship the governor is on.
+var flag := 1
 var steps := 0
 var ships: Array[BattleShip] = []
 var balls: Array[Ball] = []
@@ -72,23 +80,37 @@ func _init(p_seed := 0) -> void:
 
 
 ## One of our ships against those of the Raven Brotherhood the king has heard of (without a commission: just one), somewhere
-## ahead of it. A second one comes a little later.
-static func meeting(p_seed: int, ours: Boat, pose: Vector3, commission: CommissionDef = null) -> SeaBattle:
+## ahead of it. A second one comes a little later. mates: other ships of ours, with their captains, in a line behind it; the
+## more of them, the more ravens come to have a look (Commissions.ships_of).
+static func meeting(p_seed: int, ours: Boat, pose: Vector3, commission: CommissionDef = null, mates: Array[Boat] = []) -> SeaBattle:
 	var b := SeaBattle.new(p_seed)
 	var me := b.join(ours, BattleShip.Team.OURS, Vector2(pose.x, pose.y), pose.z)
-	me.quick = 1.1 if ours.kind == &"brig" else 1.0
+	var last := me
+	for boat: Boat in mates:
+		var s := b.join(boat, BattleShip.Team.OURS, Vector2.ZERO, pose.z)
+		s.at = last.at - last.ahead() * (last.hull.half_long + s.hull.half_long + Captain.LINE)
+		s.speed = 3.0
+		s.sail = 0.6
+		s.captain = Captain.new()
+		s.captain.errs = ERRS
+		s.captain.loads = LOADING
+		s.captain.hurry = 0.9
+		last = s
 	if commission == null:
 		commission = CommissionDef.new()
 		commission.ships = [NAMES[absi(p_seed) % NAMES.size()]]
 	var turn := 0.5 if b.chance() < 0.5 else -0.5
-	for i: int in commission.ships.size():
+	var names := Commissions.ships_of(commission, mates.size())
+	for i: int in names.size():
 		var raven := Boat.new()
 		raven.kind = &"brig"
 		raven.corsair = true
-		raven.name = commission.ships[i]
+		raven.name = names[i]
 		raven.guns = WarHull.of(&"brig").guns * 2
-		var aside := pose.z + turn * (1.0 if i % 2 == 0 else -1.0)
-		var them := b.join(raven, BattleShip.Team.RAVENS, me.at + Vector2(sin(aside), cos(aside)) * (MEETING + LATER * i), aside + PI * 0.6)
+		# two by two, from both sides, the later ones farther out
+		@warning_ignore("integer_division")
+		var aside := pose.z + turn * (1.0 if i % 2 == 0 else -1.0) * (1.0 + 0.5 * (i / 2))
+		var them := b.join(raven, BattleShip.Team.RAVENS, me.at + Vector2(sin(aside), cos(aside)) * (MEETING + (LATER * i if i < 2 else LATER + 45.0 * (i - 1))), aside + PI * 0.6)
 		them.captain = Captain.new()
 		them.captain.errs = commission.errs
 		them.captain.loads = commission.loads
@@ -98,7 +120,7 @@ static func meeting(p_seed: int, ours: Boat, pose: Vector3, commission: Commissi
 
 
 ## Ships of the unlucky.
-const NAMES: Array[String] = ["Trzynasta Mewa", "Czarny Naleśnik", "Pechowa Łyżka", "Prawie Zdobycz", "Mokra Skarpeta"]
+const NAMES: Array[String] = ["Trzynasta Mewa", "Czarny Naleśnik", "Pechowa Łyżka", "Prawie Zdobycz", "Mokra Skarpeta", "Zgubiony Kompas", "Dziurawy Garnek"]
 
 
 func join(boat: Boat, team: BattleShip.Team, at: Vector2, yaw: float) -> BattleShip:
@@ -106,6 +128,8 @@ func join(boat: Boat, team: BattleShip.Team, at: Vector2, yaw: float) -> BattleS
 	boat.fired = [-1, -1]
 	boat.shots = [[] as Array[float], [] as Array[float]]
 	var s := BattleShip.new(ships.size() + 1, boat, team)
+	s.real = boat.id if team == BattleShip.Team.OURS else 0
+	s.quick = 1.1 if boat.kind == &"brig" and team == BattleShip.Team.OURS else 1.0
 	boat.id = s.id
 	s.at = at
 	s.yaw = yaw
@@ -119,7 +143,67 @@ func ship(id: int) -> BattleShip:
 
 ## The one the governor steers.
 func flagship() -> BattleShip:
-	return ships[0]
+	return ship(flag)
+
+
+## The governor's ship has had enough, but others of ours fight on: a boat brings the governor to the one that is best off.
+## False = there is none.
+func take_over() -> bool:
+	var best: BattleShip = null
+	for s: BattleShip in ships:
+		if s.team == BattleShip.Team.OURS and not s.struck and (best == null or s.health() > best.health()):
+			best = s
+	if best == null or not flagship().struck:
+		return false
+	flagship().captain = Captain.new()  # (it only waits)
+	best.captain = null
+	best.push = 1.0
+	flag = best.id
+	return true
+
+
+## Our ships that still fight, the governor's first, and the place of one of them in the line.
+func line() -> Array[BattleShip]:
+	var out: Array[BattleShip] = [flagship()]
+	for s: BattleShip in ships:
+		if s.team == BattleShip.Team.OURS and s != flagship() and not s.struck:
+			out.append(s)
+	return out
+
+
+func rank(s: BattleShip) -> int:
+	return line().find(s)
+
+
+## Who sails before it in the line.
+func before(s: BattleShip) -> BattleShip:
+	return line()[maxi(rank(s) - 1, 0)]
+
+
+## Enemies that have not given up.
+func ravens() -> int:
+	return ships.filter(func(s: BattleShip) -> bool: return s.team == BattleShip.Team.RAVENS and not s.struck).size()
+
+
+## The shortest way from a hull to another one.
+static func between(a: Vector2, a_yaw: float, a_half: float, b: Vector2, b_yaw: float, b_half: float) -> Vector2:
+	var along := Vector2(sin(a_yaw), cos(a_yaw)) * a_half
+	var other := Vector2(sin(b_yaw), cos(b_yaw)) * b_half
+	var on := Geometry2D.get_closest_points_between_segments(a - along, a + along, b - other, b + other)
+	return on[1] - on[0]
+
+
+## One of its own is between the guns and where the balls would fall: nobody shoots there.
+func friend_in_way(s: BattleShip, side: int, shot: Array[float]) -> bool:
+	var out := Cannonade.way(shot[2])
+	for o: BattleShip in ships:
+		if o == s or o.team != s.team:
+			continue
+		var there := o.ahead_in(Cannonade.flight(shot) * 0.5 * TICK_SECONDS)
+		var gap := between(s.at + out * shot[3] * 0.5, shot[2], shot[3] * 0.5, Vector2(there.x, there.y), there.z, o.hull.half_long)
+		if gap.length() < s.hull.guns * 0.5 * Cannonade.GAP + o.hull.half_width + 1.5 and WarHull.within(Vector3(there.x, 0, there.y), s.at, s.yaw).x * side > 0.0:
+			return true
+	return false
 
 
 ## The time as the guns count it.
@@ -246,7 +330,9 @@ func step() -> void:
 	steps += 1
 	for s: BattleShip in ships:
 		if s.captain:
-			s.captain.step(self, s)
+			# in a big battle they think in turns
+			if ships.size() < 4 or (steps + s.id) % 2 == 0:
+				s.captain.step(self, s)
 			_sail(s)
 	for i: int in range(balls.size() - 1, -1, -1):
 		if _fly(balls[i]):
@@ -256,7 +342,7 @@ func step() -> void:
 ## As the ship under the governor's hand answers its helm.
 func _sail(s: BattleShip) -> void:
 	s.sail = move_toward(s.sail, maxf(s.order, 0.0), SET * STEP_SECONDS * (1.0 if s.order > s.sail else 2.0))
-	var wanted := s.sail * TOP * s.quick * (0.7 if s.mast_down else 1.0)
+	var wanted := s.sail * TOP * s.quick * s.push * (0.7 if s.mast_down else 1.0)
 	s.speed = move_toward(s.speed, wanted, EASE * STEP_SECONDS)
 	var rate := TURN * pow(6.0 / (s.hull.half_long + 1.0), 0.75) * clampf(s.speed / 2.2, 0.3, 1.0)
 	s.turning = lerpf(s.turning, -s.rudder * rate, 1.0 - exp(-STEP_SECONDS * 2.2))
@@ -266,13 +352,11 @@ func _sail(s: BattleShip) -> void:
 		if o == s:
 			continue
 		# hull beside hull: the captain's one gives way
-		var on := Geometry2D.get_closest_points_between_segments(s.at - s.ahead() * s.hull.half_long, s.at + s.ahead() * s.hull.half_long,
-			o.at - o.ahead() * o.hull.half_long, o.at + o.ahead() * o.hull.half_long)
 		var mates := o.team == s.team
-		if mates and o.id > s.id:
+		if mates and o.id > s.id and o != flagship() and not o.struck and not s.struck:
 			continue  # of two friends the later one gives way
 		var need := s.hull.half_width + o.hull.half_width + GAP + (FRIENDS if mates else 0.5)
-		var apart := on[0] - on[1]
+		var apart := -between(s.at, s.yaw, s.hull.half_long, o.at, o.yaw, o.hull.half_long)
 		if apart.length() < need:
 			var out := apart if apart.length() > 0.1 else s.at - o.at
 			s.at += out.normalized() * minf(need - apart.length(), 4.0 * STEP_SECONDS)
@@ -333,7 +417,5 @@ func _weaken(s: BattleShip, by: int) -> void:
 	s.struck = true
 	s.order = 0.0
 	events.append([&"struck", s.id])
-	if s == flagship():
-		state = State.LOST
-	elif not ships.any(func(o: BattleShip) -> bool: return o.team == s.team and not o.struck):
-		state = State.WON
+	if not ships.any(func(o: BattleShip) -> bool: return o.team == s.team and not o.struck):
+		state = State.LOST if s.team == BattleShip.Team.OURS else State.WON

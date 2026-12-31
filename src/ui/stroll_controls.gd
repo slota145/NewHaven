@@ -11,6 +11,8 @@ signal acted
 signal fired
 ## Out to the open sea.
 signal ventured
+## To the captains of the other ships: SeaBattle.Orders.
+signal order_given(order: int)
 signal tapped(at: Vector2)
 
 const REACH := 74.0
@@ -31,6 +33,9 @@ class Knob:
 	var node: Control
 	var size := 0.0
 	var off := Vector2.ZERO
+	## An order (-1 = none): these are on the left, and `off` counts from the top left corner.
+	var order := -1
+	var face: TextureRect
 	var picture: TextureRect
 	var label: Label
 
@@ -71,6 +76,19 @@ var _down_now := Fingers.Held.new()
 var at_sea := false
 var armed := false
 var sails := 0.0
+## The order the captains follow now.
+var ordered := 0:
+	set(value):
+		ordered = value
+		for k: Knob in _knobs:
+			if k.order >= 0:
+				var now := k.order == value
+				k.face.modulate = Color(1.35, 1.2, 0.75) if now else Color.WHITE
+				k.node.modulate.a = 1.0 if now else 0.8
+				k.label.add_theme_color_override("font_color", Color("#ffd257") if now else Color("#f6e8c8"))
+## Our ships in a battle: [name, share of its strength, whether the governor is on it].
+var _fleet: Array[Array] = []
+var _ours := Control.new()
 ## How much is set by now, for the picture.
 var sails_set := 0.0
 var _lever := Control.new()
@@ -97,6 +115,13 @@ func _ready() -> void:
 	_knob(acted, "bench", "", 92.0, Vector2(236, 128))
 	_act = _knobs[-1]
 	_act.node.hide()
+	for one: Array in [["hat", "Za mną!", 0], ["sword", "Atakuj!", 1], ["shield", "Z tyłu!", 2]]:
+		_knob(order_given, one[0], one[1], 78.0, Vector2(92, 142 + 112 * int(one[2])))
+		_knobs[-1].order = one[2]
+		_knobs[-1].node.hide()
+	_ours.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ours.draw.connect(_draw_fleet)
+	add_child(_ours)
 	_make_lever()
 	_make_note()
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -119,6 +144,7 @@ func _knob(emits: Signal, symbol: String, word: String, size_: float, off: Vecto
 	var face := UiTheme.picture(load(UiTheme.PATH + "ring.png") as Texture2D, size_)
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	k.node.add_child(face)
+	k.face = face
 	var picture := UiTheme.picture(UiTheme.symbol(symbol), size_ * 0.62)
 	picture.position = Vector2(size_, size_) * 0.19
 	picture.size = Vector2(size_, size_) * 0.62
@@ -183,6 +209,48 @@ static func much_at(share: float) -> float:
 	if share > FURLED:
 		return -1.0
 	return clampf(1.0 - share / FURLED, 0.0, 1.0)
+
+
+## There are captains to give orders to.
+func command(yes: bool) -> void:
+	for k: Knob in _knobs:
+		if k.order >= 0:
+			k.node.visible = yes
+	if not yes:
+		show_fleet([] as Array[Array])
+
+
+func commands() -> bool:
+	return _knobs.any(func(k: Knob) -> bool: return k.order >= 0 and k.node.visible)
+
+
+func show_fleet(list: Array[Array]) -> void:
+	if list != _fleet:
+		_fleet = list
+		_ours.queue_redraw()
+
+
+## Beside the orders: how our ships are, the governor's with a golden edge.
+func _draw_fleet() -> void:
+	const WIDE := 128.0
+	const HIGH := 34.0
+	var font := _ours.get_theme_default_font()
+	for i: int in _fleet.size():
+		var at := Vector2(0, i * HIGH)
+		var left_: float = _fleet[i][1]
+		var words := str(_fleet[i][0])
+		while words.length() > 3 and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > WIDE:
+			words = words.left(-2).strip_edges() + "…"
+		_ours.draw_string_outline(font, at + Vector2(0, 14), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, Color(0.12, 0.08, 0.05, 0.85))
+		_ours.draw_string(font, at + Vector2(0, 14), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f6e8c8") if left_ > 0.0 else Color("#b8a98a"))
+		var bar := Rect2(at + Vector2(0, 19), Vector2(WIDE, 9))
+		_ours.draw_rect(bar.grow(2.0), Color("#e9b44c") if _fleet[i][2] else Color(0.12, 0.08, 0.05, 0.8))
+		_ours.draw_rect(bar, Color("#3a2a1c"))
+		_ours.draw_rect(Rect2(bar.position, Vector2(WIDE * left_, bar.size.y)), Color("#7fb35a") if left_ > 0.5 else Color("#e0a53c") if left_ > 0.25 else Color("#cf5a3c"))
+
+
+func fleet_box() -> Rect2:
+	return Rect2(_ours.position, Vector2(132, _fleet.size() * 34.0))
 
 
 func lever() -> Control:
@@ -319,6 +387,9 @@ func _arrange() -> void:
 	var side := UiTheme.side_margin(get_viewport())
 	for k: Knob in _knobs:
 		k.node.position = size - k.off - Vector2(side, 0) - Vector2(k.size, k.size) * 0.5
+		if k.order >= 0:
+			k.node.position = k.off + Vector2(side, 0) - Vector2(k.size, k.size) * 0.5
+	_ours.position = Vector2(150 + side, 104)
 	_lever.position = size - LEVER_OFF - Vector2(side, 0) - LEVER * 0.5
 	queue_redraw()
 
@@ -405,6 +476,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k.pressed and not k.echo and k.physical_keycode == KEY_G and armed:
 			fired.emit()
 			get_viewport().set_input_as_handled()
+		elif k.pressed and not k.echo and k.physical_keycode in [KEY_1, KEY_2, KEY_3] and commands():
+			order_given.emit(k.physical_keycode - KEY_1)
+			get_viewport().set_input_as_handled()
 		elif k.pressed and not k.echo and k.physical_keycode in [KEY_F, KEY_SPACE] and _doing != "":
 			acted.emit()
 			get_viewport().set_input_as_handled()
@@ -476,7 +550,10 @@ func _up(index: int, at: Vector2, lost: bool) -> void:
 		k.node.scale = Vector2.ONE
 		if not lost and at.distance_to(k.node.position + k.node.pivot_offset) < k.size * 0.5 + 24.0:
 			UiSound.tap()
-			k.emits.emit()
+			if k.order >= 0:
+				k.emits.emit(k.order)
+			else:
+				k.emits.emit()
 		return
 	if not lost and _began.has(index) and _time - _since[index] < TAP_SECONDS and at.distance_to(_began[index]) < TAP_WAY:
 		tapped.emit(at)
