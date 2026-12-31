@@ -2104,6 +2104,8 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles crate ", sim.governor.crate_good, " ", sim.governor.crate_count, " ", mode._store_name)
 		return
 	if part.begins_with("stroll_helm"):
+		var open_sea := part.ends_with("_sea")
+		part = part.replace("_sea", "_aim")
 		var targets := part.ends_with("_barrels")
 		part = part.replace("_barrels", "_aim")
 		var aims := part.ends_with("_aim")
@@ -2157,6 +2159,9 @@ func _stroll(game: Node, out: String, part: String) -> void:
 				break
 		var ship := mode.ship.helm
 		var shots := 0
+		if open_sea:
+			await _open_sea(game, mode, out)
+			return
 		for i: int in 1100:
 			# towards the nearest crate, as a player would
 			var goal := Vector2(shape.bay_x, size + 30.0)
@@ -9364,3 +9369,96 @@ func _barrels(game: Node, mode: StrollMode, out: String) -> void:
 			await _frames(3)
 			_save(out, "barrels_near")
 			break
+
+
+## Out to the open sea against the Raven Brotherhood: the meeting, broadsides, holes, a mast, and how they row home.
+func _open_sea(game: Node, mode: StrollMode, out: String) -> void:
+	var sea := mode.ship.sea
+	var rig: Node = game.rig
+	await _frames(3)
+	_save(out, "sea_0_bay")
+	sea.set_out()
+	var run := func(seconds: float) -> void:
+		for k: int in roundi(seconds / 0.05):
+			mode.controls.untouched = 0.0
+			mode.step(0.05)
+			game._show_curtain()
+			rig._process(0.05)
+	run.call(1.2)
+	await _frames(3)
+	_save(out, "sea_1_curtain")
+	run.call(2.2)
+	await _frames(4)
+	_save(out, "sea_2_meets")
+	var them := sea.battle.ships[1]
+	var me := sea.battle.flagship()
+	var shot := 0
+	var hits := 0
+	for i: int in 2300:
+		# side by side with it, as a player would
+		var to := them.at - me.at
+		var over := wrapf(atan2(to.x, to.y) - me.yaw, -PI, PI)
+		var want := (PI * 0.5 if to.length() < 60.0 else 0.7) * signf(over)
+		mode.controls.stick = Vector2(clampf(-(over - want) * 2.0, -1, 1), 0)
+		mode.controls.sails = 0.7
+		rig.yaw = atan2(to.x, to.y) + PI
+		rig.walk_pitch = clampf(atan(5.8 / maxf(to.length(), 8.0)), 0.07, 0.5)
+		run.call(0.05)
+		if sea.ship_ready():
+			mode.ship.fire()
+			run.call(0.4)
+			if shot < 2:
+				await _frames(3)
+				_save(out, "sea_3_fire_%d" % shot)
+			shot += 1
+		if sea.battle.hits > hits:
+			hits = sea.battle.hits
+			if hits == 5:
+				them.strength = mini(them.strength, 40)  # (pictures only: the rest goes faster)
+			run.call(0.2)
+			if hits < 6 or them.mast_down and not has_meta(&"mast"):
+				if them.mast_down:
+					set_meta(&"mast", true)
+				await _frames(3)
+				_save(out, "sea_4_hit_%d" % hits)
+				if hits == 4 or them.mast_down:
+					mode.controls.hide()
+					await _around(game, them.at, them.yaw, out, "sea_4_near_%d" % hits)
+					mode.controls.show()
+					(rig.camera as Camera3D).make_current()
+		if sea.state == BattleMode.State.OVER:
+			break
+	print("triangles battle ", sea.battle.state, " hits ", hits, " volleys ", shot, " ours ", me.health(), " steps ", sea.battle.steps)
+	for i: int in 3:
+		run.call(2.4)
+		await _frames(3)
+		_save(out, "sea_5_over_%d" % i)
+	mode.controls.hide()
+	await _around(game, them.at, them.yaw, out, "sea_6_loser")
+	await _around(game, me.at, me.yaw, out, "sea_7_ours")
+	var row: Node3D = sea.view._boats.get(them.id)
+	if row:
+		await _around(game, Vector2(row.position.x, row.position.z), row.rotation.y, out, "sea_8_row", 0.22)
+	mode.controls.show()
+	(rig.camera as Camera3D).make_current()
+	sea.go_home()
+	run.call(1.0)
+	run.call(2.5)
+	await _frames(4)
+	_save(out, "sea_9_home")
+	print("triangles home ", sea.state, " powder ", mode.ship._boat.powder, " won ", mode.sim.gunnery.won)
+
+
+## A ship at sea from both sides, from further and nearer (scale 1 = as a brig needs it).
+func _around(game: Node, at: Vector2, yaw: float, out: String, word: String, scale := 1.0) -> void:
+	for i: int in 3:
+		var a := yaw + PI * 0.5 * (1 if i == 1 else -1) + (0.0 if i < 2 else 0.7)
+		var cam := Camera3D.new()
+		game.add_child(cam)
+		var far := (26.0 if i < 2 else 15.0) * scale
+		var eye := at + Vector2(sin(a), cos(a)) * far
+		cam.look_at_from_position(Vector3(eye.x, far * 0.35 + (3.0 if scale < 1.0 else 1.5), eye.y), Vector3(at.x, 5.5 * scale, at.y))
+		cam.make_current()
+		await _frames(3)
+		_save(out, "%s_%d" % [word, i])
+		cam.queue_free()

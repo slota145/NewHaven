@@ -235,19 +235,21 @@ static func _stern(m: MeshBuilder) -> void:
 		m.beam(Vector3(0, STERN_DECK + 0.95, -6.4) + d * 0.45, Vector3(0, STERN_DECK + 0.95, -6.4) + e * 0.45, 0.09, HULL[2])
 
 
-static func _bow(m: MeshBuilder) -> void:
+## sun: with the golden one that our ships and those of the king have there.
+static func _bow(m: MeshBuilder, sun := true) -> void:
 	# the front of the raised bow deck
 	var w := half_width(2.3, BOW_FROM) - V
 	m.box(Vector3(-w, DECK, BOW_FROM - 0.05), Vector3(w, BOW_DECK, BOW_FROM + 0.1), HULL[1])
-	# the golden sun
-	var c := Vector3(0, 2.55, 10.35)
-	m.box(c - Vector3(0.3, 0.3, 0.12), c + Vector3(0.3, 0.3, 0.16), GOLD_LIGHT, true)
-	m.box(c - Vector3(0.18, 0.18, 0.12), c + Vector3(0.18, 0.18, 0.24), GOLD, true)
-	for i: int in 8:
-		var a := i * PI / 4.0
-		var d := Vector3(cos(a), sin(a), 0.0)
-		var p := c + d * (0.55 if i % 2 else 0.62)
-		m.box(p - Vector3(0.09, 0.09, 0.08), p + Vector3(0.09, 0.09, 0.08), GOLD, true)
+	if sun:
+		# the golden sun
+		var c := Vector3(0, 2.55, 10.35)
+		m.box(c - Vector3(0.3, 0.3, 0.12), c + Vector3(0.3, 0.3, 0.16), GOLD_LIGHT, true)
+		m.box(c - Vector3(0.18, 0.18, 0.12), c + Vector3(0.18, 0.18, 0.24), GOLD, true)
+		for i: int in 8:
+			var a := i * PI / 4.0
+			var d := Vector3(cos(a), sin(a), 0.0)
+			var p := c + d * (0.55 if i % 2 else 0.62)
+			m.box(p - Vector3(0.09, 0.09, 0.08), p + Vector3(0.09, 0.09, 0.08), GOLD, true)
 	m.beam(Vector3(0, 1.4, 8.8), Vector3(0, 2.4, 10.3), 0.35, HULL[1])
 	for s: int in [-1, 1]:
 		# golden scrolls along the bow, the anchor

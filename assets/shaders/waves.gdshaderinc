@@ -13,6 +13,9 @@ uniform vec4 wave_a = vec4(0.0);
 uniform vec4 wave_b = vec4(0.0);
 uniform vec4 wave_c = vec4(0.0);
 
+// 1 on the open sea (Waves.open): no region, no shore
+uniform float open_sea = 0.0;
+
 // How much room waves have: low in the river and by the walls of the harbour. sea: a texel of sea_map
 float wave_room(vec2 sea) {
 	return (0.22 + 0.78 * smoothstep(0.15, 1.0, sea.g)) * smoothstep(0.02, 0.16, sea.r) * (1.0 + 1.7 * gale);
@@ -29,6 +32,9 @@ vec3 waves(vec2 p) {
 
 // Flat at the region's edge, where bigger blocks of water join it, and far away, where the land is drawn in bigger blocks.
 float wave_edge(vec2 p, vec3 eye) {
+	if (open_sea > 0.5) {
+		return 1.0 - smoothstep(420.0, 900.0, distance(p, eye.xz));
+	}
 	vec2 at = min(p, region_size - p);
 	return clamp(min(at.x, at.y) / 6.0, 0.0, 1.0) * (1.0 - smoothstep(75.0, 115.0, distance(p, eye.xz)));
 }

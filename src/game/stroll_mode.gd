@@ -109,6 +109,7 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	controls.tapped.connect(_tap)
 	controls.acted.connect(act)
 	controls.fired.connect(func() -> void: ship.fire())
+	controls.ventured.connect(func() -> void: ship.sea.set_out())
 	panel.changed.connect(func() -> void:
 		figure.dress(look)
 		speech.chatter.lady = look.female)
@@ -165,6 +166,11 @@ func leave() -> void:
 	if clock.speed_index == 0 and _speed_before > 0:
 		clock.set_speed_index(_speed_before)
 	turned.emit(false)
+
+
+## On the open sea.
+func at_war() -> bool:
+	return ship != null and ship.sea.on()
 
 
 ## Esc: out of the wardrobe, then up again.
@@ -258,6 +264,8 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_time += delta
+	if at_war() and ship.sea.there() and not controls.visible:
+		return  # the menu is open
 	ship.step(controls.rudder() if controls.visible else 0.0, delta)
 	if ship.on():
 		ship.place(delta)

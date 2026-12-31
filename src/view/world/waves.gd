@@ -8,6 +8,8 @@ extends RefCounted
 const ROUND := 600.0
 ## Metres from crest to crest, height above the calm sea (m), direction (0 = towards the land, radians).
 const SEA: Array[Vector3] = [Vector3(15.0, 0.18, 0.25), Vector3(9.0, 0.095, -0.46), Vector3(5.4, 0.045, 0.67)]
+## On the open sea, where ships fight: long rollers that lift a whole ship.
+const OPEN: Array[Vector3] = [Vector3(56.0, 1.4, 0.35), Vector3(31.0, 0.62, -0.4), Vector3(13.0, 0.17, 0.9)]
 ## How fast they are compared with real ones.
 const PACE := 0.62
 
@@ -19,12 +21,13 @@ static var _texture: Texture2D
 static var _waves: Array[Vector4] = []
 static var now := 0.0
 static var gale := 0.0
+static var _open := false
 
 
 ## x, y: radians per metre along x and z; z: radians per second; w: height.
 static func numbers() -> Array[Vector4]:
 	if _waves.is_empty():
-		for s: Vector3 in SEA:
+		for s: Vector3 in OPEN if _open else SEA:
 			var k := TAU / s.x
 			# whole rounds in ROUND seconds
 			var speed := roundf(sqrt(9.81 * k) * PACE * ROUND / TAU) * TAU / ROUND
@@ -35,18 +38,34 @@ static func numbers() -> Array[Vector4]:
 ## A new region: nobody of the last one is left.
 static func begin(size: int) -> void:
 	_looks.clear()
+	_open = false
+	_waves.clear()
 	_sea = PackedByteArray()
 	_size = size
 
 
 static func join(look: ShaderMaterial) -> void:
 	_looks.append(look)
+	_tell(look)
+	look.set_shader_parameter("sea_map", null if _open else _texture)
+	look.set_shader_parameter("region_size", float(_size))
+	look.set_shader_parameter("gale", gale)
+
+
+static func _tell(look: ShaderMaterial) -> void:
 	var all := numbers()
 	for i: int in 3:
 		look.set_shader_parameter(["wave_a", "wave_b", "wave_c"][i], all[i])
-	look.set_shader_parameter("sea_map", _texture)
-	look.set_shader_parameter("region_size", float(_size))
-	look.set_shader_parameter("gale", gale)
+	look.set_shader_parameter("open_sea", 1.0 if _open else 0.0)
+
+
+## Out to the open sea, with its big waves, or back.
+static func open(yes: bool) -> void:
+	_open = yes
+	_waves.clear()
+	for look: ShaderMaterial in _looks:
+		_tell(look)
+		look.set_shader_parameter("sea_map", null if yes else _texture)
 
 
 ## sea: depth and way to the shore of every cell, as in the texture (RegionView.work_out_sea).
@@ -73,6 +92,8 @@ static func roll() -> void:
 
 ## As wave_room in the shader; the open sea outside the region is flat.
 static func room(x: float, z: float) -> float:
+	if _open:
+		return 1.0
 	if _sea.is_empty() or x < 1.0 or z < 1.0 or x >= _size - 1.0 or z >= _size - 1.0:
 		return 0.0
 	# between the middles of four cells

@@ -58,6 +58,9 @@
 | `../buildings/brewery_v01.jpg` | **wytwórnia trunków** (w grze) |
 | `../port/tavern_v01.jpg`, `tavern_details_v01.jpg`, `tavern_evening_v01.jpg` | **karczma portowa**: bryła, wnętrze, sprzęty i wieczorny nastrój (w grze: `TavernModels`, `TavernView`, `Parrot`; prompty: `tavern.md`) |
 | `../buildings/inn_v01.jpg`, `inn_details_v01.jpg`, `inn_evening_v01.jpg` | **gospoda dla osadników**: bryła, sprzęty, karczmarze i jesienny wieczór pod lipą (w grze: `InnModels`, `InnWork`; prompty: `inn.md`) |
+| `../military/raven_ships_v01.jpg` | **Bractwo Kruka**: okręt, bandera z krukiem i złotą łyżką (w grze: `RavenLook`, `RavenRig`) |
+| `../military/sea_damage_v01.jpg` | **ślady bitwy**: dziury, połamane deski, czubek masztu, dym (w grze: `ShipWounds`, `Splinters`); zdobyczne flagi na później |
+| `../military/sea_people_v01.jpg` | **korsarze** i obrażony kapitan w szalupie (w grze); nasi kapitanowie i tablica zleceń na krok 2 i 3 |
 | `flags_v01.jpg` | **flagi Starego Królestwa i kolonii** (opis i prompty: `flags.md`) |
 | `palette_v01.png` | paleta poniżej |
 

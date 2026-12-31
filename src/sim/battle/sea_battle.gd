@@ -1,0 +1,323 @@
+class_name SeaBattle
+extends RefCounted
+## A battle on the open sea, far beyond the region. It is a small world of its own: the settlement stands still meanwhile
+## and waits, and learns only how it ended (GovernorBattlesCommand). It goes in steps of its own, STEPS of them in what is a
+## tick for the guns, so Gunnery and Cannonade count the same here as in the bay. Nothing of it is saved: whoever leaves the
+## game in the middle finds the ship in the bay again.
+
+enum State { FIGHT, WON, LOST }
+
+const STEPS := 6
+const STEP_SECONDS := 0.05
+const TICK_SECONDS := STEPS * STEP_SECONDS
+## Loading a side of ours, after its smoke is gone (ticks).
+const LOADS := 27
+## The guns stand so high (m), and a ball is this much of a ball.
+const GUNS_AT := 1.2
+const BALL := 0.25
+## How far beside the ship as it will be the governor may aim, and the gunners still understand (m).
+const HELPS := 13.0
+## As in the bay (the ships of the governor and of the captains are equally quick).
+const TOP := 6.2
+const SET := 0.55
+const EASE := 1.1
+const TURN := 0.52
+## Beginning: how far away the other one is (m).
+const MEETING := 125.0
+## Our ship keeps out of every other hull by so much (m).
+const GAP := 0.7
+
+
+class Ball:
+	extends RefCounted
+	var from_ship := 0
+	var gun := 0
+	var side := 1
+	var from := Vector3.ZERO
+	var to := Vector2.ZERO
+	## In steps: when it leaves the gun, how long it is in the air.
+	var starts := 0
+	var takes := 1
+	var flies := false
+	## It has been through the sails.
+	var through := false
+	var id := 0
+
+	func place(step: float) -> Vector3:
+		var u := (step - starts) / takes
+		var reach := Vector2(from.x - to.x, from.z - to.y).length()
+		return from.lerp(Vector3(to.x, 0.0, to.y), u) + Vector3(0, 4.0 * reach * Cannonade.ARCH * u * (1.0 - u), 0)
+
+
+var state := State.FIGHT
+var steps := 0
+var ships: Array[BattleShip] = []
+var balls: Array[Ball] = []
+## What has happened since somebody last looked, for the picture and the ears: [what, ship, …].
+var events: Array[Array] = []
+## Broadsides and hits of ours.
+var fired := 0
+var hits := 0
+var _seed := 0
+var _drawn := 0
+var _balls := 0
+
+
+func _init(p_seed := 0) -> void:
+	_seed = p_seed
+
+
+## One of our ships against one of the Raven Brotherhood, somewhere ahead of it.
+static func meeting(p_seed: int, ours: Boat, pose: Vector3) -> SeaBattle:
+	var b := SeaBattle.new(p_seed)
+	var me := b.join(ours, BattleShip.Team.OURS, Vector2(pose.x, pose.y), pose.z)
+	me.quick = 1.1 if ours.kind == &"brig" else 1.0
+	var raven := Boat.new()
+	raven.kind = &"brig"
+	raven.corsair = true
+	raven.name = NAMES[absi(p_seed) % NAMES.size()]
+	raven.guns = WarHull.of(&"brig").guns * 2
+	var aside := pose.z + (0.5 if b.chance() < 0.5 else -0.5)
+	var them := b.join(raven, BattleShip.Team.RAVENS, me.at + Vector2(sin(aside), cos(aside)) * MEETING, aside + PI * 0.6)
+	them.captain = Captain.new()
+	them.strength = 90
+	return b
+
+
+## Ships of the unlucky.
+const NAMES: Array[String] = ["Trzynasta Mewa", "Czarny Naleśnik", "Pechowa Łyżka", "Prawie Zdobycz", "Mokra Skarpeta"]
+
+
+func join(boat: Boat, team: BattleShip.Team, at: Vector2, yaw: float) -> BattleShip:
+	boat.phase = Boat.Phase.HELM
+	boat.fired = [-1, -1]
+	boat.shots = [[] as Array[float], [] as Array[float]]
+	var s := BattleShip.new(ships.size() + 1, boat, team)
+	boat.id = s.id
+	s.at = at
+	s.yaw = yaw
+	ships.append(s)
+	return s
+
+
+func ship(id: int) -> BattleShip:
+	return ships[id - 1] if id > 0 and id <= ships.size() else null
+
+
+## The one the governor steers.
+func flagship() -> BattleShip:
+	return ships[0]
+
+
+## The time as the guns count it.
+func tick() -> int:
+	@warning_ignore("integer_division")
+	return steps / STEPS
+
+
+func time() -> float:
+	return float(steps) / STEPS
+
+
+## A number from 0 to 1, always the same ones in the same battle.
+func chance() -> float:
+	_drawn += 1
+	return RegionGenerator.hash01(_seed + 97, _drawn, 5)
+
+
+func nearest_enemy(of: BattleShip) -> BattleShip:
+	var best: BattleShip = null
+	for s: BattleShip in ships:
+		if s.team != of.team and not s.struck and (best == null or s.at.distance_squared_to(of.at) < best.at.distance_squared_to(of.at)):
+			best = s
+	return best
+
+
+# --- the governor ---------------------------------------------------------------------------------------------
+
+func steer(at: Vector2, yaw: float, speed: float, turning: float, sail: float) -> void:
+	var me := flagship()
+	me.at = at
+	me.yaw = yaw
+	me.speed = speed
+	me.turning = turning
+	me.sail = sail
+
+
+## What the governor aims at, with some help from the gunners: near enough to where an enemy will be, they do the rest.
+func helped(side: int, bearing: float, distance: float) -> Array[float]:
+	var me := flagship()
+	var shot := Cannonade.aim(me.at, me.yaw, side, bearing, distance)
+	var middle := me.at + Cannonade.way(shot[2]) * shot[3]
+	for s: BattleShip in ships:
+		if s.team == me.team or s.struck:
+			continue
+		var better := lead(me, side, s)
+		if not better.is_empty() and (me.at + Cannonade.way(better[2]) * better[3]).distance_to(middle) < HELPS:
+			return better
+	return shot
+
+
+## Still loading; loads: how long that takes.
+func waits(s: BattleShip, side: int, loads := LOADS) -> bool:
+	var last: int = s.boat.fired[Gunnery.at(side)]
+	return last >= 0 and tick() - last < loads + s.hull.guns
+
+
+func fire(s: BattleShip, side: int, shot: Array[float]) -> bool:
+	if s.struck or state != State.FIGHT or waits(s, side):
+		return false
+	var k := Gunnery.at(side)
+	s.boat.fired[k] = tick()
+	s.boat.shots[k] = shot.duplicate()
+	for gun: int in s.hull.guns:
+		var b := Ball.new()
+		_balls += 1
+		b.id = _balls
+		b.from_ship = s.id
+		b.gun = gun
+		b.side = side
+		b.to = Cannonade.fall(shot, gun, s.hull.guns, side, tick() + _balls)
+		b.starts = (tick() + Gunnery.bang(gun)) * STEPS
+		b.takes = maxi(roundi(Cannonade.flight(shot) * STEPS), 1)
+		balls.append(b)
+	if s == flagship():
+		fired += 1
+	return true
+
+
+static func port_z(hull: WarHull, gun: int) -> float:
+	return lerpf(-0.36, 0.46, gun / maxf(hull.guns - 1.0, 1.0)) * hull.half_long
+
+
+## Where that side has to shoot so that the balls and the other ship are there at the same time ([] = it cannot).
+func lead(s: BattleShip, side: int, target: BattleShip) -> Array[float]:
+	var d := s.at.distance_to(target.at)
+	var to := target.at
+	for i: int in 3:
+		var there := target.ahead_in((Gunnery.bang(0) + s.hull.guns * 0.5 + d / Cannonade.SPEED) * TICK_SECONDS)
+		to = Vector2(there.x, there.y)
+		d = s.at.distance_to(to)
+	var bearing := atan2(to.x - s.at.x, to.y - s.at.y)
+	if d > Cannonade.FAR + 4.0 or d < Cannonade.NEAR - 8.0 or absf(wrapf(bearing - Cannonade.beam(s.yaw, side), -PI, PI)) > Cannonade.TRAVERSE + 0.12:
+		return []
+	# a little beyond its middle: the side is hit, not the water before it
+	return Cannonade.aim(s.at, s.yaw, side, bearing, d + 0.6)
+
+
+## Balls of such a broadside that would hit an enemy, if everybody goes on as now.
+func would_hit(s: BattleShip, side: int, shot: Array[float]) -> int:
+	var n := 0
+	var takes := Cannonade.flight(shot)
+	for gun: int in s.hull.guns:
+		var to := Cannonade.mark(shot, gun, s.hull.guns, side)
+		var reach := s.at.distance_to(to)
+		for i: int in 8:
+			var u := lerpf(0.72, 1.0, i / 7.0)
+			var over := s.at.lerp(to, u)
+			var p := Vector3(over.x, GUNS_AT * (1.0 - u) + 4.0 * reach * Cannonade.ARCH * u * (1.0 - u), over.y)
+			if ships.any(func(o: BattleShip) -> bool: return o.team != s.team and not o.struck and _inside(o, o.ahead_in((Gunnery.bang(gun) + takes * u) * TICK_SECONDS), p)):
+				n += 1
+				break
+	return n
+
+
+static func _inside(s: BattleShip, pose: Vector3, p: Vector3) -> bool:
+	var l := WarHull.within(p, Vector2(pose.x, pose.y), pose.z)
+	return absf(l.x) < s.hull.width(l.z) + BALL and l.y < s.hull.top(l.z)
+
+
+# --- a step ---------------------------------------------------------------------------------------------------
+
+func step() -> void:
+	steps += 1
+	for s: BattleShip in ships:
+		if s.captain:
+			s.captain.step(self, s)
+			_sail(s)
+	for i: int in range(balls.size() - 1, -1, -1):
+		if _fly(balls[i]):
+			balls.remove_at(i)
+
+
+## As the ship under the governor's hand answers its helm.
+func _sail(s: BattleShip) -> void:
+	s.sail = move_toward(s.sail, maxf(s.order, 0.0), SET * STEP_SECONDS * (1.0 if s.order > s.sail else 2.0))
+	var wanted := s.sail * TOP * s.quick * (0.7 if s.mast_down else 1.0)
+	s.speed = move_toward(s.speed, wanted, EASE * STEP_SECONDS)
+	var rate := TURN * pow(6.0 / (s.hull.half_long + 1.0), 0.75) * clampf(s.speed / 2.2, 0.3, 1.0)
+	s.turning = lerpf(s.turning, -s.rudder * rate, 1.0 - exp(-STEP_SECONDS * 2.2))
+	s.yaw = wrapf(s.yaw + s.turning * STEP_SECONDS, -PI, PI)
+	s.at += s.way() * STEP_SECONDS
+	for o: BattleShip in ships:
+		if o == s:
+			continue
+		# hull beside hull: the captain's one gives way
+		var on := Geometry2D.get_closest_points_between_segments(s.at - s.ahead() * s.hull.half_long, s.at + s.ahead() * s.hull.half_long,
+			o.at - o.ahead() * o.hull.half_long, o.at + o.ahead() * o.hull.half_long)
+		var need := s.hull.half_width + o.hull.half_width + GAP + 0.5
+		var apart := on[0] - on[1]
+		if apart.length() < need:
+			var out := apart if apart.length() > 0.1 else s.at - o.at
+			s.at += out.normalized() * minf(need - apart.length(), 4.0 * STEP_SECONDS)
+			s.speed *= 0.97
+
+
+## Moves a ball; true = it is gone.
+func _fly(b: Ball) -> bool:
+	if steps < b.starts:
+		return false
+	var by := ship(b.from_ship)
+	if not b.flies:
+		b.flies = true
+		b.from = WarHull.out_of(Vector3(b.side * (by.hull.half_width + 0.8), GUNS_AT, port_z(by.hull, b.gun)), by.at, by.yaw)
+		events.append([&"bang", b.from_ship, b.gun, b.side])
+	var before := b.place(steps - 1) if steps > b.starts else b.from
+	var p := b.place(steps)
+	for s: BattleShip in ships:
+		if s.team == by.team:
+			continue
+		var l := WarHull.within(p, s.at, s.yaw)
+		if _inside(s, s.pose(), p):
+			_strike(b, s, WarHull.within(before, s.at, s.yaw), l)
+			return true
+		if not b.through and absf(l.z) < s.hull.half_long * 0.72 and absf(l.x) < 3.4 and l.y > s.hull.top(l.z) + 1.0 and l.y < s.hull.rig_top:
+			b.through = true
+			if chance() < 0.5 and not s.struck:
+				s.torn += 1
+				events.append([&"sail", s.id, l])
+				_weaken(s, BattleShip.RIG_HIT)
+	if steps - b.starts >= b.takes:
+		events.append([&"splash", b.from_ship, b.to, b.id])
+		return true
+	return false
+
+
+func _strike(b: Ball, s: BattleShip, before: Vector3, l: Vector3) -> void:
+	# through the side it came from; over the rail it falls on the planks of that side as well
+	var side := 1 if (before.x if absf(before.x) > 0.4 else l.x) > 0.0 else -1
+	if s.struck:
+		events.append([&"hit", s.id, side, Vector3(l.z, maxf(l.y, 0.4), 0.5), false, b.id])
+		return
+	if b.from_ship == flagship().id:
+		hits += 1
+	var hole := s.pierce(side, l.z, l.y, chance())
+	events.append([&"hit", s.id, side, hole if hole != Vector3.ZERO else Vector3(l.z, maxf(l.y, 0.4), 0.5), hole != Vector3.ZERO, b.id])
+	_weaken(s, 0)
+
+
+func _weaken(s: BattleShip, by: int) -> void:
+	s.strength -= by
+	if not s.mast_down and s.health() < BattleShip.MAST:
+		s.mast_down = true
+		events.append([&"mast", s.id])
+	if s.strength > 0 or s.struck:
+		return
+	s.strength = 0
+	s.struck = true
+	s.order = 0.0
+	events.append([&"struck", s.id])
+	if s == flagship():
+		state = State.LOST
+	elif not ships.any(func(o: BattleShip) -> bool: return o.team == s.team and not o.struck):
+		state = State.WON

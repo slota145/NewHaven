@@ -29,6 +29,8 @@ var buildings: BuildingsView
 var citizens: CitizensView
 var ships: ShipView
 var fleet: FleetView
+## On the open sea only the sea and the ships are heard.
+var at_sea := false
 var feast: FeastView
 var fireworks: FireworkView
 var tavern: TavernView
@@ -238,14 +240,22 @@ func _process(delta: float) -> void:
 		_look()
 	_go_on(delta)
 	_bangs()
-	_call(delta)
-	_play_dance(delta)
-	_play_shanty(delta)
+	if not at_sea:
+		_call(delta)
+		_play_dance(delta)
+		_play_shanty(delta)
 	_play_calm(delta)
 
 
 ## What lies around, and what goes on sounding.
 func _look() -> void:
+	if at_sea:
+		_looked_for = 99.0
+		ambience.wanted = {&"sea": 1.0, &"winter": 0.3} as Dictionary[StringName, float]
+		for what: StringName in [&"mill", &"cart", &"crane", &"fire", &"tavern"]:
+			_choose(what, {} as Dictionary[int, Vector3])
+		_choose(&"ship", fleet.hulls())
+		return
 	var at := Vector2(rig.target.x, rig.target.z)
 	_looked_for += 0.25
 	if at.distance_squared_to(_looked_at) > 9.0 or _looked_for > 3.0:

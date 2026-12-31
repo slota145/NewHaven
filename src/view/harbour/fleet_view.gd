@@ -29,6 +29,11 @@ var cannonade := CannonadeView.new()
 var practice := PracticeView.new()
 var _plain := ShaderMaterial.new()
 var _delta := 0.0
+## A battle on the open sea: its ships instead of those of the settlement, and how much of its next step is over (0..1).
+var battle: SeaBattle
+var battle_part := 0.0
+var _ashore: Dictionary[int, Ship3D] = {}
+var _fighting: Dictionary[int, Boat] = {}
 
 
 class Ship3D:
@@ -43,6 +48,8 @@ class Ship3D:
 	var tied_to := Vector3i.ZERO
 	var light := OmniLight3D.new()
 	var crew := MultiMesh.new()
+	## They have all gone into a rowing boat.
+	var deserted := false
 	var crew_node := MultiMeshInstance3D.new()
 	## Mops of those who scrub the deck, and the suds before them.
 	var mops := MultiMesh.new()
@@ -101,7 +108,7 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 func _make(boat: Boat) -> Ship3D:
 	var s := Ship3D.new()
 	add_child(s)
-	s.look = ShipLook.of(boat.kind)
+	s.look = ShipLook.look_of(boat)
 	s.rig = s.look.rig()
 	s.wood.shader = ShipView.SHADER
 	s.wood.set_shader_parameter("water_y", _water())
@@ -122,7 +129,7 @@ func _make(boat: Boat) -> Ship3D:
 		text.pixel_size = 0.0042
 		text.width = 420
 		text.outline_size = 0
-		text.modulate = Color("#f3e3b4")
+		text.modulate = Color("#e6dcc0") if boat.corsair else Color("#f3e3b4")
 		text.double_sided = false
 		text.shaded = true
 		text.transform = s.look.name_board(side) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012))
@@ -146,7 +153,7 @@ func _make(boat: Boat) -> Ship3D:
 	s.crew.transform_format = MultiMesh.TRANSFORM_3D
 	s.crew.use_custom_data = true
 	var guest := GuestStyle.of(boat.kind)
-	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else PersonMeshes.SAILOR if s.look.nest != Vector3.INF else &"shipyard", guest != null and guest.female, true)
+	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else PersonMeshes.CORSAIR if boat.corsair else PersonMeshes.SAILOR if s.look.nest != Vector3.INF else &"shipyard", guest != null and guest.female, true)
 	s.crew.instance_count = 2 + s.look.more_hands.size() + (1 if s.look.nest != Vector3.INF else 0)
 	s.crew_node.multimesh = s.crew
 	var look := ShaderMaterial.new()
@@ -198,8 +205,11 @@ static func spyglass() -> ArrayMesh:
 func hulls() -> Dictionary[int, Vector3]:
 	var out: Dictionary[int, Vector3] = {}
 	for id: int in _nodes:
-		var boat: Boat = _sim.fleet.boats.get(id)
-		if boat and boat.phase in [Boat.Phase.REST, Boat.Phase.SAIL, Boat.Phase.MOORED, Boat.Phase.VOYAGE, Boat.Phase.HELM, Boat.Phase.TO_YARD]:
+		var boat: Boat = _boats().get(id)
+		if battle:
+			var at := battle.ship(id).at
+			out[id] = Vector3(at.x, _water() + 1.5, at.y)
+		elif boat and boat.phase in [Boat.Phase.REST, Boat.Phase.SAIL, Boat.Phase.MOORED, Boat.Phase.VOYAGE, Boat.Phase.HELM, Boat.Phase.TO_YARD]:
 			var pose := boat.pose(_sim.tick)
 			out[id] = Vector3(pose.x, _water() + 1.5, pose.y)
 	return out
@@ -213,14 +223,14 @@ func _process(delta: float) -> void:
 	if _sim == null:
 		return
 	_delta = delta
-	var boats := _sim.fleet.boats
+	var boats := _boats()
 	for id: int in _nodes.keys():
 		if not boats.has(id):
 			_nodes[id].queue_free()
 			_nodes.erase(id)
-	var time := _sim.tick + (_clock.alpha() if _clock else 0.0)
+	var time := _time()
 	var now := Time.get_ticks_msec() / 1000.0
-	var night := PortLifeView.night_of(_sim)
+	var night := PortLifeView.night_of(_sim) if battle == null else 0.0
 	_splash = 0.0
 	if wakes and aboard == 0:
 		wakes.steered = false
@@ -231,6 +241,8 @@ func _process(delta: float) -> void:
 		if id != aboard:
 			_show(boats[id], _nodes[id], time, now, night)
 	_nets.end()
+	if battle:
+		return  # the rest is in SeaBattleView
 	cannonade.begin()
 	for id: int in _nodes:
 		if _nodes[id].guns and boats.has(id):
@@ -248,10 +260,50 @@ func show_aboard(id: int, steered: Variant, sail: float) -> Transform3D:
 		wakes.steered = steered != null
 	_steered = steered
 	_steered_sail = sail
+	var boats := _boats()
 	if not _nodes.has(id):
-		_nodes[id] = _make(_sim.fleet.boats[id])
-	_show(_sim.fleet.boats[id], _nodes[id], _sim.tick + (_clock.alpha() if _clock else 0.0), Time.get_ticks_msec() / 1000.0, PortLifeView.night_of(_sim))
+		_nodes[id] = _make(boats[id])
+	_show(boats[id], _nodes[id], _time(), Time.get_ticks_msec() / 1000.0, PortLifeView.night_of(_sim) if battle == null else 0.0)
 	return _nodes[id].hull.transform
+
+
+func _boats() -> Dictionary[int, Boat]:
+	return _fighting if battle else _sim.fleet.boats
+
+
+func _time() -> float:
+	return battle.time() + battle_part / SeaBattle.STEPS if battle else _sim.tick + (_clock.alpha() if _clock else 0.0)
+
+
+## Out to a battle (the ships of the settlement are out of sight meanwhile), or back (null).
+func go_to(b: SeaBattle) -> void:
+	aboard = 0
+	_steered = null
+	if battle:
+		for id: int in _nodes:
+			_nodes[id].queue_free()
+		_nodes = _ashore
+		_ashore = {}
+		_fighting.clear()
+	elif b:
+		_ashore = _nodes
+		_nodes = {}
+		for id: int in _ashore:
+			_ashore[id].visible = false
+	battle = b
+	practice.visible = b == null
+	_plain.set_shader_parameter("water_y", _water() - (4.0 if b else 0.0))
+	if b == null:
+		return
+	for s: BattleShip in b.ships:
+		if s.boat.track.is_empty():
+			s.boat.add_key(0.0, s.at, rad_to_deg(s.yaw))
+		_fighting[s.id] = s.boat
+		_nodes[s.id] = _make(s.boat)
+
+
+func ship_node(id: int) -> Ship3D:
+	return _nodes.get(id)
 
 
 static func _room(yard: Building) -> Transform3D:
@@ -272,6 +324,11 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		pose = Vector3(s4.x, s4.y, s4.z)
 		speed = absf(s4.w) / Helm.TOP
 		sails = _steered_sail
+	elif battle:
+		var other := battle.ship(boat.id)
+		pose = other.ahead_in(battle_part * SeaBattle.STEP_SECONDS)
+		speed = other.speed / Helm.TOP
+		sails = other.sail
 	var fast := clampf(speed / FleetSystem.SPEED, 0.0, 1.0)
 	var rocking := ShipView.rocking(now * 1.25 + boat.id * 1.7, fast * 0.6 + 0.25, sails)
 	rocking = ShipView.on_waves(pose, s.half) * rocking
@@ -305,7 +362,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		_nets.show_net(boat, s.hull.transform, time, now)
 	if boat.kind == &"caravel":
 		_stow_mail(boat, s)
-	elif _sim.fleet.trade.trades(boat) or _sim.fleet.guests.boat_id == boat.id:
+	elif (_sim.fleet.trade.trades(boat) or _sim.fleet.guests.boat_id == boat.id) and battle == null:
 		_stow(boat, s)
 	else:
 		_fill(boat, s, part)
@@ -322,6 +379,9 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		s.sun.transform = Transform3D(Basis.from_scale(Vector3.ONE * s.look.sun_size), s.look.sun)
 		s.hull.add_child(s.sun)
 	s.wood.set_shader_parameter("night", night)
+	if battle:
+		# where the water is under this ship, not where it would be without waves
+		s.wood.set_shader_parameter("water_y", _water() + Waves.height(pose.x, pose.y) * 0.8)
 	_tar(boat, s, time)
 	s.light.visible = night > 0.05
 	s.light.light_energy = 1.2 * night
@@ -335,7 +395,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	for line: MeshInstance3D in s.dressing:
 		line.visible = boat.phase <= Boat.Phase.REST
 	s.glass.visible = false
-	s.crew_node.visible = home or boat.phase != Boat.Phase.MOORED and boat.crew.is_empty()
+	s.crew_node.visible = not s.deserted and (home or boat.phase != Boat.Phase.MOORED and boat.crew.is_empty())
 	var scrubs := home and HarbourWork.scrubs(_sim, boat.id)
 	s.mops_node.visible = scrubs
 	s.suds.visible = scrubs
@@ -363,7 +423,7 @@ func _arm(boat: Boat, s: Ship3D, time: float) -> void:
 	var since := Vector2(_fired(boat, -1, time), _fired(boat, 1, time))
 	to = Vector2(1.0 if since.x >= 0.0 else to.x, 1.0 if since.y >= 0.0 else to.y)
 	s.open = s.open.move_toward(to, _delta * (2.6 if maxf(since.x, since.y) >= 0.0 else 0.7))
-	s.guns.show_guns(1.0, 1.0, s.open, since)
+	s.guns.show_guns(1.0, 1.0, s.open, since, not boat.corsair)
 
 
 ## What flies from both sides of a warship.
@@ -428,7 +488,7 @@ func _lids_of(boat: Boat, s: Ship3D) -> Vector2:
 				return Vector2.ONE
 			# the wall is on one side
 			return Vector2(0, 1) if (s.hull.transform.basis * Vector3.RIGHT).dot(Vector3(boat.out.x, 0, boat.out.y)) > 0.0 else Vector2(1, 0)
-	if _sim.weather.rough():
+	if _sim.weather.rough() and battle == null:
 		return Vector2.ZERO
 	return Vector2.ONE
 
@@ -436,10 +496,11 @@ func _lids_of(boat: Boat, s: Ship3D) -> Vector2:
 ## Flashes and smoke of the broadsides, as BatteryView.things: [name, place in the world].
 func smoke() -> Array[Array]:
 	var out: Array[Array] = []
-	var time := _sim.tick + (_clock.alpha() if _clock else 0.0)
+	var time := _time()
+	var boats := _boats()
 	for id: int in _nodes:
 		var s := _nodes[id]
-		var boat: Boat = _sim.fleet.boats.get(id)
+		var boat: Boat = boats.get(id)
 		if boat == null or s.guns == null:
 			continue
 		for side: int in [-1, 1]:
@@ -460,6 +521,8 @@ func smoke() -> Array[Array]:
 func _way(boat: Boat, id: int) -> float:
 	if id == aboard and _steered != null:
 		return (_steered as Vector4).w
+	if battle:
+		return battle.ship(id).speed
 	var a := boat.pose(_sim.tick)
 	var b := boat.pose(_sim.tick - 1.0)
 	return Vector2(a.x - b.x, a.y - b.y).length() / BatteryView.SECOND
@@ -467,11 +530,13 @@ func _way(boat: Boat, id: int) -> float:
 
 ## The tar on the hull: it grows from the middle to both ends under the brushes, and fades away in its last days.
 func _tar(boat: Boat, s: Ship3D, time: float) -> void:
-	var done := _sim.tarring.painted(boat.id, time)
+	if boat.corsair:
+		return
+	var done := _sim.tarring.painted(boat.id, time) if battle == null else 0.0
 	var left := clampf((boat.tarred_until - time) / (3.0 * GameCalendar.MINUTES_PER_DAY), 0.0, 1.0)
 	s.wood.set_shader_parameter("tar", 1.0 if done > 0.0 else left)
 	# iron bands, one after the other under the hammers
-	var fits := _sim.fitting.painted(boat.id, time)
+	var fits := _sim.fitting.painted(boat.id, time) if battle == null else 0.0
 	s.wood.set_shader_parameter("bands", (_sim.fleet.def_of(boat.kind).half_long + 2.0) * (1.0 if boat.fitted else fits))
 	s.wood.set_shader_parameter("tar_top", s.look.tar_top)
 	s.wood.set_shader_parameter("tar_reach", done * (_sim.fleet.def_of(boat.kind).half_long + 2.0) if done > 0.0 else 99.0)
@@ -548,8 +613,9 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) ->
 	var round_ := now * 0.75
 	if weighing > 0.0 and s.look.capstan != Vector3.INF:
 		s.capstan.rotation.y = -round_
-	var since := _sim.gunnery.since(boat) if boat.guns else -1
-	var bangs := since >= 0 and since < Gunnery.bang(Gunnery.sides(boat)) + 3
+	var shot := Vector2(_fired(boat, -1, _time()), _fired(boat, 1, _time())) if boat.guns else -Vector2.ONE
+	var since := maxf(shot.x, shot.y) if minf(shot.x, shot.y) < 0.0 else minf(shot.x, shot.y)
+	var bangs := since >= 0.0 and since < Gunnery.bang(Gunnery.sides(boat)) + 3
 	for i: int in s.crew.instance_count:
 		var look := Color(3, 1, i, 0) if i else Color(1, 2 + 16, 2, 0)
 		look.a = BatteryView.EARS + fmod(now * 0.5 + i * 0.3, 1.0) if bangs else 17.0 + fmod(now / 0.7 + i * 0.4, 1.0) if launched and (i == 1 or fmod(now, 6.0) > 3.0) else 9.0 + fmod(now * (0.8 if i else 0.2), 1.0) if hauling or i == 0 and not moored else 0.0

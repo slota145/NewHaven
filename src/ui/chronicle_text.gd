@@ -113,6 +113,12 @@ static func line(entry: Dictionary) -> String:
 			return "„%s” trafia w beczkę! Beczka była stara i niczego się nie spodziewała." % a
 		"target_row":
 			return "„%s” trafia cały rządek jedną salwą! Bosman liczy beczki trzy razy, bo sam nie wierzy." % a
+		"first_raven":
+			return "„%s” wygrywa z okrętem Bractwa Kruka! Korsarze odpłynęli szalupą i jeszcze długo wymachiwali łyżką." % a
+		"raven_beaten":
+			return "„%s” znów przegania Bractwo Kruka. Na ich maszcie powiewała podobno koszula kucharza." % a
+		"king_thanks":
+			return "List od króla: „%s” tak zmęczył Bractwo Kruka, że królewska flota złapała je przy podwieczorku. Dziękuję! Załoga cała, tylko mokra." % a
 		"first_tools":
 			return "%s: pierwsi w osadzie pracują narzędziami z własnej kuźni. Teraz wszyscy chcą je potrzymać." % a
 		"first_shod":
@@ -347,7 +353,7 @@ static func symbol(kind: String) -> String:
 			return "horse"
 		"feast_today", "feast", "feast_barrel", "fireworks":
 			return "bell"
-		"letter_came", "letters_came", "letter_done", "privilege", "mail_back":
+		"letter_came", "letters_came", "letter_done", "privilege", "mail_back", "king_thanks":
 			return "letter"
 		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon":
 			return "hammer"
@@ -355,7 +361,7 @@ static func symbol(kind: String) -> String:
 			return "shield"
 		"ship_arms", "ship_disarms":
 			return "anchor"
-		"ship_armed", "first_broadside", "first_target", "target_row":
+		"ship_armed", "first_broadside", "first_target", "target_row", "first_raven", "raven_beaten":
 			return "shield"
 		"first_salute":
 			return "bell"

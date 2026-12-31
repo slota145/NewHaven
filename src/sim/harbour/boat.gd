@@ -68,6 +68,8 @@ var shots: Array = [[] as Array[float], [] as Array[float]]
 var open_keg := false
 ## It belongs to another of our settlements (Ferries).
 var visitor := false
+## Of the Raven Brotherhood (only in a SeaBattle, never saved).
+var corsair := false
 
 
 func pose(time: float) -> Vector3:

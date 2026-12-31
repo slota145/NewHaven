@@ -31,6 +31,7 @@ var _streamer := MeshInstance3D.new()
 
 
 func setup(look: ShipLook, wood: Material, water_y: float) -> void:
+	var raven := look is RavenLook
 	_look = look
 	_ports = look.gun_ports()
 	_painted = look.painted_ports()
@@ -38,7 +39,7 @@ func setup(look: ShipLook, wood: Material, water_y: float) -> void:
 	for part: Array in [[_frames, &"frame", many], [_lids, &"lid", many], [_barrels, &"barrel", _ports.size() * 2]]:
 		var mm: MultiMesh = part[0]
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh(part[1])
+		mm.mesh = RavenLook.gun_part(part[1]) if raven else mesh(part[1])
 		mm.instance_count = part[2]
 		mm.visible_instance_count = 0
 		var node := MultiMeshInstance3D.new()

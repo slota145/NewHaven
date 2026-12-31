@@ -247,6 +247,8 @@ Możliwe kontakty z lokalnymi frakcjami i konflikty terytorialne — rozwiązywa
    - **Kule naprawdę wybijają klocki** z burt, relingów i żagli, a te odlatują z impetem. Okręt nie traci kształtu: jest granica ubytków, a stępka, zarys kadłuba i maszty zostają (najwyżej odłamie się czubek).
    - Okręt nigdy nie przepada: po powrocie szkutnicy łatają go w porcie, a wybite klocki wracają na miejsce. Pokonany wróg spuszcza flagę i odpływa w szalupach.
    - **Przegrana** to nie porażka: król pisze z podziękowaniem, że osłabiliśmy wroga albo odciągnęliśmy jego uwagę i dzięki temu sam się z nim uporał. Nic nie tracimy; złoto i zdobyczne flagi są tylko za wygraną.
+   - ✅ **Krok 1** (2026-12-31): z zatoki przycisk „Na morze!” (okręt z działami i prochem, bez sztormu) zabiera nas na otwarte morze przeciw jednemu brygowi Bractwa. Wielkie fale, wybijane klocki, dziury w burtach i żaglach, odłamany czubek masztu, dym, koszula kucharza zamiast flagi i szalupa z korsarzami. Osada stoi wtedy w miejscu. Wyprawa kosztuje beczułkę prochu, burty są na razie całe zaraz po powrocie, a nagrody jeszcze nie ma.
+   - **Krok 2**: tablica trzech zleceń króla, nagrody i zdobyczne flagi, listy, łatanie burt w porcie. **Krok 3**: cała flota z kapitanami i rozkazami, większe bitwy.
    - Kolejność: najpierw jeden wróg, okręt gubernatora i jeden kapitan AI, potem całe floty. Prompty: `assets/concepts/military/sea_battles.md`. Zasady z sekcji 17.
 7. **Zamek:** mury rysowane palcem jak nabrzeża, wieże, brama, garnizon.
 8. **Bitwy na lądzie** na wyprawach, według zasad z sekcji 17; osada zostaje bezpieczna.

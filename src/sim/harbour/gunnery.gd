@@ -35,8 +35,10 @@ const EARLIER := 44
 ## A battery answers a salute in the bay from so far (m), once a day.
 const HEARD := 220.0
 
-## Broadsides fired so far.
+## Broadsides fired so far, and battles on the open sea that were won or not.
 var count := 0
+var won := 0
+var lost := 0
 var _echo_day := -1
 var _sim: Simulation
 
@@ -381,6 +383,28 @@ func fire_at_helm(side := 0, bearing := 0.0, distance := 0.0) -> void:
 		_echo_day = day
 
 
+# --- the open sea -------------------------------------------------------------------------------------------
+
+## Out there, where a sail of the Raven Brotherhood has been seen (SeaBattle). It takes a barrel; the king lends the rest.
+func may_go_out(boat: Boat) -> bool:
+	return armed(boat) and boat.id == _sim.governor.helm.aboard and _sim.governor.helm.afloat() and boat.powder > 0 and not _sim.weather.rough()
+
+
+## The ship is in the bay again and as good as new: its carpenter had time on the way.
+func back_from_sea(ended: SeaBattle.State) -> void:
+	var boat := _sim.governor.helm.boat()
+	if not armed(boat):
+		return
+	boat.powder = maxi(boat.powder - 1, 0)
+	if ended == SeaBattle.State.WON:
+		won += 1
+		_sim.chronicle.add(&"first_raven" if won == 1 else &"raven_beaten", [boat.name])
+	elif ended == SeaBattle.State.LOST:
+		lost += 1
+		_sim.chronicle.add(&"king_thanks", [boat.name])
+	_sim.events.fleet_changed.emit()
+
+
 ## The side of the ship that looks at a place.
 func side_to(boat: Boat, at: Vector2) -> int:
 	var pose := boat.pose(_sim.tick)
@@ -388,10 +412,13 @@ func side_to(boat: Boat, at: Vector2) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"n": count, "echo": _echo_day, "practice": practice.to_dict()}
+	return {"n": count, "echo": _echo_day, "practice": practice.to_dict(), "sea": [won, lost]}
 
 
 func from_dict(d: Dictionary) -> void:
 	count = int(d.get("n", 0))
 	_echo_day = int(d.get("echo", -1))
 	practice.from_dict(d.get("practice", {}))
+	var sea: Array = d.get("sea", [0, 0])
+	won = int(sea[0])
+	lost = int(sea[1])

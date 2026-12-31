@@ -9,6 +9,8 @@ signal left
 signal wardrobe
 signal acted
 signal fired
+## Out to the open sea.
+signal ventured
 signal tapped(at: Vector2)
 
 const REACH := 74.0
@@ -88,6 +90,8 @@ func _ready() -> void:
 	_knob(wardrobe, "hat", "Strój", 66.0, Vector2(105, 250))
 	_knob(fired, "bell", "Ognia!", 84.0, Vector2(105, 250))
 	_knobs[-1].picture.texture = UiTheme.icon("good_cannon")
+	_knobs[-1].node.hide()
+	_knob(ventured, "ship", "Na morze!", 84.0, Vector2(352, 124))
 	_knobs[-1].node.hide()
 	_knob(left, "gull", "Z góry", 66.0, Vector2(105, 352))
 	_knob(acted, "bench", "", 92.0, Vector2(236, 128))
@@ -320,6 +324,13 @@ func _arrange() -> void:
 
 
 ## Everything on the screen, for the test of the interface.
+## A warship with powder on board may look for the Raven Brotherhood.
+func may_venture(yes: bool) -> void:
+	for k: Knob in _knobs:
+		if k.emits == ventured:
+			k.node.visible = yes
+
+
 ## What the knob of the guns does now.
 func gun_word(word: String) -> void:
 	for k: Knob in _knobs:
@@ -393,6 +404,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			waved.emit()
 		elif k.pressed and not k.echo and k.physical_keycode == KEY_G and armed:
 			fired.emit()
+			get_viewport().set_input_as_handled()
 		elif k.pressed and not k.echo and k.physical_keycode in [KEY_F, KEY_SPACE] and _doing != "":
 			acted.emit()
 			get_viewport().set_input_as_handled()

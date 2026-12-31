@@ -470,6 +470,75 @@ func _own_ship(sim: Simulation, kind: StringName, id: int) -> Boat:
 	return b
 
 
+## Out to the Raven Brotherhood and back.
+func _open_sea(game: Node, sim: Simulation, mode: StrollMode, own: Boat) -> void:
+	var sea := mode.ship.sea
+	own.kind = &"brig"
+	own.guns = sim.gunnery.guns_of(own)
+	own.powder = 2
+	own.track.clear()
+	own.add_key(sim.tick, Vector2(RegionShape.of(sim.region).bay_x, sim.region.size - 6.0), 0.0)
+	own.phase = Boat.Phase.HELM
+	sim.governor.helm.aboard = own.id
+	mode.ship._asked_for = own.id
+	for i: int in 200:
+		sim.step()
+		mode.step(0.05)
+		if mode.ship.state == HelmMode.State.STEERING:
+			break
+	check(mode.ship.state == HelmMode.State.STEERING and not sea.on(), "at the helm of a warship")
+	var before := sim.tick
+	var home := mode.ship.helm.at
+	var knobs := mode.controls.knobs().size()
+	mode.controls.ventured.emit()
+	check(sea.on() and mode.controls.knobs().size() < knobs, "the curtain falls")
+	for i: int in 70:
+		mode.step(0.05)
+		game._show_curtain()
+	check(sea.there() and sea.curtain == 0.0 and not game.region_view.visible and not game.runner.is_processing() and not game._bar.visible, "the open sea")
+	check(game.fleet_view._nodes.size() == 2 and mode.controls.offered() == "Odwrót", "two ships (%s)" % mode.controls.offered())
+	var them := sea.battle.ships[1]
+	check(game.fleet_view.ship_node(them.id).look is RavenLook and Waves.height(0, 0) != Waves.height(20, 9), "one with green sails")
+	# a hole, the end, a mast
+	check(sea.view._wounds[them.id].open(1, Vector3(0.0, 1.8, 0.6)).size() > 8 and sea.view._wounds[them.id].open(1, Vector3(0.0, 1.8, 0.6)).is_empty(), "cubes come out once")
+	sea.battle.events.append([&"hit", them.id, 1, Vector3(3.0, 1.8, 0.6), true, 900])
+	mode.step(0.05)
+	check(sea.view._splinters.pieces.size() > 15, "they fly (%d)" % sea.view._splinters.pieces.size())
+	game.open_menu()
+	var steps := sea.battle.steps
+	for i: int in 5:
+		mode.step(0.05)
+	check(sea.battle.steps == steps, "the menu stops the battle")
+	game.close_menu()
+	game._back()
+	check(game.menu != null and sea.on(), "no way out by accident")
+	game.close_menu()
+	sea.battle._weaken(them, 9999)
+	for i: int in 160:
+		mode.step(0.05)
+		game.fleet_view._process(0.05)
+	check(sea.state == BattleMode.State.OVER and sea.view._boats.size() == 1 and mode.controls.offered() == "Do domu", "they row away (%s)" % mode.controls.offered())
+	check(sea.view._masts.size() == 1 and (sea.view._masts[0].free or not sea.view._masts[0].node.visible), "the mast swims")
+	mode.act()
+	for i: int in 60:
+		mode.step(0.05)
+		game._show_curtain()
+	sim.apply_commands()
+	check(not sea.on() and sea.curtain == 0.0 and game.region_view.visible and game.runner.is_processing() and game._bar.visible, "home")
+	check(sim.tick == before and mode.ship.helm.at.distance_to(home) < 3.0 and game.fleet_view.battle == null and sim.fleet.boats.has(own.id), "where and when it was")
+	check(sim.gunnery.won == 1 and own.powder == 1, "won, a barrel of powder spent (%d)" % own.powder)
+	# and the walk ends in the middle of another one
+	mode.controls.ventured.emit()
+	for i: int in 40:
+		mode.step(0.05)
+	check(sea.there(), "out again")
+	mode.ship.leave()
+	check(not sea.there() and game.region_view.visible and game.runner.is_processing(), "straight home")
+	own.track.clear()
+	sim.fleet.boats.erase(own.id)
+	mode.step(0.05)
+
+
 func _helm() -> void:
 	var h := Helm.new()
 	var knocks: Array[bool] = []
@@ -801,6 +870,7 @@ func _game() -> void:
 		check(not mode.ship.on() and mode.on and own.phase == Boat.Phase.MOORED and mode.walker.open(mode.walker.at) and absf(mode.figure.rotation.x) < 0.001, "and ashore again")
 	else:
 		check(false, "a ship to board (%s)" % mode.controls.offered())
+	_open_sea(game, sim, mode, own)
 	sim.letters.put(&"planks", 10)
 	mode.walker.start(at_pile)
 	sim.governor.lift(Letters.QUAY)

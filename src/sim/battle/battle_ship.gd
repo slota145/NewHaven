@@ -1,0 +1,97 @@
+class_name BattleShip
+extends RefCounted
+## A ship in a battle on the open sea (SeaBattle): where it is, what has been shot out of it, and who steers it. Nothing of
+## this ever sinks a ship: planks fly, but keel, ribs and masts hold.
+
+enum Team { OURS, RAVENS }
+
+## Holes in one side at the most: with the size of one, a fifth of the planks.
+const HOLES := 12
+const APART := 0.75
+const HULL_HIT := 5
+const RIG_HIT := 2
+## With less than this share of its strength left the top of its main mast comes down.
+const MAST := 0.35
+
+var id := 0
+var team := Team.OURS
+## A copy that only the battle knows: its kind, its name, its guns and its broadsides (their ticks are those of the battle).
+var boat: Boat
+var hull: WarHull
+var at := Vector2.ZERO
+var yaw := 0.0
+var speed := 0.0
+var sail := 0.0
+var turning := 0.0
+## Orders: how much sail, and the wheel (1 = to the right).
+var order := 0.0
+var rudder := 0.0
+var quick := 1.0
+## Who commands it (null = the governor, SeaBattle.steer).
+var captain: Captain
+var strength := 0
+## Of the -x and the +x side: [z, y, radius] of the holes in the planks (m).
+var holes: Array = [[] as Array[Vector3], [] as Array[Vector3]]
+## Balls that went through the sails.
+var torn := 0
+var mast_down := false
+## It has lowered its flag.
+var struck := false
+
+
+func _init(number := 0, of: Boat = null, whose := Team.OURS) -> void:
+	id = number
+	team = whose
+	if of == null:
+		return
+	boat = of
+	hull = WarHull.of(of.kind)
+	strength = hull.strength
+
+
+func ahead() -> Vector2:
+	return Vector2(sin(yaw), cos(yaw))
+
+
+func way() -> Vector2:
+	return ahead() * speed
+
+
+## Share of its strength that is left.
+func health() -> float:
+	return clampf(strength / float(hull.strength), 0.0, 1.0)
+
+
+func pose() -> Vector3:
+	return Vector3(at.x, at.y, yaw)
+
+
+## Where it will be in so many seconds if nobody touches the wheel: x, z, direction.
+func ahead_in(seconds: float) -> Vector3:
+	var middle := yaw + turning * seconds * 0.5
+	var to := at + Vector2(sin(middle), cos(middle)) * speed * seconds
+	return Vector3(to.x, to.y, yaw + turning * seconds)
+
+
+## A ball comes through the planks there; side: 1 = +x. The hole that is made ([z, y, radius]), or Vector3.ZERO: there was one already.
+func pierce(side: int, z: float, y: float, chance: float) -> Vector3:
+	strength -= HULL_HIT
+	var list: Array[Vector3] = holes[1 if side > 0 else 0]
+	var r := lerpf(0.48, 0.73, chance)
+	z = clampf(z, -hull.half_long + 2.4, hull.half_long - 3.2)
+	var hole := Vector3(z, clampf(y, 0.45, hull.top(z) - 0.35), r)
+	for h: Vector3 in list:
+		if Vector2(h.x - hole.x, h.y - hole.y).length() < APART:
+			return Vector3.ZERO
+	if list.size() >= HOLES:
+		return Vector3.ZERO
+	list.append(hole)
+	return hole
+
+
+## How much of the planks of a side is gone, at the most (0..1).
+func gone(side: int) -> float:
+	var sum := 0.0
+	for h: Vector3 in holes[1 if side > 0 else 0]:
+		sum += PI * h.z * h.z
+	return sum / (hull.half_long * 2.0 * (hull.rail + 0.9))

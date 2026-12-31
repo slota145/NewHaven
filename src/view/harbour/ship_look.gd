@@ -3,6 +3,9 @@ extends RefCounted
 ## What a kind of ship looks like, whole or half built: the views of the fleet and of the shipyard ask here and need not
 ## know which ship it is. All ships look towards +z; y = 0 is the waterline.
 
+## A brig of the Raven Brotherhood (Boat.corsair).
+const RAVEN := &"raven_brig"
+
 static var _known: Dictionary[StringName, ShipLook] = {}
 
 ## Underside of the keel, on which it stands on the slipway.
@@ -29,6 +32,11 @@ var keel_from := -5.6
 var keel_to := 7.0
 ## Where its bow and stern are when it stands in the yard: how much nearer to the water than a brig (ShipDef.seaward).
 var seaward := 0.0
+## Where its main mast breaks in a battle: how high, and from where to where along the ship.
+var mast_breaks := Vector3(11.8, -4.4, -0.4)
+## From where to where above that height ropes hang on it, which come down too.
+var mast_ropes := Vector2(-12.0, 3.6)
+var loose_ropes := Vector2(-9.0, -4.45)
 ## How long its wake is compared with the brig's.
 var wake := 0.5
 ## Up to where the hull is tarred (m): below its painted belt.
@@ -47,13 +55,17 @@ var streamer := Vector3.ZERO
 var _meshes: Dictionary[StringName, ArrayMesh] = {}
 
 
+static func look_of(boat: Boat) -> ShipLook:
+	return of(RAVEN if boat.corsair else boat.kind)
+
+
 static func of(kind: StringName) -> ShipLook:
 	if not _known.has(kind):
 		var guest := GuestStyle.of(kind)
 		if guest:
 			_known[kind] = GuestCaravelLook.new(guest) if guest.three_masts else GuestCogLook.new(guest)
 			return _known[kind]
-		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else BrigLook.new() if kind == &"brig" else GalleonLook.new() if kind == &"galleon" else ShipLook.new()
+		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else BrigLook.new() if kind == &"brig" else RavenLook.new() if kind == RAVEN else GalleonLook.new() if kind == &"galleon" else ShipLook.new()
 	return _known[kind]
 
 

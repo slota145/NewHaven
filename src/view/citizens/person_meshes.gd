@@ -48,6 +48,8 @@ const LINEN := Color("#e6dcc3")
 const WHITE := Color("#f4f0e6")
 ## What the player's own figure wears; not a trade, so not among OUTFITS.
 const GOVERNOR := &"governor"
+## Of the Raven Brotherhood: green vest, green kerchief; not a trade either.
+const CORSAIR := &"corsair"
 const IRON := Color("#8f9498")
 const IRON_LIGHT := Color("#c3c8ca")
 const HANDLE := Color("#9a6b3e")
@@ -208,6 +210,14 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.lower_color = Color("#d9cba8")
 			c.coat = NAVY
 			c.hat = &"sailor"
+		CORSAIR:
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#e4d9bd")
+			c.vest = Color("#2f5a3a")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#5b4c3b")
+			c.boots = Color("#4a3322")
+			c.hat = CORSAIR
 		LAMPLIGHTER:
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#efe5cd")
@@ -1499,6 +1509,13 @@ func _hat(hat: StringName) -> void:
 				var y: float = 33.8 + [0.0, 1.8, 3.1, 3.6, 3.0, 1.7][i]
 				var z := 1.4 - i * 1.9
 				_b(h, f, GUARD_GOLD if i % 2 else _light(GUARD_GOLD, 1.12), 5.3 - w, y - 1.0, z - 1.2, 5.3 + w, y + 1.0, z + 1.2)
+		CORSAIR:
+			var green := Color("#2f6a3e")
+			_round(f, green, 4.9, 31.8, 34.6, 0.8, -0.1, false)
+			_round(f, _light(green, 1.12), 3.9, 34.6, 35.7, 1.0, -0.2)
+			_b(h, f, _dark(green), -4.9, 31.6, -4.6, 4.9, 32.5, 5.2)
+			_b(h, f, green, 3.6, 29.2, -6.0, 5.2, 32.2, -4.6)
+			_b(h, f, _dark(green), 4.6, 27.6, -6.4, 5.8, 30.4, -5.4)
 		&"sailor":
 			_round(f, _dark(NAVY, 0.8), 4.8, 31.4, 32.6, 0.7, 0.0)
 			_round(f, NAVY, 5.5, 32.6, 34.6, 1.2, 0.0, false)

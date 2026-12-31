@@ -1,0 +1,59 @@
+class_name WarHull
+extends RefCounted
+## What cannonballs can hit of a kind of ship: the outline of its hull at the water, how high its sides are, how far up the
+## sails go, and what it bears. In metres; the ship looks towards +z, y = 0 is the water.
+
+var half_long := 10.0
+var half_width := 3.0
+## The top of the side amidships, behind this z that of the stern deck, before that one the bow's.
+var rail := 2.8
+var stern_from := -5.0
+var stern_rail := 4.0
+var bow_from := 6.0
+var bow_rail := 3.2
+var rig_top := 14.0
+## Points it bears before its captain has had enough.
+var strength := 110
+var guns := 4
+
+static var _known: Dictionary[StringName, WarHull] = {}
+
+
+static func of(kind: StringName) -> WarHull:
+	if not _known.has(kind):
+		var h := WarHull.new()
+		if kind == &"galleon":
+			h.half_long = 13.2
+			h.half_width = 3.8
+			h.rail = 3.3
+			h.stern_from = -5.4
+			h.stern_rail = 5.0
+			h.bow_from = 7.2
+			h.bow_rail = 4.2
+			h.rig_top = 18.0
+			h.strength = 160
+			h.guns = 6
+		_known[kind] = h
+	return _known[kind]
+
+
+func top(z: float) -> float:
+	return stern_rail if z < stern_from else bow_rail if z > bow_from else rail
+
+
+## Half of the width there (0 = before the bow or behind the stern).
+func width(z: float) -> float:
+	if absf(z) >= half_long:
+		return 0.0
+	var t := maxf(absf(z) / half_long - 0.4, 0.0) / 0.6
+	return half_width * pow(1.0 - pow(t, 2.4), 0.6 if z > 0.0 else 0.25)
+
+
+## A place in the ship's own space: x to its left (+x), y up, z ahead.
+static func within(p: Vector3, at: Vector2, yaw: float) -> Vector3:
+	var d := Vector2(p.x, p.z) - at
+	return Vector3(d.x * cos(yaw) - d.y * sin(yaw), p.y, d.x * sin(yaw) + d.y * cos(yaw))
+
+
+static func out_of(p: Vector3, at: Vector2, yaw: float) -> Vector3:
+	return Vector3(at.x + p.x * cos(yaw) + p.z * sin(yaw), p.y, at.y - p.x * sin(yaw) + p.z * cos(yaw))

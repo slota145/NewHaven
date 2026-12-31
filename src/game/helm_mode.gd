@@ -60,14 +60,20 @@ var _over := 0.0
 var _volley := -1
 var _rammed := 0
 var _rail := 1
+var sea: BattleMode
 
 
 func _init(mode: StrollMode, fleet: FleetView) -> void:
 	_mode = mode
 	_sim = mode.sim
 	_fleet = fleet
+	sea = BattleMode.new(self, mode)
 	helm.bumped.connect(func(ship: bool) -> void:
 		_mode.controls.sails = 0.0  # the crew takes them in
+		if sea.there():
+			_mode.controls.note("Burta w burtę! Bosman przeprasza, Kruki też.")
+			_mode._hear(&"load_down")
+			return
 		var words: Array = SHIPS if ship else SANDS
 		_mode.controls.note(EDGE if not ship and _at_edge() else words[randi() % words.size()])
 		if not ship and _at_edge():
@@ -127,9 +133,7 @@ func _step_aboard() -> void:
 	helm.half_long = def.half_long
 	helm.half_width = def.half_width
 	helm.quick = def.speed
-	var size := _sim.region.size
-	helm.water = func(p: Vector2) -> bool:
-		return p.x > 5.0 and p.x < size - 5.0 and p.y < size + SeaVoyage.OFFING and SeaChart.free_water(_sim, Vector2i(p.floor()), def.depth)
+	helm.water = bay_water()
 	helm.start(_boat.pose(_sim.tick))
 	_mode.tail.clear()
 	_mode.walker.speed = 0.0
@@ -143,8 +147,18 @@ func _step_aboard() -> void:
 	_mode.controls.note("„%s” odbija od brzegu. Trzymaj kapelusz!" % _boat.name)
 
 
+## Where the ship may sail near home.
+func bay_water() -> Callable:
+	var size := _sim.region.size
+	var depth := _sim.fleet.def_of(_boat.kind).depth
+	return func(p: Vector2) -> bool:
+		return p.x > 5.0 and p.x < size - 5.0 and p.y < size + SeaVoyage.OFFING and SeaChart.free_water(_sim, Vector2i(p.floor()), depth)
+
+
 func act() -> void:
-	if state == State.STEERING:
+	if sea.on():
+		sea.go_home()
+	elif state == State.STEERING:
 		_sim.submit(GovernorDocksCommand.new())
 		state = State.HOMEWARD
 		_mode.controls.sail(false)
@@ -154,6 +168,9 @@ func act() -> void:
 ## The side the player looks at, with balls if there is only water; or all guns, with powder alone.
 func fire() -> void:
 	if state != State.STEERING:
+		return
+	if sea.on():
+		sea.fire()
 		return
 	if not _sim.gunnery.has_powder(_boat, side):
 		_mode.controls.note("Prochownia pusta. Załoga przyniesie proch, gdy wrócimy do pomostu.")
@@ -199,13 +216,20 @@ func _aim() -> void:
 	free = false
 	if state == State.STEERING and Gunnery.armed(_boat):
 		var bearing := _mode.rig.yaw + PI
-		var over := sin(bearing - helm.yaw)
-		if absf(over) > (ASIDE_OFF if before == signi(roundi(signf(over))) else ASIDE_ON):
-			side = 1 if over > 0.0 else -1
+		side = before
+		side = looks_over()
+		if side:
 			shot = Cannonade.aim(helm.at, helm.yaw, side, bearing, ShipLook.of(_boat.kind).gun_eye.y / tan(maxf(_mode.rig.walk_pitch, 0.05)))
 			free = Cannonade.clear(_sim, shot, Gunnery.sides(_boat), side, _boat.id) and not _boats_near()
 	if state == State.STEERING and Gunnery.armed(_boat):
 		_mode.controls.gun_word("Na wiwat" if side == 0 or not free else "Lewa burta" if side > 0 else "Prawa burta")
+
+
+## The side the look goes over (0 = ahead or astern).
+func looks_over() -> int:
+	var over := sin(_mode.rig.yaw + PI - helm.yaw)
+	var to := 1 if over > 0.0 else -1
+	return to if absf(over) > (ASIDE_OFF if side == to else ASIDE_ON) else 0
 
 
 ## Rowing boats are only in the picture, but nobody shoots at those either.
@@ -222,6 +246,9 @@ func _show_aim(delta: float) -> void:
 	_over = move_toward(_over, 1.0 if side else 0.0, delta * 1.7)
 	if side:
 		_rail = side
+	if sea.there():
+		sea.show_aim()
+		return
 	if side == 0:
 		marks.hide_marks()
 		return
@@ -238,6 +265,7 @@ func _show_aim(delta: float) -> void:
 
 ## Out of the picture, wherever the ship is: it comes home without the governor.
 func leave() -> void:
+	sea.drop()
 	if _sim.governor.helm.aboard or _asked_for:
 		_sim.submit(GovernorDocksCommand.new())
 	if on():
@@ -270,13 +298,22 @@ func step(rudder: float, delta: float) -> void:
 	if not _sim.fleet.boats.has(_boat.id):
 		_land()
 		return
+	if sea.on():
+		sea.step(rudder, delta)
+		if sea.there():
+			sea.aim()
+			_come_round(delta)
+		return
+	sea.settle(delta)
 	match state:
 		State.CASTING_OFF:
 			if _sim.governor.helm.afloat():
 				helm.start(_boat.pose(_sim.tick))
 				state = State.STEERING
 				_mode.controls.sail(true, Gunnery.armed(_boat))
-				if Gunnery.armed(_boat):
+				if _sim.gunnery.may_go_out(_boat):
+					_mode.controls.note("Za zatoką widziano zielone żagle Bractwa Kruka. Gdy się odważysz: „Na morze!”")
+				elif Gunnery.armed(_boat):
 					_mode.controls.note("Bosman wystawił tarcze z beczek. Spójrz w bok, a działa wycelują!")
 		State.STEERING:
 			_note_ships()
@@ -316,6 +353,10 @@ func step(rudder: float, delta: float) -> void:
 					break
 	# the look comes round behind the ship by itself
 	_aim()
+	_come_round(delta)
+
+
+func _come_round(delta: float) -> void:
 	if _mode.controls.untouched > (BACK_AIMING if side else BACK):
 		var rig := _mode.rig
 		rig.rotate_by(wrapf(_pose().z + PI + ASIDE - rig.yaw, -PI, PI) * (1.0 - exp(-delta * 1.1)))
@@ -382,7 +423,7 @@ func place(delta: float) -> void:
 	var steered: Variant = null
 	if state == State.STEERING:
 		steered = Vector4(helm.at.x, helm.at.y, helm.yaw, helm.speed)
-	var hull := _fleet.show_aboard(_boat.id, steered, helm.sail)
+	var hull := _fleet.show_aboard(1 if sea.there() else _boat.id, steered, helm.sail)
 	var look := ShipLook.of(_boat.kind)
 	var figure := _mode.figure
 	var walker := _mode.walker
@@ -399,11 +440,20 @@ func place(delta: float) -> void:
 	var pose := _pose()
 	_mode.rig.eye = Vector3(pose.x, _fleet.water(), pose.y) + (look.gun_eye * Vector3(_rail, 1, 1)).rotated(Vector3.UP, pose.z)
 	_mode.rig.eye_part = smoothstep(0.0, 1.0, _over)
+	if sea.there():
+		# the rail goes up and down with the waves, the look only half as much
+		_mode.rig.eye.y += Waves.height(pose.x, pose.y) * 0.85
+		var t := Time.get_ticks_msec() / 1000.0
+		_mode.rig.target += Vector3(sin(t * 47.0), sin(t * 39.0 + 1.0), cos(t * 43.0)) * sea.view.shake * 0.6
 
 
 func offer() -> void:
 	var controls := _mode.controls
 	controls.float_at = Vector3.INF
+	controls.may_venture(state == State.STEERING and not sea.on() and _sim.gunnery.may_go_out(_boat))
+	if sea.on():
+		sea.offer()
+		return
 	if state != State.STEERING:
 		controls.offer("")
 		controls.task("Gra stoi na pauzie, statek też." if _mode.clock.paused else "Odbijamy…" if state == State.CASTING_OFF else "Sternik prowadzi do pomostu.")

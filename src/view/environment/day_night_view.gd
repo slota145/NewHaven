@@ -25,6 +25,9 @@ const SUN_STEP_DEG := 0.2
 ## The camera, to fit the shadow distance to the zoom (optional).
 var rig: CameraRig
 
+## Out on the open sea it is always the forenoon of a fine day: nobody fights in the dark or in the rain.
+var high_noon := false
+
 var _sky := SkyView.new()
 var _sim: Simulation
 var _clock: SimClock
@@ -81,8 +84,12 @@ func _process(delta: float) -> void:
 	var cal := _sim.calendar
 	var hours := (cal.minute_of_day(_sim.tick) + _clock.alpha()) / 60.0
 	var clouds := _follow(_sim.weather.clouds_at(_sim.tick + _clock.alpha()), delta)
-	var clear := sky_color(hours)
 	var gale := RainView.gale
+	if high_noon:
+		hours = 9.6
+		clouds = 0.12
+		gale = 0.0
+	var clear := sky_color(hours)
 	var sky := clear.lerp(GREY.lerp(STORM, gale) * maxf(clear.get_luminance() * 1.35, 0.05), clouds * lerpf(0.85, 0.96, gale))
 	_env.background_color = sky
 	_env.fog_light_color = sky

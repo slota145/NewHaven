@@ -35,7 +35,7 @@ void vertex() {
 void fragment() {
 	vec2 voxel = (floor(world_pos.xz * 5.0) + 0.5) / 5.0;
 	vec2 at = voxel / region_size;
-	vec2 sea = mix(COLOR.rg, texture(sea_map, at).rg, inside(world_pos.xz / region_size));
+	vec2 sea = mix(COLOR.rg, texture(sea_map, at).rg, inside(world_pos.xz / region_size) * (1.0 - open_sea));
 	float depth = sea.r * 10.0;
 	float shore = sea.g * 8.0;
 	// single voxels only near the camera: from afar they would flicker
@@ -49,12 +49,16 @@ void fragment() {
 	// waves coming in from the sea: light on their backs, dark between them
 	float room = wave_room(sea);
 	vec3 wave = waves(voxel) * room;
-	float swell = wave.x * 3.6;
+	// (the big waves of the open sea are lit by their slopes)
+	float swell = wave.x * mix(3.6, 0.6, open_sea);
 	col *= 1.0 + 0.17 * clamp(swell, -1.3, 1.3) + 0.03 * (h - 0.5) * near;
+	// the sun shines green through the tops of big waves, and between them it is dark
+	col = mix(col, col * vec3(0.72, 0.78, 0.86), open_sea * smoothstep(0.1, 1.2, -swell));
+	col = mix(col, vec3(0.20, 0.58, 0.64), open_sea * 0.55 * smoothstep(0.35, 1.25, swell + 0.12 * (h - 0.5)));
 	// little crests on the open water
 	float gusts = sin(voxel.x * 0.071 + voxel.y * 0.043 + TIME * 0.11) * sin(voxel.y * 0.057 - voxel.x * 0.029 - TIME * 0.07)
 		+ 0.35 * sin(voxel.x * 0.9 + voxel.y * 0.37);
-	float crest = step(0.72, swell) * step(0.62, h) * step(0.35, gusts) * smoothstep(2.5, 5.0, depth);
+	float crest = step(0.72, swell) * step(0.62, h) * step(0.35 - 0.9 * open_sea, gusts) * smoothstep(2.5, 5.0, depth);
 	if (gale > 0.0) {
 		// rollers one behind the other, their tops torn into foam
 		float row = wave.x / max(room, 0.01) * 6.0;

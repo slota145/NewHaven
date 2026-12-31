@@ -45,6 +45,9 @@ func _init() -> void:
 	tall = 11.0
 	name_width = 3.2
 	gun_eye = Vector3(0.5, 7.0, 4.2)
+	mast_breaks = Vector3(14.6, -2.9, 1.6)
+	mast_ropes = Vector2(-15.0, 7.6)
+	loose_ropes = Vector2.ZERO
 	streamer = Vector3(0, MIZZEN.y, MIZZEN.x)
 	boards_at = Vector2(4.15, 5.35)
 	board_ends = Vector2(-8.6, 13.4)

@@ -61,6 +61,7 @@ var menu: GameMenu
 var saves: SavesScreen
 var volumes: SoundScreen
 var speech: SpeechBubbles
+var day_night: DayNightView
 ## The performance test, when this is one.
 var benchmark: Benchmark
 var _ui: CanvasLayer
@@ -73,6 +74,11 @@ var building_panel: BuildingPanel
 ## The walk of the governor, and what of the interface is only for the view from above.
 var stroll: StrollMode
 var _overlook: Array[Control] = []
+var _bar: TimeBar
+var _curtain := ColorRect.new()
+var _curtain_words: Label
+## What was in the picture before a battle: node -> [visible, process mode].
+var _stowed: Dictionary[Node, Array] = {}
 var stock_panel: StockPanel
 var population_panel: PopulationPanel
 var _message: Label
@@ -230,7 +236,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	var sim := runner.simulation
 	var map := sim.region
 	var world := _world
-	var day_night := DayNightView.new()
+	day_night = DayNightView.new()
 	world.add_child(day_night)
 	day_night.setup(sim, runner.clock, region_view)
 	buildings_view = BuildingsView.new()
@@ -534,6 +540,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	build_tool.person_tapped.connect(speech.poke)
 	speech.purred.connect(func(at: Vector3) -> void: sounds.play(&"purr", at))
 	var bar := TimeBar.new()
+	_bar = bar
 	ui.add_child(bar)
 	bar.setup(sim, runner.clock)
 	bar.rig = rig
@@ -649,6 +656,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	stroll.fleet = fleet_view
 	stroll.setup(world, ui)
 	stroll.turned.connect(_on_stroll)
+	_make_open_sea(world, ui)
 	# these take the middle of the screen
 	var wide: Array[Control] = [letters_panel, book_panel, trade_panel, board_panel, ferry_panel]
 	for one: Control in wide:
@@ -782,6 +790,62 @@ func _on_stroll(on: bool) -> void:
 	for one: Control in _overlook:
 		one.visible = not on
 	_let_tools(menu == null and benchmark == null)
+
+
+# --- the open sea ---------------------------------------------------------------------------------------------
+
+func _make_open_sea(world: Node3D, ui: CanvasLayer) -> void:
+	var view := SeaBattleView.new()
+	view.name = "OpenSea"
+	world.add_child(view)
+	view.setup(runner.simulation, fleet_view)
+	view.dress(region_view.ground_material)
+	view.ears = sounds
+	stroll.ship.sea.view = view
+	stroll.ship.sea.went.connect(_on_open_sea)
+	_curtain.color = Color("#16242f")
+	_curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain.hide()
+	_curtain_words = UiStyle.label("", 26)
+	_curtain_words.add_theme_color_override("font_color", Color("#f6e8c8"))
+	_curtain_words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_curtain_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_curtain_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_curtain.add_child(_curtain_words)
+	ui.add_child(_curtain)
+
+
+## The settlement stands still and is out of the picture as long as the governor is out there.
+func _on_open_sea(out: bool) -> void:
+	runner.set_process(not out)
+	day_night.high_noon = out
+	sounds.at_sea = out
+	_bar.visible = not out
+	speech.visible = not out
+	if out:
+		rig.bounds = Rect2(-4000, -4000, 8000 + runner.simulation.region.size, 8000 + runner.simulation.region.size)
+		for node: Node in _world.get_children():
+			if node in [day_night, rig, sounds, wakes, fleet_view, stroll.figure, stroll.ship.sea.view] or not node is Node3D:
+				continue
+			_stowed[node] = [(node as Node3D).visible, node.process_mode]
+			(node as Node3D).visible = false
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+	else:
+		var size := runner.simulation.region.size
+		rig.bounds = Rect2(0, 0, size, size + 40)
+		for node: Node in _stowed:
+			(node as Node3D).visible = _stowed[node][0]
+			node.process_mode = _stowed[node][1]
+		_stowed.clear()
+
+
+func _show_curtain() -> void:
+	var sea := stroll.ship.sea
+	_curtain.visible = sea.curtain > 0.0
+	if _curtain.visible:
+		_curtain.modulate.a = sea.curtain
+		_curtain_words.text = "%s\n%s" % sea.words
 
 
 ## The camera and the tools listen, the tools not on the map.
@@ -933,7 +997,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_watch", "first_night_watch", "first_bath", "first_tree", "first_planted", "first_park", "first_deed", "first_deed_wood", "first_deed_crate", "first_catch", "first_spices", "blue_sails", "first_woad", "first_blue_doors", "first_blue_coat_f", "first_blue_coat_m", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_oil", "first_soap", "first_sachets", "first_mulled", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel", "fireworks", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon", "first_battery_gun", "battery_full", "first_salute", "ship_arms", "ship_disarms", "ship_armed", "first_broadside", "first_target", "target_row"]:
+			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_watch", "first_night_watch", "first_bath", "first_tree", "first_planted", "first_park", "first_deed", "first_deed_wood", "first_deed_crate", "first_catch", "first_spices", "blue_sails", "first_woad", "first_blue_doors", "first_blue_coat_f", "first_blue_coat_m", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_oil", "first_soap", "first_sachets", "first_mulled", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel", "fireworks", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon", "first_battery_gun", "battery_full", "first_salute", "ship_arms", "ship_disarms", "ship_armed", "first_broadside", "first_target", "target_row", "first_raven", "raven_beaten", "king_thanks"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
@@ -962,6 +1026,7 @@ func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
 
 
 func _process(delta: float) -> void:
+	_show_curtain()
 	_wear_timer -= delta
 	if _wear_timer <= 0.0 and runner.simulation.paths.wear_version != _wear_shown:
 		# (the whole map of paths is sent to the graphics card)
@@ -970,7 +1035,7 @@ func _process(delta: float) -> void:
 		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:
 		_message_left -= delta
-		_message.visible = _message_left > 0.0 and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not ferry_panel.visible and not board_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
+		_message.visible = _message_left > 0.0 and not stroll.at_war() and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not ferry_panel.visible and not board_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
 		_message.offset_bottom = -build_bar.height() - 12.0
 	if _debug.visible:
 		var sim := runner.simulation
@@ -991,7 +1056,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if (menu or benchmark) and key.physical_keycode != KEY_ESCAPE:
 		return
-	if stroll.on and key.physical_keycode in [KEY_M, KEY_P]:
+	if stroll.on and key.physical_keycode in [KEY_M, KEY_P] or stroll.at_war() and key.physical_keycode != KEY_ESCAPE:
 		return
 	match key.physical_keycode:
 		KEY_G:
@@ -1036,6 +1101,8 @@ func _back() -> void:
 		_close_volumes()
 	elif menu:
 		close_menu()
+	elif stroll.at_war():
+		open_menu()
 	elif stroll.on:
 		stroll.back()
 	elif road_tool.active():
