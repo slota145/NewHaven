@@ -351,6 +351,8 @@ func receive(line: FerryLine, ship: Boat, from: int) -> FerryLine:
 	boat.visitor = true
 	boat.sun = ship.sun
 	boat.blue_sails = ship.blue_sails
+	boat.dress = ship.dress.duplicate()
+	boat.wish = ship.dress.duplicate()
 	boat.tarred_until = ship.tarred_until
 	boat.cargo = ship.cargo.duplicate()
 	var l := FerryLine.new()

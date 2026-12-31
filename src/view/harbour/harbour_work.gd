@@ -152,9 +152,10 @@ static func quay_beside(sim: Simulation, boat: Boat, hull: Transform3D, side: in
 
 ## On the deck, one at each side, pulling the top of the main mast up.
 static func haul_place(look: ShipLook, i: int) -> Transform3D:
-	var z := look.mast_breaks.z + 1.5
-	var x := -0.95 if i else 0.95
-	return Transform3D(Basis(Vector3.UP, atan2(-x, -1.5)), Vector3(x, (look as HullLook).deck(z) if look is HullLook else 2.0, z))
+	# close beside it: before and behind it there are hatches
+	var z := (look.mast_breaks.y + look.mast_breaks.z) * 0.5
+	var x := -1.05 if i else 1.05
+	return Transform3D(Basis(Vector3.UP, atan2(-x, 0.0)), Vector3(x, (look as HullLook).deck(z) if look is HullLook else 2.0, z))
 
 
 # --- tar on a hull (HullTarring) ------------------------------------------------------------------------------

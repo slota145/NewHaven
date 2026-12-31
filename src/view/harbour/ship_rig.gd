@@ -6,6 +6,10 @@ extends Node3D
 const DYED: Array[Color] = [Color("#2f58a8"), Color("#e0b340"), Color("#3a68bd")]
 const STRIPE := Color("#5585cf")
 
+## The small flag at a mast that the player can choose (ShipPaint.pennant), and how big that one is.
+var pennant: MeshInstance3D
+var pennant_size := 1.0
+
 static var _dyed: Dictionary[Mesh, ArrayMesh] = {}
 
 

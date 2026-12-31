@@ -22,6 +22,7 @@ func setup(wood: Material, water_y: float) -> void:
 			_yard.add_child(parts[i])
 	add_child(_yard)
 	add_child(flag)
+	pennant = flag
 	_yard.position = Vector3(0, CogLook.YARD_Y, CogLook.MAST_Z + 0.32)
 	flag.position = Vector3(0, CogLook.MAST_TOP - 0.45, CogLook.MAST_Z - 0.12)
 

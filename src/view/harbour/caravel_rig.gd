@@ -37,6 +37,7 @@ func setup(wood: Material, water_y: float) -> void:
 	_jib = _part(self, _meshes[9], sails)
 	_jib.position = Vector3(0, TACK.y, TACK.x)
 	var flag := _part(self, _meshes[10], cloth(water_y, &"wave", 0.12))
+	pennant = flag
 	flag.position = Vector3(0, CaravelLook.MAIN.y - 0.25, CaravelLook.MAIN.x - 0.12)
 
 

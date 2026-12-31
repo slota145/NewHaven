@@ -23,6 +23,8 @@ func setup(wood: Material, water_y: float) -> void:
 	var waving := cloth(water_y, &"wave", 0.09)
 	_part(_flag, waving, Vector3(0, 19.7, ShipMesh.MAIN_MAST))
 	_part(_flag, waving, Vector3(0, 7.3, -11.0)).scale = Vector3.ONE * 0.8
+	pennant = _part(null, waving, Vector3(0, 15.0, ShipMesh.FORE_MAST))
+	pennant_size = 1.7
 
 
 func _part(mesh: ArrayMesh, material: Material, at: Vector3) -> MeshInstance3D:

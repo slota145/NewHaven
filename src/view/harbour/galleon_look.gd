@@ -54,6 +54,13 @@ func _init() -> void:
 	keel_from = -8.5
 	keel_to = 8.0
 	seaward = 7.2
+	figure = Vector3(0, 3.35, 14.85)
+	figure_size = 1.6
+	figure_box = AABB(Vector3(-0.8, 2.6, 14.32), Vector3(1.6, 2.6, 2.2))
+	lamps = [Vector3(-1.75, 6.8, stern_end - 0.2), Vector3(0, 7.0, stern_end - 0.2), Vector3(1.75, 6.8, stern_end - 0.2)]
+	lamp_size = 1.7
+	lamp_boxes = [AABB(Vector3(-2.3, 6.79, stern_end - 0.6), Vector3(4.6, 1.7, 0.9))]
+	board = Vector3(4.6, stern_end - 0.22, 4.4)
 
 
 # --- lines ----------------------------------------------------------------------------------------------------

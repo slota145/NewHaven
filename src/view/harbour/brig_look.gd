@@ -29,6 +29,14 @@ func _init() -> void:
 	tall = 6.0
 	name_width = 2.6
 	streamer = Vector3(0, 15.0, ShipMesh.FORE_MAST)
+	mast_breaks = Vector3(11.8, -4.4, -0.4)
+	figure = Vector3(0, 2.35, 10.55)
+	figure_size = 1.15
+	figure_box = AABB(Vector3(-0.8, 1.8, 10.12), Vector3(1.6, 1.6, 0.8))
+	lamps = [Vector3(-1.75, 5.0, -10.0), Vector3(1.75, 5.0, -10.0)]
+	lamp_size = 1.35
+	lamp_boxes = [AABB(Vector3(-2.0, 4.99, -10.3), Vector3(4.0, 0.8, 0.6))]
+	board = Vector3(3.55, -10.12, 3.0)
 
 
 func bow_at(y: float) -> float:

@@ -29,6 +29,7 @@ func setup(wood: Material, water_y: float) -> void:
 	_boom.position = Vector3(0, CutterMesh.BOOM_Y, CutterMesh.MAST_Z - 0.2)
 	_staysail.position = CutterMesh.STAYSAIL[0]
 	_jib.position = CutterMesh.JIB[0]
+	pennant = _pennant
 	_pennant.position = Vector3(0, CutterMesh.MAST_TOP - 0.3, CutterMesh.MAST_Z - 0.1)
 	for part: MeshInstance3D in [_boom, _staysail, _jib, _pennant]:
 		add_child(part)

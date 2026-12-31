@@ -73,6 +73,24 @@ func _store(boat: Boat, n: int) -> void:
 	boat.tar += n
 
 
+## How much of the good there is in the stores; one of it is taken, or comes back.
+func _left() -> int:
+	return _sim.stockpile.amount(good)
+
+
+func _take() -> void:
+	_sim.stockpile.add(good, -1)
+
+
+func _put_back() -> void:
+	_sim.stockpile.add(good, 1)
+
+
+## Ships at the piers it can be done to: number -> [the cell beside it, …].
+func _ships() -> Dictionary[int, Array]:
+	return _sim.tavern.ships_in()
+
+
 ## Nothing to do on this hull now.
 func _has_it(boat: Boat) -> bool:
 	return tarred(boat)
@@ -80,7 +98,7 @@ func _has_it(boat: Boat) -> bool:
 
 ## Somebody else is busy at a ship: one job at a time.
 func _others() -> bool:
-	for job: HullTarring in [_sim.mending, _sim.tarring, _sim.fitting, _sim.stowing]:
+	for job: HullTarring in [_sim.mending, _sim.tarring, _sim.fitting, _sim.stowing, _sim.dressing]:
 		if job != self and job.ship:
 			return true
 	return false
@@ -142,7 +160,7 @@ func _begin() -> void:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	if minute < FROM or minute >= until or _sim.weather.raining() or _others():
 		return
-	var ships := _sim.tavern.ships_in()
+	var ships := _ships()
 	for id: int in ships:
 		var boat: Boat = _sim.fleet.boats.get(id)
 		if boat == null or not wants(boat):
@@ -187,9 +205,9 @@ func _go_on(h: Hand, boat: Boat, foot: int) -> bool:
 			Phase.HOME:
 				return false
 			Phase.FETCH:
-				var there := _sim.stockpile.amount(good) > 0
+				var there := _left() > 0
 				if there:
-					_sim.stockpile.add(good, -1)
+					_take()
 				h.phase = Phase.BRING if there else Phase.HOME
 				return _walk(h, foot, h.number * 4)
 			Phase.BRING:
@@ -202,7 +220,7 @@ func _go_on(h: Hand, boat: Boat, foot: int) -> bool:
 	# another barrel, unless those here and on the way are enough
 	var coming := hands.filter(func(o: Hand) -> bool: return o.phase in [Phase.FETCH, Phase.BRING]).size()
 	if on_board(boat) + coming < needs(boat):
-		if _sim.stockpile.amount(good) == 0:
+		if _left() == 0:
 			return false
 		h.phase = Phase.FETCH
 		return _walk(h, _sim.logistics.store_near(h.cell, good), 2 + h.number * 5)
@@ -214,7 +232,7 @@ func _walk(h: Hand, to: int, wait: int) -> bool:
 	var way := _sim.paths.route(h.cell, to) if to >= 0 else PackedInt32Array()
 	if way.is_empty():
 		if h.phase == Phase.BRING:
-			_sim.stockpile.add(good, 1)
+			_put_back()
 		return false
 	h.walk = _sim.paths.walk(way, _sim.tick + wait, 1.0)
 	return true
@@ -232,7 +250,7 @@ func _done(boat: Boat) -> void:
 func _end() -> void:
 	for h: Hand in hands:
 		if h.phase == Phase.BRING:
-			_sim.stockpile.add(good, 1)
+			_put_back()
 	ship = 0
 	since = 0
 	hands.clear()

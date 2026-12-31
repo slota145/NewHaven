@@ -23,6 +23,12 @@ func _init() -> void:
 	lantern = Vector3(0.0, 4.0, -5.75)
 	wake = 0.55
 	tall = 0.5
+	mast_breaks = Vector3(8.0, MAIN.x - 1.0, MAIN.x + 1.0)
+	figure = Vector3(0, 1.72, 6.5)
+	figure_box = AABB(Vector3(-0.7, 1.7, 5.95), Vector3(1.4, 1.0, 1.5))
+	lamps = [Vector3(0, 3.75, stern_end + 0.12)]
+	lamp_boxes = [AABB(Vector3(-0.2, 3.76, stern_end - 0.1), Vector3(0.4, 0.4, 0.44))]
+	board = Vector3(2.12, stern_end - 0.12, 1.8)
 
 
 func side(y: float, z: float) -> float:

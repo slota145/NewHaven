@@ -172,6 +172,9 @@ func _run() -> void:
 		rig.queue_free()
 		await _take(ship, out.path_join("build_%s.png" % id), 118.0, 16.0)
 	_offsets = []
+	for slot: StringName in [&"figure", &"lantern", &"pennant", &"carving"]:
+		for option: StringName in ShipDress.OPTIONS[slot]:
+			await _take([Finery.mesh(slot, option)], out.path_join("dress_%s.png" % option), {&"figure": 40.0, &"lantern": 32.0, &"pennant": 90.0, &"carving": 180.0}[slot], 0.0 if slot == &"pennant" else 12.0)
 	for turn: int in GULL_TURNS:
 		for flap: int in GULL_FLAPS:
 			var body: Array[ArrayMesh] = [_gull(flap * 2.0 / (GULL_FLAPS - 1) - 1.0)]

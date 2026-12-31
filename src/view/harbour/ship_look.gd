@@ -33,7 +33,7 @@ var keel_to := 7.0
 ## Where its bow and stern are when it stands in the yard: how much nearer to the water than a brig (ShipDef.seaward).
 var seaward := 0.0
 ## Where its main mast breaks in a battle: how high, and from where to where along the ship.
-var mast_breaks := Vector3(11.8, -4.4, -0.4)
+var mast_breaks := Vector3(7.0, 0.4, 2.0)
 ## From where to where above that height ropes hang on it, which come down too.
 var mast_ropes := Vector2(-12.0, 3.6)
 var loose_ropes := Vector2(-9.0, -4.45)
@@ -52,6 +52,15 @@ var name_width := 1.75
 var gun_eye := Vector3(0.5, 5.8, 1.2)
 ## Where the long pennant of a warship flies.
 var streamer := Vector3.ZERO
+## For the ship workshop (ShipPaint): where a figurehead stands and how big it is, what is taken off for it; the same for
+## the lanterns; and the carved board at the stern: height of its lower edge, z, width.
+var figure := Vector3(0, 1.0, 5.85)
+var figure_size := 0.7
+var figure_box := AABB()
+var lamps: Array[Vector3] = [Vector3(0.55, 2.12, -2.4)]
+var lamp_size := 0.75
+var lamp_boxes: Array[AABB] = [AABB(Vector3(0.4, 2.13, -2.55), Vector3(0.3, 0.35, 0.3))]
+var board := Vector3(1.62, -5.5, 1.7)
 var _meshes: Dictionary[StringName, ArrayMesh] = {}
 
 

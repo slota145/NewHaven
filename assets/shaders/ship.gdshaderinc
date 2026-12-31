@@ -15,6 +15,11 @@ uniform float tar_side = 3.0;
 // Iron bands on the sides (HullFitting): how far they reach from the middle to both ends (m).
 uniform float bands = 0.0;
 
+// What is drawn on the sails (ShipPaint): 0 = nothing, 1 = a pattern that repeats every `tile` metres (UV2), 2 = one emblem (UV).
+uniform float dressed = 0.0;
+uniform float tile = 2.0;
+uniform sampler2D dress : filter_linear_mipmap_anisotropic, repeat_enable;
+
 #ifdef WOUNDS
 // A ship in a battle (WoundsView): cells of 20 cm of both sides, the -x one in the left half. Red: 0 = whole, 0.5 = a hole into
 // the hull, 1 = right through the rail, 0.12 = new planks (HullMending); green: half of the width of the hull there / 8 m; blue: height of the deck / 8 m.
@@ -125,6 +130,12 @@ void fragment() {
 	bool shines = COLOR.a > 0.3 && COLOR.a < 0.7;
 	vec3 col = COLOR.rgb * (COLOR.a > 0.9 ? 0.96 + 0.07 * h : 0.92 + 0.16 * h);
 	float shine = 0.0;
+	if (dressed > 0.5 && COLOR.a > 0.9) {
+		vec4 drawn = texture(dress, dressed > 1.5 ? UV : UV2 / tile);
+		float on = dressed > 1.5 ? drawn.a * step(0.0, UV.x) * step(UV.x, 1.0) * step(0.0, UV.y) * step(UV.y, 1.0) : drawn.a;
+		// the seams of the cloth can still be seen
+		col = mix(col, drawn.rgb * (0.96 + 0.07 * h) * mix(1.0, COLOR.g / 0.9, 0.5 * step(0.8, COLOR.g)), on);
+	}
 #ifdef WOUNDS
 	if (inside.r >= 0.0) {
 		col = inside;

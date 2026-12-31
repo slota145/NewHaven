@@ -19,6 +19,14 @@ var beam := 2.1
 
 
 func _init() -> void:
+	mast_breaks = Vector3(8.0, MAST_Z - 1.0, MAST_Z + 1.0)
+	figure = Vector3(0, 1.4, 6.6)
+	figure_box = AABB(Vector3(-0.2, 1.4, 5.9), Vector3(0.4, 0.9, 1.0))
+	figure_size = 0.8
+	lamps = [Vector3(1.1, DECK + 2.0, 3.2)]
+	lamp_size = 0.95
+	lamp_boxes = [AABB(Vector3(0.95, DECK + 2.01, 3.05), Vector3(0.3, 0.4, 0.3))]
+	board = Vector3(2.15, -6.05, 1.9)
 	foot = -1.4
 	highest = 3.0
 	hatch = Rect2(-0.9, -1.5, 1.8, 2.1)

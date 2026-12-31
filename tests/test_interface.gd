@@ -279,6 +279,44 @@ func _on_screen() -> void:
 	root.size = Vector2i(1280, 720)
 	await _frames(2)
 
+	# the ship workshop: every kind of ship, every tab, dressed, too dear and ordered
+	var shop: ShipWorkshopPanel = game.workshop_panel
+	shop.open()
+	check(not shop.visible, "no ships, no workshop")
+	var number := 500
+	for kind: StringName in [&"cutter", &"caravel", &"cog", &"brig", &"galleon"]:
+		var ship := Boat.new()
+		number += 1
+		ship.id = number
+		ship.kind = kind
+		ship.name = "Najdłuższa Nazwa Portu"
+		ship.phase = Boat.Phase.AWAY
+		sim.fleet.boats[ship.id] = ship
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		for id: int in range(501, 506):
+			shop.open(id)
+			for slot: StringName in ShipDress.SLOTS:
+				shop.show_slot(slot)
+				check(shop._cards.get_child_count() == (ShipDress.OPTIONS[slot] as Array).size() + 1, "all of %s are there" % slot)
+				shop.pick(ShipDress.OPTIONS[slot][-1])
+				await _frames(2)
+				_inside(shop, root.get_visible_rect(), "workshop %d %s, %d" % [id, slot, wide])
+			check(not shop._order.disabled, "it can be ordered")
+			shop._back.pressed.emit()
+			check(shop.trying.is_empty() and shop._order.disabled, "and put back")
+	shop.pick(&"sun_board")
+	shop._order.pressed.emit()
+	sim.step()
+	await _frames(2)
+	check(sim.fleet.boats[505].wish == ({&"carving": &"sun_board"} as Dictionary[StringName, StringName]) and shop._order.disabled, "ordered")
+	shop._other(1)
+	check(shop.boat_id == 501, "the next ship")
+	shop.hide()
+	sim.fleet.boats.clear()
+	root.size = Vector2i(1280, 720)
+	await _frames(2)
+
 	# the king's board: every wish, at the helm and from the quay, and what he writes afterwards
 	var wishes: CommissionsPanel = game.commissions_panel
 	for wide: int in [1280, 1600]:

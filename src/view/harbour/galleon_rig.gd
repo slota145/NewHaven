@@ -44,7 +44,8 @@ func setup(wood: Material, water_y: float) -> void:
 	_jibs = [_part(self, _meshes[15], canvas, GalleonLook.BOWSPRIT + Vector3(0, -0.1, -0.5)), _part(self, _meshes[16], canvas, Vector3(0, 6.6, 15.6))]
 	var waving := cloth(water_y, &"wave", 0.09)
 	_part(self, _meshes[17], waving, Vector3(0, GalleonLook.MAIN.y + 1.75, GalleonLook.MAIN.x)).scale = Vector3.ONE * 1.15
-	_part(self, _meshes[18], waving, Vector3(0, GalleonLook.FORE.y + 1.2, GalleonLook.FORE.x))
+	pennant_size = 1.9
+	pennant = _part(self, _meshes[18], waving, Vector3(0, GalleonLook.FORE.y + 1.2, GalleonLook.FORE.x))
 	var poles := MeshBuilder.new()
 	for mast: Vector3 in [GalleonLook.MAIN, GalleonLook.FORE]:
 		poles.beam(Vector3(0, mast.y, mast.x), Vector3(0, mast.y + (1.9 if mast == GalleonLook.MAIN else 1.3), mast.x), 0.11, ShipMesh.MAST)

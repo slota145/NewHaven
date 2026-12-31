@@ -4,6 +4,7 @@ extends PanelContainer
 ## is wanted this season), one group at a time; a tapped one is put up for sale and says how much of it stays. Below: where our ships are.
 
 signal boat_wanted(id: int)
+signal workshop_wanted(id: int)
 
 const CARD := Vector2(84, 88)
 const COLUMNS := 7
@@ -283,11 +284,14 @@ func _list_ships(trade: SeaTrade) -> void:
 		row.add_theme_constant_override("separation", 8)
 		_ships.add_child(row)
 		if boat.phase != Boat.Phase.AWAY:
-			var show := UiStyle.button("Pokaż", Vector2(110, 48), 18)
+			var show := UiStyle.button("Pokaż", Vector2(88, 48), 18)
 			show.pressed.connect(func() -> void: boat_wanted.emit(boat.id))
 			row.add_child(show)
+		var dress := UiStyle.button("Ozdób", Vector2(92, 48), 18)
+		dress.pressed.connect(func() -> void: workshop_wanted.emit(boat.id))
+		row.add_child(dress)
 		if boat.phase == Boat.Phase.MOORED and trade.loaded(boat) > 0 and not _sim.fleet.ferries.has(boat.id):
-			var go := UiStyle.button("Wypłyń teraz", Vector2(160, 48), 18)
+			var go := UiStyle.button("Wypłyń teraz", Vector2(124, 48), 18)
 			go.disabled = boat.leaving
 			go.pressed.connect(func() -> void: _sim.submit(SendShipCommand.new(boat.id)))
 			row.add_child(go)
@@ -385,6 +389,8 @@ static func hull_text(sim: Simulation, boat: Boat) -> String:
 		if sim.mending.ship != boat.id:
 			return "\nPo bitwie: %s. Załoga załata wszystko przy pomoście." % how
 		return "\nZałoga łata okręt (%s)" % how if sim.mending.since else "\nZałoga nosi deski na łaty (%s)" % how
+	if sim.dressing.ship == boat.id:
+		return "\nZałoga stroi okręt" if sim.dressing.since else "\nZałoga niesie farby na nabrzeże"
 	if sim.tarring.ship == boat.id:
 		return "\nZałoga smołuje kadłub" if sim.tarring.since else "\nZałoga nosi smołę: %d z %d" % [boat.tar, sim.tarring.needs(boat)]
 	var fitted := "\nOkuty: zabiera o 1/4 więcej" if boat.fitted else ""

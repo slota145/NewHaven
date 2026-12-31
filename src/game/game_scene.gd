@@ -27,6 +27,7 @@ var guest_panel: GuestPanel
 var book_panel: BookPanel
 var trade_panel: TradePanel
 var board_panel: BoardPanel
+var workshop_panel: ShipWorkshopPanel
 var port_life: PortLifeView
 var fleet_view: FleetView
 var wakes: WakeView
@@ -630,6 +631,12 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	town_panel.voyages.connect(func(other: Simulation, boat_id: int, owner_: Simulation) -> void:
 		town_panel.close()
 		ferry_panel.open(other, boat_id, owner_))
+	workshop_panel = ShipWorkshopPanel.new()
+	ui.add_child(workshop_panel)
+	workshop_panel.setup(sim, DefDatabase.goods)
+	port_panel.workshop_wanted.connect(workshop_panel.open)
+	panel.workshop_wanted.connect(workshop_panel.open)
+	trade_panel.workshop_wanted.connect(workshop_panel.open)
 	board_panel = BoardPanel.new()
 	ui.add_child(board_panel)
 	board_panel.setup(sim, DefDatabase.goods)
@@ -683,7 +690,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 			stroll.controls.visible = stroll.on and menu == null and not commissions_panel.visible and not king_panel.visible and not stroll.panel.visible)
 	_make_open_sea(world, ui)
 	# these take the middle of the screen
-	var wide: Array[Control] = [letters_panel, book_panel, trade_panel, board_panel, ferry_panel, commissions_panel]
+	var wide: Array[Control] = [letters_panel, book_panel, trade_panel, board_panel, ferry_panel, commissions_panel, workshop_panel]
 	for one: Control in wide:
 		one.visibility_changed.connect(func() -> void:
 			goods.alerts.visible = not stroll.on and not wide.any(func(w: Control) -> bool: return w.visible)
@@ -1022,7 +1029,7 @@ func _start_benchmark() -> void:
 ## Good news from the chronicle shows up briefly (births, couples, growing up, moving in).
 func _on_chronicle(entry: Dictionary) -> void:
 	if String(entry.get("k", "")) in ["born_girl", "born_boy", "couple", "grew_up_f", "grew_up_m", "moved_in", "to_camp", "built", "extended", "hunger", "fed",
-			"port_ready", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_watch", "first_night_watch", "first_bath", "first_tree", "first_planted", "first_park", "first_deed", "first_deed_wood", "first_deed_crate", "first_catch", "first_spices", "blue_sails", "first_woad", "first_blue_doors", "first_blue_coat_f", "first_blue_coat_m", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_oil", "first_soap", "first_sachets", "first_mulled", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel", "fireworks", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon", "first_battery_gun", "battery_full", "first_salute", "ship_arms", "ship_disarms", "ship_armed", "first_broadside", "first_target", "target_row", "first_raven", "raven_beaten", "king_thanks", "ship_mended"]:
+			"port_ready", "ship_dressed", "ship_sighted", "ship_moored", "settlers_landed", "ship_left", "letter_came", "letters_came", "ship_ready", "ship_launched", "trade_left", "trade_back", "guest_sighted", "guest_moored", "guest_left", "first_glass", "first_watch", "first_night_watch", "first_bath", "first_tree", "first_planted", "first_park", "first_deed", "first_deed_wood", "first_deed_crate", "first_catch", "first_spices", "blue_sails", "first_woad", "first_blue_doors", "first_blue_coat_f", "first_blue_coat_m", "mail_left", "mail_back", "scouts_left", "scouts_back", "survey_left", "survey_back", "discovery", "colony_left", "colony", "ferry_here", "ferry_turned", "movers_came", "first_harvest", "first_vegetables", "first_apples", "first_hops", "first_grapes", "first_olives", "first_fresh_spices", "first_oil", "first_soap", "first_sachets", "first_mulled", "tavern_gold", "first_market", "guest_expected", "first_welcome", "grain_reserve", "first_rain", "first_bear", "bear", "first_truffles", "truffle_eaten", "storm", "amber_shore", "first_amber", "ship_sun", "feast_today", "feast", "feast_barrel", "fireworks", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon", "first_battery_gun", "battery_full", "first_salute", "ship_arms", "ship_disarms", "ship_armed", "first_broadside", "first_target", "target_row", "first_raven", "raven_beaten", "king_thanks", "ship_mended"]:
 		_show_message(ChronicleText.line(entry), UiStyle.BAD if entry["k"] == "hunger" else UiStyle.GOLD)
 	elif entry.get("k", "") == &"letter_done":
 		_show_message(LettersPanel.thanks(runner.simulation), UiStyle.GOLD)
@@ -1148,6 +1155,8 @@ func _back() -> void:
 		ferry_panel.hide()
 	elif trade_panel.visible:
 		trade_panel.hide()
+	elif workshop_panel.visible:
+		workshop_panel.hide()
 	elif board_panel.visible:
 		board_panel.hide()
 	elif build_bar.is_open():

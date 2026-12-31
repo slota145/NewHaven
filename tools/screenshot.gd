@@ -251,6 +251,10 @@ func _run() -> void:
 		await _woad_field(game, out, part)
 		quit()
 		return
+	if part.begins_with("dress_"):
+		await _dresses(game, out, part)
+		quit()
+		return
 	if part.begins_with("blue_"):
 		await _blue(game, out, part)
 		quit()
@@ -2104,6 +2108,8 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles crate ", sim.governor.crate_good, " ", sim.governor.crate_count, " ", mode._store_name)
 		return
 	if part.begins_with("stroll_helm"):
+		var dressed := part.contains("_dressed")
+		part = part.replace("_dressed", "")
 		var whole := part.ends_with("_fleet")
 		part = part.replace("_fleet", "_sea")
 		var open_sea := part.ends_with("_sea")
@@ -2128,6 +2134,9 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		boat.kind = kind
 		boat.name = "Złota Mewa"
 		boat.phase = Boat.Phase.REST
+		if dressed:
+			boat.dress = ShipDress.clean({"paint": "plum", "sails": "sun", "figure": "gull", "lantern": "palace", "pennant": "band", "carving": "sun_board"})
+			boat.wish = boat.dress.duplicate()
 		if war:
 			boat.guns = sim.gunnery.guns_of(boat)
 			boat.powder = 3
@@ -8669,6 +8678,107 @@ func _woad_field(game: Node, out: String, part: String) -> void:
 	_look(game, middle, 30.0, 14.0)
 	await _frames(20)
 	_save(out, "work_wide")
+
+
+## Sailors at every part of a new dress: on a cog (dress_work) or a galleon (dress_work_big).
+func _dress_work(game: Node, out: String, big: bool, later: bool) -> void:
+	var sim: Simulation = game.runner.simulation
+	var job := sim.dressing
+	var size := sim.region.size
+	sim.fleet.boats.clear()
+	sim.setup.free_building = true
+	sim.population.add_settlers(3, 0)
+	for dx: int in range(0, 62, 4):
+		var x := roundi(size * 0.5) + dx
+		var z := size - 1
+		while z > 0 and sim.region.is_water(x, z):
+			z -= 1
+		var plan := sim.roads.plan(Vector2i(x, z - 1), Vector2i(x + (26 if big else 3), mini(z + (30 if big else 26), size - 2)), RoadSystem.Kind.QUAY_HIGH if big else RoadSystem.Kind.PIER_LOW)
+		if plan.problem == RoadSystem.Problem.NONE:
+			sim.roads.build(plan.from, plan.to, RoadSystem.Kind.QUAY_HIGH if big else RoadSystem.Kind.PIER_LOW)
+			break
+	sim.stockpile.add_all({&"gold": 90, &"wool": 90, &"planks": 90, &"bread": 900} as Dictionary[StringName, int])
+	var boat := sim.fleet.appear(&"galleon" if big else &"cog", "Pękata Berta")
+	if boat == null:
+		print("no pier for the ship")
+		return
+	for slot: StringName in ShipDress.SLOTS:
+		boat.wish[slot] = ShipDress.OPTIONS[slot][1 if slot != &"figure" else 0]
+	for i: int in 4000:
+		sim.step()
+		if job.since:
+			break
+	print("dressing ", job.ship, " plan ", job.plan)
+	game.runner.clock.set_paused(true)
+	for slot: StringName in ShipDress.SLOTS.slice(3) if later else ShipDress.SLOTS.slice(0, 3):
+		for i: int in 900:
+			var now: Array = job.at_work(boat.id, sim.tick)
+			if now[0] == slot and now[1] > 0.45:
+				break
+			sim.step()
+		await _frames(3)
+		var node: FleetView.Ship3D = game.fleet_view.ship_node(boat.id)
+		var at := Vector3(0, 1.5, 0)
+		if slot != &"paint":
+			at = (DressingWork.at_ship(node.look, slot)[0][0] as Transform3D).origin
+		var there := node.hull.transform * at
+		for k: int in 2:
+			var turn: float = rad_to_deg(atan2(float(boat.out.x), float(boat.out.y))) + ([215.0, 40.0] if slot != &"carving" else [150.0, 250.0])[k]
+			_look(game, sim.region.index(clampi(floori(there.x), 0, size - 1), clampi(floori(there.z), 0, size - 1)), turn, (18.0 if slot == &"paint" else 8.0))
+			game.rig.target.y = there.y
+			await _frames(10)
+			_save(out, "%s_%d" % [slot, k])
+
+
+## The ship workshop: a kind of ship on its stand in ten dresses (dress_stand_<kind>[_war]), the panel (dress_ui).
+func _dresses(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var panel: ShipWorkshopPanel = game.workshop_panel
+	_hour(sim, 11)
+	for i: int in 5:
+		var boat := Boat.new()
+		boat.id = 70 + i
+		boat.kind = [&"cutter", &"caravel", &"cog", &"brig", &"galleon"][i]
+		boat.name = ["Mewa", "Pliszka", "Pękata Berta", "Jaskółka", "Złota Rybka"][i]
+		boat.phase = Boat.Phase.AWAY
+		boat.guns = 8 if part.ends_with("_war") else 0
+		boat.sun = i == 2
+		sim.fleet.boats[boat.id] = boat
+	if part.begins_with("dress_work"):
+		await _dress_work(game, out, part.contains("big"), part.ends_with("late"))
+		return
+	if part == "dress_ui":
+		sim.stockpile.add_all({&"gold": 60, &"wool": 40, &"planks": 40} as Dictionary[StringName, int])
+		for i: int in 6:
+			panel.open(70 + [2, 4, 1, 3, 4, 0][i])
+			panel.show_slot(ShipDress.SLOTS[i])
+			for slot: StringName in ShipDress.SLOTS:
+				if i > 0:
+					panel.trying[slot] = ShipDress.OPTIONS[slot][(i * 2 + 1) % (ShipDress.OPTIONS[slot] as Array).size()]
+			panel._try()
+			panel._stand.look_at_slot(ShipDress.SLOTS[i], true)
+			await _frames(6)
+			_save(out, "ui_%d" % i)
+		return
+	var kind := StringName(part.trim_prefix("dress_stand_").trim_suffix("_war"))
+	var stand := ShipStand.new()
+	panel.get_parent().add_child(stand)
+	stand.size = Vector2(640, 360)
+	var one: Boat
+	for b: Boat in sim.fleet.boats.values():
+		if b.kind == kind:
+			one = b
+	for i: int in 11:
+		var dress: Dictionary[StringName, StringName] = {}
+		if i < 10:
+			for slot: StringName in ShipDress.SLOTS:
+				dress[slot] = ShipDress.OPTIONS[slot][i % (ShipDress.OPTIONS[slot] as Array).size()]
+		stand.show_ship(one, dress)
+		for slot: StringName in [&"", &"figure", &"lantern", &"carving", &"pennant"]:
+			stand._yaw = 0.8 if i % 2 else 2.5
+			stand.look_at_slot(slot, true)
+			await _frames(3)
+			stand.view.get_texture().get_image().save_png(out.path_join("%s_%02d.png" % [slot if slot != &"" else &"all", i]))
 
 
 ## What blue is good for: painted doors (blue_doors), coats in winter (blue_coats), sails (blue_sails) and their button (blue_ui).

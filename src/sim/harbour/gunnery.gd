@@ -182,7 +182,7 @@ func _fetch(b: Building) -> void:
 ## Everybody who is ashore or at work on it comes back first (all are asked).
 func _all_aboard(id: int) -> bool:
 	var busy := false
-	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.mending.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.stowing.recall(id), _sim.chores.recall(id)]:
+	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.mending.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.dressing.recall(id), _sim.stowing.recall(id), _sim.chores.recall(id)]:
 		busy = busy or one
 	return not busy and not _sim.logistics.expected(SeaTrade.place_id(id))
 

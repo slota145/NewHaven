@@ -10,6 +10,7 @@ const PRIORITIES: Array[String] = ["niskie", "zwykłe", "wysokie"]
 signal shown(building_id: int)
 ## The board of the harbour, from the office of the harbour master.
 signal board_wanted
+signal workshop_wanted
 ## The player thinks about adding to this building, on this side or (flip) on the other (0 = no more).
 signal annex_wanted(building_id: int, flip: bool)
 
@@ -51,6 +52,7 @@ var _arms: Button
 var _next_ship: Button
 var _arms_for := 0
 var _board: Button
+var _dress: Button
 ## A salute just for joy (a battery), and guns for the stores (the iron works).
 var _salute: Button
 var _reserve: Button
@@ -171,6 +173,9 @@ func _ready() -> void:
 	_board = UiStyle.button("Tablica portu", Vector2(0, 50), 19)
 	_board.pressed.connect(board_wanted.emit)
 	stack.add_child(_board)
+	_dress = UiStyle.button("Warsztat okręciarza: ozdoby", Vector2(0, 48), 18)
+	_dress.pressed.connect(workshop_wanted.emit)
+	stack.add_child(_dress)
 	_salute = UiStyle.button("Salutuj!", Vector2(0, 50), 19)
 	_salute.pressed.connect(func() -> void: _sim.submit(SaluteCommand.new(_id)))
 	stack.add_child(_salute)
@@ -438,6 +443,7 @@ func _refresh() -> void:
 	_refresh_roof(b)
 	var producer := def != null and def.works()
 	_board.visible = b.done and def != null and def.office
+	_dress.visible = b.done and def != null and def.slip and not ShipWorkshopPanel.ships(_sim).is_empty()
 	_salute.visible = b.done and def != null and def.battery
 	_salute.disabled = _salute.visible and not _sim.battery.ready(b)
 	_reserve.visible = b.done and def != null and def.third_outputs.has(Battery.GUN) and &"black_powder" in _sim.privileges.granted

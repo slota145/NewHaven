@@ -61,6 +61,10 @@ func setup(sim: Simulation, clock: SimClock, wood: Material) -> void:
 		var m := MeshBuilder.new()
 		HarbourWork.stage_thing(m, what)
 		_things[what] = _many(m.build(), _wood, false)
+	for what: StringName in DressingWork.THINGS:
+		var m := MeshBuilder.new()
+		DressingWork.thing(m, what)
+		_things[what] = _many(m.build(), _wood, false)
 	for what: StringName in [&"hot_mug", &"steam_puff"]:
 		var m := MeshBuilder.new()
 		SpiceWork.thing(m, what)
@@ -128,6 +132,7 @@ func update(delta: float) -> void:
 	_tarring(_sim.tarring, time)
 	_tarring(_sim.fitting, time)
 	_tarring(_sim.stowing, time)
+	_tarring(_sim.dressing, time)
 	for c: FishMarket.Cook in _sim.market.cooks:
 		_cook(c, time)
 	for id: int in tavern.evening:
@@ -382,7 +387,8 @@ func _tarring(job: HullTarring, time: float) -> void:
 	var iron := job is HullFitting
 	var powder := job is PowderStowing
 	var mends := job is HullMending
-	var what := HullMending.PLANKS if mends else HullFitting.FITTINGS if iron else &"powder_barrel" if powder else &"tar_barrel"
+	var dresses := job is HullDressing
+	var what := &"paint_crate" if dresses else HullMending.PLANKS if mends else HullFitting.FITTINGS if iron else &"powder_barrel" if powder else &"tar_barrel"
 	var boat: Boat = _sim.fleet.boats.get(job.ship)
 	if boat == null or not boat.has_place:
 		return
@@ -391,11 +397,17 @@ func _tarring(job: HullTarring, time: float) -> void:
 		return
 	var need := job.needs(boat)
 	var done := job.painted(boat.id, time)
-	for i: int in ceili(need * (1.0 - done)) if job.since else mini(job.on_board(boat), need):
-		_put(&"tar_barrel_open" if job.since and i == 0 and not iron and not powder and not mends else what, HarbourWork.tar_barrel(_sim, boat, i) * Transform3D(Basis.IDENTITY, Vector3(0, 0.17 if iron else 0.0, 0)))
+	for i: int in need if dresses and job.since else ceili(need * (1.0 - done)) if job.since else mini(job.on_board(boat), need):
+		_put(&"tar_barrel_open" if job.since and i == 0 and what == &"tar_barrel" else what, HarbourWork.tar_barrel(_sim, boat, i) * Transform3D(Basis.IDENTITY, Vector3(0, 0.17 if iron or dresses else 0.0, 0)))
 	if mends and job.since:
 		_mending(boat, time)
 		return
+	var slot: StringName = _sim.dressing.at_work(boat.id, time)[0] if dresses else &""
+	if dresses and job.since:
+		done = _sim.dressing.at_work(boat.id, time)[1]
+		if slot != &"paint":
+			_dressing(boat, slot)
+			return
 	for h: HullTarring.Hand in job.hands:
 		var number := h.number + 6  # other faces than those at the sails
 		if h.walk:
@@ -403,7 +415,7 @@ func _tarring(job: HullTarring, time: float) -> void:
 			var loaded := h.phase == HullTarring.Phase.BRING
 			_person(job.ship, number, at, _step(h.walk, time) + (14.0 if loaded else 0.0))
 			if loaded and _near(at.origin):
-				_put(what, at * Transform3D(Basis.IDENTITY, CitizensView.LOAD + (Vector3.ZERO if iron else Vector3(0, -0.2, 0.02))))
+				_put(what, at * Transform3D(Basis.IDENTITY, CitizensView.LOAD + (Vector3.ZERO if iron or dresses else Vector3(0, -0.2, 0.02))))
 		elif job.since:
 			var how := HarbourWork.tarring(_sim, boat, h.number, done, job.paint_ticks(boat), _seconds)
 			var works := (how[1] as float) >= HarbourWork.MOP
@@ -413,9 +425,41 @@ func _tarring(job: HullTarring, time: float) -> void:
 				_person(job.ship, number, how[0], 64.0 + fposmod(_seconds / 1.3 + h.number * 0.5, 1.0) * 0.99)
 				continue
 			_person(job.ship, number, how[0], how[1], &"", (&"mallet" if iron else &"brush") if works else &"")
-			_put(&"new_ring" if iron else &"tar_bucket", how[2])
+			_put(&"new_ring" if iron else &"paint_pot" if dresses else &"tar_bucket", how[2])
 		else:
 			_person(job.ship, number, HarbourWork.tar_place(_sim, boat, h.number, 0.0), 0.0)
+
+
+## Something new is put up on a ship: at the bow or the stern on a stage, or by the ropes of the mast (DressingWork).
+func _dressing(boat: Boat, slot: StringName) -> void:
+	var node := fleet.ship_node(boat.id) if fleet else null
+	if node == null or slot == &"":
+		return
+	var hull := node.hull.transform
+	var how := DressingWork.at_ship(node.look, slot)
+	var hauls := slot in [&"sails", &"pennant"]
+	for i: int in 2:
+		if i < how[0].size():
+			var at: Transform3D = hull * (how[0][i] as Transform3D)
+			if hauls:
+				_person(boat.id, 6 + i, at, 9.0 + fposmod(_seconds * 0.8 + i * 0.5, 1.0) * 0.998)
+			else:
+				_person(boat.id, 6 + i, at, HarbourWork.NAILING + fposmod(_seconds / (1.3 if i == 0 else 0.9) + i * 0.41, 1.0) * 0.998, &"", &"brush" if i == 0 else &"mallet")
+		else:
+			# the other one looks up from the quay whether it is straight
+			var ahead := hull.basis.z.dot(Vector3(absf(boat.out.y), 0, absf(boat.out.x))) > 0.0
+			var along := absf((how[0][0] as Transform3D).origin.z)
+			var at := HarbourWork.tar_place(_sim, boat, int(ahead == ((how[0][0] as Transform3D).origin.z > 0.0)), maxf(along - 1.6, 0.0))
+			var to := (hull * (how[0][0] as Transform3D)).origin - at.origin
+			_person(boat.id, 6 + i, Transform3D(Basis(Vector3.UP, atan2(to.x, to.z)), at.origin), 218.0 + fposmod(_seconds / 4.0, 1.0) * 0.998)
+	for stage: Transform3D in how[1]:
+		_put(&"stage", hull * stage)
+		for k: int in 2:
+			_put(&"stage_rope", hull * DressingWork.rope(stage * Vector3(1.12 if k == 0 else -1.12, 0, 0.12), how[2][_nearer(stage * Vector3(1.12 if k == 0 else -1.12, 0, 0), how[2])]))
+
+
+static func _nearer(to: Vector3, places: Array) -> int:
+	return 0 if to.distance_to(places[0]) < to.distance_to(places[1]) else 1
 
 
 ## Two sailors on a stage that hangs from the rail, before the hole they are nailing planks over; or on the quay, where the

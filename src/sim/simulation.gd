@@ -53,6 +53,7 @@ var stowing: PowderStowing
 var gunnery: Gunnery
 ## Ships that come home with holes, and what the king would like to have done out there.
 var mending: HullMending
+var dressing: HullDressing
 var commissions: Commissions
 var horse_shoes: HorseShoes
 var tool_kits: ToolKits
@@ -173,6 +174,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	mending = HullMending.new(self)
 	tarring = HullTarring.new(self)
 	fitting = HullFitting.new(self)
+	dressing = HullDressing.new(self)
 	stowing = PowderStowing.new(self)
 	gunnery = Gunnery.new(self)
 	horse_shoes = HorseShoes.new(self)
@@ -263,6 +265,7 @@ func step() -> void:
 	mending.step()
 	tarring.step()
 	fitting.step()
+	dressing.step()
 	stowing.step()
 	gunnery.step()
 	commissions.step()
@@ -334,6 +337,7 @@ func to_dict() -> Dictionary:
 		"chores": chores.to_dict(),
 		"tarring": tarring.to_dict(),
 		"fitting": fitting.to_dict(),
+		"dressing": dressing.to_dict(),
 		"stowing": stowing.to_dict(),
 		"gunnery": gunnery.to_dict(),
 		"mending": mending.to_dict(),
@@ -449,6 +453,7 @@ func from_dict(d: Dictionary) -> void:
 	mending.from_dict(d.get("mending", {}))
 	tarring.from_dict(d.get("tarring", {}))
 	fitting.from_dict(d.get("fitting", {}))
+	dressing.from_dict(d.get("dressing", {}))
 	stowing.from_dict(d.get("stowing", {}))
 	gunnery.from_dict(d.get("gunnery", {}))
 	horse_shoes.from_dict(d.get("horse_shoes", {}))

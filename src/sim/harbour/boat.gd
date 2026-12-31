@@ -75,6 +75,10 @@ var mast_down := false
 var patches: Array = [[] as Array[Vector3], [] as Array[Vector3]]
 var patched_until := 0
 var boards := 0
+## How it is adorned (ShipDress), how the player wishes it to be, and loads of paint and carvings that wait on board (HullDressing).
+var dress: Dictionary[StringName, StringName] = {}
+var wish: Dictionary[StringName, StringName] = {}
+var gear := 0
 ## It belongs to another of our settlements (Ferries).
 var visitor := false
 ## Of the Raven Brotherhood (only in a SeaBattle, never saved).
@@ -144,11 +148,20 @@ func to_dict() -> Dictionary:
 		d["tar"] = [tarred_until, tar]
 	if fitted or fittings:
 		d["fit"] = [fitted, fittings]
+	if not dress.is_empty() or not wish.is_empty():
+		d["dress"] = [_words(dress), _words(wish), gear]
 	if guns:
 		d["guns"] = [guns, powder, kegs, fired.duplicate(), shots.duplicate(true), open_keg]
 	if torn or mast_down or boards or patched_until or not (holes[0] as Array).is_empty() or not (holes[1] as Array).is_empty():
 		d["hurt"] = [_plain(holes[0]), _plain(holes[1]), torn, mast_down, boards, _plain(patches[0]), _plain(patches[1]), patched_until]
 	return d
+
+
+static func _words(of: Dictionary[StringName, StringName]) -> Dictionary:
+	var out := {}
+	for slot: StringName in of:
+		out[String(slot)] = String(of[slot])
+	return out
 
 
 static func _plain(list: Array[Vector3]) -> Array[float]:
@@ -207,6 +220,11 @@ static func from_dict(d: Dictionary) -> Boat:
 	var fit: Array = d.get("fit", [false, 0])
 	b.fitted = bool(fit[0])
 	b.fittings = int(fit[1])
+	var looks: Array = d.get("dress", [])
+	if not looks.is_empty():
+		b.dress = ShipDress.clean(looks[0])
+		b.wish = ShipDress.clean(looks[1])
+		b.gear = int(looks[2])
 	var war: Array = d.get("guns", [])
 	if not war.is_empty():
 		b.guns = int(war[0])

@@ -14,6 +14,7 @@ signal ship_wanted
 signal trade_wanted
 signal board_wanted
 signal commissions_wanted
+signal workshop_wanted
 
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
@@ -26,6 +27,7 @@ var _welcome: CheckBox
 var _show: Button
 var _board: Button
 var _king: Button
+var _dress: Button
 
 
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
@@ -87,6 +89,9 @@ func _ready() -> void:
 	_king = UiStyle.button("Zlecenia króla: na morze!", Vector2(0, 48), 18)
 	_king.pressed.connect(commissions_wanted.emit)
 	stack.add_child(_king)
+	_dress = UiStyle.button("Warsztat okręciarza: ozdoby", Vector2(0, 48), 18)
+	_dress.pressed.connect(workshop_wanted.emit)
+	stack.add_child(_dress)
 	visible = false
 
 
@@ -114,6 +119,7 @@ func _refresh() -> void:
 	_show.visible = ship != null
 	_board.visible = _sim.office.exists()
 	_king.visible = _sim.commissions.open()
+	_dress.visible = not ShipWorkshopPanel.ships(_sim).is_empty()
 	_welcome.set_pressed_no_signal(h.welcome)
 	if ship != _shown_offers:
 		_shown_offers = ship

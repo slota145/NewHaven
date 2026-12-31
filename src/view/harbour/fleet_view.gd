@@ -72,7 +72,9 @@ class Ship3D:
 	var wounds: ShipWounds
 	var top: Node3D
 	var hurt := 0
-	var blue := false
+	## What of its dress is shown (ShipDress), and the figurehead and such.
+	var shown := ""
+	var finery: Node3D
 	var dressing: Array[MeshInstance3D] = []
 	var level := -1
 
@@ -127,21 +129,7 @@ func _make(boat: Boat) -> Ship3D:
 	s.hull.add_child(s.rig)
 	s.rig.setup(s.wood, _water())
 	for side: int in [-1, 1]:
-		var text := Label3D.new()
-		text.text = boat.name
-		text.font_size = 64
-		text.pixel_size = 0.0042
-		text.width = 420
-		text.outline_size = 0
-		text.modulate = Color("#e6dcc0") if boat.corsair else Color("#f3e3b4")
-		text.double_sided = false
-		text.shaded = true
-		text.transform = s.look.name_board(side) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012))
-		# long names are written smaller
-		var long := ThemeDB.fallback_font.get_string_size(boat.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * text.pixel_size
-		text.pixel_size *= minf(1.0, s.look.name_width / maxf(long, 0.1))
-		text.visibility_range_end = 60.0
-		s.hull.add_child(text)
+		s.hull.add_child(name_text(boat, s.look, side))
 	s.light.light_color = Color("#ffb84a")
 	s.light.omni_range = 6.0
 	s.light.position = s.look.lantern
@@ -194,6 +182,43 @@ func _make(boat: Boat) -> Ship3D:
 		s.hull.add_child(line)
 		s.dressing.append(line)
 	return s
+
+
+## The name of a ship on one side of its bow.
+static func name_text(boat: Boat, look: ShipLook, side: int) -> Label3D:
+	var text := Label3D.new()
+	text.text = boat.name
+	text.font_size = 64
+	text.pixel_size = 0.0042
+	text.width = 420
+	text.outline_size = 0
+	text.modulate = Color("#e6dcc0") if boat.corsair else Color("#f3e3b4")
+	text.double_sided = false
+	text.shaded = true
+	text.transform = look.name_board(side) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.012))
+	# long names are written smaller
+	var long := ThemeDB.fallback_font.get_string_size(boat.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * text.pixel_size
+	text.pixel_size *= minf(1.0, look.name_width / maxf(long, 0.1))
+	text.visibility_range_end = 60.0
+	return text
+
+
+## The sun of amber at the bow.
+static func amber_sun(look: ShipLook, wood: Material) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	var m := MeshBuilder.new()
+	AmberView.thing(m, &"amber_sun")
+	out.mesh = m.build()
+	out.material_override = wood
+	out.transform = sun_place(look, false)
+	return out
+
+
+## Where it sits: a figurehead takes its place, then it shines under the feet of that.
+static func sun_place(look: ShipLook, figure: bool) -> Transform3D:
+	if figure:
+		return Transform3D(Basis.from_scale(Vector3.ONE * look.sun_size * 0.7), look.figure + Vector3(0, -0.6, 0.1) * look.figure_size)
+	return Transform3D(Basis.from_scale(Vector3.ONE * look.sun_size), look.sun)
 
 
 ## Three brass tubes, looking along +z from the eye.
@@ -373,17 +398,11 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	else:
 		_fill(boat, s, part)
 	_arm(boat, s, time)
-	if boat.blue_sails and not s.blue:
-		s.blue = true
-		s.rig.dye()
 	if boat.sun and s.sun == null:
-		s.sun = MeshInstance3D.new()
-		var m := MeshBuilder.new()
-		AmberView.thing(m, &"amber_sun")
-		s.sun.mesh = m.build()
-		s.sun.material_override = s.wood
-		s.sun.transform = Transform3D(Basis.from_scale(Vector3.ONE * s.look.sun_size), s.look.sun)
+		s.sun = amber_sun(s.look, s.wood)
 		s.hull.add_child(s.sun)
+		s.shown = "-"
+	_dress(boat, s, time)
 	s.wood.set_shader_parameter("night", night)
 	if battle:
 		# where the water is under this ship, not where it would be without waves
@@ -412,10 +431,35 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 		_crew(boat, s, sails, now, boat.set_tick - time if boat.phase in [Boat.Phase.SAIL, Boat.Phase.VOYAGE] else -1.0)
 
 
+## Its paint, its sails and all that was put on it (ShipDress); while it is being painted the new colour grows from the middle.
+func _dress(boat: Boat, s: Ship3D, time: float) -> void:
+	if boat.corsair:
+		return
+	var work: Array = _sim.dressing.at_work(boat.id, time) if battle == null else [&"", 0.0]
+	var painting: bool = work[0] == &"paint"
+	var state := "" if boat.dress.is_empty() and not boat.blue_sails and not painting else "%s %s %d" % [boat.dress, boat.blue_sails, floori((work[1] as float) * ShipPaint.STEPS) if painting else -1]
+	if state == s.shown:
+		return
+	s.shown = state
+	var look := boat.dress.duplicate()
+	if painting:
+		look[&"paint"] = boat.wish.get(&"paint", &"")
+	s.planks.mesh = ShipPaint.hull(s.look, boat.kind, boat.guns > 0, look, boat.dress.get(&"paint", &"") if painting else &"", work[1] if painting else 1.0)
+	ShipPaint.sails(s.rig, boat.dress.get(&"sails", &""), boat.blue_sails)
+	ShipPaint.pennant(s.rig, boat.dress.get(&"pennant", &""))
+	if s.finery:
+		s.finery.queue_free()
+	s.finery = ShipPaint.things(s.look, boat.dress, s.wood)
+	s.hull.add_child(s.finery)
+	if s.sun:
+		s.sun.transform = sun_place(s.look, boat.dress.has(&"figure"))
+
+
 ## The gun ports: at a pier those on the side of the water stand open, at sea all of them do.
 func _arm(boat: Boat, s: Ship3D, time: float) -> void:
 	if (boat.guns > 0) != (s.guns != null):
 		s.planks.mesh = s.look.war_hull() if boat.guns else s.look.ready_parts()[0]
+		s.shown = "-"
 		if s.guns:
 			s.guns.queue_free()
 			s.guns = null
