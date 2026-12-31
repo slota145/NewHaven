@@ -2104,6 +2104,8 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles crate ", sim.governor.crate_good, " ", sim.governor.crate_count, " ", mode._store_name)
 		return
 	if part.begins_with("stroll_helm"):
+		var targets := part.ends_with("_barrels")
+		part = part.replace("_barrels", "_aim")
 		var aims := part.ends_with("_aim")
 		part = part.replace("_aim", "_war")
 		var war := part.ends_with("_war")
@@ -2179,6 +2181,9 @@ func _stroll(game: Node, out: String, part: String) -> void:
 					if aims:
 						mode.controls.stick = Vector2.ZERO
 						mode.controls.sails = 0.5
+						if targets:
+							await _barrels(game, mode, out)
+							return
 						for view: int in 3:
 							# near, over the other side, far, and then the balls
 							game.rig.yaw = ship.yaw + PI + (-PI * 0.5 if (view == 1) == (kind == &"brig") else PI * 0.5 - 0.15)
@@ -9289,3 +9294,73 @@ func _war(game: Node, out: String, part: String) -> void:
 		_sail_look(game, boat, 70.0, 34.0)
 		await _frames(12)
 		_save(out, "fire_%02d" % t)
+
+
+## At the helm beside a rope of barrels: from behind, aiming, and what the balls do to them.
+func _barrels(game: Node, mode: StrollMode, out: String) -> void:
+	var sim: Simulation = mode.sim
+	var ship := mode.ship.helm
+	var practice := sim.gunnery.practice
+	var a := practice.place(0)
+	var c := practice.place(2)
+	print("triangles barrels ", practice.barrels)
+	var along := (c - a).normalized()
+	var middle := (a + c) * 0.5
+	for s: float in [1.0, -1.0]:
+		var at := middle + Vector2(-along.y, along.x) * 32.0 * s
+		var shot := Cannonade.aim(at, atan2(along.x, along.y), 1, atan2(along.x, along.y) + PI * 0.5, 32.0)
+		if SeaChart.free_water(sim, Vector2i(at.floor()), 1.5) and practice.under(shot, Gunnery.sides(mode.ship._boat), 1):
+			ship.at = at
+			break
+		ship.at = at
+	ship.yaw = atan2(along.x, along.y)
+	ship.speed = 0.0
+	mode.controls.sails = 0.0
+	ship.sail = 0.0
+	mode.ship._boat.track.clear()
+	mode.ship._boat.add_key(sim.tick, ship.at, rad_to_deg(ship.yaw))
+	var turn := func(ticks: int) -> void:
+		for k: int in ticks:
+			sim.step()
+			for i: int in 5:
+				mode.controls.untouched = 0.0
+				ship.speed = 0.0
+				mode.step(0.05)
+				game.rig._process(0.05)
+	game.rig.yaw = ship.yaw + PI + 0.55
+	await turn.call(8)
+	await _frames(3)
+	_save(out, "barrels_behind")
+	var to := middle - ship.at
+	game.rig.yaw = atan2(to.x, to.y) + PI
+	game.rig.walk_pitch = atan(ShipLook.of(mode.ship._boat.kind).gun_eye.y / to.length())
+	await turn.call(4)
+	await _frames(3)
+	_save(out, "barrels_aim")
+	mode.ship.fire()
+	sim.apply_commands()
+	for i: int in 7:
+		await turn.call(4 if i == 0 else 1)
+		await _frames(3)
+		_save(out, "barrels_hit_%d" % i)
+	await turn.call(14)
+	await _frames(3)
+	_save(out, "barrels_after")
+	print("triangles hits ", practice.hits, " best ", practice.best)
+	# one of them from close by
+	var view := mode.ship._fleet.practice
+	for i: int in 300:
+		view.show_at(sim.tick, 0.05, mode.ship._fleet.water())
+	for i: int in practice.barrels.size():
+		if i == view._perch:
+			var p := practice.place(i)
+			print("triangles gull ", view._gone)
+			mode.controls.visible = false
+			game.rig.eye_part = 1.0
+			mode.set_process(false)
+			game.rig.set_process(false)
+			game.rig.camera.global_position = Vector3(p.x + 4.5, 5.6, p.y + 5.5)
+			game.rig.camera.look_at(Vector3(p.x, 3.6, p.y))
+			await _frames(3)
+			_save(out, "barrels_near")
+			break

@@ -17,6 +17,11 @@ const EDGE := "Dalej jest już wielkie morze. Kapitan mówi: jeszcze nie dziś!"
 const SHIPS := ["Puk! Przepraszamy sąsiada, to tylko burta.", "Za blisko! Ktoś na drugim statku rozlał herbatę.", "Stuknięcie na dzień dobry. Farba wytrzymała."]
 const FIRE := ["„%s” wita całą zatokę! Trzymaj kapelusz!", "Salwa z „%s”! Śledzie proszą o ciszę.", "„%s” kaszle dymem na wiwat!"]
 const VOLLEY := ["Plusk! Morze trafione w sam środek.", "Równiutko! Śledzie wywiesiły białą flagę.", "Woda pokonana. Przynajmniej na chwilę.", "Kanonierzy biją sobie brawo."]
+const HITS: Array[Array] = [
+	["Trafiona! Beczka oddała honory i klepki.", "Jest! Bosman stawia kreskę na maszcie.", "W sam brzuszek! Klepki lecą na wszystkie strony."],
+	["Dwie naraz! Kanonierzy tańczą na pokładzie.", "Podwójne trafienie! Śledzie biją brawo płetwami."],
+	["Cały rządek! Bednarz będzie miał co robić.", "Trzy na trzy! Mewy przyznają order z piórka."]]
+const RAMMED := ["Taranowanie się nie liczy! Bosman udaje, że nie widział.", "Beczka pod kadłubem. To miała być tarcza, nie próg."]
 ## The look has to be so far to a side for its guns to aim, and a little less to go on aiming.
 const ASIDE_ON := 0.68
 const ASIDE_OFF := 0.58
@@ -51,6 +56,9 @@ var shot: Array[float] = []
 var free := false
 ## How far the picture has gone from behind the ship to its rail (0..1), and which side that is.
 var _over := 0.0
+## A broadside is on its way since that tick (-1 = none); barrels sailed over so far.
+var _volley := -1
+var _rammed := 0
 var _rail := 1
 
 
@@ -112,6 +120,8 @@ func _step_aboard() -> void:
 	state = State.CASTING_OFF
 	_sent = -1
 	_fished = _sim.governor.helm.fished
+	_volley = -1
+	_rammed = _sim.gunnery.practice.ran_over()
 	_talk = 9.0
 	var def := _sim.fleet.def_of(_boat.kind)
 	helm.half_long = def.half_long
@@ -154,8 +164,31 @@ func fire() -> void:
 	_sim.submit(GovernorFiresCommand.new(side, shot[2] if free else 0.0, shot[3] if free else 0.0))
 	if side == 0 or not free:
 		_mode.controls.note(FIRE[randi() % FIRE.size()] % _boat.name)
-	elif randf() < 0.3:
+	else:
+		_volley = _sim.tick
+
+
+## What came of the broadside, and of careless steering.
+func _count() -> void:
+	var practice := _sim.gunnery.practice
+	if practice.ran_over() > _rammed:
+		_rammed = practice.ran_over()
+		_mode.controls.note(RAMMED[randi() % RAMMED.size()])
+		_mode._hear(&"load_down")
+	if _volley < 0 or _sim.tick < _volley + 4 or practice.waits():
+		return
+	_volley = -1
+	var n := practice.this_salvo()
+	if n > 0:
+		var words: Array = HITS[mini(n, HITS.size()) - 1]
+		_mode.controls.note(words[randi() % words.size()])
+	elif randf() < 0.4:
 		_mode.controls.note(VOLLEY[randi() % VOLLEY.size()])
+
+
+## Broadsides the powder on board is enough for.
+func _left() -> int:
+	return _boat.powder * 2 + (1 if _boat.open_keg else 0)
 
 
 ## Looking over a side of a warship is aiming: how far to the bow or the stern the look goes turns the guns, and they
@@ -198,7 +231,8 @@ func _show_aim(delta: float) -> void:
 	if t >= 0 and not sent.is_empty() and t < Gunnery.bang(Gunnery.sides(_boat)) + Cannonade.flight(sent):
 		marks.show_marks(sent, side, _fleet.muzzles(_boat.id, side), _fleet.water(), CannonadeView.READY, false)
 		return
-	var ink := CannonadeView.BLOCKED if not free else CannonadeView.READY if _sim.gunnery.ready(_boat, side) else CannonadeView.LOADING
+	var ink := CannonadeView.BLOCKED if not free else CannonadeView.LOADING if not _sim.gunnery.ready(_boat, side) \
+		else CannonadeView.ON_TARGET if _sim.gunnery.practice.under(shot, Gunnery.sides(_boat), side) else CannonadeView.READY
 	marks.show_marks(shot, side, _fleet.muzzles(_boat.id, side), _fleet.water(), ink)
 
 
@@ -243,7 +277,7 @@ func step(rudder: float, delta: float) -> void:
 				state = State.STEERING
 				_mode.controls.sail(true, Gunnery.armed(_boat))
 				if Gunnery.armed(_boat):
-					_mode.controls.note("Spójrz w bok, a działa z tej burty wycelują!")
+					_mode.controls.note("Bosman wystawił tarcze z beczek. Spójrz w bok, a działa wycelują!")
 		State.STEERING:
 			_note_ships()
 			var course := helm.yaw
@@ -258,6 +292,7 @@ func step(rudder: float, delta: float) -> void:
 				_sent = _sim.tick
 				_since = 0.0
 				_sim.submit(GovernorSteersCommand.new(helm.at, rad_to_deg(helm.yaw)))
+			_count()
 			if _sim.governor.helm.fished > _fished:
 				_fished = _sim.governor.helm.fished
 				_mode._hear(&"splash")
@@ -375,7 +410,7 @@ func offer() -> void:
 		return
 	controls.offer("Do portu", UiTheme.symbol("anchor"))
 	if side:
-		controls.task("%d m" % roundi(shot[3]) if free else "Tam są nasi albo brzeg. Stąd strzelamy tylko na wiwat.")
+		controls.task("%d m · trafione: %d · zostało salw: %d" % [roundi(shot[3]), _sim.gunnery.practice.trip, _left()] if free else "Tam są nasi albo brzeg. Stąd strzelamy tylko na wiwat.")
 		return
 	if helm.sail < 0.02 and controls.sails == 0.0:
 		controls.task("Suwakiem stawiasz żagle, kciukiem kręcisz kołem.")
@@ -384,11 +419,15 @@ func offer() -> void:
 	for crate: Array in _sim.governor.helm.drifting().values():
 		if (crate[0] as Vector2).distance_to(helm.at) < best.distance_to(helm.at):
 			best = crate[0]
+	var barrel := _sim.gunnery.practice.nearest(helm.at)
+	var shoots := barrel.distance_to(helm.at) < best.distance_to(helm.at)
+	if shoots:
+		best = barrel
 	if best == Vector2.INF:
 		controls.task("")
 		return
 	var to := best - helm.at
 	var yaw := _mode.rig.yaw
 	if to.length() < 60.0:
-		controls.float_at = Vector3(best.x, _sim.region.water_level_m() + 0.3, best.y)
-	controls.task("Dryfuje skrzynia, %d m" % roundi(to.length()), Vector2(-sin(yaw), -cos(yaw)).angle_to(to))
+		controls.float_at = Vector3(best.x, _sim.region.water_level_m() + (1.0 if shoots else 0.3), best.y)
+	controls.task(("Tarcza z beczek, %d m" if shoots else "Dryfuje skrzynia, %d m") % roundi(to.length()), Vector2(-sin(yaw), -cos(yaw)).angle_to(to))

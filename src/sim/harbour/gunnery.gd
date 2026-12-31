@@ -41,8 +41,13 @@ var _echo_day := -1
 var _sim: Simulation
 
 
+## Barrels to shoot at, while the governor is at the helm.
+var practice: Practice
+
+
 func _init(sim: Simulation) -> void:
 	_sim = sim
+	practice = Practice.new(sim)
 
 
 static func armed(boat: Boat) -> bool:
@@ -119,6 +124,7 @@ func short() -> int:
 
 
 func step() -> void:
+	practice.step()
 	for b: Building in _sim.fleet.yards():
 		if b.order and b.order.refits() and b.order.waits:
 			_fetch(b)
@@ -350,6 +356,7 @@ func fire(boat: Boat, side: int, shot: Array[float] = []) -> bool:
 		if side in [0, s]:
 			boat.fired[at(s)] = _sim.tick
 			boat.shots[at(s)] = shot.duplicate()
+			practice.shot_at(boat, s)
 	count += 1
 	if count == 1:
 		_sim.chronicle.add(&"first_broadside", [boat.name])
@@ -381,9 +388,10 @@ func side_to(boat: Boat, at: Vector2) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"n": count, "echo": _echo_day}
+	return {"n": count, "echo": _echo_day, "practice": practice.to_dict()}
 
 
 func from_dict(d: Dictionary) -> void:
 	count = int(d.get("n", 0))
 	_echo_day = int(d.get("echo", -1))
+	practice.from_dict(d.get("practice", {}))

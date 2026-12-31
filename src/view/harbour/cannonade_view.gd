@@ -14,6 +14,8 @@ const DASHES := 10
 const DOTS := 9
 const LIFT := 0.35
 const READY := Color(1.0, 0.86, 0.42, 0.95)
+## It would hit a barrel.
+const ON_TARGET := Color(0.45, 1.0, 0.5, 0.95)
 const LOADING := Color(0.93, 0.95, 0.97, 0.42)
 const BLOCKED := Color(0.93, 0.27, 0.2, 0.85)
 

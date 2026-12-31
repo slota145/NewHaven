@@ -26,6 +26,7 @@ var _heaps: Dictionary[int, ArrayMesh] = {}
 ## Bangs are heard and startle birds (CitizensView.bangs).
 var citizens: CitizensView
 var cannonade := CannonadeView.new()
+var practice := PracticeView.new()
 var _plain := ShaderMaterial.new()
 var _delta := 0.0
 
@@ -89,6 +90,11 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 	add_child(_nets)
 	add_child(cannonade)
 	cannonade.setup(sim)
+	add_child(practice)
+	practice.setup(sim)
+	practice.broke.connect(func(at: Vector3) -> void:
+		if citizens and citizens.ears:
+			citizens.ears.play(&"load_down", at))
 	_nets.setup(plain, sim.region.size, _water())
 
 
@@ -230,6 +236,7 @@ func _process(delta: float) -> void:
 		if _nodes[id].guns and boats.has(id):
 			_broadsides(boats[id], _nodes[id], time)
 	cannonade.finish()
+	practice.show_at(time, delta, _water())
 	if _splash <= 0.0 and _drops_node.visible:
 		_drops_node.visible = false
 

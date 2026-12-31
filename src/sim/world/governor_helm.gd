@@ -226,7 +226,7 @@ func _find(day: int) -> Array[Array]:
 		var h := absi(hash(Vector3i(_sim.world_seed, day, k)))
 		var at := Vector2(shape.bay_x + ((h & 1023) / 1023.0 * 2.0 - 1.0) * BAY, _sim.region.size - 36.0 + ((h >> 10) & 1023) / 1023.0 * 72.0)
 		var p := Vector2i((at / SeaChart.STEP).round())
-		if not chart.is_free(p) or at.x < 12.0 or at.x > _sim.region.size - 12.0 or _near_deck(at):
+		if not chart.is_free(p) or at.x < 12.0 or at.x > _sim.region.size - 12.0 or near_deck(_sim, at, NEAR_PORT):
 			continue
 		if out.any(func(o: Array) -> bool: return (o[0] as Vector2).distance_to(at) < 22.0):
 			continue
@@ -237,11 +237,12 @@ func _find(day: int) -> Array[Array]:
 	return out
 
 
-func _near_deck(at: Vector2) -> bool:
-	var size := _sim.region.size
-	for z: int in range(floori(at.y - NEAR_PORT), mini(ceili(at.y + NEAR_PORT), size), 3):
-		for x: int in range(maxi(floori(at.x - NEAR_PORT), 0), mini(ceili(at.x + NEAR_PORT), size), 3):
-			if z >= 0 and _sim.roads.has_deck(_sim.region.index(x, z)):
+## A deck of ours is as near as that (m).
+static func near_deck(sim: Simulation, at: Vector2, far: float) -> bool:
+	var size := sim.region.size
+	for z: int in range(floori(at.y - far), mini(ceili(at.y + far), size), 3):
+		for x: int in range(maxi(floori(at.x - far), 0), mini(ceili(at.x + far), size), 3):
+			if z >= 0 and sim.roads.has_deck(sim.region.index(x, z)):
 				return true
 	return false
 

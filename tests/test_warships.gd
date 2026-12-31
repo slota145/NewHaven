@@ -144,8 +144,10 @@ func _helm(sim: Simulation, boat: Boat) -> void:
 	sim.step()
 	check(boat.powder == 1 and sim.gunnery.count == 2, "and then it goes off")
 	_aimed(sim, boat)
+	_practice(sim, boat)
 	sim.submit(GovernorDocksCommand.new())
 	check(_until(sim, func() -> bool: return boat.phase == Boat.Phase.MOORED, 1), "home again")
+	check(sim.gunnery.practice.barrels.is_empty() and sim.gunnery.practice.hits > 0, "the barrels are taken in, the hits are remembered")
 
 
 ## One side after the other, with balls that only ever fall into the water.
@@ -190,6 +192,49 @@ func _aimed(sim: Simulation, boat: Boat) -> void:
 	for d: float in [30.0, 60.0, 90.0]:
 		land = land and not Cannonade.clear(sim, Cannonade.aim(Vector2(size * 0.5, size - 30.0), PI * 0.5, 1, PI, d), 4, 1, boat.id) or SeaChart.free_water(sim, Vector2i(roundi(size * 0.5), roundi(size - 30.0 - d)), 0.3)
 	check(land, "nor at the land")
+	boat.powder = 2
+	for i: int in Gunnery.length(boat):
+		sim.step()
+
+
+## Barrels to shoot at: a ship straight beside a rope hits all three.
+func _practice(sim: Simulation, boat: Boat) -> void:
+	var practice := sim.gunnery.practice
+	var floating := range(practice.barrels.size()).filter(func(i: int) -> bool: return practice.floats(i)).size()
+	check(floating >= Practice.EACH, "barrels float in the bay (%d)" % floating)
+	var wet := 0
+	for i: int in practice.barrels.size():
+		wet += 1 if not practice.floats(i) or SeaChart.free_water(sim, Vector2i(practice.place(i).floor()), 1.0) else 0
+	check(wet == practice.barrels.size(), "in the water")
+	var size := float(sim.region.size)
+	var middle := Vector2(size * 0.5, size + 35.0)
+	for i: int in practice.barrels.size():  # one rope where it is easy to hit, the others far away
+		var p := middle + Vector2((i - 1) * Practice.GAP, 0.0) if i < 3 else Vector2(size * 0.5 + 300.0 + i * 5.0, size + 400.0)
+		practice.barrels[i] = [p.x, p.y, -1, sim.tick]
+	boat.powder = 3
+	boat.open_keg = false
+	boat.track.clear()
+	boat.add_key(sim.tick, middle + Vector2(Practice.GAP * 0.5, -45.0), 90.0)
+	var shot := Cannonade.aim(middle + Vector2(Practice.GAP * 0.5, -45.0), PI * 0.5, -1, 0.0, 45.0)
+	check(practice.under(shot, 4, -1) == 3, "three under the marks (%d)" % practice.under(shot, 4, -1))
+	check(practice.under(Cannonade.aim(middle + Vector2(0, -45.0), PI * 0.5, -1, 0.0, 60.0), 4, -1) == 0, "none if one shoots too far")
+	var ok := sim.gunnery.fire(boat, -1, shot)
+	sim.step()
+	check(ok and practice.waits() and practice.hits == 0, "the balls fly")
+	_same(sim, "with balls over the barrels")
+	for i: int in 30:
+		sim.step()
+	check(practice.hits == 3 and practice.best == 3 and not practice.waits(), "all three (%d)" % practice.hits)
+	var told := sim.chronicle.entries.filter(func(e: Dictionary) -> bool: return e["k"] in ["first_target", "target_row"]).size()
+	check(told == 2, "the chronicle knows (%d)" % told)
+	for i: int in Practice.NEXT:
+		sim.step()
+	check(practice.floats(0) or practice.place(0).x < 0.0, "another rope is put out")
+	practice.barrels[0] = [size * 0.5, size + 20.0, -1, sim.tick]
+	boat.track.clear()
+	boat.add_key(sim.tick, Vector2(size * 0.5, size + 20.0), 0.0)
+	sim.step()
+	check(not practice.floats(0) and practice.hits == 3 and practice.ran_over() == 1, "sailing over one does not count")
 	boat.powder = 2
 	for i: int in Gunnery.length(boat):
 		sim.step()

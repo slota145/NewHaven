@@ -109,6 +109,10 @@ static func line(entry: Dictionary) -> String:
 			return "„%s” jest okrętem wojennym! Dział: %s. Kanonierzy już ćwiczą zatykanie uszu." % [a, b]
 		"first_broadside":
 			return "Pierwsza salwa burtowa! „%s” zniknął we własnym dymie, a potem wypłynął z niego bardzo z siebie zadowolony." % a
+		"first_target":
+			return "„%s” trafia w beczkę! Beczka była stara i niczego się nie spodziewała." % a
+		"target_row":
+			return "„%s” trafia cały rządek jedną salwą! Bosman liczy beczki trzy razy, bo sam nie wierzy." % a
 		"first_tools":
 			return "%s: pierwsi w osadzie pracują narzędziami z własnej kuźni. Teraz wszyscy chcą je potrzymać." % a
 		"first_shod":
@@ -351,7 +355,7 @@ static func symbol(kind: String) -> String:
 			return "shield"
 		"ship_arms", "ship_disarms":
 			return "anchor"
-		"ship_armed", "first_broadside":
+		"ship_armed", "first_broadside", "first_target", "target_row":
 			return "shield"
 		"first_salute":
 			return "bell"

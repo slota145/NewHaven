@@ -239,8 +239,11 @@ Możliwe kontakty z lokalnymi frakcjami i konflikty terytorialne — rozwiązywa
    wypadki tylko śmieszne (prochmistrz w sadzy). Zastosowania: odstrzał w kamieniołomie (wszyscy kucają, więcej kamienia naraz), fajerwerki na święto plonów, działa.
 3. ✅ **Działa** (2026-12-31) odlewane w hucie z dwunastu sztabek: bateria trzech dział na nabrzeżu salutuje statkowi króla, obcym kupcom i naszym dużym okrętom. Powitani goście dają o 1/10 więcej, a czasem odpowiadają salwą. Huta leje działa tylko wtedy, gdy ktoś na nie czeka (albo na zapas, gdy gracz tak chce); w krainach bez rudy sprzedaje je statek króla za złoto. Bez baterii nic się nie traci.
 4. ✅ **Wojenny bryg i galeon** (2026-12-31): duża stocznia przebudowuje nasz zwykły okręt. Sam przypływa na pochylnię, szkutnicy wciągają go kabestanem, potem cztery etapy: furty, działa z dźwigu, malowanie. Bryg ma 8 dział, galeon 12 (jego górny rząd furt jest tylko namalowany, dla postrachu). Zabiera o 30% mniej towaru, a kupcy płacą mu o 10% więcej. Marynarze noszą proch na pokład. Odpowiada baterii salwą burtową, a gubernator za sterem ma przycisk „Ognia!”. Gdy patrzy wprost, działa odzywają się na wiwat z obu burt; gdy zerknie na burtę, celuje tylko ona: na wodzie widać kręgi, w które polecą prawdziwe kule (najdalej 90 m). W stronę brzegu, nabrzeży i statków kul nie ma nigdy, tylko wiwat. Działa można zdjąć, wracają do magazynu. Bitwy dopiero na wyprawach.
-5. **Zamek:** mury rysowane palcem jak nabrzeża, wieże, brama, garnizon.
-6. **Bitwy** na wyprawach, według zasad z sekcji 17; osada zostaje bezpieczna.
+5. ✅ **Tarcze z beczek** (2026-12-31): gdy gubernator steruje okrętem wojennym, w zatoce pływają trzy rządki po trzy beczki z proporczykami. Kręgi celownika zielenieją, gdy kule sięgną beczki. Trening niczego nie wymaga i kosztuje tylko proch.
+6. **Wyprawy na otwarte morze** (pomysł autora 2026-12-31, przed zamkiem): na zlecenie króla płyniemy za mapę walczyć z wrogimi okrętami. Zabieramy tyle naszych okrętów, ile chcemy; jednym steruje gubernator, resztą ich kapitanowie (AI), a gracz daje im proste rozkazy.
+   Zlecenie zawsze można odrzucić bez kary. Okręt nigdy nie przepada: najwyżej wraca z połamanym masztem i czeka go naprawa. Pokonany wróg spuszcza flagę i odpływa w szalupach. Nagroda: złoto i zdobyczne flagi, które widać w porcie. Zasady z sekcji 17.
+7. **Zamek:** mury rysowane palcem jak nabrzeża, wieże, brama, garnizon.
+8. **Bitwy na lądzie** na wyprawach, według zasad z sekcji 17; osada zostaje bezpieczna.
 
 Zasady: nic, co gracz ma, nie zostaje zamknięte; wojsko nie dominuje i nie kosztuje utrzymania w złocie. Latarnia morska z łodzią pilotową czeka na swoją kolej. Prompty: `assets/concepts/military/military.md`.
 
@@ -391,7 +394,7 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
     lewy kciuk kręci kołem, a osobny suwak po prawej stawia i zwija żagle (na samym dole wstecz). Mielizna i inne statki tylko zatrzymują, nic się nie psuje. W zatoce dryfują codziennie 3 skrzynie; wyłowione załoga wystawia
     na nabrzeże po powrocie. „Do portu” oddaje koło sternikowi, w sztorm przejmuje je sam. Na otwarte morze jeszcze się nie wypływa.
   - **Zrobione przy okazji:** siadanie na ławce w parku i ogonek dzieci maszerujący za gubernatorem.
-- Potem: wojskowość według planu z sekcji 10 (strażnica → proch → działa → okręty wojenne → zamek → bitwy); latarnia morska z łodzią pilotową później.
+- Potem: wojskowość według planu z sekcji 10 (strażnica → proch → działa → okręty wojenne → wyprawy i bitwy morskie → zamek → bitwy na lądzie); latarnia morska z łodzią pilotową później.
 - Propozycje do dyskusji: wejście na pokład zacumowanego statku, zdjęcia ze spaceru.
 
 **Za sterem okrętu**
