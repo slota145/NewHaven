@@ -149,3 +149,14 @@ Mark the waterline with a thin line on the side views. Plain light grey backgrou
 ```
 
 Gdy wynik jest blisko: `Keep everything exactly the same, only change: ...`
+
+## Komplet (2026-12-31)
+
+Mamy wszystkie dziesięć obrazków. Przy modelowaniu wymiary i liczby bierzemy z promptów, a z obrazków kształt i klimat. Czego na nich brakuje:
+
+- **Fregata, korweta:** prawie ten sam kadłub. Korweta ma być wyraźnie krótsza, niższa i lżejsza (22 m, sześć furt, dwa żagle na maszcie), fregata ma dziewięć furt.
+- **Fluita:** z przodu brakuje „gruszki” (burty pochylone do środka), na żaglu zamiast sera jest słońce, furt ma być sześć.
+- **Jacht:** mewa nie ma kapelusza gubernatora, nie ma bosaka.
+- **Karaka:** widok z góry nie pokazuje kaszteli; dziobowy ma się bardziej wychylać nad wodę.
+- **Zdobyczny Kruk:** na fladze jest samo słońce, dajemy naszą prawdziwą flagę. Są dwie wielkości; robimy bryg.
+- **Okręt liniowy:** żagli jest po trzy na maszcie (ma być po cztery), brakuje okrętu w koronie na żaglu; czerwone wnętrze korony lwa zmieniamy na granat.
