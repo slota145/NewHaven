@@ -169,6 +169,9 @@ func _run() -> void:
 		rig.pose(1.0, 0.15)
 		var ship: Array[ArrayMesh] = [look.hull(7.0), look.rigging(1.0), _whole(rig)]
 		_offsets = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		if (defs.ships[id] as ShipDef).bow_gun:
+			ship.append_array([BowGun._carriage(), BowGun._iron()])
+			_offsets.append_array([BowGun.AT, BowGun.AT])
 		rig.queue_free()
 		await _take(ship, out.path_join("build_%s.png" % id), 118.0, 16.0)
 	_offsets = []

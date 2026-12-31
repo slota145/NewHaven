@@ -137,6 +137,14 @@ static func from_crane(at: Vector3) -> Vector2:
 	return Vector2(atan2(d.x, d.y), d.length())
 
 
+## A ship is hauled up: two on each side of where its bow will be, on two ropes (ShipOnStocks draws them).
+const PULLERS: Array[Vector2] = [Vector2(2.55, -5.3), Vector2(2.75, -6.35), Vector2(-2.55, -5.3), Vector2(-2.75, -6.35)]
+
+static func haul(spot: int, moves: bool) -> Job:
+	var at := PULLERS[spot % 4]
+	return _job(at, -8.0 * signf(at.x), &"haul_rope" if moves else &"stand")
+
+
 ## At the launch: some knock out the last props, then all of them wave.
 static func launch(spot: int, minutes: float) -> Job:
 	var places: Array[Vector2] = [Vector2(2.75, -3.4), Vector2(3.2, 2.2), Vector2(-2.75, -3.4), Vector2(-3.2, 2.2)]

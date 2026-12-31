@@ -14,6 +14,9 @@ const STEP_SECONDS := 0.05
 const TICK_SECONDS := STEPS * STEP_SECONDS
 ## Loading a side of ours, after its smoke is gone (ticks).
 const LOADS := 27
+## The big gun of a gunboat takes longer, and its ball starts from higher up.
+const BIG_LOADS := 14
+const BIG_GUN_AT := 2.0
 ## The guns stand so high (m), and a ball is this much of a ball.
 const GUNS_AT := 1.2
 const BALL := 0.25
@@ -129,7 +132,7 @@ func join(boat: Boat, team: BattleShip.Team, at: Vector2, yaw: float) -> BattleS
 	boat.shots = [[] as Array[float], [] as Array[float]]
 	var s := BattleShip.new(ships.size() + 1, boat, team)
 	s.real = boat.id if team == BattleShip.Team.OURS else 0
-	s.quick = 1.1 if boat.kind == &"brig" and team == BattleShip.Team.OURS else 1.0
+	s.quick = s.hull.quick if team == BattleShip.Team.OURS else 1.0
 	boat.id = s.id
 	s.at = at
 	s.yaw = yaw
@@ -201,7 +204,8 @@ func friend_in_way(s: BattleShip, side: int, shot: Array[float]) -> bool:
 			continue
 		var there := o.ahead_in(Cannonade.flight(shot) * 0.5 * TICK_SECONDS)
 		var gap := between(s.at + out * shot[3] * 0.5, shot[2], shot[3] * 0.5, Vector2(there.x, there.y), there.z, o.hull.half_long)
-		if gap.length() < s.hull.guns * 0.5 * Cannonade.GAP + o.hull.half_width + 1.5 and WarHull.within(Vector3(there.x, 0, there.y), s.at, s.yaw).x * side > 0.0:
+		var place := WarHull.within(Vector3(there.x, 0, there.y), s.at, s.yaw)
+		if gap.length() < s.hull.guns * 0.5 * Cannonade.GAP + o.hull.half_width + 1.5 and (place.z if side == Cannonade.AHEAD else place.x * side) > 0.0:
 			return true
 	return false
 
@@ -258,7 +262,7 @@ func helped(side: int, bearing: float, distance: float) -> Array[float]:
 ## Still loading; loads: how long that takes.
 func waits(s: BattleShip, side: int, loads := LOADS) -> bool:
 	var last: int = s.boat.fired[Gunnery.at(side)]
-	return last >= 0 and tick() - last < loads + s.hull.guns
+	return last >= 0 and tick() - last < loads + s.hull.guns + (BIG_LOADS if s.hull.bow_gun else 0)
 
 
 func fire(s: BattleShip, side: int, shot: Array[float]) -> bool:
@@ -370,7 +374,12 @@ func _fly(b: Ball) -> bool:
 	var by := ship(b.from_ship)
 	if not b.flies:
 		b.flies = true
-		b.from = WarHull.out_of(Vector3(b.side * (by.hull.half_width + 0.8), GUNS_AT, port_z(by.hull, b.gun)), by.at, by.yaw)
+		if by.hull.bow_gun:
+			b.from = WarHull.out_of(Vector3(0.0, BIG_GUN_AT, by.hull.half_long + 1.4), by.at, by.yaw)
+			by.speed = BattleShip.thrown_back(by.speed)
+			by.kicked = true
+		else:
+			b.from = WarHull.out_of(Vector3(b.side * (by.hull.half_width + 0.8), GUNS_AT, port_z(by.hull, b.gun)), by.at, by.yaw)
 		events.append([&"bang", b.from_ship, b.gun, b.side])
 	var before := b.place(steps - 1) if steps > b.starts else b.from
 	var p := b.place(steps)
@@ -388,7 +397,7 @@ func _fly(b: Ball) -> bool:
 				events.append([&"sail", s.id, l])
 				_weaken(s, BattleShip.RIG_HIT)
 	if steps - b.starts >= b.takes:
-		events.append([&"splash", b.from_ship, b.to, b.id])
+		events.append([&"splash", b.from_ship, b.to, b.id, b.side == Cannonade.AHEAD])
 		return true
 	return false
 
@@ -401,7 +410,7 @@ func _strike(b: Ball, s: BattleShip, before: Vector3, l: Vector3) -> void:
 		return
 	if b.from_ship == flagship().id:
 		hits += 1
-	var hole := s.pierce(side, l.z, l.y, chance())
+	var hole := s.pierce(side, l.z, l.y, chance(), ship(b.from_ship).hull.bow_gun)
 	events.append([&"hit", s.id, side, hole if hole != Vector3.ZERO else Vector3(l.z, maxf(l.y, 0.4), 0.5), hole != Vector3.ZERO, b.id])
 	_weaken(s, 0)
 

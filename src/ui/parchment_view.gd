@@ -25,7 +25,7 @@ const FOREIGN: Dictionary[StringName, String] = {&"guest_garden": "brig", &"gues
 ## How far beyond the region the map can be moved, and the pictures of what can be found, with their height.
 const FAR_ROAM := 2300.0
 const SIGHTS: Dictionary[StringName, float] = {&"ruin": 84.0, &"stones": 62.0, &"oak": 80.0, &"spring": 62.0, &"waterfall": 80.0, &"wreck": 66.0, &"whirlpool": 54.0, &"site": 44.0}
-const SHIPS: Dictionary[StringName, String] = {&"cog": "cog", &"caravel": "caravel", &"brig": "brig", &"galleon": "galleon"}
+const SHIPS: Dictionary[StringName, String] = {&"cog": "cog", &"caravel": "caravel", &"brig": "brig", &"galleon": "galleon", &"schooner": "caravel", &"gunboat": "cog"}
 const TAP_MOVES := 14.0
 const TAP_MS := 450
 

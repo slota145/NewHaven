@@ -190,14 +190,19 @@ func show_at(part: float, delta: float, middle: Vector2) -> void:
 		if not b.flies:
 			continue
 		var from: Vector3 = _left.get(b.id, b.from + Vector3(0, level, 0))
-		cannonade.fly(from, Vector3(b.to.x, CannonadeView.height(b.to, level), b.to.y), (step - b.starts) / SeaBattle.STEPS, float(b.takes) / SeaBattle.STEPS)
+		cannonade.fly(from, Vector3(b.to.x, CannonadeView.height(b.to, level), b.to.y), (step - b.starts) / SeaBattle.STEPS, float(b.takes) / SeaBattle.STEPS, CannonadeView.BIG if b.side == Cannonade.AHEAD else 1.0)
 	var time := step / SeaBattle.STEPS
 	for i: int in range(_splashes.size() - 1, -1, -1):
 		var s := _splashes[i]
 		if time - float(s[1]) > Cannonade.SPLASH:
 			_splashes.remove_at(i)
 		else:
-			cannonade.splash(s[0], time - float(s[1]), s[2])
+			cannonade.splash(s[0], time - float(s[1]), s[2], s[3])
+	for s: BattleShip in _battle.ships:
+		if s.hull.bow_gun:
+			var wet := _fleet.bow_splash(s.boat, time)
+			if wet.w >= 0.0:
+				cannonade.splash(Vector3(wet.x, wet.y, wet.z), wet.w / BatteryView.SECOND, 1, CannonadeView.BOW)
 	_splinters.step(delta, level)
 	for plop: Array in _splinters.plops:
 		_dust.append([plop[0], 0.0, -1])
@@ -233,11 +238,11 @@ func _happened(e: Array, middle: Vector2) -> void:
 					_left[b.id] = at
 			_hear(&"boom", at)
 			if id == _battle.flagship().id:
-				shake = minf(shake + 0.05, 0.25)
+				shake = minf(shake + (0.2 if side == Cannonade.AHEAD else 0.05), 0.25)
 		&"splash":
 			var to: Vector2 = e[2]
 			var at := Vector3(to.x, CannonadeView.height(to, _fleet.water()), to.y)
-			_splashes.append([at, _battle.time(), e[3]])
+			_splashes.append([at, _battle.time(), e[3], CannonadeView.BIG if e[4] else 1.0])
 			_left.erase(e[3])
 			_hear(&"ball_splash", at)
 		&"hit":
@@ -366,7 +371,7 @@ func _topple(m: MastTop, delta: float, level: float) -> bool:
 		m.falls += 9.8 * delta
 		m.node.position.y = maxf(at.y - m.falls * delta, water)
 		if m.node.position.y <= water + 0.1:
-			_splashes.append([Vector3(at.x, water, at.z), _battle.time(), 1])
+			_splashes.append([Vector3(at.x, water, at.z), _battle.time(), 1, 1.0])
 			_hear(&"tree_lands", at)
 			m.since = 0.0
 	else:

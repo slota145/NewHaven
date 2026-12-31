@@ -10,6 +10,10 @@ const HOLES := 12
 const APART := 0.75
 const HULL_HIT := 5
 const RIG_HIT := 2
+## The same for a ball of the big gun of a gunboat, how big its hole is, and what the shot does to the boat itself (m/s, astern).
+const BIG_HIT := 15
+const BIG_HOLE := Vector2(0.95, 1.25)
+const KICK := 3.6
 ## With less than this share of its strength left the top of its main mast comes down.
 const MAST := 0.35
 ## Strength a ship begins without for every hole nobody has closed yet and for a mast without its top, and at the most.
@@ -43,6 +47,8 @@ var holes: Array = [[] as Array[Vector3], [] as Array[Vector3]]
 ## Balls that went through the sails.
 var torn := 0
 var mast_down := false
+## Its big gun has just pushed it back.
+var kicked := false
 ## It has lowered its flag.
 var struck := false
 
@@ -74,6 +80,11 @@ func health() -> float:
 	return clampf(strength / float(hull.strength), 0.0, 1.0)
 
 
+## The bang throws a gunboat back; under way it only stops for a moment.
+static func thrown_back(from: float) -> float:
+	return minf(from, 2.4) - KICK
+
+
 func pose() -> Vector3:
 	return Vector3(at.x, at.y, yaw)
 
@@ -86,10 +97,10 @@ func ahead_in(seconds: float) -> Vector3:
 
 
 ## A ball comes through the planks there; side: 1 = +x. The hole that is made ([z, y, radius]), or Vector3.ZERO: there was one already.
-func pierce(side: int, z: float, y: float, chance: float) -> Vector3:
-	strength -= HULL_HIT
+func pierce(side: int, z: float, y: float, chance: float, big := false) -> Vector3:
+	strength -= BIG_HIT if big else HULL_HIT
 	var list: Array[Vector3] = holes[1 if side > 0 else 0]
-	var r := lerpf(0.48, 0.73, chance)
+	var r := lerpf(BIG_HOLE.x, BIG_HOLE.y, chance) if big else lerpf(0.48, 0.73, chance)
 	z = clampf(z, -hull.half_long + 2.4, hull.half_long - 3.2)
 	var hole := Vector3(z, clampf(y, 0.45, hull.top(z) - 0.35), r)
 	for h: Vector3 in list:

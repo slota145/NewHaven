@@ -38,7 +38,7 @@ var _flock: Stepper
 var _crops: CropPicker
 ## Ordering a ship in a yard.
 var _order_row: HBoxContainer
-var _kinds: HBoxContainer
+var _kinds: GridContainer
 var _ship_cards: Dictionary[StringName, Button] = {}
 var _kind: StringName = &"cutter"
 var _order: Button
@@ -73,7 +73,7 @@ var _flip := false
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
-	for id: StringName in [&"cutter", &"cog", &"caravel", &"brig", &"galleon"]:
+	for id: StringName in [&"cutter", &"schooner", &"cog", &"caravel", &"gunboat", &"brig", &"galleon"]:
 		if sim.ship_defs.has(id):
 			var card := _ship_card(sim.ship_defs[id])
 			_kinds.add_child(card)
@@ -130,8 +130,10 @@ func _ready() -> void:
 	_crops = CropPicker.new(45.0, 4)
 	_crops.picked.connect(func(crop: StringName) -> void: _sim.submit(SetCropCommand.new(_id, crop)))
 	stack.add_child(_crops)
-	_kinds = HBoxContainer.new()
-	_kinds.add_theme_constant_override("separation", 8)
+	_kinds = GridContainer.new()
+	_kinds.columns = 3
+	_kinds.add_theme_constant_override("h_separation", 8)
+	_kinds.add_theme_constant_override("v_separation", 6)
 	stack.add_child(_kinds)
 	_order_row = HBoxContainer.new()
 	_order_row.add_theme_constant_override("separation", 8)
@@ -331,24 +333,26 @@ func _offer_name() -> void:
 
 ## A kind of ship to choose from: its picture and its name.
 func _ship_card(def: ShipDef) -> Button:
+	var small := not def.big  # there are many of them
+	var tall := 50 if small else 78
 	var b := Button.new()
 	b.theme_type_variation = UiTheme.CARD
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 118)
+	b.custom_minimum_size = Vector2(0, 86 if small else 118)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.set_pressed_no_signal(def.id == _kind)
-	var picture := UiTheme.picture(UiTheme.icon("build_" + def.id), 78)
+	var picture := UiTheme.picture(UiTheme.icon("build_" + def.id), tall)
 	b.add_child(picture)
 	picture.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	picture.offset_top = 8
-	picture.offset_bottom = 86
-	var name_of := UiTheme.ink(def.display_name.get_slice(" ", 0), 18)
+	picture.offset_bottom = 8 + tall
+	var name_of := UiTheme.ink(def.display_name.get_slice(" ", 0), 17 if small else 18)
 	name_of.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(name_of)
 	name_of.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	name_of.offset_top = -36
-	name_of.offset_bottom = -10
+	name_of.offset_top = -32 if small else -36
+	name_of.offset_bottom = -8 if small else -10
 	b.pressed.connect(func() -> void:
 		UiSound.tap()
 		_choose_ship(def, b))
@@ -378,7 +382,8 @@ func _choose_ship(def: ShipDef, card: Button) -> void:
 
 ## The ship the button is about: those without guns come first.
 func _arms_boat() -> Boat:
-	var all := _sim.gunnery.candidates()
+	var yard: Building = _sim.buildings.buildings.get(_id)
+	var all := _sim.gunnery.candidates(_sim.building_defs[yard.def_id] if yard else null)
 	all.sort_custom(func(a: Boat, c: Boat) -> bool: return a.guns < c.guns or a.guns == c.guns and a.id < c.id)
 	return all[_arms_for % all.size()] if not all.is_empty() else null
 
@@ -455,12 +460,12 @@ func _refresh() -> void:
 	if _order_row.visible and _ship_name.text == "" and not _ship_name.has_focus():
 		_offer_name()
 	_kinds.visible = _order_row.visible
-	var warship := _arms_boat() if _order_row.visible and ShoreFace.yard(b).big else null
+	var warship := _arms_boat() if _order_row.visible else null
 	_arms_row.visible = warship != null
 	if warship:
-		_arms.text = "Zdejmij działa: „%s”" % warship.name if Gunnery.armed(warship) else "Uzbrój „%s”: %d dział" % [warship.name, _sim.gunnery.guns_of(warship)]
+		_arms.text = "Zdejmij działa: „%s”" % warship.name if Gunnery.armed(warship) else "Uzbrój „%s”: %d %s" % [warship.name, _sim.gunnery.guns_of(warship), "działa" if _sim.gunnery.guns_of(warship) < 5 else "dział"]
 		_arms.disabled = not Gunnery.armed(warship) and not _sim.gunnery.allowed()
-		_next_ship.visible = _sim.gunnery.candidates().size() > 1
+		_next_ship.visible = _sim.gunnery.candidates(def).size() > 1
 	_cancel_ship.text = "Anuluj przebudowę" if b.order and b.order.refits() else "Anuluj zamówienie"
 	if b.order and b.order.called_off:
 		_cancel_ship.visible = false
@@ -936,6 +941,8 @@ func _show_yard(lines: PackedStringArray, b: Building, def: BuildingDef) -> void
 			lines.append(ship.description)
 		var cost := def.recipe_inputs if ship.stage_cost.is_empty() else ship.stage_cost
 		lines.append("%d etapów budowy, na każdy %s." % [ShipOrder.STAGES, UiStyle.goods_text(cost, _goods)])
+		if not ship.last_cost.is_empty():
+			lines.append("Na ostatni jeszcze %s, prosto z huty." % UiStyle.goods_text(ship.last_cost, _goods))
 		if _arms_row.visible:
 			_arms_lines(lines, _arms_boat())
 	else:

@@ -39,10 +39,14 @@ extends Resource
 @export var fittings := 0
 ## Pieces of blue cloth for its sails (0 = they stay as they are).
 @export var cloth := 0
-## Guns it can get in the big yard (0 = none; half of them on each side), what each stage of that takes, and barrels of
+## Guns it can get in its yard (0 = none; half of them on each side), what each stage of that takes, and barrels of
 ## powder in its magazine. A barrel is good for one broadside.
 @export var guns := 0
 @export var arms_cost: Dictionary[StringName, int] = {}
+## It is built with its one big gun at the bow, which fires ahead (Cannonade.AHEAD) and never leaves it; and what the last
+## stage of building takes besides everything else.
+@export var bow_gun := false
+@export var last_cost: Dictionary[StringName, int] = {}
 @export var powder := 0
 ## Compared with the others.
 @export var speed := 1.0

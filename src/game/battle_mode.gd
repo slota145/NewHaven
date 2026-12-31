@@ -292,6 +292,9 @@ func _sail(rudder: float, delta: float) -> void:
 			helm.ships.append([s.at, s.yaw, s.hull.half_long, s.hull.half_width, true])
 	var course := helm.yaw
 	var wish := _mode.controls.sails
+	if me.kicked:
+		me.kicked = false
+		helm.speed = BattleShip.thrown_back(helm.speed)
 	helm.step(0.0 if me.struck else rudder, 0.0 if me.struck else wish, delta)
 	if _helm_mode.side:
 		_mode.rig.rotate_by(wrapf(helm.yaw - course, -PI, PI))
@@ -390,10 +393,10 @@ func aim() -> void:
 	_helm_mode.side = side
 	if side:
 		var rig := _mode.rig
-		_helm_mode.shot = battle.helped(side, rig.yaw + PI, ShipLook.of(boat().kind).gun_eye.y / tan(maxf(rig.walk_pitch, 0.05)))
+		_helm_mode.shot = battle.helped(side, rig.yaw + PI - _helm_mode.aside(), _helm_mode.reach())
 		_friend = battle.friend_in_way(battle.flagship(), side, _helm_mode.shot)
 		_target = not _friend and battle.would_hit(battle.flagship(), side, _helm_mode.shot) > 0
-	_mode.controls.gun_word("Spójrz w bok" if side == 0 else "Lewa burta" if side > 0 else "Prawa burta")
+	_mode.controls.gun_word(("Spójrz przed dziób" if Gunnery.bow_gun(boat()) else "Spójrz w bok") if side == 0 else HelmMode.word(side))
 	_mode.controls.hush(side == 0 or _friend or battle.waits(battle.flagship(), side))
 
 
@@ -407,7 +410,7 @@ func fire() -> void:
 	if state != State.FIGHT:
 		return
 	if side == 0:
-		_mode.controls.note("Spójrz w bok, za burtę, a działa same się wycelują.")
+		_mode.controls.note("Spójrz przed dziób i skieruj go na Kruka. Resztę zrobi działo." if Gunnery.bow_gun(boat()) else "Spójrz w bok, za burtę, a działa same się wycelują.")
 	elif _friend:
 		_mode.controls.note(IN_LINE)
 	elif battle.waits(battle.flagship(), side):

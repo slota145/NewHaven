@@ -374,6 +374,14 @@ func _initialize() -> void:
 	_ship(&"caravel", "Karawelka pocztowa", "Zamów karawelkę", "Szybka jak plotka. Co dwa dni przywozi list, zwykle o to, czego mamy pod dostatkiem, i wieści, co będzie szukane w następnej porze roku.",
 		{&"wood": 4, &"planks": 8}, 0, 2.2, &"mail",
 		["Jaskółka", "Poczta Pantoflowa", "Znaczek", "Polecona", "Zwrot do Nadawcy", "Pieczątka", "Szybki Liścik", "Gołąbek", "Bardzo Pilne", "Plotkara", "Dobra Nowina", "Ptasia Poczta"], 1.5, false, {"lookout": 260.0, "tar": 3, "cloth": 6})
+	_ship(&"schooner", "Szkuner", "Zamów szkuner", "Smukły, tani i szybki jak plotka o cieście. Zabiera do 36 sztuk towarów, ale na Stary Kontynent i z powrotem śmiga, zanim koga zdąży zdjąć czapkę.",
+		{&"wood": 3, &"planks": 6}, 36, 2.05, &"goods",
+		["Delfin", "Chyża Hela", "Wiatr w Kieszeni", "Już Lecę", "Smukła Zuzia", "Śmigły Śledź", "Dwa Maszty Temu", "Bryza", "Spóźnialska", "Ostatni Dzwonek", "Lekka Ręka", "Gonitwa"], 1.45, false,
+		{"lookout": 270.0, "tar": 3, "fittings": 3, "cloth": 8, "guns": 4, "powder": 2, "arms_cost": {&"planks": 3, &"cannon": 1} as Dictionary[StringName, int]})
+	_ship(&"gunboat", "Kanonierka", "Zamów kanonierkę", "Mała łódź z wielkim działem na dziobie. Po każdym strzale odjeżdża do tyłu, więc celuje i cofa się jednocześnie. Towarów nie wozi, za to w bitwie jedna jej kula robi dziurę jak drzwi.",
+		{&"wood": 3, &"planks": 5}, 0, 2.1, &"",
+		["Wróbelek", "Mała Złośnica", "Duże Bum", "Kichnięcie", "Pchła", "Groźna Kasia", "Korek od Wina", "Rakieta Babci", "Niedoceniana", "Cofnij Się", "Huk i Spółka", "Cicha Woda"], 0.95, false,
+		{"half_long": 5, "privilege": &"black_powder", "tar": 3, "cloth": 4, "guns": 1, "powder": 3, "bow_gun": true, "last_cost": {&"cannon": 3} as Dictionary[StringName, int]})
 	_ship(&"brig", "Bryg handlowy", "Zamów bryg", "Dwa maszty i ładownia jak stodoła: 240 sztuk towarów w jednym rejsie na Stary Kontynent. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
 		{&"wood": 14, &"planks": 26}, 240, 3.4, &"goods",
 		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true, {"lookout": 290.0, "cloth": 16, "tar": 6, "fittings": 6, "guns": 8, "powder": 3, "arms_cost": {&"planks": 8, &"cannon": 2} as Dictionary[StringName, int]})

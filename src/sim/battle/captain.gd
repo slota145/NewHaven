@@ -12,6 +12,8 @@ const COMES := 78.0
 const THINKS := 4
 ## An enemy that somebody else is after already counts as so much farther away (m).
 const TAKEN := 38.0
+## With one gun at the bow: it points that at the enemy, and nearer than this it goes away while it loads.
+const AWAY := 52.0
 ## In a line behind the governor: from stem to stern (m), and how much quicker who is late may sail.
 const LINE := 17.0
 const HURRIES := 1.18
@@ -46,7 +48,7 @@ func step(battle: SeaBattle, me: BattleShip) -> void:
 	var turn := 0.0
 	match orders:
 		SeaBattle.Orders.ATTACK:
-			turn = _attack(me, enemy)
+			turn = _attack(battle, me, enemy)
 		SeaBattle.Orders.FOLLOW:
 			turn = _follow(battle, me)
 		SeaBattle.Orders.BACK:
@@ -76,10 +78,12 @@ func _choose(battle: SeaBattle, me: BattleShip) -> BattleShip:
 
 
 ## Towards the other from afar, side on at the right distance, away when too near.
-func _attack(me: BattleShip, enemy: BattleShip) -> float:
+func _attack(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> float:
 	var to := enemy.at - me.at
 	var d := to.length()
 	var straight := atan2(to.x, to.y)
+	if me.hull.bow_gun:
+		return _point(battle, me, enemy, d)
 	var off := PI * 0.5
 	if d > LIKES:
 		off = lerpf(PI * 0.5, 0.15, smoothstep(LIKES, COMES, d))
@@ -91,6 +95,20 @@ func _attack(me: BattleShip, enemy: BattleShip) -> float:
 		_way = 1 if absf(one) < absf(other) else -1
 	me.order = hurry * (0.7 if d < LIKES and d > NEAREST else 1.0)
 	return one if _way > 0 else other
+
+
+## A gunboat: its bow towards where the enemy will be, and away from it while the big gun is loaded.
+func _point(battle: SeaBattle, me: BattleShip, enemy: BattleShip, d: float) -> float:
+	var there := enemy.ahead_in(d / Cannonade.SPEED * SeaBattle.TICK_SECONDS)
+	var to := Vector2(there.x, there.y) - me.at
+	var straight := atan2(to.x, to.y)
+	var loading := battle.waits(me, Cannonade.AHEAD, loads)
+	if loading and d < AWAY or d < NEAREST * 0.75:
+		me.order = 1.0
+		_way = 1 if wrapf(straight - me.yaw, -PI, PI) < 0.0 else -1
+		return wrapf(straight + _way * 2.2 - me.yaw, -PI, PI)
+	me.order = hurry if d > LIKES + 14.0 else 0.35
+	return wrapf(straight - me.yaw, -PI, PI)
 
 
 ## In the wake of the one before it, the first one behind the governor.
@@ -153,7 +171,7 @@ func _around(battle: SeaBattle, me: BattleShip, turn: float) -> float:
 
 
 func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
-	for side: int in [-1, 1]:
+	for side: int in Gunnery.ways(me.boat):
 		var k := Gunnery.at(side)
 		if battle.waits(me, side, loads):
 			_ready_since[k] = -1

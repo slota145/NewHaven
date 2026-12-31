@@ -173,7 +173,7 @@ func _look_out() -> void:
 	for id: int in _sim.fleet.boats:
 		var boat: Boat = _sim.fleet.boats[id]
 		var def := _sim.fleet.def_of(boat.kind)
-		if boat.phase == Boat.Phase.SAIL and (def.big or id == _sim.fleet.guests.boat_id):
+		if boat.phase == Boat.Phase.SAIL and (def.big or Gunnery.armed(boat) or id == _sim.fleet.guests.boat_id):
 			_greet(id, boat.end_tick(), id == _sim.fleet.guests.boat_id, Gunnery.EARLIER if _sim.gunnery.ready(boat) else 0)
 
 

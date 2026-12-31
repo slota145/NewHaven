@@ -10,6 +10,8 @@ const LONGEST_NAME := 20
 ## What is built (ShipDef), and the goods for each stage.
 var kind: StringName = &"cutter"
 var cost: Dictionary[StringName, int] = {}
+## What the last stage takes besides that (the gun of a gunboat).
+var last_cost: Dictionary[StringName, int] = {}
 var name := ""
 ## Stages that are done.
 var stage := 0
@@ -26,7 +28,11 @@ var called_off := false
 
 ## Goods for one stage of what stands on the slipway (of a cutter, when nothing does).
 static func stage_cost(b: Building, def: BuildingDef) -> Dictionary[StringName, int]:
-	return def.recipe_inputs if b.order == null or b.order.cost.is_empty() else b.order.cost
+	if b.order == null or b.order.cost.is_empty():
+		return def.recipe_inputs
+	if b.order.last_cost.is_empty() or b.order.stage < b.order.stages() - 1:
+		return b.order.cost
+	return b.order.cost.merged(b.order.last_cost)
 
 
 func ready() -> bool:
@@ -52,6 +58,8 @@ static func built(b: Building, def: BuildingDef, alpha := 0.0) -> float:
 
 func to_dict() -> Dictionary:
 	var d := {"name": name, "kind": kind, "cost": cost.duplicate(), "stage": stage, "launch": launch_tick}
+	if not last_cost.is_empty():
+		d["last"] = last_cost.duplicate()
 	if ship:
 		d["refit"] = {"ship": ship, "boat": boat.duplicate(true), "arm": arm, "waits": waits, "off": called_off}
 	return d
@@ -63,6 +71,8 @@ static func from_dict(d: Dictionary) -> ShipOrder:
 	o.kind = StringName(d.get("kind", "cutter"))
 	for good: Variant in d.get("cost", {}):
 		o.cost[StringName(good)] = int(d["cost"][good])
+	for good: Variant in d.get("last", {}):
+		o.last_cost[StringName(good)] = int(d["last"][good])
 	o.stage = int(d["stage"])
 	o.launch_tick = int(d.get("launch", -1))
 	var r: Dictionary = d.get("refit", {})

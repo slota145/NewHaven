@@ -13,6 +13,9 @@ const RADIUS := 1.55
 const DASHES := 10
 const DOTS := 9
 const LIFT := 0.35
+## Balls and splashes of the big gun of a gunboat, and the splash of its bow.
+const BIG := 1.7
+const BOW := 0.42
 const READY := Color(1.0, 0.86, 0.42, 0.95)
 ## It would hit a barrel.
 const ON_TARGET := Color(0.45, 1.0, 0.5, 0.95)
@@ -107,18 +110,18 @@ static func ball(from: Vector3, to: Vector3, u: float) -> Vector3:
 
 
 ## t: ticks since its bang; takes: ticks in the air.
-func fly(from: Vector3, to: Vector3, t: float, takes: float) -> void:
+func fly(from: Vector3, to: Vector3, t: float, takes: float, size := 1.0) -> void:
 	if t < 0.0 or t > takes or _ball_n >= BALLS:
 		return
-	_balls.set_instance_transform(_ball_n, Transform3D(Basis.IDENTITY, ball(from, to, t / takes)))
+	_balls.set_instance_transform(_ball_n, Transform3D(Basis.from_scale(Vector3.ONE * size), ball(from, to, t / takes)))
 	_ball_n += 1
 	for i: int in TRAIL:
 		var before := t - 0.16 * (i + 1)
 		if before > 0.0:
-			_drop(ball(from, to, before / takes), 0.2 - 0.03 * i, i)
+			_drop(ball(from, to, before / takes), (0.2 - 0.03 * i) * size, i)
 
 
-func splash(at: Vector3, t: float, id: int) -> void:
+func splash(at: Vector3, t: float, id: int, size := 1.0) -> void:
 	var s := t * BatteryView.SECOND
 	if s < 0.0 or t > Cannonade.SPLASH:
 		return
@@ -126,19 +129,19 @@ func splash(at: Vector3, t: float, id: int) -> void:
 		var a := RegionGenerator.hash01(83, i, id) * TAU
 		var far := RegionGenerator.hash01(84, i, id)
 		# the middle goes high, the rest falls over all around
-		var up := lerpf(11.5, 3.6, far) * lerpf(0.75, 1.0, RegionGenerator.hash01(85, i, id))
+		var up := lerpf(11.5, 3.6, far) * lerpf(0.75, 1.0, RegionGenerator.hash01(85, i, id)) * lerpf(1.0, sqrt(size), 0.8)
 		var y := up * s - 4.9 * s * s
 		if y < -0.1:
 			continue
-		var out := (0.25 + lerpf(0.5, 2.3, far) * s)
-		_drop(at + Vector3(cos(a) * out, y, sin(a) * out), lerpf(0.62, 0.28, far) * (1.0 - 0.35 * s), i + id)
+		var out := (0.25 + lerpf(0.5, 2.3, far) * s) * (size if size > 1.0 else 1.0 + (1.0 - size))
+		_drop(at + Vector3(cos(a) * out, y, sin(a) * out), lerpf(0.62, 0.28, far) * (1.0 - 0.35 * s) * lerpf(1.0, size, 0.7), i + id)
 	# foam that spreads on the water
 	var fades := 1.0 - smoothstep(0.45, 1.0, t / Cannonade.SPLASH)
 	for i: int in 16:
 		var a := i * TAU / 16.0
-		var out := 0.6 + 2.2 * (1.0 - exp(-s * 1.8))
+		var out := 0.6 + 2.2 * (1.0 - exp(-s * 1.8)) * size
 		_drop(at + Vector3(cos(a) * out, 0.02, sin(a) * out), 0.5 * fades, i)
-	if absi(id) % 4 == 0 and _fish_n < FISH:
+	if absi(id) % 4 == 0 and size >= 1.0 and _fish_n < FISH:
 		var y := 7.6 * s - 4.9 * s * s
 		if y > -0.3:
 			_fish.set_instance_transform(_fish_n, Transform3D(Basis(Vector3.UP, id * 1.3) * Basis(Vector3.RIGHT, -1.2 + s * 5.0) * Basis.from_scale(Vector3.ONE * 1.5), at + Vector3(sin(id * 1.3) * s * 1.6, y, cos(id * 1.3) * s * 1.6)))

@@ -123,6 +123,7 @@ func order(building_id: int, name: String, kind: StringName = &"cutter") -> bool
 	b.order = ShipOrder.new()
 	b.order.kind = def.id
 	b.order.cost = def.stage_cost.duplicate()
+	b.order.last_cost = def.last_cost.duplicate()
 	b.order.name = name.strip_edges().left(ShipOrder.LONGEST_NAME)
 	if b.order.name == "":
 		b.order.name = free_name(def.id)
@@ -160,9 +161,13 @@ func cancel(building_id: int) -> void:
 
 func _give_back(b: Building) -> void:
 	var stages := b.order.stage + (1 if b.cycle_active else 0)
+	# no gun is lost
+	for good: StringName in b.order.last_cost:
+		_sim.stockpile.add(good, (b.order.last_cost[good] if stages >= ShipOrder.STAGES else 0) + b.input.get(good, 0))
+		b.input.erase(good)
 	if _sim.setup.free_building:
 		return
-	var cost := ShipOrder.stage_cost(b, _def(b))
+	var cost := _def(b).recipe_inputs if b.order.cost.is_empty() else b.order.cost
 	for good: StringName in cost:
 		@warning_ignore("integer_division")
 		_sim.stockpile.add(good, cost[good] * stages / 2)
@@ -358,6 +363,7 @@ func _launch(b: Building) -> void:
 		_next_id += 1
 		boat.name = b.order.name
 		boat.kind = b.order.kind
+		boat.guns = 1 if def_of(boat.kind).bow_gun else 0
 	boat.phase = Boat.Phase.SLIDE
 	boat.yard = b.id
 	# faster and faster down the slipway, then the water stops it. The stern goes first.

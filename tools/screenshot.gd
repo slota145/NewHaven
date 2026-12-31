@@ -251,6 +251,10 @@ func _run() -> void:
 		await _woad_field(game, out, part)
 		quit()
 		return
+	if part.begins_with("small_"):
+		await _small(game, out, part)
+		quit()
+		return
 	if part.begins_with("dress_"):
 		await _dresses(game, out, part)
 		quit()
@@ -2200,6 +2204,9 @@ func _stroll(game: Node, out: String, part: String) -> void:
 					if aims:
 						mode.controls.stick = Vector2.ZERO
 						mode.controls.sails = 0.5
+						if kind == &"gunboat":
+							await _big_bang(game, mode, out)
+							return
 						if targets:
 							await _barrels(game, mode, out)
 							return
@@ -8680,7 +8687,10 @@ func _woad_field(game: Node, out: String, part: String) -> void:
 	_save(out, "work_wide")
 
 
-## Sailors at every part of a new dress: on a cog (dress_work) or a galleon (dress_work_big).
+## Sailors at every part of a new dress: on a cog (dress_work), a galleon (dress_work_big) or another (dress_work_<kind>).
+var _dressed: StringName
+
+
 func _dress_work(game: Node, out: String, big: bool, later: bool) -> void:
 	var sim: Simulation = game.runner.simulation
 	var job := sim.dressing
@@ -8698,7 +8708,7 @@ func _dress_work(game: Node, out: String, big: bool, later: bool) -> void:
 			sim.roads.build(plan.from, plan.to, RoadSystem.Kind.QUAY_HIGH if big else RoadSystem.Kind.PIER_LOW)
 			break
 	sim.stockpile.add_all({&"gold": 90, &"wool": 90, &"planks": 90, &"bread": 900} as Dictionary[StringName, int])
-	var boat := sim.fleet.appear(&"galleon" if big else &"cog", "Pękata Berta")
+	var boat := sim.fleet.appear(_dressed if _dressed else &"galleon" if big else &"cog", "Pękata Berta")
 	if boat == null:
 		print("no pier for the ship")
 		return
@@ -8745,6 +8755,7 @@ func _dresses(game: Node, out: String, part: String) -> void:
 		boat.sun = i == 2
 		sim.fleet.boats[boat.id] = boat
 	if part.begins_with("dress_work"):
+		_dressed = part.trim_prefix("dress_work_").trim_suffix("_late") if part.contains("schooner") or part.contains("gunboat") else ""
 		await _dress_work(game, out, part.contains("big"), part.ends_with("late"))
 		return
 	if part == "dress_ui":
@@ -8768,6 +8779,12 @@ func _dresses(game: Node, out: String, part: String) -> void:
 	for b: Boat in sim.fleet.boats.values():
 		if b.kind == kind:
 			one = b
+	if one == null:
+		one = Boat.new()
+		one.id = 77
+		one.kind = kind
+		one.name = "Lekka Ręka"
+		one.guns = sim.gunnery.guns_of(one) if part.ends_with("_war") or kind == &"gunboat" else 0
 	for i: int in 11:
 		var dress: Dictionary[StringName, StringName] = {}
 		if i < 10:
@@ -9520,7 +9537,11 @@ func _open_sea(game: Node, mode: StrollMode, out: String) -> void:
 		mode.controls.stick = Vector2(clampf(-(over - want) * 2.0, -1, 1), 0)
 		mode.controls.sails = 0.7
 		rig.yaw = atan2(to.x, to.y) + PI
-		rig.walk_pitch = clampf(atan(5.8 / maxf(to.length(), 8.0)), 0.07, 0.5)
+		if Gunnery.bow_gun(me.boat):
+			mode.controls.stick.x = clampf(-over * 2.0, -1, 1)
+			mode.controls.sails = 0.7 if to.length() > 45.0 else 0.2
+			rig.yaw = me.yaw + PI + HelmMode.BOW_ASIDE
+		rig.walk_pitch = clampf(atan((HelmMode.BOW_EYE if Gunnery.bow_gun(me.boat) else 5.8) / maxf(to.length(), 8.0)), 0.07, 0.5)
 		run.call(0.05)
 		if sea.ship_ready():
 			mode.ship.fire()
@@ -9576,7 +9597,7 @@ func _whole_fleet(game: Node, mode: StrollMode, out: String) -> void:
 	for i: int in 4:
 		var mate := Boat.new()
 		mate.id = 10 + i
-		mate.kind = &"galleon" if i == 1 else &"brig"
+		mate.kind = [&"brig", &"galleon", &"schooner", &"gunboat"][i]
 		mate.name = ["Gruba Wanda", "Postrach Śledzi", "Kapitan Naleśnik", "Niezatapialny 2"][i]
 		mate.guns = sim.gunnery.guns_of(mate)
 		mate.powder = 3
@@ -9727,3 +9748,162 @@ func _around(game: Node, at: Vector2, yaw: float, out: String, word: String, sca
 		await _frames(3)
 		_save(out, "%s_%d" % [word, i])
 		cam.queue_free()
+
+
+## The schooner and the gunboat: small_look_<kind> (with sails), small_war_<kind> (the warship, sails furled).
+func _small(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var map := sim.region
+	sim.setup.free_building = true
+	sim.weather.forced = 0.0
+	if part.begins_with("small_look_") or part.begins_with("small_war_"):
+		var war := part.begins_with("small_war_")
+		var kind := StringName(part.get_slice("_", 2))
+		var shape := RegionShape.of(map)
+		var at := Vector2(shape.bay_x, shape.coast_z(roundi(shape.bay_x)) + 30.0)
+		var boat := Boat.new()
+		boat.id = 70
+		boat.kind = kind
+		boat.name = "Smukła Zuzia" if kind == &"schooner" else "Mała Złośnica"
+		boat.add_key(0.0, at, 0.0)
+		boat.place = Vector3i(roundi(at.x * 100), roundi(at.y * 100), 0)
+		boat.has_place = true
+		boat.phase = Boat.Phase.MOORED
+		boat.out = Vector2i(1, 0)
+		boat.guns = sim.fleet.def_of(kind).guns if war or kind == &"gunboat" else 0
+		sim.fleet.boats[boat.id] = boat
+		sim.fleet.refresh()
+		_hour(sim, 11)
+		_look(game, map.index(roundi(at.x), roundi(at.y)), 60.0, 26.0)
+		await _frames(20)
+		game.fleet_view.set_process(false)
+		var node: FleetView.Ship3D = game.fleet_view._nodes[70]
+		node.rig.pose(0.0 if war else 1.0, 0.3)
+		for view: Array in [["side", 90.0, 24.0], ["bow", 28.0, 20.0], ["stern", 215.0, 20.0], ["deck", 60.0, 11.0], ["back", 160.0, 12.0], ["other", 300.0, 13.0]]:
+			_look(game, map.index(roundi(at.x), roundi(at.y)), view[1], view[2])
+			game.rig.target.y += 3.5 if (view[2] as float) > 14.0 else 1.5
+			await _frames(5)
+			_save(out, str(view[0]))
+		return
+	sim.population.add_settlers(8, 4)
+	sim.stockpile.add_all({&"bread": 1900, &"wood": 300, &"planks": 700, &"iron": 200, &"fish": 60, &"cannon": 20, &"powder": 12} as Dictionary[StringName, int])
+	sim.privileges.granted.append(&"black_powder")
+	var def: BuildingDef = sim.building_defs[&"shipyard"]
+	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(map.size * 0.5), map.size - 40), 70)
+	var yard: Building = sim.buildings.buildings[sim.buildings.place(&"shipyard", Vector2i(spot.x, spot.y), spot.z)]
+	_done_at_once(sim, yard)
+	map.remove_trees_in(yard.rect().grow(12))
+	game.region_view.rebuild_trees(PackedInt32Array(range(map.size * map.size)))
+	yard.wanted_workers = 4
+	sim.workforce.mark_changed()
+	var c := map.index(int(ShoreFace.at(yard, 0.0, 1.0).x), int(ShoreFace.at(yard, 0.0, 1.0).y))
+	var yaw := yard.rotation * 90.0
+	var kind := StringName(part.get_slice("_", 2))
+	if part == "small_ui":
+		_hour(sim, 10)
+		game.build_tool.selected.emit(yard.id)
+		for id: StringName in [&"schooner", &"gunboat"]:
+			game.building_panel._choose_ship(sim.ship_defs[id], game.building_panel._ship_cards[id])
+			await _frames(14)
+			_save(out, "order_%s" % id)
+		return
+	if part.begins_with("small_yard_"):
+		sim.fleet.order(yard.id, "", kind)
+		_hour(sim, 10)
+		for goal: Array in [[1, 0.95], [2, 0.95], [4, 0.5], [5, 0.9], [6, 0.8]]:
+			yard.order.stage = goal[0]
+			yard.cycle_active = true
+			yard.work = roundi(ProductionSystem.cycle_work(yard, def) * float(goal[1]))
+			yard.status = ProductionSystem.Status.WORKING
+			_arrive(game)
+			_look(game, c, yaw + (38.0 if goal[0] != 5 else -50.0), 17.0)
+			await _frames(14)
+			_save(out, "stage_%d" % goal[0])
+		return
+	var boat := Boat.new()
+	boat.id = 1
+	boat.kind = kind
+	boat.name = "Smukła Zuzia"
+	boat.phase = Boat.Phase.REST
+	boat.yard = yard.id
+	boat.add_key(sim.tick - 100, ShoreFace.at(yard, 0.0, float(sim.fleet.afloat(yard))), yaw + 180.0)
+	for dx: int in [-24, -30, 28, 34, 40]:
+		var x := yard.origin.x + dx
+		var z := map.size - 1
+		while z > 0 and map.is_water(x, z):
+			z -= 1
+		var plan := sim.roads.plan(Vector2i(x, z), Vector2i(x + 2, mini(z + 22, map.size - 2)), RoadSystem.Kind.PIER_LOW)
+		if plan.problem == RoadSystem.Problem.NONE:
+			sim.roads.build(plan.from, plan.to, RoadSystem.Kind.PIER_LOW)
+			break
+	sim.fleet.boats[1] = boat
+	_hour(sim, 9)
+	while boat.phase != Boat.Phase.MOORED:
+		sim.step()
+	if part.begins_with("small_haul_") or part.begins_with("small_guns_"):
+		sim.gunnery.order(yard.id, 1, true)
+		while boat.phase != Boat.Phase.HAUL:
+			sim.step()
+		if part.begins_with("small_haul_"):
+			for gone: float in [0.45, 0.95]:
+				while sim.tick < lerpf(boat.start_tick(), boat.end_tick(), gone):
+					sim.step()
+				_arrive(game)
+				for view: Array in [["wide", 50.0, 22.0], ["near", 150.0, 13.0], ["side", 250.0, 13.0]]:
+					var at := ShoreFace.at(yard, 0.0, 2.0 if view[0] == "wide" else -4.5)
+					_look(game, map.index(int(at.x), int(at.y)), yaw + float(view[1]), view[2])
+					await _frames(14)
+					_save(out, "haul_%d_%s" % [roundi(gone * 100), view[0]])
+			return
+		while yard.order.waits:
+			sim.step()
+		yard.input[&"planks"] = 60
+		yard.input[&"cannon"] = 12
+		_hour(sim, 10)
+		for goal: Array in [[0, 0.6], [1, 0.2], [2, 0.7], [3, 0.8]]:
+			yard.order.stage = goal[0]
+			yard.cycle_active = true
+			yard.work = roundi(ProductionSystem.cycle_work(yard, def) * float(goal[1]))
+			yard.status = ProductionSystem.Status.WORKING
+			_arrive(game)
+			_look(game, c, yaw + (42.0 if goal[0] != 2 else -50.0), 16.0)
+			await _frames(14)
+			_save(out, "guns_%d" % goal[0])
+
+
+## The gunboat fires: as the governor sees it, and from the side.
+func _big_bang(game: Node, mode: StrollMode, out: String) -> void:
+	var sim: Simulation = mode.sim
+	var ship := mode.ship.helm
+	ship.at.y -= 10.0
+	mode.controls.sails = 0.6
+	var tick := func(n: int) -> void:
+		for i: int in n:
+			sim.step()
+			for k: int in 6:
+				mode.controls.untouched = 9.0
+				mode.step(0.05)
+				game.rig._process(0.05)
+	tick.call(14)
+	await _frames(3)
+	_save(out, "gun_0")
+	mode.ship.fire()
+	sim.apply_commands()
+	tick.call(4)
+	for i: int in 7:
+		await _frames(2)
+		_save(out, "gun_%d" % (i + 1))
+		mode.controls.hide()
+		var at := Vector3(ship.at.x, 3.2, ship.at.y)
+		var camera := Camera3D.new()
+		game.add_child(camera)
+		camera.position = at + Vector3(cos(ship.yaw), 0.22, -sin(ship.yaw)) * 17.0
+		camera.look_at(at)
+		camera.make_current()
+		await _frames(2)
+		_save(out, "side_%d" % (i + 1))
+		camera.queue_free()
+		(game.rig.camera as Camera3D).make_current()
+		mode.controls.show()
+		tick.call(1 if i < 3 else 2)
+		print("triangles speed ", ship.speed)

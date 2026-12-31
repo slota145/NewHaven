@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="ShipDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/ship_def.gd" id="1_o6ed7"]
+
+[resource]
+script = ExtResource("1_o6ed7")
+id = &"schooner"
+display_name = "Szkuner"
+ordered = "Zamów szkuner"
+description = "Smukły, tani i szybki jak plotka o cieście. Zabiera do 36 sztuk towarów, ale na Stary Kontynent i z powrotem śmiga, zanim koga zdąży zdjąć czapkę."
+stage_cost = Dictionary[StringName, int]({
+&"planks": 6,
+&"wood": 3
+})
+hold = 36
+half_width = 2.05
+trades = true
+lookout = 270.0
+tar = 3
+fittings = 3
+cloth = 8
+guns = 4
+arms_cost = Dictionary[StringName, int]({
+&"cannon": 1,
+&"planks": 3
+})
+powder = 2
+speed = 1.45
+names = Array[String](["Delfin", "Chyża Hela", "Wiatr w Kieszeni", "Już Lecę", "Smukła Zuzia", "Śmigły Śledź", "Dwa Maszty Temu", "Bryza", "Spóźnialska", "Ostatni Dzwonek", "Lekka Ręka", "Gonitwa"])

@@ -102,11 +102,13 @@ static func line(entry: Dictionary) -> String:
 		"ship_fitted":
 			return "„%s” ma żelazne okucia. Do ładowni wchodzi więcej, a załoga puka w burty i kiwa głowami." % a
 		"ship_arms":
-			return "„%s” płynie do dużej stoczni po działa. Mewy pytają, po co, i nie czekają na odpowiedź." % a
+			return "„%s” płynie do stoczni po działa. Mewy pytają, po co, i nie czekają na odpowiedź." % a
 		"ship_disarms":
 			return "„%s” oddaje działa. Płynie do stoczni, żeby znowu być zwyczajnym statkiem." % a
 		"ship_armed":
 			return "„%s” jest okrętem wojennym! Dział: %s. Kanonierzy już ćwiczą zatykanie uszu." % [a, b]
+		"first_bang":
+			return "BUM! Kanonierka „%s” strzeliła i odjechała do tyłu. Załoga twierdzi, że tak właśnie miało być." % a
 		"first_broadside":
 			return "Pierwsza salwa burtowa! „%s” zniknął we własnym dymie, a potem wypłynął z niego bardzo z siebie zadowolony." % a
 		"first_target":
@@ -365,7 +367,7 @@ static func symbol(kind: String) -> String:
 			return "shield"
 		"ship_arms", "ship_disarms", "ship_dressed":
 			return "anchor"
-		"ship_armed", "first_broadside", "first_target", "target_row", "first_raven", "raven_beaten", "ship_mended":
+		"ship_armed", "first_broadside", "first_bang", "first_target", "target_row", "first_raven", "raven_beaten", "ship_mended":
 			return "shield"
 		"first_salute":
 			return "bell"

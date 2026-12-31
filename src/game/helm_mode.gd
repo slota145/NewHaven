@@ -25,6 +25,10 @@ const RAMMED := ["Taranowanie się nie liczy! Bosman udaje, że nie widział.", 
 ## The look has to be so far to a side for its guns to aim, and a little less to go on aiming.
 const ASIDE_ON := 0.68
 const ASIDE_OFF := 0.58
+## With a gun at the bow: so near to straight ahead it aims, as if one looked from so high (m).
+const BOW_LOOK := 0.75
+const BOW_EYE := 17.0
+const BOW_ASIDE := 0.24
 ## The look comes round by itself after so many seconds, later while somebody aims.
 const BACK := 1.6
 const BACK_AIMING := 9.0
@@ -60,6 +64,8 @@ var _over := 0.0
 var _volley := -1
 var _rammed := 0
 var _rail := 1
+## The boat has been thrown back by the last shot.
+var _kicked := false
 var sea: BattleMode
 
 
@@ -143,7 +149,7 @@ func _step_aboard() -> void:
 	rig.walk_reach = Vector2(7.0, 42.0)
 	rig.walk_distance = def.half_long * 1.5 + 8.0
 	rig.distance = rig.walk_distance
-	rig.walk_pitch = 0.5
+	rig.walk_pitch = 0.36 if Gunnery.bow_gun(_boat) else 0.5
 	_mode.controls.note("„%s” odbija od brzegu. Trzymaj kapelusz!" % _boat.name)
 
 
@@ -219,14 +225,30 @@ func _aim() -> void:
 		side = before
 		side = looks_over()
 		if side:
-			shot = Cannonade.aim(helm.at, helm.yaw, side, bearing, ShipLook.of(_boat.kind).gun_eye.y / tan(maxf(_mode.rig.walk_pitch, 0.05)))
+			shot = Cannonade.aim(helm.at, helm.yaw, side, bearing - aside(), reach())
 			free = Cannonade.clear(_sim, shot, Gunnery.sides(_boat), side, _boat.id) and not _boats_near()
 	if state == State.STEERING and Gunnery.armed(_boat):
-		_mode.controls.gun_word("Na wiwat" if side == 0 or not free else "Lewa burta" if side > 0 else "Prawa burta")
+		_mode.controls.gun_word("Na wiwat" if side == 0 or not free else word(side))
 
 
-## The side the look goes over (0 = ahead or astern).
+static func word(over: int) -> String:
+	return "Wielkie działo" if over == Cannonade.AHEAD else "Lewa burta" if over > 0 else "Prawa burta"
+
+
+## How far the guns would shoot by the height of the look. With a gun at the bow the picture stays behind the ship.
+func reach() -> float:
+	return (BOW_EYE if side == Cannonade.AHEAD else ShipLook.of(sea.boat().kind).gun_eye.y) / tan(maxf(_mode.rig.walk_pitch, 0.05))
+
+
+## So much to the side one looks past the sails, but the big gun is not meant to.
+func aside() -> float:
+	return BOW_ASIDE if Gunnery.bow_gun(sea.boat()) else 0.0
+
+
+## The side the look goes over (0 = ahead or astern), or ahead with a gun at the bow.
 func looks_over() -> int:
+	if Gunnery.bow_gun(sea.boat()):
+		return Cannonade.AHEAD if absf(wrapf(_mode.rig.yaw + PI - BOW_ASIDE - helm.yaw, -PI, PI)) < BOW_LOOK else 0
 	var over := sin(_mode.rig.yaw + PI - helm.yaw)
 	var to := 1 if over > 0.0 else -1
 	return to if absf(over) > (ASIDE_OFF if side == to else ASIDE_ON) else 0
@@ -243,8 +265,9 @@ func _boats_near() -> bool:
 
 func _show_aim(delta: float) -> void:
 	var marks := _fleet.cannonade
-	_over = move_toward(_over, 1.0 if side else 0.0, delta * 1.7)
-	if side:
+	var over := side != 0 and side != Cannonade.AHEAD
+	_over = move_toward(_over, 1.0 if over else 0.0, delta * 1.7)
+	if over:
 		_rail = side
 	if sea.there():
 		sea.show_aim()
@@ -314,10 +337,11 @@ func step(rudder: float, delta: float) -> void:
 				if _sim.gunnery.may_go_out(_boat):
 					_mode.controls.note("Za zatoką widziano zielone żagle Bractwa Kruka. Gdy się odważysz: „Na morze!”")
 				elif Gunnery.armed(_boat):
-					_mode.controls.note("Bosman wystawił tarcze z beczek. Spójrz w bok, a działa wycelują!")
+					_mode.controls.note("Bosman wystawił tarcze z beczek. Ustaw na nie dziób i trzymaj się relingu!" if Gunnery.bow_gun(_boat) else "Bosman wystawił tarcze z beczek. Spójrz w bok, a działa wycelują!")
 		State.STEERING:
 			_note_ships()
 			var course := helm.yaw
+			_throw_back()
 			helm.step(rudder, _mode.controls.sails, delta)
 			if side:
 				_mode.rig.rotate_by(wrapf(helm.yaw - course, -PI, PI))  # who aims turns with the ship
@@ -356,10 +380,21 @@ func step(rudder: float, delta: float) -> void:
 	_come_round(delta)
 
 
+## The bang of the big gun, and the boat goes astern.
+func _throw_back() -> void:
+	var t := _sim.gunnery.since(_boat, Cannonade.AHEAD) if Gunnery.bow_gun(_boat) else -1
+	if t < Gunnery.bang(0):
+		_kicked = false
+	elif not _kicked:
+		_kicked = true
+		if t < Gunnery.bang(0) + 4:
+			helm.speed = BattleShip.thrown_back(helm.speed)
+
+
 func _come_round(delta: float) -> void:
-	if _mode.controls.untouched > (BACK_AIMING if side else BACK):
+	if _mode.controls.untouched > (BACK_AIMING if side and side != Cannonade.AHEAD else BACK):
 		var rig := _mode.rig
-		rig.rotate_by(wrapf(_pose().z + PI + ASIDE - rig.yaw, -PI, PI) * (1.0 - exp(-delta * 1.1)))
+		rig.rotate_by(wrapf(_pose().z + PI + (BOW_ASIDE if Gunnery.bow_gun(sea.boat()) else ASIDE) - rig.yaw, -PI, PI) * (1.0 - exp(-delta * 1.1)))
 
 
 ## Its people come back from the tavern or put the scrubbing brush away first.

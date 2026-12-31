@@ -41,6 +41,8 @@ var loose_ropes := Vector2(-9.0, -4.45)
 var wake := 0.5
 ## Up to where the hull is tarred (m): below its painted belt.
 var tar_top := 0.68
+## Benches for rowing (x, y, z of the seats; none for ships without oars).
+var rowers: Array[Vector3] = []
 ## How much higher its mast is than a cutter's (m), for the gulls.
 var tall := 0.0
 ## Where a sun of amber sits on the bow, and its size (SeaTrade; only merchant ships get one).
@@ -74,7 +76,7 @@ static func of(kind: StringName) -> ShipLook:
 		if guest:
 			_known[kind] = GuestCaravelLook.new(guest) if guest.three_masts else GuestCogLook.new(guest)
 			return _known[kind]
-		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else BrigLook.new() if kind == &"brig" else RavenLook.new() if kind == RAVEN else GalleonLook.new() if kind == &"galleon" else ShipLook.new()
+		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else SchoonerLook.new() if kind == &"schooner" else GunboatLook.new() if kind == &"gunboat" else BrigLook.new() if kind == &"brig" else RavenLook.new() if kind == RAVEN else GalleonLook.new() if kind == &"galleon" else ShipLook.new()
 	return _known[kind]
 
 
@@ -137,6 +139,11 @@ static func half_of(foam_mesh: ArrayMesh) -> Vector2:
 ## that are only painted on.
 func gun_ports() -> Array[Vector3]:
 	return []
+
+
+## Its guns: in ports on both sides, or something else.
+func guns() -> ShipGuns:
+	return ShipGuns.new()
 
 
 func painted_ports() -> Array[Vector3]:

@@ -11,6 +11,8 @@ const GAP := Cannonade.GAP
 ## How near a ball has to fall, and how near a hull has to come (m).
 const HIT := 2.2
 const RAM := 0.5
+## A ball of the big gun of a gunboat makes such a splash.
+const BIG_HIT := 3.6
 ## So far from decks, from other ropes and from the middle of the bay (m).
 const NEAR_DECK := 30.0
 const APART := 34.0
@@ -78,7 +80,11 @@ func shot_at(boat: Boat, side: int) -> void:
 	_salvo += 1
 	for gun: int in Gunnery.sides(boat):
 		var at := Cannonade.fall(shot, gun, Gunnery.sides(boat), side, _sim.tick)
-		_flying.append([_sim.tick + ceili(Gunnery.bang(gun) + Cannonade.flight(shot)), at.x, at.y, _salvo])
+		_flying.append([_sim.tick + ceili(Gunnery.bang(gun) + Cannonade.flight(shot)), at.x, at.y, _salvo, reach(side)])
+
+
+static func reach(side: int) -> float:
+	return BIG_HIT if side == Cannonade.AHEAD else HIT
 
 
 func floats(i: int) -> bool:
@@ -95,7 +101,7 @@ func under(shot: Array[float], guns: int, side: int) -> int:
 	for i: int in barrels.size():
 		if floats(i):
 			for gun: int in guns:
-				if Cannonade.mark(shot, gun, guns, side).distance_to(place(i)) < HIT:
+				if Cannonade.mark(shot, gun, guns, side).distance_to(place(i)) < reach(side):
 					n += 1
 					break
 	return n
@@ -134,23 +140,29 @@ func _fall() -> void:
 			_falling = int(ball[3])
 			_salvo_hits = 0
 		var at := Vector2(ball[1], ball[2])
+		var big: bool = ball.size() > 4 and float(ball[4]) > HIT
 		var which := -1
 		for i: int in barrels.size():
-			if floats(i) and place(i).distance_to(at) < (HIT if which < 0 else place(which).distance_to(at)):
+			if big and floats(i) and place(i).distance_to(at) < float(ball[4]):
+				_got(i)  # one big splash takes all that are near
+			elif not big and floats(i) and place(i).distance_to(at) < (HIT if which < 0 else place(which).distance_to(at)):
 				which = i
-		if which < 0:
-			continue
-		barrels[which][2] = _sim.tick
-		hits += 1
-		trip += 1
-		_salvo_hits += 1
-		best = maxi(best, _salvo_hits)
-		if hits == 1:
-			_sim.chronicle.add(&"first_target", [ship().name])
-		if _salvo_hits == EACH and not _full:
-			_full = true
-			_sim.chronicle.add(&"target_row", [ship().name])
+		if which >= 0:
+			_got(which)
 	_flying = left
+
+
+func _got(i: int) -> void:
+	barrels[i][2] = _sim.tick
+	hits += 1
+	trip += 1
+	_salvo_hits += 1
+	best = maxi(best, _salvo_hits)
+	if hits == 1:
+		_sim.chronicle.add(&"first_target", [ship().name])
+	if _salvo_hits == EACH and not _full:
+		_full = true
+		_sim.chronicle.add(&"target_row", [ship().name])
 
 
 func _run_over(pose: Vector3, half_long: float, half_width: float) -> void:
@@ -237,7 +249,7 @@ func from_dict(d: Dictionary) -> void:
 		barrels.append([float(b[0]), float(b[1]), int(b[2]), int(b[3])])
 	_flying.clear()
 	for b: Array in d.get("flying", []):
-		_flying.append([int(b[0]), float(b[1]), float(b[2]), int(b[3])])
+		_flying.append([int(b[0]), float(b[1]), float(b[2]), int(b[3]), float(b[4]) if b.size() > 4 else HIT])
 	var salvo: Array = d.get("salvo", [0, 0, 0, 0])
 	_salvo = int(salvo[0])
 	_salvo_hits = int(salvo[1])

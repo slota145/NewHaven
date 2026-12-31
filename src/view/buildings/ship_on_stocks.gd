@@ -33,6 +33,10 @@ var _alpha := 0.0
 var _guns: ShipGuns
 ## Pennants from mast to mast, for the launch of a big ship.
 var _dressing: Array[MeshInstance3D] = []
+var _timber: ArrayMesh
+var _barrel: ArrayMesh
+## The ropes on which people haul a ship up, one on each side, in two pieces.
+var _lines: Array[MeshInstance3D] = []
 
 
 func setup(sim: Simulation, b: Building, def: BuildingDef, material: Material) -> void:
@@ -72,12 +76,21 @@ func _first() -> StringName:
 	return &"cutter"
 
 
-func _make_crane(_material: Material) -> void:
+func _make_crane(material: Material) -> void:
 	_arm.mesh = ShipyardModels.arm_mesh()
 	_drum.mesh = ShipyardModels.drum_mesh()
 	_rope.mesh = ShipyardModels.rope_mesh()
 	_hook.mesh = ShipyardModels.hook_mesh()
-	_load.mesh = ShipyardModels.sling_mesh()
+	_timber = ShipyardModels.sling_mesh()
+	_barrel = BigYardModels.gun_sling()
+	_load.mesh = _timber
+	for i: int in 4:
+		var line := MeshInstance3D.new()
+		line.mesh = ShipyardModels.rope_mesh()
+		line.material_override = material
+		line.visible = false
+		add_child(line)
+		_lines.append(line)
 
 
 func _bunting() -> Array[ArrayMesh]:
@@ -108,8 +121,8 @@ func _change(kind: StringName) -> void:
 	if _guns:
 		_guns.queue_free()
 		_guns = null
-	if not _model.gun_ports().is_empty():
-		_guns = ShipGuns.new()
+	if _sim.fleet.def_of(kind).guns:
+		_guns = _model.guns()
 		_ship.add_child(_guns)
 		_guns.setup(_model, _wood, _sim.region.water_level_m() - 0.1)
 	for old: MeshInstance3D in _dressing:
@@ -145,7 +158,8 @@ func advance(alpha: float) -> void:
 
 func _show(built: float) -> void:
 	if _guns:
-		_guns.visible = false
+		# the only gun of a gunboat comes on board at the very end
+		_guns.visible = _guns is BowGun and built > 6.6
 	if _b.order and _b.order.refits():
 		_refit(built)
 		return
@@ -191,6 +205,14 @@ func _refit(built: float) -> void:
 
 ## The arm with what hangs from it.
 func _swing(built: float) -> void:
+	var gun := false
+	if _b.order and _b.order.refits():
+		gun = _b.order.arm and floori(built) in range(1, _b.order.stages() - 1) or not _b.order.arm and floori(built) == 0
+		built = BigYardWork.like(_b.order, built)
+	elif _b.order:
+		gun = not _b.order.last_cost.is_empty() and floori(built) == ShipOrder.STAGES - 1
+	_load.mesh = _barrel if gun else _timber
+	_haul_in()
 	var stage := floori(built)
 	var part := built - stage
 	var busy := _b.cycle_active and ShipWork.lifts(stage)
@@ -216,3 +238,27 @@ func _swing(built: float) -> void:
 	_load.visible = busy and t > 0.02 and t < 0.56
 	# it hangs along the ship
 	_load.transform = Transform3D(Basis(Vector3.UP, 0.12 * sin(Time.get_ticks_msec() / 900.0)), Vector3(tip.x, y - 0.1, tip.z))
+
+
+## Ropes from the hands of the people at the head of the slip to both sides of the bow.
+func _haul_in() -> void:
+	var boat: Boat = _sim.fleet.boats.get(_b.order.ship) if _b.order and _b.order.waits else null
+	var tied := boat != null and boat.phase == Boat.Phase.HAUL
+	for line: MeshInstance3D in _lines:
+		line.visible = tied
+	if not tied:
+		return
+	var z := BigShipOnStocks.far_out(_b, boat, _sim.tick + _alpha)
+	var ship := ShipyardModels.on_slip(_high, z, _model.foot)
+	for i: int in 2:
+		var side := 1 if i == 0 else -1
+		var near := _hands(i * 2)
+		# the ship looks at the land: its other side is on this one
+		var ring := ship * Vector3(-side * (_model.side(1.2, _model.tie_ends.x - 0.6) + 0.05), 1.25, _model.tie_ends.x - 0.6)
+		BigShipOnStocks._stretch(_lines[i * 2], _hands(i * 2 + 1), near)
+		BigShipOnStocks._stretch(_lines[i * 2 + 1], near, ring)
+
+
+func _hands(spot: int) -> Vector3:
+	var at := ShipWork.PULLERS[spot]
+	return Vector3(at.x, ShipyardModels.floor_y(_high, _b.paved, at.x, at.y) + 1.12, at.y + 0.5)

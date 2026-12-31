@@ -395,7 +395,7 @@ static func hull_text(sim: Simulation, boat: Boat) -> String:
 		return "\nZałoga smołuje kadłub" if sim.tarring.since else "\nZałoga nosi smołę: %d z %d" % [boat.tar, sim.tarring.needs(boat)]
 	var fitted := "\nOkuty: zabiera o 1/4 więcej" if boat.fitted else ""
 	if Gunnery.armed(boat):
-		fitted += "\n%s Okręt wojenny: %d dział, proch %d z %d" % [UiTheme.inline("icons/good_cannon"), boat.guns, boat.powder, sim.gunnery.magazine(boat)]
+		fitted += "\n%s Okręt wojenny: %s, proch %d z %d" % [UiTheme.inline("icons/good_cannon"), "jedno wielkie działo" if Gunnery.bow_gun(boat) else "%d dział" % boat.guns if boat.guns > 4 else "%d działa" % boat.guns, boat.powder, sim.gunnery.magazine(boat)]
 		if sim.stowing.ship == boat.id:
 			fitted += " (załoga nosi beczułki)"
 	if sim.fitting.ship == boat.id:

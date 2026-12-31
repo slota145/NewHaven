@@ -2289,10 +2289,12 @@ func _ship_job(c: Citizen, b: Building, def: BuildingDef) -> ShipWork.Job:
 	var spot := _spot_of(c, def)
 	var big := ShoreFace.yard(b).big
 	if b.status == ProductionSystem.Status.WORKING:
-		return BigYardWork.job(spot, BigYardWork.like(b.order, ShipOrder.built(b, def, _part_of_tick())) if b.order else 0.0, ShipLook.of(b.order.kind).boards_at.x + 0.65 if b.order else 4.0, BigYardModels.dry_to(ShipyardModels.high_of(b))) if big else ShipWork.job(spot, ShipOrder.built(b, def, _part_of_tick()))
+		return BigYardWork.job(spot, BigYardWork.like(b.order, ShipOrder.built(b, def, _part_of_tick())) if b.order else 0.0, ShipLook.of(b.order.kind).boards_at.x + 0.65 if b.order else 4.0, BigYardModels.dry_to(ShipyardModels.high_of(b))) if big else ShipWork.job(spot, BigYardWork.like(b.order, ShipOrder.built(b, def, _part_of_tick())) if b.order else 0.0)
 	var hauled: Boat = _sim.fleet.boats.get(b.order.ship) if b.order and b.order.waits else null
 	if hauled and hauled.phase == Boat.Phase.HAUL:
 		var time := _sim.tick + _part_of_tick()
+		if not big:
+			return ShipWork.haul(spot, time > hauled.start_tick() + Gunnery.TIE)
 		return BigYardWork.haul(spot, BigYardWork.turned(b, hauled, time), time > hauled.start_tick() + Gunnery.TIE)
 	if b.order and b.order.launch_tick >= 0:
 		var left := b.order.launch_tick - _sim.tick - _part_of_tick()
@@ -2343,6 +2345,8 @@ func _ship_pose(c: Citizen, b: Building, def: BuildingDef, chop: float, at: Tran
 			return 54.0 + walked * 0.99
 		&"capstan":
 			return PUSHING + walked * 0.99
+		&"haul_rope":
+			return 160.0 + fmod(_seconds / 1.9, 1.0) * 0.998
 		&"walk":
 			return 1.0 + walked
 		&"wave":

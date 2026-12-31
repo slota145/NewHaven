@@ -100,7 +100,7 @@ func _put_up(boat: Boat) -> void:
 	for side: int in [-1, 1]:
 		_ship.add_child(FleetView.name_text(boat, _look, side))
 	if boat.guns:
-		var guns := ShipGuns.new()
+		var guns := _look.guns()
 		_ship.add_child(guns)
 		guns.setup(_look, _wood, -100.0)
 		guns.show_guns(1.0, 1.0, Vector2.ONE)

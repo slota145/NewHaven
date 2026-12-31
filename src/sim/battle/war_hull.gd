@@ -15,6 +15,9 @@ var rig_top := 14.0
 ## Points it bears before its captain has had enough.
 var strength := 110
 var guns := 4
+## How much faster than others with our own captain, and whether it has only the one gun at its bow.
+var quick := 1.1
+var bow_gun := false
 
 static var _known: Dictionary[StringName, WarHull] = {}
 
@@ -33,6 +36,32 @@ static func of(kind: StringName) -> WarHull:
 			h.rig_top = 18.0
 			h.strength = 160
 			h.guns = 6
+			h.quick = 1.0
+		elif kind == &"schooner":
+			h.half_long = 6.4
+			h.half_width = 1.8
+			h.rail = 1.8
+			h.stern_from = -3.0
+			h.stern_rail = 2.1
+			h.bow_from = 3.6
+			h.bow_rail = 2.1
+			h.rig_top = 11.5
+			h.strength = 75
+			h.guns = 2
+			h.quick = 1.3
+		elif kind == &"gunboat":
+			h.half_long = 5.2
+			h.half_width = 1.85
+			h.rail = 1.35
+			h.stern_from = -3.4
+			h.stern_rail = 1.6
+			h.bow_from = 2.8
+			h.bow_rail = 1.6
+			h.rig_top = 9.0
+			h.strength = 65
+			h.guns = 1
+			h.quick = 1.15
+			h.bow_gun = true
 		_known[kind] = h
 	return _known[kind]
 

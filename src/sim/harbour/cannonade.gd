@@ -4,6 +4,8 @@ extends RefCounted
 ## water: where a ship, a quay or the shore is anywhere near, nobody loads a ball.
 ## An aim is [x and z of the middle of the ship in metres, bearing in radians (0 = +z, as a ship's yaw), range in metres].
 
+## Not a side but the one gun at the bow of a gunboat, wherever a side is asked for (1 = the ship's +x, -1 = the other).
+const AHEAD := 2
 const NEAR := 22.0
 const FAR := 90.0
 ## How far the guns can be turned towards the bow or the stern (radians).
@@ -25,9 +27,9 @@ static func way(bearing: float) -> Vector2:
 	return Vector2(sin(bearing), cos(bearing))
 
 
-## Straight out of that side of a ship (1 = its +x).
+## Straight out of that side of a ship (1 = its +x), or ahead.
 static func beam(yaw: float, side: int) -> float:
-	return yaw + side * PI * 0.5
+	return yaw if side == AHEAD else yaw + side * PI * 0.5
 
 
 ## As near as the guns of that side come to what is wanted.

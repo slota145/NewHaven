@@ -1,10 +1,10 @@
 class_name Gunnery
 extends RefCounted
-## Guns on our own big ships (assets/concepts/military/warships_v01.jpg). A brig or a galleon that lies at a pier can be made
-## a warship in the big shipyard, and an ordinary ship again: it sails to the slipway, is hauled up by the capstan, gets its
+## Guns on our own ships (assets/concepts/military/warships_v01.jpg). A brig, a galleon or a schooner that lies at a pier can be made
+## a warship in the yard that builds such ships, and an ordinary ship again: it sails to the slipway, is hauled up by the capstan, gets its
 ## gun ports and its guns, stage by stage, and is launched like a new one. It takes less on board then. Its sailors fetch powder
 ## (PowderStowing). With powder alone it answers a battery that greets it; the governor may fire from the helm, also
-## with balls into the free water (Cannonade).
+## with balls into the free water (Cannonade). A gunboat has a single gun, too big for it, from the day it is launched.
 ## No harm comes from it to anybody. Nothing obliges anyone to have such a ship.
 
 const GUN := Battery.GUN
@@ -70,15 +70,16 @@ func allowed() -> bool:
 
 # --- made a warship -----------------------------------------------------------------------------------------
 
-## Our big ships that have nothing else to do.
+## Our ships for which there are guns, when they have nothing else to do.
 func suits(boat: Boat) -> bool:
-	return boat != null and guns_of(boat) > 0 and _sim.governor.helm.suits(boat)
+	return boat != null and guns_of(boat) > 0 and not _sim.fleet.def_of(boat.kind).bow_gun and _sim.governor.helm.suits(boat)
 
 
-func candidates() -> Array[Boat]:
+## yard: only those it can haul up (null = all).
+func candidates(yard: BuildingDef = null) -> Array[Boat]:
 	var out: Array[Boat] = []
 	for boat: Boat in _sim.fleet.boats.values():
-		if suits(boat):
+		if suits(boat) and (yard == null or ShoreFace.builds(yard, _sim.fleet.def_of(boat.kind))):
 			out.append(boat)
 	return out
 
@@ -120,6 +121,8 @@ func order(yard_id: int, boat_id: int, arm: bool) -> bool:
 func short() -> int:
 	var n := 0
 	for b: Building in _sim.fleet.yards():
+		if b.order and b.order.last_cost.has(GUN) and not b.order.called_off:
+			n += 0 if b.order.stage + (1 if b.cycle_active else 0) >= b.order.stages() else maxi(b.order.last_cost[GUN] - b.input.get(GUN, 0), 0)
 		if b.order and b.order.cost.has(GUN):
 			n += maxi(b.order.cost[GUN] * (b.order.stages() - b.order.stage - (1 if b.cycle_active else 0)) - b.input.get(GUN, 0), 0)
 	return n
@@ -307,9 +310,20 @@ func on_yard_removed(b: Building) -> void:
 
 # --- broadsides ---------------------------------------------------------------------------------------------
 
+## Guns that fire together to one side.
 static func sides(boat: Boat) -> int:
 	@warning_ignore("integer_division")
-	return boat.guns / 2
+	return maxi(boat.guns / 2, mini(boat.guns, 1))
+
+
+## It has just one gun, and that looks ahead.
+static func bow_gun(boat: Boat) -> bool:
+	return boat != null and boat.guns == 1
+
+
+## Where its guns fire: to both sides, or ahead.
+static func ways(boat: Boat) -> Array[int]:
+	return [Cannonade.AHEAD] if bow_gun(boat) else [-1, 1]
 
 
 static func length(boat: Boat) -> int:
@@ -347,21 +361,21 @@ func has_powder(boat: Boat, side := 0) -> bool:
 
 ## side: 1 = the ship's +x, -1 = the other, 0 = both; shot: with balls, where to (Cannonade.aim).
 func fire(boat: Boat, side: int, shot: Array[float] = []) -> bool:
-	if not ready(boat, side):
+	if not ready(boat, side) or side and side not in ways(boat):
 		return false
 	if side == 0:
 		boat.powder -= 1
 	else:
 		boat.powder -= 0 if boat.open_keg else 1
 		boat.open_keg = not boat.open_keg
-	for s: int in [-1, 1]:
+	for s: int in ways(boat):
 		if side in [0, s]:
 			boat.fired[at(s)] = _sim.tick
 			boat.shots[at(s)] = shot.duplicate()
 			practice.shot_at(boat, s)
 	count += 1
 	if count == 1:
-		_sim.chronicle.add(&"first_broadside", [boat.name])
+		_sim.chronicle.add(&"first_bang" if bow_gun(boat) else &"first_broadside", [boat.name])
 	return true
 
 
@@ -441,6 +455,8 @@ func _was_there(boat: Boat, hurt: Array) -> void:
 
 ## The side of the ship that looks at a place.
 func side_to(boat: Boat, at: Vector2) -> int:
+	if bow_gun(boat):
+		return Cannonade.AHEAD
 	var pose := boat.pose(_sim.tick)
 	return 1 if Vector2(cos(pose.z), -sin(pose.z)).dot(at - Vector2(pose.x, pose.y)) > 0.0 else -1
 
