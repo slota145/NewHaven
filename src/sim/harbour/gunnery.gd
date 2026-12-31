@@ -3,7 +3,8 @@ extends RefCounted
 ## Guns on our own big ships (assets/concepts/military/warships_v01.jpg). A brig or a galleon that lies at a pier can be made
 ## a warship in the big shipyard, and an ordinary ship again: it sails to the slipway, is hauled up by the capstan, gets its
 ## gun ports and its guns, stage by stage, and is launched like a new one. It takes less on board then. Its sailors fetch powder
-## (PowderStowing). With powder alone it answers a battery that greets it, and the governor may fire from the helm.
+## (PowderStowing). With powder alone it answers a battery that greets it; the governor may fire from the helm, also
+## with balls into the free water (Cannonade).
 ## No harm comes from it to anybody. Nothing obliges anyone to have such a ship.
 
 const GUN := Battery.GUN
@@ -18,8 +19,8 @@ const STAGE_TEXT: Array[String] = ["maszty w dół, furty wycięte", "klapy i ko
 const UNARMED_TEXT: Array[String] = ["działa wracają na brzeg", "furty zabite deskami"]
 const UNARMED_COST: Dictionary[StringName, int] = {&"planks": 6}
 ## A broadside, in ticks: the lids go up and the guns run out, then one bang after another on each side.
-const FIRST := 7
-const EACH := 2
+const FIRST := 3
+const EACH := 1
 const SMOKES := 26
 ## Hauled up the slipway: metres per tick.
 const HAUL := 0.32
@@ -31,7 +32,7 @@ const LAST_HOUR := 17
 const CALL_EVERY := 5
 ## Ships are greeted earlier than others when they are going to answer, so that they do it before they are at the wall (ticks).
 const EARLIER := 44
-## A battery answers a broadside in the bay from so far (m), once a day.
+## A battery answers a salute in the bay from so far (m), once a day.
 const HEARD := 220.0
 
 ## Broadsides fired so far.
@@ -253,6 +254,7 @@ func released(o: ShipOrder) -> Boat:
 		boat.guns = 0
 		boat.powder = 0
 		boat.kegs = 0
+		boat.open_keg = false
 	return boat
 
 
@@ -306,11 +308,19 @@ static func length(boat: Boat) -> int:
 	return FIRST + EACH * sides(boat) + SMOKES
 
 
-## Ticks since its last broadside began (-1 = long ago).
-func since(boat: Boat) -> int:
-	if boat.fired_tick < 0 or _sim.tick - boat.fired_tick >= length(boat):
-		return -1
-	return _sim.tick - boat.fired_tick
+## Ticks since the last broadside of a side (1 or -1; 0 = the later of both) began (-1 = long ago).
+func since(boat: Boat, side := 0) -> int:
+	if side == 0:
+		var a := since(boat, -1)
+		var b := since(boat, 1)
+		return maxi(a, b) if a < 0 or b < 0 else mini(a, b)
+	var tick := boat.fired[at(side)]
+	return -1 if tick < 0 or _sim.tick - tick >= length(boat) else _sim.tick - tick
+
+
+## The place of a side (1 or -1) in Boat.fired and Boat.shots.
+static func at(side: int) -> int:
+	return 1 if side > 0 else 0
 
 
 ## The tick of the bang of a gun, counted from the beginning; gun: from the stern to the bow, so that the smoke, which stays behind, makes one long bank.
@@ -318,33 +328,50 @@ static func bang(gun: int) -> int:
 	return FIRST + EACH * gun
 
 
-func ready(boat: Boat) -> bool:
-	return armed(boat) and boat.powder > 0 and since(boat) < 0
+## The guns of that side are loaded (0 = of both), and there is powder. A barrel is enough for both sides once.
+func ready(boat: Boat, side := 0) -> bool:
+	return armed(boat) and has_powder(boat, side) and since(boat, side) < 0
 
 
-## side: 1 = the ship's +x, -1 = the other, 0 = both.
-func fire(boat: Boat, side: int) -> bool:
-	if not ready(boat):
+func has_powder(boat: Boat, side := 0) -> bool:
+	return boat.powder > 0 or side != 0 and boat.open_keg
+
+
+## side: 1 = the ship's +x, -1 = the other, 0 = both; shot: with balls, where to (Cannonade.aim).
+func fire(boat: Boat, side: int, shot: Array[float] = []) -> bool:
+	if not ready(boat, side):
 		return false
-	boat.powder -= 1
-	boat.fired_tick = _sim.tick
-	boat.fired_side = side
+	if side == 0:
+		boat.powder -= 1
+	else:
+		boat.powder -= 0 if boat.open_keg else 1
+		boat.open_keg = not boat.open_keg
+	for s: int in [-1, 1]:
+		if side in [0, s]:
+			boat.fired[at(s)] = _sim.tick
+			boat.shots[at(s)] = shot.duplicate()
 	count += 1
 	if count == 1:
 		_sim.chronicle.add(&"first_broadside", [boat.name])
 	return true
 
 
-## The governor at the helm would like to hear it.
-func fire_at_helm() -> void:
+## The governor at the helm would like to hear it: both sides, or one, and with balls if nobody is in the way.
+func fire_at_helm(side := 0, bearing := 0.0, distance := 0.0) -> void:
 	var boat := _sim.governor.helm.boat()
-	if boat == null or not _sim.governor.helm.afloat() or not fire(boat, 0):
+	if boat == null or not _sim.governor.helm.afloat():
+		return
+	var pose := boat.pose(_sim.tick)
+	var shot: Array[float] = []
+	if side and distance > 0.0:
+		shot = Cannonade.aim(Vector2(pose.x, pose.y), pose.z, side, bearing, distance)
+		if not Cannonade.clear(_sim, shot, sides(boat), side, boat.id):
+			shot = []
+	if not fire(boat, side, shot) or not shot.is_empty():
 		return
 	var day := _sim.calendar.day(_sim.tick)
-	if day != _echo_day:
-		var at := boat.pose(_sim.tick)
-		if _sim.battery.echo(Vector2(at.x, at.y), HEARD):
-			_echo_day = day
+	if day != _echo_day and _sim.battery.echo(Vector2(pose.x, pose.y), HEARD):
+		_echo_day = day
 
 
 ## The side of the ship that looks at a place.

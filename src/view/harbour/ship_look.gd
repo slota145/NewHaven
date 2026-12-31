@@ -40,6 +40,8 @@ var sun := Vector3(0, 2.1, 6.0)
 var sun_size := 0.7
 ## Room for the name on the bow (m).
 var name_width := 1.75
+## From where the governor looks over the rail when the guns aim to +x: between two masts, over the water.
+var gun_eye := Vector3(0.5, 5.8, 1.2)
 ## Where the long pennant of a warship flies.
 var streamer := Vector3.ZERO
 var _meshes: Dictionary[StringName, ArrayMesh] = {}

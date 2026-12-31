@@ -47,6 +47,9 @@ var walking := false
 var walk_pitch := 0.26
 var walk_distance := 6.0
 var walk_reach := WALK_DISTANCE
+## A place to look from instead of the one behind the walker, and how far the camera has gone there (0..1).
+var eye := Vector3.ZERO
+var eye_part := 0.0
 var sight: Callable
 ## The walker stands so far to the right of the middle (m): room for a panel.
 var beside := 0.0
@@ -277,5 +280,10 @@ func _place() -> void:
 	var at := _shown_target + Vector3(0, EYES * near, 0)
 	camera.h_offset = -_shown_beside * near
 	camera.fov = lerpf(FOV, WALK_FOV, near)
-	camera.global_position = at + _offset() * lerpf(1.0, _free, near) + Vector3(0, _lift * (1.0 - near), 0)
+	var from := at + _offset() * lerpf(1.0, _free, near) + Vector3(0, _lift * (1.0 - near), 0)
+	if eye_part > 0.0:
+		camera.global_position = from.lerp(eye, eye_part * near)
+		camera.look_at(camera.global_position - _offset(), Vector3.UP)
+		return
+	camera.global_position = from
 	camera.look_at(at, Vector3.UP)

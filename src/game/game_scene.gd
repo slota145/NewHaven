@@ -76,6 +76,7 @@ var _overlook: Array[Control] = []
 var stock_panel: StockPanel
 var population_panel: PopulationPanel
 var _message: Label
+const MESSAGE_WIDE := 660.0
 var _message_left := 0.0
 var _wear_shown := -1
 var _wear_timer := 0.0
@@ -946,6 +947,16 @@ func _on_chronicle(entry: Dictionary) -> void:
 func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
 	_message.add_theme_color_override("font_color", color)
 	_message.text = text
+	# long ones in two lines, or they would lie on the buttons
+	var font := _message.get_theme_font("font")
+	var wide := font.get_string_size(_message.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _message.get_theme_font_size("font_size")).x
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide > MESSAGE_WIDE else TextServer.AUTOWRAP_OFF
+	_message.custom_minimum_size.x = MESSAGE_WIDE if wide > MESSAGE_WIDE else 0.0
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.reset_size()
+	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_message.offset_bottom = -104
+	_message.offset_top = -104
 	_message.visible = true
 	_message_left = 3.0
 

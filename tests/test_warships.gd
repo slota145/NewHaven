@@ -143,8 +143,56 @@ func _helm(sim: Simulation, boat: Boat) -> void:
 	sim.submit(GovernorFiresCommand.new())
 	sim.step()
 	check(boat.powder == 1 and sim.gunnery.count == 2, "and then it goes off")
+	_aimed(sim, boat)
 	sim.submit(GovernorDocksCommand.new())
 	check(_until(sim, func() -> bool: return boat.phase == Boat.Phase.MOORED, 1), "home again")
+
+
+## One side after the other, with balls that only ever fall into the water.
+func _aimed(sim: Simulation, boat: Boat) -> void:
+	for i: int in Gunnery.length(boat):
+		sim.step()
+	var size := float(sim.region.size)
+	boat.track.clear()
+	boat.add_key(sim.tick, Vector2(size * 0.5, size + 30.0), 90.0)  # its bow to +x: the +x side looks at the land
+	var sea := Cannonade.beam(PI * 0.5, -1)
+	boat.powder = 1
+	sim.submit(GovernorFiresCommand.new(-1, sea, 60.0))
+	sim.step()
+	check(boat.powder == 0 and boat.open_keg and sim.gunnery.since(boat, -1) >= 0 and sim.gunnery.since(boat, 1) < 0, "one side fires with half a barrel")
+	var shot: Array[float] = boat.shots[Gunnery.at(-1)]
+	check(shot.size() == 4 and is_equal_approx(shot[3], 60.0), "with balls")
+	var dry := 0
+	for gun: int in 4:
+		var at := Cannonade.fall(shot, gun, 4, -1, sim.tick)
+		dry += 0 if at.y > size and absf(at.y - (size + 90.0)) < 2.0 else 1
+		dry += 0 if gun == 0 or at.x > Cannonade.fall(shot, gun - 1, 4, -1, sim.tick).x else 1
+	check(dry == 0, "into the sea, in the order of the guns (%d)" % dry)
+	sim.submit(GovernorFiresCommand.new(-1, sea, 60.0))
+	sim.step()
+	check(boat.open_keg, "that side has to be loaded first")
+	sim.submit(GovernorFiresCommand.new(1, Cannonade.beam(PI * 0.5, 1) + 1.5, 90.0))
+	sim.step()
+	check(not boat.open_keg and sim.gunnery.since(boat, 1) >= 0, "the other side is ready at once")
+	_same(sim, "while balls fly")
+	var home: Array[float] = Cannonade.aim(Vector2(size * 0.5, size + 30.0), PI * 0.5, 1, 9.0, 500.0)
+	check(home[3] == Cannonade.FAR and absf(wrapf(home[2] - Cannonade.beam(PI * 0.5, 1), -PI, PI)) <= Cannonade.TRAVERSE + 0.001, "guns turn only a little, and shoot only so far")
+	var other := Boat.new()
+	other.id = 99
+	other.kind = &"cog"
+	other.phase = Boat.Phase.REST
+	other.add_key(sim.tick, Vector2(size * 0.5 + 6.0, size + 75.0), 0.0)
+	check(Cannonade.clear(sim, shot, 4, -1, boat.id), "free water")
+	sim.fleet.boats[99] = other
+	check(not Cannonade.clear(sim, shot, 4, -1, boat.id), "nobody shoots at a ship")
+	sim.fleet.boats.erase(99)
+	var land := true
+	for d: float in [30.0, 60.0, 90.0]:
+		land = land and not Cannonade.clear(sim, Cannonade.aim(Vector2(size * 0.5, size - 30.0), PI * 0.5, 1, PI, d), 4, 1, boat.id) or SeaChart.free_water(sim, Vector2i(roundi(size * 0.5), roundi(size - 30.0 - d)), 0.3)
+	check(land, "nor at the land")
+	boat.powder = 2
+	for i: int in Gunnery.length(boat):
+		sim.step()
 
 
 ## A battery greets it when it comes home, and it answers with the right side before it lies at the wall.
@@ -177,7 +225,7 @@ func _answers(sim: Simulation, boat: Boat) -> void:
 		b.input[&"powder"] = 4
 		if sim.gunnery.count > fired and where[0] < 0:
 			where[0] = boat.phase
-			where.append(boat.fired_side == sim.gunnery.side_to(boat, b.middle()))
+			where.append(boat.fired[Gunnery.at(sim.gunnery.side_to(boat, b.middle()))] == sim.tick - 1 or boat.fired[Gunnery.at(sim.gunnery.side_to(boat, b.middle()))] == sim.tick)
 			where.append(boat.end_tick() - sim.tick)
 		return boat.phase == Boat.Phase.MOORED, 6)
 	check(sim.gunnery.count == fired + 1 and where[0] == Boat.Phase.SAIL and where[1], "it answers the battery on its way in, with the side that looks there (%s)" % str(where))

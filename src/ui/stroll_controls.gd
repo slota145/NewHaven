@@ -320,6 +320,13 @@ func _arrange() -> void:
 
 
 ## Everything on the screen, for the test of the interface.
+## What the knob of the guns does now.
+func gun_word(word: String) -> void:
+	for k: Knob in _knobs:
+		if k.emits == fired and k.label.text != word:
+			k.label.text = word
+
+
 ## Not to be fired just now: the gunners are loading, or there is no powder.
 func hush(quiet: bool) -> void:
 	for k: Knob in _knobs:

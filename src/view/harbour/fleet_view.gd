@@ -25,6 +25,7 @@ var _nets := NetsView.new()
 var _heaps: Dictionary[int, ArrayMesh] = {}
 ## Bangs are heard and startle birds (CitizensView.bangs).
 var citizens: CitizensView
+var cannonade := CannonadeView.new()
 var _plain := ShaderMaterial.new()
 var _delta := 0.0
 
@@ -51,7 +52,9 @@ class Ship3D:
 	var planks: MeshInstance3D
 	var guns: ShipGuns
 	var open := Vector2.ZERO
-	var heard := -1.0
+	## What was shown last of the broadsides of both sides, and where the balls left their guns.
+	var heard: Array[float] = [-1.0, -1.0]
+	var left: Dictionary[int, Vector3] = {}
 	var fish := MeshInstance3D.new()
 	## On big ships: the capstan and the lookout's spyglass; pennants for the launch.
 	var capstan := MeshInstance3D.new()
@@ -84,6 +87,8 @@ func setup(sim: Simulation, clock: SimClock) -> void:
 	plain.shader = ShipView.SHADER
 	plain.set_shader_parameter("water_y", _water())
 	add_child(_nets)
+	add_child(cannonade)
+	cannonade.setup(sim)
 	_nets.setup(plain, sim.region.size, _water())
 
 
@@ -220,6 +225,11 @@ func _process(delta: float) -> void:
 		if id != aboard:
 			_show(boats[id], _nodes[id], time, now, night)
 	_nets.end()
+	cannonade.begin()
+	for id: int in _nodes:
+		if _nodes[id].guns and boats.has(id):
+			_broadsides(boats[id], _nodes[id], time)
+	cannonade.finish()
 	if _splash <= 0.0 and _drops_node.visible:
 		_drops_node.visible = false
 
@@ -343,17 +353,63 @@ func _arm(boat: Boat, s: Ship3D, time: float) -> void:
 	if s.guns == null:
 		return
 	var to := _lids_of(boat, s)
-	var since := time - boat.fired_tick if boat.fired_tick >= 0 and time - boat.fired_tick < Gunnery.length(boat) else -1.0
-	if since >= 0.0:
-		to = Vector2(1.0 if boat.fired_side < 1 else to.x, 1.0 if boat.fired_side > -1 else to.y)
-	s.open = s.open.move_toward(to, _delta * (1.6 if since >= 0.0 else 0.7))
-	s.guns.show_guns(1.0, 1.0, s.open, since, boat.fired_side)
-	if citizens and since >= 0.0:
-		for i: int in Gunnery.sides(boat):
-			var bang := Gunnery.bang(i)
-			if s.heard >= 0.0 and s.heard < bang and since >= bang and since < bang + 4.0:
-				citizens.bangs.append(s.hull.transform * s.guns.muzzle(i, boat.fired_side if boat.fired_side else 1).origin)
-	s.heard = since
+	var since := Vector2(_fired(boat, -1, time), _fired(boat, 1, time))
+	to = Vector2(1.0 if since.x >= 0.0 else to.x, 1.0 if since.y >= 0.0 else to.y)
+	s.open = s.open.move_toward(to, _delta * (2.6 if maxf(since.x, since.y) >= 0.0 else 0.7))
+	s.guns.show_guns(1.0, 1.0, s.open, since)
+
+
+## What flies from both sides of a warship.
+func _broadsides(boat: Boat, s: Ship3D, time: float) -> void:
+	for side: int in [-1, 1]:
+		var k := Gunnery.at(side)
+		var t := _fired(boat, side, time)
+		if t >= 0.0:
+			_shoot(boat, s, side, t, s.heard[k])
+		s.heard[k] = t
+
+
+## Ticks since that side fired (-1 = long ago).
+static func _fired(boat: Boat, side: int, time: float) -> float:
+	var t := time - boat.fired[Gunnery.at(side)]
+	return t if boat.fired[Gunnery.at(side)] >= 0 and t < Gunnery.length(boat) else -1.0
+
+
+## The bangs, and the balls from there into the water; before: what t was in the last picture.
+func _shoot(boat: Boat, s: Ship3D, side: int, t: float, before: float) -> void:
+	var shot: Array[float] = boat.shots[Gunnery.at(side)]
+	var guns := Gunnery.sides(boat)
+	var tick := boat.fired[Gunnery.at(side)]
+	for i: int in guns:
+		var bang := Gunnery.bang(i)
+		var key := i * 2 + Gunnery.at(side)
+		if before < bang and t >= bang and t < bang + 4.0:
+			s.left[key] = s.hull.transform * s.guns.muzzle(i, side).origin
+			if citizens and before >= 0.0:
+				citizens.bangs.append(s.left[key])
+		if shot.is_empty() or t < bang or not s.left.has(key):
+			continue
+		var place := Cannonade.fall(shot, i, guns, side, tick)
+		var to := Vector3(place.x, CannonadeView.height(place, _water()), place.y)
+		var takes := Cannonade.flight(shot)
+		cannonade.fly(s.left[key], to, t - bang, takes)
+		cannonade.splash(to, t - bang - takes, tick + i * 7)
+		if before < bang + takes and t >= bang + takes and citizens and citizens.ears and i % 2 == 0:
+			citizens.ears.play(&"splash", to)
+
+
+## The muzzles of one side in the world, from the stern to the bow.
+func muzzles(id: int, side: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var s: Ship3D = _nodes.get(id)
+	if s and s.guns:
+		for i: int in s.look.gun_ports().size():
+			out.append(s.hull.transform * s.guns.muzzle(i, side).origin)
+	return out
+
+
+func water() -> float:
+	return _water()
 
 
 func _lids_of(boat: Boat, s: Ship3D) -> Vector2:
@@ -377,19 +433,18 @@ func smoke() -> Array[Array]:
 	for id: int in _nodes:
 		var s := _nodes[id]
 		var boat: Boat = _sim.fleet.boats.get(id)
-		if boat == null or s.guns == null or boat.fired_tick < 0 or time - boat.fired_tick > Gunnery.length(boat):
+		if boat == null or s.guns == null:
 			continue
-		for i: int in Gunnery.sides(boat):
-			var t := time - boat.fired_tick - Gunnery.bang(i)
-			if t < 0.0:
-				continue
-			for side: int in [-1, 1]:
-				if boat.fired_side not in [0, side]:
-					continue
+		for side: int in [-1, 1]:
+			var since := _fired(boat, side, time)
+			for i: int in Gunnery.sides(boat) if since >= 0.0 else 0:
+				var t := since - Gunnery.bang(i)
+				if t < 0.0:
+					break
 				# the smoke stays where the gun was, the ship sails on
 				var at := s.hull.transform * s.guns.muzzle(i, side)
 				at.origin -= s.hull.transform.basis.z * _way(boat, id) * 0.6 * t * BatteryView.SECOND
-				for thing: Array in BatteryView.shot(t, boat.fired_tick + i * 2 + maxi(side, 0)):
+				for thing: Array in BatteryView.shot(t, boat.fired[Gunnery.at(side)] + i * 2 + maxi(side, 0)):
 					out.append([thing[0], at * (thing[1] as Transform3D)])
 	return out
 
@@ -486,8 +541,8 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) ->
 	var round_ := now * 0.75
 	if weighing > 0.0 and s.look.capstan != Vector3.INF:
 		s.capstan.rotation.y = -round_
-	var since := _sim.tick + (_clock.alpha() if _clock else 0.0) - boat.fired_tick if boat.guns and boat.fired_tick >= 0 else 999.0
-	var bangs := since < Gunnery.bang(Gunnery.sides(boat)) + 3
+	var since := _sim.gunnery.since(boat) if boat.guns else -1
+	var bangs := since >= 0 and since < Gunnery.bang(Gunnery.sides(boat)) + 3
 	for i: int in s.crew.instance_count:
 		var look := Color(3, 1, i, 0) if i else Color(1, 2 + 16, 2, 0)
 		look.a = BatteryView.EARS + fmod(now * 0.5 + i * 0.3, 1.0) if bangs else 17.0 + fmod(now / 0.7 + i * 0.4, 1.0) if launched and (i == 1 or fmod(now, 6.0) > 3.0) else 9.0 + fmod(now * (0.8 if i else 0.2), 1.0) if hauling or i == 0 and not moored else 0.0

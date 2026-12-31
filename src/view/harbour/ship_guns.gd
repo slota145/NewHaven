@@ -54,10 +54,10 @@ func setup(look: ShipLook, wood: Material, water_y: float) -> void:
 
 
 ## cut: how many of the ports are there (0..1), fitted: how many guns; open: the lids of the -x and the +x side (0..1);
-## since: ticks since a broadside of `side` began (-1 = none).
-func show_guns(cut: float, fitted: float, open: Vector2, since := -1.0, side := 0, flag := true) -> void:
+## since: ticks since a broadside of these sides began (-1 = none).
+func show_guns(cut: float, fitted: float, open: Vector2, since := Vector2(-1, -1), flag := true) -> void:
 	_streamer.visible = flag
-	var now := hash([roundi(cut * 200.0), roundi(fitted * 200.0), roundi(open.x * 60.0), roundi(open.y * 60.0), since, side])
+	var now := hash([roundi(cut * 200.0), roundi(fitted * 200.0), roundi(open.x * 60.0), roundi(open.y * 60.0), since])
 	if now == _state:
 		return
 	_state = now
@@ -79,8 +79,8 @@ func show_guns(cut: float, fitted: float, open: Vector2, since := -1.0, side := 
 			var up := (open.y if s else open.x) if share >= 1.0 else 1.0
 			_lids.set_instance_transform(lids, at * lid(up))
 			lids += 1
-			var fires := since >= 0.0 and (side == 0 or side == s * 2 - 1)
-			_barrels.set_instance_transform(guns, at * Transform3D(Basis.from_scale(Vector3.ONE * BARREL), Vector3(0, -0.02, out_by(up, since - Gunnery.bang(i) if fires else -99.0) * share - 1.35 * BARREL)))
+			var fired := since.y if s else since.x
+			_barrels.set_instance_transform(guns, at * Transform3D(Basis.from_scale(Vector3.ONE * BARREL), Vector3(0, -0.02, out_by(up, fired - Gunnery.bang(i) if fired >= 0.0 else -99.0) * share - 1.35 * BARREL)))
 			guns += 1
 	for i: int in _painted.size() if cut >= 1.0 and fitted >= 0.999 else 0:
 		for s: int in 2:

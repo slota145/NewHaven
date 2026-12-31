@@ -16,6 +16,13 @@ const SANDS := ["Mielizna! Dno też chciało poznać gubernatora.", "Piasek. Ste
 const EDGE := "Dalej jest już wielkie morze. Kapitan mówi: jeszcze nie dziś!"
 const SHIPS := ["Puk! Przepraszamy sąsiada, to tylko burta.", "Za blisko! Ktoś na drugim statku rozlał herbatę.", "Stuknięcie na dzień dobry. Farba wytrzymała."]
 const FIRE := ["„%s” wita całą zatokę! Trzymaj kapelusz!", "Salwa z „%s”! Śledzie proszą o ciszę.", "„%s” kaszle dymem na wiwat!"]
+const VOLLEY := ["Plusk! Morze trafione w sam środek.", "Równiutko! Śledzie wywiesiły białą flagę.", "Woda pokonana. Przynajmniej na chwilę.", "Kanonierzy biją sobie brawo."]
+## The look has to be so far to a side for its guns to aim, and a little less to go on aiming.
+const ASIDE_ON := 0.68
+const ASIDE_OFF := 0.58
+## The look comes round by itself after so many seconds, later while somebody aims.
+const BACK := 1.6
+const BACK_AIMING := 9.0
 const LOADING := ["Chwilka, kanonierzy wycierają nosy i ładują.", "Jeszcze ładujemy! Armaty nie lubią pośpiechu."]
 const REFUSED: Dictionary[int, String] = {
 	GovernorHelm.No.STORM: "Sztorm! Sternik kładzie się na trapie i nie puszcza.",
@@ -38,6 +45,13 @@ var _since := 0.0
 var _fished := 0
 var _talk := 12.0
 var _look := Vector2.ZERO
+## The side the guns aim from (0 = none: they salute), where to (Cannonade.aim), and whether nobody is there.
+var side := 0
+var shot: Array[float] = []
+var free := false
+## How far the picture has gone from behind the ship to its rail (0..1), and which side that is.
+var _over := 0.0
+var _rail := 1
 
 
 func _init(mode: StrollMode, fleet: FleetView) -> void:
@@ -127,18 +141,65 @@ func act() -> void:
 		_mode.controls.note("Sternik przejmuje koło. Płyniemy do pomostu.")
 
 
-## All guns, with powder alone.
+## The side the player looks at, with balls if there is only water; or all guns, with powder alone.
 func fire() -> void:
 	if state != State.STEERING:
 		return
-	if _boat.powder <= 0:
+	if not _sim.gunnery.has_powder(_boat, side):
 		_mode.controls.note("Prochownia pusta. Załoga przyniesie proch, gdy wrócimy do pomostu.")
 		return
-	if not _sim.gunnery.ready(_boat):
+	if not _sim.gunnery.ready(_boat, side):
 		_mode.controls.note(LOADING[randi() % LOADING.size()])
 		return
-	_sim.submit(GovernorFiresCommand.new())
-	_mode.controls.note(FIRE[randi() % FIRE.size()] % _boat.name)
+	_sim.submit(GovernorFiresCommand.new(side, shot[2] if free else 0.0, shot[3] if free else 0.0))
+	if side == 0 or not free:
+		_mode.controls.note(FIRE[randi() % FIRE.size()] % _boat.name)
+	elif randf() < 0.3:
+		_mode.controls.note(VOLLEY[randi() % VOLLEY.size()])
+
+
+## Looking over a side of a warship is aiming: how far to the bow or the stern the look goes turns the guns, and they
+## shoot as far as the middle of the picture is.
+func _aim() -> void:
+	var before := side
+	side = 0
+	free = false
+	if state == State.STEERING and Gunnery.armed(_boat):
+		var bearing := _mode.rig.yaw + PI
+		var over := sin(bearing - helm.yaw)
+		if absf(over) > (ASIDE_OFF if before == signi(roundi(signf(over))) else ASIDE_ON):
+			side = 1 if over > 0.0 else -1
+			shot = Cannonade.aim(helm.at, helm.yaw, side, bearing, ShipLook.of(_boat.kind).gun_eye.y / tan(maxf(_mode.rig.walk_pitch, 0.05)))
+			free = Cannonade.clear(_sim, shot, Gunnery.sides(_boat), side, _boat.id) and not _boats_near()
+	if state == State.STEERING and Gunnery.armed(_boat):
+		_mode.controls.gun_word("Na wiwat" if side == 0 or not free else "Lewa burta" if side > 0 else "Prawa burta")
+
+
+## Rowing boats are only in the picture, but nobody shoots at those either.
+func _boats_near() -> bool:
+	var from := Vector2(shot[0], shot[1])
+	var end := from + Cannonade.way(shot[2]) * (shot[3] + Cannonade.ROOM)
+	return _mode.gulls._boat_places.any(func(b: Transform3D) -> bool:
+		var at := Vector2(b.origin.x, b.origin.z)
+		return Geometry2D.get_closest_point_to_segment(at, from, end).distance_to(at) < Gunnery.sides(_boat) * Cannonade.GAP * 0.5 + 5.0)
+
+
+func _show_aim(delta: float) -> void:
+	var marks := _fleet.cannonade
+	_over = move_toward(_over, 1.0 if side else 0.0, delta * 1.7)
+	if side:
+		_rail = side
+	if side == 0:
+		marks.hide_marks()
+		return
+	# as long as balls fly the marks stay where those will fall
+	var t := _sim.gunnery.since(_boat, side)
+	var sent: Array[float] = _boat.shots[Gunnery.at(side)]
+	if t >= 0 and not sent.is_empty() and t < Gunnery.bang(Gunnery.sides(_boat)) + Cannonade.flight(sent):
+		marks.show_marks(sent, side, _fleet.muzzles(_boat.id, side), _fleet.water(), CannonadeView.READY, false)
+		return
+	var ink := CannonadeView.BLOCKED if not free else CannonadeView.READY if _sim.gunnery.ready(_boat, side) else CannonadeView.LOADING
+	marks.show_marks(shot, side, _fleet.muzzles(_boat.id, side), _fleet.water(), ink)
 
 
 ## Out of the picture, wherever the ship is: it comes home without the governor.
@@ -152,6 +213,10 @@ func leave() -> void:
 func _ashore() -> void:
 	state = State.ASHORE
 	_mode.controls.sail(false)
+	_fleet.cannonade.hide_marks()
+	side = 0
+	_over = 0.0
+	_mode.rig.eye_part = 0.0
 	_fleet.aboard = 0
 	_boat = null
 	_asked_for = 0
@@ -177,11 +242,16 @@ func step(rudder: float, delta: float) -> void:
 				helm.start(_boat.pose(_sim.tick))
 				state = State.STEERING
 				_mode.controls.sail(true, Gunnery.armed(_boat))
+				if Gunnery.armed(_boat):
+					_mode.controls.note("Spójrz w bok, a działa z tej burty wycelują!")
 		State.STEERING:
 			_note_ships()
+			var course := helm.yaw
 			helm.step(rudder, _mode.controls.sails, delta)
+			if side:
+				_mode.rig.rotate_by(wrapf(helm.yaw - course, -PI, PI))  # who aims turns with the ship
 			_mode.controls.sails_set = helm.sail
-			_mode.controls.hush(not _sim.gunnery.ready(_boat))
+			_mode.controls.hush(not _sim.gunnery.ready(_boat, side))
 			# also while the game is paused, or the ship would have to leap afterwards
 			_since += delta
 			if _sent != _sim.tick or _since > 0.25:
@@ -210,7 +280,8 @@ func step(rudder: float, delta: float) -> void:
 				if _mode.speech.hail(id, false, &"hail_helm"):
 					break
 	# the look comes round behind the ship by itself
-	if _mode.controls.untouched > 1.6:
+	_aim()
+	if _mode.controls.untouched > (BACK_AIMING if side else BACK):
 		var rig := _mode.rig
 		rig.rotate_by(wrapf(_pose().z + PI + ASIDE - rig.yaw, -PI, PI) * (1.0 - exp(-delta * 1.1)))
 
@@ -288,6 +359,11 @@ func place(delta: float) -> void:
 	figure.show_at(walker, delta)
 	figure.transform = hull.orthonormalized() * Transform3D(Basis.IDENTITY, look.helm)
 	_mode.rig.target = Vector3(at.x, at.y, at.z).lerp(hull * Vector3(0, look.helm.y, 0), 0.6)
+	_show_aim(delta)
+	# between the masts and over the rail, or one would only see sails
+	var pose := _pose()
+	_mode.rig.eye = Vector3(pose.x, _fleet.water(), pose.y) + (look.gun_eye * Vector3(_rail, 1, 1)).rotated(Vector3.UP, pose.z)
+	_mode.rig.eye_part = smoothstep(0.0, 1.0, _over)
 
 
 func offer() -> void:
@@ -298,6 +374,9 @@ func offer() -> void:
 		controls.task("Gra stoi na pauzie, statek też." if _mode.clock.paused else "Odbijamy…" if state == State.CASTING_OFF else "Sternik prowadzi do pomostu.")
 		return
 	controls.offer("Do portu", UiTheme.symbol("anchor"))
+	if side:
+		controls.task("%d m" % roundi(shot[3]) if free else "Tam są nasi albo brzeg. Stąd strzelamy tylko na wiwat.")
+		return
 	if helm.sail < 0.02 and controls.sails == 0.0:
 		controls.task("Suwakiem stawiasz żagle, kciukiem kręcisz kołem.")
 		return

@@ -186,7 +186,7 @@ func _refit(built: float) -> void:
 		_guns.visible = true
 		var cut := clampf(t, 0.0, 1.0) if o.arm else clampf(2.0 - t, 0.0, 1.0)
 		var there := clampf((t - 1.0) * 0.5, 0.0, 1.0) if o.arm else clampf(1.0 - t, 0.0, 1.0)
-		_guns.show_guns(cut, there, Vector2.ONE * (0.0 if o.ready() else 1.0), -1.0, 0, painted)
+		_guns.show_guns(cut, there, Vector2.ONE * (0.0 if o.ready() else 1.0), Vector2(-1, -1), painted)
 
 
 ## The arm with what hangs from it.

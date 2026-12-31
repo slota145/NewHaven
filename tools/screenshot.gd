@@ -2104,6 +2104,8 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles crate ", sim.governor.crate_good, " ", sim.governor.crate_count, " ", mode._store_name)
 		return
 	if part.begins_with("stroll_helm"):
+		var aims := part.ends_with("_aim")
+		part = part.replace("_aim", "_war")
 		var war := part.ends_with("_war")
 		part = part.trim_suffix("_war")
 		var kind: StringName = StringName(part.trim_prefix("stroll_helm_")) if part.length() > 11 else &"cog"
@@ -2167,13 +2169,55 @@ func _stroll(game: Node, out: String, part: String) -> void:
 			game.rig._process(0.05)
 			if i % 6 == 0:
 				sim.step()
-			if shots == 0 and goal.distance_to(ship.at) < 17.0:
+			if shots == 0 and (i == 30 if aims else goal.distance_to(ship.at) < 17.0):
 				shots = -1
 				mode.controls._note_left = 0.0
 				mode.controls.task(mode.controls._task, mode.controls._arrow)
 				await _frames(2)
 				_save(out, "helm_crate")
 				if war:
+					if aims:
+						mode.controls.stick = Vector2.ZERO
+						mode.controls.sails = 0.5
+						for view: int in 3:
+							# near, over the other side, far, and then the balls
+							game.rig.yaw = ship.yaw + PI + (-PI * 0.5 if (view == 1) == (kind == &"brig") else PI * 0.5 - 0.15)
+							game.rig.walk_pitch = 0.3 if view == 0 else 0.19
+							for k: int in 40:
+								mode.controls.untouched = 0.0
+								mode.step(0.05)
+								game.rig._process(0.05)
+							await _frames(3)
+							_save(out, "aim_%d" % view)
+							if view < 2:
+								continue
+							mode.ship.fire()
+							sim.apply_commands()
+							var ticks := 0
+							for until: int in [5, 9, 13, 17]:
+								while ticks < until:
+									sim.step()
+									mode.controls.untouched = 0.0
+									mode.step(0.05)
+									game.rig._process(0.05)
+									ticks += 1
+								await _frames(3)
+								_save(out, "aim_fire_%02d" % until)
+						# and where nobody loads a ball
+						for turn: int in 2:
+							ship.yaw = PI * 0.5  # its left side to the land
+							ship.speed = 0.0
+							game.rig.yaw = 0.2 - turn * 0.4
+							game.rig.walk_pitch = 0.07
+							for k: int in 60:
+								mode.controls.untouched = 0.0
+								mode.step(0.05)
+								game.rig._process(0.05)
+							if mode.ship.side and not mode.ship.free:
+								await _frames(3)
+								_save(out, "aim_not_there")
+								break
+						return
 					for shot: int in 2:
 						if shot == 0:
 							mode.ship.fire()
@@ -2185,8 +2229,8 @@ func _stroll(game: Node, out: String, part: String) -> void:
 						await _frames(3)
 						_save(out, "helm_fire_%d" % shot)
 					return
-			if sim.governor.helm.fished == 1:
-				if sim.governor.helm.fished == 1:
+			if sim.governor.helm.fished == 1 and not aims:
+				if sim.governor.helm.fished == 1 and not aims:
 					shots = 1
 				await _frames(2)
 				_save(out, "helm_sea_%d" % i)
@@ -9240,7 +9284,7 @@ func _war(game: Node, out: String, part: String) -> void:
 	await _frames(14)
 	sim.gunnery.fire(boat, 0)
 	for t: int in [4, 8, 10, 14, 22, 32]:
-		while sim.tick < boat.fired_tick + t:
+		while sim.tick < boat.fired[1] + t:
 			sim.step()
 		_sail_look(game, boat, 70.0, 34.0)
 		await _frames(12)

@@ -56,13 +56,16 @@ var tar := 0
 ## It has iron fittings (HullFitting), and pieces on board that wait to be nailed on.
 var fitted := false
 var fittings := 0
-## A warship (Gunnery): its guns, barrels of powder in the magazine, and others that wait to be stowed; when it last fired,
-## and which side (1 = its +x, -1 = the other, 0 = both).
+## A warship (Gunnery): its guns, barrels of powder in the magazine, and others that wait to be stowed; when each side
+## last fired (first the one of its -x, then +x).
 var guns := 0
 var powder := 0
 var kegs := 0
-var fired_tick := -1
-var fired_side := 0
+var fired: Array[int] = [-1, -1]
+## Where the balls of those broadsides went (Cannonade.aim), or nothing.
+var shots: Array = [[] as Array[float], [] as Array[float]]
+## A barrel is open, with powder for one more side.
+var open_keg := false
 ## It belongs to another of our settlements (Ferries).
 var visitor := false
 
@@ -131,7 +134,7 @@ func to_dict() -> Dictionary:
 	if fitted or fittings:
 		d["fit"] = [fitted, fittings]
 	if guns:
-		d["guns"] = [guns, powder, kegs, fired_tick, fired_side]
+		d["guns"] = [guns, powder, kegs, fired.duplicate(), shots.duplicate(true), open_keg]
 	return d
 
 
@@ -182,6 +185,12 @@ static func from_dict(d: Dictionary) -> Boat:
 		b.guns = int(war[0])
 		b.powder = int(war[1])
 		b.kegs = int(war[2])
-		b.fired_tick = int(war[3])
-		b.fired_side = int(war[4])
+		if war[3] is Array:  # build 161 had one number for both sides
+			for i: int in 2:
+				b.fired[i] = int(war[3][i])
+				var shot: Array[float] = []
+				for v: Variant in war[4][i]:
+					shot.append(float(v))
+				b.shots[i] = shot
+			b.open_keg = bool(war[5])
 	return b
