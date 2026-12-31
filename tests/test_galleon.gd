@@ -3,6 +3,10 @@ extends "res://tests/test_big_shipyard.gd"
 ## stocks, more water and wider turns.
 
 
+var _kind: StringName = &"galleon"
+var _tip := 16.2
+
+
 func run() -> void:
 	var sim := _sim()
 	sim.privilege_defs = defs.privileges
@@ -32,13 +36,14 @@ func _galleon_order(sim: Simulation, b: Building) -> void:
 	check(sim.fleet.trade.worth({&"stone": 100} as Dictionary[StringName, int], def.renown) > sim.fleet.trade.worth({&"stone": 100} as Dictionary[StringName, int]), "merchants pay more for its goods")
 
 
+## _tip: how far its figurehead reaches.
 func _shape(b: Building) -> void:
 	var high := ShipyardModels.high_of(b)
-	var look := ShipLook.of(&"galleon")
-	var def: ShipDef = defs.ships[&"galleon"]
+	var look := ShipLook.of(_kind)
+	var def: ShipDef = defs.ships[_kind]
 	check(is_equal_approx(look.seaward, def.seaward), "it is drawn where it stands")
 	for k: int in 15:
-		check_mesh(look.hull(maxf(k * 0.5, 0.2)), "the galleon at stage %.1f" % (k * 0.5))
+		check_mesh(look.hull(maxf(k * 0.5, 0.2)), "the ship at stage %.1f" % (k * 0.5))
 		BigYardModels.staging(k * 0.5, high, look)
 	check(look.hull(7.0).get_faces().size() / 3 < 40000, "it is not too heavy (%d triangles)" % (look.hull(7.0).get_faces().size() / 3))
 	var wide := 0.0
@@ -54,14 +59,14 @@ func _shape(b: Building) -> void:
 			if keel.z < 17.5:
 				tight = tight and keel.y > BigYardModels.floor_y(high, 0.5, keel.z) - 0.05
 	check(tight, "and slides over the floor, not through it")
-	var bow := BigYardModels.stocks(high, look.foot, look.seaward) * Vector3(0, 4.0, 16.2)
-	check(bow.z > -12.6, "its sea horse stays out of the sail loft (%.1f)" % bow.z)
+	var bow := BigYardModels.stocks(high, look.foot, look.seaward) * Vector3(0, 4.0, _tip)
+	check(bow.z > -12.6, "its figurehead stays out of the sail loft (%.1f)" % bow.z)
 
 
 func _galleon_life(sim: Simulation, b: Building) -> void:
 	sim.harbour.next_tick = 1 << 40
 	var guest := Boat.new()
-	guest.kind = &"galleon"
+	guest.kind = _kind
 	guest.add_key(0.0, ShoreFace.at(b, 0.0, 40.0), 0.0)
 	_long_quay(sim, b, guest)
 	b.order.stage = ShipOrder.STAGES
@@ -95,9 +100,10 @@ func _galleon_life(sim: Simulation, b: Building) -> void:
 func _ashore(sim: Simulation, boat: Boat, phase: Boat.Phase) -> int:
 	var land := 0
 	var steps := 0
+	var long := float(sim.fleet.def_of(boat.kind).half_long)
 	while boat.phase == phase and steps < 9000:
 		var at := boat.pose(sim.tick)
-		for along: float in [-12.0, 0.0, 14.0]:
+		for along: float in [3.0 - long, 0.0, long - 1.0]:
 			var p := Vector2i((Vector2(at.x, at.y) + Vector2(sin(at.z), cos(at.z)) * along).floor())
 			if sim.region.in_bounds(p.x, p.y) and not SeaChart.free_water(sim, p, 1):
 				land += 1

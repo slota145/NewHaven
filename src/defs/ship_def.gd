@@ -50,5 +50,7 @@ extends Resource
 @export var powder := 0
 ## Compared with the others.
 @export var speed := 1.0
+## How much faster it turns than others of its length, with the governor at the helm and in a battle.
+@export var nimble := 1.0
 ## Names offered to the player.
 @export var names: Array[String] = []

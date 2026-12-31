@@ -1063,6 +1063,11 @@ func _on_chronicle(entry: Dictionary) -> void:
 		_message_left = 9.0
 
 
+## On a walk and at the helm there are big round buttons on both sides.
+func _message_low() -> float:
+	return -230.0 if stroll.on else -build_bar.height() - 12.0
+
+
 func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
 	_message.add_theme_color_override("font_color", color)
 	_message.text = text
@@ -1075,8 +1080,8 @@ func _show_message(text: String, color: Color = UiStyle.BAD) -> void:
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.reset_size()
 	_message.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_message.offset_bottom = -104
-	_message.offset_top = -104
+	_message.offset_bottom = _message_low()
+	_message.offset_top = _message.offset_bottom
 	_message.visible = true
 	_message_left = 3.0
 
@@ -1092,8 +1097,7 @@ func _process(delta: float) -> void:
 	if _message_left > 0.0:
 		_message_left -= delta
 		_message.visible = _message_left > 0.0 and not stroll.at_war() and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not ferry_panel.visible and not board_panel.visible and not commissions_panel.visible and not king_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
-		# on a walk and at the helm there are big round buttons on both sides
-		_message.offset_bottom = -230.0 if stroll.on else -build_bar.height() - 12.0
+		_message.offset_bottom = _message_low()
 	if _debug.visible:
 		var sim := runner.simulation
 		_debug.text = ("tick %d\nprędkość %s\nticków/s %.1f (cel %.1f)\nzaplanowane zdarzenia %d\n"

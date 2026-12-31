@@ -364,7 +364,7 @@ func _run() -> void:
 		await _hunt(game, out, part)
 		quit()
 		return
-	if part in ["big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
+	if part.get_slice("_", 0) in ["fri", "cor"] or part in ["big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
 		await _big(game, out, part)
 		quit()
 		return
@@ -2162,7 +2162,7 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles offered ", mode.controls.offered())
 		_save(out, "helm_offer")
 		mode.act()
-		if kind == &"galleon":
+		if kind in [&"galleon", &"frigate"]:
 			# no quay on this little map is long enough: it starts in the bay
 			boat.track.clear()
 			boat.add_key(sim.tick, Vector2(shape.bay_x, size - 6.0), 0.0)
@@ -5435,6 +5435,9 @@ func _big(game: Node, out: String, part: String) -> void:
 	sim.stockpile.add_all({&"bread": 1900, &"wood": 700, &"planks": 700, &"stone": 700, &"fish": 60, &"wool": 40, &"cheese": 90, &"shoes": 60} as Dictionary[StringName, int])
 	var def: BuildingDef = sim.building_defs[&"big_shipyard"]
 	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(map.size * 0.5), map.size - 40), 90)
+	# gal_, fri_ (frigate) and cor_ (corvette) are the same pictures with another ship
+	var kind: StringName = {"gal": &"galleon", "fri": &"frigate", "cor": &"corvette"}.get(part.get_slice("_", 0), &"brig")
+	part = part.replace("fri_", "gal_").replace("cor_", "gal_")
 	var galleon := part.begins_with("gal_")
 	var night := part == "gal_night"
 	part = {"gal_port": "brig", "gal_night": "brig", "gal_sea": "brig_sea"}.get(part, part.replace("gal_", "big_"))
@@ -5477,7 +5480,7 @@ func _big(game: Node, out: String, part: String) -> void:
 		_save(out, "order")
 	if galleon and part == "big_ui":
 		var panel: Control = game.find_children("*", "BuildingPanel", true, false)[0]
-		panel._choose_ship(sim.ship_defs[&"galleon"], panel._ship_cards[&"galleon"])
+		panel._choose_ship(sim.ship_defs[kind], panel._ship_cards[kind])
 		await _frames(20)
 		_save(out, "locked")
 		sim.privileges.granted.append(&"ship_plan")
@@ -5486,7 +5489,7 @@ func _big(game: Node, out: String, part: String) -> void:
 	if galleon:
 		sim.privileges.granted.append(&"ship_plan")
 		sim.stockpile.add_all({&"gold": 300, &"wool": 200} as Dictionary[StringName, int])
-	sim.fleet.order(yard.id, "Złoty Konik" if galleon else "Gruba Wanda", &"galleon" if galleon else &"brig")
+	sim.fleet.order(yard.id, "Złoty Konik" if galleon else "Gruba Wanda", kind)
 	if part == "big_ui":
 		await _frames(30)
 		_save(out, "ordered")
@@ -5528,7 +5531,7 @@ func _big(game: Node, out: String, part: String) -> void:
 			await _frames(30)
 			_save(out, "launch_%d" % int(z))
 		return
-	_big_quay(sim, yard, &"galleon" if galleon else &"brig")
+	_big_quay(sim, yard, kind)
 	while sim.fleet.boats.is_empty() or sim.fleet.boats.values()[0].phase != Boat.Phase.MOORED:
 		sim.step()
 	var boat: Boat = sim.fleet.boats.values()[0]
@@ -8780,7 +8783,7 @@ func _dress_work(game: Node, out: String, big: bool, later: bool) -> void:
 			sim.roads.build(plan.from, plan.to, RoadSystem.Kind.QUAY_HIGH if big else RoadSystem.Kind.PIER_LOW)
 			break
 	sim.stockpile.add_all({&"gold": 90, &"wool": 90, &"planks": 90, &"bread": 900} as Dictionary[StringName, int])
-	var boat := sim.fleet.appear(_dressed if _dressed else &"galleon" if big else &"cog", "Pękata Berta")
+	var boat := sim.fleet.appear(_dressed if _dressed != &"" else &"galleon" if big else &"cog", "Pękata Berta")
 	if boat == null:
 		print("no pier for the ship")
 		return
@@ -8827,7 +8830,7 @@ func _dresses(game: Node, out: String, part: String) -> void:
 		boat.sun = i == 2
 		sim.fleet.boats[boat.id] = boat
 	if part.begins_with("dress_work"):
-		_dressed = part.trim_prefix("dress_work_").trim_suffix("_late") if part.contains("schooner") or part.contains("gunboat") else ""
+		_dressed = part.trim_suffix("_late").trim_prefix("dress_work").trim_prefix("_big").trim_prefix("_")
 		await _dress_work(game, out, part.contains("big"), part.ends_with("late"))
 		return
 	if part == "dress_ui":
@@ -8856,6 +8859,7 @@ func _dresses(game: Node, out: String, part: String) -> void:
 		one.id = 77
 		one.kind = kind
 		one.name = "Lekka Ręka"
+		one.add_key(0, Vector2.ZERO, 0.0)
 		one.guns = sim.gunnery.guns_of(one) if part.ends_with("_war") or kind == &"gunboat" else 0
 	for i: int in 11:
 		var dress: Dictionary[StringName, StringName] = {}

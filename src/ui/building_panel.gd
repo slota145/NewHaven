@@ -73,7 +73,7 @@ var _flip := false
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
-	for id: StringName in [&"cutter", &"schooner", &"cog", &"caravel", &"gunboat", &"brig", &"galleon"]:
+	for id: StringName in [&"cutter", &"schooner", &"cog", &"caravel", &"gunboat", &"corvette", &"brig", &"frigate", &"galleon"]:
 		if sim.ship_defs.has(id):
 			var card := _ship_card(sim.ship_defs[id])
 			_kinds.add_child(card)
@@ -333,26 +333,24 @@ func _offer_name() -> void:
 
 ## A kind of ship to choose from: its picture and its name.
 func _ship_card(def: ShipDef) -> Button:
-	var small := not def.big  # there are many of them
-	var tall := 50 if small else 78
 	var b := Button.new()
 	b.theme_type_variation = UiTheme.CARD
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 86 if small else 118)
+	b.custom_minimum_size = Vector2(0, 86)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.set_pressed_no_signal(def.id == _kind)
-	var picture := UiTheme.picture(UiTheme.icon("build_" + def.id), tall)
+	var picture := UiTheme.picture(UiTheme.icon("build_" + def.id), 50)
 	b.add_child(picture)
 	picture.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	picture.offset_top = 8
-	picture.offset_bottom = 8 + tall
-	var name_of := UiTheme.ink(def.display_name.get_slice(" ", 0), 17 if small else 18)
+	picture.offset_bottom = 58
+	var name_of := UiTheme.ink(def.display_name.get_slice(" ", 0), 17)
 	name_of.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(name_of)
 	name_of.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	name_of.offset_top = -32 if small else -36
-	name_of.offset_bottom = -8 if small else -10
+	name_of.offset_top = -32
+	name_of.offset_bottom = -8
 	b.pressed.connect(func() -> void:
 		UiSound.tap()
 		_choose_ship(def, b))
@@ -361,6 +359,7 @@ func _ship_card(def: ShipDef) -> Button:
 
 ## Only the ships this yard builds.
 func _show_kinds(yard: BuildingDef) -> void:
+	_kinds.columns = 2 if ShoreFace.yard_of(yard.footprint.y).big else 3
 	for id: StringName in _ship_cards:
 		_ship_cards[id].visible = ShoreFace.builds(yard, _sim.ship_defs[id])
 	if _ship_cards.has(_kind) and not _ship_cards[_kind].visible:

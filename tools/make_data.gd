@@ -385,6 +385,14 @@ func _initialize() -> void:
 	_ship(&"brig", "Bryg handlowy", "Zamów bryg", "Dwa maszty i ładownia jak stodoła: 240 sztuk towarów w jednym rejsie na Stary Kontynent. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
 		{&"wood": 14, &"planks": 26}, 240, 3.4, &"goods",
 		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true, {"lookout": 290.0, "cloth": 16, "tar": 6, "fittings": 6, "guns": 8, "powder": 3, "arms_cost": {&"planks": 8, &"cannon": 2} as Dictionary[StringName, int]})
+	_ship(&"corvette", "Korweta", "Zamów korwetę", "Lekka, niska i zwrotna jak kot na śliskiej podłodze: żaden okręt nie zawraca szybciej. W pokoju zabiera do 90 sztuk towarów, w bitwie wchodzi wrogowi za rufę, zanim ten znajdzie lunetę.",
+		{&"wood": 11, &"planks": 20}, 90, 3.3, &"goods",
+		["Jaskółka Morska", "Zwinna Ola", "Hop na Bok", "Piruet", "Łobuziara", "Zygzak", "Gdzie Ona Jest", "Iskierka", "Tu Mnie Nie Ma", "Psotnica", "Szybki Zakręt", "Mokra Koronka"], 1.2, true,
+		{"seaward": 3.4, "nimble": 1.7, "lookout": 310.0, "cloth": 14, "tar": 5, "fittings": 5, "guns": 8, "powder": 3, "arms_cost": {&"planks": 7, &"cannon": 2} as Dictionary[StringName, int]})
+	_ship(&"frigate", "Fregata", "Zamów fregatę", "Długa, niska i szybka: królowa pościgów. Zabiera do 150 sztuk towarów, z jej masztu widać najdalej, a jako okręt wojenny ma osiem dział na każdej burcie. Cumuje przy wysokim nabrzeżu z 33 m głębokiej wody.",
+		{&"wood": 20, &"planks": 36, &"gold": 3}, 150, 3.8, &"goods",
+		["Złoty Chart", "Łowczyni Fal", "Długa Marta", "Wiatr w Uszach", "Nie Dogonisz", "Pani Komandorowa", "Raz-Dwa", "Dzielna Jadwiga", "Pościg za Kolacją", "Srebrna Ostroga", "Chyża Królowa", "Dziewięć Furt"], 1.25, true,
+		{"half_long": 15, "seaward": 7.2, "nimble": 1.1, "lookout": 380.0, "cloth": 22, "tar": 7, "fittings": 8, "guns": 16, "powder": 4, "arms_cost": {&"planks": 12, &"cannon": 4} as Dictionary[StringName, int]})
 	_ship(&"galleon", "Galeon królewski", "Zamów galeon", "Duma floty: 420 sztuk towarów, a kupcy na jego widok płacą o 1/5 więcej. Cumuje przy wysokim nabrzeżu z 33 m głębokiej wody.",
 		{&"wood": 24, &"planks": 44, &"wool": 5, &"gold": 7}, 420, 4.2, &"goods",
 		["Złoty Konik", "Królowa Mórz", "Jego Wielkość", "Słońce Osady", "Nie Ma Mocnych", "Pani Admirałowa", "Wielka Ciotka", "Szczyt Skromności", "Trzy Maszty Radości", "Złota Korona", "Duma Króla", "Morski Pałac"], 1.0, true,

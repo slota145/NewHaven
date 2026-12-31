@@ -123,6 +123,8 @@ static func _roles_of(look: ShipLook, kind: StringName, war: bool, plain: ArrayM
 static func sails(rig: ShipRig, option: StringName, blue: bool) -> void:
 	var parts: Array[MeshInstance3D] = []
 	var most := 0.0
+	# on a ship with big square sails these bear the emblem, however big the ones at its bow are
+	var square := 0.0
 	var wide := 0.0
 	for node: Node in rig.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
@@ -135,6 +137,8 @@ static func sails(rig: ShipRig, option: StringName, blue: bool) -> void:
 		if _swells(m):
 			var box := (part.get_meta(&"plain") as Mesh).get_aabb().size
 			most = maxf(most, maxf(box.x, box.z) * box.y)
+			if box.x > box.z:
+				square = maxf(square, box.x * box.y)
 			wide = maxf(wide, maxf(box.x, box.z))
 	var tiles := option in [&"blue_stripes", &"teal_stripes", &"chess", &"patches", RAVEN]
 	var emblem := option in [&"sun", &"ship", &"anchor"]
@@ -144,7 +148,7 @@ static func sails(rig: ShipRig, option: StringName, blue: bool) -> void:
 			part.mesh = ShipRig.in_blue(base) if blue else base
 		else:
 			var box := base.get_aabb().size
-			var bears := emblem and maxf(box.x, box.z) * box.y > most * 0.6
+			var bears := emblem and (box.x * box.y > square * 0.6 and box.x > box.z if square > 12.0 else maxf(box.x, box.z) * box.y > most * 0.6)
 			part.mesh = _cloth(base, option, blue and emblem, bears)
 		var m := part.material_override as ShaderMaterial
 		if _swells(m):

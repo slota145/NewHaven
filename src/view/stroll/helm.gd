@@ -22,6 +22,7 @@ var turning := 0.0
 var half_long := 6.0
 var half_width := 2.1
 var quick := 1.0
+var nimble := 1.0
 ## func(p: Vector2) -> bool: water deep enough for this ship.
 var water: Callable
 ## Other ships: [middle, direction (radians), half length, half width, moves].
@@ -49,7 +50,7 @@ func step(rudder: float, order: float, delta: float) -> void:
 	var astern := order < 0.0 and sail <= 0.0
 	var wanted := -BACK if astern else sail * TOP * quick
 	speed = move_toward(speed, wanted, EASE * delta * (1.6 if absf(wanted) < absf(speed) else 1.0))
-	var rate := TURN * pow(6.0 / half_long, 0.75) * clampf(absf(speed) / 2.2, 0.3, 1.0)
+	var rate := TURN * nimble * pow(6.0 / half_long, 0.75) * clampf(absf(speed) / 2.2, 0.3, 1.0)
 	turning = lerpf(turning, -rudder * rate, 1.0 - exp(-delta * 2.2))
 	_shoved(delta)
 	var bad := _bad(at, yaw)

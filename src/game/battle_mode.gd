@@ -259,6 +259,7 @@ func _change_ships() -> void:
 	helm.half_long = me.hull.half_long
 	helm.half_width = me.hull.half_width
 	helm.quick = _mode.sim.fleet.def_of(me.boat.kind).speed
+	helm.nimble = me.hull.nimble
 	helm.speed = me.speed
 	helm.sail = me.sail
 	helm.turning = me.turning
@@ -317,6 +318,7 @@ func _arrive_home() -> void:
 	_helm_mode.helm.half_long = def.half_long
 	_helm_mode.helm.half_width = def.half_width
 	_helm_mode.helm.quick = def.speed
+	_helm_mode.helm.nimble = def.nimble
 	_mode.controls.command(false)
 	_helm_mode.helm.water = _helm_mode.bay_water()
 	went.emit(false)

@@ -139,6 +139,7 @@ func _step_aboard() -> void:
 	helm.half_long = def.half_long
 	helm.half_width = def.half_width
 	helm.quick = def.speed
+	helm.nimble = def.nimble
 	helm.water = bay_water()
 	helm.start(_boat.pose(_sim.tick))
 	_mode.tail.clear()

@@ -10,6 +10,8 @@ const LIKES := 44.0
 const COMES := 78.0
 ## Nobody is this quick to give the order (ticks).
 const THINKS := 4
+## So long near an enemy without firing (steps), and it turns its side ahead of it.
+const PATIENCE := 20 * 16
 ## An enemy that somebody else is after already counts as so much farther away (m).
 const TAKEN := 38.0
 ## With one gun at the bow: it points that at the enemy, and nearer than this it goes away while it loads.
@@ -34,6 +36,8 @@ var target := 0
 var _way := 0
 var _ready_since := [-1, -1]
 var _shots := 0
+## Steps near an enemy since the last broadside.
+var _silent := 0
 
 
 func step(battle: SeaBattle, me: BattleShip) -> void:
@@ -88,6 +92,11 @@ func _attack(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> float:
 	var straight := atan2(to.x, to.y)
 	if me.hull.bow_gun:
 		return _point(battle, me, enemy, d)
+	_silent = _silent + 1 if d < LIKES + 12.0 and me.hull.guns > 0 else 0
+	if _silent > PATIENCE:
+		# loaded and no shot for so long: a quick one circles ahead of the guns, so the side goes to where it will be when the balls come down
+		var there := enemy.ahead_in((Gunnery.bang(0) + me.hull.guns * 0.5 + d / Cannonade.SPEED) * SeaBattle.TICK_SECONDS)
+		straight = atan2(there.x - me.at.x, there.y - me.at.y)
 	var off := PI * 0.5
 	if d > LIKES:
 		off = lerpf(PI * 0.5, 0.15, smoothstep(LIKES, COMES, d))
@@ -199,6 +208,7 @@ func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
 		shot[2] += sin(a - shot[2]) * far / shot[3]
 		shot[3] += cos(a - shot[2]) * far
 		_shots += 1
+		_silent = 0
 		battle.fire(me, side, shot)
 
 

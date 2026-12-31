@@ -375,7 +375,7 @@ func _sail(s: BattleShip) -> void:
 	s.sail = move_toward(s.sail, maxf(s.order, 0.0), SET * STEP_SECONDS * (1.0 if s.order > s.sail else 2.0))
 	var wanted := s.sail * TOP * s.quick * s.push * (0.7 if s.mast_down else 1.0)
 	s.speed = move_toward(s.speed, wanted, EASE * STEP_SECONDS)
-	var rate := TURN * pow(6.0 / (s.hull.half_long + 1.0), 0.75) * clampf(s.speed / 2.2, 0.3, 1.0)
+	var rate := TURN * s.hull.nimble * pow(6.0 / (s.hull.half_long + 1.0), 0.75) * clampf(s.speed / 2.2, 0.3, 1.0)
 	s.turning = lerpf(s.turning, -s.rudder * rate, 1.0 - exp(-STEP_SECONDS * 2.2))
 	s.yaw = wrapf(s.yaw + s.turning * STEP_SECONDS, -PI, PI)
 	s.at += s.way() * STEP_SECONDS

@@ -1250,3 +1250,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   `BattleMode.trial`: kurtyna otwiera się od razu na morzu (`try_out()`), a po bitwie leci sygnał `tried` zamiast `GovernorBattlesCommand`. Bez wroga bitwa trwa, aż gracz ją skończy, a kapitanowie płyną za gubernatorem.
   Kruk każdego rodzaju: bryg ma własny `RavenLook`, reszta to nasz statek w kolorach `ShipPaint.RAVEN` z flagą z `ShipRig.hoist()`; `ShipRig.give_up()` ściąga ją i wciąga koszulę. Zrzuty: `trial`, `trial_<statek>`; testy: `test_trial_battle`, `interface`.
   Krok w zrzutach działa tylko przy widocznych przyciskach (`StrollMode.step` w bitwie czeka, gdy są schowane).
+- **Fregata i korweta** (2026-12-31): wspólna baza `SlimLook` (kadłub, maszty, olinowanie, rufa) i `SlimRig` (żagle z tabeli `squares` / `heads` / `gaff`); `FrigateLook` i `CorvetteLook` to prawie same miary i galion. Następny trzymasztowiec bez kasztelu powinien wyjść z tej samej bazy.
+  Zwrotność: `ShipDef.nimble` (ster w zatoce, `Helm.nimble`) i `WarHull.nimble` (bitwa) muszą być równe, pilnuje tego `test_frigate`. `ShipDef.seaward` przesuwa statek na pochylni w stronę wody, żeby galion nie wchodził w żaglownię.
+  `Captain.PATIENCE`: kapitan, który za długo stoi blisko wroga i nie strzela, ustawia burtę tam, gdzie wróg będzie; bez tego szybki statek krążący wokół dużego był bezkarny.
+  `ShipPaint`: na statku z dużymi żaglami rejowymi godło noszą one, nie sztaksle. `tools/ci/publish.sh` ponawia wysyłkę, bo błąd GitHuba w połowie zostawiał wydanie bez paczek.
+  Zrzuty: `fri_*` i `cor_*` (jak `gal_*`: `_work`, `_late`, `_port`, `_sea`, `_ui`), `trial_frigate`, `dress_stand_frigate[_war]`; testy: `test_frigate`.

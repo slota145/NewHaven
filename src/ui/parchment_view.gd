@@ -25,7 +25,7 @@ const FOREIGN: Dictionary[StringName, String] = {&"guest_garden": "brig", &"gues
 ## How far beyond the region the map can be moved, and the pictures of what can be found, with their height.
 const FAR_ROAM := 2300.0
 const SIGHTS: Dictionary[StringName, float] = {&"ruin": 84.0, &"stones": 62.0, &"oak": 80.0, &"spring": 62.0, &"waterfall": 80.0, &"wreck": 66.0, &"whirlpool": 54.0, &"site": 44.0}
-const SHIPS: Dictionary[StringName, String] = {&"cog": "cog", &"caravel": "caravel", &"brig": "brig", &"galleon": "galleon", &"schooner": "caravel", &"gunboat": "cog"}
+const SHIPS: Dictionary[StringName, String] = {&"cog": "cog", &"caravel": "caravel", &"brig": "brig", &"galleon": "galleon", &"schooner": "caravel", &"gunboat": "cog", &"corvette": "brig", &"frigate": "galleon"}
 const TAP_MOVES := 14.0
 const TAP_MS := 450
 
@@ -661,7 +661,7 @@ func _draw_ferries() -> void:
 			var here := trip.place(k * trip.length())
 			var ahead := here[1] * (1.0 if line.stage == FerryLine.Stage.OUT else -1.0)
 			var kind: StringName = sim.fleet.boats[line.boat_id].kind
-			var tall := 78.0 if kind == &"galleon" else 60.0
+			var tall := 78.0 if kind in [&"galleon", &"frigate"] else 60.0
 			var foot := on_screen(here[0])
 			_stamp(String(SHIPS.get(kind, "cog")), foot + Vector2(0, tall * 0.25 - 2.0 * sin(_time * 1.6 + line.boat_id)), tall, 1.0, ahead.x < 0.0)
 			_spots.append([Rect2(foot - Vector2(42, 54), Vector2(84, 76)), town_tapped, line.site if sim == _sim else sim.region.site])
@@ -696,7 +696,7 @@ func _draw_parties() -> void:
 		var foot := on_screen(at)
 		var boat: Boat = _sim.fleet.boats.get(e.boat_id)
 		var picture := "sleepers" if asleep else "scouts" if boat == null else String(SHIPS.get(boat.kind, "cog"))
-		var tall := 58.0 if boat == null else 78.0 if boat.kind == &"galleon" else 66.0
+		var tall := 58.0 if boat == null else 78.0 if boat.kind in [&"galleon", &"frigate"] else 66.0
 		var bob := 0.0 if asleep or _clock and _clock.paused else absf(sin(_time * 5.0)) * 2.5 if boat == null else 2.0 * sin(_time * 1.6)
 		_stamp(picture, foot + Vector2(0, tall * (0.12 if boat == null else 0.25) - bob), tall, 1.0, ahead.x < 0.0)
 		_spots.append([Rect2(foot - Vector2(46, 60), Vector2(92, 84)), party_tapped, e.id])

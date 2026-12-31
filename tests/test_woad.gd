@@ -139,7 +139,7 @@ func _sails() -> void:
 	var sim := _sim()
 	sim.ship_defs = defs.ships
 	var trade := sim.fleet.trade
-	for kind: StringName in [&"cutter", &"schooner", &"gunboat", &"caravel", &"cog", &"brig", &"galleon"]:
+	for kind: StringName in [&"cutter", &"schooner", &"gunboat", &"caravel", &"cog", &"brig", &"galleon", &"corvette", &"frigate"]:
 		var boat := Boat.new()
 		boat.id = 5
 		boat.name = "Grosik"
@@ -232,7 +232,7 @@ func _at_the_house() -> void:
 
 ## Sails turn blue, and nothing else on the ship.
 func _on_the_ship() -> void:
-	for kind: StringName in [&"cutter", &"schooner", &"gunboat", &"caravel", &"cog", &"brig", &"galleon"]:
+	for kind: StringName in [&"cutter", &"schooner", &"gunboat", &"caravel", &"cog", &"brig", &"galleon", &"corvette", &"frigate"]:
 		var rig := ShipLook.of(kind).rig()
 		root.add_child(rig)
 		rig.setup(ShaderMaterial.new(), 0.0)
