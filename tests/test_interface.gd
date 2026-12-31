@@ -291,6 +291,8 @@ func _on_screen() -> void:
 		ship.kind = kind
 		ship.name = "Najdłuższa Nazwa Portu"
 		ship.phase = Boat.Phase.AWAY
+		ship.back_tick = 1 << 40
+		ship.add_key(sim.tick, Vector2(sim.region.size * 0.5, sim.region.size + 400.0), 0.0)
 		sim.fleet.boats[ship.id] = ship
 	for wide: int in [1280, 1600]:
 		root.size = Vector2i(wide, 720)

@@ -43,7 +43,7 @@ extends Resource
 ## powder in its magazine. A barrel is good for one broadside.
 @export var guns := 0
 @export var arms_cost: Dictionary[StringName, int] = {}
-## It is built with its one big gun at the bow, which fires ahead (Cannonade.AHEAD) and never leaves it; and what the last
+## It is built with its one big gun at the bow, which fires ahead and never leaves it; and what the last
 ## stage of building takes besides everything else.
 @export var bow_gun := false
 @export var last_cost: Dictionary[StringName, int] = {}
