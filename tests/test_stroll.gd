@@ -491,6 +491,13 @@ func _open_sea(game: Node, sim: Simulation, mode: StrollMode, own: Boat) -> void
 	var home := mode.ship.helm.at
 	var knobs := mode.controls.knobs().size()
 	mode.controls.ventured.emit()
+	check(game.commissions_panel.visible and not sea.on(), "the king's board first")
+	game._back()
+	check(not game.commissions_panel.visible and mode.on, "one step back is only that")
+	var wish := sim.commissions.list[0]
+	game.commissions_panel.open(true)
+	game.commissions_panel.chosen.emit(wish)
+	game.commissions_panel.hide()
 	check(sea.on() and mode.controls.knobs().size() < knobs, "the curtain falls")
 	for i: int in 70:
 		mode.step(0.05)
@@ -524,14 +531,26 @@ func _open_sea(game: Node, sim: Simulation, mode: StrollMode, own: Boat) -> void
 		mode.step(0.05)
 		game._show_curtain()
 	sim.apply_commands()
+	check(game.king_panel.visible and sim.commissions.wins[0] == 1 and sim.commissions.list[0] != wish and sim.governor.helm.hold.get(&"gold", 0) > 0, "the king writes, his gold is on board")
+	game._back()
+	check(not game.king_panel.visible, "read")
+	own.mast_down = true
+	own.holes[0] = [Vector3(0, 1.8, 0.6)] as Array[Vector3]
+	game.fleet_view._process(0.05)
+	mode.step(0.05)
+	check(game.fleet_view.ship_node(own.id).top != null, "one sees what has happened to it")
+	own.mast_down = false
+	own.holes[0] = [] as Array[Vector3]
+	mode.step(0.05)
+	check(game.fleet_view.ship_node(own.id).top == null and game.fleet_view.ship_node(own.id).wounds == null, "and that it is whole again")
 	check(not sea.on() and sea.curtain == 0.0 and game.region_view.visible and game.runner.is_processing() and game._bar.visible, "home")
 	check(sim.tick == before and mode.ship.helm.at.distance_to(home) < 3.0 and game.fleet_view.battle == null and sim.fleet.boats.has(own.id), "where and when it was")
 	check(sim.gunnery.won == 1 and own.powder == 1, "won, a barrel of powder spent (%d)" % own.powder)
 	# and the walk ends in the middle of another one
-	mode.controls.ventured.emit()
+	sea.set_out(sim.commissions.list[2])
 	for i: int in 40:
 		mode.step(0.05)
-	check(sea.there(), "out again")
+	check(sea.there() and sea.battle.ships.size() == 3, "out again, against two")
 	mode.ship.leave()
 	check(not sea.there() and game.region_view.visible and game.runner.is_processing(), "straight home")
 	own.track.clear()

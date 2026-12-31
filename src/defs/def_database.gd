@@ -11,6 +11,7 @@ const LETTERS_DIR := "res://data/letters"
 const PRIVILEGES_DIR := "res://data/privileges"
 const SHIPS_DIR := "res://data/ships"
 const MERCHANTS_DIR := "res://data/merchants"
+const COMMISSIONS_DIR := "res://data/commissions"
 const NAMES_PATH := "res://data/names/names_default.tres"
 const BALANCE_PATH := "res://data/balance/balance_default.tres"
 
@@ -29,6 +30,8 @@ var privileges: Dictionary[StringName, PrivilegeDef] = {}
 var ships: Dictionary[StringName, ShipDef] = {}
 ## Merchants from far away who call at our harbour.
 var merchants: Dictionary[StringName, MerchantDef] = {}
+## What the king wants on the open sea.
+var commissions: Dictionary[StringName, CommissionDef] = {}
 ## Problems found while loading (empty when all is fine).
 var errors: Array[String] = []
 
@@ -116,6 +119,13 @@ func load_all() -> void:
 		for good: StringName in m.wants + ([m.gives] as Array[StringName]):
 			if not goods.has(good):
 				errors.append("merchant %s trades in an unknown good %s" % [m.id, good])
+	commissions.clear()
+	for def: Resource in load_dir(COMMISSIONS_DIR):
+		var c := def as CommissionDef
+		if c == null or c.id == &"" or commissions.has(c.id) or c.level < 1 or c.level > 3 or c.ships.is_empty() or c.gold < 1:
+			errors.append("bad or duplicate commission in %s" % COMMISSIONS_DIR)
+			continue
+		commissions[c.id] = c
 	names = load(NAMES_PATH) as NameList
 	if names == null or names.female.is_empty() or names.male.is_empty() or names.family.is_empty():
 		errors.append("no names in %s" % NAMES_PATH)

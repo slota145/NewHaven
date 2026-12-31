@@ -379,6 +379,12 @@ static func survey_text(sim: Simulation, e: Expedition) -> String:
 
 ## A line about the tar on its hull (HullTarring; empty when there is none).
 static func hull_text(sim: Simulation, boat: Boat) -> String:
+	if HullMending.hurt(boat):
+		var holes := HullMending.holes(boat)
+		var how := ", ".join(([("dziur: %d" % holes) if holes else "", "złamany maszt" if boat.mast_down else "", "żagle w strzępach" if boat.torn else ""] as Array[String]).filter(func(s: String) -> bool: return s != ""))
+		if sim.mending.ship != boat.id:
+			return "\nPo bitwie: %s. Załoga załata wszystko przy pomoście." % how
+		return "\nZałoga łata okręt (%s)" % how if sim.mending.since else "\nZałoga nosi deski na łaty (%s)" % how
 	if sim.tarring.ship == boat.id:
 		return "\nZałoga smołuje kadłub" if sim.tarring.since else "\nZałoga nosi smołę: %d z %d" % [boat.tar, sim.tarring.needs(boat)]
 	var fitted := "\nOkuty: zabiera o 1/4 więcej" if boat.fitted else ""

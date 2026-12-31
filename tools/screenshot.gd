@@ -9272,6 +9272,9 @@ func _war(game: Node, out: String, part: String) -> void:
 			await _frames(14)
 			_save(out, "powder_%d" % goal)
 		return
+	if part == "war_mend":
+		await _mend(game, boat, out)
+		return
 	if part == "war_port":
 		_hour(sim, 11)
 		_arrive(game)
@@ -9377,7 +9380,7 @@ func _open_sea(game: Node, mode: StrollMode, out: String) -> void:
 	var rig: Node = game.rig
 	await _frames(3)
 	_save(out, "sea_0_bay")
-	sea.set_out()
+	sea.set_out(mode.sim.commissions.list[2])  # two ships
 	var run := func(seconds: float) -> void:
 		for k: int in roundi(seconds / 0.05):
 			mode.controls.untouched = 0.0
@@ -9447,6 +9450,79 @@ func _open_sea(game: Node, mode: StrollMode, out: String) -> void:
 	await _frames(4)
 	_save(out, "sea_9_home")
 	print("triangles home ", sea.state, " powder ", mode.ship._boat.powder, " won ", mode.sim.gunnery.won)
+
+
+## Home from a battle: holes, two sailors on a stage before them, light planks, the mast that goes up again; the king's board.
+func _mend(game: Node, boat: Boat, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var long := WarHull.of(boat.kind).half_long
+	for k: int in 2:
+		var list: Array[Vector3] = []
+		for i: int in 7:
+			list.append(Vector3((i / 3.0 - 1.0) * long * 0.62, [1.6, 0.7, 2.3, 1.3][i % 4], 0.5 + 0.06 * (i % 4)))
+		boat.holes[k] = list
+	boat.torn = 5
+	boat.mast_down = true
+	sim.commissions.wins.assign([7, 2, 1])
+	for i: int in 30:
+		sim.step()
+	_arrive(game)
+	for view: Array in [["water", 100.0, 30.0], ["wall", 280.0, 30.0]]:
+		_sail_look(game, boat, view[1], view[2])
+		await _frames(14)
+		_save(out, "hurt_%s" % view[0])
+	sim.stockpile.add(&"planks", 30)
+	var job := sim.mending
+	print("triangles board ", sim.commissions.board_cell(), " berth ", sim.harbour.berth() != null)
+	for goal: Array in [["bring", 0.0], ["first", 3.0], ["wall", 34.0], ["other", 84.0], ["last", 119.0], ["mast", 146.0], ["done", 400.0]]:
+		for i: int in 1500:
+			if goal[1] == 0.0 and job.hands.any(func(h: HullTarring.Hand) -> bool: return h.phase == HullTarring.Phase.BRING and h.walk.progress(sim.tick) > h.walk.cells.size() - 6) or goal[1] > 0.0 and job.since and sim.tick >= job.since + goal[1] or not HullMending.hurt(boat):
+				break
+			sim.step()
+		_arrive(game)
+		await _frames(8)
+		var node: FleetView.Ship3D = game.fleet_view.ship_node(boat.id)
+		var next := HullMending.next_hole(boat)
+		print("triangles ", goal[0], " ", next, " since ", job.since, " tick ", sim.tick)
+		if goal[1] == 0.0 or next.is_empty():
+			for view: Array in [["a", 100.0, 26.0 if goal[0] != "mast" else 46.0], ["b", 280.0, 22.0 if goal[0] != "mast" else 40.0]]:
+				_sail_look(game, boat, view[1], view[2])
+				await _frames(12)
+				_save(out, "%s_%s" % [goal[0], view[0]])
+			continue
+		var at := node.hull.transform * Vector3(int(next[0]) * 3.0, (next[1] as Vector3).y, (next[1] as Vector3).x)
+		var away := node.hull.transform.basis.x * int(next[0])
+		for turn: float in [-0.75, 0.5]:
+			var cam := Camera3D.new()
+			game.add_child(cam)
+			cam.look_at_from_position(at + away.rotated(Vector3.UP, turn) * 6.5 + Vector3(0, 2.0, 0), at)
+			cam.make_current()
+			await _frames(4)
+			_save(out, "%s_%d" % [goal[0], int(turn > 0.0)])
+			cam.queue_free()
+	if sim.commissions.board_cell() >= 0:
+		var board: Transform3D = game.king_board.transform
+		for view: Array in [["front", Vector3(0.3, 2.3, 4.6)], ["side", Vector3(6.0, 4.0, 8.0)], ["back", Vector3(-3.0, 2.4, -5.0)]]:
+			var cam := Camera3D.new()
+			game.add_child(cam)
+			cam.look_at_from_position(board * (view[1] as Vector3), board * Vector3(0, 1.7, 0))
+			cam.make_current()
+			await _frames(5)
+			_save(out, "board_%s" % view[0])
+			cam.queue_free()
+	(game.rig.camera as Camera3D).make_current()
+	_look(game, sim.commissions.board_cell(), 0.0, 20.0)
+	for id: String in ["", "quay", "helm", "won", "lost"]:
+		if id == "quay" or id == "helm":
+			game.commissions_panel.open(id == "helm")
+		elif id != "":
+			game.commissions_panel.hide()
+			game.king_panel.show_letter(sim.commissions.def(&"tea" if id == "won" else &"treasure"), id == "won", id == "won")
+		if id == "helm":
+			sim.governor.helm.aboard = boat.id
+			boat.phase = Boat.Phase.HELM
+		await _frames(8)
+		_save(out, "ui_%s" % id)
 
 
 ## A ship at sea from both sides, from further and nearer (scale 1 = as a brig needs it).

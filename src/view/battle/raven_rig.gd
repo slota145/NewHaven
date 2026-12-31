@@ -40,7 +40,7 @@ func setup(wood: Material, water_y: float) -> void:
 		_sewn = ShipMesh.sails()
 		for i: int in _sewn.size():
 			_sewn[i][0] = _patched(_sewn[i][0], i)
-		_raven = _flag_mesh()
+		_raven = flag_mesh()
 		_shirt = _shirt_mesh()
 	var canvas := cloth(water_y, &"swell", 0.07)
 	for s: Array in _sewn:
@@ -86,7 +86,7 @@ static func _patched(mesh: ArrayMesh, sail: int) -> ArrayMesh:
 	return out
 
 
-static func _flag_mesh() -> ArrayMesh:
+static func flag_mesh() -> ArrayMesh:
 	var m := MeshBuilder.new()
 	const W := 27
 	const H := 17

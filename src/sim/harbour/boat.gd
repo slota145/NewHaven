@@ -66,6 +66,15 @@ var fired: Array[int] = [-1, -1]
 var shots: Array = [[] as Array[float], [] as Array[float]]
 ## A barrel is open, with powder for one more side.
 var open_keg := false
+## What a battle on the open sea has left (BattleShip): holes of the -x and the +x side ([z, y, radius] in m), balls that went
+## through the sails, and whether the top of its main mast is gone. New planks (HullMending), as long as one can tell them
+## from the old ones, and planks on board that wait to be used.
+var holes: Array = [[] as Array[Vector3], [] as Array[Vector3]]
+var torn := 0
+var mast_down := false
+var patches: Array = [[] as Array[Vector3], [] as Array[Vector3]]
+var patched_until := 0
+var boards := 0
 ## It belongs to another of our settlements (Ferries).
 var visitor := false
 ## Of the Raven Brotherhood (only in a SeaBattle, never saved).
@@ -137,7 +146,23 @@ func to_dict() -> Dictionary:
 		d["fit"] = [fitted, fittings]
 	if guns:
 		d["guns"] = [guns, powder, kegs, fired.duplicate(), shots.duplicate(true), open_keg]
+	if torn or mast_down or boards or patched_until or not (holes[0] as Array).is_empty() or not (holes[1] as Array).is_empty():
+		d["hurt"] = [_plain(holes[0]), _plain(holes[1]), torn, mast_down, boards, _plain(patches[0]), _plain(patches[1]), patched_until]
 	return d
+
+
+static func _plain(list: Array[Vector3]) -> Array[float]:
+	var out: Array[float] = []
+	for h: Vector3 in list:
+		out.append_array([snappedf(h.x, 0.01), snappedf(h.y, 0.01), snappedf(h.z, 0.01)])
+	return out
+
+
+static func _spots(list: Array) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i: int in range(0, list.size() - 2, 3):
+		out.append(Vector3(float(list[i]), float(list[i + 1]), float(list[i + 2])))
+	return out
 
 
 static func from_dict(d: Dictionary) -> Boat:
@@ -195,4 +220,12 @@ static func from_dict(d: Dictionary) -> Boat:
 					shot.append(float(v))
 				b.shots[i] = shot
 			b.open_keg = bool(war[5])
+	var hurt: Array = d.get("hurt", [])
+	if not hurt.is_empty():
+		b.holes = [_spots(hurt[0]), _spots(hurt[1])]
+		b.torn = int(hurt[2])
+		b.mast_down = bool(hurt[3])
+		b.boards = int(hurt[4])
+		b.patches = [_spots(hurt[5]), _spots(hurt[6])]
+		b.patched_until = int(hurt[7])
 	return b

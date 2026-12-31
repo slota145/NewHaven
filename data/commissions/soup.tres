@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CommissionDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/commission_def.gd" id="1_i0fer"]
+
+[resource]
+script = ExtResource("1_i0fer")
+id = &"soup"
+title = "Kto zjadł zupę"
+text = "Z królewskiej łodzi zniknął garnek zupy. Został liścik: „Dobre, ale mało soli”. Podpisu brak, jest za to rysunek kruka."
+ships = Array[String](["Pechowa Łyżka"])
+strength = 65
+errs = 9.0
+loads = 50
+hurry = 0.68
+thanks = "Garnek się odnalazł, umyty! Kucharz płakał ze wzruszenia i dosolił. Dziękuję!"
+comfort = "Kiedy Kruki zajmowały się Wami, mój kucharz odebrał garnek. Bohaterska robota, choć mokra. Dziękuję!"

@@ -4,6 +4,8 @@ extends Node
 ## simulation: the figure is only in the picture, people greet it, gulls make room, and time goes on.
 
 signal turned(on: bool)
+## The king's board, from the quay or from the helm of a warship.
+signal board_wanted(at_helm: bool)
 
 ## Whoever is this near greets by themselves (m), again after so many seconds, and never two at once.
 const NEAR := 5.0
@@ -20,6 +22,7 @@ const AT_CARGO := 2.9
 ## From so far they see that there is something to carry.
 const SEES_CARGO := 16.0
 const AT_BENCH := 1.7
+const AT_BOARD := 2.6
 
 var on := false
 var walker: Stroll
@@ -109,7 +112,7 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	controls.tapped.connect(_tap)
 	controls.acted.connect(act)
 	controls.fired.connect(func() -> void: ship.fire())
-	controls.ventured.connect(func() -> void: ship.sea.set_out())
+	controls.ventured.connect(func() -> void: board_wanted.emit(true))
 	panel.changed.connect(func() -> void:
 		figure.dress(look)
 		speech.chatter.lady = look.female)
@@ -360,6 +363,8 @@ func act() -> void:
 		walker.speed = 0.0
 	elif _load() == 0 and ship.near() != null:
 		ship.board()
+	elif _at_board():
+		board_wanted.emit(false)
 	elif _can_chop():
 		_take_axe()
 	elif not angling.full() and chopping.wood + _crate() == 0:
@@ -677,6 +682,8 @@ func _offer() -> void:
 		controls.offer("Usiądź", UiTheme.symbol("bench"))
 	elif _load() == 0 and ship.near() != null:
 		controls.offer("Czekaj…" if ship.waiting() else "Na pokład", UiTheme.symbol("helm"))
+	elif _at_board():
+		controls.offer("Zlecenia", UiTheme.symbol("sword"))
 	elif _can_chop():
 		controls.offer("Rąb", UiTheme.symbol("axe"))
 	elif not angling.full() and chopping.wood + _crate() == 0 and _water() != INF:
@@ -689,6 +696,12 @@ func _offer() -> void:
 		controls.task("%s: %d. Zanieś: %s, %d m" % ["Ryby" if angling.fish else "Drewno" if chopping.wood else "Skrzynia (%s)" % _in_crate(), _load(), _store_name, roundi(to.length())], ahead.angle_to(to))
 	else:
 		controls.task("")
+
+
+## Near the board with the king's wishes.
+func _at_board() -> bool:
+	var cell := sim.commissions.board_cell()
+	return cell >= 0 and walker.at.distance_to(Walk.centre(cell, sim.region.size)) < AT_BOARD
 
 
 func _offer_chopping() -> void:

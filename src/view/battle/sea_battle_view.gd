@@ -42,7 +42,7 @@ var _now := 0.0
 
 class MastTop:
 	extends RefCounted
-	var node := Node3D.new()
+	var node: Node3D
 	var ship := 0
 	var side := 1.0
 	var since := 0.0
@@ -140,7 +140,14 @@ func begin(battle: SeaBattle) -> void:
 	Waves.open(true)
 	_fleet.go_to(battle)
 	for s: BattleShip in battle.ships:
-		_wounds[s.id] = ShipWounds.new(_fleet.ship_node(s.id))
+		var w := ShipWounds.new(_fleet.ship_node(s.id))
+		_wounds[s.id] = w
+		# nobody has mended it since the last time
+		if s.holes != [[], []]:
+			w.dress(s.holes, [[], []])
+		w.ragged(s.torn)
+		if s.mast_down:
+			w.take_top().hide()
 
 
 func end() -> void:
@@ -232,12 +239,12 @@ func _happened(e: Array, middle: Vector2) -> void:
 			var at := Vector3(to.x, CannonadeView.height(to, _fleet.water()), to.y)
 			_splashes.append([at, _battle.time(), e[3]])
 			_left.erase(e[3])
-			_hear(&"splash", at)
+			_hear(&"ball_splash", at)
 		&"hit":
 			_hit(id, e[2], e[3], e[4], e[5], middle)
 		&"sail":
 			_wounds[id].ragged(_battle.ship(id).torn)
-			_hear(&"rustle", _hull(id) * (e[2] as Vector3))
+			_hear(&"sail_torn", _hull(id) * (e[2] as Vector3))
 		&"mast":
 			_break(id)
 		&"struck":
@@ -257,8 +264,7 @@ func _hit(id: int, side: int, hole: Vector3, opens: bool, ball: int, middle: Vec
 		_splinters.burst(_wounds[id].open(side, hole), hull, out, speed)
 	_splinters.boards(at, 11 if opens else 7, out, speed, RavenLook.WOOD[1] if ship.boat.corsair else ShipMesh.HULL[1])
 	_dust.append([at + out * 0.3, 0.0, ball])
-	_hear(&"split", at)
-	_hear(&"load_down", at)
+	_hear(&"hull_hit", at, 1.0 if opens else 0.7)
 	if id == _battle.flagship().id:
 		shake = minf(shake + 0.22, 0.5)
 	elif Vector2(at.x, at.z).distance_to(middle) < 40.0:
@@ -331,36 +337,16 @@ static func _holes(ship: BattleShip) -> Array[Vector3]:
 
 # --- a mast -----------------------------------------------------------------------------------------------------
 
-## What was above the break becomes a thing of its own, with its sail, its yard and its flag.
 func _break(id: int) -> void:
 	var node := _fleet.ship_node(id)
-	var cut := node.look.mast_breaks
 	var top := MastTop.new()
 	top.ship = id
 	top.side = -1.0 if id % 2 else 1.0
-	var middle := (cut.y + cut.z) * 0.5
-	top.node.position = Vector3(0, cut.x, middle)
-	node.hull.add_child(top.node)
-	var wood := _wounds[id].splinter_wood()
-	var parts: Array[Node] = [_fleet.ship_node(id).hull.get_child(1)]
-	parts.append_array(node.rig.get_children())
-	for one: Node in parts:
-		var part := one as MeshInstance3D
-		if part == null:
-			continue
-		if part.material_override == node.wood and part.position.length() < 0.01:
-			var copy := MeshInstance3D.new()
-			copy.mesh = part.mesh
-			copy.material_override = wood
-			copy.position = -top.node.position
-			top.node.add_child(copy)
-		elif part.position.y > cut.x and absf(part.position.z - middle) < 2.2:
-			part.reparent(top.node)
-	_wounds[id].break_mast()
+	top.node = _wounds[id].take_top()
 	_masts.append(top)
 	var at := node.hull.transform * top.node.position
 	_splinters.boards(at, 14, Vector3.UP * 0.2, Vector3.ZERO, ShipMesh.MAST)
-	_hear(&"tree_falls", at)
+	_hear(&"mast_breaks", at)
 
 
 ## Over the side, into the water, and after a while under it; true = it is gone.

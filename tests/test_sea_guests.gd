@@ -38,7 +38,7 @@ func _defs() -> void:
 func _new() -> Simulation:
 	var setup: GameSetup = defs.setup(&"peaceful")
 	setup.world_seed = 1234
-	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names, {}, {}, defs.ships, defs.merchants)
+	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names, {}, {}, defs.ships, defs.merchants, defs.commissions)
 
 
 func _sim() -> Simulation:

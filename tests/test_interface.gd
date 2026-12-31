@@ -268,6 +268,33 @@ func _on_screen() -> void:
 	root.size = Vector2i(1280, 720)
 	await _frames(2)
 
+	# the king's board: every wish, at the helm and from the quay, and what he writes afterwards
+	var wishes: CommissionsPanel = game.commissions_panel
+	for wide: int in [1280, 1600]:
+		root.size = Vector2i(wide, 720)
+		for id: StringName in sim.commission_defs:
+			var c: CommissionDef = sim.commission_defs[id]
+			sim.commissions.list[c.level - 1] = id
+			wishes.open(true)
+			await _frames(2)
+			_inside(wishes, root.get_visible_rect(), "wish %s" % id)
+			for place: Control in wishes._places:
+				check(place.get_child(0).get_combined_minimum_size().y <= CommissionsPanel.PLACE.y + 0.5, "%s fits its parchment (%d)" % [id, place.get_child(0).get_combined_minimum_size().y])
+			wishes.hide()
+			for won: bool in [true, false]:
+				game.king_panel.show_letter(c, won, won)
+				await _frames(3)
+				_inside(game.king_panel.paper, root.get_visible_rect(), "the king about %s" % id)
+				check(game.king_panel.paper.size.y < 480.0 and absf(game.king_panel.paper.get_global_rect().get_center().x - root.get_visible_rect().size.x * 0.5) < 2.0, "in the middle %s" % game.king_panel.paper.get_global_rect())
+			game.king_panel.hide()
+	wishes.open()
+	letters.toggle()
+	await _frames(2)
+	check(not wishes.visible and letters.visible, "letters take its place")
+	letters.toggle()
+	root.size = Vector2i(1280, 720)
+	await _frames(2)
+
 	# merchants from far away: every one of them, with three offers in every state
 	var guests := sim.fleet.guests
 	var visit := Boat.new()

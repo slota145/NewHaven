@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CommissionDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/commission_def.gd" id="1_rhfgy"]
+
+[resource]
+script = ExtResource("1_rhfgy")
+id = &"jubilee"
+level = 3
+title = "Jubileusz Bractwa"
+text = "Bractwo świętuje dziesięć lat od swojej pierwszej porażki. Przypłynęły dwa okręty, żeby miał kto klaskać. Dołóżcie fajerwerki."
+ships = Array[String](["Wielka Fanfara", "Mała Fanfara"])
+gold = 36
+strength = 68
+errs = 8.3
+loads = 48
+hurry = 0.72
+thanks = "Mają teraz co świętować za rok! Dwie bandery jednego dnia, brawo i dziękuję!"
+comfort = "Tort im zamókł, a fanfary zardzewiały. Resztę załatwiła moja flota, z kawałkiem tortu w ręku. Dziękuję!"

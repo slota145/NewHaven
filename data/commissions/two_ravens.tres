@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CommissionDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/commission_def.gd" id="1_ulnc4"]
+
+[resource]
+script = ExtResource("1_ulnc4")
+id = &"two_ravens"
+level = 3
+title = "Dwa kruki na grzędzie"
+text = "Jeden Kruk się zgubił, drugi popłynął go szukać i teraz mam dwa. Tylko dla załóg o mocnych nerwach i suchych skarpetach."
+ships = Array[String](["Czarny Naleśnik", "Zapasowy Naleśnik"])
+gold = 36
+strength = 68
+errs = 8.3
+loads = 48
+hurry = 0.72
+thanks = "Dwa naraz! Kazałem bić w dzwony, aż dzwonnik poprosił o przerwę. Dziękuję z całego serca!"
+comfort = "Dwóch na jednego, a i tak Kruki wróciły zmęczone. Moja flota złapała je przy podwieczorku. To Wasza zasługa!"

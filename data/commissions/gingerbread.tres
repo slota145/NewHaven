@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CommissionDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/commission_def.gd" id="1_plmih"]
+
+[resource]
+script = ExtResource("1_plmih")
+id = &"gingerbread"
+level = 2
+title = "Piernikowy szlak"
+text = "Od soboty nie przepłynął żaden statek z piernikami. Dwór chudnie, a nadworny piekarz wzdycha tak, że gasną świece."
+ships = Array[String](["Trzynasta Mewa"])
+gold = 20
+strength = 95
+thanks = "Pierniki dopłynęły! Połowę zjadłem, zanim skończyłem ten list. Dziękuję w imieniu dworu!"
+comfort = "Kruki tak długo Was goniły, że sześć statków z piernikami przemknęło bokiem. Taki był plan, prawda? Dziękuję!"

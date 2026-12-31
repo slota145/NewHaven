@@ -29,6 +29,10 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"rustle": [["rustle_a", "rustle_b"], -16.0, SoundSettings.WORK],
 	&"tree_falls": [["tree_a"], -3.0, SoundSettings.WORK],
 	&"tree_lands": [["tree_b"], 0.0, SoundSettings.WORK],
+	&"hull_hit": [["hit_a", "hit_b", "hit_c", "hit_d"], 0.0, SoundSettings.WORK],
+	&"mast_breaks": [["mast_a"], 0.0, SoundSettings.WORK],
+	&"sail_torn": [["sail_a", "sail_b"], -9.0, SoundSettings.WORK],
+	&"ball_splash": [["water_a", "water_b"], -7.0, SoundSettings.NATURE],
 	&"load_down": [["load_down_a"], -10.0, SoundSettings.WORK],
 	&"boom": [["boom_a"], 0.0, SoundSettings.WORK],
 	&"poof": [["boom_a"], -15.0, SoundSettings.WORK],
@@ -63,7 +67,7 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"done": [["done_b", "done_c"], -11.0, SoundSettings.INTERFACE],
 }
 ## What is heard much farther than everything else (m).
-const FAR_AWAY: Dictionary[StringName, float] = {&"boom": 190.0, &"rocket": 170.0}
+const FAR_AWAY: Dictionary[StringName, float] = {&"boom": 190.0, &"rocket": 170.0, &"hull_hit": 170.0, &"mast_breaks": 170.0, &"sail_torn": 110.0, &"ball_splash": 130.0}
 ## Sounds without an end: [recordings, volume (dB), bus]. Several recordings of different length play together, so that
 ## the ear does not find where they begin again.
 const LOOPS: Dictionary[StringName, Array] = {

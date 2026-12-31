@@ -182,7 +182,7 @@ func _fetch(b: Building) -> void:
 ## Everybody who is ashore or at work on it comes back first (all are asked).
 func _all_aboard(id: int) -> bool:
 	var busy := false
-	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.stowing.recall(id), _sim.chores.recall(id)]:
+	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.mending.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.stowing.recall(id), _sim.chores.recall(id)]:
 		busy = busy or one
 	return not busy and not _sim.logistics.expected(SeaTrade.place_id(id))
 
@@ -390,14 +390,24 @@ func may_go_out(boat: Boat) -> bool:
 	return armed(boat) and boat.id == _sim.governor.helm.aboard and _sim.governor.helm.afloat() and boat.powder > 0 and not _sim.weather.rough()
 
 
-## The ship is in the bay again and as good as new: its carpenter had time on the way.
-func back_from_sea(ended: SeaBattle.State) -> void:
+## The ship is in the bay again, with all its holes (HullMending). The king's gold is in its hold, if there is any.
+## hurt: [holes of the -x side, of the +x side, balls through the sails, whether the mast has lost its top].
+func back_from_sea(ended: SeaBattle.State, commission := &"", hurt: Array = []) -> void:
 	var boat := _sim.governor.helm.boat()
 	if not armed(boat):
 		return
 	boat.powder = maxi(boat.powder - 1, 0)
+	if not hurt.is_empty():
+		boat.holes = [hurt[0].duplicate(), hurt[1].duplicate()]
+		boat.torn = hurt[2]
+		boat.mast_down = hurt[3]
+	var one := _sim.commissions.def(commission)
+	if one and ended != SeaBattle.State.FIGHT:
+		_sim.commissions.finish(commission, ended == SeaBattle.State.WON)
 	if ended == SeaBattle.State.WON:
 		won += 1
+		if one:
+			_sim.governor.helm.bring(Letters.GOLD, one.gold)
 		_sim.chronicle.add(&"first_raven" if won == 1 else &"raven_beaten", [boat.name])
 	elif ended == SeaBattle.State.LOST:
 		lost += 1

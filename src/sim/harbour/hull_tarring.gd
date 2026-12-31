@@ -48,8 +48,10 @@ class Hand:
 var ship := 0
 var hands: Array[Hand] = []
 var since := 0
-## What they fetch.
+## What they fetch, until when they begin, and when nobody begins with anything any more (minutes of the day).
 var good := TAR
+var until := TO
+var late := LATE
 var _sim: Simulation
 
 
@@ -78,7 +80,7 @@ func _has_it(boat: Boat) -> bool:
 
 ## Somebody else is busy at a ship: one job at a time.
 func _others() -> bool:
-	for job: HullTarring in [_sim.tarring, _sim.fitting, _sim.stowing]:
+	for job: HullTarring in [_sim.mending, _sim.tarring, _sim.fitting, _sim.stowing]:
 		if job != self and job.ship:
 			return true
 	return false
@@ -138,7 +140,7 @@ func step() -> void:
 
 func _begin() -> void:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
-	if minute < FROM or minute >= TO or _sim.weather.raining() or _others():
+	if minute < FROM or minute >= until or _sim.weather.raining() or _others():
 		return
 	var ships := _sim.tavern.ships_in()
 	for id: int in ships:
@@ -163,7 +165,7 @@ func _begin() -> void:
 
 
 func _late() -> bool:
-	return _sim.calendar.minute_of_day(_sim.tick) >= LATE
+	return _sim.calendar.minute_of_day(_sim.tick) >= late
 
 
 ## Our own ship, not tarred this year, and there is enough for all of it.
@@ -222,6 +224,7 @@ func _done(boat: Boat) -> void:
 	if boat.tarred_until == 0:
 		_sim.chronicle.add(&"ship_tarred", [boat.name])
 	boat.tarred_until = _sim.tick + LASTS
+	boat.patched_until = 0  # all of it is black now
 	_end()
 	_sim.events.fleet_changed.emit()
 

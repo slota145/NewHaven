@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CommissionDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/commission_def.gd" id="1_qgx1y"]
+
+[resource]
+script = ExtResource("1_qgx1y")
+id = &"shirts"
+title = "Koszule królewskie"
+text = "Bractwo Kruka zdjęło mi pranie prosto ze sznura! Pływają teraz w moich koszulach i mówią, że to żagle. Proszę o interwencję."
+ships = Array[String](["Mokra Skarpeta"])
+strength = 65
+errs = 9.0
+loads = 50
+hurry = 0.68
+thanks = "Koszule wróciły. Jedna jest za ciasna, więc Krukom też nie było łatwo. Dziękuję!"
+comfort = "Kruki tak się Wami przejęły, że zapomniały zdjąć pranie z masztu. Moja flota zdjęła je sama. Bez Was by się nie udało!"

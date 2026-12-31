@@ -17,6 +17,7 @@ signal selected(building_id: int)
 ## Somebody tapped the ship.
 signal ship_tapped
 ## Somebody tapped one of our merchant or mail ships.
+signal king_board_tapped
 signal boat_tapped(id: int)
 ## The tap was on one of the people.
 signal person_tapped(id: int)
@@ -296,6 +297,8 @@ func _tap(screen_pos: Vector2) -> void:
 			ship_tapped.emit()
 		elif _boat_at(screen_pos):
 			boat_tapped.emit(_boat_at(screen_pos))
+		elif runner.simulation.region.index(cell.x, cell.y) in runner.simulation.commissions.cells():
+			king_board_tapped.emit()
 		elif runner.simulation.spring.exists() and runner.simulation.spring.house() == null and runner.simulation.spring.rect().has_point(cell):
 			selected.emit(0)
 			spring_tapped.emit()

@@ -12,6 +12,10 @@ const HULL_HIT := 5
 const RIG_HIT := 2
 ## With less than this share of its strength left the top of its main mast comes down.
 const MAST := 0.35
+## Strength a ship begins without for every hole nobody has closed yet and for a mast without its top, and at the most.
+const OPEN_HOLE := 0.02
+const OPEN_MAST := 0.1
+const WORN := 0.4
 
 var id := 0
 var team := Team.OURS
@@ -46,7 +50,11 @@ func _init(number := 0, of: Boat = null, whose := Team.OURS) -> void:
 		return
 	boat = of
 	hull = WarHull.of(of.kind)
-	strength = hull.strength
+	# with what is still open from the last time it stands a little less
+	holes = [(of.holes[0] as Array[Vector3]).duplicate(), (of.holes[1] as Array[Vector3]).duplicate()]
+	torn = of.torn
+	mast_down = of.mast_down
+	strength = roundi(hull.strength * (1.0 - minf((holes[0].size() + holes[1].size()) * OPEN_HOLE + (OPEN_MAST if mast_down else 0.0), WORN)))
 
 
 func ahead() -> Vector2:

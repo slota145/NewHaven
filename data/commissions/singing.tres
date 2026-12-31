@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CommissionDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/commission_def.gd" id="1_1codw"]
+
+[resource]
+script = ExtResource("1_1codw")
+id = &"singing"
+level = 2
+title = "Nocne śpiewy"
+text = "Co noc Kruki śpiewają latarnikowi pod oknem. Fałszują. Latarnik prosi o ciszę, a ja o latarnika, bo zaczął im wtórować."
+ships = Array[String](["Fałszywa Nuta"])
+gold = 20
+strength = 95
+thanks = "Cisza! Latarnik śpi trzecią dobę, a statki omijają go na palcach. Dziękuję!"
+comfort = "Kruki zachrypły od wołania „ognia!” i nie śpiewają. O to właśnie chodziło. Latarnik całuje Was w czoło!"

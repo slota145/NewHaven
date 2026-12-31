@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CommissionDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/commission_def.gd" id="1_07yci"]
+
+[resource]
+script = ExtResource("1_07yci")
+id = &"tea"
+level = 3
+title = "Porwana herbata"
+text = "Dwa okręty porwały królewską herbatę. Bez herbaty nie podpisuję dekretów, a bez dekretów nie ma deserów. Sytuacja jest poważna."
+ships = Array[String](["Letnia Herbata", "Drugi Imbryk"])
+gold = 36
+strength = 68
+errs = 8.3
+loads = 48
+hurry = 0.72
+thanks = "Herbata uratowana, podpisałem wszystko naraz! Podobno także cudzy przepis na sernik. Dziękuję!"
+comfort = "Kruki tak się spieszyły na bitwę z Wami, że zostawiły herbatę na brzegu. Piję Wasze zdrowie. Dziękuję!"

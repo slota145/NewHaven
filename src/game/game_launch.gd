@@ -90,7 +90,8 @@ static func make_all(setup: GameSetup, saved: Dictionary = {}) -> Realm:
 ## A new game with everything the game's data holds, or the saved one. May run beside the main thread.
 static func make(setup: GameSetup, saved: Dictionary = {}) -> Simulation:
 	var sim := Simulation.new(DefDatabase.balance, setup, DefDatabase.buildings, DefDatabase.terrains,
-		DefDatabase.names, DefDatabase.letters, DefDatabase.privileges, DefDatabase.ships, DefDatabase.merchants)
+		DefDatabase.names, DefDatabase.letters, DefDatabase.privileges, DefDatabase.ships, DefDatabase.merchants,
+		DefDatabase.commissions)
 	if not saved.is_empty():
 		sim.from_dict(saved)
 	return sim

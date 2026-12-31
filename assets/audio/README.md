@@ -102,3 +102,13 @@ Obróbka: `tools/prepare_sounds.py` (przycięcie do uderzenia, ta sama głośno�
 | loop_tavern_a | 2ad91888-0e83-4132-b55b-70c42fdea5e7 |
 | music_shanty | 01f48293-36a7-4250-8ae1-319f05266d90 |
 | music_shanty_2 | e65c4eef-1496-436d-b1e9-4f943cf341f0 |
+| hit_a | 588d828b-c00b-45cc-a8f6-9cce759c2673 |
+| hit_b | 54273a77-0855-4f80-ad01-827ef9e69742 |
+| hit_c | 24d96ccd-7892-4dbc-9350-6b381783430a |
+| hit_d | 22c81838-d3e1-46a5-a005-d6c64956d0f2 |
+| mast_a | a47ead9f-885a-4b9b-a067-c7fe4ee8894d |
+| mast_b | 42ebc2db-eb18-473d-9dda-9153b64554ba |
+| sail_a | cdbe957b-6ecb-4057-8134-be992372c3e5 |
+| sail_b | 56557655-4a8c-4e51-b6d6-1eaf4c71b1c3 |
+| water_a | 8b9d5416-ed17-4de5-83ac-9e1a6efa857e |
+| water_b | fbc2f036-38d4-447a-aa17-695905cff03f |

@@ -77,7 +77,7 @@ func board(id: int) -> void:
 		return
 	# everybody who is ashore or at work on it has to come back first (all are asked)
 	var busy := false
-	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.stowing.recall(id), _sim.chores.recall(id)]:
+	for one: bool in [_sim.tavern.recall(id), _sim.market.recall(id), _sim.mending.recall(id), _sim.tarring.recall(id), _sim.fitting.recall(id), _sim.stowing.recall(id), _sim.chores.recall(id)]:
 		busy = busy or one
 	if busy:
 		return
@@ -161,6 +161,12 @@ func step() -> void:
 	for b: Boat in _sim.fleet.boats.values():
 		if b.phase == Boat.Phase.HELM and b.id != aboard and _sim.tick >= b.end_tick():
 			_home(b)
+
+
+## Something from far away is on board and goes ashore with everything else.
+func bring(good: StringName, n: int) -> void:
+	hold[good] = hold.get(good, 0) + n
+	_bearer = aboard
 
 
 func _unload() -> void:
@@ -269,7 +275,7 @@ func _fish(b: Boat, at: Vector2, degrees: float) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"ship": aboard, "n": fished, "day": _day, "taken": _taken.duplicate(), "hold": hold.duplicate(), "by": _bearer} if aboard or fished else {}
+	return {"ship": aboard, "n": fished, "day": _day, "taken": _taken.duplicate(), "hold": hold.duplicate(), "by": _bearer} if aboard or fished or not hold.is_empty() else {}
 
 
 func from_dict(d: Dictionary) -> void:

@@ -15,8 +15,10 @@ const LOSES := 6.5
 ## Never more steps in a frame.
 const MOST := 6
 const OUTWARD := ["Wypływamy na pełne morze…", "Fale rosną, śniadanie prosi o ostrożność."]
-const HOMEWARD := ["Wracamy do zatoki…", "Cieśla okrętowy łata burty po drodze. Mewy pokazują drogę."]
+const HOMEWARD := ["Wracamy do zatoki…", "Dziurami miło wieje. Mewy pokazują drogę."]
 const MEETS := "Zielone żagle na horyzoncie! To „%s” z Bractwa Kruka."
+const MEETS_TWO := "Dwa okręty Bractwa! „%s” już tu jest, „%s” jeszcze szuka drogi."
+const ONE_LESS := "Jeden odpływa szalupą, drugi udaje, że go nie zna. Gonimy!"
 const HITS: Array[Array] = [
 	["Jest dziura! Kucharz Kruków ma teraz okno.", "Trafiony! Klapki poleciały aż do chmur.", "W burtę! Ktoś tam stracił półkę z przyprawami."],
 	["Dwie kule w celu! Kruki łapią kapelusze.", "Podwójnie! Bosman bije brawo łokciami."],
@@ -29,6 +31,8 @@ const WON := "Kruk zdejmuje banderę i wciąga koszulę kucharza. Wygrana!"
 const LOST := "Kapitan zarządza odwrót. Król na pewno coś napisze."
 
 signal went(out: bool)
+## How it ended, once the curtain is up again.
+signal told(commission: CommissionDef, won: bool)
 
 var state := State.ASHORE
 var battle: SeaBattle
@@ -45,9 +49,14 @@ var _ended := SeaBattle.State.FIGHT
 var _volley := -1
 var _hits_before := 0
 var _strength := 0
-var _masts := [false, false]
+## Ships whose mast, or whose end, was already told.
+var _masts: Array[int] = []
+var _beaten: Array[int] = []
 var _target := false
 var _count := 0
+## What the king wanted (null = just a battle).
+var _wish: CommissionDef
+var _tells := false
 
 
 func _init(helm_mode: HelmMode, mode: StrollMode) -> void:
@@ -64,9 +73,10 @@ func there() -> bool:
 	return battle != null
 
 
-func set_out() -> void:
+func set_out(commission := &"") -> void:
 	if state != State.ASHORE or not _mode.sim.gunnery.may_go_out(_helm_mode._boat):
 		return
+	_wish = _mode.sim.commissions.def(commission)
 	state = State.OUT
 	_since = 0.0
 	words = OUTWARD
@@ -121,6 +131,9 @@ func settle(delta: float) -> void:
 	if curtain > 0.0:
 		_since += delta
 		curtain = 1.0 - smoothstep(SHUT * 0.5, SHUT * 0.5 + OPENS, _since)
+		if curtain <= 0.0 and _tells:
+			_tells = false
+			told.emit(_wish, _ended == SeaBattle.State.WON)
 
 
 func _arrive() -> void:
@@ -131,7 +144,7 @@ func _arrive() -> void:
 	# tar lasts longer than a battle (whose clock is another one)
 	copy.tarred_until = 1 << 40 if boat.tarred_until > _mode.sim.tick else 0
 	copy.track = PackedInt32Array([0, roundi(helm.at.x * 100.0), roundi(helm.at.y * 100.0), roundi(rad_to_deg(helm.yaw) * 100.0)])
-	battle = SeaBattle.meeting(hash([_mode.sim.world_seed, _mode.sim.tick, boat.id]), copy, _at_home)
+	battle = SeaBattle.meeting(hash([_mode.sim.world_seed, _mode.sim.tick, boat.id]), copy, _at_home, _wish)
 	helm.water = func(_p: Vector2) -> bool: return true
 	helm.speed = 3.0
 	helm.sail = 0.6
@@ -143,7 +156,10 @@ func _arrive() -> void:
 	_part = 0.0
 	_count = 0
 	_volley = -1
-	_masts = [false, false]
+	_masts.clear()
+	_beaten.clear()
+	if battle.flagship().mast_down:
+		_masts.append(battle.flagship().id)
 	_strength = battle.flagship().strength
 	_mode.controls.sail(true, true)
 	_mode.controls.sails = 0.6
@@ -152,19 +168,22 @@ func _arrive() -> void:
 	_mode.rig.yaw = wrapf(atan2(to.x, to.y) + PI, -PI, PI)
 	_mode.rig._shown_yaw = _mode.rig.yaw
 	_mode.controls.untouched = 0.0
-	_mode.controls.note(MEETS % them.boat.name)
+	_mode.controls.note(MEETS % them.boat.name if battle.ships.size() == 2 else MEETS_TWO % [them.boat.name, battle.ships[2].boat.name])
 
 
 func _arrive_home() -> void:
+	var me := battle.flagship()
+	var hurt := [me.holes[0], me.holes[1], me.torn, me.mast_down]
 	view.end()
 	battle = null
 	_helm_mode.side = 0
 	_helm_mode.helm.start(_at_home)
 	_helm_mode.helm.water = _helm_mode.bay_water()
 	went.emit(false)
-	_mode.sim.submit(GovernorBattlesCommand.new(_ended))
+	_mode.sim.submit(GovernorBattlesCommand.new(_ended, _wish.id if _wish else &"", hurt))
+	_tells = _wish != null and _ended != SeaBattle.State.FIGHT
 	_mode.controls.sail(true, Gunnery.armed(_helm_mode._boat))
-	_mode.controls.note("Znowu w zatoce. Burty połatane, załoga opowiada już o trzech okrętach." if _ended == SeaBattle.State.WON
+	_mode.controls.note("Znowu w zatoce. Dziury są, humory też: załoga opowiada już o trzech okrętach." if _ended == SeaBattle.State.WON
 		else "Znowu w zatoce. Ważne, że wszyscy cali i że zupa jeszcze ciepła.")
 
 
@@ -208,10 +227,15 @@ func _tell() -> void:
 	var controls := _mode.controls
 	var me := battle.flagship()
 	for s: BattleShip in battle.ships:
-		var ours := 0 if s == me else 1
-		if s.mast_down and not _masts[ours]:
-			_masts[ours] = true
-			controls.note(MAST_THEIRS if ours else MAST_OURS)
+		if s.struck and s != me and s.id not in _beaten:
+			_beaten.append(s.id)
+			if battle.state == SeaBattle.State.FIGHT:
+				controls.note(ONE_LESS)
+				_mode._hear(&"cheer")
+				return
+		if s.mast_down and s.id not in _masts:
+			_masts.append(s.id)
+			controls.note(MAST_OURS if s == me else MAST_THEIRS)
 			return
 	if battle.state != SeaBattle.State.FIGHT:
 		return

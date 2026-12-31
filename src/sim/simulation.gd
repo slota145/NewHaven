@@ -51,6 +51,9 @@ var tarring: HullTarring
 var fitting: HullFitting
 var stowing: PowderStowing
 var gunnery: Gunnery
+## Ships that come home with holes, and what the king would like to have done out there.
+var mending: HullMending
+var commissions: Commissions
 var horse_shoes: HorseShoes
 var tool_kits: ToolKits
 ## Who fetches fish at the market.
@@ -99,6 +102,8 @@ var privilege_defs: Dictionary[StringName, PrivilegeDef] = {}
 var ship_defs: Dictionary[StringName, ShipDef] = {}
 ## Merchants from far away (without them nobody comes).
 var merchant_defs: Dictionary[StringName, MerchantDef] = {}
+## What the king wants on the open sea (without them: just one ship of the Raven Brotherhood).
+var commission_defs: Dictionary[StringName, CommissionDef] = {}
 ## The common balance before the setup's speeds.
 var _base_balance: BalanceConfig
 var _commands: Array[SimCommand] = []
@@ -111,7 +116,8 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 		p_letter_defs: Dictionary[StringName, LetterDef] = {},
 		p_privilege_defs: Dictionary[StringName, PrivilegeDef] = {},
 		p_ship_defs: Dictionary[StringName, ShipDef] = {},
-		p_merchant_defs: Dictionary[StringName, MerchantDef] = {}) -> void:
+		p_merchant_defs: Dictionary[StringName, MerchantDef] = {},
+		p_commission_defs: Dictionary[StringName, CommissionDef] = {}) -> void:
 	_base_balance = p_balance if p_balance != null else BalanceConfig.new()
 	setup = p_setup if p_setup != null else GameSetup.new()
 	balance = setup.apply_to(_base_balance)
@@ -121,6 +127,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	privilege_defs = p_privilege_defs
 	ship_defs = p_ship_defs
 	merchant_defs = p_merchant_defs
+	commission_defs = p_commission_defs
 	privileges = Privileges.new(self)  # the others ask it for their limits
 	calendar = GameCalendar.new(balance.days_per_season)
 	tick = maxi(balance.start_minute_of_day, setup.founded)
@@ -139,6 +146,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	routine = RoutineSystem.new(self)
 	cranes = HarbourCranes.new(self)
 	fleet = FleetSystem.new(self)
+	commissions = Commissions.new(self)
 	letters = Letters.new(self)
 	harbour = HarbourSystem.new(self)
 	production = ProductionSystem.new(self)
@@ -162,6 +170,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	gardens = HomeGardens.new(self)
 	tavern = TavernLife.new(self)
 	chores = HarbourChores.new(self)
+	mending = HullMending.new(self)
 	tarring = HullTarring.new(self)
 	fitting = HullFitting.new(self)
 	stowing = PowderStowing.new(self)
@@ -190,7 +199,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 
 ## Another settlement of the same game, with the same rules, still without people. May run beside the main thread.
 func another(p_setup: GameSetup) -> Simulation:
-	return Simulation.new(_base_balance, p_setup, building_defs, terrain_defs, population.names, letter_defs, privilege_defs, ship_defs, merchant_defs)
+	return Simulation.new(_base_balance, p_setup, building_defs, terrain_defs, population.names, letter_defs, privilege_defs, ship_defs, merchant_defs, commission_defs)
 
 
 ## Queues a player action for the start of the next tick.
@@ -251,10 +260,12 @@ func step() -> void:
 	powder.step()
 	battery.step()
 	chores.step()
+	mending.step()
 	tarring.step()
 	fitting.step()
 	stowing.step()
 	gunnery.step()
+	commissions.step()
 	horse_shoes.step()
 	tool_kits.step()
 	market.step()
@@ -325,6 +336,8 @@ func to_dict() -> Dictionary:
 		"fitting": fitting.to_dict(),
 		"stowing": stowing.to_dict(),
 		"gunnery": gunnery.to_dict(),
+		"mending": mending.to_dict(),
+		"commissions": commissions.to_dict(),
 		"horse_shoes": horse_shoes.to_dict(),
 		"tool_kits": tool_kits.to_dict(),
 		"market": market.to_dict(),
@@ -414,6 +427,7 @@ func from_dict(d: Dictionary) -> void:
 	fleet.from_dict(d.get("fleet", {}))
 	privileges.from_dict(d.get("privileges", {}))
 	letters.from_dict(d.get("letters", {}))
+	commissions.from_dict(d.get("commissions", {}))
 	harbour.from_dict(d.get("harbour", {}))
 	gardens.from_dict(d.get("gardens", []))
 	comforts.from_dict(d.get("comforts", {}))
@@ -432,6 +446,7 @@ func from_dict(d: Dictionary) -> void:
 	powder.from_dict(d.get("powder", {}))
 	battery.from_dict(d.get("battery", {}))
 	chores.from_dict(d.get("chores", {}))
+	mending.from_dict(d.get("mending", {}))
 	tarring.from_dict(d.get("tarring", {}))
 	fitting.from_dict(d.get("fitting", {}))
 	stowing.from_dict(d.get("stowing", {}))

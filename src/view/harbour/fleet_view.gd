@@ -68,6 +68,10 @@ class Ship3D:
 	var capstan := MeshInstance3D.new()
 	var glass := MeshInstance3D.new()
 	var sun: MeshInstance3D
+	## After a battle: holes, the top of the mast, and what of it was shown last.
+	var wounds: ShipWounds
+	var top: Node3D
+	var hurt := 0
 	var blue := false
 	var dressing: Array[MeshInstance3D] = []
 	var level := -1
@@ -238,6 +242,7 @@ func _process(delta: float) -> void:
 	for id: int in boats:
 		if not _nodes.has(id):
 			_nodes[id] = _make(boats[id])
+		_as_new(boats[id])
 		if id != aboard:
 			_show(boats[id], _nodes[id], time, now, night)
 	_nets.end()
@@ -263,6 +268,7 @@ func show_aboard(id: int, steered: Variant, sail: float) -> Transform3D:
 	var boats := _boats()
 	if not _nodes.has(id):
 		_nodes[id] = _make(boats[id])
+	_as_new(boats[id])
 	_show(boats[id], _nodes[id], _time(), Time.get_ticks_msec() / 1000.0, PortLifeView.night_of(_sim) if battle == null else 0.0)
 	return _nodes[id].hull.transform
 
@@ -382,6 +388,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	if battle:
 		# where the water is under this ship, not where it would be without waves
 		s.wood.set_shader_parameter("water_y", _water() + Waves.height(pose.x, pose.y) * 0.8)
+	_wounds(boat, s, time)
 	_tar(boat, s, time)
 	s.light.visible = night > 0.05
 	s.light.light_energy = 1.2 * night
@@ -526,6 +533,36 @@ func _way(boat: Boat, id: int) -> float:
 	var a := boat.pose(_sim.tick)
 	var b := boat.pose(_sim.tick - 1.0)
 	return Vector2(a.x - b.x, a.y - b.y).length() / BatteryView.SECOND
+
+
+## A ship on which nothing is to be seen any more, or whose mast is whole again, is put together once more.
+func _as_new(boat: Boat) -> void:
+	var s := _nodes[boat.id]
+	if battle or s.wounds == null or s.top and boat.mast_down or not s.top and (HullMending.hurt(boat) or _sim.tick < boat.patched_until):
+		return
+	s.queue_free()
+	_nodes[boat.id] = _make(boat)
+
+
+## Holes from the open sea, until they are mended (HullMending), and the light planks afterwards.
+func _wounds(boat: Boat, s: Ship3D, time: float) -> void:
+	if battle or boat.corsair or not HullMending.hurt(boat) and _sim.tick >= boat.patched_until:
+		return
+	if s.wounds == null:
+		s.wounds = ShipWounds.new(s)
+	var fresh := _sim.tick < boat.patched_until
+	var state := hash([boat.holes, boat.torn, fresh, boat.patches])
+	if state != s.hurt:
+		s.hurt = state
+		s.wounds.dress(boat.holes, boat.patches if fresh else [[], []])
+		s.wounds.ragged(boat.torn)
+	if boat.mast_down:
+		if s.top == null:
+			s.top = s.wounds.take_top()
+		# hauled up again from the side, on ropes
+		var up := _sim.mending.raised(boat, time)
+		s.top.visible = up > 0.0
+		s.top.rotation.z = 1.5 * (1.0 - smoothstep(0.0, 0.92, up))
 
 
 ## The tar on the hull: it grows from the middle to both ends under the brushes, and fades away in its last days.

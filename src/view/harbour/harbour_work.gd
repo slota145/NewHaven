@@ -88,6 +88,75 @@ static func suds(places: Array[Vector3]) -> ArrayMesh:
 const NAILING := 40.0
 
 
+# --- a hull that is mended (HullMending) -----------------------------------------------------------------------
+
+## The stage hangs so far from the planks, and its people stand so far below the hole (m).
+const OFF := 0.42
+const BELOW := 1.05
+
+
+## A board on two ropes, one metre of rope, and a new plank; the stage looks along +z, at the hull.
+static func stage_thing(m: MeshBuilder, what: StringName) -> void:
+	match what:
+		&"stage":
+			m.box(Vector3(-1.25, -0.07, -0.2), Vector3(1.25, 0.0, 0.2), Color("#a9743f", 0.0), true)
+			for x: float in [-1.12, 1.12]:
+				m.box(Vector3(x - 0.05, -0.12, -0.26), Vector3(x + 0.05, -0.07, 0.26), Color("#6b4527", 0.0), true)
+			m.box(Vector3(-0.1, 0.0, -0.17), Vector3(0.12, 0.2, 0.03), Color("#8a5a30", 0.0), true)
+			m.box(Vector3(-0.07, 0.2, -0.14), Vector3(0.09, 0.21, 0.0), Color("#5d6268", 0.0))
+		&"stage_rope":
+			m.box(Vector3(-0.022, 0, -0.022), Vector3(0.022, 1, 0.022), Color("#c9ad78", 0.0))
+		&"stage_plank":
+			m.box(Vector3(-0.72, -0.1, -0.03), Vector3(0.72, 0.1, 0.03), Color("#d3a468", 0.0), true)
+			for x: float in [-0.62, 0.62]:
+				m.box(Vector3(x - 0.02, -0.02, 0.03), Vector3(x + 0.02, 0.02, 0.045), Color("#5d6268", 0.0))
+
+
+## The widest the hull is there, from the feet of a person on the stage to their head.
+static func _wide(look: ShipLook, z: float, from: float) -> float:
+	var out := 0.0
+	for i: int in 8:
+		for dz: float in [-1.1, 0.0, 1.1]:
+			out = maxf(out, look.side(from + i * 0.26, z + dz))
+	return out
+
+
+static func rail(look: ShipLook, z: float) -> float:
+	return (look as HullLook).top(z) + 0.1 if look is HullLook else 3.0
+
+
+## Where the stage hangs, in the ship's space.
+static func stage_at(look: ShipLook, side: int, hole: Vector3) -> Transform3D:
+	var y := maxf(hole.y - BELOW, 0.25)
+	return Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3(side * (_wide(look, hole.x, y) + OFF), y, hole.x))
+
+
+## One of three planks over a hole, in the ship's space.
+static func plank_at(look: ShipLook, side: int, hole: Vector3, i: int) -> Transform3D:
+	var y := hole.y + (i - 1) * 0.24
+	return Transform3D(Basis(Vector3.UP, side * PI * 0.5) * Basis(Vector3.BACK, [0.03, -0.05, 0.02][i]),
+		Vector3(side * (maxf(look.side(y, hole.x), look.side(hole.y, hole.x)) + 0.03), y, hole.x + [0.08, -0.1, 0.03][i]))
+
+
+## The height of the quay beside that part of the ship (INF = the stage hangs over water).
+static func quay_beside(sim: Simulation, boat: Boat, hull: Transform3D, side: int, z: float) -> float:
+	var out := Vector3(boat.out.x, 0, boat.out.y)
+	if (hull.basis.x * side).dot(out) > -0.5:
+		return INF
+	var at := hull * Vector3(side * (sim.fleet.half_width(boat) + 0.85), 0, z)
+	var cell := Vector2i(floori(at.x), floori(at.z))
+	if not sim.region.in_bounds(cell.x, cell.y) or not sim.roads.has_deck(sim.region.index(cell.x, cell.y)):
+		return INF
+	return sim.roads.height_m(cell.x, cell.y)
+
+
+## On the deck, one at each side, pulling the top of the main mast up.
+static func haul_place(look: ShipLook, i: int) -> Transform3D:
+	var z := look.mast_breaks.z + 1.5
+	var x := -0.95 if i else 0.95
+	return Transform3D(Basis(Vector3.UP, atan2(-x, -1.5)), Vector3(x, (look as HullLook).deck(z) if look is HullLook else 2.0, z))
+
+
 # --- tar on a hull (HullTarring) ------------------------------------------------------------------------------
 
 ## Metres along the quay painted from one place, and the part of it spent on the step to the next.

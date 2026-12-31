@@ -309,6 +309,43 @@ func _initialize() -> void:
 		Color(0.72, 0.55, 0.38), Color(0.5, 0.32, 0.2), 3.4, false,
 		{"workers": 2, "time": 0, "carts": true, "jobs": ["woźnica", "woźniczka"]}, [],
 		{"yard": 3.2, "open": true, "spots": [Vector3(0, 0.6, 90), Vector3(0, 2.6, 270)], "poses": ["stand", "stand"]})
+	# --- the king's board
+	_commission(&"shirts", 1, "Koszule królewskie",
+		"Bractwo Kruka zdjęło mi pranie prosto ze sznura! Pływają teraz w moich koszulach i mówią, że to żagle. Proszę o interwencję.",
+		["Mokra Skarpeta"], "Koszule wróciły. Jedna jest za ciasna, więc Krukom też nie było łatwo. Dziękuję!",
+		"Kruki tak się Wami przejęły, że zapomniały zdjąć pranie z masztu. Moja flota zdjęła je sama. Bez Was by się nie udało!")
+	_commission(&"lost_way", 1, "Zgubili drogę",
+		"Okręt Bractwa od trzech dni pyta moich rybaków o drogę do domu, a przy okazji zjada im śniadania. Wskażcie kierunek. Może być salwą.",
+		["Krzywy Kompas"], "Popłynęli do domu, i to od razu w dobrą stronę! Rybacy jedzą wreszcie sami. Dziękuję!",
+		"Po spotkaniu z Wami Kruki same poprosiły o eskortę. Rybacy zjedli śniadanie przed południem. Pięknie dziękuję!")
+	_commission(&"soup", 1, "Kto zjadł zupę",
+		"Z królewskiej łodzi zniknął garnek zupy. Został liścik: „Dobre, ale mało soli”. Podpisu brak, jest za to rysunek kruka.",
+		["Pechowa Łyżka"], "Garnek się odnalazł, umyty! Kucharz płakał ze wzruszenia i dosolił. Dziękuję!",
+		"Kiedy Kruki zajmowały się Wami, mój kucharz odebrał garnek. Bohaterska robota, choć mokra. Dziękuję!")
+	_commission(&"gingerbread", 2, "Piernikowy szlak",
+		"Od soboty nie przepłynął żaden statek z piernikami. Dwór chudnie, a nadworny piekarz wzdycha tak, że gasną świece.",
+		["Trzynasta Mewa"], "Pierniki dopłynęły! Połowę zjadłem, zanim skończyłem ten list. Dziękuję w imieniu dworu!",
+		"Kruki tak długo Was goniły, że sześć statków z piernikami przemknęło bokiem. Taki był plan, prawda? Dziękuję!")
+	_commission(&"treasure", 2, "Skarb, którego nie ma",
+		"Bractwo szuka na moich wodach skarbu. Ogłaszam, że żadnego skarbu tam nie ma. Proszę też, żeby się Państwo pospieszyli.",
+		["Prawie Zdobycz"], "Skarbu nadal nie ma, i to w tym samym miejscu, co zawsze. Bardzo dziękuję!",
+		"Zanim Kruki załatały dziury po Waszych kulach, skarb, którego nie było, zdążył się przeprowadzić. Dziękuję!")
+	_commission(&"singing", 2, "Nocne śpiewy",
+		"Co noc Kruki śpiewają latarnikowi pod oknem. Fałszują. Latarnik prosi o ciszę, a ja o latarnika, bo zaczął im wtórować.",
+		["Fałszywa Nuta"], "Cisza! Latarnik śpi trzecią dobę, a statki omijają go na palcach. Dziękuję!",
+		"Kruki zachrypły od wołania „ognia!” i nie śpiewają. O to właśnie chodziło. Latarnik całuje Was w czoło!")
+	_commission(&"two_ravens", 3, "Dwa kruki na grzędzie",
+		"Jeden Kruk się zgubił, drugi popłynął go szukać i teraz mam dwa. Tylko dla załóg o mocnych nerwach i suchych skarpetach.",
+		["Czarny Naleśnik", "Zapasowy Naleśnik"], "Dwa naraz! Kazałem bić w dzwony, aż dzwonnik poprosił o przerwę. Dziękuję z całego serca!",
+		"Dwóch na jednego, a i tak Kruki wróciły zmęczone. Moja flota złapała je przy podwieczorku. To Wasza zasługa!")
+	_commission(&"jubilee", 3, "Jubileusz Bractwa",
+		"Bractwo świętuje dziesięć lat od swojej pierwszej porażki. Przypłynęły dwa okręty, żeby miał kto klaskać. Dołóżcie fajerwerki.",
+		["Wielka Fanfara", "Mała Fanfara"], "Mają teraz co świętować za rok! Dwie bandery jednego dnia, brawo i dziękuję!",
+		"Tort im zamókł, a fanfary zardzewiały. Resztę załatwiła moja flota, z kawałkiem tortu w ręku. Dziękuję!")
+	_commission(&"tea", 3, "Porwana herbata",
+		"Dwa okręty porwały królewską herbatę. Bez herbaty nie podpisuję dekretów, a bez dekretów nie ma deserów. Sytuacja jest poważna.",
+		["Letnia Herbata", "Drugi Imbryk"], "Herbata uratowana, podpisałem wszystko naraz! Podobno także cudzy przepis na sernik. Dziękuję!",
+		"Kruki tak się spieszyły na bitwę z Wami, że zostawiły herbatę na brzegu. Piję Wasze zdrowie. Dziękuję!")
 	# --- letters (numbers for 50 people; gold makes up what the other gifts are not worth)
 	_privilege(&"deep_harbour", &"port", Vector2i(0, 1), "Port na głębokiej wodzie",
 		"Król przysyła mistrza od długich pali i jeszcze dłuższych opowieści. Nabrzeża i pomosty staną nawet tam, gdzie dna nie widać.",
@@ -540,6 +577,25 @@ func _merchant(id: StringName, name: String, home: String, ship_name: String, gi
 	def.rate = rate
 	DirAccess.make_dir_recursive_absolute("res://data/merchants")
 	ResourceSaver.save(def, "res://data/merchants/%s.tres" % id)
+
+
+## What the king wants on the open sea; the ships of one level are equally good.
+func _commission(id: StringName, level: int, title: String, text: String, ships: Array[String], thanks: String, comfort: String) -> void:
+	var def := CommissionDef.new()
+	def.id = id
+	def.level = level
+	def.title = title
+	def.text = text
+	def.ships = ships
+	def.thanks = thanks
+	def.comfort = comfort
+	def.gold = [10, 20, 36][level - 1]
+	def.strength = [65, 95, 68][level - 1]
+	def.errs = [9.0, 6.0, 8.3][level - 1]
+	def.loads = [50, 40, 48][level - 1]
+	def.hurry = [0.68, 0.78, 0.72][level - 1]
+	DirAccess.make_dir_recursive_absolute("res://data/commissions")
+	ResourceSaver.save(def, "res://data/commissions/%s.tres" % id)
 
 
 ## A ship our yards can build.

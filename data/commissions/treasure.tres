@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CommissionDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/commission_def.gd" id="1_rw1px"]
+
+[resource]
+script = ExtResource("1_rw1px")
+id = &"treasure"
+level = 2
+title = "Skarb, którego nie ma"
+text = "Bractwo szuka na moich wodach skarbu. Ogłaszam, że żadnego skarbu tam nie ma. Proszę też, żeby się Państwo pospieszyli."
+ships = Array[String](["Prawie Zdobycz"])
+gold = 20
+strength = 95
+thanks = "Skarbu nadal nie ma, i to w tym samym miejscu, co zawsze. Bardzo dziękuję!"
+comfort = "Zanim Kruki załatały dziury po Waszych kulach, skarb, którego nie było, zdążył się przeprowadzić. Dziękuję!"

@@ -24,8 +24,12 @@ const EASE := 1.1
 const TURN := 0.52
 ## Beginning: how far away the other one is (m).
 const MEETING := 125.0
+## How much farther away the next one is.
+const LATER := 90.0
 ## Our ship keeps out of every other hull by so much (m).
 const GAP := 0.7
+## Friends keep farther apart, so that their yards do not catch.
+const FRIENDS := 13.0
 
 
 class Ball:
@@ -67,20 +71,29 @@ func _init(p_seed := 0) -> void:
 	_seed = p_seed
 
 
-## One of our ships against one of the Raven Brotherhood, somewhere ahead of it.
-static func meeting(p_seed: int, ours: Boat, pose: Vector3) -> SeaBattle:
+## One of our ships against those of the Raven Brotherhood the king has heard of (without a commission: just one), somewhere
+## ahead of it. A second one comes a little later.
+static func meeting(p_seed: int, ours: Boat, pose: Vector3, commission: CommissionDef = null) -> SeaBattle:
 	var b := SeaBattle.new(p_seed)
 	var me := b.join(ours, BattleShip.Team.OURS, Vector2(pose.x, pose.y), pose.z)
 	me.quick = 1.1 if ours.kind == &"brig" else 1.0
-	var raven := Boat.new()
-	raven.kind = &"brig"
-	raven.corsair = true
-	raven.name = NAMES[absi(p_seed) % NAMES.size()]
-	raven.guns = WarHull.of(&"brig").guns * 2
-	var aside := pose.z + (0.5 if b.chance() < 0.5 else -0.5)
-	var them := b.join(raven, BattleShip.Team.RAVENS, me.at + Vector2(sin(aside), cos(aside)) * MEETING, aside + PI * 0.6)
-	them.captain = Captain.new()
-	them.strength = 90
+	if commission == null:
+		commission = CommissionDef.new()
+		commission.ships = [NAMES[absi(p_seed) % NAMES.size()]]
+	var turn := 0.5 if b.chance() < 0.5 else -0.5
+	for i: int in commission.ships.size():
+		var raven := Boat.new()
+		raven.kind = &"brig"
+		raven.corsair = true
+		raven.name = commission.ships[i]
+		raven.guns = WarHull.of(&"brig").guns * 2
+		var aside := pose.z + turn * (1.0 if i % 2 == 0 else -1.0)
+		var them := b.join(raven, BattleShip.Team.RAVENS, me.at + Vector2(sin(aside), cos(aside)) * (MEETING + LATER * i), aside + PI * 0.6)
+		them.captain = Captain.new()
+		them.captain.errs = commission.errs
+		them.captain.loads = commission.loads
+		them.captain.hurry = commission.hurry
+		them.strength = commission.strength
 	return b
 
 
@@ -255,7 +268,10 @@ func _sail(s: BattleShip) -> void:
 		# hull beside hull: the captain's one gives way
 		var on := Geometry2D.get_closest_points_between_segments(s.at - s.ahead() * s.hull.half_long, s.at + s.ahead() * s.hull.half_long,
 			o.at - o.ahead() * o.hull.half_long, o.at + o.ahead() * o.hull.half_long)
-		var need := s.hull.half_width + o.hull.half_width + GAP + 0.5
+		var mates := o.team == s.team
+		if mates and o.id > s.id:
+			continue  # of two friends the later one gives way
+		var need := s.hull.half_width + o.hull.half_width + GAP + (FRIENDS if mates else 0.5)
 		var apart := on[0] - on[1]
 		if apart.length() < need:
 			var out := apart if apart.length() > 0.1 else s.at - o.at

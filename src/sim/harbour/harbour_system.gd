@@ -105,8 +105,11 @@ func _arrange() -> void:
 		keep = _cells_for(berth())
 	keep.merge(_sim.fleet.occupied)
 	keep.merge(_sim.cranes.landings())
+	var board := _sim.commissions.cells()
+	for cell: int in board:
+		keep[cell] = true
 	layout = PortLayout.new(_sim, keep)
-	for cell: int in _sim.letters.blocked():
+	for cell: int in _sim.letters.blocked() + board:
 		layout.blocked[cell] = true
 	var changed := PackedInt32Array()
 	for cell: int in before:

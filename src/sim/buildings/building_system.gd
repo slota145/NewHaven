@@ -229,7 +229,7 @@ func _check_quay(def: BuildingDef, rect: Rect2i, rotation: int, deck: int) -> Pr
 				or _sim.region.is_water(p.x, p.y) and not _sim.roads.has_deck(_sim.region.index(p.x, p.y)):
 			return Problem.NO_QUAY if def.at_edge() else Problem.OCCUPIED
 	var keep := _sim.harbour.lane()
-	var things := _sim.letters.blocked()
+	var things := _sim.letters.blocked() + _sim.commissions.cells()
 	if _sim.harbour.ship and rect.grow(1).has_point(_sim.harbour.ship.berth.foot):
 		return Problem.OCCUPIED  # the gangplank of the ship
 	for cell: int in FieldPlan.rect_cells(rect, _sim.region.size):

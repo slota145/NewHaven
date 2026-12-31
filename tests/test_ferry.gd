@@ -109,7 +109,7 @@ func _sim() -> Simulation:
 	setup.starting_children = 6
 	setup.settlement_name = "Stary Port"
 	setup.starting_goods.merge({&"bread": 9000, &"wood": 400, &"planks": 300, &"stone": 300} as Dictionary[StringName, int], true)
-	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names, defs.letters, defs.privileges, defs.ships, defs.merchants)
+	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names, defs.letters, defs.privileges, defs.ships, defs.merchants, defs.commissions)
 
 
 ## Three families land with the cog.

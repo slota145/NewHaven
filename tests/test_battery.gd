@@ -27,7 +27,7 @@ func _new() -> Simulation:
 	var setup: GameSetup = defs.setup(&"normal")
 	setup.world_seed = 1234
 	setup.free_building = true
-	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names, defs.letters, defs.privileges, defs.ships, defs.merchants)
+	return Simulation.new(defs.balance, setup, defs.buildings, defs.terrains, defs.names, defs.letters, defs.privileges, defs.ships, defs.merchants, defs.commissions)
 
 
 func _battery(sim: Simulation, r: Rect2i) -> Building:

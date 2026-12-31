@@ -1,7 +1,7 @@
 class_name ShipWounds
 extends RefCounted
-## What a ship looks like after hits (BattleShip.holes): cubes of planks are missing from its sides, its sails are ragged, and
-## the top of the main mast may be gone. All of it is told to the shader (ship_wounded.gdshader), the meshes stay as they are.
+## What a ship looks like after hits (BattleShip.holes, Boat.holes): cubes of planks are missing from its sides, its sails are ragged, and
+## the top of the main mast may be gone. Where new planks were nailed on, they are lighter than the others. All of it is told to the shader (ship_wounded.gdshader), the meshes stay as they are.
 
 const SHADER := preload("res://assets/shaders/ship_wounded.gdshader")
 const CELL := 0.2
@@ -9,11 +9,16 @@ const LOW := -1.0
 const HIGH := 6.6
 ## Sails with a hole for every ball that went through them (share of the patches of cloth).
 const RAGGED := 0.055
+## In the picture for the shader: new planks.
+const NEW := 0.12
 
 var _look: ShipLook
 var _wood: ShaderMaterial
 var _canvas: Array[ShaderMaterial] = []
+var _ship: FleetView.Ship3D
 var _image: Image
+## The same without any hole.
+var _whole: Image
 var _texture: ImageTexture
 var _from := Vector2.ZERO
 var _wide := 0
@@ -21,6 +26,7 @@ var _tall := 0
 
 
 func _init(ship: FleetView.Ship3D) -> void:
+	_ship = ship
 	_look = ship.look
 	_wood = ship.wood
 	_wood.shader = SHADER
@@ -38,6 +44,7 @@ func _init(ship: FleetView.Ship3D) -> void:
 			var c := Color(0.0, w / 8.0, clampf(_deck(at.x) / 8.0, 0.0, 1.0))
 			_image.set_pixel(i, j, c)
 			_image.set_pixel(i + _wide, j, c)
+	_whole = _image.duplicate() as Image
 	_texture = ImageTexture.create_from_image(_image)
 	_wood.set_shader_parameter("wounds", _texture)
 	_wood.set_shader_parameter("wounds_from", _from)
@@ -63,8 +70,19 @@ func place(i: int, j: int) -> Vector2:
 	return _from + (Vector2(i, j) + Vector2(0.5, 0.5)) * CELL
 
 
-## Takes the cubes of a hole out of a side; gives their places in the ship's space and their colours: [Vector3, Color].
-func open(side: int, hole: Vector3) -> Array[Array]:
+## Exactly these holes, and light planks where there were others: [of the -x side, of the +x side].
+func dress(holes: Array, patches: Array) -> void:
+	_image.copy_from(_whole)
+	for k: int in 2:
+		for hole: Vector3 in patches[k]:
+			open(1 if k else -1, hole, true)
+		for hole: Vector3 in holes[k]:
+			open(1 if k else -1, hole)
+	_texture.update(_image)
+
+
+## Takes the cubes of a hole out of a side (closed: it has got new planks already); gives their places in the ship's space and their colours: [Vector3, Color].
+func open(side: int, hole: Vector3, closed := false) -> Array[Array]:
 	var out: Array[Array] = []
 	var most := hole.z * 1.35
 	for i: int in range(maxi(floori((hole.x - most - _from.x) / CELL), 0), mini(ceili((hole.x + most - _from.x) / CELL), _wide)):
@@ -79,7 +97,7 @@ func open(side: int, hole: Vector3) -> Array[Array]:
 			var c := _image.get_pixel(pixel, j)
 			if w <= 0.0 or c.r > 0.2:
 				continue
-			c.r = 1.0 if at.y > _deck(at.x) + 0.02 else 0.5
+			c.r = NEW if closed else 1.0 if at.y > _deck(at.x) + 0.02 else 0.5
 			_image.set_pixel(pixel, j, c)
 			var color := (_look as HullLook).paint(at.y, at.x, j) if _look is HullLook else ShipMesh.HULL[j % 3]
 			if ShipRig._near(color, BrigLook.GREEN):
@@ -99,6 +117,32 @@ func ragged(balls: int) -> void:
 func break_mast() -> void:
 	_wood.set_shader_parameter("broken", Vector4(_look.mast_ropes.x, _look.mast_ropes.y, _look.mast_breaks.x, 1.0))
 	_wood.set_shader_parameter("loose", _look.loose_ropes)
+
+
+## What was above the break becomes a thing of its own that hangs on the hull, with its sail, its yard and its flag.
+func take_top() -> Node3D:
+	var cut := _look.mast_breaks
+	var top := Node3D.new()
+	var middle := (cut.y + cut.z) * 0.5
+	top.position = Vector3(0, cut.x, middle)
+	_ship.hull.add_child(top)
+	var wood := splinter_wood()
+	var parts: Array[Node] = [_ship.hull.get_child(1)]
+	parts.append_array(_ship.rig.get_children())
+	for one: Node in parts:
+		var part := one as MeshInstance3D
+		if part == null:
+			continue
+		if part.material_override == _ship.wood and part.position.length() < 0.01:
+			var copy := MeshInstance3D.new()
+			copy.mesh = part.mesh
+			copy.material_override = wood
+			copy.position = -top.position
+			top.add_child(copy)
+		elif part.position.y > cut.x and absf(part.position.z - middle) < 2.2:
+			part.reparent(top)
+	break_mast()
+	return top
 
 
 ## The same wood, but only what has broken off.

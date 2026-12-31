@@ -173,6 +173,21 @@ func desk_cell() -> int:
 	return -1
 
 
+## Room for one thing more, three metres wide, so many metres along the quay from where a ship lies (-1 = none).
+func free_place(sides: Array[int]) -> int:
+	var b := _sim.harbour.berth()
+	if b == null:
+		return -1
+	var along := Vector2i(absi(b.out.y), absi(b.out.x))
+	var taken := [pile_cell(), desk_cell()]
+	for inland: int in [3, 4]:
+		for side: int in sides:
+			var at := b.foot + along * side - b.out * inland
+			if _room(at, along, b.out) and not taken.any(func(c: int) -> bool: return c >= 0 and Vector2(_pos(c) - at).length() < 3.0):
+				return _cell(at)
+	return -1
+
+
 ## Cells people walk around.
 func blocked() -> Array[int]:
 	var out: Array[int] = []

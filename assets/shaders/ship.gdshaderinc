@@ -17,7 +17,7 @@ uniform float bands = 0.0;
 
 #ifdef WOUNDS
 // A ship in a battle (WoundsView): cells of 20 cm of both sides, the -x one in the left half. Red: 0 = whole, 0.5 = a hole into
-// the hull, 1 = right through the rail; green: half of the width of the hull there / 8 m; blue: height of the deck / 8 m.
+// the hull, 1 = right through the rail, 0.12 = new planks (HullMending); green: half of the width of the hull there / 8 m; blue: height of the deck / 8 m.
 uniform sampler2D wounds : filter_nearest, repeat_disable, hint_default_black;
 uniform vec2 wounds_from = vec2(0.0);
 uniform vec2 wounds_size = vec2(1.0);
@@ -84,8 +84,10 @@ void fragment() {
 		}
 	}
 	vec3 inside = vec3(-1.0);
+	bool mended = false;
 	if (COLOR.a < 0.95) {
 		vec4 cell = wound_at(local_pos.x, local_pos.z, local_pos.y - local_normal.y * 0.02);
+		mended = cell.r > 0.05 && cell.r < 0.2 && abs(local_pos.x) > cell.g * 8.0 - 0.27;
 		if (cell.r > 0.2 && abs(local_pos.x) > cell.g * 8.0 - 0.27) {
 			if (cell.r > 0.8) {
 				discard;
@@ -126,6 +128,10 @@ void fragment() {
 #ifdef WOUNDS
 	if (inside.r >= 0.0) {
 		col = inside;
+	} else if (mended) {
+		// a new plank here, a new plank there, with a nail at its end
+		float plank = hash(vec3(floor(local_pos.y / 0.2), floor(local_pos.z / 0.9 + hash(vec3(floor(local_pos.y / 0.2), 1.0, 5.0))), 3.0));
+		col = vec3(0.74, 0.54, 0.33) * (0.84 + 0.22 * plank + 0.08 * h);
 	}
 #endif
 	if (tar > 0.0 && COLOR.a < 0.1) {
