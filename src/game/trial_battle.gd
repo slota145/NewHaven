@@ -11,6 +11,8 @@ signal left
 
 var game: Node
 var panel: TrialPanel
+## Somebody else says what comes after a battle (the performance test).
+var led := false
 var _plan: BattlePlan
 var _count := 0
 
@@ -77,6 +79,8 @@ func _over(ended: SeaBattle.State) -> void:
 	stroll.set_process(false)
 	stroll.controls.let_go()
 	stroll.controls.hide()
+	if led:
+		return
 	panel = TrialPanel.new()
 	panel.plan = _plan
 	panel.ended = ended

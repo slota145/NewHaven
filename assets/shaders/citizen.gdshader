@@ -45,6 +45,8 @@
 //   318..319 = holding the hat, 320..321 = ramming a gun, 322..323 = looking into it, 324..325 = with a match on a long stick,
 //   326..327 = rubbing bronze, 328..329 = pulling with all their weight (BatteryView),
 //   330..331 = steering in an armchair, 332..333 = waving from it (HelmMode),
+//   334..335 = running with a full pail, 336..337 = emptying it with a swing, 338..339 = in the air over the rail of a ship,
+//   340..341 = afloat, paddling (BattleCrew),
 //   306..307 = on tiptoe with a barrel, 308..309 = on one knee with the fingers in the ears, 310..311 = shaking a sieve,
 //   312..313 = black with soot: first stiff, then a cough, 314..315 = looking up at fireworks, 316..317 = standing with the
 //   fingers in the ears (PowderWork). 128 more in INSTANCE_CUSTOM.y = soot on everything but the eyes,
@@ -266,6 +268,47 @@ void vertex() {
 				twist = 0.1 * s;
 				hip = vec2(-0.2, 0.12);
 				knee = vec2(0.24, 0.08);
+			} else if (kind >= 334) {
+				float c = cos(a);
+				if (kind == 334) {
+					// quick, and still nothing is spilled
+					hip = vec2(s, -s) * 0.7 - 0.2;
+					knee = 0.35 + 1.15 * vec2(max(-c, 0.0), max(c, 0.0));
+					arm = vec2(-0.55 + 0.05 * s);
+					elbow = vec2(-0.65);
+					grip = 0.42;
+					bend = -0.06;
+					nod = 0.1;
+					jump = 0.03 * abs(c);
+				} else if (kind == 336) {
+					float back = smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.34, 0.5, t));
+					float forth = smoothstep(0.34, 0.5, t) * (1.0 - smoothstep(0.75, 1.0, t));
+					arm = vec2(-0.55 + 0.45 * back - 0.95 * forth);
+					elbow = vec2(-0.65 + 0.1 * back + 0.4 * forth);
+					grip = 0.42;
+					bend = -0.1 * back + 0.3 * forth;
+					hip = vec2(-0.5, 0.35) * (0.3 + 0.7 * forth);
+					knee = vec2(0.55, 0.1) * (0.3 + 0.7 * forth);
+				} else if (kind == 338) {
+					// arms round and round, the legs still run
+					feet_down = false;
+					hip = vec2(s, -s) * 1.0 - 0.3;
+					knee = 0.5 + 0.9 * vec2(max(-c, 0.0), max(c, 0.0));
+					arm = vec2(-2.6) + vec2(0.7 * s, -0.7 * c);
+					elbow = vec2(-0.3);
+					spread = vec2(0.55);
+					bend = 0.12;
+					nod = -0.15;
+				} else {
+					feet_down = false;
+					hip = vec2(s, -s) * 0.4;
+					knee = vec2(0.3) + vec2(s, -s) * 0.2;
+					arm = vec2(-1.25) + vec2(0.45, -0.45) * s;
+					elbow = vec2(-0.5) + vec2(-0.4, 0.4) * c;
+					spread = vec2(0.25);
+					bend = 0.3;
+					nod = -0.35;
+				}
 			} else if (kind >= 330) {
 				// one does not get up for the sea
 				feet_down = false;

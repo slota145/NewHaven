@@ -243,8 +243,14 @@ func open_benchmark() -> BenchmarkScreen:
 	screen.report = FileAccess.get_file_as_string(Benchmark.FILE) if FileAccess.file_exists(Benchmark.FILE) else ""
 	screen.back_pressed.connect(_close_screen)
 	screen.start_pressed.connect(func(region: int) -> void:
+		Benchmark.battle = false
 		Benchmark.big = region > 0
 		Benchmark.big_size = region if region else 512
+		GameLaunch.benchmark = true
+		GameLaunch.enter(get_tree()))
+	screen.battle_pressed.connect(func() -> void:
+		Benchmark.battle = true
+		Benchmark.big = false
 		GameLaunch.benchmark = true
 		GameLaunch.enter(get_tree()))
 	_cover(screen)

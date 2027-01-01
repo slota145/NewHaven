@@ -6,6 +6,8 @@ extends ColorRect
 signal back_pressed
 ## region: on a big region of this size (m); 0 = the usual test.
 signal start_pressed(region: int)
+## The sea battle instead.
+signal battle_pressed
 
 ## The report to show (lines; those with tabs are the table).
 var report := ""
@@ -32,9 +34,12 @@ func _ready() -> void:
 	start.pressed.connect(start_pressed.emit.bind(0))
 	top.add_child(start)
 	for size: int in [512, 1024]:
-		var far := UiStyle.button("Mapa %d m" % size, Vector2(140, 52))
+		var far := UiStyle.button("Mapa %d m" % size, Vector2(132, 52))
 		far.pressed.connect(start_pressed.emit.bind(size))
 		top.add_child(far)
+	var sea := UiStyle.button("Bitwa", Vector2(120, 52))
+	sea.pressed.connect(battle_pressed.emit)
+	top.add_child(sea)
 	var back := UiStyle.button("Wróć", Vector2(120, 52))
 	back.pressed.connect(back_pressed.emit)
 	top.add_child(back)
@@ -42,7 +47,8 @@ func _ready() -> void:
 		var about := UiStyle.label("Gra zbuduje coraz większe wioski, z portem, warsztatami i zwierzętami, także w deszczu, i zmierzy, jak płynnie działają. Trwa to kilka minut. "
 			+ "Nie wychodź wtedy z gry i nie wygaszaj ekranu. Twoje zapisy pozostaną nietknięte. "
 			+ "Na końcu zobaczysz tabelę, którą możesz sfotografować albo skopiować. "
-			+ "„Mapa 512 m” i „Mapa 1024 m” to krótsze testy na wielkich krainach: widok z wysoka i lot kamery nad lasami.", 22)
+			+ "„Mapa 512 m” i „Mapa 1024 m” to krótsze testy na wielkich krainach: widok z wysoka i lot kamery nad lasami. "
+			+ "„Bitwa” mierzy morze: od samotnego brygu po pięć naszych okrętów na sześć Kruków, z dymem, pożarami i biegającą załogą.", 22)
 		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(about)
 		return

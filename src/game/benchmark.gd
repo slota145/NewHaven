@@ -24,7 +24,7 @@ const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"h
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 26
+const TEST := 27
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -45,6 +45,18 @@ const FLIGHT := 45.0
 
 ## Rounds of the same little sum in every frame: if it takes longer in one view than in another, the phone itself has slowed down.
 const PACE_ROUNDS := 1500
+
+## The sea battle: ours and theirs at each stage. Nobody can win or lose in it, somebody always burns, and the governor fires
+## whenever a raven is before the guns.
+const FLEETS: Array[Array] = [
+	[[&"brig"], []],
+	[[&"brig"], [&"brig"]],
+	[[&"frigate", &"brig", &"galleon"], [&"brig", &"frigate", &"corvette"]],
+	[[&"liner", &"galleon", &"frigate", &"carrack", &"corvette"], [&"liner", &"galleon", &"frigate", &"brig", &"corvette", &"fluyt"]]]
+const SEA_COLUMNS: Array[String] = ["Nasze okręty", "Kruki", "Ludzie na pokładach", "FPS dookoła", "najgorszy 1%", "FPS w ogniu", "najgorszy 1%", "CPU ms", "GPU ms", "Rysowania", "Trójkąty tys."]
+## How far from the governor the ravens begin (m), and seconds of fighting before anything is measured.
+const CLOSE := 48.0
+const WARMS_UP := 7.0
 
 signal finished(report: String)
 
@@ -108,12 +120,17 @@ class Stopwatch:
 static var stages: Array[int] = [1, 2, 4, 7, 10]
 static var seconds := 5.0
 static var big := false
+## Only the sea battle.
+static var battle := false
 static var big_size := 512
 ## How long the game scene needed to get ready (s).
 var loaded_in := 0.0
 var _speed := 0.0
 
 var runner: SimRunner
+## In the sea battle: what plays it.
+var trial: TrialBattle
+var _smooth_ships := 0
 var rig: CameraRig
 var _units := 0
 var _radius: Dictionary[StringName, int] = {}
@@ -129,6 +146,8 @@ var _label: Label
 
 
 static func setup() -> GameSetup:
+	if battle:
+		return TrialBattle.setup()
 	var s := DefDatabase.setup(&"sandbox")
 	s.settlement_name = "Test wydajności"
 	s.world_seed = SEED
@@ -184,7 +203,11 @@ func run() -> void:
 	sim.weather.forced = 0.0
 	@warning_ignore("integer_division")
 	_centre = Vector2i(sim.routine.camp() % sim.region.size, sim.routine.camp() / sim.region.size)
-	var steps := BIG_STAGES if big and stages.size() > 2 else stages
+	if battle:
+		await _sea_battles()
+	var steps: Array[int] = []
+	if not battle:
+		steps.assign(BIG_STAGES if big and stages.size() > 2 else stages)
 	for i: int in steps.size():
 		var title := "Test wydajności: etap %d z %d" % [i + 1, steps.size()]
 		_label.text = title + " · buduję wioskę"
@@ -458,14 +481,21 @@ func _walk() -> Dictionary[String, float]:
 
 
 func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
-	var view := get_viewport().get_viewport_rid()
 	rig.distance = distance
 	rig.target = Vector3(at.x, 0.0, at.y)
 	rig.snap()
+	return await _sample()
+
+
+## Counts frames for a while; each: what has to be done in every one of them.
+func _sample(each := Callable()) -> Dictionary[String, float]:
+	var view := get_viewport().get_viewport_rid()
 	# new shaders and shadows settle first
 	var settle := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - settle < seconds * 300.0:
 		await get_tree().process_frame
+		if each.is_valid():
+			each.call()
 	var times: Array[float] = []
 	var cpu := 0.0
 	var gpu := 0.0
@@ -475,7 +505,7 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 	var last_one := LastOne.new()
 	add_child(last_one)
 	var watch: Stopwatch = null
-	if _speed > 0.0:
+	if _speed > 0.0 or battle:
 		watch = Stopwatch.new()
 		watch.take_over(get_parent(), self)
 		add_child(watch)
@@ -491,6 +521,8 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 			sum += i & 7
 		pace += Time.get_ticks_usec() - now
 		times.append((now - last) / 1000.0)
+		if each.is_valid():
+			each.call()
 		rig.yaw += (now - last) / 1000000.0 * 0.15
 		rig.target += Vector3(1.0, 0.0, 0.4) * (now - last) / 1000000.0 * _speed
 		var from := last
@@ -505,12 +537,13 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 		watch.give_back()
 		_flight = watch.words()
 		watch.queue_free()
-	var out: Dictionary[String, float] = {"fps": 0.0, "low": 0.0, "cpu": 0.0, "gpu": 0.0, "calls": 0.0, "triangles": 0.0, "pace": 0.0, "scripts": 0.0, "sum": 0.0}
+	var out: Dictionary[String, float] = {"fps": 0.0, "low": 0.0, "cpu": 0.0, "gpu": 0.0, "calls": 0.0, "triangles": 0.0, "pace": 0.0, "scripts": 0.0, "sum": 0.0, "frames": 0.0}
 	if times.is_empty():
 		return out
 	var n := times.size()
 	var real := (last - start) / 1000000.0
 	times.sort()
+	out["frames"] = float(n)
 	out["fps"] = n / real
 	out["low"] = 1000.0 / maxf(times[mini(floori(n * 0.99), n - 1)], 0.001)
 	out["cpu"] = cpu / n
@@ -521,6 +554,105 @@ func _measure(distance: float, at := _centre) -> Dictionary[String, float]:
 	out["triangles"] = triangles / n
 	out["pace"] = (runner.simulation.tick - first_tick) / (real * runner.clock.base_rate * SimClock.SPEEDS[-1])
 	return out
+
+
+# --- the sea battle -------------------------------------------------------------------------------------------
+
+func _sea_battles() -> void:
+	for i: int in mini(FLEETS.size(), stages.size()):
+		if _stopped != "":
+			return
+		var plan := BattlePlan.new()
+		plan.ours.assign(FLEETS[i][0])
+		plan.theirs.assign(FLEETS[i][1])
+		plan.ravens = BattlePlan.Ravens.HARD
+		_label.text = "Test bitwy morskiej: etap %d z %d · %d na %d" % [i + 1, mini(FLEETS.size(), stages.size()), plan.ours.size(), plan.theirs.size()]
+		if i == 0:
+			trial.begin(plan)
+		else:
+			trial._sail(plan)
+		var sea: BattleMode = trial.game.stroll.ship.sea
+		_gather(sea.battle)
+		var from := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - from < WARMS_UP * 200.0 * seconds and _stopped == "":
+			await get_tree().process_frame
+			_keep_fighting(sea)
+		sea.view.watched = true
+		var around := await _sample(_keep_fighting.bind(sea))
+		sea.view.spent.clear()
+		var fire := await _sample(func() -> void:
+			_keep_fighting(sea)
+			var them := sea.battle.nearest_enemy(sea.battle.flagship())
+			if them:
+				var to := them.at - sea.battle.flagship().at
+				rig.yaw = atan2(to.x, to.y) + PI)
+		var words := _flight
+		for what: StringName in sea.view.spent:
+			words += ", %s %.1f" % [{&"ships": "morze i statki", &"crews": "załogi", &"smoke": "dym i ogień", &"steps": "kapitanowie i kule"}.get(what, what), sea.view.spent[what] / 1000.0 / maxf(fire["frames"], 1.0)]
+		sea.view.watched = false
+		_flight = ""
+		_add_fleet(sea, around, fire, words)
+		sea.go_home()
+		while sea.battle and sea.state != BattleMode.State.ASHORE:
+			await get_tree().process_frame
+		if fire["fps"] < 6.0:
+			_stopped = "zakończony wcześniej: za wolno na większą flotę"
+
+
+## The ravens are there at once, all around.
+func _gather(b: SeaBattle) -> void:
+	var me := b.flagship()
+	var n := 0
+	for s: BattleShip in b.ships:
+		if s.team == BattleShip.Team.RAVENS:
+			var a := me.yaw + PI * 0.5 + n * TAU / 6.0
+			s.at = me.at + Vector2(sin(a), cos(a)) * (CLOSE + 14.0 * (n % 3))
+			s.yaw = a + PI * 0.5
+			n += 1
+
+
+func _keep_fighting(sea: BattleMode) -> void:
+	var b := sea.battle
+	if b == null or sea.state != BattleMode.State.FIGHT:
+		return
+	sea.slow = 0.0
+	trial.game.stroll.controls.stick = Vector2(0.3, 0.0)
+	var me := b.flagship()
+	var burning := 0
+	for s: BattleShip in b.ships:
+		s.strength = maxi(s.strength, roundi(s.hull.strength * 0.5))
+		burning += s.fires.size()
+	for i: int in b.ships.size():
+		if burning < mini(3, b.ships.size()):
+			var s := b.ships[i]
+			if s.fires.is_empty() and b.ships.size() > 1:
+				s.fires.append(ShipFire.new(Vector2(0.8, 1.0), b.steps, b.steps + i))
+				burning += 1
+	var them := b.nearest_enemy(me)
+	if them == null:
+		if not b.waits(me, 1):
+			b.fire(me, 1, Cannonade.aim(me.at, me.yaw, 1, Cannonade.beam(me.yaw, 1), 45.0))
+		return
+	for side: int in [-1, 1]:
+		var shot := b.lead(me, side, them)
+		if not shot.is_empty() and not b.waits(me, side):
+			b.fire(me, side, shot)
+
+
+func _add_fleet(sea: BattleMode, around: Dictionary[String, float], fire: Dictionary[String, float], words: String) -> void:
+	var ours := 0
+	var people := 0
+	for s: BattleShip in sea.battle.ships:
+		ours += 1 if s.team == BattleShip.Team.OURS else 0
+		people += sea.view.crews[s.id].hands.size()
+	var all := sea.battle.ships.size()
+	if minf(around["fps"], fire["fps"]) >= 30.0:
+		_smooth_ships = maxi(_smooth_ships, all)
+	var gpu := maxf(around["gpu"], fire["gpu"])
+	_rows.append(PackedStringArray([str(ours), str(all - ours), str(people), "%.0f" % around["fps"], "%.0f" % around["low"], "%.0f" % fire["fps"], "%.0f" % fire["low"],
+		"%.1f" % maxf(around["cpu"], fire["cpu"]), "%.1f" % gpu if gpu > 0.0 else "?", "%.0f" % maxf(around["calls"], fire["calls"]), "%.0f" % (maxf(around["triangles"], fire["triangles"]) / 1000.0)]))
+	_views.append("%d na %d, GPU ms / skrypty ms / próbka tempa telefonu µs: dookoła %.1f / %.1f / %.0f, w ogniu %.1f / %.1f / %.0f" % [ours, all - ours, around["gpu"], around["scripts"], around["sum"], fire["gpu"], fire["scripts"], fire["sum"]])
+	_views.append("%d na %d, najdłużej liczą (ms): %s" % [ours, all - ours, words])
 
 
 func _add_row(tick_ms: float, far: Dictionary[String, float], near: Dictionary[String, float], port: Dictionary[String, float],
@@ -557,10 +689,14 @@ func _report() -> String:
 		"%s %s · %s · %s (%d rdzeni)" % [OS.get_name(), OS.get_version(), OS.get_model_name(), OS.get_processor_name(), OS.get_processor_count()],
 		"%s · %d × %d · ekran %.0f Hz · pamięć grafiki %d MB" % [RenderingServer.get_video_adapter_name(), size.x, size.y,
 			DisplayServer.screen_get_refresh_rate(), roundi(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)],
-		"Płynnie (co najmniej 30 FPS): do %d osób" % _smooth_people if _smooth_people else "Płynnie (co najmniej 30 FPS): na żadnym etapie",
+		("Płynnie (co najmniej 30 FPS): do %d okrętów naraz" % _smooth_ships if _smooth_ships else "Płynnie (co najmniej 30 FPS): na żadnym etapie") if battle
+			else "Płynnie (co najmniej 30 FPS): do %d osób" % _smooth_people if _smooth_people else "Płynnie (co najmniej 30 FPS): na żadnym etapie",
 	]
 	var columns := COLUMNS.duplicate()
-	if big:
+	if battle:
+		lines.append("Test nr %d, bitwa morska: coraz większe floty na pełnym morzu, z dymem, pożarami i załogami. „W ogniu” = patrząc na wroga przy działach." % TEST)
+		columns = SEA_COLUMNS.duplicate()
+	elif big:
 		lines.append("Test nr %d na wielkiej mapie (%d m), wczytanej w %.1f s: widok z najwyższa i lot nad krainą zamiast portu i deszczu." % [TEST, big_size, loaded_in])
 		for i: int in BIG_COLUMNS:
 			columns[i] = BIG_COLUMNS[i]

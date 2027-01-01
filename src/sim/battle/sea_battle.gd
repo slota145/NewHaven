@@ -41,6 +41,17 @@ const TOP := 6.2
 const SET := 0.55
 const EASE := 1.1
 const TURN := 0.52
+## A ball sets something on fire now and then, so many fires at once; a fire never takes the last of a ship.
+const FIRE := 0.16
+const FIRES := 2
+const SINGED := 1
+## The powder the ravens have left on deck: from which health on a ball finds it, how often, how long it hisses (steps), and what it
+## costs, a share of the strength the ship was built with.
+const KEG_FROM := 0.62
+const KEG := 0.45
+const HISSES := 54
+const KEG_HURTS := 0.14
+const KEG_BALL := 2000000
 ## Beginning: how far away the other one is (m).
 const MEETING := 125.0
 ## How much farther away the next one is.
@@ -476,6 +487,51 @@ func step() -> void:
 	for i: int in range(balls.size() - 1, -1, -1):
 		if _fly(balls[i]):
 			balls.remove_at(i)
+	for s: BattleShip in ships:
+		_burn(s)
+
+
+func _burn(s: BattleShip) -> void:
+	for i: int in range(s.fires.size() - 1, -1, -1):
+		var f := s.fires[i]
+		if f.age(steps) >= ShipFire.OUT:
+			s.fires.remove_at(i)
+			events.append([&"fire_out", s.id])
+		elif f.bites(steps) and not s.struck and s.strength > SINGED and state == State.FIGHT:
+			_weaken(s, SINGED)
+	if s.fuse and steps >= s.fuse:
+		s.fuse = 0
+		if not s.struck:
+			_blow_up(s)
+
+
+## The powder on the deck of a raven goes off: a big hole on each side, and some of them leave early. All of them swim very well.
+func _blow_up(s: BattleShip) -> void:
+	events.append([&"keg", s.id, s.keg_at])
+	var before := s.strength
+	for side: int in [-1, 1]:
+		var hole := s.pierce(side, s.keg_at, s.hull.top(s.keg_at) - 0.5, 1.0, true)
+		if hole != Vector3.ZERO:
+			events.append([&"hit", s.id, side, hole, true, KEG_BALL + s.id * 2 + side])
+	s.strength = before
+	_weaken(s, roundi(s.hull.strength * KEG_HURTS))
+
+
+## What a ball does besides the hole. (Numbers of its own, so that the captains decide as before.)
+func _kindle(b: Ball, s: BattleShip, l: Vector3) -> void:
+	if s.struck or s.hull.bow_gun:
+		return  # (a gunboat has neither a stove nor room for powder on deck)
+	var luck := RegionGenerator.hash01(_seed + 131, b.id, 6)
+	if luck < FIRE and s.fires.size() < FIRES:
+		var z := clampf(l.z, -s.hull.half_long * 0.4, s.hull.half_long * 0.4)
+		if s.fires.all(func(f: ShipFire) -> bool: return absf(f.at.y - z) > 2.0):
+			s.fires.append(ShipFire.new(Vector2(signf(l.x) * s.hull.half_width * 0.35, z), steps, b.id))
+			events.append([&"fire", s.id])
+	if s.team == BattleShip.Team.RAVENS and not s.keg_gone and s.health() < KEG_FROM and RegionGenerator.hash01(_seed + 132, b.id, 7) < KEG:
+		s.keg_gone = true
+		s.fuse = steps + HISSES
+		s.keg_at = clampf(l.z, -s.hull.half_long * 0.25, s.hull.half_long * 0.25)
+		events.append([&"fuse", s.id])
 
 
 ## As the ship under the governor's hand answers its helm.
@@ -555,6 +611,7 @@ func _strike(b: Ball, s: BattleShip, before: Vector3, l: Vector3) -> void:
 		if b.from_ship == flagship().id:
 			raked += 1
 	_weaken(s, roundi((BattleShip.BIG_HIT if ship(b.from_ship).hull.bow_gun else BattleShip.HULL_HIT) * more))
+	_kindle(b, s, l)
 
 
 func _weaken(s: BattleShip, by: int) -> void:

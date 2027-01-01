@@ -15,6 +15,15 @@ const FLOATS := 9.0
 const BOAT_AFTER := 3.0
 const ROWERS := 4
 const PUFFS := 13
+const DARK := 220
+const FLAMES := 90
+## Tongues of fire, puffs of its smoke; puffs of a keg that goes off, and how long they hang there (s).
+const TONGUES := 9
+const SOOT := 8
+const BLAST := 34
+const HANGS := 3.4
+## Ravens that leave their ship when that happens.
+const LEAP := 5
 ## Panes of a stern window, ours and theirs.
 const GLASS: Array[Color] = [Color("#ffe3a0"), Color("#a4f07a")]
 
@@ -36,6 +45,21 @@ var _spray := BowSpray.new()
 var _white := MultiMesh.new()
 var _dark := MultiMesh.new()
 var _flash := MultiMesh.new()
+var _flames := MultiMesh.new()
+var _look: Material
+var _things_look: Material
+## The hands on every deck, and those who have gone overboard.
+var crews: Dictionary[int, BattleCrew] = {}
+var swimmers := Swimmers.new()
+## What the captains may shout about: [what, ship].
+var news: Array[Array] = []
+## Water out of pails: [from, to (in the ship's space), seconds, ship].
+var _thrown: Array[Array] = []
+## Kegs that have gone off: [place, seconds].
+var _blasts: Array[Array] = []
+## While the clock runs (the performance test): microseconds spent on each part.
+var watched := false
+var spent: Dictionary[StringName, int] = {}
 var _wounds: Dictionary[int, ShipWounds] = {}
 ## Of each ball that flies: where it has left its gun.
 var _left: Dictionary[int, Vector3] = {}
@@ -93,7 +117,7 @@ func setup(sim: Simulation, fleet: FleetView) -> void:
 	_rope.material_override = hemp
 	_rope.hide()
 	add_child(_rope)
-	for one: Array in [[_white, &"smoke_white", SMOKE], [_dark, &"smoke_dark", 60], [_flash, &"flash", FLASHES]]:
+	for one: Array in [[_white, &"smoke_white", SMOKE], [_dark, &"smoke_dark", DARK], [_flash, &"flash", FLASHES], [_flames, &"forge_flame", FLAMES]]:
 		var mm: MultiMesh = one[0]
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = CitizenMeshes.load_of(one[1])
@@ -105,6 +129,7 @@ func setup(sim: Simulation, fleet: FleetView) -> void:
 		node.custom_aabb = _splinters.custom_aabb
 		add_child(node)
 		node.set_meta(&"smoke", true)
+	add_child(swimmers)
 
 
 ## The material people and their things have, which knows how smoke and fire shine.
@@ -112,6 +137,10 @@ func dress(look: Material) -> void:
 	for node: Node in get_children():
 		if node.has_meta(&"smoke"):
 			(node as MultiMeshInstance3D).material_override = look
+	_look = ShaderMaterial.new()
+	(_look as ShaderMaterial).shader = CitizensView.SHADER
+	swimmers.setup(_look)
+	_things_look = look
 
 
 ## The sea around a point: rings that grow with the distance, so near waves are smooth and far ones cheap.
@@ -168,6 +197,10 @@ func begin(battle: SeaBattle) -> void:
 		if _fleet.ship_node(s.id).look is not RavenLook:
 			w.paint = ShipPaint.RAVEN if s.boat.corsair else s.boat.dress.get(&"paint", &"")
 		_fleet.ship_node(s.id).sway = ShipSway.new(s.hull.half_long)
+		var crew := BattleCrew.new()
+		_fleet.ship_node(s.id).hull.add_child(crew)
+		crew.setup(s, _fleet.ship_node(s.id), _look, _things_look)
+		crews[s.id] = crew
 		# nobody has mended it since the last time
 		if s.holes != [[], []]:
 			w.dress(s.holes, [[], []])
@@ -184,6 +217,11 @@ func end() -> void:
 	_splinters.clear()
 	_spray.clear()
 	moments.clear()
+	news.clear()
+	crews.clear()  # (they go with their ships)
+	swimmers.clear()
+	_thrown.clear()
+	_blasts.clear()
 	_anchor = Vector2.INF
 	_rope_out = 0.0
 	_rope.hide()
@@ -203,13 +241,14 @@ func end() -> void:
 	shake = 0.0
 	cannonade.begin()
 	cannonade.finish()
-	for mm: MultiMesh in [_white, _dark, _flash]:
+	for mm: MultiMesh in [_white, _dark, _flash, _flames]:
 		mm.visible_instance_count = 0
 
 
 ## part: how much of the next step is over; middle: where the player is.
 func show_at(part: float, delta: float, middle: Vector2) -> void:
 	_now += delta
+	_take_time(&"")
 	Waves.roll()
 	var level := _fleet.water()
 	_sea.position = Vector3(middle.x, level, middle.y)
@@ -246,17 +285,115 @@ func show_at(part: float, delta: float, middle: Vector2) -> void:
 		if s.at.distance_squared_to(middle) < BowSpray.NEAR * BowSpray.NEAR:
 			_spray.plough(s.id, node.hull.transform, s.hull.half_long * 0.84, s.hull.half_width, s.speed, level, delta, 1.0 if s == _battle.flagship() else 0.4)
 	_spray.step(delta, level)
+	_take_time(&"ships")
+	_crews(step, delta, middle, level)
+	_take_time(&"crews")
 	_show_rope(delta, level)
 	for plop: Array in _splinters.plops:
 		_dust.append([plop[0], 0.0, -1])
 	_splinters.plops.clear()
 	_smoke(delta)
 	cannonade.finish()
+	_take_time(&"smoke")
 	for i: int in range(_masts.size() - 1, -1, -1):
 		if _masts[i].node.visible and _topple(_masts[i], delta, level):
 			_masts[i].node.hide()  # (the rig still knows its sail and its flag)
 	for id: int in _gave_up:
 		_give_up(id, delta, level)
+
+
+var _from := 0
+
+## What has been done since the last call was for that.
+func _take_time(what: StringName) -> void:
+	if watched:
+		var now := Time.get_ticks_usec()
+		if what != &"":
+			spent[what] = spent.get(what, 0) + now - _from
+		_from = now
+
+
+# --- the people ------------------------------------------------------------------------------------------------
+
+func _crews(steps: float, delta: float, middle: Vector2, level: float) -> void:
+	var time := steps / SeaBattle.STEPS
+	for s: BattleShip in _battle.ships:
+		var node := _fleet.ship_node(s.id)
+		node.speaks = maxf(node.speaks - delta, 0.0)
+		var crew := crews[s.id]
+		if node.deserted:
+			crew.visible = false
+			continue
+		var enemy := 0
+		var them := _battle.nearest_enemy(s)
+		if them:
+			var l := WarHull.within(Vector3(them.at.x, 0, them.at.y), s.at, s.yaw)
+			enemy = int(signf(l.x)) if absf(l.x) > 4.0 else 0
+		var left := FleetView._fired(s.boat, -1, time)
+		var right := FleetView._fired(s.boat, 1, time)
+		# the later one of the two
+		var newer := 1 if left < 0.0 or right >= 0.0 and right < left else -1
+		crew.step(delta, steps, right if newer > 0 else left, newer, not s.struck and (_battle.waits(s, -1) or _battle.waits(s, 1)), enemy, s.at.distance_to(middle))
+		for t: Array in crew.throws:
+			_thrown.append([t[0], t[1], 0.0, s.id])
+	swimmers.step(delta, level, middle, _out_of_hulls)
+	for at: Vector3 in swimmers.splashes:
+		_splashes.append([at, _battle.time(), swimmers.all.size(), 1.0])
+		_hear(&"splash", at, 2.0)
+
+
+## The way for somebody in the water out of the way of a ship.
+func _out_of_hulls(p: Vector2) -> Vector2:
+	for s: BattleShip in _battle.ships:
+		if s.at.distance_squared_to(p) > 24.0 * 24.0:
+			continue
+		var l := WarHull.within(Vector3(p.x, 0, p.y), s.at, s.yaw)
+		var wide := s.hull.width(l.z) + 1.5
+		if absf(l.z) < s.hull.half_long and absf(l.x) < wide:
+			return Vector2(cos(s.yaw), -sin(s.yaw)) * (1.0 if l.x >= 0.0 else -1.0) * (wide - absf(l.x))
+	return Vector2.ZERO
+
+
+## Above the head of whoever shouts for a ship: the captain at the helm, on that of the governor the boatswain at the bow.
+func mouth(id: int) -> Vector3:
+	if _battle == null or _battle.ship(id) == null or _fleet.ship_node(id).deserted:
+		return Vector3.INF
+	var look := _fleet.ship_node(id).look
+	return _hull(id) * ((look.bow_hand if id == _battle.flag else look.helm) + Vector3(0, 1.85, 0))
+
+
+func speaks(id: int, seconds: float) -> void:
+	_fleet.ship_node(id).speaker = 1 if id == _battle.flag else 0
+	_fleet.ship_node(id).speaks = seconds
+
+
+## Where the powder of that ship stands.
+func _keg_of(id: int, z: float) -> Vector3:
+	var crew := crews[id]
+	return Vector3(crew.stack.x, crew.plan.deck, crew.stack.y) if crew.stack != Vector2.INF else Vector3(0, _fleet.ship_node(id).look.deck(z), z)
+
+
+func _blow(id: int, z: float) -> void:
+	var hull := _hull(id)
+	var ship := _battle.ship(id)
+	var local := _keg_of(id, z)
+	var at := hull * (local + Vector3(0, 0.8, 0))
+	_blasts.append([at, 0.0])
+	_splinters.boards(at, 26, Vector3.UP * 1.4, _way_of(ship), RavenLook.WOOD[1])
+	_splinters.boards(at, 12, Vector3.UP * 1.8, _way_of(ship), RavenLook.BONE)
+	_hear(&"big_boom", at)
+	_hear(&"mast_breaks", at, 0.8)
+	_fleet.ship_node(id).sway.hit(1 if id % 2 else -1, 0.0, true)
+	var near := 1.0 - smoothstep(20.0, 110.0, ship.at.distance_to(_battle.flagship().at))
+	shake = minf(shake + 0.55 * near, 0.8)
+	moments.append([&"keg", id])
+	# those who stood nearest leave at once, over both rails
+	var places := crews[id].leave(LEAP)
+	for i: int in places.size():
+		var side := -1.0 if i % 2 else 1.0
+		var from := hull * Vector3(places[i].x, crews[id].plan.deck, places[i].y)
+		var to := WarHull.out_of(Vector3(side * (ship.hull.half_width + 4.5 + 1.1 * (i % 3)), 0, places[i].y + (i - 2) * 1.4), ship.at, ship.yaw)
+		swimmers.jump(from, Vector2(to.x, to.z) + ship.way() * 0.5, 0.1 * i)
 
 
 func _hull(id: int) -> Transform3D:
@@ -308,6 +445,15 @@ func _happened(e: Array, middle: Vector2) -> void:
 			_splinters.boards(stern, 8, behind, _way_of(ship), RavenLook.BONE if ship.boat.corsair else ShipMesh.HULL[1])
 		&"ram":
 			_crash(id, e[2], e[3], e[4], middle)
+		&"fire":
+			news.append([&"fire", id])
+			_hear(&"hull_hit", _hull(id).origin, 0.4)
+		&"fuse":
+			crews[id].flee(crews[id].stack.y if crews[id].stack != Vector2.INF else 0.0)
+			news.append([&"fuse", id])
+		&"keg":
+			_blow(id, e[2])
+			news.append([&"keg", id])
 		&"struck":
 			_gave_up[id] = 0.0
 			moments.append([&"struck", id])
@@ -323,6 +469,12 @@ func _hit(id: int, side: int, hole: Vector3, opens: bool, ball: int, middle: Vec
 	var way := ship.way()
 	var speed := Vector3(way.x, 0, way.y)
 	_fleet.ship_node(id).sway.hit(side, hole.x / ship.hull.half_long, hole.z > 0.9)
+	crews[id].duck(hole.x)
+	news.append([&"hit", id])
+	for b: int in crews:
+		# the others have seen it
+		if _battle.ship(b).team != ship.team and _battle.ship(b).at.distance_to(ship.at) < 90.0:
+			crews[b].cheer()
 	if opens:
 		_splinters.burst(_wounds[id].open(side, hole), hull, out, speed)
 	_splinters.boards(at, 11 if opens else 7, out, speed, RavenLook.WOOD[1] if ship.boat.corsair else ShipMesh.HULL[1])
@@ -353,8 +505,11 @@ func _crash(id: int, other: int, side: int, z: float, middle: Vector2) -> void:
 	_fleet.ship_node(other).sway.hit(side, z / ship.hull.half_long, true)
 	_fleet.ship_node(other).sway.hit(side, z / ship.hull.half_long, true)
 	_fleet.ship_node(id).sway.hit(side, 1.0, true)
+	crews[other].duck(z)
+	crews[id].duck(ship.hull.half_long * 0.4)
 	_hear(&"ram", at)
 	moments.append([&"ram", other])
+	news.append([&"ram", other])
 	if id == _battle.flag:
 		shake = 0.8
 		_pushed += _hull(id).basis.z.normalized() * 6.0
@@ -428,6 +583,78 @@ func _smoke(delta: float) -> void:
 			_white.set_instance_transform(white, Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * (0.4 + 0.9 * far) * (1.0 - smoothstep(0.4, 1.3, s))),
 				(d[0] as Vector3) + Vector3(cos(a) * far, 0.4 * far + 0.5 * s, sin(a) * far)))
 			white += 1
+	var burning := 0
+	for ship: BattleShip in _battle.ships:
+		for f: ShipFire in ship.fires:
+			var size := f.size(_battle.steps)
+			var hull := _hull(ship.id)
+			var p := crews[ship.id].spot(f)
+			var base := hull * Vector3(p.x, _fleet.ship_node(ship.id).look.deck(p.y), p.y)
+			for i: int in TONGUES:
+				if burning >= FLAMES or size <= 0.02:
+					break
+				var a := i * 2.4
+				var out := 0.16 * sqrt(float(i))
+				var high := size * (2.9 - 0.2 * i) * (0.75 + 0.3 * sin(_now * (8.0 + i) + i * 2.1))
+				_flames.set_instance_transform(burning, Transform3D(hull.basis * Basis(Vector3.UP, a + 0.5 * sin(_now * 3.0 + i)).scaled(Vector3(2.0 * size + 0.5, maxf(high, 0.05), 2.0 * size + 0.5)), base + hull.basis * Vector3(cos(a) * out, 0, sin(a) * out)))
+				burning += 1
+			# soot above it, steam once the pails have come
+			var wet := f.age(_battle.steps) > ShipFire.WET
+			for i: int in SOOT:
+				var u := fposmod(_now * 0.5 + i / float(SOOT), 1.0)
+				var big := (1.2 + 4.0 * u) * (1.0 - smoothstep(0.5, 1.0, u)) * smoothstep(0.0, 0.12, u) * (0.4 + 0.6 * size)
+				var at := base + Vector3(sin(i * 2.4 + _now) * 0.3 * (1.0 + u), 0.8 * size + 3.8 * u, cos(i * 2.4) * 0.4 * (1.0 + u)) - Vector3(ship.way().x, 0, ship.way().y) * u * 0.7
+				if wet and i % 2 and white < SMOKE:
+					_white.set_instance_transform(white, Transform3D(Basis(Vector3.UP, i * 1.3 + _now * 0.4).scaled(Vector3.ONE * big * 0.3), at))
+					white += 1
+				elif dark < DARK:
+					_dark.set_instance_transform(dark, Transform3D(Basis(Vector3.UP, i * 1.3 + _now * 0.4).scaled(Vector3.ONE * big * 1.3), at))
+					dark += 1
+		if ship.fuse:
+			# it hisses, and everybody has seen it
+			var base := _hull(ship.id) * (_keg_of(ship.id, ship.keg_at) + Vector3(0, 0.55, 0))
+			for i: int in 7:
+				var u := fposmod(_now * 2.6 + i / 7.0, 1.0)
+				if flashes < FLASHES:
+					_flash.set_instance_transform(flashes, Transform3D(Basis(Vector3.UP, i + _now * 9.0).scaled(Vector3.ONE * 0.16 * (1.0 - u)), base + Vector3(cos(i * 2.4) * 0.6 * u, 1.1 * u - 0.9 * u * u, sin(i * 2.4) * 0.6 * u)))
+					flashes += 1
+	_flames.visible_instance_count = burning
+	for i: int in range(_blasts.size() - 1, -1, -1):
+		var b := _blasts[i]
+		b[1] = float(b[1]) + delta
+		var s: float = b[1]
+		if s > HANGS:
+			_blasts.remove_at(i)
+			continue
+		if s < 0.24 and flashes < FLASHES:
+			_flash.set_instance_transform(flashes, Transform3D(Basis(Vector3.UP, 0.4).scaled(Vector3.ONE * (1.6 + 20.0 * s)), b[0]))
+			flashes += 1
+		for k: int in BLAST:
+			var a := RegionGenerator.hash01(641, k, i) * TAU
+			var out := 1.0 - exp(-s * 3.4)
+			var high := RegionGenerator.hash01(642, k, i)
+			var at: Vector3 = (b[0] as Vector3) + Vector3(cos(a) * out * lerpf(3.4, 1.4, high), out * 5.4 * high + 0.5 * s, sin(a) * out * lerpf(3.4, 1.4, high))
+			var big := (0.35 + out) * lerpf(0.8, 1.35, RegionGenerator.hash01(643, k, i)) * (1.0 - smoothstep(0.45 * HANGS, HANGS, s + 0.9 * high * s / HANGS))
+			if k % 3 == 0 and white < SMOKE:
+				_white.set_instance_transform(white, Transform3D(Basis(Vector3.UP, a + 0.3 * s).scaled(Vector3.ONE * maxf(big, 0.001)), at))
+				white += 1
+			elif dark < DARK:
+				_dark.set_instance_transform(dark, Transform3D(Basis(Vector3.UP, a + 0.3 * s).scaled(Vector3.ONE * maxf(big * 9.0, 0.001)), at))
+				dark += 1
+	for i: int in range(_thrown.size() - 1, -1, -1):
+		var w := _thrown[i]
+		w[2] = float(w[2]) + delta
+		var u: float = float(w[2]) / 0.5
+		if u > 1.35:
+			_thrown.remove_at(i)
+			continue
+		var hull := _hull(w[3])
+		for k: int in 12:
+			var v := clampf(u - 0.03 * k, 0.0, 1.0)
+			if v <= 0.0 or v >= 1.0:
+				continue
+			var at := (w[0] as Vector3).lerp(w[1], v) + Vector3(0.22 * (RegionGenerator.hash01(651, k, 1) - 0.5) * (1.0 + 2.0 * v), 0.9 * v * (1.0 - v), 0.22 * (RegionGenerator.hash01(652, k, 1) - 0.5) * (1.0 + 2.0 * v))
+			cannonade._drop(hull * at, 0.2, k)
 	# a ship that has had a lot smokes a little from its worst hole
 	for ship: BattleShip in _battle.ships:
 		if ship.health() > 0.62 or _holes(ship).is_empty():
@@ -435,7 +662,7 @@ func _smoke(delta: float) -> void:
 		var hull := _hull(ship.id)
 		var much := 1.0 - ship.health() / 0.62
 		for i: int in ceili(PUFFS * (0.4 + 0.6 * much)):
-			if dark >= 60:
+			if dark >= DARK:
 				break
 			var list := _holes(ship)
 			var hole: Vector3 = list[i % mini(list.size(), 3)]

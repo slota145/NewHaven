@@ -54,6 +54,12 @@ var shoved := Vector2.ZERO
 var kicked := false
 ## The ravens take it for one of theirs, until it fires (RavenPrize).
 var trusted := false
+## Small fires on its deck.
+var fires: Array[ShipFire] = []
+## The ravens leave their powder on deck: the step in which that goes off (0 = not now), where (along the ship, m), and that it is gone.
+var fuse := 0
+var keg_at := 0.0
+var keg_gone := false
 ## It has lowered its flag.
 var struck := false
 

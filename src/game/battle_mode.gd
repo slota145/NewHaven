@@ -61,6 +61,10 @@ const ANCHORS := ["Kotwica za burtę! Trzymać się czegokolwiek!", "Zwrot na ko
 const ANCHOR_RESTS := "Kotwica jeszcze wraca na pokład. Chwilka!"
 const ANCHOR_SLOW := "Za wolno! Kotwica obraca tylko rozpędzony okręt."
 const HINT := "„Zryw” i dziobem w Kruka: taran! „Kotwica” obraca okręt prawie w miejscu, a w rufę boli najbardziej."
+const BURNS := ["Mały pożar na pokładzie! Wiadra już biegną.", "Kambuz się przewrócił! Gasimy i ratujemy grzanki."]
+const KEGS := ["BUM! Kruki trzymały proch obok świeczki. Wszyscy cali, tylko mokrzy!", "Beczka prochu! Kruki wyskoczyły popływać. Są obrażone."]
+## Fire on a raven and powder that goes off are worth a look too (s).
+const SLOW_KEG := 1.1
 const MAST_OURS := "Czubek masztu poszedł do wody! Trzyma się reszta i załoga."
 const MAST_THEIRS := "Ich maszt się złamał! Teraz pływają wolniej."
 const WON := "Kruk zdejmuje banderę i wciąga koszulę kucharza. Wygrana!"
@@ -156,6 +160,7 @@ func go_home() -> void:
 	if state not in [State.FIGHT, State.SWAP, State.OVER]:
 		return
 	_ended = battle.state
+	_mode.shouts.clear()
 	state = State.HOME
 	_since = 0.0
 	words = TRIED if trial else HOMEWARD
@@ -164,6 +169,7 @@ func go_home() -> void:
 
 ## Without a curtain, because the walk is over.
 func drop() -> void:
+	_mode.shouts.clear()
 	if battle and not trial:
 		_ended = battle.state
 		_arrive_home()
@@ -205,6 +211,7 @@ func step(rudder: float, delta: float) -> void:
 		_loud = _loud or not battle.balls.is_empty()
 		view.show_at(_part, delta, _helm_mode.helm.at)
 		_moments()
+		_shout(delta)
 		if state == State.OVER and battle.state == SeaBattle.State.WON and _mode.controls.untouched > HANDS_OFF:
 			_mode.rig.rotate_by(ROUND * delta)
 	_play_along()
@@ -232,10 +239,49 @@ func _moments() -> void:
 			_slow_before = 0.0
 		elif m[0] == &"ram":
 			slow = maxf(slow, SLOW_RAM)
+		elif m[0] == &"keg" and _slow_before > 4.0 and s.at.distance_to(_helm_mode.helm.at) < SEES:
+			slow = SLOW_KEG
+			_slow_before = 0.0
 		elif m[0] == &"mast" and _slow_before > SELDOM and s.at.distance_to(_helm_mode.helm.at) < SEES:
 			slow = SLOW
 			_slow_before = 0.0
 	view.moments.clear()
+
+
+## What has happened is told by the crew, or shouted from deck to deck.
+func _shout(delta: float) -> void:
+	var shouts := _mode.shouts
+	if not shouts.mouth.is_valid():
+		shouts.mouth = view.mouth
+		shouts.spoke = view.speaks
+	var me := battle.flagship()
+	for n: Array in view.news:
+		var s := battle.ship(n[1])
+		if n[0] == &"fire" and s == me:
+			_mode.controls.note(BURNS[randi() % BURNS.size()])
+		elif n[0] == &"keg" and s.at.distance_to(me.at) < 160.0:
+			_mode.controls.note(KEGS[randi() % KEGS.size()])
+		if state != State.FIGHT or me.struck:
+			continue
+		var them := battle.nearest_enemy(me) if s == me else s
+		if them == null or them.struck or them.team == me.team or them.captain == null or them.at.distance_to(me.at) > ShipShouts.HEARD:
+			continue
+		var what: StringName = n[0]
+		if what == &"hit":
+			what = &"they_hit" if s == me else &"we_hit"
+		elif what in [&"fuse", &"keg", &"ram"] and s == me:
+			continue
+		shouts.about(what, me.id, them.id, _names(me, them), s == me and what == &"fire")
+	view.news.clear()
+	var near := battle.nearest_enemy(me)
+	if state == State.FIGHT and near and near.captain and not me.struck and curtain <= 0.0 and near.at.distance_to(me.at) < ShipShouts.HEARD:
+		shouts.about(&"near", me.id, near.id, _names(me, near), randf() < 0.3)
+	shouts.visible = _mode.controls.visible
+	shouts.step(delta)
+
+
+static func _names(me: BattleShip, them: BattleShip) -> Array[String]:
+	return ["Bosman", "Kapitan „%s”" % them.boat.name]
 
 
 func _play_along() -> void:
@@ -344,6 +390,7 @@ func _change_ships() -> void:
 	_beaten.append(battle.flag)
 	_masts.append(battle.flag)
 	battle.take_over()
+	_mode.shouts.clear()
 	var me := battle.flagship()
 	var helm := _helm_mode.helm
 	helm.start(me.pose())
@@ -443,6 +490,7 @@ func _sail(rudder: float, delta: float) -> void:
 	_part += delta / SeaBattle.STEP_SECONDS
 	var steps := mini(floori(_part), MOST)
 	_part = _part - floorf(_part)
+	var from := Time.get_ticks_usec()
 	for i: int in steps:
 		battle.steer(helm.at, helm.yaw, helm.speed, helm.turning, helm.sail)
 		battle.step()
@@ -450,6 +498,8 @@ func _sail(rudder: float, delta: float) -> void:
 			me.bounced = false
 			moves.dashing = 0.0
 			helm.bounce(SeaBattle.RECOIL)
+	if view.watched:
+		view.spent[&"steps"] = view.spent.get(&"steps", 0) + Time.get_ticks_usec() - from
 	_show_fleet()
 	if state != State.SWAP:
 		_tell()

@@ -6822,6 +6822,9 @@ func _trial(out: String, part: String) -> void:
 	if part.ends_with("_moves"):
 		await _battle_moves(game, mode, sea, run, out)
 		return
+	if part.ends_with("_life") or part.ends_with("_keg"):
+		await _battle_life(game, mode, sea, part, out)
+		return
 	if part.ends_with("_show"):
 		await _battle_show(game, mode, sea, run, out)
 		return
@@ -6937,6 +6940,104 @@ func _battle_moves(game: Node, mode: StrollMode, sea: BattleMode, run: Callable,
 			game.fleet_view._process(0.05)
 			run.call(0.2)
 		await outside.call("moves_3_stern_%d_out" % i, them.at, Vector3(-sin(them.yaw + 0.5), 0.5, -cos(them.yaw + 0.5)) * 21.0)
+
+
+## The people in a fight (trial_<kind>_life): loading, the bang, a fire, the powder of the ravens, those in the water, the captains.
+func _battle_life(game: Node, mode: StrollMode, sea: BattleMode, part: String, out: String) -> void:
+	var b := sea.battle
+	var me := b.flagship()
+	var cam := Camera3D.new()
+	game.add_child(cam)
+	cam.fov = 42.0
+	var go := func(seconds: float) -> void:
+		for k: int in roundi(seconds / 0.05):
+			mode.controls.untouched = 0.0
+			mode.step(0.05)
+			game.fleet_view._process(0.05)
+			game._show_curtain()
+			game.rig._process(0.05)
+	var outside := func(name_: String, s: BattleShip, off: Vector3, look: Vector3) -> void:
+		var hull: Transform3D = game.fleet_view.ship_node(s.id).hull.global_transform
+		cam.look_at_from_position(hull * off, hull * look)
+		cam.make_current()
+		mode.controls.hide()
+		await _frames(1)
+		_save(out, name_)
+		mode.controls.show()
+		(game.rig.camera as Camera3D).make_current()
+	var deck: float = sea.view.crews[me.id].plan.deck
+	var them: BattleShip = b.ships[1]
+	if part.ends_with("_keg"):
+		for s: BattleShip in b.ships:
+			if s != me and s.boat.kind == &"brig":
+				them = s
+	var beside := func() -> void:
+		them.at = me.at + me.ahead() * 2.0 + Vector2(me.ahead().y, -me.ahead().x) * 27.0
+		them.yaw = me.yaw
+	if part.ends_with("_keg"):
+		mode.controls.sails = 0.3
+		beside.call()
+		go.call(4.0)
+		them.strength = roundi(them.hull.strength * 0.5)
+		them.fuse = b.steps + SeaBattle.HISSES
+		them.keg_gone = true
+		b.events.append([&"fuse", them.id])
+		deck = sea.view.crews[them.id].plan.deck
+		for i: int in 3:
+			go.call(0.8)
+			beside.call()
+			await outside.call("life_4_fuse_%d" % i, them, Vector3(-9.0, deck + 5.0, -4.0), Vector3(0, deck + 0.5, 0.5))
+		for i: int in 9:
+			go.call(0.25 if i < 6 else 1.5)
+			beside.call()
+			await outside.call("life_5_keg_%d" % i, them, Vector3(-19.0, deck + 7.0, 11.0), Vector3(0, deck + 1.0, 0.0))
+			if i in [2, 5]:
+				await _frames(2)
+				_save(out, "life_5_keg_%d_helm" % i)
+		go.call(3.0)
+		if not sea.view.swimmers.all.is_empty():
+			for i: int in 3:
+				var s := sea.view.swimmers.all[i]
+				var at := Vector3(s.to.x, game.fleet_view.water() + 0.6, s.to.y)
+				cam.look_at_from_position(at + Vector3(sin(s.yaw + 0.5), 0.4, cos(s.yaw + 0.5)) * 4.5, at)
+				cam.make_current()
+				await _frames(1)
+				_save(out, "life_6_swim_%d" % i)
+				go.call(1.5)
+		return
+	mode.controls.sails = 0.3
+	them.captain = Captain.new()
+	them.captain.errs = 30.0
+	beside.call()
+	go.call(2.0)
+	b.fire(me, 1, Cannonade.aim(me.at, me.yaw, 1, Cannonade.beam(me.yaw, 1), 45.0))
+	for i: int in 7:
+		go.call(0.7 if i < 2 else 1.3)
+		beside.call()
+		await outside.call("life_0_load_%d_a" % i, me, Vector3(-9.5, deck + 6.5, -3.0), Vector3(0.5, deck + 0.3, 0.6))
+		await outside.call("life_0_load_%d_b" % i, me, Vector3(8.5, deck + 3.4, 5.0), Vector3(0.0, deck + 0.6, 0.0))
+	await _frames(2)
+	_save(out, "life_1_helm")
+	me.fires.append(ShipFire.new(Vector2(1.0, 1.5), b.steps, 5))
+	for i: int in 8:
+		go.call(1.25)
+		beside.call()
+		await outside.call("life_2_fire_%d" % i, me, Vector3(-7.5, deck + 5.0, 6.0) if i % 2 else Vector3(7.5, deck + 4.0, -4.0), Vector3(0.3, deck + 0.5, 1.2))
+		if i == 2:
+			await _frames(2)
+			_save(out, "life_2_fire_helm")
+	game.rig.yaw = atan2(them.at.x - me.at.x, them.at.y - me.at.y) + PI
+	game.rig.walk_pitch = 0.12
+	mode.ship.side = 0
+	mode.shouts.about(&"near", me.id, them.id, BattleMode._names(me, them))
+	go.call(0.6)
+	beside.call()
+	await _frames(2)
+	_save(out, "life_3_shout")
+	go.call(3.6)
+	await _frames(2)
+	_save(out, "life_3_answer")
+
 
 
 ## What a fight looks like in motion (trial_<kind>_show): at full speed, in a turn, a broadside seen from the helm and from the water, a hit, the end.

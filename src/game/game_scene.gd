@@ -1030,6 +1030,11 @@ func _start_benchmark() -> void:
 	benchmark = Benchmark.new()
 	benchmark.runner = runner
 	benchmark.rig = rig
+	if Benchmark.battle:
+		benchmark.trial = TrialBattle.new()
+		benchmark.trial.game = self
+		benchmark.trial.led = true
+		_ui.add_child(benchmark.trial)
 	benchmark.loaded_in = (Time.get_ticks_msec() - _opened) / 1000.0
 	benchmark.finished.connect(func(report: String) -> void:
 		GameLaunch.benchmark_report = report

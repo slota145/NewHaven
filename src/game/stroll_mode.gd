@@ -67,6 +67,8 @@ var citizens: CitizensView
 var gulls: PortLifeView
 var birds: BirdsView
 var speech: SpeechBubbles
+## The captains, in a battle.
+var shouts := ShipShouts.new()
 var _greeted: Dictionary[int, float] = {}
 var _time := 0.0
 var _wait := 1.5
@@ -107,6 +109,10 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	controls.rig = rig
 	controls.hide()
 	ui.add_child(controls)
+	shouts.name = "ShipShouts"
+	shouts.camera = rig.camera
+	ui.add_child(shouts)
+	ui.move_child(shouts, controls.get_index())
 	ui.add_child(panel)
 	controls.waved.connect(wave)
 	controls.left.connect(leave)

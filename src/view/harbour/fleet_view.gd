@@ -53,6 +53,13 @@ class Ship3D:
 	var crew := MultiMesh.new()
 	## They have all gone into a rowing boat.
 	var deserted := false
+	## In a battle the hands are drawn by BattleCrew; only the helmsman, the one at the bow, the lookout and rowers stay here.
+	var busy := false
+	## What the crew wears.
+	var outfit := &""
+	## Whoever speaks for the ship (0 at the helm, 1 at the bow) does so for so long (s).
+	var speaker := 0
+	var speaks := 0.0
 	var crew_node := MultiMeshInstance3D.new()
 	## Mops of those who scrub the deck, and the suds before them.
 	var mops := MultiMesh.new()
@@ -155,7 +162,8 @@ func _make(boat: Boat) -> Ship3D:
 	s.crew.transform_format = MultiMesh.TRANSFORM_3D
 	s.crew.use_custom_data = true
 	var guest := GuestStyle.of(boat.kind)
-	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else PersonMeshes.CORSAIR if boat.corsair else PersonMeshes.SAILOR if s.look.nest != Vector3.INF or s.look.armchair != Vector3.INF or s.look is PrizeLook else &"shipyard", guest != null and guest.female, true)
+	s.outfit = (boat.kind if guest else PersonMeshes.CORSAIR if boat.corsair else PersonMeshes.SAILOR if s.look.nest != Vector3.INF or s.look.armchair != Vector3.INF or s.look is PrizeLook else &"shipyard")
+	s.crew.mesh = PersonMeshes.whole(s.outfit, guest != null and guest.female, true)
 	s.crew.instance_count = 2 + s.look.more_hands.size() + (1 if s.look.nest != Vector3.INF else 0)
 	s.crew_node.multimesh = s.crew
 	var look := ShaderMaterial.new()
@@ -850,6 +858,11 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) ->
 		elif i == 0 and boat.id == aboard:
 			s.crew.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), s.look.helm))  # the governor stands there
 			continue
+		elif s.busy and i >= 2:
+			s.crew.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), s.look.helm))
+			continue
+		if s.speaks > 0.0 and i == s.speaker and not bangs:
+			look.a = 304.0 + fmod(now * 0.35, 1.0) * 0.998
 		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), s.look.helm if i == 0 else s.look.bow_hand if i == 1 else s.look.more_hands[i - 2]))
 		s.crew.set_instance_custom_data(i, look)
 

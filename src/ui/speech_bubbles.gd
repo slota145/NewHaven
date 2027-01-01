@@ -275,7 +275,11 @@ func _update(b: Bubble, delta: float) -> void:
 		if b.next_who and not gone and not silent and citizens.heads.has(b.next_who) and _sim.population.citizens.has(b.next_who):
 			say(b.next_who, b.next_text)
 		return
-	var head := citizens.cats[b.who] if cat else citizens.heads[b.who]
+	_place(b, citizens.cats[b.who] if cat else citizens.heads[b.who])
+
+
+## Over a head (in the world), popping up and fading.
+func _place(b: Bubble, head: Vector3) -> void:
 	b.node.visible = not camera.is_position_behind(head)
 	var at := camera.unproject_position(head + Vector3(0, 0.12, 0))
 	var frame := get_viewport_rect().size
