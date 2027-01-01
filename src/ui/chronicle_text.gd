@@ -219,6 +219,14 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwszy odstrzał w kamieniołomie! Lont podpala %s. Kamienia jest cała góra, a uszy dzwonią do teraz." % a
 		"first_cannon":
 			return "Huta odlała pierwsze działo! Lśni tak, że hutnicy poprawiają w nim fryzury."
+		"first_recruit_f", "first_recruit_m":
+			return "%s zgłasza się do zamku jako pierwszy ochotnik. Hełmów jeszcze nie ma, ale wiadro pasuje jak ulał." % a
+		"first_soldier_f", "first_soldier_m":
+			return "%s oddaje wiadro i zakłada prawdziwy hełm. Wiadro wraca do studni, z honorami." % a
+		"first_sergeant_f", "first_sergeant_m":
+			return "%s dowodzi teraz załogą zamku. Pierwszy rozkaz: dokładka zupy dla wszystkich." % a
+		"garrison_grown":
+			return "W zamku służy już dwunastka. Mury pilnowane, zupa znika, a mewy uważają, że to wszystko dla nich."
 		"first_battery_gun":
 			return "Pierwsze działo stoi na nabrzeżu. Mewy już je obsiadły i twierdzą, że to dla nich."
 		"battery_full":
@@ -375,7 +383,7 @@ static func symbol(kind: String) -> String:
 			return "letter"
 		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon":
 			return "hammer"
-		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese":
+		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese", "first_recruit_f", "first_recruit_m", "first_soldier_f", "first_soldier_m", "first_sergeant_f", "first_sergeant_m", "garrison_grown":
 			return "shield"
 		"ship_arms", "ship_disarms", "ship_dressed":
 			return "anchor"

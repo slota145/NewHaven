@@ -125,6 +125,8 @@ var guards: WatchView
 var gunners: BatteryView
 ## At the engines of the castle.
 var engines: EnginesView
+## And in the castle: where they are and what they do there.
+var garrison: GarrisonView
 var wildlife: WildlifeView
 var pigs: PigsView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
@@ -366,6 +368,7 @@ func _process(delta: float) -> void:
 			else:
 				_bow.erase(id)
 			var unload_pose := -1.0
+			var lies := Basis.IDENTITY
 			var boat := _sim.fleet.fishing.ship_of(c) if fleet else null
 			if boat:
 				# on board of a cutter
@@ -436,6 +439,16 @@ func _process(delta: float) -> void:
 				unload_pose = how[1]
 				_places.erase(id)
 				_behind.erase(id)
+			if garrison and garrison.works(c):
+				if garrison.hides(c):
+					_forget(id)
+					continue
+				var how := garrison.look(c, time, size_of(c, time))
+				place = how[0]
+				unload_pose = how[1]
+				lies = how[2]
+				_places.erase(id)
+				_behind.erase(id)
 			if c.act == Citizen.Act.UNLOAD and c.walk == null:
 				var how := _unload(c, time)
 				place = how[0]
@@ -465,7 +478,7 @@ func _process(delta: float) -> void:
 			_yaw[id] = yaw
 			var pos := target + behind
 			var tall := size_of(c, time)
-			var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * tall)
+			var basis := (Basis(Vector3.UP, yaw) * lies).scaled_local(Vector3.ONE * tall)
 			var pose := 0.0
 			if behind.length_squared() >= 0.01:
 				pose = 1.0 + fmod(behind.length() / STEP_LENGTH, 1.0)
@@ -527,6 +540,8 @@ func _process(delta: float) -> void:
 					boats += 1
 				else:
 					pose = 1.0 + fmod(c.walk.progress(time) / STEP_LENGTH, 1.0)
+					if c.act == Citizen.Act.SOLDIER and _sim.garrison.has(c):
+						pose = GarrisonView.goes(_sim.garrison, c, pose - 1.0)
 					if c.act == Citizen.Act.PATROL:
 						pose = WatchView.patrol(_sim.watch.is_night(), pose - 1.0, 0.0)
 			elif c.act == Citizen.Act.PATROL:
@@ -3198,6 +3213,8 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 		woods = 3
 	elif c.act == Citizen.Act.ENGINE:
 		woods = 4
+	elif _sim.garrison.has(c):
+		woods = 5 + _sim.garrison.rank_of(c)
 	var leads := not _sim.watch.houses().is_empty() and _sim.watch.is_sergeant(c)
 	var l: Look = _looks.get(c.id)
 	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps and l.leads == leads and l.robe == (c.act == Citizen.Act.BATH) and l.woods == woods:
@@ -3210,7 +3227,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	l.leads = leads
 	l.robe = c.act == Citizen.Act.BATH
 	l.woods = woods
-	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.DIGGER if woods == 3 else PersonMeshes.ENGINEER if woods == 4 else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
+	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.DIGGER if woods == 3 else PersonMeshes.ENGINEER if woods == 4 else GarrisonView.OUTFITS[woods - 5] if woods >= 5 and not at_home and c.stage == Citizen.Stage.ADULT else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
 	l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
 	l.hair = hair_of(c, l.outfit)
 	l.colours = look_of(c, 0.0)
@@ -3219,7 +3236,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 		# slim, broad or with a belly
 		l.width = Vector3(0.94 + (h & 7) * 0.022, 1.0, 0.94 + ((h >> 3) & 7) * 0.025)
 		if not c.female:
-			l.beard = PersonMeshes.BEARDS.find(&"big_moustache") if l.outfit == PersonMeshes.SERGEANT else (h >> 6) % 3 if c.stage != Citizen.Stage.ELDER else mini((h >> 6) % 3, 1)
+			l.beard = PersonMeshes.BEARDS.find(&"big_moustache") if l.outfit == PersonMeshes.SERGEANT else PersonMeshes.BEARDS.find(&"beard") if l.outfit == PersonMeshes.CASTLE_SERGEANT else (h >> 6) % 3 if c.stage != Citizen.Stage.ELDER else mini((h >> 6) % 3, 1)
 	_looks[c.id] = l
 	return l
 
@@ -3285,7 +3302,7 @@ func _in_open(c: Citizen, inside: Indoors) -> bool:
 func _rain_wear(c: Citizen, l: Look, inside: Indoors) -> Array[int]:
 	if inside != Indoors.YARD and not _in_open(c, inside) or _crafts.has(c.building_id) and inside == Indoors.WORK:
 		return NOTHING
-	if l.outfit in [WatchHouseModels.HOUSE, PersonMeshes.SERGEANT]:
+	if l.outfit in [WatchHouseModels.HOUSE, PersonMeshes.SERGEANT, PersonMeshes.SOLDIER, PersonMeshes.CASTLE_SERGEANT]:
 		return [PersonMeshes.OVER + PersonMeshes.OUTFITS.find(l.outfit)]
 	return CAPE_ONLY if PersonMeshes.has_hat(l.outfit) else HOODED
 
@@ -3372,6 +3389,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 
 
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
+	if c.act == Citizen.Act.SOLDIER:
+		return GarrisonView.tool_of(outfit, pose)
 	if pose >= BatteryView.HAT:
 		return BatteryView.tool_of(pose)
 	if pose >= PowderWork.TIPTOE:

@@ -55,6 +55,8 @@ var _board: Button
 var _dress: Button
 ## A salute just for joy (a battery), and guns for the stores (the iron works).
 var _salute: Button
+## How many soldiers the castle would like to have (the donjon).
+var _soldiers: Stepper
 var _reserve: Button
 ## Adding a wing, tower, … to an older building: the question, its price, and the choice of the side.
 var _extend: Button
@@ -178,6 +180,9 @@ func _ready() -> void:
 	_dress = UiStyle.button("Warsztat okręciarza: ozdoby", Vector2(0, 48), 18)
 	_dress.pressed.connect(workshop_wanted.emit)
 	stack.add_child(_dress)
+	_soldiers = Stepper.new("Ogłoś nabór", 0, Garrison.MOST)
+	_soldiers.changed.connect(func(value: int) -> void: _sim.submit(GarrisonCommand.new(value)))
+	stack.add_child(_soldiers)
 	_salute = UiStyle.button("Salutuj!", Vector2(0, 50), 19)
 	_salute.pressed.connect(func() -> void: _sim.submit(SaluteCommand.new(_id)))
 	stack.add_child(_salute)
@@ -437,6 +442,54 @@ static func _status_line(status: ProductionSystem.Status) -> String:
 	return "Stan: " + (UiTheme.colored(text, UiTheme.RED) if status in ProductionSystem.PROBLEMS else text)
 
 
+## Who serves, what they still need, what they do now, and how the king's room is.
+func _add_garrison(lines: PackedStringArray, b: Building) -> void:
+	var g := _sim.garrison
+	var people := UiTheme.inline("symbols/people") + " "
+	if g.soldiers.is_empty() and g.wanted == 0:
+		lines.append(people + "Nikt tu jeszcze nie służy. Ogłoś nabór: ile osób, tyle przyjdzie.")
+	else:
+		lines.append(people + "Załoga: %d z %d, w pełnym rynsztunku: %d." % [g.soldiers.size(), g.wanted, g.armed()])
+	if g.wanted > g.soldiers.size():
+		lines.append("Ochotnicy zgłaszają się od rana do wieczora, jeden po drugim.")
+	var left := _sim.workforce.hands() - maxi(g.wanted - g.soldiers.size(), 0)
+	if g.wanted > 0 and left < g.wanted * 2:
+		lines.append("Uwaga: do pracy w osadzie zostanie tylko %d osób." % maxi(left, 0))
+	for good: StringName in GearSystem.GOODS:
+		var n := _sim.gear.lacks(good)
+		if n:
+			var made := _sim.gear.makers().any(func(m: Building) -> bool: return GearSystem.made_by(_sim.building_defs[m.def_id]) == good)
+			var who := "krawiec szyje z wełny" if good == GearSystem.GAMBESON else "kuźnia robi z żelaza i drewna"
+			lines.append("%s Brakuje: %d. %s." % [UiTheme.inline("icons/good_" + good), n, who.capitalize().left(1) + who.substr(1) if made else ("Potrzebny krawiec" if good == GearSystem.GAMBESON else "Potrzebna kuźnia albo statek króla i trochę złota")])
+	var doing: Dictionary[int, int] = {}
+	for id: int in g.posts:
+		if g.soldiers.has(id):
+			doing[g.posts[id].does] = doing.get(g.posts[id].does, 0) + 1
+	if not doing.is_empty():
+		var words: PackedStringArray = []
+		for does: int in doing:
+			words.append("%s (%d)" % [DOING[does], doing[does]])
+		lines.append("Teraz: " + ", ".join(words) + ".")
+	var sea := _sea_near(b)
+	lines.append("Pokój króla: " + ("z widokiem na morze. Przeciągów nie ma, tylko świeże powietrze." if sea else "łóżko miękkie, ale morza stąd nie widać. Król westchnie."))
+
+
+const DOING: Dictionary[int, String] = {Garrison.Does.ENLIST: "zgłaszają się", Garrison.Does.GUARD: "warta na murze", Garrison.Does.TOP: "warta na wieży", Garrison.Does.PATROL: "obchód", Garrison.Does.GATE: "straż przy bramie",
+	Garrison.Does.TERRACE: "widok z tarasu", Garrison.Does.DUMMY: "walka z kukłą", Garrison.Does.BOW: "strzelanie z łuku", Garrison.Does.SPAR: "szermierka", Garrison.Does.PUSHUPS: "pompki", Garrison.Does.SHARPEN: "ostrzenie broni",
+	Garrison.Does.POLISH: "czyszczenie tarczy", Garrison.Does.WELL: "woda ze studni", Garrison.Does.SOUP: "zupa", Garrison.Does.CARDS: "karty", Garrison.Does.FIRE: "ognisko", Garrison.Does.NAP: "drzemka", Garrison.Does.MAP: "narada nad mapą", Garrison.Does.DRUM: "nabór z bębnem"}
+
+
+func _sea_near(b: Building) -> bool:
+	var map := _sim.region
+	var wet := 0
+	for z: int in range(-64, 65, 8):
+		for x: int in range(-64, 65, 8):
+			var at := Vector2i(b.middle()) + Vector2i(x, z)
+			if map.in_bounds(at.x, at.y) and map.is_water(at.x, at.y) and map.heights[map.index(at.x, at.y)] < map.water_level - 6:
+				wet += 1
+	return wet >= 6
+
+
 func _refresh() -> void:
 	var b: Building = _sim.buildings.buildings.get(_id) if _sim else null
 	if b == null:
@@ -452,6 +505,9 @@ func _refresh() -> void:
 	var producer := def != null and def.works()
 	_board.visible = b.done and def != null and def.office
 	_dress.visible = b.done and def != null and def.slip and not ShipWorkshopPanel.ships(_sim).is_empty()
+	_soldiers.visible = b.done and b.def_id == Garrison.KEEP
+	if _soldiers.visible:
+		_soldiers.set_value(_sim.garrison.wanted)
 	_salute.visible = b.done and def != null and def.battery
 	_salute.disabled = _salute.visible and not _sim.battery.ready(b)
 	_reserve.visible = b.done and def != null and def.third_outputs.has(Battery.GUN) and &"black_powder" in _sim.privileges.granted
@@ -495,6 +551,8 @@ func _refresh() -> void:
 		var lines: PackedStringArray = [def.description if def else ""]
 		if def and def.employs():
 			_add_porters(lines, b, def)
+		if b.def_id == Garrison.KEEP:
+			_add_garrison(lines, b)
 		for w: Dwelling in _sim.population.dwellings_of(b.id):
 			if w.household_id:
 				lines.append(UiTheme.inline("symbols/people") + " " + PopulationPanel.family_text(_sim, _sim.population.households[w.household_id]))

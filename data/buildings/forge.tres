@@ -36,6 +36,13 @@ second_inputs = Dictionary[StringName, int]({
 second_outputs = Dictionary[StringName, int]({
 &"fittings": 2
 })
+third_inputs = Dictionary[StringName, int]({
+&"iron": 1,
+&"wood": 1
+})
+third_outputs = Dictionary[StringName, int]({
+&"arms": 1
+})
 buffer_cycles = 6
 wall_color = Color(0.6, 0.56, 0.48, 1)
 roof_color = Color(0.27, 0.3, 0.34, 1)

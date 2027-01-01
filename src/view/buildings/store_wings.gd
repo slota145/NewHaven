@@ -195,7 +195,7 @@ static func goods(stock: Dictionary[StringName, int]) -> Array[Array]:
 	for pair: Array in [[&"iron", &"bricks"], [&"ore", &"clay"], [&"coal", &"tar"], [&"tools", &"salt"], [&"fittings", &"pots"], [&"oil", &"seedlings"], [&"soap", &"honey"], [&"fresh_spices", &"hops"], [&"sachets", &"beer"], [&"woad", &"mead"]]:
 		if stock.get(pair[0], 0) > 0:
 			out.append([pair[0], Transform3D(Basis.IDENTITY, Vector3(-4.05, FLOOR + (0.63 if stock.get(pair[1], 0) > 0 else 0.18), 0.42 + FROM_AFAR.find(pair[1]) * 0.49))])
-	for three: Array in [[&"blue_dye", &"clay", &"ore"], [&"blue_cloth", &"salt", &"tools"], [&"blue_coat", &"pots", &"fittings"], [&"powder", &"tar", &"coal"], [&"saltpetre", &"bricks", &"iron"], [&"dung", &"honey", &"soap"]]:
+	for three: Array in [[&"blue_dye", &"clay", &"ore"], [&"blue_cloth", &"salt", &"tools"], [&"blue_coat", &"pots", &"fittings"], [&"powder", &"tar", &"coal"], [&"saltpetre", &"bricks", &"iron"], [&"dung", &"honey", &"soap"], [&"gambeson", &"hops", &"fresh_spices"], [&"arms", &"beer", &"sachets"]]:
 		# the third one up, or lower if there is less below
 		if stock.get(three[0], 0) > 0:
 			var below := int(stock.get(three[1], 0) > 0) + int(stock.get(three[2], 0) > 0)

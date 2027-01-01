@@ -34,16 +34,16 @@ func update() -> void:
 		_assign()
 
 
-## Everyone who can work.
+## Everyone who can work, and is not in the castle.
 func hands() -> int:
-	return _sim.population.count() - _sim.population.count(Citizen.Stage.CHILD)
+	return _sim.population.count() - _sim.population.count(Citizen.Stage.CHILD) - _sim.garrison.soldiers.size()
 
 
 func unemployed() -> int:
 	var n := 0
 	for id: int in _sim.population.citizens:
 		var c: Citizen = _sim.population.citizens[id]
-		if c.stage != Citizen.Stage.CHILD and c.workplace_id == 0:
+		if c.stage != Citizen.Stage.CHILD and c.workplace_id == 0 and not _sim.garrison.has(c):
 			n += 1
 	return n
 
@@ -105,7 +105,7 @@ func _assign() -> void:
 		staff[id] = []
 	for id: int in _sim.population.citizens:
 		var c: Citizen = _sim.population.citizens[id]
-		if c.stage == Citizen.Stage.CHILD:
+		if c.stage == Citizen.Stage.CHILD or _sim.garrison.has(c):
 			continue
 		if c.workplace_id and staff.has(c.workplace_id):
 			staff[c.workplace_id].append(c)

@@ -22,7 +22,7 @@ const MOST_KEPT := 500
 const FASHIONS: Array[Array] = [
 	[&"wood", &"planks", &"stone", &"grain", &"wool", &"hide", &"hops", &"woad"],
 	[&"fish", &"meat", &"berries", &"mushrooms", &"nuts", &"apples", &"grapes", &"raisins", &"olives", &"fresh_spices", &"eggs", &"bread", &"carrots", &"beans", &"pumpkins", &"salted_fish", &"sauerkraut"],
-	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"wine", &"oil", &"soap", &"gingerbread", &"truffles", &"amber", &"salt", &"pots", &"bricks", &"iron", &"powder", &"cannon", &"tools", &"fittings", &"horse", &"spices", &"sachets", &"blue_dye", &"blue_cloth", &"blue_coat", &"glass", &"seedlings"]]
+	[&"cheese", &"flour", &"leather", &"shoes", &"coat", &"pancakes", &"cider", &"beer", &"honey", &"mead", &"wine", &"oil", &"soap", &"gingerbread", &"truffles", &"amber", &"salt", &"pots", &"bricks", &"iron", &"powder", &"cannon", &"tools", &"fittings", &"horse", &"spices", &"sachets", &"blue_dye", &"blue_cloth", &"blue_coat", &"gambeson", &"arms", &"glass", &"seedlings"]]
 
 ## Goods for sale -> how many always stay in the stores.
 var sale: Dictionary[StringName, int] = {}

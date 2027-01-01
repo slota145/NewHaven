@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_1fj27"]
+
+[resource]
+script = ExtResource("1_1fj27")
+id = &"training_yard"
+display_name = "Plac ćwiczeń"
+description = "Dwie słomiane kukły, dwie tarcze, kamień do ostrzenia i dużo piasku. Rekruci ćwiczą tu drewnianymi mieczami, a dopóki nie dostaną hełmów, z wiadrami na głowach. Wiadra są bardzo wygodne, tylko trochę dzwonią."
+category = &"castle"
+footprint = Vector2i(10, 8)
+build_cost = Dictionary[StringName, int]({
+&"planks": 8,
+&"wood": 14
+})
+build_time = 150
+privilege = &"castle"
+wall_color = Color(0.8, 0.7, 0.5, 1)
+roof_color = Color(0.6, 0.4, 0.25, 1)
+wall_height = 2.0
+open_walls = true

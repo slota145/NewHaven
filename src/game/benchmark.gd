@@ -20,6 +20,8 @@ const MORE: Array[Array] = [
 	[&"cow_pasture", &"dairy", &"cart_shed", &"fisher_hut", &"house_large", &"orchard"],
 	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"vineyard", &"winery", &"ore_mine", &"iron_works", &"forge", &"stud", &"olive_grove", &"oil_mill", &"bathhouse", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"watch_house", &"powder_mill"]]
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office", &"battery"]
+## Inside the walls: where they stand in the castle.
+const COURT: Dictionary[StringName, Vector2i] = {&"castle_keep": Vector2i(21, 9), &"training_yard": Vector2i(6, 15), &"castle_well": Vector2i(17, 13), &"long_table": Vector2i(15, 24), &"campfire": Vector2i(8, 25)}
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
@@ -263,6 +265,7 @@ func _grow(units: int) -> void:
 			_place(id, _port if (sim.building_defs[id] as BuildingDef).harvest == ProductionSystem.SALT else Vector2i(-1, -1))
 			await get_tree().process_frame
 		sim.population.add_settlers(UNIT_FAMILIES, UNIT_CHILDREN)
+		_recruit()
 		sim.workforce.mark_changed()
 		_units += 1
 
@@ -319,6 +322,21 @@ func _build_port() -> void:
 		yard.order.stage = ShipOrder.STAGES
 
 
+## A dozen soldiers in full gear, from the first settlers.
+func _recruit() -> void:
+	var g := runner.simulation.garrison
+	if g.keeps().is_empty():
+		return
+	g.wanted = 12
+	for c: Citizen in runner.simulation.population.citizens.values():
+		if g.soldiers.size() < 12 and c.stage == Citizen.Stage.ADULT and not g.has(c):
+			var s := Garrison.Soldier.new()
+			s.gambeson = true
+			s.arms = true
+			s.practice = 300 + c.id
+			g.soldiers[c.id] = s
+
+
 ## A castle of medium size: high walls with a platform and a road through them, and a low wall out into the sea.
 func _build_castle() -> void:
 	var sim := runner.simulation
@@ -345,6 +363,9 @@ func _build_castle() -> void:
 			sim.engines.build(one[0], one[1])
 		for e: CastleEngine in sim.engines.list.values():
 			e.phase = CastleEngine.Phase.READY
+		# the donjon, what stands in the courtyard, and those who live there
+		for id: StringName in COURT:
+			sim.buildings.place(id, a + COURT[id], 0)
 		# a moat around it, wet where it can be, and stakes before the gate
 		var c := a - Vector2i(7, 7)
 		var d := b + Vector2i(7, 7)

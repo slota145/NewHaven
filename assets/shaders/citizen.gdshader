@@ -222,7 +222,54 @@ void vertex() {
 				spread = vec2(0.35, 0.05);
 				wrist = 0.35;
 				bend = 0.06;
-				if (kind == 342) {
+				if (kind >= 360) {
+					// the castle (GarrisonView)
+					hip = vec2(-1.47);
+					knee = vec2(1.35);
+					wrist = 0.0;
+					spread = vec2(0.08);
+					feet_down = false;
+					if (kind == 360) {
+						// push-ups, the whole figure lies on the hands: the same angles are in GarrisonView.lowered
+						float u = 1.1 * (0.5 - 0.5 * cos(a));
+						hip = vec2(0.0);
+						knee = vec2(0.0);
+						arm = vec2(-1.57 + u);
+						elbow = vec2(-2.0 * u);
+						spread = vec2(0.25 * u);
+						grip = 0.0;
+						bend = 0.0;
+						nod = -0.55;
+					} else if (kind == 362) {
+						// cards: a look, a card goes onto the table, and the face gives nothing away. Almost nothing.
+						float play = smoothstep(0.3, 0.4, t) * (1.0 - smoothstep(0.52, 0.62, t));
+						arm = vec2(-0.8, mix(-0.7, -1.05, play));
+						elbow = vec2(-1.25, mix(-1.3, -0.5, play));
+						grip = 0.35;
+						bend = 0.1 + 0.12 * play;
+						nod = 0.28 - 0.3 * smoothstep(0.66, 0.72, t) * (1.0 - smoothstep(0.9, 0.96, t));
+						turned = 0.35 * smoothstep(0.68, 0.74, t) * (1.0 - smoothstep(0.86, 0.94, t)) * sign(seed - 0.5);
+					} else if (kind == 364) {
+						// soup: down into the bowl, up, and it is hot
+						float up = smoothstep(0.2, 0.45, t) * (1.0 - smoothstep(0.75, 0.95, t));
+						arm = vec2(-0.75, mix(-0.85, -1.05, up));
+						elbow = vec2(-0.95, mix(-0.75, -1.75, up));
+						swing = 0.35 * up;
+						grip = 0.25;
+						bend = 0.22 - 0.06 * up;
+						nod = 0.25 + 0.05 * sin(TIME * 9.0) * up;
+					} else {
+						// a stone goes along the blade over the knees, then a thumb tries the edge
+						float tries = smoothstep(0.78, 0.84, t) * (1.0 - smoothstep(0.94, 1.0, t));
+						float go = sin(t * TAU * 5.0) * (1.0 - tries);
+						arm = vec2(-0.72, -0.72 - 0.3 * go);
+						elbow = vec2(-0.85, -0.7 + 0.3 * go);
+						swing = 0.55;
+						grip = 0.3;
+						bend = 0.24 + 0.05 * go;
+						nod = 0.3 + 0.1 * tries;
+					}
+				} else if (kind == 342) {
 					// on the watch, from one foot to the other
 					wrist += 0.1 * s;
 					arm.y += 0.05 * s;

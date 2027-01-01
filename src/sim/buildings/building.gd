@@ -34,6 +34,8 @@ var face := false
 var quay := false
 ## An iron works that should cast a gun now (Battery).
 var casting := false
+## A tailor or a forge whose work the castle waits for (GearSystem).
+var arming := false
 ## A shipyard standing at a stone quay, paved on its level (ShoreFace).
 var paved := false
 ## How many height steps the yard of a shipyard, or the ground under a hut with a pier, is above the water.

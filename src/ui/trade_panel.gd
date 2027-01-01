@@ -6,7 +6,7 @@ extends PanelContainer
 signal boat_wanted(id: int)
 signal workshop_wanted(id: int)
 
-const CARD := Vector2(84, 88)
+const CARD := Vector2(84, 84)
 const COLUMNS := 7
 const GROUPS: Array[String] = ["Surowce", "Jedzenie", "Wyroby"]
 const SIDE := 320.0

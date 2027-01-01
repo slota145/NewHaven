@@ -173,6 +173,8 @@ static func _person(sim: Simulation, c: Citizen, as_child: bool) -> String:
 	if work:
 		var def: BuildingDef = sim.building_defs[work.def_id]
 		about.append(def.job_female if c.female else def.job_male)
+	elif sim.garrison.has(c):
+		about.append(Garrison.title(sim.garrison.rank_of(c), c.female))
 	else:
 		about.append("bez pracy")
 	return "%s (%s)" % [who, ", ".join(about)]

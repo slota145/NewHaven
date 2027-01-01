@@ -296,7 +296,7 @@ func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 			var all_ways := def.recipes()
 			for i: int in range(1, all_ways.size() + 1):
 				var next := (b.recipe + i) % all_ways.size()
-				if next == 2 and not casts(b, def):
+				if next == 2 and not casts(b, def) or not b.arming and (all_ways[next][1].has(GearSystem.ARMS) or all_ways[next][1].has(GearSystem.GAMBESON)):
 					continue
 				recipe = all_ways[next][0]
 				if _enough(b, recipe) and not _dug_enough(b, def, recipe, all_ways[next][1]):

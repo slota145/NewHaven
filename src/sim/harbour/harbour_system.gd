@@ -299,6 +299,9 @@ func _make_offers() -> void:
 		if _sim.battery.wants_to_buy():
 			good = Battery.GUN
 			price = ceili(values[good] / float(values[Letters.GOLD]))
+		elif _sim.gear.wants_to_buy():
+			good = GearSystem.ARMS
+			price = ceili(values[good] * 2.0 / float(values[Letters.GOLD]))
 		ship.offers.append({"give": Letters.GOLD, "n": price, "get": good, "m": maxi(1, floori(price * values[Letters.GOLD] / float(values[good]))), "left": 3 if good == Battery.GUN else 2})
 
 

@@ -16,7 +16,7 @@ const SPARED := 3
 const EDGE := 0.25
 const SEEKS := 3.0
 ## Metres people climb or walk up there in a tick.
-const PACE := 0.36
+const PACE := CastleWay.PACE
 ## They start at the latest so long after the first is there; a drill nobody comes to is called off.
 const PATIENCE := 70
 const CALLED_OFF := 160
@@ -33,27 +33,6 @@ const KEPT := 4
 const FREE := 3
 const QUIET := 9.0
 const EVERY_CHEESE := 9
-
-## How people get up there: the cell where the way begins, and its points from there. parts: of the piece that leads to
-## each point (0 = on foot, 1 = a ladder, 2 = within a tower).
-class Way:
-	extends RefCounted
-	var foot := -1
-	var points: Array[Vector3] = []
-	var parts: Array[int] = []
-	var long := 0.0
-
-	func add(p: Vector3, part := 0) -> void:
-		if not points.is_empty():
-			long += points[-1].distance_to(p)
-		points.append(p)
-		parts.append(part)
-
-	func ladder() -> int:
-		return parts.find(1)
-
-	func ticks() -> int:
-		return ceili(long / PACE)
 
 
 class Job:
@@ -89,7 +68,7 @@ var hits := 0
 var manned := -1
 var crew_hits := 0
 var _next_id := 1
-var _ways: Dictionary[int, Way] = {}
+var _ways: Dictionary[int, CastleWay] = {}
 var _ways_key := 0
 var _walls_version := 0
 var _told: Dictionary[StringName, bool] = {}
@@ -196,7 +175,7 @@ func plan(finger: Vector2, kind: int, turn := -1) -> Plan:
 	e.floor_cm = stone(at)
 	e.turn = turn if turn >= 0 else _best_turn(e)
 	_lay_targets(e)
-	if p.problem == "" and _find_way(e) == null:
+	if p.problem == "" and _sim.castle_ways.find(e.at(), e.height()) == null:
 		p.problem = "Nikt tu nie wejdzie: dobuduj schody albo wieżę z drzwiami"
 	p.waits = not _sim.setup.free_building and not _sim.stockpile.has_all(p.cost)
 	return p
@@ -323,7 +302,7 @@ func call_drill(id: int) -> bool:
 		why = "Załoga już tu idzie"
 	elif not _may_begin():
 		why = "Na ćwiczenia jest już za późno. Jutro od rana!"
-	elif _sim.workforce.unemployed() == 0:
+	elif _sim.workforce.unemployed() + _sim.garrison.soldiers.size() == 0:
 		why = "Nikt nie ma wolnej chwili: w osadzie brakuje ludzi bez pracy"
 	if why != "":
 		_sim.events.command_failed.emit(why)
@@ -532,112 +511,14 @@ func _check_targets(e: CastleEngine) -> void:
 
 # --- the way up ---------------------------------------------------------------------------------------------
 
-func way_of(e: CastleEngine) -> Way:
+func way_of(e: CastleEngine) -> CastleWay:
 	var key := hash([_sim.walls.version, _sim.roads.version, _sim.buildings.version])
 	if key != _ways_key:
 		_ways_key = key
 		_ways.clear()
 	if not _ways.has(e.id):
-		_ways[e.id] = _find_way(e)
+		_ways[e.id] = _sim.castle_ways.find(e.at(), e.height())
 	return _ways[e.id]
-
-
-func _ground(cell: int) -> float:
-	return _sim.roads.height_m(cell % _sim.region.size, floori(float(cell) / _sim.region.size))
-
-
-func _open(cell: int) -> bool:
-	return not _sim.walls.has(cell) and _sim.paths.can_stand(cell % _sim.region.size, floori(float(cell) / _sim.region.size)) and not _sim.paths.is_water(cell) and not _sim.moats.dig.has(cell)
-
-
-func _find_way(e: CastleEngine) -> Way:
-	# from the engine down, turned round at the end
-	var down := Way.new()
-	down.add(Vector3(e.at().x, e.height(), e.at().y))
-	var tower := _sim.walls.towers.at(e.at())
-	var start := _sim.region.index(floori(e.at().x), floori(e.at().y))
-	if tower and not tower.solid():
-		var hatch := tower.place(tower.trapdoor())
-		down.add(Vector3(hatch.x, e.height(), hatch.y))
-		if tower.gate >= 0:
-			return _through_door(down, tower, hatch)
-		var room := tower.middle()
-		down.add(Vector3(hatch.x, tower.floor_cm / 100.0, hatch.y), 2)
-		start = _sim.region.index(floori(room.x), floori(room.y))
-	var from: Dictionary[int, int] = {start: -1}
-	var queue: Array[int] = [start]
-	var ladder := -1
-	var ladder_side := Vector2i.ZERO
-	var i := 0
-	while i < queue.size() and i < 500:
-		var cell := queue[i]
-		i += 1
-		var at := Walk.centre(cell, _sim.region.size)
-		var t := _sim.walls.towers.at(at)
-		if t and not t.solid() and t.gate >= 0:
-			_walk_down(down, from, cell)
-			var hatch := t.place(t.hatch())
-			down.add(Vector3(hatch.x, t.floor_cm / 100.0, hatch.y))
-			return _through_door(down, t, hatch)
-		for d: Vector2i in PathGrid.NEIGHBOURS:
-			var next := _sim.walls._next(cell, d)
-			if next < 0 or from.has(next):
-				continue
-			if _sim.walls.has_walkway(next) and absi(_sim.walls.tops[next] - _sim.walls.tops[cell]) <= 80:
-				from[next] = cell
-				queue.append(next)
-			elif not _sim.walls.has(next) and _open(next):
-				if _sim.walls.cells[cell] == WallSystem.Kind.STAIRS and _sim.walls.tops[cell] / 100.0 - _ground(next) < 1.1:
-					_walk_down(down, from, cell)
-					return _ends_at(down, next)
-				if (ladder < 0 or _sim.walls.inside(next) and not _sim.walls.inside(_sim.walls._next(ladder, ladder_side))) and not t:
-					ladder = cell
-					ladder_side = d
-	if ladder < 0:
-		return null
-	_walk_down(down, from, ladder)
-	var mid := Walk.centre(ladder, _sim.region.size)
-	var foot := _sim.walls._next(ladder, ladder_side)
-	var top := mid + Vector2(ladder_side) * 0.42
-	var low := mid + Vector2(ladder_side) * 1.05
-	down.add(Vector3(top.x, _sim.walls.tops[ladder] / 100.0, top.y))
-	down.add(Vector3(low.x, _ground(foot), low.y), 1)
-	return _ends_at(down, foot)
-
-
-func _walk_down(down: Way, from: Dictionary[int, int], cell: int) -> void:
-	var cells: Array[int] = []
-	while cell >= 0:
-		cells.append(cell)
-		cell = from[cell]
-	cells.reverse()
-	for i: int in range(1, cells.size()):
-		var p := Walk.centre(cells[i], _sim.region.size)
-		down.add(Vector3(p.x, _sim.walls.tops[cells[i]] / 100.0, p.y))
-
-
-func _through_door(down: Way, t: CastleTower, hatch: Vector2) -> Way:
-	var step := t.step_of_gate()
-	var foot := _sim.region.index(floori(step.x), floori(step.y))
-	if not _open(foot):
-		foot = _sim.paths.nearest_free(floori(step.x), floori(step.y), 3)
-		if foot < 0:
-			return null
-	var y := _ground(foot)
-	down.add(Vector3(hatch.x, y, hatch.y), 2)
-	down.add(Vector3(step.x, y, step.y), 2)
-	return _ends_at(down, foot)
-
-
-func _ends_at(down: Way, foot: int) -> Way:
-	var p := Walk.centre(foot, _sim.region.size)
-	down.add(Vector3(p.x, _ground(foot), p.y))
-	var up := Way.new()
-	up.foot = foot
-	for i: int in down.points.size():
-		var k := down.points.size() - 1 - i
-		up.add(down.points[k], down.parts[k + 1] if i > 0 else 0)
-	return up
 
 
 # --- every tick ---------------------------------------------------------------------------------------------
@@ -701,7 +582,7 @@ func _look_after() -> void:
 			e.work = CastleEngine.Work.new()
 			e.work.since = _sim.tick
 			busy += 1
-		elif e.phase == CastleEngine.Phase.READY and e.last_day != day and minute >= FROM + (e.id * 37) % 90 and minute < UNTIL and not _sim.weather.raining() and _sim.workforce.unemployed() >= CastleEngine.CREW[e.kind]:
+		elif e.phase == CastleEngine.Phase.READY and e.last_day != day and minute >= FROM + (e.id * 37) % 90 and minute < UNTIL and not _sim.weather.raining() and _sim.workforce.unemployed() + _sim.garrison.at_hand() >= CastleEngine.CREW[e.kind]:
 			_begin_drill(e, false)
 			busy += 1
 
@@ -864,7 +745,7 @@ func go_on(c: Citizen) -> bool:
 
 
 ## How far along the way up somebody is (m), for the eye.
-func climbed(j: Job, way: Way, time: float) -> float:
+func climbed(j: Job, way: CastleWay, time: float) -> float:
 	if j.came < 0:
 		return 0.0
 	return clampf((time - j.came) * PACE if j.leaves < 0 else way.long - (time - j.leaves) * PACE, 0.0, way.long)

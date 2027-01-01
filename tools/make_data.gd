@@ -143,7 +143,7 @@ func _initialize() -> void:
 	_building(&"forge", "Kuźnia", &"production", Vector2i(13, 11), {&"wood": 22, &"planks": 14, &"stone": 36}, 540,
 		"Z żelaza wykuwa narzędzia i okucia, na zmianę. Z narzędziami drwale, tracze, kamieniarze, górnicy, garncarze, smolarze i szkutnicy pracują o 1/5 szybciej, a okuty statek kupiecki zabiera o 1/4 więcej towarów. Woźnice prowadzą tu konie z wozowni do podkucia: podkuty koń ciągnie wóz o 1/4 szybciej. Kapelusze proszę wieszać wysoko. Żelazo daje huta w kamienistej krainie.",
 		Color(0.6, 0.56, 0.48), Color(0.27, 0.3, 0.34), 2.5, true,
-		{"workers": 2, "inputs": {&"iron": 2, &"wood": 1}, "outputs": {&"tools": 2}, "second": [{&"iron": 2, &"wood": 1}, {&"fittings": 2}], "time": 150, "buffer": 6, "jobs": ["kowal", "kowalka"]}, [],
+		{"workers": 2, "inputs": {&"iron": 2, &"wood": 1}, "outputs": {&"tools": 2}, "second": [{&"iron": 2, &"wood": 1}, {&"fittings": 2}], "third": [{&"iron": 1, &"wood": 1}, {&"arms": 1}], "time": 150, "buffer": 6, "jobs": ["kowal", "kowalka"]}, [],
 		{"spots": [Vector3(-1.62, 1.33, 0), Vector3(1.7, -3.1, 0)], "poses": ["stand", "stand"], "gaps": [Rect2i(0, 8, 3, 3), Rect2i(11, 0, 2, 4)], "door": Vector2i(7, 11), "fill": 8})
 	_building(&"salt_works", "Warzelnia soli", &"food", Vector2i(14, 12), {&"wood": 20, &"planks": 14, &"stone": 24}, 480,
 		"Skarb wysp: sól z morza. Wiatrak i koło pompują wodę do płytkich stawków, słońce ją zagęszcza, a resztę załatwia ogień pod wielką patelnią. Gdy są ryby albo kapusta, warzelnicy solą je w beczkach i garnkach: wychodzi więcej jedzenia, na zapas. Sól przyda się też serowarom, także za morzem. Musi stać tuż przy morzu.",
@@ -235,7 +235,7 @@ func _initialize() -> void:
 	_building(&"tailor", "Zakład krawca", &"production", Vector2i(8, 7), {&"wood": 12, &"planks": 14}, 360,
 		"Krawcy szyją kożuchy: jeden z surowej skóry i kawałka wyprawionej, albo na zmianę ciepły płaszcz z samej wełny, bez polowania. Z błękitnego sukna z farbiarni szyją płaszcze, które nosi się trzy zimy i pokazuje sąsiadom już jesienią. Dorośli sami przychodzą po swój, a zwykły starcza na dwie zimy. Bez kożucha zimą chodzi się i pracuje na dworze trochę wolniej, a najlepiej wtedy przy ognisku.",
 		Color(0.79, 0.5, 0.5), Color(0.29, 0.38, 0.5), 2.6, true,
-		{"workers": 2, "inputs": {&"hide": 1, &"leather": 1}, "outputs": {&"coat": 1}, "second": [{&"wool": 3}, {&"coat": 1}], "third": [{&"blue_cloth": 2}, {&"blue_coat": 1}], "time": 120, "buffer": 6, "jobs": ["krawiec", "krawcowa"]}, [],
+		{"workers": 2, "inputs": {&"hide": 1, &"leather": 1}, "outputs": {&"coat": 1}, "second": [{&"wool": 3}, {&"coat": 1}], "third": [{&"blue_cloth": 2}, {&"blue_coat": 1}], "fourth": [{&"wool": 2}, {&"gambeson": 1}], "time": 120, "buffer": 6, "jobs": ["krawiec", "krawcowa"]}, [],
 		{"yard": 2.1, "side": 1.75, "spots": [Vector3(2.75, -0.8, 0), Vector3(-2.4, 1.72, 0)], "poses": ["bench", "bench"]})
 	_building(&"storehouse", "Magazyn", &"storage", Vector2i(13, 12), {&"wood": 10, &"planks": 8}, 360,
 		"Skład towarów osady. Tragarze noszą towary między nim a budynkami: im bliżej, tym szybciej. Pod wiatami leży to, co naprawdę mamy, a przez podwórze można poprowadzić drogę.",
@@ -281,6 +281,22 @@ func _initialize() -> void:
 		{"workers": 4, "time": 60, "watch": true, "jobs": ["strażnik", "strażniczka"]}, [],
 		{"open": true, "spots": [Vector3(2.9, 5.2, 0), Vector3(-4.6, 3.5, 180), Vector3(-1.9, 3.5, 180), Vector3(1.4, 3.5, 90)], "poses": ["stand", "stand", "stand", "stand"],
 		"gaps": [Rect2i(0, 0, 3, 2), Rect2i(11, 10, 3, 2)], "door": Vector2i(7, 12)})
+	_building(&"castle_keep", "Donżon", &"castle", Vector2i(13, 12), {&"wood": 40, &"planks": 70, &"stone": 180}, 1300,
+		"Serce zamku: wysoki dom z grubymi murami, salą i tarasem z blankami. Tu ogłaszasz nabór, a ochotnicy przychodzą sami: kto nie ma pracy, ten pierwszy. Żołnierz to zwykły osadnik, śpi u siebie i w każdej chwili może wrócić do dawnego zawodu. Na piętrze czeka pokój dla króla, z balkonem. Król prosił o widok na morze i brak przeciągów.",
+		Color(0.6, 0.6, 0.58), Color(0.25, 0.33, 0.47), 6.4, false, {}, [],
+		{"open": true, "privilege": &"castle", "gaps": [Rect2i(0, 9, 3, 3)], "door": Vector2i(5, 12), "fill": 8})
+	_building(&"training_yard", "Plac ćwiczeń", &"castle", Vector2i(10, 8), {&"wood": 14, &"planks": 8}, 150,
+		"Dwie słomiane kukły, dwie tarcze, kamień do ostrzenia i dużo piasku. Rekruci ćwiczą tu drewnianymi mieczami, a dopóki nie dostaną hełmów, z wiadrami na głowach. Wiadra są bardzo wygodne, tylko trochę dzwonią.",
+		Color(0.8, 0.7, 0.5), Color(0.6, 0.4, 0.25), 2.0, false, {}, [], {"open": true, "privilege": &"castle"})
+	_building(&"castle_well", "Studnia", &"castle", Vector2i(3, 3), {&"wood": 4, &"stone": 8}, 90,
+		"Kamienna studnia z daszkiem i korbą. Żołnierze ciągną z niej wodę na zupę. Stanie też w środku osady, bo czemu nie. Kto pochyli się i zawoła, temu studnia zawsze przyzna rację.",
+		Color(0.6, 0.6, 0.6), Color(0.3, 0.36, 0.5), 2.4, false, {}, [], {"open": true})
+	_building(&"long_table", "Długi stół", &"castle", Vector2i(7, 4), {&"wood": 4, &"planks": 6}, 60,
+		"Stół, dwie ławy i kocioł nad ogniem. W południe ustawia się tu kolejka po zupę, a po południu przychodzi pora na karty. Zupa jest za darmo i nie ubywa od niej jedzenia osady: każdy wrzuca do kotła coś z domu. Lepiej nie pytać co.",
+		Color(0.7, 0.5, 0.3), Color(0.6, 0.4, 0.25), 1.0, false, {}, [], {"open": true})
+	_building(&"campfire", "Ognisko", &"castle", Vector2i(5, 5), {&"wood": 6, &"stone": 4}, 40,
+		"Kamienny krąg i kłody do siedzenia. Wieczorem siadają tu żołnierze i sąsiedzi, ktoś przynosi lutnię, a ktoś inny historię, która z każdym wieczorem robi się dłuższa. Może stać na dziedzińcu albo między domami.",
+		Color(0.6, 0.6, 0.6), Color(0.6, 0.4, 0.25), 0.6, false, {}, [], {"open": true})
 	_building(&"powder_mill", "Prochownia", &"guard", Vector2i(16, 13), {&"wood": 30, &"planks": 30, &"stone": 70}, 720,
 		"Trzy osobne domki za ziemnymi wałami, daleko od domów i ognia. Pasterze przywożą tu obornik, z którego na grządkach rośnie biała saletra. Potem trzeba ją zmielić z węglem drzewnym ze smolarni, przesiać i odnieść beczkę na palcach do piwniczki. Chodzi się tu w filcowych kapciach. Proch przyda się w kamieniołomie i na fajerwerki w święto plonów. Czasem coś zrobi „puff” i prochmistrz wraca do domu czarny jak kominiarz.",
 		Color(0.6, 0.6, 0.6), Color(0.76, 0.56, 0.33), 3.6, false,
@@ -566,6 +582,8 @@ func _guests() -> void:
 	_good(&"woad", "Liście urzetu", &"goods", Color(0.33, 0.55, 0.47))
 	_good(&"blue_dye", "Błękitny barwnik", &"goods", Color(0.16, 0.33, 0.7))
 	_good(&"blue_cloth", "Błękitne sukno", &"goods", Color(0.25, 0.45, 0.8))
+	_good(&"gambeson", "Przeszywanice", &"goods", Color(0.84, 0.76, 0.58))
+	_good(&"arms", "Hełmy i włócznie", &"goods", Color(0.6, 0.66, 0.72))
 	_good(&"blue_coat", "Błękitne płaszcze", &"goods", Color(0.2, 0.38, 0.72))
 	_good(&"fresh_spices", "Świeże przyprawy", &"goods", Color(0.6, 0.38, 0.72))
 	_good(&"sachets", "Woreczki na mole", &"goods", Color(0.75, 0.62, 0.8))
@@ -581,7 +599,7 @@ func _guests() -> void:
 	_merchant(&"garden", "Pani Konwalia", "z Zielonych Wysp", "Pływający Ogródek", &"seedlings", [&"carrots", &"cabbages", &"onions", &"beans", &"turnips", &"pumpkins", &"milk", &"apples", &"cheese", &"oil", &"salt", &"pots", &"tools", &"spices"], 0.8,
 		"Moje sadzonki jedzą lepiej niż załoga i zaczęły to okazywać. Znajdą się u Was warzywa albo coś z mleka?",
 		"Sadzonki machają na pożegnanie. No dobrze, to wiatr.")
-	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"olives", &"oil", &"soap", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"powder", &"ore", &"iron", &"tools", &"fittings", &"spices", &"sachets", &"gingerbread", &"woad", &"blue_cloth", &"blue_coat"], 0.72,
+	_merchant(&"north", "Kapitan Gruda", "z Mroźnych Fiordów", "Zimny Nos", &"gold", [&"gambeson", &"arms", &"meat", &"bread", &"fish", &"wool", &"coat", &"shoes", &"cheese", &"hops", &"beer", &"cider", &"mead", &"wine", &"raisins", &"olives", &"oil", &"soap", &"amber", &"salt", &"sauerkraut", &"bricks", &"tar", &"coal", &"powder", &"ore", &"iron", &"tools", &"fittings", &"spices", &"sachets", &"gingerbread", &"woad", &"blue_cloth", &"blue_coat"], 0.72,
 		"U nas nawet złoto marznie, więc chętnie oddam je za coś ciepłego. Albo tłustego. Najlepiej za jedno i drugie.",
 		"Ładownia pełna, brody rozmrożone. Bywajcie!")
 
@@ -740,6 +758,7 @@ func _building(id: StringName, name: String, category: StringName, footprint: Ve
 	def.landing = look.get("landing", Rect2i())
 	def.landing_way.assign(look.get("landing_way", []))
 	def.door = look.get("door", Vector2i(-1, -1))
+	def.privilege = look.get("privilege", &"")
 	def.field = look.get("field", false)
 	def.garden = look.get("garden", false)
 	def.orchard = look.get("orchard", false)

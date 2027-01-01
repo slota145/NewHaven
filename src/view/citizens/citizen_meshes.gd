@@ -442,6 +442,8 @@ static func load_of(good: StringName) -> ArrayMesh:
 			PowderWork.thing(b, good)
 		&"cannon", &"cannon_gun", &"mould_clay", &"mould_pit", &"mould_bits", &"mould_half", &"cannon_raw", &"cannon_barrel", &"trestle", &"mould_glow":
 			BatteryModels.thing(b, good)
+		&"gambeson", &"arms":
+			GarrisonView.thing(b, good)
 		&"blast_shield", &"blast_stone", &"fuse", &"flash":
 			BlastWork.thing(b, good)
 		&"grapes", &"grapes_empty", &"grape_bunch", &"grape", &"vine_leaf", &"grape_hod", &"grape_hod_empty":

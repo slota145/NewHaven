@@ -229,6 +229,8 @@ func _decide(c: Citizen) -> void:
 		return
 	if _sim.engines.jobs.has(c.id) and _sim.engines.go_on(c):
 		return
+	if _sim.garrison.posts.has(c.id) and _sim.garrison.go_on(c):
+		return
 	if c.bundle:
 		if c.cell != home_cell(c):
 			_home(c, 20)
@@ -275,6 +277,8 @@ func _decide(c: Citizen) -> void:
 		_go(c, Citizen.Act.FEAST, _sim.feast.cell_of(c), _sim.feast.left(), 0)
 	elif work and _sim.watch.at_night(c):
 		_worker(c, work, minute)
+	elif _sim.garrison.at_night(c):
+		_soldier(c, minute)
 	elif _sim.chores.calls(c) and _sim.chores.light_next(c):
 		return
 	elif _sim.tavern.calls(c):
@@ -283,6 +287,10 @@ func _decide(c: Citizen) -> void:
 		_go(c, Citizen.Act.BATH, door_cell(_sim.bath.house_of(c)), _sim.bath.left(c), _sim.bath.house_of(c).id)
 	elif _sim.shoes.fetch(c, minute) or _sim.coats.fetch(c, minute) or _sim.coats.warm_up(c, minute) or _sim.comforts.fetch(c, minute) or _sim.market.fetch(c, minute):
 		return
+	elif _sim.garrison.volunteers.has(c.id) and _sim.garrison.go_on(c):
+		return
+	elif _sim.garrison.has(c):
+		_soldier(c, minute)
 	elif work:
 		_worker(c, work, minute)
 	elif _sim.engines.set_out(c) or _sim.moats.set_out(c) or _sim.forestry.set_out(c) or c.stage != Citizen.Stage.CHILD and _new_haul(c):
@@ -421,6 +429,28 @@ func _guard(c: Citizen, work: Building, minute: int) -> void:
 		return
 	var up := NightWatch.UP if _sim.watch.sleeps_in(c) else 8 * 60
 	if minute >= up and minute < mini(LEISURE_END, leave - 90):
+		_leisure(c, minute)
+	elif minute < up and leave > up:
+		_home(c, up - minute)
+	else:
+		_home(c, _until_minute(minute, leave if leave > minute else 5 * 60))
+
+
+## Soldiers of the castle: also in shifts, one in three at night; they sleep at home.
+func _soldier(c: Citizen, minute: int) -> void:
+	var duty := _sim.garrison.duty(c, minute)
+	var leave := duty.x - _pick(c, 2, 20, true) - 5
+	if minute >= leave and minute < duty.y:
+		if _sim.gear.fetch(c, minute) or _sim.engines.set_out(c) or _sim.garrison.next(c, duty.y - minute):
+			return
+		var keeps := _sim.garrison.keeps()
+		var spot := _spot(c, door_cell(keeps[0]) if not keeps.is_empty() else home_cell(c), 5)
+		_go(c, Citizen.Act.STROLL, spot if spot >= 0 else c.cell, 12 + _pick(c, 5, 10), 0)
+		return
+	if _sim.garrison.by_the_fire(c, minute):
+		return
+	var up := NightWatch.UP if _sim.garrison.sleeps_in(c) else 7 * 60
+	if minute >= up and minute < mini(LEISURE_END, leave - 30):
 		_leisure(c, minute)
 	elif minute < up and leave > up:
 		_home(c, up - minute)
@@ -667,6 +697,8 @@ func _leisure(c: Citizen, minute: int) -> void:
 		left = mini(left, IDLE_TICKS)  # soon ready to carry something
 	if not (child and c.age_days(_sim.tick) < 1.0) and _launch_spot(c, left):
 		return
+	if (not child or c.age_days(_sim.tick) > 3.0) and _pick(c, 98, 2) == 0 and _sim.garrison.by_the_fire(c, minute):
+		return
 	var show := _sim.watch.show_for(c) if child else Vector2i(-1, 0)
 	if show.x >= 0 and not _sim.weather.raining():
 		_go(c, Citizen.Act.WATCH, show.x, maxi(NightWatch.SHOW_UNTIL - minute, 1), show.y)
@@ -831,6 +863,9 @@ func _arrive(c: Citizen) -> void:
 			_decide(c)
 	elif c.act == Citizen.Act.COAT:
 		if not _sim.coats.put_on(c):
+			_decide(c)
+	elif c.act == Citizen.Act.GEAR:
+		if not _sim.gear.put_on(c):
 			_decide(c)
 	elif c.act == Citizen.Act.WARM:
 		_sim.coats.at_fire(c)

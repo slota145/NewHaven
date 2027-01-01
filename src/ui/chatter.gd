@@ -230,7 +230,20 @@ func _bear_was_here() -> bool:
 	return _sim.bear.last_pot >= 0 and _sim.tick - _sim.bear.last_pot < GameCalendar.MINUTES_PER_DAY
 
 
+## In the castle: what they do there, and what they think of their bucket.
+func _about_castle(c: Citizen, out: Dictionary[StringName, float]) -> bool:
+	var p: Garrison.Post = _sim.garrison.posts.get(c.id)
+	if p and p.came >= 0 and p.does != Garrison.Does.ENLIST:
+		out[StringName("castle_" + String(Garrison.Does.keys()[p.does]).to_lower())] = 14.0
+	if not _sim.garrison.has(c):
+		return false
+	out[&"castle_sergeant" if _sim.garrison.is_sergeant(c) else &"castle_soldier" if _sim.garrison.rank_of(c) == 3 else &"castle_recruit"] = 5.0
+	return true
+
+
 func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
+	if _about_castle(c, out):
+		return
 	var work: Building = _sim.buildings.buildings.get(c.workplace_id) if c.workplace_id else null
 	if work == null:
 		if c.stage == Citizen.Stage.ADULT:
@@ -445,6 +458,8 @@ func title(c: Citizen) -> String:
 		what = "maluch" if c.age_days(_sim.tick) < 1.0 else ("dziewczynka" if c.female else "chłopiec")
 	elif work:
 		what = SpeechLines.trade_of(work.def_id, c.female)
+	elif _sim.garrison.has(c):
+		what = Garrison.title(_sim.garrison.rank_of(c), c.female)
 	elif c.stage == Citizen.Stage.ELDER:
 		what = "seniorka" if c.female else "senior"
 	else:

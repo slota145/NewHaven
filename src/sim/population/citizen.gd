@@ -30,7 +30,7 @@ enum Stage { CHILD, ADULT, ELDER }
 ## hens on the way to their crate and back with it (Poultry).
 ## PATROL: a guard on a round, on the way to the next stop or at it (NightWatch).
 ## PARK: sits on a bench in the park or walks about under its trees (ParkLife).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD, BATH, FOREST, PARK, PATROL, DIG, ENGINE }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD, BATH, FOREST, PARK, PATROL, DIG, ENGINE, SOLDIER, GEAR }
 
 var id: int
 var given_name: String

@@ -130,6 +130,18 @@ func _run() -> void:
 		if id == WatchHouseModels.HOUSE:
 			_offsets = [WatchHouseModels.DUMMIES[0], WatchHouseModels.DUMMIES[1], WatchHouseModels.BELL, Vector3(-4.0, WatchHouseModels.PEAK + 1.3, -2.3)]
 			looks.append_array([WatchHouseModels.dummy(0), WatchHouseModels.dummy(1), WatchHouseModels.bell(), WatchHouseModels.pennant()] as Array[ArrayMesh])
+		if id == Garrison.KEEP:
+			_offsets = [KeepModels.FLAG + Vector3(0, 2.7, 0)]
+			looks.append(ShipMesh.flag())
+		if id == Garrison.YARD:
+			_offsets = [CourtyardModels.DUMMIES[0], CourtyardModels.DUMMIES[1]]
+			looks.append_array([WatchHouseModels.dummy(0), WatchHouseModels.dummy(1)] as Array[ArrayMesh])
+		if id == Garrison.TABLE:
+			_offsets = [CourtyardModels.KETTLE]
+			looks.append(GarrisonView._mesh(&"kettle"))
+		if id == Garrison.FIRE:
+			_offsets = [Vector3(0, 0.12, 0), Vector3(0.12, 0.1, 0.1), Vector3(-0.1, 0.1, 0.12)]
+			looks.append_array([_tall(WatchHouseModels.tongue(0), 2.0), _tall(WatchHouseModels.tongue(1), 1.6), _tall(WatchHouseModels.tongue(2), 1.5)] as Array[ArrayMesh])
 		if id == SaltModels.WORKS:
 			_offsets = [SaltModels.MILL, SaltModels.WHEEL]
 			looks.append(CitizenMeshes.load_of(&"salt_sails"))
@@ -188,6 +200,7 @@ func _run() -> void:
 	for wall: String in ["palisade", "low", "high", "stairs", "remove"]:
 		await _take([_castle_wall(wall)], out.path_join("wall_%s.png" % wall), 30.0, 26.0)
 	await _take([_tower()], out.path_join("symbol_castle.png"), 30.0, 14.0)
+	await _take([_bucket_helmet()], out.path_join("symbol_keep.png"), 30.0, 14.0)
 	for i: int in TowerPicker.SHAPES.size():
 		await _take([_castle_tower(i)], out.path_join("tower_%s.png" % TowerPicker.SHAPES[i][0]), 30.0, 24.0)
 	for one: Array in GatePicker.FORMS:
@@ -403,6 +416,21 @@ static func _collect_mesh(mesh: Mesh, at: Transform3D, m: MeshBuilder) -> void:
 	one.colors = a[Mesh.ARRAY_COLOR]
 	one.indices = a[Mesh.ARRAY_INDEX]
 	m.append(one, at)
+
+
+## The sign of the donjon and its people: a helmet.
+static func _bucket_helmet() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var steel := Color("#aab4bd")
+	m.box(Vector3(-1.7, 0.0, -1.7), Vector3(1.7, 0.3, 1.7), steel.darkened(0.2), true)
+	m.box(Vector3(-1.45, 0.3, -1.45), Vector3(1.45, 0.5, 1.45), steel.darkened(0.08), true)
+	m.box(Vector3(-1.15, 0.5, -1.15), Vector3(1.15, 1.5, 1.15), steel)
+	m.box(Vector3(-0.85, 1.5, -0.85), Vector3(0.85, 1.9, 0.85), steel.lightened(0.15))
+	m.box(Vector3(-1.2, 0.5, -1.2), Vector3(1.2, 0.72, 1.2), Color("#e3b23f"), true)
+	m.box(Vector3(-0.12, 0.5, -1.25), Vector3(0.12, 2.05, 1.25), steel.lightened(0.3))
+	for i: int in 5:
+		m.box(Vector3(1.15, 1.0 + [0.0, 0.5, 0.85, 0.95, 0.8][i], 0.5 - i * 0.42), Vector3(1.45, 1.55 + [0.0, 0.5, 0.85, 0.95, 0.8][i], 0.95 - i * 0.42), Color("#2c4f96").lightened(0.1 * (i % 2)))
+	return _opaque(m.build())
 
 
 ## The sign of the castle in the chest: a tower with a flag.

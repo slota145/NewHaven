@@ -18,7 +18,8 @@ const GROUPS: Array[Array] = [
 	["anchor", "Nabrzeża i pomosty", [], []],
 	["ship", "Port", [], [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office", &"tavern"]],
 	["shield", "Straż", [&"guard"], []],
-	["castle", "Zamek", [], []]]
+	["castle", "Zamek", [], []],
+	["keep", "Donżon i dziedziniec", [&"castle"], []]]
 
 const FREE: Dictionary[StringName, int] = {}
 const PIER_COST: Dictionary[StringName, int] = {&"wood": 0, &"planks": 0}
@@ -61,7 +62,7 @@ const SORTS: Array[String] = ["Las: mieszany", "Las: liściasty", "Las: iglasty"
 const SHAPES: Array[String] = ["Kształt: linia", "Kształt: plac"]
 const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]
 const STAIRS_HELP := "Między niskim a wysokim pokładem. Auto: na styk powstają schody, z odstępem 1 kratki ściana."
-const RING := 76.0
+const RING := 70.0
 ## How deep the cards stand in the chest.
 const SUNK := 16
 

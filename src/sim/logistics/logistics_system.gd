@@ -530,6 +530,8 @@ func _best(from: int, only: int, cart := false, food_only := false, takes := 0) 
 							count -= _sim.coats.kept_back(b)
 						elif good == CoatSystem.BLUE:
 							count -= _sim.coats.blue_kept(b)
+						elif good in GearSystem.GOODS:
+							count -= _sim.gear.kept_back(b)
 				if count <= 0:
 					continue
 				var by_hand := deliver and (good == ToolKits.GOOD or def.extra_inputs.has(good))

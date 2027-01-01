@@ -764,7 +764,7 @@ func _world(e: CastleEngine, spot: Vector2) -> Vector3:
 	return Vector3(e.at().x + sin(a) * spot.y, e.height() + up, e.at().y + cos(a) * spot.y)
 
 
-func _on_the_way(e: CastleEngine, h: Hand, way: EngineSystem.Way, gone: float, down: bool) -> Array:
+func _on_the_way(e: CastleEngine, h: Hand, way: CastleWay, gone: float, down: bool) -> Array:
 	var left := gone
 	for i: int in range(1, way.points.size()):
 		var a := way.points[i - 1]

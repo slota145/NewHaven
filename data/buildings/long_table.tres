@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_1ku8t"]
+
+[resource]
+script = ExtResource("1_1ku8t")
+id = &"long_table"
+display_name = "Długi stół"
+description = "Stół, dwie ławy i kocioł nad ogniem. W południe ustawia się tu kolejka po zupę, a po południu przychodzi pora na karty. Zupa jest za darmo i nie ubywa od niej jedzenia osady: każdy wrzuca do kotła coś z domu. Lepiej nie pytać co."
+category = &"castle"
+footprint = Vector2i(7, 4)
+build_cost = Dictionary[StringName, int]({
+&"planks": 6,
+&"wood": 4
+})
+build_time = 60
+wall_color = Color(0.7, 0.5, 0.3, 1)
+roof_color = Color(0.6, 0.4, 0.25, 1)
+wall_height = 1.0
+open_walls = true

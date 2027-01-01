@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_utnrg"]
+
+[resource]
+script = ExtResource("1_utnrg")
+id = &"campfire"
+display_name = "Ognisko"
+description = "Kamienny krąg i kłody do siedzenia. Wieczorem siadają tu żołnierze i sąsiedzi, ktoś przynosi lutnię, a ktoś inny historię, która z każdym wieczorem robi się dłuższa. Może stać na dziedzińcu albo między domami."
+category = &"castle"
+footprint = Vector2i(5, 5)
+build_cost = Dictionary[StringName, int]({
+&"stone": 4,
+&"wood": 6
+})
+build_time = 40
+wall_color = Color(0.6, 0.6, 0.6, 1)
+roof_color = Color(0.6, 0.4, 0.25, 1)
+wall_height = 0.6
+open_walls = true

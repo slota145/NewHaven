@@ -689,6 +689,98 @@ const LINES: Dictionary[StringName, Array] = {
 		"Odpowiedzą? Odpowiedzą. CO MÓWISZ?",
 		"Mewy zawsze takie obrażone…",
 	],
+	&"castle_guard": [
+		"Widzę mewę. Podejrzana.",
+		"Stój, kto idzie? A, to wiatr.",
+		"Spokój. Aż za spokojnie.",
+		"Zamek stoi. Melduję.",
+	],
+	&"castle_top": [
+		"Stąd widać mój dom! I pranie.",
+		"Wiatr w hełmie gwiżdże na dwa głosy.",
+		"Statek! Nie, chmura.",
+	],
+	&"castle_patrol": [
+		"Lewa, prawa... a potem?",
+		"Mur na miejscu. Idę dalej.",
+		"Ktoś zostawił tu kanapkę. Dochodzenie trwa.",
+	],
+	&"castle_gate": [
+		"Hasło? Dobra, wchodź, przecież się znamy.",
+		"Brama otwarta. Obcasy wycierać!",
+	],
+	&"castle_terrace": [
+		"Z tarasu króla widać najładniej.",
+		"Trochę wieje. Królowi nie mówimy.",
+	],
+	&"castle_dummy": [
+		"A masz! I jeszcze raz!",
+		"Kukła znowu wygrywa na spojrzenia.",
+		"Dzwoni mi w wiadrze.",
+	],
+	&"castle_bow": [
+		"Płot był bliżej.",
+		"Dziesiątka! Prawie. No, obok.",
+	],
+	&"castle_spar": [
+		"Uwaga na palce!",
+		"Poddajesz się? To dobrze, bo ja też.",
+	],
+	&"castle_pushups": [
+		"Siedem... osiem... mewo, złaź!",
+		"Ona liczy od nowa!",
+	],
+	&"castle_sharpen": [
+		"Ostry. Chleb pokroi, aż miło.",
+	],
+	&"castle_polish": [
+		"Widzę w nim swoją minę. Dumna.",
+	],
+	&"castle_well": [
+		"Haloo! ...Studnia mówi: haloo.",
+		"Jeszcze sześć obrotów i zupa.",
+	],
+	&"castle_soup": [
+		"Co dziś w zupie? Lepiej jeść niż pytać.",
+		"Gorąca! Dobra, ale gorąca!",
+		"Kto znalazł guzik, ten zmywa.",
+	],
+	&"castle_cards": [
+		"Mam same siódemki. To źle?",
+		"Nie patrz mi w karty. Hełm odbija!",
+	],
+	&"castle_fire": [
+		"...i wtedy ryba powiedziała: sam się złów!",
+		"Zagraj tę o mewie i kucharzu!",
+		"Dobrze tu. Nie za cicho, nie za głośno.",
+	],
+	&"castle_nap": [
+		"Chrrr... ja tylko... pilnuję ławki...",
+	],
+	&"castle_drum": [
+		"Kto chce spróbować? Wiadra dajemy gratis!",
+		"Zupa codziennie w południe!",
+	],
+	&"castle_map": [
+		"A tu są smoki. Nie, to plama po zupie.",
+	],
+	&"castle_recruit": [
+		"Wiadro na głowie to nie żarty. No dobrze, trochę żarty.",
+		"Drewniany miecz nie rdzewieje. Sama zaleta.",
+		"Kiedyś będę mieć hełm. Na razie mam uchwyt pod brodą.",
+		"Ćwiczę minę strażnika. Patrz: groźna. A teraz druga: też groźna.",
+	],
+	&"castle_soldier": [
+		"Śpię w domu, jem w zamku. Najlepsza służba na świecie.",
+		"Hełm z naszej kuźni! Pasuje i nie dzwoni.",
+		"Jak mi się znudzi, wracam do dawnej pracy. Ale na razie jest zupa.",
+		"Dawniej liczył[em|am] worki. Teraz liczę mewy.",
+	],
+	&"castle_sergeant": [
+		"Baczność! Spocznij! Zupa!",
+		"Dyscyplina to podstawa. Dokładka to druga podstawa.",
+		"Widzę krzywą włócznię. A nie, to ja stoję krzywo.",
+	],
 	&"cannon_haul": [
 		"Ono… wcale… nie jest… takie… ciężkie…",
 		"Kto wymyślił kółka, temu stawiam cydr.",

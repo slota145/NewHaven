@@ -63,12 +63,14 @@ func _places() -> void:
 
 func _ways() -> void:
 	var sim := _castle()
-	var up := sim.engines._find_way(sim.engines.plan(Vector2(80, 90.5), K.BALLISTA).engine)
+	var one := sim.engines.plan(Vector2(80, 90.5), K.BALLISTA).engine
+	var up := sim.castle_ways.find(one.at(), one.height())
 	check(up != null and up.points.size() > 2 and up.points[0].y < up.points[-1].y - 5.0, "there is a way up")
 	check(up.ladder() >= 0 or 2 in up.parts, "by a ladder or through a tower")
 	check(absf(up.points[-1].x - 80.0) < 1.6 and up.foot >= 0 and sim.paths.can_stand(up.foot % 192, floori(up.foot / 192.0)), "from the ground to the engine")
 	sim.walls.build(Vector2i(82, 88), Vector2i(90, 88), W.STAIRS)
-	var tower := sim.engines._find_way(sim.engines.plan(Vector2(100, 90), K.MANGONEL).engine)
+	one = sim.engines.plan(Vector2(100, 90), K.MANGONEL).engine
+	var tower := sim.castle_ways.find(one.at(), one.height())
 	check(tower != null and 2 in tower.parts, "up a tower one goes inside")
 	for i: int in range(1, up.points.size()):
 		if up.parts[i] == 0 and absf(up.points[i].y - up.points[i - 1].y) > 1.2:

@@ -76,6 +76,10 @@ var forestry: Forestry
 ## Moats, ponds and stakes.
 var moats: MoatSystem
 var engines: EngineSystem
+var castle_ways: CastleWays
+## Who lives in the castle, and what they wear.
+var garrison: Garrison
+var gear: GearSystem
 var park: ParkLife
 var governor: GovernorDeeds
 var cow_keeping: CowKeeping
@@ -148,7 +152,10 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	battery = Battery.new(self)
 	buildings = BuildingSystem.new(self)
 	moats = MoatSystem.new(self)
+	castle_ways = CastleWays.new(self)
 	engines = EngineSystem.new(self)
+	garrison = Garrison.new(self)
+	gear = GearSystem.new(self)
 	roads = RoadSystem.new(self)
 	walls = WallSystem.new(self)
 	paths = PathGrid.new(self)
@@ -291,6 +298,8 @@ func step() -> void:
 	forestry.step()
 	moats.step()
 	engines.step()
+	garrison.step()
+	gear.step()
 	park.step()
 	cow_keeping.step()
 	horse_teams.step()
@@ -367,7 +376,7 @@ func to_dict() -> Dictionary:
 		"pig_keeping": pig_keeping.to_dict(),
 		"truffles": truffles.to_dict(),
 		"amber": amber.to_dict(),
-		"forestry": forestry.to_dict(), "moats": moats.to_dict(), "engines": engines.to_dict(), "park": park.to_dict(), "governor": governor.to_dict(),
+		"forestry": forestry.to_dict(), "moats": moats.to_dict(), "engines": engines.to_dict(), "garrison": garrison.to_dict(), "park": park.to_dict(), "governor": governor.to_dict(),
 		"added_trees": Forestry._pairs(region.added_trees),
 		"cow_keeping": cow_keeping.to_dict(),
 		"horse_keeping": horse_keeping.to_dict(),
@@ -433,6 +442,7 @@ func from_dict(d: Dictionary) -> void:
 	walls.from_dict(d.get("walls", []))
 	moats.from_dict(d.get("moats", {}))
 	engines.from_dict(d.get("engines", {}))
+	garrison.from_dict(d.get("garrison", {}))
 	walls.towers.from_array(d.get("towers", []), d.get("posterns", []))
 	production.after_load()
 	population.from_dict(d.get("population", {}))
