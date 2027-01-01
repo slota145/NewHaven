@@ -10,6 +10,7 @@ title = "Skarb, którego nie ma"
 text = "Bractwo szuka na moich wodach skarbu. Ogłaszam, że żadnego skarbu tam nie ma. Proszę też, żeby się Państwo pospieszyli."
 ships = Array[String](["Prawie Zdobycz"])
 gold = 20
+rocks = true
 strength = 95
 thanks = "Skarbu nadal nie ma, i to w tym samym miejscu, co zawsze. Bardzo dziękuję!"
 comfort = "Zanim Kruki załatały dziury po Waszych kulach, skarb, którego nie było, zdążył się przeprowadzić. Dziękuję!"

@@ -92,7 +92,9 @@ func _init(mode: StrollMode, fleet: FleetView) -> void:
 	helm.bumped.connect(func(ship: bool) -> void:
 		_mode.controls.sails = 0.0  # the crew takes them in
 		if sea.there():
-			_mode.controls.note("Burta w burtę! Bosman przeprasza, sąsiedzi też.")
+			_mode.controls.note("Burta w burtę! Bosman przeprasza, sąsiedzi też." if ship else BattleMode.ROCKS[randi() % BattleMode.ROCKS.size()])
+			if not ship:
+				sea.view.shake = 0.6
 			_mode._hear(&"load_down")
 			return
 		var words: Array = SHIPS if ship else SANDS

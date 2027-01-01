@@ -10,6 +10,7 @@ title = "Jubileusz Bractwa"
 text = "Bractwo świętuje dziesięć lat od swojej pierwszej porażki. Przypłynęły dwa okręty, żeby miał kto klaskać. Dołóżcie fajerwerki."
 ships = Array[String](["Wielka Fanfara", "Mała Fanfara"])
 gold = 36
+sky = 1
 strength = 84
 errs = 7.6
 loads = 46

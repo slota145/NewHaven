@@ -89,6 +89,9 @@ class Ball:
 
 
 var state := State.FIGHT
+var sky := SeaSky.Kind.DAY
+## x, z, radius (m).
+var rocks: Array[Vector3] = []
 var orders := Orders.FOLLOW
 ## The ship the governor is on.
 var flag := 1
@@ -129,6 +132,7 @@ static func meeting(p_seed: int, ours: Boat, pose: Vector3, commission: Commissi
 		var them := b._raven(&"brig", names[i], i, me.at, pose.z, turn)
 		them.captain = _captain(commission.errs, commission.loads, commission.hurry)
 		them.strength = commission.strength
+	b.under(commission.sky, commission.rocks)
 	return b
 
 
@@ -144,7 +148,41 @@ static func trial(p_seed: int, plan: BattlePlan, ours: Array[Boat], pose: Vector
 		if plan.ravens != BattlePlan.Ravens.TARGETS:
 			them.captain = _captain(skill[0], skill[1], skill[2])
 		them.strength = roundi(them.hull.strength * (skill[3] as float))
+	b.under(plan.sky if plan.sky != BattlePlan.ANY else absi(hash(p_seed + 5)) % SeaSky.Kind.size(), plan.rocks)
 	return b
+
+
+## The weather of this battle, and its rocks.
+func under(kind: int, with_rocks: bool) -> void:
+	sky = kind as SeaSky.Kind
+	rocks.clear()
+	if with_rocks:
+		var starts: Array[Vector2] = []
+		for s: BattleShip in ships:
+			starts.append(s.at)
+		rocks = SeaSky.scatter(_seed, flagship().at + flagship().ahead() * 60.0, starts)
+
+
+## The rock a ball would hit there (Vector3.ZERO = none).
+func rock_at(p: Vector3) -> Vector3:
+	for r: Vector3 in rocks:
+		var away := Vector2(r.x, r.y).distance_to(Vector2(p.x, p.z))
+		if away < r.z and p.y < SeaSky.height(r.z, away):
+			return r
+	return Vector3.ZERO
+
+
+## A ball from there to there ends at a rock.
+func rock_between(from: Vector2, to: Vector2, gun_height := GUNS_AT) -> bool:
+	if rocks.is_empty():
+		return false
+	var reach := from.distance_to(to)
+	for i: int in range(1, 24):
+		var u := i / 24.0
+		var at := from.lerp(to, u)
+		if rock_at(Vector3(at.x, gun_height * (1.0 - u) + 4.0 * reach * Cannonade.ARCH * u * (1.0 - u), at.y)) != Vector3.ZERO:
+			return true
+	return false
 
 
 static func _captain(errs: float, loads: int, hurry: float) -> Captain:
@@ -383,6 +421,8 @@ func would_hit(s: BattleShip, side: int, shot: Array[float]) -> int:
 	for gun: int in s.hull.guns:
 		var to := Cannonade.mark(shot, gun, s.hull.guns, side)
 		var reach := s.at.distance_to(to)
+		if rock_between(s.at, to, UPPER_AT if gun >= Gunnery.TIER else GUNS_AT):
+			continue
 		for i: int in 8:
 			var u := lerpf(0.72, 1.0, i / 7.0)
 			var over := s.at.lerp(to, u)
@@ -557,6 +597,13 @@ func _sail(s: BattleShip) -> void:
 			var out := apart if apart.length() > 0.1 else s.at - o.at
 			s.at += out.normalized() * minf(need - apart.length(), 4.0 * STEP_SECONDS)
 			s.speed *= 0.97
+	for r: Vector3 in rocks:
+		var on := Geometry2D.get_closest_point_to_segment(Vector2(r.x, r.y), s.at - s.ahead() * s.hull.half_long, s.at + s.ahead() * s.hull.half_long)
+		var apart := on - Vector2(r.x, r.y)
+		var short := s.hull.half_width + r.z + 0.5 - apart.length()
+		if short > 0.0:
+			s.at += apart.normalized() * minf(short, 8.0 * STEP_SECONDS)
+			s.speed *= 0.985
 
 
 ## Moves a ball; true = it is gone.
@@ -575,6 +622,9 @@ func _fly(b: Ball) -> bool:
 		events.append([&"bang", b.from_ship, b.gun, b.side])
 	var before := b.place(steps - 1) if steps > b.starts else b.from
 	var p := b.place(steps)
+	if rock_at(p) != Vector3.ZERO:
+		events.append([&"rock", b.from_ship, p, b.id])
+		return true
 	for s: BattleShip in ships:
 		if s.team == by.team:
 			continue

@@ -10,6 +10,7 @@ title = "Piernikowy szlak"
 text = "Od soboty nie przepłynął żaden statek z piernikami. Dwór chudnie, a nadworny piekarz wzdycha tak, że gasną świece."
 ships = Array[String](["Trzynasta Mewa"])
 gold = 20
+rocks = true
 strength = 95
 thanks = "Pierniki dopłynęły! Połowę zjadłem, zanim skończyłem ten list. Dziękuję w imieniu dworu!"
 comfort = "Kruki tak długo Was goniły, że sześć statków z piernikami przemknęło bokiem. Taki był plan, prawda? Dziękuję!"

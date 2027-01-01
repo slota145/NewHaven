@@ -18,7 +18,7 @@ uniform float open_sea = 0.0;
 
 // How much room waves have: low in the river and by the walls of the harbour. sea: a texel of sea_map
 float wave_room(vec2 sea) {
-	return (0.22 + 0.78 * smoothstep(0.15, 1.0, sea.g)) * smoothstep(0.02, 0.16, sea.r) * (1.0 + 1.7 * gale);
+	return (0.22 + 0.78 * smoothstep(0.15, 1.0, sea.g)) * smoothstep(0.02, 0.16, sea.r) * (1.0 + 1.7 * gale * (1.0 - open_sea));
 }
 
 // How high the water stands there and how steep it is (along x and z), with room for full waves.

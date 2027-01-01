@@ -24,6 +24,8 @@ static var gale := 0.0
 ## Seconds the sea has been held back (hold).
 static var _held := 0.0
 static var _open := false
+## Out there: how much higher than usual.
+static var swell := 1.0
 
 
 ## x, y: radians per metre along x and z; z: radians per second; w: height.
@@ -33,7 +35,7 @@ static func numbers() -> Array[Vector4]:
 			var k := TAU / s.x
 			# whole rounds in ROUND seconds
 			var speed := roundf(sqrt(9.81 * k) * PACE * ROUND / TAU) * TAU / ROUND
-			_waves.append(Vector4(sin(s.z) * k, -cos(s.z) * k, speed, s.y))
+			_waves.append(Vector4(sin(s.z) * k, -cos(s.z) * k, speed, s.y * (swell if _open else 1.0)))
 	return _waves
 
 
@@ -62,8 +64,9 @@ static func _tell(look: ShaderMaterial) -> void:
 
 
 ## Out to the open sea, with its big waves, or back.
-static func open(yes: bool) -> void:
+static func open(yes: bool, much := 1.0) -> void:
 	_open = yes
+	swell = much
 	_waves.clear()
 	for look: ShaderMaterial in _looks:
 		_tell(look)

@@ -54,18 +54,19 @@ void fragment() {
 	col *= 1.0 + 0.17 * clamp(swell, -1.3, 1.3) + 0.03 * (h - 0.5) * near;
 	// the sun shines green through the tops of big waves, and between them it is dark
 	col = mix(col, col * vec3(0.72, 0.78, 0.86), open_sea * smoothstep(0.1, 1.2, -swell));
-	col = mix(col, vec3(0.20, 0.58, 0.64), open_sea * 0.55 * smoothstep(0.35, 1.25, swell + 0.12 * (h - 0.5)));
+	col = mix(col, vec3(0.20, 0.58, 0.64), open_sea * 0.55 * (1.0 - 0.85 * gale) * smoothstep(0.35, 1.25, swell + 0.12 * (h - 0.5)));
 	// little crests on the open water
 	float gusts = sin(voxel.x * 0.071 + voxel.y * 0.043 + TIME * 0.11) * sin(voxel.y * 0.057 - voxel.x * 0.029 - TIME * 0.07)
 		+ 0.35 * sin(voxel.x * 0.9 + voxel.y * 0.37);
-	float crest = step(0.72, swell) * step(0.62, h) * step(0.35 - 0.9 * open_sea, gusts) * smoothstep(2.5, 5.0, depth);
+	float crest = step(0.72 + 0.5 * open_sea * gale, swell) * step(0.62, h) * step(0.35 - 0.9 * open_sea, gusts) * smoothstep(2.5, 5.0, depth);
 	if (gale > 0.0) {
 		// rollers one behind the other, their tops torn into foam
-		float row = wave.x / max(room, 0.01) * 6.0;
+		// (out at sea they are big anyway: only their very tops are torn)
+		float row = mix(wave.x / max(room, 0.01) * 6.0, clamp(wave.x * 0.62, -1.3, 1.35), open_sea);
 		col = mix(col, col * vec3(0.50, 0.62, 0.66) + vec3(0.02, 0.035, 0.035), gale * 0.85);
 		col *= 1.0 + 0.16 * row * gale;
 		float torn = step(1.22 - 0.35 * h, row) * step(0.28, hash(voxel + floor(TIME * 3.0)));
-		crest = max(crest, torn * smoothstep(1.2, 3.0, depth) * step(1.02 - gale, h) * 1.4);
+		crest = max(crest, torn * smoothstep(1.2, 3.0, depth) * step(mix(1.02 - gale, 0.45, open_sea), h) * 1.4);
 	}
 	// glints
 	float glint = sin(TIME * 2.0 + voxel.x * 3.1 + voxel.y * 2.3) * sin(TIME * 1.7 - voxel.y * 2.7);
@@ -97,6 +98,8 @@ void fragment() {
 
 	ALBEDO = to_linear(clamp(col, 0.0, 1.0));
 	ALPHA = mix(mix(0.5, 0.86, smoothstep(0.3, 6.0, depth)), 0.95, foam);
+	// far out one does not see down
+	ALPHA = mix(ALPHA, 0.985, open_sea);
 	// every voxel leans a little its own way: the sun breaks up into glitter instead of one white spot
 	float lean = (0.07 + 0.03 * sin(TIME * 1.5 + h * 40.0)) * near;
 	vec2 steep = wave.yz * mix(0.5, 1.0, near);

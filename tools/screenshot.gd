@@ -6805,6 +6805,10 @@ func _trial(out: String, part: String) -> void:
 		plan.ours.assign([StringName(part.get_slice("_", 1))])
 	plan.theirs.assign(BattlePlan.kinds((root.get_node("DefDatabase")).ships, false))
 	plan.ravens = BattlePlan.Ravens.TARGETS
+	if part.contains("_sky"):
+		# trial_<kind>_sky<n>: the weather, with rocks
+		plan.sky = int(part.get_slice("_sky", 1))
+		plan.rocks = true
 	launch.set("trial", plan)
 	change_scene_to_file("res://scenes/game.tscn")
 	await _frames(12)
@@ -6819,6 +6823,9 @@ func _trial(out: String, part: String) -> void:
 			game._show_curtain()
 			game.rig._process(0.05)
 	run.call(4.0)
+	if part.contains("_sky"):
+		await _battle_sky(game, mode, sea, run, out)
+		return
 	if part.ends_with("_moves"):
 		await _battle_moves(game, mode, sea, run, out)
 		return
@@ -6863,6 +6870,45 @@ func _trial(out: String, part: String) -> void:
 	run.call(1.0)
 	await _frames(3)
 	_save(out, "trial_6_alone_fires")
+
+
+## What the sea is like: from the helm, a look at the rocks from near, lightning, the captains' ships from the side.
+func _battle_sky(game: Node, mode: StrollMode, sea: BattleMode, run: Callable, out: String) -> void:
+	var b := sea.battle
+	mode.controls.sails = 0.6
+	run.call(5.0)
+	await _frames(3)
+	_save(out, "sky_0_helm")
+	mode.controls.hide()
+	mode.controls.untouched = 0.0
+	for i: int in 3:
+		game.rig.yaw += TAU / 4.0
+		game.rig.walk_pitch = 0.1
+		game.rig.snap()
+		await _frames(2)
+		_save(out, "sky_1_round_%d" % i)
+	var cam := Camera3D.new()
+	game.add_child(cam)
+	cam.fov = 50.0
+	var level: float = game.fleet_view.water()
+	for i: int in mini(3, b.rocks.size()):
+		var r := b.rocks[i]
+		cam.look_at_from_position(Vector3(r.x + r.z * 2.2 + 5.0, level + 6.0 + i * 3.0, r.y + r.z * 1.4 + 4.0), Vector3(r.x, level + r.z * 0.4, r.y))
+		cam.make_current()
+		sea.view.show_at(0.0, 0.05, Vector2(r.x, r.y))
+		await _frames(3)
+		_save(out, "sky_2_rock_%d" % i)
+	var me := b.flagship()
+	cam.look_at_from_position(Vector3(me.at.x + 20.0, level + 8.0, me.at.y + 22.0), Vector3(me.at.x, level + 6.0, me.at.y))
+	sea.view.show_at(0.0, 0.05, me.at)
+	await _frames(3)
+	_save(out, "sky_3_ship")
+	if sea.view.storm.on:
+		for i: int in 2:
+			sea.view.storm.strike(cam)
+			sea.view.show_at(0.0, 0.03, me.at)
+			await _frames(1)
+			_save(out, "sky_4_bolt_%d" % i)
 
 
 ## The manoeuvres (trial_<kind>_moves): a dash, a turn on the anchor, into a raven bow first, a broadside over its stern.

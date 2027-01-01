@@ -8,6 +8,7 @@ id = &"lost_way"
 title = "Zgubili drogę"
 text = "Okręt Bractwa od trzech dni pyta moich rybaków o drogę do domu, a przy okazji zjada im śniadania. Wskażcie kierunek. Może być salwą."
 ships = Array[String](["Krzywy Kompas"])
+sky = 2
 strength = 65
 errs = 9.0
 loads = 50

@@ -25,8 +25,13 @@ const SUN_STEP_DEG := 0.2
 ## The camera, to fit the shadow distance to the zoom (optional).
 var rig: CameraRig
 
-## Out on the open sea it is always the forenoon of a fine day: nobody fights in the dark or in the rain.
+## Out on the open sea the time of the settlement does not count, but that of the battle (SeaSky.Kind): the hour of the sky, the
+## hour of the sun, clouds, storm, thickness of the fog.
+const OUT_THERE: Array[Array] = [[9.6, 9.6, 0.12, 0.0, 0.0], [6.66, 17.3, 0.14, 0.0, 0.001], [8.4, 9.0, 0.72, 0.0, 0.0165], [13.0, 13.0, 0.9, 0.72, 0.0034]]
 var high_noon := false
+var sea_sky := SeaSky.Kind.DAY
+## Lightning, 0..1.
+var flash := 0.0
 
 var _sky := SkyView.new()
 var _sim: Simulation
@@ -85,12 +90,23 @@ func _process(delta: float) -> void:
 	var hours := (cal.minute_of_day(_sim.tick) + _clock.alpha()) / 60.0
 	var clouds := _follow(_sim.weather.clouds_at(_sim.tick + _clock.alpha()), delta)
 	var gale := RainView.gale
+	var sky_hours := hours
+	var haze := 0.0
 	if high_noon:
-		hours = 9.6
-		clouds = 0.12
-		gale = 0.0
-	var clear := sky_color(hours)
+		var out: Array = OUT_THERE[sea_sky]
+		sky_hours = out[0]
+		hours = out[1]
+		clouds = out[2]
+		gale = out[3]
+		haze = out[4]
+	var clear := sky_color(sky_hours)
 	var sky := clear.lerp(GREY.lerp(STORM, gale) * maxf(clear.get_luminance() * 1.35, 0.05), clouds * lerpf(0.85, 0.96, gale))
+	if high_noon and flash > 0.0:
+		sky = sky.lerp(Color("#c9d3f2"), 0.5 * flash)
+	if high_noon and sea_sky == SeaSky.Kind.STORM:
+		sky = sky.lerp(Color("#5b6a72"), 0.5)
+	elif high_noon and sea_sky == SeaSky.Kind.FOG:
+		sky = Color("#aab4b8")
 	_env.background_color = sky
 	_env.fog_light_color = sky
 	# sun: 6:00 rises in the east, 12:00 highest, 18:00 sets in the west
@@ -112,16 +128,23 @@ func _process(delta: float) -> void:
 	_light.light_energy *= 1.0 - (0.5 + 0.14 * gale) * clouds
 	_light.shadow_opacity = 1.0 - 0.6 * clouds
 	_env.fog_density = lerpf(0.0008, 0.0013, clouds)
-	if rig:
+	if haze > 0.0:
+		_env.fog_density = haze
+	elif rig:
 		# high over a big region the land would sink in the haze
 		_env.fog_density *= minf(pow(CameraRig.MAX_DISTANCE / maxf(rig.distance, 1.0), 1.5), 1.0)
+	if rig:
 		# shadows only as far as needed: more detail when zoomed in (in steps, so zooming does not shimmer)
 		_light.directional_shadow_max_distance = clampf(snappedf(rig.distance * 2.2 + 30.0, 20.0), 60.0, maxf(380.0, rig.distance * 1.6))
 	var night := 1.0 - smoothstep(-0.08, 0.12, elevation) if is_day else 1.0
 	if rig:
 		_sky.show_from(rig.camera, rig.walk_part(), sky, night, clouds, _light.global_basis.z, Time.get_ticks_msec() / 1000.0)
+		_sky.over((sea_sky as int) as SkyView.Over if high_noon else SkyView.Over.NOTHING, flash)
 	_env.ambient_light_color = sky.lerp(Color("#9fb0d0"), 0.35)
 	_env.ambient_light_energy = lerpf(0.55, 0.3, night) * (1.0 + 0.35 * clouds - 0.05 * gale)
+	if high_noon and flash > 0.0:
+		_light.light_energy += 0.9 * flash
+		_env.ambient_light_energy += 0.35 * flash
 	if _region:
 		_region.set_sky(sky)
 		var season := float(cal.season(_sim.tick))

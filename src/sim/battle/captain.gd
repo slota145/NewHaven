@@ -179,6 +179,11 @@ func _sail_to(me: BattleShip, place: Vector2, yaw: float, speed: float) -> float
 
 ## Another hull in the way: round it in time.
 func _around(battle: SeaBattle, me: BattleShip, turn: float) -> float:
+	turn = _past_ships(battle, me, turn)
+	return _past_rocks(battle, me, turn) if battle.rocks else turn
+
+
+func _past_ships(battle: SeaBattle, me: BattleShip, turn: float) -> float:
 	for o: BattleShip in battle.ships:
 		if o == me or o.at.distance_to(me.at) > 75.0:
 			continue
@@ -198,18 +203,44 @@ func _around(battle: SeaBattle, me: BattleShip, turn: float) -> float:
 	return turn
 
 
+## Rocks do not give way at all.
+func _past_rocks(battle: SeaBattle, me: BattleShip, turn: float) -> float:
+	var nearest := INF
+	for r: Vector3 in battle.rocks:
+		var middle := Vector2(r.x, r.y)
+		var d := middle.distance_to(me.at)
+		if d > 70.0 + r.z or d > nearest:
+			continue
+		var room := me.hull.half_width + r.z + ROOM * 0.6
+		for i: int in LOOKS.size():
+			var there := me.ahead_in(LOOKS[i])
+			var along := Vector2(sin(there.z), cos(there.z)) * me.hull.half_long
+			var place := Vector2(there.x, there.y)
+			if Geometry2D.get_closest_point_to_segment(middle, place - along, place + along).distance_to(middle) >= room:
+				continue
+			var to := middle - me.at
+			var where := wrapf(atan2(to.x, to.y) - me.yaw, -PI, PI)
+			if absf(where) > 2.0:
+				continue
+			nearest = d
+			turn = lerpf(turn, -(signf(where) if absf(where) > 0.06 else (1.0 if me.id % 2 else -1.0)) * 1.2, 1.0 - 0.2 * i)
+			break
+	return turn
+
+
 func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
 	if enemy.trusted:
 		return
+	var sees := minf(Cannonade.FAR - 8.0, SeaSky.SEES[battle.sky])
 	for side: int in Gunnery.ways(me.boat):
 		var k := Gunnery.at(side)
 		if battle.waits(me, side, loads):
 			_ready_since[k] = -1
 			continue
 		var shot := battle.lead(me, side, enemy)
-		if shot.is_empty() or shot[3] > Cannonade.FAR - 8.0:
+		if shot.is_empty() or shot[3] > sees:
 			shot = _another(battle, me, side)
-		if shot.is_empty() or battle.friend_in_way(me, side, shot):
+		if shot.is_empty() or battle.friend_in_way(me, side, shot) or battle.rock_between(me.at, me.at + Cannonade.way(shot[2]) * shot[3]):
 			_ready_since[k] = -1
 			continue
 		if _ready_since[k] < 0:
@@ -218,7 +249,7 @@ func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
 			continue
 		# the first one only falls before the bow of the other: good manners
 		var a := battle.chance() * TAU
-		var far := errs * battle.chance() * clampf(shot[3] / 50.0, 0.6, 1.5)
+		var far := errs * SeaSky.SHAKES[battle.sky] * battle.chance() * clampf(shot[3] / 50.0, 0.6, 1.5)
 		if _shots == 0:
 			far = 13.0
 			a = shot[2] + PI
@@ -235,6 +266,6 @@ func _another(battle: SeaBattle, me: BattleShip, side: int) -> Array[float]:
 	for s: BattleShip in battle.ships:
 		if s.team != me.team and not s.struck and not s.trusted and s.id != target:
 			var shot := battle.lead(me, side, s)
-			if not shot.is_empty() and shot[3] <= Cannonade.FAR - 8.0:
+			if not shot.is_empty() and shot[3] <= minf(Cannonade.FAR - 8.0, SeaSky.SEES[battle.sky]):
 				return shot
 	return []

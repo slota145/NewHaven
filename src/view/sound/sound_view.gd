@@ -31,6 +31,7 @@ var ships: ShipView
 var fleet: FleetView
 ## On the open sea only the sea and the ships are heard.
 var at_sea := false
+var stormy_sea := false
 var feast: FeastView
 var fireworks: FireworkView
 var tavern: TavernView
@@ -254,6 +255,8 @@ func _look() -> void:
 	if at_sea:
 		_looked_for = 99.0
 		ambience.wanted = {&"sea": 1.0, &"winter": 0.3} as Dictionary[StringName, float]
+		if stormy_sea:
+			ambience.wanted = {&"sea": 1.0, &"winter": 0.8, &"rain": 0.8} as Dictionary[StringName, float]
 		for what: StringName in [&"mill", &"cart", &"crane", &"fire", &"tavern"]:
 			_choose(what, {} as Dictionary[int, Vector3])
 		_choose(&"ship", fleet.hulls())

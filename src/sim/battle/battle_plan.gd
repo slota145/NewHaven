@@ -6,6 +6,7 @@ extends RefCounted
 ## How the ravens are: they only float there, or a captain as on the king's easy, middling and hard commissions.
 enum Ravens { TARGETS, EASY, USUAL, HARD }
 
+const ANY := -1
 const OURS := 5
 const THEIRS := 6
 ## How far off their shots fall (m), how long they load (ticks), how much sail they dare, share of the strength of their ship.
@@ -15,6 +16,9 @@ const SKILL: Dictionary[Ravens, Array] = {
 var ours: Array[StringName] = [&"brig"]
 var theirs: Array[StringName] = [&"brig"]
 var ravens := Ravens.USUAL
+## SeaSky.Kind, or ANY: nobody knows before.
+var sky := 0
+var rocks := false
 
 
 ## Everything that can fight, small ones first; prizes: also what the ravens have lost to us.
@@ -46,7 +50,7 @@ func boats(defs: Dictionary[StringName, ShipDef]) -> Array[Boat]:
 
 
 func to_dict() -> Dictionary:
-	return {"ours": ours, "theirs": theirs, "ravens": ravens}
+	return {"ours": ours, "theirs": theirs, "ravens": ravens, "sky": sky, "rocks": rocks}
 
 
 ## What is no longer known is left out; there is always a ship of ours.
@@ -58,6 +62,8 @@ static func from_dict(d: Dictionary, defs: Dictionary[StringName, ShipDef]) -> B
 	if p.ours.is_empty():
 		p.ours.append(known[0])
 	p.ravens = clampi(int(d.get("ravens", Ravens.USUAL)), 0, Ravens.size() - 1) as Ravens
+	p.sky = clampi(int(d.get("sky", 0)), ANY, SeaSky.Kind.size() - 1)
+	p.rocks = bool(d.get("rocks", false))
 	return p
 
 

@@ -10,6 +10,7 @@ title = "Dwa kruki na grzędzie"
 text = "Jeden Kruk się zgubił, drugi popłynął go szukać i teraz mam dwa. Tylko dla załóg o mocnych nerwach i suchych skarpetach."
 ships = Array[String](["Czarny Naleśnik", "Zapasowy Naleśnik"])
 gold = 36
+sky = 3
 strength = 84
 errs = 7.6
 loads = 46

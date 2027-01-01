@@ -164,6 +164,15 @@ static func whom(def: CommissionDef, mates: int) -> String:
 	return "Kruków: %d, prowadzi „%s”" % [ships.size(), ships[0]]
 
 
+static func weather(def: CommissionDef) -> String:
+	var words: Array[String] = []
+	if def.sky != SeaSky.Kind.DAY:
+		words.append(SeaSky.NAMES[def.sky])
+	if def.rocks:
+		words.append("skały" if words else "Skały")
+	return "\n" + " i ".join(words) if words else ""
+
+
 func _card(def: CommissionDef, ready: bool) -> Control:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UiTheme.box("letters/paper", 26, Vector2(22, 16)))
@@ -190,7 +199,7 @@ func _card(def: CommissionDef, ready: bool) -> Control:
 	var rest := Control.new()
 	rest.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(rest)
-	var who := UiTheme.ink(whom(def, _with.size()), 17)
+	var who := UiTheme.ink(whom(def, _with.size()) + weather(def), 17)
 	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	who.custom_minimum_size.x = INSIDE
 	stack.add_child(who)

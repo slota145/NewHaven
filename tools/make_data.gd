@@ -630,6 +630,10 @@ func _commission(id: StringName, level: int, title: String, text: String, ships:
 	def.errs = [9.0, 6.0, 7.6][level - 1]
 	def.loads = [50, 40, 46][level - 1]
 	def.hurry = [0.68, 0.78, 0.72][level - 1]
+	# who lost their way sits in the fog, who sings at night begins at sunset
+	def.sky = ({&"lost_way": SeaSky.Kind.FOG, &"singing": SeaSky.Kind.SUNSET, &"two_ravens": SeaSky.Kind.STORM, &"jubilee": SeaSky.Kind.SUNSET,
+		&"tea": SeaSky.Kind.FOG} as Dictionary[StringName, int]).get(id, SeaSky.Kind.DAY)
+	def.rocks = id in [&"gingerbread", &"treasure", &"tea"]
 	DirAccess.make_dir_recursive_absolute("res://data/commissions")
 	ResourceSaver.save(def, "res://data/commissions/%s.tres" % id)
 

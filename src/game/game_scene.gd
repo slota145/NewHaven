@@ -846,6 +846,10 @@ func _make_open_sea(world: Node3D, ui: CanvasLayer) -> void:
 	view.ears = sounds
 	stroll.ship.sea.view = view
 	stroll.ship.sea.went.connect(_on_open_sea)
+	stroll.ship.sea.begins.connect(func(sky: SeaSky.Kind) -> void:
+		day_night.sea_sky = sky
+		sounds.stormy_sea = sky == SeaSky.Kind.STORM)
+	view.sky = day_night
 	_curtain.color = Color("#16242f")
 	_curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -863,6 +867,7 @@ func _make_open_sea(world: Node3D, ui: CanvasLayer) -> void:
 func _on_open_sea(out: bool) -> void:
 	runner.set_process(not out)
 	day_night.high_noon = out
+	day_night.flash = 0.0
 	sounds.at_sea = out
 	_bar.visible = not out
 	speech.visible = not out
@@ -881,6 +886,7 @@ func _on_open_sea(out: bool) -> void:
 			(node as Node3D).visible = _stowed[node][0]
 			node.process_mode = _stowed[node][1]
 		_stowed.clear()
+		region_view.set_gale(RainView.gale)
 
 
 func _show_curtain() -> void:

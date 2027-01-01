@@ -10,6 +10,7 @@ const WIDE := 560.0
 const COLUMNS := 5
 const CARD := Vector2(108, 110)
 const PLACE := 84.0
+const SKIES: Array[String] = ["Losowo", "Pogodnie", "Zachód", "Mgła", "Burza"]
 const SKILLS: Array[String] = ["Tarcze", "Łagodne", "Zwykłe", "Zacięte"]
 const TOLD: Array[String] = [
 	"Kruki tylko się bujają i nie strzelają. W sam raz, żeby obejrzeć dziury.", "Kruki są zaspane i strzelają byle gdzie.",
@@ -23,6 +24,8 @@ var _rows: Array[HBoxContainer] = []
 var _heads: Array[Label] = []
 var _adds: Array[Array] = [[], []]
 var _skills: Array[Button] = []
+var _skies: Array[Button] = []
+var _rocks: Button
 var _note: Label
 
 
@@ -68,6 +71,25 @@ func _ready() -> void:
 			_refresh())
 		skill.add_child(b)
 		_skills.append(b)
+	var under := HBoxContainer.new()
+	under.add_theme_constant_override("separation", 8)
+	under.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(under)
+	var sky := UiStyle.label("Niebo:", 20)
+	sky.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	under.add_child(sky)
+	for i: int in SKIES.size():
+		var b := UiStyle.button(SKIES[i], Vector2(128, 50), 19)
+		b.pressed.connect(func() -> void:
+			plan.sky = i - 1
+			_refresh())
+		under.add_child(b)
+		_skies.append(b)
+	_rocks = UiStyle.button("", Vector2(170, 50), 19)
+	_rocks.pressed.connect(func() -> void:
+		plan.rocks = not plan.rocks
+		_refresh())
+	under.add_child(_rocks)
 	_note = UiStyle.label("", 18)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_note)
@@ -170,6 +192,12 @@ func _refresh() -> void:
 	for i: int in _skills.size():
 		for state: String in ["normal", "hover"]:
 			_skills[i].add_theme_stylebox_override(state, UiTheme.box("button_gold" if i == plan.ravens else "button", 14, Vector2(14, 6)))
+	for i: int in _skies.size():
+		for state: String in ["normal", "hover"]:
+			_skies[i].add_theme_stylebox_override(state, UiTheme.box("button_gold" if i - 1 == plan.sky else "button", 14, Vector2(14, 6)))
+	_rocks.text = "Skały: są" if plan.rocks else "Skały: brak"
+	for state: String in ["normal", "hover"]:
+		_rocks.add_theme_stylebox_override(state, UiTheme.box("button_gold" if plan.rocks else "button", 14, Vector2(14, 6)))
 	var how := "Dotknij okrętu, żeby go dodać. Ten w kapeluszu prowadzisz Ty."
 	if again and ended != SeaBattle.State.FIGHT:
 		how = "Wygrana! Kto następny?" if ended == SeaBattle.State.WON else "Tym razem górą Kruki. Rewanż?"

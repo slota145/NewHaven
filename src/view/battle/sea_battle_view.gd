@@ -51,6 +51,10 @@ var _things_look: Material
 ## The hands on every deck, and those who have gone overboard.
 var crews: Dictionary[int, BattleCrew] = {}
 var swimmers := Swimmers.new()
+var rocks := SeaRocks.new()
+var storm := SeaStorm.new()
+## Lights up with the lightning.
+var sky: DayNightView
 ## What the captains may shout about: [what, ship].
 var news: Array[Array] = []
 ## Water out of pails: [from, to (in the ship's space), seconds, ship].
@@ -130,6 +134,10 @@ func setup(sim: Simulation, fleet: FleetView) -> void:
 		add_child(node)
 		node.set_meta(&"smoke", true)
 	add_child(swimmers)
+	add_child(rocks)
+	storm.setup()
+	storm.thunder.connect(func(at: Vector3, strength: float) -> void: _hear(&"thunder", at, strength))
+	add_child(storm)
 
 
 ## The material people and their things have, which knows how smoke and fire shine.
@@ -141,6 +149,7 @@ func dress(look: Material) -> void:
 	(_look as ShaderMaterial).shader = CitizensView.SHADER
 	swimmers.setup(_look)
 	_things_look = look
+	rocks.setup(look)
 
 
 ## The sea around a point: rings that grow with the distance, so near waves are smooth and far ones cheap.
@@ -189,7 +198,10 @@ func begin(battle: SeaBattle) -> void:
 		look.shader = RegionView.WATER_SHADER
 		Waves.join(look)
 		_sea.material_override = look
-	Waves.open(true)
+	Waves.open(true, 1.4 if battle.sky == SeaSky.Kind.STORM else 0.75 if battle.sky == SeaSky.Kind.FOG else 1.0)
+	Waves.blow(1.0 if battle.sky == SeaSky.Kind.STORM else 0.0)
+	storm.begin(battle.sky == SeaSky.Kind.STORM)
+	rocks.build(battle.rocks, battle._seed, _fleet.water(), _things_look)
 	_fleet.go_to(battle)
 	for s: BattleShip in battle.ships:
 		var w := ShipWounds.new(_fleet.ship_node(s.id))
@@ -213,6 +225,8 @@ func end() -> void:
 	_battle = null
 	visible = false
 	Waves.open(false)
+	storm.begin(false)
+	rocks.clear()
 	_fleet.go_to(null)
 	_splinters.clear()
 	_spray.clear()
@@ -252,6 +266,10 @@ func show_at(part: float, delta: float, middle: Vector2) -> void:
 	Waves.roll()
 	var level := _fleet.water()
 	_sea.position = Vector3(middle.x, level, middle.y)
+	storm.step(delta, get_viewport().get_camera_3d())
+	if sky:
+		sky.flash = storm.flash
+	rocks.surge(_now, middle, level, storm.on)
 	shake = maxf(shake - delta * 0.35, 0.0) * exp(-delta * 3.6)
 	_pushed += (-kick * 90.0 - _pushed * 11.0) * minf(delta, 0.03)
 	kick += _pushed * minf(delta, 0.03)
@@ -344,6 +362,10 @@ func _crews(steps: float, delta: float, middle: Vector2, level: float) -> void:
 
 ## The way for somebody in the water out of the way of a ship.
 func _out_of_hulls(p: Vector2) -> Vector2:
+	for r: Vector3 in _battle.rocks:
+		var off := p - Vector2(r.x, r.y)
+		if off.length() < r.z + 1.2:
+			return off.normalized() * (r.z + 1.2 - off.length())
 	for s: BattleShip in _battle.ships:
 		if s.at.distance_squared_to(p) > 24.0 * 24.0:
 			continue
@@ -430,6 +452,13 @@ func _happened(e: Array, middle: Vector2) -> void:
 			_hear(&"ball_splash", at)
 		&"hit":
 			_hit(id, e[2], e[3], e[4], e[5], middle)
+		&"rock":
+			var to: Vector3 = e[2]
+			var at := to + Vector3(0, _fleet.water(), 0)
+			_left.erase(e[3])
+			_splinters.boards(at, 9, Vector3.UP, Vector3.ZERO, SeaRocks.STONE[int(e[3]) % 3])
+			_dust.append([at, 0.0, e[3]])
+			_hear(&"hull_hit", at, 0.6)
 		&"sail":
 			_wounds[id].ragged(_battle.ship(id).torn)
 			_hear(&"sail_torn", _hull(id) * (e[2] as Vector3))

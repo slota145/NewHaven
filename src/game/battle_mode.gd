@@ -65,12 +65,20 @@ const BURNS := ["Mały pożar na pokładzie! Wiadra już biegną.", "Kambuz się
 const KEGS := ["BUM! Kruki trzymały proch obok świeczki. Wszyscy cali, tylko mokrzy!", "Beczka prochu! Kruki wyskoczyły popływać. Są obrażone."]
 ## Fire on a raven and powder that goes off are worth a look too (s).
 const SLOW_KEG := 1.1
+const ROCKS := ["Skała! Stała tu pierwsza.", "Łup o kamień! Ślimaki proszą o ciszę.", "Ostrożnie! Ta skała nie ustępuje nikomu."]
+## The crew on the weather.
+const WEATHER: Dictionary[SeaSky.Kind, String] = {
+	SeaSky.Kind.SUNSET: "Jaki zachód! Bosman prosi, żeby strzelać mimo wszystko.",
+	SeaSky.Kind.FOG: "Mgła jak zupa. Kruków nie widać, ale słychać, jak brzęczą łyżkami.",
+	SeaSky.Kind.STORM: "Burza! Fale jak stodoły, a kule lecą, gdzie chcą. Trzymaj kapelusz!"}
 const MAST_OURS := "Czubek masztu poszedł do wody! Trzyma się reszta i załoga."
 const MAST_THEIRS := "Ich maszt się złamał! Teraz pływają wolniej."
 const WON := "Kruk zdejmuje banderę i wciąga koszulę kucharza. Wygrana!"
 const LOST := "Kapitan zarządza odwrót. Król na pewno coś napisze."
 
 signal went(out: bool)
+## The weather of the battle that begins now.
+signal begins(sky: SeaSky.Kind)
 ## How it ended, once the curtain is up again.
 signal told(commission: CommissionDef, won: bool)
 ## The curtain is shut after a trial battle.
@@ -116,6 +124,8 @@ var _away := false
 ## Still to be told that one can give orders.
 var _fooled := false
 var _greets := false
+var _forecast := false
+var _forecast_late := false
 var moves := Manoeuvres.new()
 var _raked_before := 0
 var _rammed := 0
@@ -347,13 +357,15 @@ func _open(with: SeaBattle) -> void:
 	_slow_before = 99.0
 	var helm := _helm_mode.helm
 	var alone := battle.line().size() < 2
-	helm.water = func(_p: Vector2) -> bool: return true
+	var rocks := battle.rocks
+	helm.water = func(p: Vector2) -> bool: return not rocks.any(func(r: Vector3) -> bool: return Vector2(r.x, r.y).distance_to(p) < r.z + 0.3)
 	helm.speed = 3.0
 	helm.sail = 0.6
 	helm.turning = 0.0
 	if not _away:
 		_away = true
 		went.emit(true)
+	begins.emit(battle.sky)
 	view.begin(battle)
 	state = State.FIGHT
 	_since = 0.0
@@ -383,6 +395,8 @@ func _open(with: SeaBattle) -> void:
 		else MEETS_MANY % [battle.ravens(), them.boat.name])
 	_greets = not alone or _trusted() != null and battle.ravens() > 0
 	_fooled = _trusted() != null
+	_forecast = battle.sky in WEATHER
+	_forecast_late = _greets
 
 
 ## The curtain is shut: the governor climbs on board of the next one.
@@ -628,6 +642,10 @@ func _tell() -> void:
 	if _greets and _since > SHUT + OPENS + 5.0:
 		_greets = false
 		controls.note(TRUSTED % _trusted().boat.name if _trusted() else WE_ARE)
+		return
+	if _forecast and _since > SHUT + OPENS + (10.0 if _forecast_late else 4.0):
+		_forecast = false
+		controls.note(WEATHER[battle.sky])
 		return
 	if _fooled and _trusted() == null:
 		_fooled = false
