@@ -1294,7 +1294,7 @@ func _archer(female: bool) -> void:
 	_b(t, f, IRON_LIGHT, -0.9, 12.9, front + 0.1, 0.9, 14.5, front + 0.45)
 	# the quiver leans a little, so that a hand finds the arrows
 	for i: int in 5:
-		_b(t, f, LEATHER if i != 3 else GUARD_GOLD, -0.6 + i * 0.75, 12.0 + i * 2.3, -6.4, 2.4 + i * 0.75, 14.4 + i * 2.3, -3.9, false)
+		_b(t, f, LEATHER if i != 3 else GUARD_GOLD, -0.6 + i * 0.75, 12.0 + i * 2.3, -6.4, 2.4 + i * 0.75, 14.4 + i * 2.3, -3.9)
 	for i: int in 4 if _detail else 2:
 		var x := 3.0 + (i % 2) * 1.5
 		var z := -5.9 + floori(i / 2.0) * 1.2
@@ -1343,9 +1343,9 @@ func _veteran(female: bool) -> void:
 	_b(t, f, cloak, -6.2, 13.6, -4.7, 6.2, 23.4, -3.3, false)
 	_b(Bone.SKIRT, f, _dark(cloak, 0.92), -6.4, 2.6, -5.4, 6.4, 14.2, -4.1)
 	# folds
-	for i: int in 3 if _detail else 0:
-		_b(t, f, _light(cloak, 1.16), -4.7 + i * 3.7, 13.9, -5.05, -2.7 + i * 3.7, 22.6, -4.6)
-		_b(Bone.SKIRT, f, _light(cloak, 1.1), -4.8 + i * 3.7, 3.0, -5.8, -2.6 + i * 3.7, 14.0, -5.3)
+	for i: int in 2 if _detail else 0:
+		_b(t, f, _light(cloak, 1.16), -4.2 + i * 5.4, 13.9, -5.05, -1.2 + i * 5.4, 22.6, -4.6)
+		_b(Bone.SKIRT, f, _light(cloak, 1.1), -4.4 + i * 5.4, 3.0, -5.8, -1.0 + i * 5.4, 14.0, -5.3)
 	_b(Bone.SKIRT, f, GUARD_GOLD, -6.45, 2.2, -5.5, 6.45, 3.0, -4.05)
 	_b(t, f, Color("#b9b6ae"), -5.9, 22.0, -4.3, 5.9, 24.3, 2.2)
 	_b(t, f, _light(GUARD_GOLD, 1.1), -4.9, 21.6, 2.1, -3.1, 23.4, 3.5)
@@ -1664,9 +1664,9 @@ func _hat(hat: StringName) -> void:
 			_round(f, _light(STEEL, 1.08), 4.7, 33.6, 35.3, 1.0, 0.0, false)
 			_round(f, _light(STEEL, 1.16), 3.5, 35.3, 36.2, 1.0)
 			_round(f, GUARD_GOLD, 5.25, 30.9, 31.6, 0.9)
-			_b(h, f, _light(STEEL, 1.2), -4.4, 32.6, 3.6, 4.4, 35.4, 6.0, false)
-			for i: int in 4:
-				_b(h, f, _dark(STEEL, 0.5), -3.3 + i * 1.9, 33.3, 5.9, -2.6 + i * 1.9, 34.8, 6.1)
+			_b(h, f, _light(STEEL, 1.2), -4.4, 32.6, 3.6, 4.4, 35.4, 6.0)
+			for i: int in 3:
+				_b(h, f, _dark(STEEL, 0.5), -2.9 + i * 2.5, 33.3, 5.9, -2.1 + i * 2.5, 34.8, 6.1)
 			for s: int in [-1, 1]:
 				_b(h, f, _dark(STEEL, 0.86), minf(s * 4.4, s * 5.2), 26.4, -3.6, maxf(s * 4.4, s * 5.2), 31.4, 1.4)
 				_b(h, f, GUARD_GOLD, minf(s * 4.6, s * 5.5), 32.4, 0.4, maxf(s * 4.6, s * 5.5), 33.8, 1.8)

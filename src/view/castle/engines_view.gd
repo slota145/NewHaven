@@ -765,6 +765,11 @@ func tending(e: CastleEngine, way: CastleWay, since: float, left: float, travel:
 	var places: Array[Array] = [[HOME[e.kind][0], BatteryView.RUB, INF], [Vector2(PI, behind), BatteryView.KNEEL, INF], [HOME[e.kind][1], BatteryView.RUB, INF], [Vector2(-1.9, r), BatteryView.KNEEL, INF]]
 	if e.kind == CastleEngine.Kind.CANNON:
 		places.append([Vector2(1.0, 1.2), BatteryView.RAM, 0.0])
+	# who kneels needs room for their boots: no place with a breastwork right behind it
+	places = places.filter(func(a: Array) -> bool:
+		var d := e.yaw() + (a[0] as Vector2).x
+		var boots := e.at() + Vector2(sin(d), cos(d)) * ((a[0] as Vector2).y + 0.6)
+		return float(a[1]) != BatteryView.KNEEL or _sim.engines.stone(boots) == e.floor_cm)
 	if minf(since, left) < travel:
 		var h := Hand.new()
 		h.spot = HOME[e.kind][0]
