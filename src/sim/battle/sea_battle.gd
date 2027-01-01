@@ -47,7 +47,7 @@ const FIRES := 2
 const SINGED := 1
 ## The powder the ravens have left on deck: from which health on a ball finds it, how often, how long it hisses (steps), and what it
 ## costs, a share of the strength the ship was built with.
-const KEG_FROM := 0.62
+const KEG_FROM := 0.5
 const KEG := 0.45
 const HISSES := 54
 const KEG_HURTS := 0.14

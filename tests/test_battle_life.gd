@@ -50,7 +50,7 @@ func _fires() -> void:
 func _powder() -> void:
 	var b := _fight([&"brig"], [&"brig"])
 	var s: BattleShip = b.ships[1]
-	s.strength = roundi(s.hull.strength * 0.5)
+	s.strength = roundi(s.hull.strength * 0.45)
 	for i: int in 60:
 		var ball := SeaBattle.Ball.new()
 		ball.id = i
