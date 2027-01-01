@@ -31,7 +31,7 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"tree_lands": [["tree_b"], 0.0, SoundSettings.WORK],
 	&"hull_hit": [["hit_a", "hit_b", "hit_c", "hit_d"], 0.0, SoundSettings.WORK],
 	&"mast_breaks": [["mast_a"], 0.0, SoundSettings.WORK],
-	&"sail_torn": [["sail_a", "sail_b"], -9.0, SoundSettings.WORK],
+	&"sail_torn": [["sail_a"], -9.0, SoundSettings.WORK],
 	&"ball_splash": [["water_a", "water_b"], -7.0, SoundSettings.NATURE],
 	&"load_down": [["load_down_a"], -10.0, SoundSettings.WORK],
 	&"boom": [["boom_a"], 0.0, SoundSettings.WORK],
@@ -92,6 +92,11 @@ const LOOPS: Dictionary[StringName, Array] = {
 }
 const CALM: Array[String] = ["med_meadow", "med_tavern", "med_fantasy", "med_harbour", "med_meadow_2", "med_tavern_2", "med_fantasy_2", "med_harbour_2"]
 const MENU := "med_fantasy"
+## Battles on the open sea (BattleMusic): while the ships look for each other, in the fight, and afterwards.
+const NEAR_BATTLE: Array[String] = ["bat_horizon_a", "bat_horizon_b"]
+const BATTLE: Array[String] = ["bat_broadside_a", "bat_fiddle_a", "bat_broadside_b", "bat_fiddle_b"]
+const VICTORY := "bat_victory"
+const RETREAT := "bat_retreat"
 
 ## Songs of the harvest festival: [recording, where it starts (s), its first beat (s), seconds of one beat]. Each is as long
 ## as FeastView.SONG; the later ones run to the last chord.
@@ -194,6 +199,9 @@ static func recordings() -> Array[String]:
 			for r: String in table[key][0]:
 				out.append(r)
 	out.append_array(CALM)
+	out.append_array(NEAR_BATTLE)
+	out.append_array(BATTLE)
+	out.append_array([VICTORY, RETREAT])
 	for songs: Array[Array] in [DANCES, SHANTIES, INN_SONGS] as Array[Array]:
 		for d: Array in songs:
 			if d[0] not in out:

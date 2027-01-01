@@ -38,6 +38,7 @@ var bath: BathView
 ## What was played, newest last (for the tests).
 var heard: Array[StringName] = []
 var ambience := Ambience.new()
+var battle := BattleMusic.new()
 
 var _sim: Simulation
 var _clock: SimClock
@@ -88,6 +89,7 @@ func _ready() -> void:
 	add_child(_ear)
 	_ear.make_current()
 	add_child(ambience)
+	add_child(battle)
 	for i: int in VOICES:
 		_voices.append(_speaker())
 	for what: StringName in [&"mill", &"mill", &"fire", &"fire", &"ship", &"ship", &"cart", &"cart", &"crane", &"crane", &"tavern"]:
@@ -500,6 +502,7 @@ func _play_shanty(delta: float) -> void:
 ## A quiet piece now and then, not while the feast or the music of the tavern is near.
 func _play_calm(delta: float) -> void:
 	var party := feast != null and _sim.feast.burning() and feast.fire_at().distance_to(_ear.global_position) < FEAST_REACH
+	party = party or not battle.silent()
 	party = party or _shanty.playing and _shanty.global_position.distance_to(_ear.global_position) < TAVERN_REACH
 	if party:
 		_next_calm = maxf(_next_calm, 40.0)

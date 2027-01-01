@@ -78,6 +78,8 @@ class Ship3D:
 	var sun: MeshInstance3D
 	## After a battle: holes, the top of the mast, and what of it was shown last.
 	var wounds: ShipWounds
+	## In a battle: how it leans.
+	var sway: ShipSway
 	var top: Node3D
 	var hurt := 0
 	## What of its dress is shown (ShipDress), and the figurehead and such.
@@ -324,7 +326,7 @@ func _process(delta: float) -> void:
 			_nodes[id].queue_free()
 			_nodes.erase(id)
 	var time := _time()
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Waves.clock()
 	var night := PortLifeView.night_of(_sim) if battle == null else 0.0
 	_splash = 0.0
 	if wakes and aboard == 0:
@@ -360,7 +362,7 @@ func show_aboard(id: int, steered: Variant, sail: float) -> Transform3D:
 	if not _nodes.has(id):
 		_nodes[id] = _make(boats[id])
 	_as_new(boats[id])
-	_show(boats[id], _nodes[id], _time(), Time.get_ticks_msec() / 1000.0, PortLifeView.night_of(_sim) if battle == null else 0.0)
+	_show(boats[id], _nodes[id], _time(), Waves.clock(), PortLifeView.night_of(_sim) if battle == null else 0.0)
 	return _nodes[id].hull.transform
 
 
@@ -431,6 +433,8 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	rocking = ShipView.on_waves(pose, s.half) * rocking
 	var level := Transform3D(Basis(Vector3.UP, pose.z), Vector3(pose.x, _water(), pose.y))
 	rocking = _kicked(boat, time) * rocking
+	if s.sway:
+		rocking.basis = s.sway.lean_of().basis * rocking.basis
 	var afloat := 1.0
 	var yard: Building = _sim.buildings.buildings.get(boat.yard)
 	if boat.phase in [Boat.Phase.SLIDE, Boat.Phase.HAUL] and yard:

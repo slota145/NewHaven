@@ -21,6 +21,8 @@ static var _texture: Texture2D
 static var _waves: Array[Vector4] = []
 static var now := 0.0
 static var gale := 0.0
+## Seconds the sea has been held back (hold).
+static var _held := 0.0
 static var _open := false
 
 
@@ -84,8 +86,18 @@ static func blow(much: float) -> void:
 		look.set_shader_parameter("gale", much)
 
 
+## The clock of the sea and of what rocks on it (s).
+static func clock() -> float:
+	return Time.get_ticks_msec() / 1000.0 - _held
+
+
+## Time goes slower for a moment: the sea stands still for so long (s).
+static func hold(seconds: float) -> void:
+	_held += seconds
+
+
 static func roll() -> void:
-	now = fmod(Time.get_ticks_msec() / 1000.0, ROUND)
+	now = fposmod(clock(), ROUND)
 	for look: ShaderMaterial in _looks:
 		look.set_shader_parameter("sea_time", now)
 

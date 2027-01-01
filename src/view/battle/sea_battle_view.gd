@@ -20,11 +20,17 @@ var cannonade: CannonadeView
 var ears: SoundView
 ## Bangs and hits near the player shake the picture a little (m, fades by itself).
 var shake := 0.0
+## The guns under one's feet, and hits, push the eye of the player (m, in the world); it comes back by itself.
+var kick := Vector3.ZERO
+## A mast has come down, or somebody has given up: [what, ship], for BattleMode, which looks at it more slowly.
+var moments: Array[Array] = []
+var _pushed := Vector3.ZERO
 var _sim: Simulation
 var _fleet: FleetView
 var _battle: SeaBattle
 var _sea := MeshInstance3D.new()
 var _splinters := Splinters.new()
+var _spray := BowSpray.new()
 var _white := MultiMesh.new()
 var _dark := MultiMesh.new()
 var _flash := MultiMesh.new()
@@ -70,6 +76,8 @@ func setup(sim: Simulation, fleet: FleetView) -> void:
 	add_child(_sea)
 	_splinters.setup()
 	add_child(_splinters)
+	_spray.setup()
+	add_child(_spray)
 	for one: Array in [[_white, &"smoke_white", SMOKE], [_dark, &"smoke_dark", 60], [_flash, &"flash", FLASHES]]:
 		var mm: MultiMesh = one[0]
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -142,6 +150,7 @@ func begin(battle: SeaBattle) -> void:
 	for s: BattleShip in battle.ships:
 		var w := ShipWounds.new(_fleet.ship_node(s.id))
 		_wounds[s.id] = w
+		_fleet.ship_node(s.id).sway = ShipSway.new(s.hull.half_long)
 		# nobody has mended it since the last time
 		if s.holes != [[], []]:
 			w.dress(s.holes, [[], []])
@@ -156,6 +165,10 @@ func end() -> void:
 	Waves.open(false)
 	_fleet.go_to(null)
 	_splinters.clear()
+	_spray.clear()
+	moments.clear()
+	kick = Vector3.ZERO
+	_pushed = Vector3.ZERO
 	_wounds.clear()
 	_left.clear()
 	_splashes.clear()
@@ -180,7 +193,9 @@ func show_at(part: float, delta: float, middle: Vector2) -> void:
 	Waves.roll()
 	var level := _fleet.water()
 	_sea.position = Vector3(middle.x, level, middle.y)
-	shake = maxf(shake - delta * 0.5, 0.0) * exp(-delta * 5.0)
+	shake = maxf(shake - delta * 0.35, 0.0) * exp(-delta * 3.6)
+	_pushed += (-kick * 90.0 - _pushed * 11.0) * minf(delta, 0.03)
+	kick += _pushed * minf(delta, 0.03)
 	for e: Array in _battle.events:
 		_happened(e, middle)
 	_battle.events.clear()
@@ -204,6 +219,13 @@ func show_at(part: float, delta: float, middle: Vector2) -> void:
 			if wet.w >= 0.0:
 				cannonade.splash(Vector3(wet.x, wet.y, wet.z), wet.w / BatteryView.SECOND, 1, CannonadeView.BOW)
 	_splinters.step(delta, level)
+	for s: BattleShip in _battle.ships:
+		var node := _fleet.ship_node(s.id)
+		var open := (s.holes[1] as Array).size() - (s.holes[0] as Array).size()
+		node.sway.step(delta, s.speed, s.turning, clampf(open / float(BattleShip.HOLES), -1.0, 1.0) * (1.0 - s.health()))
+		if s.at.distance_squared_to(middle) < BowSpray.NEAR * BowSpray.NEAR:
+			_spray.plough(s.id, node.hull.transform, s.hull.half_long * 0.84, s.hull.half_width, s.speed, level, delta, 1.0 if s == _battle.flagship() else 0.4)
+	_spray.step(delta, level)
 	for plop: Array in _splinters.plops:
 		_dust.append([plop[0], 0.0, -1])
 	_splinters.plops.clear()
@@ -237,8 +259,11 @@ func _happened(e: Array, middle: Vector2) -> void:
 				if b.from_ship == id and b.gun == gun and b.side == side and b.flies and not _left.has(b.id):
 					_left[b.id] = at
 			_hear(&"big_boom" if side == Cannonade.AHEAD else &"boom", at)
+			if side != Cannonade.AHEAD:
+				node.sway.bang(side, node.look.gun_ports().size())
 			if id == _battle.flagship().id:
-				shake = minf(shake + (0.2 if side == Cannonade.AHEAD else 0.05), 0.25)
+				shake = minf(shake + (0.3 if side == Cannonade.AHEAD else 0.09), 0.42)
+				_pushed += (-node.hull.basis.z if side == Cannonade.AHEAD else -node.hull.basis.x * side) * (5.0 if side == Cannonade.AHEAD else 1.1)
 		&"splash":
 			var to: Vector2 = e[2]
 			var at := Vector3(to.x, CannonadeView.height(to, _fleet.water()), to.y)
@@ -252,8 +277,10 @@ func _happened(e: Array, middle: Vector2) -> void:
 			_hear(&"sail_torn", _hull(id) * (e[2] as Vector3))
 		&"mast":
 			_break(id)
+			moments.append([&"mast", id])
 		&"struck":
 			_gave_up[id] = 0.0
+			moments.append([&"struck", id])
 
 
 func _hit(id: int, side: int, hole: Vector3, opens: bool, ball: int, middle: Vector2) -> void:
@@ -265,13 +292,15 @@ func _hit(id: int, side: int, hole: Vector3, opens: bool, ball: int, middle: Vec
 	var out := (hull.basis.x * side).normalized()
 	var way := ship.way()
 	var speed := Vector3(way.x, 0, way.y)
+	_fleet.ship_node(id).sway.hit(side, hole.x / ship.hull.half_long, hole.z > 0.9)
 	if opens:
 		_splinters.burst(_wounds[id].open(side, hole), hull, out, speed)
 	_splinters.boards(at, 11 if opens else 7, out, speed, RavenLook.WOOD[1] if ship.boat.corsair else ShipMesh.HULL[1])
 	_dust.append([at + out * 0.3, 0.0, ball])
 	_hear(&"hull_hit", at, 1.0 if opens else 0.7)
 	if id == _battle.flagship().id:
-		shake = minf(shake + 0.22, 0.5)
+		shake = minf(shake + 0.34, 0.75)
+		_pushed -= out * 3.2
 	elif Vector2(at.x, at.z).distance_to(middle) < 40.0:
 		shake = minf(shake + 0.04, 0.3)
 

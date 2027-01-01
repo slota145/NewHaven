@@ -6819,6 +6819,9 @@ func _trial(out: String, part: String) -> void:
 			game._show_curtain()
 			game.rig._process(0.05)
 	run.call(4.0)
+	if part.ends_with("_show"):
+		await _battle_show(game, mode, sea, run, out)
+		return
 	await _frames(4)
 	_save(out, "trial_1_sea")
 	mode.controls.hide()
@@ -6854,6 +6857,67 @@ func _trial(out: String, part: String) -> void:
 	run.call(1.0)
 	await _frames(3)
 	_save(out, "trial_6_alone_fires")
+
+
+## What a fight looks like in motion (trial_<kind>_show): at full speed, in a turn, a broadside seen from the helm and from the water, a hit, the end.
+func _battle_show(game: Node, mode: StrollMode, sea: BattleMode, run: Callable, out: String) -> void:
+	var b := sea.battle
+	var me := b.flagship()
+	var cam := Camera3D.new()
+	game.add_child(cam)
+	cam.fov = 50.0
+	var outside := func(name_: String, ahead: float, aside: float, high: float) -> void:
+		var along := me.ahead()
+		var eye := me.at + along * ahead + Vector2(along.y, -along.x) * aside
+		cam.look_at_from_position(Vector3(eye.x, game.fleet_view.water() + high, eye.y), Vector3(me.at.x, 5.0, me.at.y))
+		cam.make_current()
+		mode.controls.hide()
+		await _frames(2)
+		_save(out, name_)
+		mode.controls.show()
+		(game.rig.camera as Camera3D).make_current()
+	mode.controls.sails = 1.0
+	run.call(6.0)
+	await _frames(2)
+	_save(out, "show_0_speed")
+	for i: int in 9:
+		run.call(0.4)
+		await outside.call("show_1_bow_%d" % i, 24.0, 12.0, 4.0)
+	mode.controls.stick = Vector2(1, 0)
+	for k: int in 50:
+		mode.ship.step(1.0, 0.05)
+		mode.ship.place(0.05)
+		game.rig._process(0.05)
+	await _frames(2)
+	_save(out, "show_2_turn")
+	await outside.call("show_2_turn_out", -28.0, 4.0, 5.0)
+	mode.controls.stick = Vector2.ZERO
+	run.call(1.5)
+	b.fire(me, 1, Cannonade.aim(me.at, me.yaw, 1, Cannonade.beam(me.yaw, 1), 45.0))
+	for i: int in 5:
+		run.call(0.8)
+		await _frames(2)
+		_save(out, "show_3_fire_%d" % i)
+		await outside.call("show_3_fire_%d_out" % i, 34.0, -4.0, 6.0)
+	var them: BattleShip = b.ships[1]
+	sea.view._happened([&"hit", me.id, 1, Vector3(2.0, 2.0, 0.6), true, 1], me.at)
+	run.call(0.15)
+	await _frames(2)
+	_save(out, "show_4_ouch")
+	them.at = me.at + me.ahead() * 30.0 + Vector2(me.ahead().y, -me.ahead().x) * 16.0
+	game.rig.yaw = atan2(them.at.x - me.at.x, them.at.y - me.at.y) + PI
+	mode.ship.side = 0
+	b._weaken(them, roundi(them.strength * 0.7))
+	for i: int in 4:
+		run.call(0.6)
+		await _frames(2)
+		_save(out, "show_5_mast_%d" % i)
+	for s: BattleShip in b.ships:
+		if s.team == BattleShip.Team.RAVENS:
+			b._weaken(s, 9999)
+	run.call(1.0)
+	await _frames(2)
+	_save(out, "show_6_won")
 
 
 ## The panels in the game: a workshop, a house, the harbour with a ship, people, the chronicle, saves.

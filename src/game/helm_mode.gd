@@ -44,6 +44,10 @@ const REFUSED: Dictionary[int, String] = {
 	GovernorHelm.No.BUSY: "Załoga ma jeszcze coś na głowie. Spróbuj później!"}
 
 var state := State.ASHORE
+## In a battle: how much of the lean of the ship the horizon takes over, and the wider view at full speed (degrees).
+const TIPS := 0.45
+const WIDER := 7.0
+
 var helm := Helm.new()
 var _mode: StrollMode
 var _sim: Simulation
@@ -610,7 +614,18 @@ func place(delta: float) -> void:
 		# the rail goes up and down with the waves, the look only half as much
 		_mode.rig.eye.y += Waves.height(pose.x, pose.y) * 0.85
 		var t := Time.get_ticks_msec() / 1000.0
-		_mode.rig.target += Vector3(sin(t * 47.0), sin(t * 39.0 + 1.0), cos(t * 43.0)) * sea.view.shake * 0.6
+		var view := sea.view
+		_mode.rig.target += Vector3(sin(t * 47.0), sin(t * 39.0 + 1.0), cos(t * 43.0)) * view.shake * 0.6 + view.kick
+		_mode.rig.eye += view.kick + Vector3(sin(t * 41.0), sin(t * 37.0 + 1.0), cos(t * 45.0)) * view.shake * 0.25
+		# the horizon leans with the ship, as much as it lies across the view, and speed makes the sea wider
+		var sway := _fleet.ship_node(sea.battle.flag).sway
+		var along := cos(wrapf(_mode.rig.yaw + PI - pose.z, -PI, PI))
+		var k := 1.0 - exp(-delta * 4.0)
+		_mode.rig.tips = lerpf(_mode.rig.tips, -sway.roll * along * TIPS, k) + sin(t * 33.0) * view.shake * 0.012
+		_mode.rig.wider = lerpf(_mode.rig.wider, WIDER * clampf(helm.speed / Helm.TOP, 0.0, 1.2) * (1.0 - _over), k * 0.4)
+	else:
+		_mode.rig.tips = 0.0
+		_mode.rig.wider = move_toward(_mode.rig.wider, 0.0, delta * 12.0)
 
 
 func offer() -> void:

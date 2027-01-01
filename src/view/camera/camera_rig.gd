@@ -51,6 +51,9 @@ var walk_reach := WALK_DISTANCE
 var eye := Vector3.ZERO
 var eye_part := 0.0
 var sight: Callable
+## At the helm in a battle: the horizon tips (radians), and the view gets wider (degrees).
+var tips := 0.0
+var wider := 0.0
 ## The walker stands so far to the right of the middle (m): room for a panel.
 var beside := 0.0
 var _walk := 0.0
@@ -98,6 +101,8 @@ func walk(on: bool) -> void:
 		_above = ground_distance()
 	walking = on
 	if on:
+		tips = 0.0
+		wider = 0.0
 		drift = Vector2.ZERO
 		distance = walk_distance
 		_free = 1.0
@@ -279,11 +284,13 @@ func _place() -> void:
 	var near := walk_part()
 	var at := _shown_target + Vector3(0, EYES * near, 0)
 	camera.h_offset = -_shown_beside * near
-	camera.fov = lerpf(FOV, WALK_FOV, near)
+	camera.fov = lerpf(FOV, WALK_FOV + wider, near)
 	var from := at + _offset() * lerpf(1.0, _free, near) + Vector3(0, _lift * (1.0 - near), 0)
 	if eye_part > 0.0:
 		camera.global_position = from.lerp(eye, eye_part * near)
 		camera.look_at(camera.global_position - _offset(), Vector3.UP)
-		return
-	camera.global_position = from
-	camera.look_at(at, Vector3.UP)
+	else:
+		camera.global_position = from
+		camera.look_at(at, Vector3.UP)
+	if tips != 0.0:
+		camera.rotate_object_local(Vector3.BACK, tips * near)

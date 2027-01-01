@@ -12,6 +12,16 @@ const OPENS := 0.9
 ## After the last shot there is this long to look at what one has done; losers go home by themselves (s).
 const LOOKS := 5.0
 const LOSES := 6.5
+## Some moments go by more slowly: at which pace, for how long (s), and not again within so many seconds.
+const SLOWLY := 0.3
+const SLOW := 1.25
+const SLOW_LAST := 2.1
+const SELDOM := 7.0
+## Who sees a mast come down from that far has something of it (m).
+const SEES := 85.0
+## After a victory the view goes round the ship by itself (radians per second), once nobody has touched it for a while (s).
+const ROUND := 0.13
+const HANDS_OFF := 2.0
 ## Never more steps in a frame.
 const MOST := 6
 const OUTWARD := ["Wypływamy na pełne morze…", "Fale rosną, śniadanie prosi o ostrożność."]
@@ -58,6 +68,11 @@ var battle: SeaBattle
 var view: SeaBattleView
 ## 0 = open, 1 = shut.
 var curtain := 0.0
+## Seconds for which time still goes slowly.
+var slow := 0.0
+var _slow_before := 99.0
+## Somebody has fired.
+var _loud := false
 var words: Array = OUTWARD
 var _helm_mode: HelmMode
 var _mode: StrollMode
@@ -139,10 +154,12 @@ func drop() -> void:
 		_arrive_home()
 	state = State.ASHORE
 	curtain = 0.0
+	_play_along()
 
 
 func step(rudder: float, delta: float) -> void:
 	_since += delta
+	delta = _slowed(delta)
 	match state:
 		State.OUT:
 			curtain = clampf(_since / CLOSES, 0.0, 1.0)
@@ -170,7 +187,53 @@ func step(rudder: float, delta: float) -> void:
 			if curtain <= 0.0:
 				_count = maxi(_count, 1)
 	if battle:
+		_loud = _loud or not battle.balls.is_empty()
 		view.show_at(_part, delta, _helm_mode.helm.at)
+		_moments()
+		if state == State.OVER and battle.state == SeaBattle.State.WON and _mode.controls.untouched > HANDS_OFF:
+			_mode.rig.rotate_by(ROUND * delta)
+	_play_along()
+
+
+## Time as the battle feels it.
+func _slowed(delta: float) -> float:
+	_slow_before += delta
+	if slow <= 0.0:
+		return delta
+	slow = maxf(slow - delta, 0.0)
+	# it runs on again smoothly
+	var pace := lerpf(1.0, SLOWLY, smoothstep(0.0, 0.35, slow))
+	Waves.hold(delta * (1.0 - pace))
+	return delta * pace
+
+
+## What is worth a longer look.
+func _moments() -> void:
+	for m: Array in view.moments:
+		var s := battle.ship(m[1])
+		var last: bool = m[0] == &"struck" and battle.state == SeaBattle.State.WON
+		if last:
+			slow = SLOW_LAST
+			_slow_before = 0.0
+		elif m[0] == &"mast" and _slow_before > SELDOM and s.at.distance_to(_helm_mode.helm.at) < SEES:
+			slow = SLOW
+			_slow_before = 0.0
+	view.moments.clear()
+
+
+func _play_along() -> void:
+	if view == null or view.ears == null:
+		return
+	var mood := BattleMusic.Mood.NONE
+	if battle and state not in [State.HOME, State.ASHORE] and battle.ships.any(func(s: BattleShip) -> bool: return s.team == BattleShip.Team.RAVENS):
+		match battle.state:
+			SeaBattle.State.WON:
+				mood = BattleMusic.Mood.WON
+			SeaBattle.State.LOST:
+				mood = BattleMusic.Mood.LOST
+			_:
+				mood = BattleMusic.Mood.FIGHT if _loud else BattleMusic.Mood.NEAR
+	view.ears.battle.feel(mood)
 
 
 ## The curtain opens again over the bay.
@@ -216,6 +279,9 @@ func try_out(plan: BattlePlan, number: int) -> void:
 
 func _open(with: SeaBattle) -> void:
 	battle = with
+	_loud = false
+	slow = 0.0
+	_slow_before = 99.0
 	var helm := _helm_mode.helm
 	var alone := battle.line().size() < 2
 	helm.water = func(_p: Vector2) -> bool: return true
@@ -300,6 +366,7 @@ func _end_trial() -> void:
 	_mode.controls.show_fleet([] as Array[Array])
 	state = State.ASHORE
 	curtain = 1.0
+	_play_along()
 	tried.emit(_ended)
 
 
