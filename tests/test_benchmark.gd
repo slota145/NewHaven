@@ -17,7 +17,10 @@ func run() -> void:
 	var game: Node = current_scene
 	check(game.benchmark != null and not game.saver.enabled, "the game scene runs the test")
 	var reports: Array[String] = []
-	game.benchmark.finished.connect(func(r: String) -> void: reports.append(r))
+	var walls: Array[int] = [0]
+	game.benchmark.finished.connect(func(r: String) -> void:
+		walls[0] = game.runner.simulation.walls.cells.size()
+		reports.append(r))
 	var start := Time.get_ticks_msec()
 	while reports.is_empty() and Time.get_ticks_msec() - start < 90000:
 		await process_frame
@@ -25,6 +28,7 @@ func run() -> void:
 	if reports.is_empty():
 		return
 	print(reports[0])
+	check(walls[0] > 500, "with a castle (%d)" % walls[0])
 	var rows: Array[PackedStringArray] = []
 	for line: String in reports[0].split("\n"):
 		if line.contains("\t"):

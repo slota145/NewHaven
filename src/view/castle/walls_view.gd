@@ -12,7 +12,6 @@ const COPING := Color("#c3c1b9")
 const CORBEL := Color("#918f89")
 const MOSS := Color("#77804f")
 const WEED := Color("#4f5f3d")
-const FOAM := Color("#dfe9e6")
 const PAVING: Array[Color] = [Color("#b0aea7"), Color("#a5a39c"), Color("#bab7ae")]
 const JOINT := Color("#807e78")
 const LOGS: Array[Color] = [Color("#7a5433"), Color("#6b492c"), Color("#86603c")]

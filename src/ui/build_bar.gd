@@ -211,7 +211,7 @@ func _fit() -> void:
 		card.widen(each - 6.0)
 	var cards := minf(_cards.size() * each - 6.0, room)
 	_scroll.custom_minimum_size = Vector2(cards, BuildCard.SIZE.y)
-	_chest.custom_minimum_size.x = clampf(cards + 76.0, GROUPS.size() * (RING + 14.0) + 60.0, most)
+	_chest.custom_minimum_size.x = clampf(cards + 76.0, GROUPS.size() * (RING + 5.0) + 60.0, most)
 	_placing.custom_minimum_size.x = minf(most, 1120.0)
 	_at_bottom(_column)
 	_settle.call_deferred()
@@ -246,7 +246,7 @@ func _ready() -> void:
 	_column.add_child(_chest)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 5)
 	_chest.add_child(row)
 	for i: int in GROUPS.size():
 		var b := UiTheme.badge(UiTheme.RING, RING, GROUPS[i][0])
