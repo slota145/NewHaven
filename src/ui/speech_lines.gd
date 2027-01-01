@@ -805,6 +805,42 @@ const LINES: Dictionary[StringName, Array] = {
 	&"castle_map": [
 		"A tu są smoki. Nie, to plama po zupie.",
 	],
+	&"castle_fletch": [
+		"Piórko, klej, piórko. Mewa daje po jednym i każe pokwitować.",
+		"Ta poleci prosto. A tamta... tamta będzie patykiem do zupy.",
+		"Sto trzydziesta druga strzała. Albo sto trzecia. Zgubił[em|am] rachubę.",
+	],
+	&"castle_tend": [
+		"Tu troszkę smaru, tam troszkę smaru. Na mnie też.",
+		"Kto wcisnął kanapkę między koła?",
+		"Czysta jak talerz. Nie, nie jemy z niej.",
+	],
+	&"castle_teach": [
+		"Wyżej tarcza! Jeszcze wyżej! Teraz nic nie widzisz. Trochę niżej.",
+		"Za moich czasów kukły oddawały!",
+		"Dobrze! Jeszcze raz, tylko z otwartymi oczami.",
+		"Stopy! Kto zabrał ci stopy? A, są.",
+	],
+	&"castle_royal": [
+		"Chrrr... król... nie musi... wiedzieć...",
+		"Chrrr... trzymać... szyk... i poduszkę...",
+	],
+	&"castle_archer": [
+		"W sam środek! Kto patrzył? Nikt? No trudno.",
+		"Mewa siada mi na tarczy. Ufa mi bardziej niż sierżant.",
+		"Kaptur na deszcz, kaptur na słońce, kaptur na drzemkę.",
+	],
+	&"castle_gunner": [
+		"Co? Głośniej mów! Ach, zupa. Zupę słyszę.",
+		"Brwi? Odrosną. Zawsze odrastają.",
+		"Działo lubi, jak się do niego mówi. Serio.",
+	],
+	&"castle_veteran": [
+		"Król? Porządny człowiek. Chrapie jak fregata.",
+		"Ta rysa na zbroi? Długa historia. Była w niej koza.",
+		"Przepłynął[em|am] pół świata i najlepsza zupa jest tutaj.",
+		"Kapcie w królewskiej komnacie pasują na mnie co do palca. Przypadek.",
+	],
 	&"castle_recruit": [
 		"Wiadro na głowie to nie żarty. No dobrze, trochę żarty.",
 		"Drewniany miecz nie rdzewieje. Sama zaleta.",

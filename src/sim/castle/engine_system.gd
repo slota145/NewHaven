@@ -307,6 +307,7 @@ func call_drill(id: int) -> bool:
 	if why != "":
 		_sim.events.command_failed.emit(why)
 		return false
+	_sim.garrison.clears(id)
 	_begin_drill(e, true)
 	return true
 
@@ -576,7 +577,7 @@ func _look_after() -> void:
 	for e: CastleEngine in list.values():
 		if e.phase == CastleEngine.Phase.WAITS:
 			_pay(e)
-		if e.work or e.id == manned or busy >= AT_ONCE or not _may_begin():
+		if e.work or e.id == manned or _sim.garrison.tends(e.id) or busy >= AT_ONCE or not _may_begin():
 			continue
 		if e.phase == CastleEngine.Phase.BUILDS:
 			e.work = CastleEngine.Work.new()
@@ -595,6 +596,7 @@ func _begin_drill(e: CastleEngine, called: bool) -> void:
 	e.work.since = _sim.tick
 	@warning_ignore("integer_division")
 	e.last_day = _sim.tick / 1440
+	_sim.garrison.calls_gunners(need(e))
 
 
 static func need(e: CastleEngine) -> int:
@@ -640,7 +642,9 @@ func _step_work(e: CastleEngine) -> void:
 	var t := _sim.tick - w.start
 	var every := CastleEngine.ROUND[e.kind]
 	if there == 0 or t >= every * CastleEngine.SHOTS + CHEER:
-		e.drills += 1 if there > 0 else 0
+		if there > 0:
+			e.drills += 1
+			_sim.garrison.drilled(w.crew)
 		e.work = null
 		return
 	@warning_ignore("integer_division")
@@ -671,13 +675,23 @@ func _crew_shoots(e: CastleEngine, k: int) -> void:
 		_shoot(e, e.at() + e.way() * CastleEngine.NEAR[e.kind], false, true)
 		return
 	var to := e.target(goal)
-	if (h & 1023) / 1023.0 > skill(e):
+	if (h & 1023) / 1023.0 > sureness(e):
 		to += Vector2.from_angle(((h >> 10) & 255) / 255.0 * TAU) * lerpf(3.0, 5.5, ((h >> 18) & 255) / 255.0)
 	_shoot(e, to, false, in_the_way(e, to) != "")
 
 
 static func skill(e: CastleEngine) -> float:
 	return 0.4 + 0.07 * mini(e.drills, 7)
+
+
+## The same today, with this crew: a gunner knows how, and a clean engine does what it is told.
+func sureness(e: CastleEngine) -> float:
+	var out := skill(e)
+	if e.work and _sim.garrison.with_gunner(e.work.crew):
+		out += SoldierCrafts.SURE
+	if e.tended == _sim.calendar.day(_sim.tick):
+		out += SoldierCrafts.TENDED
+	return minf(out, 0.98)
 
 
 # --- those who do it ----------------------------------------------------------------------------------------
@@ -690,6 +704,8 @@ func set_out(c: Citizen) -> bool:
 		return false
 	for e: CastleEngine in list.values():
 		if e.work == null or e.work.start >= 0 and e.work.drill or e.work.crew.size() >= need(e):
+			continue
+		if e.work.drill and _sim.garrison.yields(c, e.work, need(e)):
 			continue
 		var way := way_of(e)
 		if way == null or way.foot != c.cell and _sim.paths.route(c.cell, way.foot).is_empty():

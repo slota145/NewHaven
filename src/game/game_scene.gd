@@ -480,6 +480,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	garrison_view.rig = rig
 	garrison_view.people = citizens_view
 	garrison_view.buildings = buildings_view
+	garrison_view.engines = engines_view
 	citizens_view.garrison = garrison_view
 	bear.rig = rig
 	hens.rig = rig

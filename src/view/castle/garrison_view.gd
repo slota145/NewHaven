@@ -4,7 +4,7 @@ extends Node3D
 ## that moves: dummies that take their blows, arrows, the crank of the well, the kettle, the evening fire, the flag over the
 ## keep, and a gull with its own ideas about push-ups. All of it follows the ticks of the simulation.
 
-const OUTFITS: Array[StringName] = [PersonMeshes.RECRUIT, PersonMeshes.RECRUIT_HELMET, PersonMeshes.PADDED, PersonMeshes.SOLDIER, PersonMeshes.CASTLE_SERGEANT]
+const OUTFITS: Array[StringName] = [PersonMeshes.RECRUIT, PersonMeshes.RECRUIT_HELMET, PersonMeshes.PADDED, PersonMeshes.SOLDIER, PersonMeshes.CASTLE_SERGEANT, PersonMeshes.ARCHER, PersonMeshes.GUNNER, PersonMeshes.VETERAN]
 const D := Garrison.Does
 const FAR := 190.0
 ## Seconds of a tick, as far as gestures are concerned.
@@ -48,6 +48,7 @@ const BUCKET_HIGH := 1.28
 var rig: CameraRig
 var people: CitizensView
 var buildings: BuildingsView
+var engines: EnginesView
 
 var _sim: Simulation
 var _clock: SimClock
@@ -96,6 +97,19 @@ static func sits_on(pose: float) -> bool:
 
 static func tool_of(outfit: StringName, pose: float) -> StringName:
 	var wood := outfit in [PersonMeshes.RECRUIT, PersonMeshes.RECRUIT_HELMET, PersonMeshes.PADDED]
+	if outfit == PersonMeshes.ARCHER or outfit == PersonMeshes.GUNNER:
+		var bow := outfit == PersonMeshes.ARCHER
+		match floori(pose / 2.0) * 2:
+			284, 286, 292:
+				return &"bow_rest" if bow else &"sponge_rest"
+			288, 290:
+				return &"bow_lamp" if bow else &"sponge_lamp"
+			294:
+				return &"bow_rest" if bow else &"spear_lean"
+			366:
+				return &"fletch" if bow else &"sword_whet"
+	if pose >= BatteryView.HAT and pose < BatteryView.LAST + 2.0:
+		return BatteryView.tool_of(pose)
 	match floori(pose / 2.0) * 2:
 		208:
 			return &"lamp_pole"
@@ -150,7 +164,7 @@ func works(c: Citizen) -> bool:
 ## Nobody stands in the air where a roof has been taken away to look inside.
 func hides(c: Citizen) -> bool:
 	var p := _sim.garrison.posts[c.id]
-	if p.does != D.TERRACE or buildings == null:
+	if not p.does in [D.TERRACE, D.ROYAL] or buildings == null:
 		return false
 	return buildings.is_open(_sim.garrison.spots()[p.key].building)
 
@@ -168,6 +182,8 @@ func look(c: Citizen, time: float, tall := 1.0) -> Array:
 		return _with_torches(s, p, time)
 	if s.building:
 		return _in_building(c, p, s, since, left, travel, tall)
+	if s.does == D.TEND and engines and _sim.engines.list.has(s.engine):
+		return engines.tending(_sim.engines.list[s.engine], s.way, since, left, travel)
 	var way := s.way
 	if way and minf(since, left) < travel:
 		return _up_there(c, way, minf(since, left) * way.long / travel, left < since, p.does)
@@ -338,6 +354,16 @@ static func path(does: int, index: int) -> Array:
 		D.SHARPEN:
 			points = [Vector3(0.3, T, 3.4), Vector3(-3.4, T, 0.1), CourtyardModels.STONE_AT + Vector3(0.55, 0, -0.1), CourtyardModels.STONE_AT + Vector3(0.02, 0, -0.33)]
 			yaw = 0.6
+		D.FLETCH:
+			points = [Vector3(0.3, T, 3.4), Vector3(-2.3, T, 2.05), CourtyardModels.FLETCHER + Vector3(0.45, 0, 0), CourtyardModels.FLETCHER + Vector3(0.06, 0, 0)]
+			yaw = PI * 0.5
+		D.TEACH:
+			points = [Vector3(0.3, T, 3.4), Vector3(-0.9, T, 2.1), Vector3(-2.2, T, -0.25)]
+			yaw = PI
+		D.ROYAL:
+			var f := KeepModels.FLOOR
+			var up := KeepModels.ROYAL
+			points = [Vector3(-1.0, 0.05, 5.6), Vector3(-1.0, f, 2.9), Vector3(-1.0, f, 0.55), Vector3(-4.3, f, 0.5), Vector3(-4.6, f, 0.8), Vector3(-4.6, up, 0.7), Vector3(-3.4, up, -0.4), Vector3(-2.7, up, -3.3)]
 		D.DRUM:
 			points = [Vector3(-1.0, 0.05, 5.6), Vector3(-1.0, KeepModels.FLOOR, 2.9), Vector3(0.35, KeepModels.FLOOR, 2.15)]
 		D.POLISH:
@@ -425,7 +451,7 @@ func undressed(c: Citizen) -> bool:
 	if c.act != Citizen.Act.SOLDIER or c.walk:
 		return false
 	var p: Garrison.Post = _sim.garrison.posts.get(c.id)
-	return p != null and p.came >= 0 and p.does in [D.BUNK, D.PEW] and now() > p.came + 6.0
+	return p != null and p.came >= 0 and p.does in [D.BUNK, D.PEW, D.ROYAL] and now() > p.came + 6.0
 
 
 func _in_building(c: Citizen, p: Garrison.Post, s: Garrison.Spot, since: float, left: float, travel: int, tall: float) -> Array:
@@ -460,10 +486,10 @@ func _in_building(c: Citizen, p: Garrison.Post, s: Garrison.Spot, since: float, 
 		to += done[2] as Vector3
 	if seat >= 0.0:
 		to.y = seat - CitizensView.SITTING * tall
-	var out_ := _placed(b, to, float(all[1]), done[0])
+	var out_ := _placed(b, to, _looks_at(b, t, to) if s.does == D.TEACH else float(all[1]), done[0])
 	if s.does == D.PUSHUPS:
 		out_[2] = Basis(Vector3.RIGHT, lowered(float(done[0]) - PUSHUP))
-	elif s.does in [D.NAP, D.BUNK]:
+	elif s.does in [D.NAP, D.BUNK, D.ROYAL]:
 		out_[2] = Basis(Vector3.RIGHT, -PI * 0.5)
 	return out_
 
@@ -516,6 +542,13 @@ func _at_it(c: Citizen, p: Garrison.Post, s: Garrison.Spot, t: float, _tall: flo
 			var y := CastleHouseModels.FLOOR + CastleHouseModels.BEDS[s.index / 4] + 0.19
 			var from: Vector3 = (path(s.does, s.index)[0] as Array[Vector3])[-1]
 			return [FLAT, -1.0, Vector3(CastleHouseModels.BUNKS[n], y, CastleHouseModels.BUNK_Z.y - 0.1) - from]
+		D.ROYAL:
+			var from: Vector3 = (path(s.does, 0)[0] as Array[Vector3])[-1]
+			return [FLAT, -1.0, Vector3(-4.62, KeepModels.ROYAL + 0.72, -3.5) - from]
+		D.FLETCH:
+			return [WHET + fposmod(t / 6.0, 1.0) * 0.998, CourtyardModels.SEAT]
+		D.TEACH:
+			return [_lesson(c, t), -1.0]
 		D.BOOTS:
 			return [SHINES + fposmod(t / 8.0 + s.index * 0.4, 1.0) * 0.998, CastleHouseModels.FLOOR + CastleHouseModels.SEAT]
 		D.PEW:
@@ -537,6 +570,36 @@ func _at_it(c: Citizen, p: Garrison.Post, s: Garrison.Spot, t: float, _tall: flo
 		D.TERRACE:
 			return [_watch(c, p, s, t), -1.0]
 	return [0.0, -1.0]
+
+
+## Orders, hands on the hips, and now and then applause: nobody has died of a kind word yet.
+static func _lesson(c: Citizen, t: float) -> float:
+	var n := floori(t / 6.0)
+	var u := fposmod(t / 6.0, 1.0) * 0.998
+	match absi(hash(Vector2i(n, c.id))) % 5:
+		0:
+			return BatteryView.CLAPS + fposmod(t * 1.3, 1.0) * 0.998
+		1, 2:
+			return Idling.HIPS + u
+	return WatchView.ORDERS + u
+
+
+## Who the old one looks at just now (radians in the space of the yard): somebody who is practising.
+func _looks_at(b: Building, t: float, from: Vector3) -> float:
+	var at: Array[Vector3] = []
+	for i: int in 2:
+		if _here.has(Vector3i(b.id, D.DUMMY, i)):
+			at.append(CourtyardModels.DUMMIES[i])
+		if _here.has(Vector3i(b.id, D.BOW, i)):
+			at.append(Vector3(-3.3, T, CourtyardModels.TARGETS[i].z))
+		if _here.has(Vector3i(b.id, D.SPAR, i)):
+			at.append(CourtyardModels.RING)
+	if _here.has(Vector3i(b.id, D.PUSHUPS, 0)):
+		at.append(Vector3(-0.1, T, 0.1))
+	if at.is_empty():
+		return PI * 0.5 + 0.4 * sin(t * 0.3)
+	var to := at[posmod(floori(t / 12.0), at.size())] - from
+	return atan2(to.x, to.z)
 
 
 ## How far along the line somebody hangs up the piece of this number.
@@ -836,17 +899,21 @@ func _yard(b: Building, time: float) -> void:
 		_put(&"gull", BuildingModels.within(b, Transform3D(Basis(Vector3.UP, PI + 0.5 * signf(sin(_seconds * 0.9))), at + back)))
 
 
-## Up to four in the straw; one in five misses, and nobody has seen it.
+## Up to four in the straw; one in five misses, and nobody has seen it. An archer does not miss, and the gull knows it.
 func _arrows(b: Building, lane: int, t: float) -> void:
 	if t < 0.0:
 		return
 	var shot := floori((t - SHOT * LOOSE) / SHOT) + 1
 	var target := CourtyardModels.TARGETS[lane]
+	var who: Garrison.Soldier = _sim.garrison.soldiers.get(_people.get(Vector3i(b.id, D.BOW, lane), 0))
+	var master := who != null and who.craft == SoldierCrafts.Craft.ARCHER
+	if master and t > 9.0 and not _sim.watch.is_night():
+		_put(&"gull", BuildingModels.within(b, Transform3D(Basis(Vector3.UP, -PI * 0.5 + 0.5 * signf(sin(_seconds * 0.7))), target + Vector3(0.02, CourtyardModels.TARGET_HIGH + 0.55, 0))))
 	for k: int in mini(shot, 5):
 		var n := shot - 1 - k
-		var misses := absi(hash(Vector3i(n, lane, b.id))) % 5 == 0
+		var misses := not master and absi(hash(Vector3i(n, lane, b.id))) % 5 == 0
 		var a := absf(hash(Vector2i(n, lane + 7)) % 628) * 0.01
-		var r := 0.1 + 0.07 * (n % 5)
+		var r := 0.03 + 0.022 * (n % 5) if master else 0.1 + 0.07 * (n % 5)
 		var to := target + Vector3(-0.14, CourtyardModels.TARGET_HIGH + sin(a) * r, cos(a) * r)
 		if misses:
 			to = target + Vector3(-1.2, 0.05, 0.75 * signf(cos(a)))

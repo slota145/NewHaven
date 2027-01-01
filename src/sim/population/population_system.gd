@@ -55,6 +55,17 @@ func land_settlers(families: int, children: int, cell: int, tick: int, gap: int)
 	return n
 
 
+## One old person without a family, who goes ashore at the cell and lives somewhere else than in a house (KingsVeteran).
+func add_guest(older_days: int, cell: int) -> Citizen:
+	var b := _sim.balance
+	var c := _new_citizen(_sim.rng.randf() < 0.5, _new_family_name(), _sim.tick - (b.childhood_days + b.adulthood_days + older_days) * GameCalendar.MINUTES_PER_DAY)
+	c.cell = cell
+	c.act = Citizen.Act.ABOARD
+	c.bundle = true
+	c.until_tick = _sim.tick + 4
+	return c
+
+
 ## A family leaves for good, with everything about it as data.
 func take_family(id: int) -> Dictionary:
 	var h: Household = households.get(id)
@@ -251,7 +262,7 @@ func _form_couples() -> void:
 	var men: Array[Citizen] = []
 	for id: int in citizens:
 		var c: Citizen = citizens[id]
-		if c.stage != Citizen.Stage.CHILD and c.partner_id == 0 and not _sim.explorers.moving(c):
+		if c.stage != Citizen.Stage.CHILD and c.partner_id == 0 and not _sim.explorers.moving(c) and not _sim.garrison.veteran.is_one(c):
 			(women if c.female else men).append(c)
 	for woman: Citizen in women:
 		var free := free_dwellings().size() - homeless().size()

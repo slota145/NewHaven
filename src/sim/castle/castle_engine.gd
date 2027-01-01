@@ -74,6 +74,8 @@ var phase := Phase.WAITS
 var built := 0
 var drills := 0
 var last_day := -1
+## The day somebody cleaned and greased it last.
+var tended := -1
 ## [x, z, Target, tick it was hit (-1 = it stands)].
 var targets: Array[Array] = []
 var work: Work
@@ -161,7 +163,7 @@ func to_array() -> Array:
 	var flying: Array = []
 	for s: Shot in shots:
 		flying.append_array([s.tick, s.to.x, s.to.y, int(s.governor), int(s.cheese), int(s.dry), int(s.landed)])
-	return [id, kind, spot.x, spot.y, floor_cm, turn, phase, built, drills, last_day, aims, w, flying, count, charges]
+	return [id, kind, spot.x, spot.y, floor_cm, turn, phase, built, drills, last_day, aims, w, flying, count, charges, tended]
 
 
 static func from_array(a: Array) -> CastleEngine:
@@ -200,4 +202,5 @@ static func from_array(a: Array) -> CastleEngine:
 		e.shots.append(s)
 	e.count = int(a[13])
 	e.charges = int(a[14])
+	e.tended = int(a[15]) if a.size() > 15 else -1
 	return e

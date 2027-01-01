@@ -240,7 +240,7 @@ func _about_castle(c: Citizen, out: Dictionary[StringName, float]) -> bool:
 		out[StringName("castle_" + String(Garrison.Does.keys()[p.does]).to_lower())] = 14.0
 	if not _sim.garrison.has(c):
 		return false
-	out[&"castle_sergeant" if _sim.garrison.is_sergeant(c) else &"castle_soldier" if _sim.garrison.rank_of(c) == 3 else &"castle_recruit"] = 5.0
+	out[&"castle_sergeant" if _sim.garrison.is_sergeant(c) else &"castle_soldier" if _sim.garrison.rank_of(c) == 3 else ([&"castle_archer", &"castle_gunner", &"castle_veteran"] as Array[StringName])[_sim.garrison.rank_of(c) - 5] if _sim.garrison.rank_of(c) > 4 else &"castle_recruit"] = 5.0
 	return true
 
 

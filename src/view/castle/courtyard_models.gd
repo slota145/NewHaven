@@ -29,6 +29,8 @@ const TARGETS: Array[Vector3] = [Vector3(4.2, TOP, 1.25), Vector3(4.2, TOP, 2.85
 const TARGET_HIGH := 1.05
 const RING := Vector3(2.6, TOP, -1.9)
 const RING_R := 1.75
+## Where archers make their arrows, behind those who shoot.
+const FLETCHER := Vector3(-4.3, TOP, 2.05)
 const STONE_AT := Vector3(-4.2, TOP, -0.35)
 
 static var _kept: Dictionary[String, ArrayMesh] = {}
@@ -277,6 +279,21 @@ static func _yard(m: MeshBuilder, detail: bool, done: float) -> void:
 	m.box(s + Vector3(-0.17, SEAT - TOP, -0.52), s + Vector3(0.17, SEAT - TOP + 0.02, -0.18), Color("#d3a873", 0.0))
 	m.box(s + Vector3(-0.25, 0, 0.3), s + Vector3(0.25, 0.3, 0.7), _stone(2, 2))
 	PortMeshes._barrel(m, Vector3(-4.35, TOP, -3.1))
+	# a stool and a basket full of arrows, some with feathers still missing
+	var a := FLETCHER
+	m.box(a + Vector3(-0.2, SEAT - TOP - 0.07, -0.2), a + Vector3(0.2, SEAT - TOP, 0.2), LIGHT, true)
+	for x: float in [-0.15, 0.15]:
+		for z: float in [-0.15, 0.15]:
+			m.beam(a + Vector3(x, 0, z), a + Vector3(x * 0.8, SEAT - TOP - 0.06, z * 0.8), 0.06, WOOD)
+	var k := a + Vector3(0.1, 0, -0.52)
+	m.box(k + Vector3(-0.15, 0, -0.15), k + Vector3(0.15, 0.36, 0.15), Color("#b98d4c", 0.0), true)
+	m.box(k + Vector3(-0.17, 0.3, -0.17), k + Vector3(0.17, 0.38, 0.17), WOOD)
+	for i: int in 7:
+		var at := k + Vector3(-0.09 + 0.09 * (i % 3), 0.3, -0.08 + 0.08 * floori(i / 3.0))
+		var tip := at + Vector3(0.05 * ((i * 2) % 3 - 1), 0.5, 0.04 * (i % 3 - 1))
+		m.beam(at, tip, 0.02, LIGHT)
+		if i % 3 != 2:
+			m.box(tip - Vector3(0.03, 0.14, 0.008), tip + Vector3(0.03, 0.0, 0.008), Color("#f4f0e6", 0.0))
 	for i: int in 3:
 		PortMeshes._bucket(m, Vector3(-4.35 + 0.42 * (i % 2), TOP + (0.3 if i == 2 else 0.0), 2.9 + 0.35 * (1 if i == 1 else 0)))
 

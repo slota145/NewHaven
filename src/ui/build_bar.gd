@@ -506,7 +506,7 @@ func _refresh_engine() -> void:
 		_kinds.choose(e.kind)
 		_drill.disabled = e.phase != CastleEngine.Phase.READY or e.work != null
 		_turn.disabled = e.work != null and e.work.start >= 0
-		var what := "ćwiczenia za nią: %d, celność załogi %d%%" % [e.drills, roundi(EngineSystem.skill(e) * 100.0)]
+		var what := "ćwiczenia za nią: %d, celność załogi %d%%" % [e.drills, roundi(_sim.engines.sureness(e) * 100.0)]
 		if e.phase == CastleEngine.Phase.WAITS:
 			what = "czeka, brakuje: " + UiStyle.cost_text(_sim.stockpile.missing(EngineSystem.cost_of(e.kind)), _goods)
 		elif e.phase == CastleEngine.Phase.BUILDS:

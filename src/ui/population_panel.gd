@@ -108,6 +108,9 @@ func _refresh() -> void:
 		for id: int in pop.households:
 			var h: Household = pop.households[id]
 			lines.append("%s %s" % [UiTheme.inline("symbols/" + ("house" if h.dwelling_id else "moon"), 22), family_text(_sim, h)])
+		var old := _sim.garrison.veteran.here()
+		if old:
+			lines.append("%s %s — %s (donżon)" % [UiTheme.inline("symbols/people", 22), old.full_name(), KingsVeteran.title(old.female)])
 	else:
 		for entry: Dictionary in _sim.chronicle.latest(40):
 			lines.append("%s %s" % [UiTheme.inline("symbols/" + ChronicleText.symbol(str(entry.get("k", ""))), 22),

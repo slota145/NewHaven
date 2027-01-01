@@ -3221,7 +3221,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 		woods = 1 if _sim.forestry.jobs[c.id].kind == Forestry.Kind.FELL else 2
 	elif c.act == Citizen.Act.DIG:
 		woods = 3
-	elif c.act == Citizen.Act.ENGINE:
+	elif c.act == Citizen.Act.ENGINE and _sim.garrison.rank_of(c) != 6:
 		woods = 4
 	elif _sim.garrison.has(c):
 		woods = 5 + _sim.garrison.rank_of(c)
@@ -3237,7 +3237,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	l.leads = leads
 	l.robe = c.act == Citizen.Act.BATH
 	l.woods = woods
-	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.DIGGER if woods == 3 else PersonMeshes.ENGINEER if woods == 4 else GarrisonView.OUTFITS[woods - 5] if woods >= 5 and not at_home and c.stage == Citizen.Stage.ADULT else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
+	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.DIGGER if woods == 3 else PersonMeshes.ENGINEER if woods == 4 else GarrisonView.OUTFITS[woods - 5] if woods >= 5 and not at_home and (c.stage == Citizen.Stage.ADULT or woods == 12) else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
 	l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
 	l.hair = hair_of(c, l.outfit)
 	l.colours = look_of(c, 0.0)
@@ -3246,7 +3246,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 		# slim, broad or with a belly
 		l.width = Vector3(0.94 + (h & 7) * 0.022, 1.0, 0.94 + ((h >> 3) & 7) * 0.025)
 		if not c.female:
-			l.beard = PersonMeshes.BEARDS.find(&"big_moustache") if l.outfit == PersonMeshes.SERGEANT else PersonMeshes.BEARDS.find(&"beard") if l.outfit == PersonMeshes.CASTLE_SERGEANT else (h >> 6) % 3 if c.stage != Citizen.Stage.ELDER else mini((h >> 6) % 3, 1)
+			l.beard = PersonMeshes.BEARDS.find(&"big_moustache") if l.outfit == PersonMeshes.SERGEANT else PersonMeshes.BEARDS.find(&"beard") if l.outfit in [PersonMeshes.CASTLE_SERGEANT, PersonMeshes.VETERAN] else (h >> 6) % 3 if c.stage != Citizen.Stage.ELDER else mini((h >> 6) % 3, 1)
 	_looks[c.id] = l
 	return l
 
@@ -3314,7 +3314,7 @@ func _in_open(c: Citizen, inside: Indoors) -> bool:
 func _rain_wear(c: Citizen, l: Look, inside: Indoors) -> Array[int]:
 	if inside != Indoors.YARD and not _in_open(c, inside) or _crafts.has(c.building_id) and inside == Indoors.WORK:
 		return NOTHING
-	if l.outfit in [WatchHouseModels.HOUSE, PersonMeshes.SERGEANT, PersonMeshes.SOLDIER, PersonMeshes.CASTLE_SERGEANT]:
+	if l.outfit in [WatchHouseModels.HOUSE, PersonMeshes.SERGEANT, PersonMeshes.SOLDIER, PersonMeshes.CASTLE_SERGEANT, PersonMeshes.ARCHER, PersonMeshes.GUNNER, PersonMeshes.VETERAN]:
 		return [PersonMeshes.OVER + PersonMeshes.OUTFITS.find(l.outfit)]
 	return CAPE_ONLY if PersonMeshes.has_hat(l.outfit) else HOODED
 

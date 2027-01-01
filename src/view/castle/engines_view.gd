@@ -757,6 +757,44 @@ func look(c: Citizen, time: float) -> Array:
 	return _at_it(c, e, j, h, time)
 
 
+## Somebody with a rag and grease (Garrison.Does.TEND): up, round the engine from place to place, and down again.
+func tending(e: CastleEngine, way: CastleWay, since: float, left: float, travel: int) -> Array:
+	var r := (HOME[e.kind][0] as Vector2).y
+	# [where, what, which way]
+	var places: Array[Array] = [[HOME[e.kind][0], BatteryView.RUB, INF], [Vector2(PI, r), BatteryView.KNEEL, INF], [HOME[e.kind][1], BatteryView.RUB, INF], [Vector2(-1.9, r), BatteryView.KNEEL, INF]]
+	if e.kind == CastleEngine.Kind.CANNON:
+		places.append([Vector2(1.0, 1.2), BatteryView.RAM, 0.0])
+	if minf(since, left) < travel:
+		var h := Hand.new()
+		h.spot = HOME[e.kind][0]
+		return _on_the_way(e, h, way, minf(since, left) * way.long / travel, left < since)
+	const STAYS := 7.0
+	const GOES := 2.2
+	var t := (since - travel) * SECOND
+	var last := (left - travel) * SECOND
+	var n := floori(t / STAYS)
+	var u := clampf((fposmod(t, STAYS) - STAYS + GOES) / GOES, 0.0, 1.0)
+	var here := places[n % places.size()]
+	var next := places[(n + 1) % places.size()]
+	if last < GOES:
+		# back to where the way down begins
+		if u > 0.0:
+			here = next
+		next = places[0]
+		u = 1.0 - last / GOES
+	elif last < GOES * 2.0:
+		u = 0.0
+	var a: Vector2 = here[0]
+	var b: Vector2 = next[0]
+	var turn := wrapf(b.x - a.x, -PI, PI)
+	var far := Vector2(turn * r, b.y - a.y).length()
+	if u > 0.0 and far > 0.1:
+		var at := _world(e, Vector2(a.x + turn * u, lerpf(a.y, b.y, u)))
+		return [Vector4(at.x, at.y, at.z, e.yaw() + a.x + turn * u + signf(turn) * PI * 0.5), 1.0 + fposmod(far * u / STRIDE, 1.0) * 0.998, Basis.IDENTITY]
+	var at := _world(e, a)
+	return [Vector4(at.x, at.y, at.z, e.yaw() + (a.x + PI if float(here[2]) == INF else float(here[2]))), float(here[1]) + fposmod(t * 0.5, 1.0) * 0.998, Basis.IDENTITY]
+
+
 func _world(e: CastleEngine, spot: Vector2) -> Vector3:
 	var a := e.yaw() + spot.x
 	# a trebuchet has a floor of its own

@@ -231,6 +231,20 @@ static func line(entry: Dictionary) -> String:
 			return "%s dostaje pierwszą miskę gęstej zupy z zamkowej kuchni. Łyżka stoi w niej sama. Kucharz udaje, że tak miało być." % a
 		"first_bell":
 			return "Bim, bam! Dzwon w kaplicy zabił po raz pierwszy. Słychać go w całej osadzie, tylko mewa na dzwonnicy niczego nie zauważyła."
+		"first_archer_f":
+			return "%s trafia w sam środek tarczy tyle razy, że dostaje niebieski kaptur i kołczan. Mamy pierwszą łuczniczkę!" % a
+		"first_archer_m":
+			return "%s trafia w sam środek tarczy tyle razy, że dostaje niebieski kaptur i kołczan. Mamy pierwszego łucznika!" % a
+		"first_gunner_f":
+			return "%s zna już każdą śrubkę w naszych machinach. Mamy pierwszą kanonierkę, tę z fartuchem, nie z żaglem!" % a
+		"first_gunner_m":
+			return "%s zna już każdą śrubkę w naszych machinach. Mamy pierwszego kanoniera! Mówić do niego trzeba głośno." % a
+		"veteran_landed_f", "veteran_landed_m":
+			return "Ze statku króla %s %s z kufrem i długim płaszczem. Pierwsze pytanie: gdzie tu jest zupa?" % ["zeszła" if entry["k"] == "veteran_landed_f" else "zszedł", a]
+		"veteran_home_f", "veteran_home_m":
+			return "%s rozgląda się po donżonie i wybiera pokój. Ten z koroną nad łóżkiem. Kapcie pasują." % a
+		"first_lesson":
+			return "Pierwsza lekcja u weterana! Wszyscy ćwiczą dwa razy szybciej, głównie ze strachu przed opowieścią o kozie."
 		"first_torch":
 			return "Na murach zapłonęła pierwsza pochodnia. Z morza wygląda to tak, jakby zamek otworzył oczy."
 		"first_relief":
@@ -391,7 +405,7 @@ static func symbol(kind: String) -> String:
 			return "letter"
 		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon":
 			return "hammer"
-		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese", "first_recruit_f", "first_recruit_m", "first_soldier_f", "first_soldier_m", "first_sergeant_f", "first_sergeant_m", "garrison_grown", "first_soup", "first_bell", "first_torch", "first_relief":
+		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese", "first_recruit_f", "first_recruit_m", "first_soldier_f", "first_soldier_m", "first_sergeant_f", "first_sergeant_m", "first_archer_f", "first_archer_m", "first_gunner_f", "first_gunner_m", "veteran_landed_f", "veteran_landed_m", "veteran_home_f", "veteran_home_m", "first_lesson", "garrison_grown", "first_soup", "first_bell", "first_torch", "first_relief":
 			return "shield"
 		"ship_arms", "ship_disarms", "ship_dressed":
 			return "anchor"

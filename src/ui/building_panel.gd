@@ -57,6 +57,7 @@ var _dress: Button
 var _salute: Button
 ## How many soldiers the castle would like to have (the donjon).
 var _soldiers: Stepper
+var _veteran: Button
 var _reserve: Button
 ## Adding a wing, tower, … to an older building: the question, its price, and the choice of the side.
 var _extend: Button
@@ -183,6 +184,9 @@ func _ready() -> void:
 	_soldiers = Stepper.new("Ogłoś nabór", 0, Garrison.MOST)
 	_soldiers.changed.connect(func(value: int) -> void: _sim.submit(GarrisonCommand.new(value)))
 	stack.add_child(_soldiers)
+	_veteran = UiStyle.button("Weteran od króla: %d złota i przeszywanica" % KingsVeteran.COSTS[&"gold"], Vector2(0, 48), 17)
+	_veteran.pressed.connect(func() -> void: _sim.submit(VeteranCommand.new()))
+	stack.add_child(_veteran)
 	_salute = UiStyle.button("Salutuj!", Vector2(0, 50), 19)
 	_salute.pressed.connect(func() -> void: _sim.submit(SaluteCommand.new(_id)))
 	stack.add_child(_salute)
@@ -450,6 +454,17 @@ func _add_garrison(lines: PackedStringArray, b: Building) -> void:
 		lines.append(people + "Nikt tu jeszcze nie służy. Ogłoś nabór: ile osób, tyle przyjdzie.")
 	else:
 		lines.append(people + "Załoga: %d z %d, w pełnym rynsztunku: %d." % [g.soldiers.size(), g.wanted, g.armed()])
+	var archers := g.count_of(SoldierCrafts.Craft.ARCHER)
+	var gunners := g.count_of(SoldierCrafts.Craft.GUNNER)
+	if archers or gunners:
+		lines.append("Łucznicy: %d. Kanonierzy: %d." % [archers, gunners])
+	elif g.armed():
+		lines.append("Kto dużo strzela do tarczy, zostaje łucznikiem. Kto ćwiczy przy machinach, kanonierem.")
+	var old := g.veteran.here()
+	if old:
+		lines.append("%s %s: kto ćwiczy pod %s okiem, uczy się dwa razy szybciej." % [KingsVeteran.title(old.female).capitalize().left(1) + KingsVeteran.title(old.female).substr(1), old.given_name, "jej" if old.female else "jego"])
+	elif g.veteran.coming:
+		lines.append("Weteran pakuje kufer. Przypłynie najbliższym statkiem króla.")
 	if g.wanted > g.soldiers.size():
 		lines.append("Ochotnicy zgłaszają się od rana do wieczora, jeden po drugim.")
 	var left := _sim.workforce.hands() - maxi(g.wanted - g.soldiers.size(), 0)
@@ -480,7 +495,7 @@ const DOING: Dictionary[int, String] = {Garrison.Does.ENLIST: "zgłaszają się"
 	Garrison.Does.TERRACE: "widok z tarasu", Garrison.Does.DUMMY: "walka z kukłą", Garrison.Does.BOW: "strzelanie z łuku", Garrison.Does.SPAR: "szermierka", Garrison.Does.PUSHUPS: "pompki", Garrison.Does.SHARPEN: "ostrzenie broni",
 	Garrison.Does.POLISH: "czyszczenie tarczy", Garrison.Does.WELL: "woda ze studni", Garrison.Does.SOUP: "zupa", Garrison.Does.CARDS: "karty", Garrison.Does.FIRE: "ognisko", Garrison.Does.NAP: "drzemka", Garrison.Does.MAP: "narada nad mapą", Garrison.Does.DRUM: "nabór z bębnem",
 	Garrison.Does.DINNER: "obiad z kuchni", Garrison.Does.BUNK: "sen w koszarach", Garrison.Does.BOOTS: "pastowanie butów", Garrison.Does.WASH: "pranie", Garrison.Does.PEW: "cisza w kaplicy", Garrison.Does.BELL: "bicie w dzwon",
-	Garrison.Does.TORCH: "zapalanie pochodni", Garrison.Does.RELIEF: "zmiana warty"}
+	Garrison.Does.TORCH: "zapalanie pochodni", Garrison.Does.RELIEF: "zmiana warty", Garrison.Does.FLETCH: "robienie strzał", Garrison.Does.TEND: "smarowanie machin", Garrison.Does.TEACH: "lekcja", Garrison.Does.ROYAL: "sen w łóżku króla"}
 
 
 ## Barracks, kitchen and chapel: who is there just now, and what waits.
@@ -535,6 +550,7 @@ func _refresh() -> void:
 	_board.visible = b.done and def != null and def.office
 	_dress.visible = b.done and def != null and def.slip and not ShipWorkshopPanel.ships(_sim).is_empty()
 	_soldiers.visible = b.done and b.def_id == Garrison.KEEP
+	_veteran.visible = _soldiers.visible and not _sim.garrison.veteran.coming and _sim.garrison.veteran.id == 0 and not _sim.garrison.soldiers.is_empty()
 	if _soldiers.visible:
 		_soldiers.set_value(_sim.garrison.wanted)
 	_salute.visible = b.done and def != null and def.battery

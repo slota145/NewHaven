@@ -1712,6 +1712,75 @@ func _keep(game: Node, out: String, part: String) -> void:
 
 ## The crew at work: garrison_<what>, every place of that kind, with the ranks one after the other, from two sides and at
 ## several moments.
+## Archers, gunners and the veteran of the king at all they do, from two sides and at several moments.
+func _masters(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var g := sim.garrison
+	var D := Garrison.Does
+	var ids := g.soldiers.keys()
+	for i: int in ids.size():
+		var s: Garrison.Soldier = g.soldiers[ids[i]]
+		s.gambeson = true
+		s.arms = true
+		s.bent = 1 + i % 2
+		s.craft = s.bent
+	g._find_sergeant()
+	ids.erase(g._sergeant)
+	var archers: Array = ids.filter(func(id: int) -> bool: return g.soldiers[id].craft == 1)
+	var gunners: Array = ids.filter(func(id: int) -> bool: return g.soldiers[id].craft == 2)
+	var old := sim.population.add_guest(4, sim.routine.door_cell(g.keeps()[0]))
+	old.bundle = false
+	g.veteran.id = old.id
+	g.veteran.settled = true
+	var cells := sim.walls.cells.keys()
+	for kind: int in [CastleEngine.Kind.CANNON, CastleEngine.Kind.BALLISTA]:
+		for cell: int in cells:
+			@warning_ignore("integer_division")
+			var spot := Vector2(cell % sim.region.size + 0.5, cell / sim.region.size + 0.5)
+			if sim.walls.cells[cell] == WallSystem.Kind.HIGH and sim.engines.plan(spot, kind).problem == "" and sim.engines.build(spot, kind):
+				break
+	for e: CastleEngine in sim.engines.list.values():
+		e.phase = CastleEngine.Phase.READY
+		sim.engines.version += 1
+	g.posts.clear()
+	for id: int in g.soldiers:
+		sim.population.citizens[id].walk = null
+		sim.population.citizens[id].act = Citizen.Act.STROLL
+	var all: Array = [[D.GUARD, archers[0]], [D.FLETCH, archers[1]], [D.BOW, archers[2]], [D.GUARD, gunners[0]], [D.TEND, gunners[1]], [D.TEND, gunners[2]], [D.DUMMY, gunners[3]]]
+	if part.begins_with("garrison_veteran"):
+		all = [[D.ROYAL if part.ends_with("_night") else D.TEACH, old.id], [D.DUMMY, archers[0]], [D.BOW, archers[1]]]
+	for one: Array in all:
+		for s: Garrison.Spot in g.spots().values():
+			if s.does != one[0] or not g._reached(s) or g.posts.values().any(func(p: Garrison.Post) -> bool: return p.key == s.key):
+				continue
+			var p := Garrison.Post.new()
+			p.key = s.key
+			p.does = s.does
+			p.lasts = 300
+			p.came = sim.tick - g.travel(s) - 37
+			p.ends = p.came + 2 * g.travel(s) + 300
+			g.posts[one[1]] = p
+			var c: Citizen = sim.population.citizens[one[1]]
+			c.act = Citizen.Act.SOLDIER
+			c.cell = s.foot
+			c.until_tick = sim.tick + 900
+			break
+	if part == "garrison_veteran_night":
+		game.buildings_view.open(g.keeps()[0].id)
+	for one: Array in all.slice(0, 1) if part.begins_with("garrison_veteran") else all:
+		if not g.posts.has(one[1]):
+			print("nobody at ", one)
+			continue
+		for k: int in 5:
+			var how: Array = game.garrison_view.look(sim.population.citizens[one[1]], float(sim.tick), 1.0)
+			var place: Vector4 = how[0]
+			_look_near(game, Vector3(place.x, place.y + 1.0, place.z), rad_to_deg(place.w) + [30.0, -50.0, 150.0, 15.0, 210.0][k], 4.2 if k < 3 else 6.0)
+			await _frames(24 if k == 0 else 8)
+			_save(out, "m_%d_%d_%d" % [one[0], one[1], k])
+			for j: int in 5:
+				sim.step()
+
+
 ## The changing of the guard moment by moment from two sides, or somebody with the pole and the castle after them.
 func _by_torchlight(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
@@ -1889,6 +1958,9 @@ func _garrison(game: Node, out: String, part: String) -> void:
 		game.build_bar.open(11)
 		await _frames(40)
 		_save(out, "g_bar")
+		return
+	if part.begins_with("garrison_crafts") or part.begins_with("garrison_veteran"):
+		await _masters(game, out, part)
 		return
 	# everybody to their places
 	var whats: Array = [part.trim_prefix("garrison_").trim_suffix("_night")]

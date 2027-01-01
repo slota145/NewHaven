@@ -168,6 +168,8 @@ func _sail() -> void:
 		Ship.Phase.MOORED:
 			if ship.families and welcome and tick >= ship.moor_tick + PLANK_TICKS:
 				_land_settlers()
+			if _sim.garrison.veteran.coming and tick >= ship.moor_tick + PLANK_TICKS:
+				_sim.garrison.veteran.lands(_sim.region.index(ship.berth.foot.x, ship.berth.foot.y), ship.moor_tick)
 			while not ship.unloading.is_empty() and tick >= ship.unloading[0]["at"]:
 				var lot: Dictionary = ship.unloading.pop_front()
 				if not leave_on_quay(lot["good"], lot["n"]):

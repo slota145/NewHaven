@@ -6,7 +6,7 @@ extends RefCounted
 ## keep; people choose by the time of the day, what they wear, and what they did last. Nothing bad happens without them.
 ## Settlers who have the evening off may sit down at the campfire or in the chapel too, and get what is left of the thick soup.
 
-enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL, TORCH, RELIEF }
+enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL, TORCH, RELIEF, FLETCH, TEND, TEACH, ROYAL }
 
 const KEEP := &"castle_keep"
 const WELL := &"castle_well"
@@ -20,10 +20,10 @@ const CHAPEL := &"castle_chapel"
 const THICK := &"soup"
 ## What each building offers: [what, for how many].
 const OFFERS: Dictionary[StringName, Array] = {
-	KEEP: [[Does.DRUM, 1], [Does.TERRACE, 2], [Does.MAP, 2], [Does.POLISH, 1], [Does.NAP, 1]],
+	KEEP: [[Does.DRUM, 1], [Does.TERRACE, 2], [Does.MAP, 2], [Does.POLISH, 1], [Does.NAP, 1], [Does.ROYAL, 1]],
 	WELL: [[Does.WELL, 1]],
 	TABLE: [[Does.SOUP, 8], [Does.CARDS, 4]],
-	YARD: [[Does.DUMMY, 2], [Does.BOW, 2], [Does.SPAR, 2], [Does.PUSHUPS, 1], [Does.SHARPEN, 1]],
+	YARD: [[Does.DUMMY, 2], [Does.BOW, 2], [Does.SPAR, 2], [Does.PUSHUPS, 1], [Does.SHARPEN, 1], [Does.FLETCH, 1], [Does.TEACH, 1]],
 	FIRE: [[Does.FIRE, 5]],
 	BARRACKS: [[Does.BUNK, 8], [Does.BOOTS, 2], [Does.WASH, 1]],
 	KITCHEN: [[Does.DINNER, 8]],
@@ -32,19 +32,20 @@ const OFFERS: Dictionary[StringName, Array] = {
 const LASTS: Dictionary[int, Vector2i] = {Does.ENLIST: Vector2i(14, 1), Does.GUARD: Vector2i(75, 50), Does.TOP: Vector2i(60, 40), Does.PATROL: Vector2i(12, 8), Does.GATE: Vector2i(80, 40), Does.TERRACE: Vector2i(60, 40),
 	Does.DUMMY: Vector2i(36, 24), Does.BOW: Vector2i(40, 24), Does.SPAR: Vector2i(40, 16), Does.PUSHUPS: Vector2i(20, 10), Does.SHARPEN: Vector2i(30, 15), Does.POLISH: Vector2i(30, 20),
 	Does.WELL: Vector2i(18, 6), Does.SOUP: Vector2i(34, 12), Does.CARDS: Vector2i(50, 30), Does.FIRE: Vector2i(50, 60), Does.NAP: Vector2i(40, 30), Does.MAP: Vector2i(40, 30), Does.DRUM: Vector2i(60, 30),
-	Does.DINNER: Vector2i(30, 12), Does.BUNK: Vector2i(60, 30), Does.BOOTS: Vector2i(35, 20), Does.WASH: Vector2i(40, 15), Does.PEW: Vector2i(45, 40), Does.BELL: Vector2i(22, 6), Does.TORCH: Vector2i(2, 1), Does.RELIEF: Vector2i(60, 1)}
+	Does.DINNER: Vector2i(30, 12), Does.BUNK: Vector2i(60, 30), Does.BOOTS: Vector2i(35, 20), Does.WASH: Vector2i(40, 15), Does.PEW: Vector2i(45, 40), Does.BELL: Vector2i(22, 6), Does.TORCH: Vector2i(2, 1), Does.RELIEF: Vector2i(60, 1),
+	Does.FLETCH: Vector2i(44, 24), Does.TEND: Vector2i(40, 20), Does.TEACH: Vector2i(90, 50), Does.ROYAL: Vector2i(60, 30)}
 ## Ticks from the door of a building to the place, where it is more than a step.
 const WAY_IN: Dictionary[int, int] = {Does.TERRACE: 72, Does.MAP: 34, Does.SOUP: 28, Does.CARDS: 28, Does.DRUM: 16, Does.DUMMY: 26, Does.BOW: 22, Does.SPAR: 20, Does.PUSHUPS: 18, Does.SHARPEN: 22, Does.WELL: 9, Does.POLISH: 12,
-	Does.DINNER: 34, Does.BUNK: 30, Does.BOOTS: 24, Does.WASH: 20, Does.PEW: 26, Does.BELL: 12}
+	Does.DINNER: 34, Does.BUNK: 30, Does.BOOTS: 24, Does.WASH: 20, Does.PEW: 26, Does.BELL: 12, Does.FLETCH: 24, Does.TEACH: 18, Does.ROYAL: 76}
 const STEP_IN := 16
 ## How gladly each is done: by day with arms, by day without them, at night.
 const LIKES: Dictionary[int, Vector3] = {Does.GUARD: Vector3(5, 0.7, 5), Does.TOP: Vector3(3, 0.4, 3), Does.PATROL: Vector3(3.5, 0.5, 6), Does.GATE: Vector3(5, 0.4, 5), Does.TERRACE: Vector3(2.5, 0.3, 3),
 	Does.DUMMY: Vector3(2, 5, 0), Does.BOW: Vector3(2, 2, 0), Does.SPAR: Vector3(2.5, 3, 0), Does.PUSHUPS: Vector3(0.8, 3, 0), Does.SHARPEN: Vector3(1.5, 0.7, 0), Does.POLISH: Vector3(1.3, 1, 0),
 	Does.WELL: Vector3(1, 2, 0), Does.CARDS: Vector3(1, 1, 0), Does.NAP: Vector3(0.6, 0.6, 0.3), Does.FIRE: Vector3(0, 0, 2), Does.MAP: Vector3(0.5, 0, 0.3),
-	Does.BOOTS: Vector3(1, 1.5, 0.5), Does.WASH: Vector3(0.9, 1.3, 0)}
+	Does.BOOTS: Vector3(1, 1.5, 0.5), Does.WASH: Vector3(0.9, 1.3, 0), Does.FLETCH: Vector3(1, 0, 0), Does.TEND: Vector3(1.6, 0, 0)}
 const TRAINS: Array[int] = [Does.DUMMY, Does.BOW, Does.SPAR, Does.PUSHUPS]
 ## Not in the rain.
-const DRY: Array[int] = [Does.BOW, Does.SPAR, Does.PUSHUPS, Does.SOUP, Does.CARDS, Does.FIRE, Does.NAP, Does.SHARPEN, Does.POLISH, Does.WASH, Does.DINNER]
+const DRY: Array[int] = [Does.BOW, Does.SPAR, Does.PUSHUPS, Does.SOUP, Does.CARDS, Does.FIRE, Does.NAP, Does.SHARPEN, Does.POLISH, Does.WASH, Does.DINNER, Does.FLETCH, Does.TEND, Does.TEACH]
 ## Metres between two guards on a wall, of a round along it, and how many posts there are at most.
 const APART := 14.0
 const ROUND := 44
@@ -84,6 +85,13 @@ class Soldier:
 	## The day of the last soup.
 	var ate := -1
 	var last := -1
+	## What they lean to (SoldierCrafts.Craft, -1 = nobody has asked yet), what they have become, and their ticks at each.
+	var bent := -1
+	var craft := 0
+	var bow := 0
+	var gun := 0
+	## The day of the last SoldierCrafts.chore.
+	var chore := -1
 
 	func ready() -> bool:
 		return gambeson and arms
@@ -97,6 +105,8 @@ class Spot:
 	## The building, and the number of the place there (0 = on the walls or at a gate).
 	var building := 0
 	var index := 0
+	## The engine there.
+	var engine := 0
 	var foot := -1
 	## On the walls and at gates: where, how high (m), and where one looks.
 	var at := Vector2.ZERO
@@ -133,6 +143,7 @@ var _spots: Dictionary[int, Spot] = {}
 var _spots_key := 0
 var torches: CastleTorches
 var relief: GuardRelief
+var veteran: KingsVeteran
 var _rounds_day := -1
 var _next_call := 0
 var _sergeant := 0
@@ -152,10 +163,12 @@ func _init(sim: Simulation) -> void:
 	_sim = sim
 	torches = CastleTorches.new(sim)
 	relief = GuardRelief.new(sim)
+	veteran = KingsVeteran.new(sim)
 
 
+## Belongs to the castle: a soldier, or the veteran of the king.
 func has(c: Citizen) -> bool:
-	return soldiers.has(c.id)
+	return soldiers.has(c.id) or veteran.is_one(c)
 
 
 func keeps() -> Array[Building]:
@@ -176,18 +189,25 @@ func armed() -> int:
 	return n
 
 
-## 0 = a beginner, 1 = with a helmet only, 2 = with a padded coat only, 3 = a soldier, 4 = the one who leads.
+## 0 = a beginner, 1 = with a helmet only, 2 = with a padded coat only, 3 = a soldier, 4 = the one who leads,
+## 5 = an archer, 6 = a gunner, 7 = the veteran of the king.
 func rank_of(c: Citizen) -> int:
 	var s: Soldier = soldiers.get(c.id)
 	if s == null:
-		return -1
-	return (4 if is_sergeant(c) else 3) if s.ready() else 2 if s.gambeson else 1 if s.arms else 0
+		return 7 if veteran.is_one(c) else -1
+	return (4 if is_sergeant(c) else 4 + s.craft if s.craft else 3) if s.ready() else 2 if s.gambeson else 1 if s.arms else 0
 
 
 ## What they are called, by rank_of().
 static func title(rank: int, female: bool) -> String:
 	if rank == 4:
 		return "sierżantka zamku" if female else "sierżant zamku"
+	if rank == 7:
+		return KingsVeteran.title(female)
+	if rank == 6:
+		return "kanonierka zamku" if female else "kanonier zamku"
+	if rank == 5:
+		return "łuczniczka" if female else "łucznik"
 	if rank == 3:
 		return "żołnierka" if female else "żołnierz"
 	return "rekrutka" if female else "rekrut"
@@ -286,6 +306,8 @@ func _enlist(c: Citizen) -> void:
 	rested.erase(c.id)
 	s.before = c.workplace_id
 	s.since = _sim.tick
+	if s.bent < 0:
+		s.bent = SoldierCrafts.bent_for(soldiers)
 	soldiers[c.id] = s
 	c.workplace_id = 0
 	_sim.workforce.mark_changed()
@@ -430,8 +452,100 @@ func _look_around() -> void:
 			_add(s, -(cell * 4 + 1 + (1 if what == Does.PATROL else 0)))
 	torches.look_around(taken, outwards)
 	_on_parade()
+	_at_engines()
 	if posts.values().any(func(p: Post) -> bool: return p.does == Does.TORCH):
 		_plan_rounds()
+
+
+## Beside every gun and engine that is ready: somebody cleans and greases it.
+func _at_engines() -> void:
+	for e: CastleEngine in _sim.engines.list.values():
+		if e.phase != CastleEngine.Phase.READY:
+			continue
+		var s := Spot.new()
+		s.does = Does.TEND
+		s.engine = e.id
+		s.at = e.at()
+		s.height = e.height()
+		s.out = e.way()
+		_add(s, -130000000 - e.id)
+
+
+## It waits for somebody with a rag: nobody works there, and nobody has been there today.
+func _untended(s: Spot) -> bool:
+	var e: CastleEngine = _sim.engines.list.get(s.engine)
+	return e != null and e.work == null and _sim.engines.manned != e.id and e.tended != _sim.calendar.day(_sim.tick)
+
+
+## Somebody is there with the rag just now.
+func tends(engine: int) -> bool:
+	for p: Post in posts.values():
+		var s: Spot = spots().get(p.key) if p.does == Does.TEND else null
+		if s and s.engine == engine:
+			return true
+	return false
+
+
+## The player wants the engine now: whoever cleans it makes room.
+func clears(engine: int) -> void:
+	for id: int in posts.keys():
+		var s: Spot = spots().get(posts[id].key) if posts[id].does == Does.TEND else null
+		if s and s.engine == engine:
+			_recall(id)
+
+
+## Those who have been at a drill up there have learnt something.
+func drilled(crew: Array[int]) -> void:
+	var shown := with_gunner(crew)
+	for id: int in crew:
+		var s: Soldier = soldiers.get(id)
+		if s == null:
+			continue
+		s.practice += SoldierCrafts.DRILL
+		if SoldierCrafts.learns(s, SoldierCrafts.Craft.GUNNER, SoldierCrafts.DRILL * (SoldierCrafts.SHOWN if shown and s.craft != SoldierCrafts.Craft.GUNNER else 1)):
+			_master(id, &"first_gunner")
+
+
+func with_gunner(crew: Array[int]) -> bool:
+	return crew.any(func(id: int) -> bool: return soldiers.has(id) and soldiers[id].craft == SoldierCrafts.Craft.GUNNER)
+
+
+func _master(id: int, kind: StringName) -> void:
+	var c: Citizen = _sim.population.citizens.get(id)
+	if c:
+		_once(StringName(String(kind) + ("_f" if c.female else "_m")), [c.given_name])
+
+
+## Leaves the last place in the crew to somebody who leans to guns, as long as the drill has only just been called.
+func yields(c: Citizen, w: CastleEngine.Work, need: int) -> bool:
+	if _leans(c.id) or w.crew.size() < need - 1 or _sim.tick - w.since >= SoldierCrafts.FIRST or w.crew.any(_leans):
+		return false
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	for id: int in soldiers:
+		var o: Citizen = _sim.population.citizens.get(id)
+		if o and _leans(id) and not _sim.engines.jobs.has(id) and on_duty(o, minute):
+			return true
+	return false
+
+
+func _leans(id: int) -> bool:
+	return soldiers.has(id) and soldiers[id].bent == SoldierCrafts.Craft.GUNNER
+
+
+## A drill begins: those who lean to guns leave what they are at (not the kettle and not the drum) and go up.
+func calls_gunners(need: int) -> void:
+	for id: int in soldiers:
+		if need > 0 and _leans(id) and not _sim.engines.jobs.has(id):
+			var c: Citizen = _sim.population.citizens.get(id)
+			if c == null or not on_duty(c, _sim.calendar.minute_of_day(_sim.tick)):
+				continue
+			if posts.has(id) and not posts[id].does in [Does.DINNER, Does.SOUP, Does.BELL, Does.DRUM, Does.ENLIST]:
+				_recall(id)
+			need -= 1
+
+
+func count_of(craft: int) -> int:
+	return soldiers.values().filter(func(s: Soldier) -> bool: return s.craft == craft).size()
 
 
 ## The places of the changing of the guard.
@@ -683,6 +797,10 @@ func next(c: Citizen, left: int) -> bool:
 		return true
 	if not night and soldiers.size() + volunteers.size() < wanted and minute < CALLS.y and _take(c, Does.DRUM, busy, left):
 		return true
+	var day := _sim.calendar.day(_sim.tick)
+	if s.ready() and s.bent != SoldierCrafts.Craft.NONE and s.chore != day and not night and _take(c, SoldierCrafts.chore(s), busy, left):
+		s.chore = day
+		return true
 	var likes: Dictionary[int, float] = {}
 	var all := 0.0
 	for spot: Spot in spots().values():
@@ -696,6 +814,9 @@ func next(c: Citizen, left: int) -> bool:
 			like = 0.0
 		if spot.does == Does.SPAR and spot.index == 1:
 			like *= 4.0  # somebody waits for a partner
+		like *= SoldierCrafts.likes(s, spot.does)
+		if spot.does in TRAINS and veteran.teaches(spot.building):
+			like *= 2.0
 		if spot.does == s.last:
 			like *= 0.15
 		likes[spot.does] = like
@@ -727,7 +848,7 @@ func _take(c: Citizen, does: int, busy: Dictionary[int, bool], left: int) -> boo
 	for spot: Spot in spots().values():
 		if spot.does != does or busy.has(spot.key) or not _reached(spot):
 			continue
-		if does == Does.RELIEF and spot.index != relief.parts.get(c.id, -1) or does == Does.TORCH and not _dark(spot):
+		if does == Does.RELIEF and spot.index != relief.parts.get(c.id, -1) or does == Does.TORCH and not _dark(spot) or does == Does.TEND and not _untended(spot):
 			continue
 		if c.cell != spot.foot and not _sim.routine.dry_way(c.cell, spot.foot):
 			continue
@@ -735,7 +856,7 @@ func _take(c: Citizen, does: int, busy: Dictionary[int, bool], left: int) -> boo
 		var lasts := span.x + absi(hash(Vector2i(c.id, _sim.tick))) % span.y
 		if left < travel(spot) + back(spot) + 10 or does == Does.DINNER and not _soup_for_another(spot.building):
 			continue
-		if does == Does.BUNK or does == Does.RELIEF:
+		if does == Does.BUNK or does == Does.RELIEF or does == Does.ROYAL:
 			lasts = left
 		if does == Does.TORCH:
 			lasts = spot.marks.size() * CastleTorches.LIGHTING
@@ -811,9 +932,21 @@ func _done(c: Citizen, p: Post) -> void:
 		# who has eaten well learns half as fast again
 		@warning_ignore("integer_division")
 		var more := p.lasts * 3 / 2 if fed_today(c.id) else p.lasts
+		var yard: Spot = spots().get(p.key)
+		if yard and veteran.teaches(yard.building):
+			more *= KingsVeteran.TIMES
+			_once(&"first_lesson")
+		if p.does == Does.BOW and SoldierCrafts.learns(s, SoldierCrafts.Craft.ARCHER, more):
+			_master(c.id, &"first_archer")
 		s.practice += more
 		if s.practice >= SKILLED and s.practice - more < SKILLED:
 			_find_sergeant()
+	if p.does == Does.TEND and _sim.tick - p.came >= p.lasts:
+		var at: Spot = spots().get(p.key)
+		if at and _sim.engines.list.has(at.engine):
+			_sim.engines.list[at.engine].tended = _sim.calendar.day(_sim.tick)
+		if soldiers.has(c.id) and SoldierCrafts.learns(soldiers[c.id], SoldierCrafts.Craft.GUNNER, p.lasts):
+			_master(c.id, &"first_gunner")
 	if p.does == Does.PEW:
 		# a quiet evening lasts until work is over on the next day
 		@warning_ignore("integer_division")
@@ -995,20 +1128,20 @@ func _once(kind: StringName, args: Array[String] = []) -> void:
 # --- save ---------------------------------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	if soldiers.is_empty() and rested.is_empty() and posts.is_empty() and wanted == 0 and fed.is_empty() and rung < 0:
+	if soldiers.is_empty() and rested.is_empty() and posts.is_empty() and wanted == 0 and fed.is_empty() and rung < 0 and not veteran.coming and veteran.id == 0:
 		return {}
 	var at: Array = []
 	for id: int in posts:
 		at.append([id, posts[id].key, posts[id].does, posts[id].lasts, posts[id].came, posts[id].ends])
 	return {"wanted": wanted, "soldiers": _people(soldiers), "rested": _people(rested), "volunteers": volunteers.keys(), "since": volunteers.values(), "posts": at, "told": _told.keys(),
-		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array()}
+		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array(), "veteran": veteran.to_array()}
 
 
 static func _people(from: Dictionary[int, Soldier]) -> Array:
 	var out: Array = []
 	for id: int in from:
 		var s := from[id]
-		out.append([id, 1 if s.gambeson else 0, 1 if s.arms else 0, s.practice, s.before, s.since, s.ate, s.last])
+		out.append([id, 1 if s.gambeson else 0, 1 if s.arms else 0, s.practice, s.before, s.since, s.ate, s.last, s.bent, s.craft, s.bow, s.gun, s.chore])
 	return out
 
 
@@ -1023,6 +1156,12 @@ static func _read(into: Dictionary[int, Soldier], list: Array) -> void:
 		s.since = int(a[5])
 		s.ate = int(a[6])
 		s.last = int(a[7])
+		if a.size() > 12:
+			s.bent = int(a[8])
+			s.craft = int(a[9])
+			s.bow = int(a[10])
+			s.gun = int(a[11])
+			s.chore = int(a[12])
 		into[int(a[0])] = s
 
 
@@ -1055,5 +1194,10 @@ func from_dict(d: Dictionary) -> void:
 		_told[StringName(kind)] = true
 	torches.from_array(d.get("lit", []))
 	relief.from_array(d.get("relief", []))
+	veteran.from_array(d.get("veteran", []))
+	# settlements from before there were archers and gunners
+	for s: Soldier in soldiers.values():
+		if s.bent < 0:
+			s.bent = SoldierCrafts.bent_for(soldiers)
 	_spots_key = 0
 	_find_sergeant()

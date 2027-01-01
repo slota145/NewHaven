@@ -36,7 +36,7 @@ func update() -> void:
 
 ## Everyone who can work, and is not in the castle.
 func hands() -> int:
-	return _sim.population.count() - _sim.population.count(Citizen.Stage.CHILD) - _sim.garrison.soldiers.size()
+	return _sim.population.count() - _sim.population.count(Citizen.Stage.CHILD) - _sim.garrison.soldiers.size() - (1 if _sim.garrison.veteran.here() else 0)
 
 
 func unemployed() -> int:

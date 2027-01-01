@@ -202,6 +202,8 @@ func door_cell(b: Building) -> int:
 
 ## Where the person goes home: the house door or the family's tent.
 func home_cell(c: Citizen) -> int:
+	if _sim.garrison.veteran.is_one(c):
+		return _sim.garrison.veteran.home_cell()
 	var home := _sim.population.home_of(c)
 	return door_cell(home) if home else _tent(c.household_id)
 
@@ -438,6 +440,11 @@ func _guard(c: Citizen, work: Building, minute: int) -> void:
 
 ## Soldiers of the castle: also in shifts, one in three at night; they sleep at home or in the barracks.
 func _soldier(c: Citizen, minute: int) -> void:
+	if _sim.garrison.veteran.is_one(c):
+		if not _sim.garrison.veteran.next(c, minute):
+			var near := _spot(c, home_cell(c), 5)
+			_go(c, Citizen.Act.STROLL, near if near >= 0 else c.cell, 12 + _pick(c, 5, 10), 0)
+		return
 	var duty := _sim.garrison.duty(c, minute)
 	var leave := duty.x - _pick(c, 2, 20, true) - 5
 	if minute >= leave and minute < duty.y:
