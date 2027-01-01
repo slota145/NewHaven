@@ -20,6 +20,11 @@ var kind := -1
 var stairs: int = RoadSystem.Stairs.AUTO
 ## Walls: a whole rectangle instead of a line.
 var block := false
+## The tower to be (CastleTower); turn -1 = as suits the place.
+var shape := 0
+var storeys := 2
+var top := 0
+var turn := -1
 var plan: RoadPlan
 var _from := NONE
 var _to := NONE
@@ -52,6 +57,7 @@ func active() -> bool:
 func start(p_kind: int) -> void:
 	kind = p_kind
 	block = false
+	turn = -1
 	_clear()
 
 
@@ -66,7 +72,10 @@ func cancel() -> void:
 
 func confirm() -> void:
 	if active() and plan and plan.problem == RoadSystem.Problem.NONE:
-		if walls():
+		if kind == WallSystem.Kind.TOWER:
+			runner.simulation.submit(BuildTowerCommand.new(_from, shape, storeys, top, plan.tower.turn))
+			turn = -1
+		elif walls():
 			runner.simulation.submit(BuildWallCommand.new(plan.from, plan.to, kind, block))
 		else:
 			runner.simulation.submit(BuildRoadCommand.new(plan.from, plan.to, kind, stairs))
@@ -80,6 +89,22 @@ func next_stairs() -> void:
 	_refresh()
 
 
+## The tower drawn or to be drawn gets another form.
+func choose(p_shape: int, p_storeys: int, p_top: int) -> void:
+	if p_shape != shape:
+		turn = -1
+	shape = p_shape
+	storeys = p_storeys
+	top = p_top
+	_refresh()
+
+
+func next_turn() -> void:
+	if plan and plan.tower:
+		turn = (plan.tower.turn + 1) % 8
+		_refresh()
+
+
 ## A line or a whole rectangle.
 func next_shape() -> void:
 	block = not block
@@ -88,6 +113,8 @@ func next_shape() -> void:
 
 func _plan() -> RoadPlan:
 	var sim := runner.simulation
+	if kind == WallSystem.Kind.TOWER:
+		return sim.walls.towers.plan(_from, shape, storeys, top, turn)
 	return sim.walls.plan(_from, _to, kind, block) if walls() else sim.roads.plan(_from, _to, kind, stairs)
 
 
@@ -139,7 +166,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_touch = -1
 				if not _moved and plan and _near_line(_press_cell):
 					confirm()
-				elif not _moved and kind == WallSystem.Kind.STAIRS:
+				elif not _moved and kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.TOWER, WallSystem.Kind.REMOVE]:
+					turn = -1
 					draw_line(_press_cell, _press_cell)
 				changed.emit()
 	elif event is InputEventScreenDrag:
@@ -172,7 +200,9 @@ func _drag(at: Vector2) -> void:
 		if at.distance_to(_press_pos) <= TAP_MAX_MOVE:
 			return
 		_moved = true
-		if _to != NONE and _far(_press_cell, _to) <= GRAB:
+		if kind == WallSystem.Kind.TOWER:
+			turn = -1
+		elif _to != NONE and _far(_press_cell, _to) <= GRAB:
 			pass  # goes on from the end
 		elif _from != NONE and _far(_press_cell, _from) <= GRAB:
 			var other := _to
@@ -183,12 +213,14 @@ func _drag(at: Vector2) -> void:
 	var cell := _cell_at(at)
 	if cell != NONE:
 		_to = _snap(cell)
+		if kind == WallSystem.Kind.TOWER:
+			_from = _to
 		_refresh()
 
 
 ## The cell itself, or a road right by it. Not in the harbour: there one free cell means "no stairs".
 func _snap(cell: Vector2i) -> Vector2i:
-	if RoadSystem.is_harbour(kind) or kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.REMOVE] or block:
+	if RoadSystem.is_harbour(kind) or kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.REMOVE, WallSystem.Kind.TOWER] or block:
 		return cell
 	var sim := runner.simulation
 	var best := cell
@@ -231,6 +263,12 @@ func _line_mesh() -> ArrayMesh:
 	var size := sim.region.size
 	var m := MeshBuilder.new()
 	var bad := plan.problem != RoadSystem.Problem.NONE and plan.problem != RoadSystem.Problem.NOTHING
+	if plan.tower:
+		_ghost(m, plan.tower, Color(1.0, 0.3, 0.25, 0.4) if bad else Color(0.35, 0.95, 0.45, 0.4))
+		for cell: int in plan.blocked:
+			@warning_ignore("integer_division")
+			_square(m, cell % size, cell / size, plan.tower.top_cm() / 100.0 + 0.05, Color(1.0, 0.2, 0.15, 0.6))
+		return m.build()
 	var shown: Dictionary[int, bool] = {}
 	for cells: Dictionary in [plan.cells, plan.stairs, plan.walls]:
 		for cell: int in cells:
@@ -253,6 +291,31 @@ func _line_mesh() -> ArrayMesh:
 		@warning_ignore("integer_division")
 		_square(m, cell % size, cell / size, maxf(sim.roads.height_m(cell % size, cell / size), sim.region.water_level_m()) + 0.3, Color(1.0, 0.3, 0.25, 0.5))
 	return m.build()
+
+
+## The tower to be: its sides, its top and its roof, seen through.
+func _ghost(m: MeshBuilder, t: CastleTower, c: Color) -> void:
+	var map := runner.simulation.region
+	var high := t.top_cm() / 100.0
+	var mid := t.middle()
+	var tip := Vector3(mid.x, high + {CastleTower.Top.CONE: TowerModels.CONE, CastleTower.Top.GALLERY: 4.6}.get(t.top if not t.solid() else 0, 0.0), mid.y)
+	for piece: CastleTower.Piece in t.pieces:
+		var p := piece.mid()
+		var low := high - 4.0
+		if map.in_bounds(floori(p.x), floori(p.y)):
+			low = maxf(map.surface_m(floori(p.x), floori(p.y)), map.water_level_m())
+		var a := piece.a
+		var b := piece.b
+		var shade := c.darkened(0.2 * absf(piece.out.x))
+		m.quad(Vector3(a.x, low, a.y), Vector3(b.x, low, b.y), Vector3(b.x, high + 1.0, b.y), Vector3(a.x, high + 1.0, a.y), Vector3(piece.out.x, 0, piece.out.y), Color(shade, 0.3))
+		m.quad(Vector3(a.x, high, a.y), Vector3(b.x, high, b.y), tip, tip, Vector3.UP, c)
+	if not t.shape in [CastleTower.Shape.ROUND, CastleTower.Shape.OCTAGON]:
+		# where the front looks
+		var f := t.front()
+		var from := mid + f * 6.4
+		for s: float in [-1.0, 1.0]:
+			var side := from + f.orthogonal() * s * 1.1
+			m.quad(Vector3(from.x, high, from.y), Vector3(side.x, high, side.y), Vector3(from.x + f.x * 1.6, high, from.y + f.y * 1.6), Vector3(from.x + f.x * 1.6, high, from.y + f.y * 1.6), Vector3.UP, Color(1.0, 0.85, 0.3, 0.8))
 
 
 ## The sides of a wall to be: how high it will stand.

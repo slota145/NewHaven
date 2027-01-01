@@ -41,6 +41,7 @@ var crate := CrateView.new()
 var _landing := 0
 var _asked := -1
 var _told_cargo := false
+var _told_view := false
 var _gull_talk := false
 ## The hut at whose block they stand (null = none), the block, and where the feet are.
 var _hut: Building
@@ -179,6 +180,8 @@ func leave() -> void:
 	figure.visible = false
 	rig.walk(false)
 	region.see_through(false)
+	walker.perch = null
+	citizens.roads.walls.towers.look_in(Vector3.INF, Vector3.INF)
 	citizens.walker = Vector3.INF
 	gulls.walker = Vector3.INF
 	birds.walker = Vector3.INF
@@ -344,6 +347,7 @@ func _surroundings() -> void:
 	gulls.walker = at
 	birds.walker = at
 	region.look_through(rig.camera.global_position, at + Vector3(0, 1.0, 0))
+	citizens.roads.walls.towers.look_in(rig.camera.global_position, at)
 
 
 # --- things to do ---------------------------------------------------------------------------------------------
@@ -366,6 +370,8 @@ func act() -> void:
 			chopping.start()
 	elif not sits.is_empty():
 		get_up()
+	elif _tower_way() != TowerWay.NONE:
+		_climb()
 	elif _at_store():
 		_hand_over()
 	elif _landing and _load() == 0:
@@ -396,6 +402,62 @@ func get_up() -> void:
 	chopping.stop()
 	_hut = null
 	logs.hut = 0
+
+
+# --- towers of the castle ---------------------------------------------------------------------------------------
+
+enum TowerWay { NONE, UP, DOWN, IN, OUT }
+const TOWER_WORDS: Dictionary[int, String] = {TowerWay.UP: "Na górę", TowerWay.DOWN: "Zejdź", TowerWay.IN: "Wejdź", TowerWay.OUT: "Na dół"}
+const AT_GATE := 1.5
+
+
+## Where the ladders lead from here: from the door at the ground into the room, from the room to the top or down again.
+func _tower_way() -> TowerWay:
+	if walker.perch:
+		return TowerWay.DOWN
+	var t := _tower()
+	if t == null or _load() > 0:
+		return TowerWay.NONE
+	if absf(walker.height - t.floor_cm / 100.0) > 1.0:
+		return TowerWay.IN if not t.doors.is_empty() else TowerWay.UP
+	if t.gate >= 0 and walker.at.distance_to(t.place(t.hatch())) < 1.0:
+		return TowerWay.OUT
+	return TowerWay.UP
+
+
+## The tower whose room they are in or at whose door they stand.
+func _tower() -> CastleTower:
+	for t: CastleTower in sim.walls.towers.list.values():
+		if t.solid():
+			continue
+		if t.depth(walker.at) > CastleTower.THICK and absf(walker.height - t.floor_cm / 100.0) < 0.6:
+			return t
+		if t.gate >= 0 and walker.at.distance_to(t.step_of_gate()) < AT_GATE and walker.height < t.floor_cm / 100.0 - 1.5:
+			return t
+	return null
+
+
+func _climb() -> void:
+	var way := _tower_way()
+	var t := walker.perch if walker.perch else _tower()
+	walker.perch = null
+	match way:
+		TowerWay.UP:
+			walker.perch = t
+			walker.at = t.middle()
+			if not _told_view:
+				_told_view = true
+				controls.note("Widok wart każdego schodka. Schodków było dużo.")
+		TowerWay.OUT:
+			walker.at = t.step_of_gate()
+		_:
+			if t.doors.is_empty():
+				walker.at = t.step_of_gate() if t.gate >= 0 else t.middle()
+			else:
+				walker.at = t.middle()
+	walker.speed = 0.0
+	walker.height = t.top_cm() / 100.0 if walker.perch else citizens.ground_at(walker.at)
+	_hear(&"load_down")
 
 
 ## A block with logs is near, and the hands are free for it.
@@ -691,6 +753,8 @@ func _offer() -> void:
 		controls.note("Skrzynie ze statku czekają na nabrzeżu. Podejdź i weź jedną!")
 	if not sits.is_empty():
 		controls.offer("Wstań", UiTheme.symbol("bench"))
+	elif _tower_way() != TowerWay.NONE:
+		controls.offer(TOWER_WORDS[_tower_way()], UiTheme.symbol("castle"))
 	elif _at_store():
 		controls.offer("Oddaj", UiTheme.symbol("crate"))
 	elif _landing:

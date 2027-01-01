@@ -10,7 +10,7 @@ extends RefCounted
 enum Kind { NONE, DIRT, PLANKS, BRIDGE, PIER_LOW, PIER_HIGH, QUAY_LOW, QUAY_HIGH }
 ## Where a low deck meets a high one. AUTO: stairs when drawn touching it, none with one free cell between.
 enum Stairs { AUTO, YES, NO }
-enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP, PRIVILEGE, ALONG, NO_WALL }
+enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP, PRIVILEGE, ALONG, NO_WALL, NO_ROOM }
 const PROBLEM_TEXT := {
 	Problem.NOTHING: "Nic tu nie trzeba zmieniać",
 	Problem.NO_BANK: "Most musi sięgać od brzegu do brzegu",
@@ -22,6 +22,7 @@ const PROBLEM_TEXT := {
 	Problem.SHIP: "To miejsce zajmuje statek",
 	Problem.PRIVILEGE: "Najpierw przywilej z Księgi: „Zamek”",
 	Problem.ALONG: "Mur może przeciąć drogę, ale nie biec wzdłuż niej",
+	Problem.NO_ROOM: "Wieża się tu nie zmieści (przeszkadza droga, budynek, skała albo inna wieża)",
 	Problem.NO_WALL: "Dotknij ziemi przy kamiennym murze, gdzie jest dość miejsca na schody",
 }
 ## Time to cross a cell, against a meadow.

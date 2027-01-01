@@ -19,6 +19,8 @@ var yaw := 0.0
 var speed := 0.0
 var walked := 0.0
 var running := false
+## The tower they stand on top of.
+var perch: CastleTower
 var _sim: Simulation
 ## func(at: Vector2) -> float: what one stands on there.
 var _ground: Callable
@@ -35,6 +37,7 @@ func _init(sim: Simulation, ground: Callable, level: Callable) -> void:
 ## Starts at the free place nearest to this one; false when there is none around.
 func start(near: Vector2) -> bool:
 	speed = 0.0  # every height is welcome
+	perch = null
 	var size := _sim.region.size
 	var from := Vector2i(near.floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (size - 1))
 	for r: int in 60:
@@ -72,7 +75,7 @@ func step(way: Vector2, run: bool, delta: float) -> void:
 	walked += gone
 	if delta > 0.0 and gone < speed * delta * 0.25:
 		speed = minf(speed, 0.4)  # against a wall
-	height = lerpf(height, float(_ground.call(at)), 1.0 - exp(-delta * 13.0))
+	height = lerpf(height, perch.top_cm() / 100.0 if perch else float(_ground.call(at)), 1.0 - exp(-delta * 13.0))
 
 
 func _move(d: Vector2) -> void:
@@ -108,6 +111,8 @@ static func _out_of(p: Vector2, middle: Vector2, radius: float) -> Vector2:
 
 
 func _free(p: Vector2) -> bool:
+	if perch:
+		return open(p)
 	var level: float = _level.call(at) if speed > 0.0 else _level.call(p)
 	for corner: Vector2 in CORNERS:
 		if not open(p + corner) or absf(float(_level.call(p + corner)) - level) > STEP:
@@ -133,6 +138,8 @@ func _roomy(p: Vector2) -> bool:
 
 ## Whether one can walk there at all: dry land, roads, quays and piers, fields without a fence, the deck of a hut.
 func open(p: Vector2) -> bool:
+	if perch:
+		return perch.depth(p) > (-0.6 if perch.top == CastleTower.Top.GALLERY else CastleTower.EDGE)
 	var map := _sim.region
 	var x := floori(p.x)
 	var z := floori(p.y)
@@ -143,6 +150,10 @@ func open(p: Vector2) -> bool:
 		return false
 	if _sim.buildings.decks.has(cell):
 		return true
+	if not _sim.walls.towers.list.is_empty():
+		var tower := _sim.walls.towers.at(p)
+		if tower and not tower.open_at(p):
+			return false
 	if _sim.walls.has(cell) and _sim.walls.cut(cell) != Vector2i.ZERO:
 		return (p - Vector2(x + 0.5, z + 0.5)).dot(Vector2(_sim.walls.cut(cell))) < 0.0
 	return not _sim.paths.is_blocked(cell) and _sim.buildings.fields[cell] < 2

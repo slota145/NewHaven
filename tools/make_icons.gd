@@ -188,6 +188,8 @@ func _run() -> void:
 	for wall: String in ["palisade", "low", "high", "stairs", "remove"]:
 		await _take([_castle_wall(wall)], out.path_join("wall_%s.png" % wall), 30.0, 26.0)
 	await _take([_tower()], out.path_join("symbol_castle.png"), 30.0, 14.0)
+	for i: int in TowerPicker.SHAPES.size():
+		await _take([_castle_tower(i)], out.path_join("tower_%s.png" % TowerPicker.SHAPES[i][0]), 30.0, 24.0)
 	for wood: String in ["fell", "plant", "park"]:
 		await _take([_grove(wood)], out.path_join("forest_%s.png" % wood))
 	quit()
@@ -236,6 +238,30 @@ static func _without_right_half(m: MeshBuilder) -> MeshBuilder:
 		var p := Vector3(24.0 + 0.5 * (i % 4), 5.0 + 0.4 * (i / 6), 22.2 + 0.6 * (i % 3))
 		out.box(p, p + Vector3(0.55, 0.42, 0.5), WallsView.STONE[i % 5])
 	return out
+
+
+## A tower as it stands in the game, with two bits of wall.
+static func _castle_tower(shape: int) -> ArrayMesh:
+	var setup := GameSetup.new()
+	setup.region_size = 64
+	setup.free_building = true
+	var sim := Simulation.new(null, setup)
+	sim.region.heights.fill(20)
+	sim.region.terrain.fill(RegionMap.MEADOW)
+	sim.region.removed_trees.clear()
+	sim.region.tree_cells.clear()
+	sim.region.crags.fill(0)
+	var at := Vector2i(24, 24)
+	sim.walls.build(at - Vector2i(6, 0), at + Vector2i(6, 0), WallSystem.Kind.LOW)
+	sim.walls.towers.build(at, shape, 2 if shape == 0 else 1, CastleTower.Top.CONE if shape == 0 else CastleTower.Top.BATTLEMENTS, 2 if shape != CastleTower.Shape.HALF else 6)
+	var view := WallsView.new()
+	view._sim = sim
+	var m := MeshBuilder.new()
+	view.draw(m, MeshBuilder.new(), Rect2i(at - Vector2i(10, 10), Vector2i(21, 21)))
+	for part: MeshBuilder in TowerModels.new(view, sim.region).build(sim.walls.towers.list[1], true):
+		m.append(part, Transform3D.IDENTITY)
+	view.free()
+	return _opaque(m.build())
 
 
 ## The sign of the castle in the chest: a tower with a flag.

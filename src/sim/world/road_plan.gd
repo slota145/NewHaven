@@ -27,4 +27,8 @@ var flush: Dictionary[int, int] = {}
 ## Cells by a deck of the other height: with stairs, or standing against the wall.
 var stairs: Dictionary[int, bool] = {}
 var walls: Dictionary[int, bool] = {}
+## A tower of the castle that would stand there, towers that go, and the cells of the stroke that takes walls away.
+var tower: CastleTower
+var towers: Array[CastleTower] = []
+var stroke: Dictionary[int, bool] = {}
 var problem := 0

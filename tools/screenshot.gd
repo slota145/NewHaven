@@ -107,6 +107,10 @@ func _run() -> void:
 		await _wake(game, out, part)
 		quit()
 		return
+	if part.begins_with("towers"):
+		await _towers(game, out, part)
+		quit()
+		return
 	if part.begins_with("castle"):
 		await _castle(game, out, part)
 		quit()
@@ -1535,6 +1539,103 @@ func _castle(game: Node, out: String, part: String) -> void:
 		game.rig.snap()
 		await _frames(14)
 		_save(out, "castle_" + name)
+
+
+## Towers of every shape and roof: in the walls of a castle by the sea, and alone. towers: from above; towers_near: close up;
+## towers_walk: the governor at the door, in the room and on top; towers_plan: while one is drawn.
+func _towers(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	var region := RegionShape.of(sim.region)
+	var at := Vector2i(roundi(region.bay_x), roundi(region.coast_z(region.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	var w := sim.walls
+	var W := WallSystem.Kind
+	var S := CastleTower.Shape
+	var T := CastleTower.Top
+	var ring: Array[Vector2i] = [Vector2i(-26, -34), Vector2i(10, -34), Vector2i(24, -20), Vector2i(24, 8), Vector2i(-26, 8)]
+	for i: int in ring.size():
+		w.build(at + ring[i], at + ring[(i + 1) % ring.size()], W.HIGH)
+	w.build(at + Vector2i(-62, -16), at + Vector2i(-28, -16), W.LOW)
+	sim.roads.build(at + Vector2i(-2, -50), at + Vector2i(-2, -10), RoadSystem.Kind.DIRT)
+	w.build(at + Vector2i(14, -14), at + Vector2i(21, -2), W.STAIRS)
+	var towers: Array[Array] = [[-26, -34, S.ROUND, 2, T.CONE], [10, -34, S.OCTAGON, 2, T.GALLERY], [24, -20, S.ROUND, 1, T.BATTLEMENTS], [24, 8, S.ROUND, 3, T.CONE], [-26, 8, S.BASTION, 1, T.BATTLEMENTS],
+		[-10, -34, S.SQUARE, 2, T.BATTLEMENTS], [-26, -4, S.HALF, 1, T.BATTLEMENTS], [0, 8, S.SQUARE, 1, T.CONE], [-46, -16, S.OCTAGON, 1, T.BATTLEMENTS], [17, -27, S.SQUARE, 1, T.BATTLEMENTS],
+		[40, 22, S.OCTAGON, 2, T.CONE], [44, -30, S.ROUND, 2, T.GALLERY]]
+	for t: Array in towers:
+		if not w.towers.build(at + Vector2i(t[0], t[1]), t[2], t[3], t[4]):
+			print("triangles no room for ", t)
+	while sim.tick < 660:
+		sim.step()
+	var c := Vector2(at)
+	if part == "towers_walk":
+		await _towers_walk(game, out)
+		return
+	if part == "towers_plan":
+		game.build_bar.open(10)
+		_look(game, sim.region.index(at.x, at.y - 12), 30.0, 95.0)
+		await _frames(30)
+		_save(out, "towers_chest")
+		game.build_bar.close()
+		for one: Array in [["round", S.ROUND, 2, T.CONE, Vector2i(-26, 20)], ["bastion", S.BASTION, 1, T.BATTLEMENTS, Vector2i(24, -6)], ["bad", S.SQUARE, 2, T.GALLERY, Vector2i(-2, -36)]]:
+			_look(game, sim.region.index(at.x + one[4].x, at.y + one[4].y), 30.0, 46.0)
+			game.road_tool.start(W.TOWER)
+			game.road_tool.choose(one[1], one[2], one[3])
+			game.road_tool.draw_line(at + one[4], at + one[4])
+			await _frames(10)
+			_save(out, "towers_plan_" + one[0])
+		return
+	var shots: Dictionary[String, Array] = {"all": [c + Vector2(0, -12), 30.0, 95.0], "back": [c + Vector2(0, -12), 205.0, 90.0], "low": [c + Vector2(0, -12), 60.0, 70.0], "alone": [c + Vector2(40, 0), 20.0, 70.0], "court": [c + Vector2(-4, -20), 170.0, 40.0], "night": [c + Vector2(0, -12), 30.0, 75.0]}
+	game._ui.visible = false
+	if part.begins_with("towers_near"):
+		shots = {}
+		for i: int in towers.size():
+			if i % 2 == int(part.ends_with("2")):
+				shots["%02d" % i] = [c + Vector2(towers[i][0], towers[i][1]), 20.0 + 75.0 * (i % 5), 30.0]
+	for name: String in shots:
+		var s: Array = shots[name]
+		if name == "night":
+			sim.tick = 1440 + 22 * 60
+		_look_near(game, Vector3(s[0].x, 13.0, s[0].y), s[1], s[2])
+		await _frames(10)
+		_save(out, "towers_" + name)
+
+
+## At the door of a tower, in its room, in the doorway and on top.
+func _towers_walk(game: Node, out: String) -> void:
+	var mode: StrollMode = game.stroll
+	mode.look = GovernorLook.new()
+	mode.look.chosen = true
+	mode.figure.dress(mode.look)
+	var sim: Simulation = game.runner.simulation
+	var list: Array = sim.walls.towers.list.values()
+	for one: Array in [["gate", 0, "gate", 0.0], ["room", 0, "room", 90.0], ["top", 1, "top", 30.0], ["door", 5, "door", 0.0], ["half", 6, "room", 120.0], ["high", 3, "top", 200.0]]:
+		mode.leave()
+		var t: CastleTower = list[one[1]]
+		if not mode.enter(t.step_of_gate() if t.gate >= 0 else t.middle()):
+			print("triangles no place ", one[0])
+			continue
+		if one[2] != "gate":
+			mode.walker.at = t.middle()
+			mode.walker.height = t.floor_cm / 100.0
+			if one[2] == "top":
+				mode._climb()
+				mode.walker.at = t.middle() + t.front() * 2.6
+			if one[2] == "door" and not t.doors.is_empty():
+				mode.walker.at = t.pieces[t.doors[0]].mid() + t.pieces[t.doors[0]].out * 2.4
+				game.rig.yaw = atan2(t.pieces[t.doors[0]].out.x, t.pieces[t.doors[0]].out.y) + 0.4
+		if one[2] == "gate":
+			game.rig.yaw = atan2(t.pieces[t.gate].out.x, t.pieces[t.gate].out.y)
+		elif one[2] != "door":
+			game.rig.yaw = deg_to_rad(one[3])
+		mode.walker.yaw = game.rig.yaw + PI
+		mode.controls.untouched = 0.0
+		for i: int in 30:
+			mode.step(0.05)
+			game.rig._process(0.05)
+		await _frames(10)
+		_save(out, "towers_walk_" + one[0])
 
 
 ## The governor before the gate, on the walls and on the fort.

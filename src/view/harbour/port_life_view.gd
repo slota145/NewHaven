@@ -435,6 +435,9 @@ func _gather() -> void:
 		# not to a hut at the other end of the land
 		if ProductionSystem.centre(b).distance_to(sum) < _spread + DECK_REACH:
 			_perches.append_array(FisherModels.perches(b))
+	for t: CastleTower in _sim.walls.towers.list.values():
+		if t.middle().distance_to(sum) < _spread + DECK_REACH:
+			_perches.append_array(TowerModels.perches(t))
 	_first_roof = _perches.size()
 	_perches.append_array(_roofs)
 	if gulls.is_empty():
@@ -708,7 +711,7 @@ func _solid(at: Vector3) -> float:
 	if map.has_tree(cell):
 		h += TREE
 	elif _sim.walls.has(cell):
-		h += 2.0  # the battlements
+		h = _sim.walls.towers.peak(cell, h) + 2.0  # the battlements
 	elif _sim.buildings.occupancy[cell]:
 		h += ROOF
 	return h

@@ -60,6 +60,7 @@ class Edge:
 var _sim: Simulation
 var _region: RegionView
 var _nodes: Dictionary[Vector2i, Array] = {}
+var towers := TowersView.new()
 
 
 func setup(sim: Simulation, region: RegionView) -> void:
@@ -67,6 +68,8 @@ func setup(sim: Simulation, region: RegionView) -> void:
 	_region = region
 	sim.events.roads_changed.connect(rebuild)
 	_all()
+	add_child(towers)
+	towers.setup(sim, region, self)
 
 
 func _all() -> void:
@@ -95,6 +98,8 @@ func rebuild(changed: PackedInt32Array) -> void:
 			chunks[Vector2i(cell % size, cell / size) / CHUNK] = true
 	for chunk: Vector2i in chunks:
 		_build_chunk(chunk)
+	if towers._sim:
+		towers.rebuild()
 
 
 var _last_rings := 0
@@ -146,6 +151,8 @@ func draw(near: MeshBuilder, far: MeshBuilder, area: Rect2i) -> void:
 				if area.has_point(Vector2i(x, z)):
 					_palisade(near, x, z, cell, true)
 					_palisade(far, x, z, cell, false)
+			elif kind == WallSystem.Kind.TOWER and not _joint(cell):
+				continue
 			elif kind:
 				_find_edges(x, z, cell, edges, starts, ends)
 				if area.has_point(Vector2i(x, z)):
@@ -197,6 +204,8 @@ func _find_edges(x: int, z: int, cell: int, edges: Array[Edge], starts: Dictiona
 
 
 func _fill_edge(e: Edge, x: int, z: int, cell: int, d: Vector2i, edges: Array[Edge], starts: Dictionary[Vector2i, Array], ends: Dictionary[Vector2i, Array]) -> void:
+	if not _sim.walls.towers.list.is_empty() and _swallowed(e):
+		return
 	var map := _sim.region
 	e.cell = cell
 	e.top = _sim.walls.tops[cell] / 100.0
@@ -204,7 +213,7 @@ func _fill_edge(e: Edge, x: int, z: int, cell: int, d: Vector2i, edges: Array[Ed
 	e.at = x + z if d.x == 0 or e.out.x * e.out.y != 0.0 else z + x
 	e.foot = map.height_m(x, z)
 	if e.other >= 0:
-		if _sim.walls.cells.get(e.other, 0) > WallSystem.Kind.PALISADE:
+		if _stone_at(e.other) and not (_sim.walls.cells[cell] == WallSystem.Kind.TOWER and _sim.walls.cells[e.other] == WallSystem.Kind.TOWER):
 			e.foot = _sim.walls.tops[e.other] / 100.0
 		else:
 			@warning_ignore("integer_division")
@@ -220,9 +229,31 @@ func _fill_edge(e: Edge, x: int, z: int, cell: int, d: Vector2i, edges: Array[Ed
 		lists[key].append(e)
 
 
+## The cell of a tower where a wall runs in: the wall goes on to the round side of the tower.
+func _joint(cell: int) -> bool:
+	for d: Vector2i in PathGrid.NEIGHBOURS:
+		if _sim.walls.cells.get(_next(cell, d), 0) in [WallSystem.Kind.LOW, WallSystem.Kind.HIGH]:
+			return true
+	return false
+
+
+## Nobody sees this piece: it is inside a tower.
+func _swallowed(e: Edge) -> bool:
+	var t := _sim.walls.towers.at((e.a + e.b) * 0.5)
+	return t != null and t.depth(e.a) > -0.05 and t.depth(e.b) > -0.05
+
+
+## Kind of stone wall on a cell, towers left out (0 = none).
+func _stone_at(cell: int) -> int:
+	var kind: int = _sim.walls.cells.get(cell, 0)
+	return kind if kind in [WallSystem.Kind.LOW, WallSystem.Kind.HIGH, WallSystem.Kind.STAIRS] else 0
+
+
 ## There is a face of stone to be seen on that side.
 func _open(cell: int, d: Vector2i) -> bool:
 	var next := _next(cell, d)
+	if _sim.walls.cells[cell] == WallSystem.Kind.TOWER:
+		return _stone_at(next) == 0  # as far as the outline of the tower leaves it to be seen
 	return next < 0 or _sim.walls.cells.get(next, 0) <= WallSystem.Kind.PALISADE or _sim.walls.tops[next] < _sim.walls.tops[cell] - 1
 
 
@@ -241,7 +272,7 @@ func _wall(m: MeshBuilder, e: Edge, fine: bool) -> void:
 	var map := _sim.region
 	var kind: int = _sim.walls.cells[e.cell]
 	var level := _sim.walls.rise(e.cell) == Vector2i.ZERO
-	var below: int = _sim.walls.cells.get(e.other, 0)
+	var below := _stone_at(e.other)
 	var on_wall := below > WallSystem.Kind.PALISADE
 	var arch := _sim.walls.is_arch(e.cell)
 	var inner := kind == WallSystem.Kind.STAIRS or on_wall or e.other >= 0 and _sim.walls.inside(e.other)

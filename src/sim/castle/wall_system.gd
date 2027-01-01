@@ -8,11 +8,11 @@ extends RefCounted
 ## unwillingly, so nobody is ever shut in.
 
 ## Stand beside RoadSystem.Kind, so the same tool can draw both.
-enum Kind { PALISADE = 20, LOW, HIGH, STAIRS, REMOVE }
+enum Kind { PALISADE = 20, LOW, HIGH, STAIRS, REMOVE, TOWER }
 const HEIGHT: Dictionary[int, int] = {Kind.PALISADE: 300, Kind.LOW: 400, Kind.HIGH: 700}
 const WIDTH: Dictionary[int, int] = {Kind.PALISADE: 1, Kind.LOW: 2, Kind.HIGH: 3}
 ## Which takes the place of which.
-const RANK: Dictionary[int, int] = {0: 0, Kind.PALISADE: 1, Kind.STAIRS: 1, Kind.LOW: 2, Kind.HIGH: 3}
+const RANK: Dictionary[int, int] = {0: 0, Kind.PALISADE: 1, Kind.STAIRS: 1, Kind.LOW: 2, Kind.HIGH: 3, Kind.TOWER: 9}
 ## BuildingSystem.occupancy of a cell with a wall.
 const MARK := -2
 const PRIVILEGE := &"castle"
@@ -38,6 +38,7 @@ var cells: Dictionary[int, int] = {}
 var tops: Dictionary[int, int] = {}
 ## The same without the stairs and half steps that join it to a higher part.
 var bases: Dictionary[int, int] = {}
+var towers: CastleTowers
 ## Goes up with every change.
 var version := 0
 
@@ -54,6 +55,7 @@ var _inside_version := -1
 
 func _init(sim: Simulation) -> void:
 	_sim = sim
+	towers = CastleTowers.new(sim, self)
 
 
 static func is_wall(kind: int) -> bool:
@@ -81,7 +83,7 @@ func allowed(kind: int) -> bool:
 
 ## Where the walkway of this cell goes up: to the next one that is a little higher. ZERO = it is level.
 func rise(cell: int) -> Vector2i:
-	if not tops.has(cell) or cells[cell] == Kind.PALISADE:
+	if not tops.has(cell) or cells[cell] in [Kind.PALISADE, Kind.TOWER]:
 		return Vector2i.ZERO
 	var best := 101
 	var way := Vector2i.ZERO
@@ -230,11 +232,24 @@ func plan(from: Vector2i, to: Vector2i, kind: int, block := false) -> RoadPlan:
 	p.length = maxi(p.area.size.x, p.area.size.y)
 	if kind == Kind.REMOVE:
 		for cell: int in line:
-			if cells.has(cell):
+			p.stroke[cell] = from != to or not towers.of.has(cell)
+			if towers.of.has(cell):
+				if towers.at_cell(cell) not in p.towers:
+					p.towers.append(towers.at_cell(cell))
+			elif cells.has(cell):
 				p.cells[cell] = 0
-		for good: StringName in cost_of(p.cells.keys(), cells, tops):
+		if from == to and not p.towers.is_empty():
+			p.cells.clear()  # a tap takes the tower out of its wall
+		var back := cost_of(p.cells.keys(), cells, tops)
+		for good: StringName in back:
 			@warning_ignore("integer_division")
-			p.cost[good] = cost_of(p.cells.keys(), cells, tops)[good] / 2
+			p.cost[good] = back[good] / 2
+		for t: CastleTower in p.towers:
+			for cell: int in t.cells:
+				p.cells[cell] = 0
+			var half := towers.refund(t)
+			for good: StringName in half:
+				p.cost[good] = p.cost.get(good, 0) + half[good]
 		p.problem = PROBLEM.NOTHING if p.cells.is_empty() else PROBLEM.NONE
 		return p
 	var along := _runs_along(from, to, block)
@@ -355,7 +370,7 @@ func _close_gap(p: RoadPlan, cell: int, d: Vector2i, kind: int) -> void:
 		if next < 0 or p.cells.has(next) or _sim.roads.has(next):
 			return
 		if cells.has(next):
-			if cells[next] in [Kind.LOW, Kind.HIGH]:
+			if cells[next] in [Kind.LOW, Kind.HIGH, Kind.TOWER]:
 				for one: int in gap:
 					_take(p, one, kind, false)
 			return
@@ -518,6 +533,14 @@ func build(from: Vector2i, to: Vector2i, kind: int, block := false) -> bool:
 	var size := _sim.region.size
 	var trees := PackedInt32Array()
 	var changed: Dictionary[int, bool] = {}
+	if kind == Kind.REMOVE:
+		for t: CastleTower in p.towers:
+			var without: Dictionary[int, bool] = {}
+			if from != to:
+				without = p.stroke
+			towers.take_down(t, changed, without)
+			for cell: int in t.cells:
+				p.cells.erase(cell)
 	for cell: int in p.cells:
 		changed[cell] = true
 		if p.cells[cell] == 0:
@@ -531,14 +554,24 @@ func build(from: Vector2i, to: Vector2i, kind: int, block := false) -> bool:
 			tops[cell] = p.decks[cell]
 			bases[cell] = p.decks[cell]
 		mark(cell)
-	_settle(changed)
-	_drop_stairs(changed)
-	version += 1
-	_sim.routine.on_roads_changed(p.cells)
-	_sim.roads.ground_taken(PackedInt32Array(changed.keys()), trees)
+	finish(changed, trees)
 	if kind != Kind.REMOVE and shut_in():
 		_sim.events.command_failed.emit("Mur jest zamknięty! Poprowadź przez niego drogę, a powstanie przejście. Na razie ludzie chodzą po drabinie.")
 	return true
+
+
+## After walls or towers changed: what joins them, and everybody who cares is told.
+func finish(changed: Dictionary[int, bool], trees: PackedInt32Array) -> void:
+	towers.settle(changed)
+	_settle(changed)
+	_drop_stairs(changed)
+	version += 1
+	towers.open_doors()
+	var now: Dictionary[int, int] = {}
+	for cell: int in changed:
+		now[cell] = cells.get(cell, 0)
+	_sim.routine.on_roads_changed(now)
+	_sim.roads.ground_taken(PackedInt32Array(changed.keys()), trees)
 
 
 ## Nothing else can stand where a wall is, but under an arch the ground is free.
@@ -551,7 +584,7 @@ func mark(cell: int) -> void:
 
 ## A road that goes straight across may pass through this wall.
 func may_pass(cell: int) -> bool:
-	return cells.has(cell) and cells[cell] != Kind.STAIRS and _sim.region.terrain[cell] != RegionMap.WATER
+	return cells.has(cell) and cells[cell] not in [Kind.STAIRS, Kind.TOWER] and _sim.region.terrain[cell] != RegionMap.WATER
 
 
 ## Where a wall runs into a higher one it goes up by stairs; beside one that is a metre higher there is half a step between.
@@ -564,7 +597,7 @@ func _settle(changed: Dictionary[int, bool]) -> void:
 				var at := cell
 				for far: int in range(1, 5):
 					var next := _next(at, d)
-					if not cells.get(next, 0) in [Kind.LOW, Kind.HIGH]:
+					if not cells.get(next, 0) in [Kind.LOW, Kind.HIGH, Kind.TOWER]:
 						break
 					var up: int = bases[next] - bases[cell]
 					if up > 50:
@@ -586,7 +619,7 @@ func _front(cell: int, d: Vector2i) -> int:
 	for side: Vector2i in [Vector2i(d.y, d.x), Vector2i(-d.y, -d.x)]:
 		var at := _next(cell, side)
 		while at >= 0 and n <= END and cells.get(at, 0) in [Kind.LOW, Kind.HIGH] and absi(bases[at] - bases[cell]) <= 50 \
-				and cells.get(_next(at, d), 0) in [Kind.LOW, Kind.HIGH] and bases[_next(at, d)] - bases[at] > 50:
+				and cells.get(_next(at, d), 0) in [Kind.LOW, Kind.HIGH, Kind.TOWER] and bases[_next(at, d)] - bases[at] > 50:
 			n += 1
 			at = _next(at, side)
 	return n

@@ -258,6 +258,13 @@ func _on_screen() -> void:
 			var all := bar._scroll.size.x >= bar._menu.size.x - 1.0
 			check(all, "all cards of group %d are seen at once (%d)" % [g, wide])
 		bar.close()
+		# the plank with the forms of a tower
+		game.road_tool.start(WallSystem.Kind.TOWER)
+		await _frames(4)
+		_inside(bar, screen, "tower, %d" % wide)
+		check(bar._towers.is_visible_in_tree() and bar._placing.size.x * bar._placing.size.y <= screen.get_area() * 0.25, "the forms of a tower leave the view free")
+		game.road_tool.cancel()
+		await _frames(2)
 	root.size = Vector2i(1280, 720)
 	await _frames(2)
 

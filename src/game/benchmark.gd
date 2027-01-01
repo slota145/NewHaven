@@ -333,6 +333,10 @@ func _build_castle() -> void:
 			sim.walls.build(line[0], line[1], W.HIGH)
 		sim.walls.build(a + Vector2i(2, 2), a + Vector2i(11, 11), W.HIGH, true)
 		sim.walls.build(a + Vector2i(26, 3), a + Vector2i(18, 3), W.STAIRS)
+		var kinds := CastleTower.Shape
+		for t: Array in [[a, kinds.ROUND, 2, CastleTower.Top.CONE], [Vector2i(b.x, a.y), kinds.OCTAGON, 2, CastleTower.Top.GALLERY], [b, kinds.BASTION, 1, CastleTower.Top.BATTLEMENTS],
+				[Vector2i(a.x, b.y), kinds.ROUND, 3, CastleTower.Top.CONE], [Vector2i(b.x, a.y + 18), kinds.HALF, 1, CastleTower.Top.BATTLEMENTS], [Vector2i(a.x + 16, b.y), kinds.SQUARE, 2, CastleTower.Top.BATTLEMENTS]]:
+			sim.walls.towers.build(t[0], t[1], t[2], t[3])
 		sim.roads.build(Vector2i(a.x + 30, b.y - 8), Vector2i(a.x + 30, b.y + 8), RoadSystem.Kind.DIRT)
 		break
 	var foot := Vector2i(clampi(_port.x - 92, 6, sim.region.size - 7), 0)

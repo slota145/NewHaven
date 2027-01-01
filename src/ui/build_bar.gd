@@ -25,6 +25,7 @@ const PIER_COST: Dictionary[StringName, int] = {&"wood": 0, &"planks": 0}
 const QUAY_COST: Dictionary[StringName, int] = {&"stone": 0}
 const BOARD_COST: Dictionary[StringName, int] = {&"planks": 1}
 const WALL_COST: Dictionary[StringName, int] = {&"stone": 0, &"wood": 0}
+const TOWER_COST: Dictionary[StringName, int] = {&"stone": 0, &"wood": 0}
 const LOG_COST: Dictionary[StringName, int] = {&"wood": 1}
 
 ## [RoadSystem.Kind or WallSystem.Kind, name, picture, cost, note, tooltip, groups].
@@ -40,7 +41,8 @@ const ROADS: Array[Array] = [
 	[WallSystem.Kind.LOW, "Niski mur", "wall_low", WALL_COST, "", "4 m wysokości, także w wodzie. Mury obok siebie zlewają się w platformę. Gdzie przetnie go droga, powstaje przejście.", [10]],
 	[WallSystem.Kind.HIGH, "Wysoki mur", "wall_high", WALL_COST, "", "7 m wysokości i 3 m grubości, także w wodzie. Gdy mury zamkną się w pierścień, blanki zostają tylko od zewnątrz.", [10]],
 	[WallSystem.Kind.STAIRS, "Schody na mur", "wall_stairs", WALL_COST, "", "Dotknij ziemi przy murze. Pociągnij palcem wzdłuż muru, by wybrać, w którą stronę mają schodzić.", [10]],
-	[WallSystem.Kind.REMOVE, "Rozbierz", "wall_remove", FREE, "zwrot połowy", "Rozbiera mury, palisady i schody wzdłuż linii albo w prostokącie.", [10]]]
+	[WallSystem.Kind.TOWER, "Wieża", "tower_round", TOWER_COST, "", "Pięć kształtów, trzy wysokości, blanki, dach albo ganek. Dotknij muru, a wieża sama w nim stanie; chodnik biegnie przez nią dalej. Stoi też sama, także w wodzie.", [10]],
+	[WallSystem.Kind.REMOVE, "Rozbierz", "wall_remove", FREE, "zwrot połowy", "Rozbiera mury, palisady i schody wzdłuż linii albo w prostokącie. Dotknięta wieża znika, a mur, w którym stała, zostaje.", [10]]]
 
 ## [ForestTool.def_id, name, picture, note, tooltip], in the group with the roads.
 const WOODS: Array[Array] = [
@@ -68,6 +70,7 @@ var _sorts: Button
 var _turn: Button
 var _flip: Button
 var _stairs: Button
+var _towers: TowerPicker
 var _sim: Simulation
 var _goods: Dictionary[StringName, GoodDef]
 var _column: VBoxContainer
@@ -264,7 +267,13 @@ func _ready() -> void:
 	_settle()
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
-	_placing.add_child(line)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 6)
+	_placing.add_child(rows)
+	_towers = TowerPicker.new()
+	_towers.changed.connect(func() -> void: _roads.choose(_towers.shape, _towers.storeys, _towers.top))
+	rows.add_child(_towers)
+	rows.add_child(line)
 	# dark on parchment: the reason why something cannot stand here must be easy to read
 	var note := PanelContainer.new()
 	var paper := StyleBoxFlat.new()
@@ -285,7 +294,11 @@ func _ready() -> void:
 	note.add_child(_info)
 	_turn = UiStyle.button("Obróć", Vector2(88, 52))
 	_turn.tooltip_text = "Obróć budynek (R)"
-	_turn.pressed.connect(func() -> void: _tool.rotate_building())
+	_turn.pressed.connect(func() -> void:
+		if _roads.active():
+			_roads.next_turn()
+		else:
+			_tool.rotate_building())
 	line.add_child(_turn)
 	_flip = UiStyle.button("Odbij", Vector2(88, 52))
 	_flip.tooltip_text = "Zamień lewą stronę z prawą (F)"
@@ -378,9 +391,14 @@ func _refresh() -> void:
 
 
 func _write() -> void:
-	_turn.visible = _tool.active()
+	var tower := _roads.active() and _roads.kind == WallSystem.Kind.TOWER
+	_turn.visible = _tool.active() or tower
+	_turn.disabled = tower and _roads.plan == null
+	_towers.visible = tower
+	if tower:
+		_towers.choose(_roads.shape, _roads.storeys, _roads.top)
 	_flip.visible = _tool.active() and _tool.can_flip()
-	_stairs.visible = _roads.active() and (RoadSystem.is_harbour(_roads.kind) or _roads.walls() and not _roads.kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.PALISADE])
+	_stairs.visible = _roads.active() and (RoadSystem.is_harbour(_roads.kind) or _roads.walls() and not _roads.kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.PALISADE, WallSystem.Kind.TOWER])
 	_stairs.text = SHAPES[int(_roads.block)] if _roads.walls() else STAIRS[_roads.stairs]
 	_stairs.tooltip_text = "Linia muru albo cały prostokąt: platforma na działa i machiny." if _roads.walls() else STAIRS_HELP
 	_crops.visible = _fields.active() and _sim.building_defs[_fields.def_id].garden
@@ -535,11 +553,15 @@ func _refresh_road() -> void:
 			how = "przeciągnij od brzegu w głąb wody"
 		elif _roads.kind == WallSystem.Kind.STAIRS:
 			how = "dotknij ziemi przy murze"
+		elif _roads.kind == WallSystem.Kind.TOWER:
+			how = "dotknij muru albo wolnego miejsca"
 		elif _roads.walls() and _roads.block:
 			how = "przeciągnij na skos, by zaznaczyć prostokąt"
 		_info.text = "%s — %s (dwa palce przesuwają widok)" % [title, how]
 		return
 	var parts: PackedStringArray = ["%s — %d m" % [title, p.length]]
+	if p.tower:
+		parts[0] = "%s — %s, %.0f m wysokości" % [("Przebudowa wieży" if p.tower.id else title), TowerPicker.SHAPES[p.tower.shape][1].get_slice(":", 0).get_slice(",", 0).to_lower(), (p.tower.top_cm() - _sim.walls._ground(p.tower.cells[0])) / 100.0 if not p.tower.cells.is_empty() else 0.0]
 	if RoadSystem.is_harbour(_roads.kind):
 		parts[0] = "%s — %d × %d m" % [title, maxi(p.area.size.x, p.area.size.y), mini(p.area.size.x, p.area.size.y)]
 		parts.append("woda do %.1f m" % p.depth + (" (dalej za głęboko)" if p.shortened else ""))
@@ -547,7 +569,7 @@ func _refresh_road() -> void:
 			parts.append("ze schodami")
 		elif not p.walls.is_empty():
 			parts.append("równo do ściany, bez schodów")
-	if _roads.walls() and not removing and not p.cells.is_empty():
+	if _roads.walls() and not removing and p.tower == null and not p.cells.is_empty():
 		_wall_parts(parts, p)
 	if p.bridge_length and not removing:
 		parts.append("w tym most %d m" % p.bridge_length)
