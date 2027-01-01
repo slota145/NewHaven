@@ -123,6 +123,9 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	controls.order_given.connect(func(order: int) -> void: ship.sea.give_order(order))
 	controls.dashed.connect(func() -> void: ship.sea.dash())
 	controls.anchored.connect(func() -> void: ship.sea.anchor())
+	controls.boarded.connect(func() -> void: ship.sea.board())
+	controls.struck.connect(func() -> void: ship.sea.strike())
+	controls.parried.connect(func(to: int) -> void: ship.sea.parry(to))
 	controls.ventured.connect(func() -> void: board_wanted.emit(true))
 	panel.changed.connect(func() -> void:
 		figure.dress(look)

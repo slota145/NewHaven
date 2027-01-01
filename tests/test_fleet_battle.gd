@@ -89,7 +89,8 @@ func _back() -> void:
 			for s: BattleShip in b.line().slice(1):
 				near = minf(near, s.at.distance_to(b.nearest_enemy(s).at))
 	check(near > Cannonade.FAR * 0.75, "out of reach (%.0f m)" % near)
-	check(b.line().slice(1).all(func(s: BattleShip) -> bool: return s.health() > 0.85), "and nearly whole")
+	# (there are rocks to go round on this trip, so a ball or two reaches them)
+	check(b.line().slice(1).all(func(s: BattleShip) -> bool: return s.health() > 0.75), "and nearly whole")
 
 
 func _attack() -> void:

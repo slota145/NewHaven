@@ -431,7 +431,7 @@ func mates() -> Array[Boat]:
 ## The ship is in the bay again, with all its holes (HullMending). The king's gold is in its hold, if there is any.
 ## hurt: [holes of the -x side, of the +x side, balls through the sails, whether the mast has lost its top].
 ## with: the same of the ships that sailed along (their number -> hurt); these lie at their piers again.
-func back_from_sea(ended: SeaBattle.State, commission := &"", hurt: Array = [], with: Dictionary[int, Array] = {}) -> void:
+func back_from_sea(ended: SeaBattle.State, commission := &"", hurt: Array = [], with: Dictionary[int, Array] = {}, cabins := 0) -> void:
 	var boat := _sim.governor.helm.boat()
 	if not armed(boat):
 		return
@@ -449,7 +449,7 @@ func back_from_sea(ended: SeaBattle.State, commission := &"", hurt: Array = [], 
 			prize.name = one.ships[0]
 			_sim.chronicle.add(&"prize_won", [prize.name])
 		if one:
-			_sim.governor.helm.bring(Letters.GOLD, Commissions.gold_of(one, with.size()))
+			_sim.governor.helm.bring(Letters.GOLD, Commissions.gold_of(one, with.size()) + clampi(cabins, 0, Commissions.ships_of(one, with.size()).size()) * Commissions.CABIN)
 		_sim.chronicle.add(&"first_raven" if won == 1 else &"raven_beaten", [boat.name])
 	elif ended == SeaBattle.State.LOST:
 		lost += 1

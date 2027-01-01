@@ -28,6 +28,8 @@ const BEHIND := 85.0
 const SAFE := 112.0
 ## Other hulls are kept clear of by so much (m), looking so far ahead (s).
 const ROOM := 9.0
+## Share of the captains who would ever try to ram.
+const CHARGERS := 0.6
 const LOOKS: Array[float] = [2.0, 4.0, 6.5]
 
 ## How far off the shots fall (m), and how long the crew loads (ticks).
@@ -37,6 +39,9 @@ var loads := 40
 var hurry := 0.78
 ## The ship it is after (0 = none).
 var target := 0
+## Steps for which it still tries to ram the governor (0 = not now); it is never tried twice.
+var charging := 0
+var _charged := false
 var _way := 0
 var _ready_since := [-1, -1]
 var _shots := 0
@@ -54,6 +59,9 @@ func step(battle: SeaBattle, me: BattleShip) -> void:
 		# nobody else is here: a trip in company
 		me.rudder = clampf(-_around(battle, me, _follow(battle, me)) * 1.8, -1.0, 1.0)
 		return
+	if charging or _dares(battle, me, enemy):
+		if _charge(battle, me):
+			return
 	if me.struck or enemy == null:
 		me.order = 0.0
 		me.rudder = 0.0
@@ -72,13 +80,49 @@ func step(battle: SeaBattle, me: BattleShip) -> void:
 	_fire(battle, me, enemy)
 
 
+## Full of holes and of courage: once in a battle somebody has this idea.
+func _dares(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> bool:
+	if _charged or enemy == null or me.struck or me.team != BattleShip.Team.RAVENS or enemy != battle.flagship() or me.hull.bow_gun or me.mast_down or battle.boarding:
+		return false
+	if me.health() < SeaBattle.CHARGES.x or me.health() > SeaBattle.CHARGES.y or me.at.distance_to(enemy.at) > SeaBattle.CHARGE_FROM:
+		return false
+	var to := enemy.at - me.at
+	if absf(wrapf(atan2(to.x, to.y) - me.yaw, -PI, PI)) > 1.3:
+		return false
+	_charged = true
+	if RegionGenerator.hash01(battle._seed + 140, me.id, 3) > CHARGERS:
+		return false
+	charging = SeaBattle.CHARGE_LASTS
+	battle.events.append([&"charge", me.id])
+	return true
+
+
+## Straight at the middle of our side, as well as it can. false = that is over.
+func _charge(battle: SeaBattle, me: BattleShip) -> bool:
+	charging -= 1
+	var goal := battle.flagship()
+	if charging <= 0 or me.struck or goal.struck or battle.boarding:
+		charging = 0
+		return false
+	if battle._rammed_by(me):
+		charging = 0
+		return false
+	var d := me.at.distance_to(goal.at)
+	var there := goal.ahead_in(clampf(d / 9.0, 0.0, 3.0))
+	var to := Vector2(there.x, there.y) - me.at
+	me.order = 1.0
+	me.push = SeaBattle.CHARGE_PUSH
+	me.rudder = clampf(-_past_rocks(battle, me, wrapf(atan2(to.x, to.y) - me.yaw, -PI, PI)) * 1.8, -1.0, 1.0)
+	return true
+
+
 ## The nearest one, but rather one that nobody else of us is busy with.
 func _choose(battle: SeaBattle, me: BattleShip) -> BattleShip:
 	var best: BattleShip = null
 	var least := INF
 	for s: BattleShip in battle.ships:
-		if s.team == me.team or s.struck:
-			continue
+		if s.team == me.team or s.struck or battle.boarding and battle.boarding.in_it(s):
+			continue  # (at two who fight with ladles nobody shoots)
 		var d := s.at.distance_to(me.at)
 		for o: BattleShip in battle.ships:
 			if o != me and o.team == me.team and not o.struck and o.captain and o.captain.target == s.id:

@@ -12,6 +12,10 @@ signal fired
 ## A dash, and a turn on the anchor, in a battle.
 signal dashed
 signal anchored
+## Hooks at the raven beside us; a stroke with the ladle, and where it is held against one (Boarding.From).
+signal boarded
+signal struck
+signal parried(to: int)
 ## Out to the open sea.
 signal ventured
 ## To the captains of the other ships: SeaBattle.Orders.
@@ -38,6 +42,8 @@ class Knob:
 	var off := Vector2.ZERO
 	## An order (-1 = none): these are on the left, and `off` counts from the top left corner.
 	var order := -1
+	## It parries from there (-1 = no such button): also on the left, counted from the bottom.
+	var guards := -1
 	var face: TextureRect
 	var picture: TextureRect
 	var label: Label
@@ -95,6 +101,13 @@ var ordered := 0:
 ## Our ships in a battle: [name, share of its strength, whether the governor is on it].
 var _fleet: Array[Array] = []
 var _ours := Control.new()
+## A duel with ladles: what is shown of it: our hats, the bonks they still need, and the name of their ship.
+var _duel := Control.new()
+var _duels := false
+var _before: Array[Knob] = []
+var _hats := 0
+var _bonks := 0
+var _needs := 0
 ## How much is set by now, for the picture.
 var sails_set := 0.0
 var _lever := Control.new()
@@ -126,6 +139,22 @@ func _ready() -> void:
 	_knob(acted, "bench", "", 92.0, Vector2(236, 128))
 	_act = _knobs[-1]
 	_act.node.hide()
+	_knob(boarded, "hook", "Abordaż!", 92.0, Vector2(470, 124))
+	_knob(struck, "ladle", "Pac!", 124.0, Vector2(114, 252))
+	for one: Array in [["Lewa", Vector2(96, 150), PI], ["Góra", Vector2(206, 232), -PI * 0.5], ["Prawa", Vector2(316, 150), 0.0]]:
+		_knob(parried, "fast", one[0], 104.0, one[1])
+		_knobs[-1].picture.pivot_offset = _knobs[-1].picture.size * 0.5
+		_knobs[-1].picture.rotation = one[2]
+		_knobs[-1].guards = _knobs.size() - 1
+	var first := _knobs[-3].guards
+	for k: Knob in _knobs.slice(-3):
+		k.guards -= first
+	for k: Knob in _knobs.slice(-5):
+		k.node.hide()
+	_duel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_duel.draw.connect(_draw_duel)
+	_duel.hide()
+	add_child(_duel)
 	for one: Array in [["hat", "Za mną!", 0], ["sword", "Atakuj!", 1], ["shield", "Z tyłu!", 2]]:
 		_knob(order_given, one[0], one[1], 78.0, Vector2(92, 142 + 112 * int(one[2])))
 		_knobs[-1].order = one[2]
@@ -215,6 +244,85 @@ func manoeuvre(yes: bool) -> void:
 	for k: Knob in _knobs:
 		if k.emits in [dashed, anchored]:
 			k.node.visible = yes
+
+
+## Near enough to throw hooks.
+func may_board(yes: bool) -> void:
+	for k: Knob in _knobs:
+		if k.emits == boarded and k.node.visible != yes:
+			k.node.visible = yes
+
+
+## Only ladles count now: everything that steers a ship is put away meanwhile.
+func duel(yes: bool) -> void:
+	if yes == _duels:
+		return
+	_duels = yes
+	let_go()
+	if yes:
+		_before.clear()
+		for k: Knob in _knobs:
+			if k.node.visible and k != _act:
+				_before.append(k)
+				k.node.hide()
+	for k: Knob in _knobs:
+		if k.emits == struck or k.guards >= 0:
+			k.node.visible = yes
+			k.node.modulate = Color.WHITE
+	if not yes:
+		for k: Knob in _before:
+			if k.emits != boarded:
+				k.node.show()
+	_lever.visible = at_sea and not yes
+	_duel.visible = yes
+	_ours.visible = not yes
+	queue_redraw()
+
+
+func duels() -> bool:
+	return _duels
+
+
+func show_duel(b: Boarding) -> void:
+	var fights := b.phase == Boarding.Phase.DUEL
+	for k: Knob in _knobs:
+		if k.guards >= 0:
+			var comes := fights and b.move == Boarding.Move.SWING and b.from == k.guards
+			var held := b.guard == k.guards
+			k.face.modulate = Color(1.5, 1.3, 0.7) if held else Color(1.35, 0.85, 0.6) if comes else Color.WHITE
+			k.node.modulate.a = 1.0 if comes or held else 0.72
+			if k.node.scale.x > 0.95:
+				k.node.scale = Vector2.ONE * (1.0 + (0.12 * b.part() if comes else 0.0))
+		elif k.emits == struck:
+			var open := fights and b.move == Boarding.Move.OPEN
+			k.face.modulate = Color(1.5, 1.3, 0.7) if open else Color.WHITE
+			k.node.modulate.a = 1.0 if open else 0.6
+			if k.node.scale.x > 0.95:
+				k.node.scale = Vector2.ONE * (1.0 + (0.06 + 0.05 * sin(_time * 14.0) if open else 0.0))
+	if b.hats != _hats or b.bonks != _bonks or b.needed != _needs:
+		_hats = b.hats
+		_bonks = b.bonks
+		_needs = b.needed
+		_duel.queue_redraw()
+
+
+## At the top: hats that are still on, and ladles they have felt already.
+func _draw_duel() -> void:
+	const EACH := 40.0
+	var wide := (Boarding.HATS + _needs) * EACH + 60.0
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(0.13, 0.09, 0.06, 0.72)
+	panel.set_corner_radius_all(14)
+	_duel.draw_style_box(panel, Rect2(-wide * 0.5, 0, wide, 52))
+	var x := -wide * 0.5 + 14.0
+	for i: int in Boarding.HATS:
+		_duel.draw_texture_rect(UiTheme.symbol("hat"), Rect2(x, 7, 38, 38), false, Color.WHITE if i < _hats else Color(0.55, 0.55, 0.55, 0.5))
+		x += EACH
+	_duel.draw_line(Vector2(x + 14, 10), Vector2(x + 14, 42), Color("#e9b44c"), 3.0)
+	x += 30.0
+	for i: int in _needs:
+		_duel.draw_texture_rect(UiTheme.symbol("ladle"), Rect2(x, 7, 38, 38), false, Color.WHITE if i < _bonks else Color(0.75, 0.75, 0.75, 0.4))
+		x += EACH
 
 
 func manoeuvres() -> bool:
@@ -436,6 +544,9 @@ func _arrange() -> void:
 		k.node.position = size - k.off - Vector2(side, 0) - Vector2(k.size, k.size) * 0.5
 		if k.order >= 0:
 			k.node.position = k.off + Vector2(side, 0) - Vector2(k.size, k.size) * 0.5
+		elif k.guards >= 0:
+			k.node.position = Vector2(k.off.x + side, size.y - k.off.y) - Vector2(k.size, k.size) * 0.5
+	_duel.position = Vector2(size.x * 0.5, TimeBar.HEIGHT + 66.0)
 	_ours.position = Vector2(150 + side, 104)
 	_lever.position = size - LEVER_OFF - Vector2(side, 0) - LEVER * 0.5
 	queue_redraw()
@@ -469,7 +580,7 @@ func knobs() -> Array[Control]:
 	for k: Knob in _knobs:
 		if k.node.visible or k == _act:
 			out.append(k.node)
-	if at_sea:
+	if at_sea and not _duels:
 		out.append(_lever)
 	return out
 
@@ -519,7 +630,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			_turn(m.relative)
 	elif event is InputEventKey:
 		var k := event as InputEventKey
-		if k.pressed and not k.echo and k.physical_keycode == KEY_E:
+		if _duels:
+			var keys: Dictionary[int, int] = {KEY_A: 0, KEY_LEFT: 0, KEY_W: 1, KEY_UP: 1, KEY_D: 2, KEY_RIGHT: 2}
+			if k.pressed and not k.echo and k.physical_keycode in keys:
+				parried.emit(keys[k.physical_keycode])
+				get_viewport().set_input_as_handled()
+			elif k.pressed and not k.echo and k.physical_keycode == KEY_SPACE:
+				struck.emit()
+				get_viewport().set_input_as_handled()
+			elif k.pressed and not k.echo and k.physical_keycode == KEY_F and _doing != "":
+				acted.emit()
+				get_viewport().set_input_as_handled()
+			return
+		if k.pressed and not k.echo and k.physical_keycode == KEY_B and _knobs.any(func(one: Knob) -> bool: return one.emits == boarded and one.node.visible):
+			boarded.emit()
+			get_viewport().set_input_as_handled()
+		elif k.pressed and not k.echo and k.physical_keycode == KEY_E:
 			waved.emit()
 		elif k.pressed and not k.echo and k.physical_keycode == KEY_G and armed:
 			fired.emit()
@@ -537,7 +663,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _down(index: int, at: Vector2) -> void:
 	_down_now.press(index)
-	if at_sea and Rect2(_lever.position, LEVER).grow_individual(6, 14, 6, 6).has_point(at):
+	if at_sea and not _duels and Rect2(_lever.position, LEVER).grow_individual(6, 14, 6, 6).has_point(at):
 		_lever_finger = index
 		_pull_lever(at)
 		return
@@ -546,6 +672,17 @@ func _down(index: int, at: Vector2) -> void:
 			_held = index
 			_pressed = k
 			k.node.scale = Vector2.ONE * 0.9
+			if k.guards >= 0 or k.emits == struck:
+				# nor does a ladle
+				_held = -1
+				_pressed = null
+				k.node.scale = Vector2.ONE
+				_eaten = index
+				if k.guards >= 0:
+					parried.emit(k.guards)
+				else:
+					struck.emit()
+				return
 			if k == _act and _at_once:
 				# a fish does not wait until the finger is up again
 				_held = -1
@@ -555,6 +692,9 @@ func _down(index: int, at: Vector2) -> void:
 			return
 	_since[index] = _time
 	_began[index] = at
+	if _duels:
+		_fingers[index] = at
+		return
 	# with a mouse the joystick is only where it is drawn, the rest of the screen turns the look
 	var phone := OS.has_feature("mobile")
 	if _thumb < 0 and (at.x < size.x * 0.42 and at.y > size.y * 0.3 if phone else at.distance_to(_home()) < REACH * 1.2):
@@ -669,7 +809,7 @@ func _lost_fingers() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_lost_fingers()
-	if at_sea:
+	if at_sea and not _duels:
 		var more := float(_key(KEY_W) or _key(KEY_UP)) - float(_key(KEY_S) or _key(KEY_DOWN))
 		if more and visible:
 			sails = clampf(sails + more * delta * 0.8, -1.0, 1.0)
@@ -694,6 +834,8 @@ static func _key(code: Key) -> bool:
 
 
 func _draw() -> void:
+	if _duels:
+		return
 	var middle := _thumb_from if _thumb >= 0 else _home()
 	var strong := 1.0 if _thumb >= 0 else 0.6
 	draw_circle(middle, REACH, Color(0.13, 0.09, 0.06, 0.34 * strong), true, -1.0, true)

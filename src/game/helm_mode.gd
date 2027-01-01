@@ -188,6 +188,9 @@ func bay_water() -> Callable:
 
 func act() -> void:
 	if sea.on():
+		if sea.boarding():
+			sea.battle.cut_loose()
+			return
 		sea.go_home()
 	elif fishing:
 		_mode.angling.strike()
@@ -440,7 +443,8 @@ func step(rudder: float, delta: float) -> void:
 		sea.step(rudder, delta)
 		if sea.there():
 			sea.aim()
-			_come_round(delta)
+			if not sea.boarding():
+				_come_round(delta)
 		return
 	sea.settle(delta)
 	match state:
@@ -605,6 +609,10 @@ func place(delta: float) -> void:
 		figure.work = -1.0 if figure.waves() or fishing else POSE + turns
 	figure.show_at(walker, delta, null, fishing)
 	figure.transform = hull.orthonormalized() * Transform3D(Basis(Vector3.UP, PI * 0.5) if fishing else Basis.IDENTITY, spot)
+	if sea.boarding():
+		_show_aim(delta)
+		sea.place_duel(figure, hull * Vector3(0, look.helm.y, 0), delta)
+		return
 	_mode.rig.target = Vector3(at.x, at.y, at.z).lerp(hull * Vector3(0, look.helm.y, 0), 0.0 if fishing else 0.6)
 	_show_yacht(hull, look, delta)
 	_show_aim(delta)

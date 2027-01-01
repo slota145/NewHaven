@@ -53,6 +53,7 @@ var crews: Dictionary[int, BattleCrew] = {}
 var swimmers := Swimmers.new()
 var rocks := SeaRocks.new()
 var storm := SeaStorm.new()
+var boarding := BoardingView.new()
 ## Lights up with the lightning.
 var sky: DayNightView
 ## What the captains may shout about: [what, ship].
@@ -135,6 +136,7 @@ func setup(sim: Simulation, fleet: FleetView) -> void:
 		node.set_meta(&"smoke", true)
 	add_child(swimmers)
 	add_child(rocks)
+	add_child(boarding)
 	storm.setup()
 	storm.thunder.connect(func(at: Vector3, strength: float) -> void: _hear(&"thunder", at, strength))
 	add_child(storm)
@@ -148,6 +150,7 @@ func dress(look: Material) -> void:
 	_look = ShaderMaterial.new()
 	(_look as ShaderMaterial).shader = CitizensView.SHADER
 	swimmers.setup(_look)
+	boarding.setup(_look)
 	_things_look = look
 	rocks.setup(look)
 
@@ -227,6 +230,7 @@ func end() -> void:
 	Waves.open(false)
 	storm.begin(false)
 	rocks.clear()
+	boarding.end()
 	_fleet.go_to(null)
 	_splinters.clear()
 	_spray.clear()
@@ -305,6 +309,10 @@ func show_at(part: float, delta: float, middle: Vector2) -> void:
 	_spray.step(delta, level)
 	_take_time(&"ships")
 	_crews(step, delta, middle, level)
+	if _battle.boarding:
+		boarding.step(delta, part)
+	elif boarding.on():
+		boarding.end()
 	_take_time(&"crews")
 	_show_rope(delta, level)
 	for plop: Array in _splinters.plops:
@@ -472,6 +480,51 @@ func _happened(e: Array, middle: Vector2) -> void:
 			var stern := hull * Vector3((e[2] as Vector3).x * 0.6, ship.hull.stern_rail * 0.62, -ship.hull.half_long)
 			_splinters.boards(stern, 7, behind, _way_of(ship), GLASS[1] if ship.boat.corsair else GLASS[0])
 			_splinters.boards(stern, 8, behind, _way_of(ship), RavenLook.BONE if ship.boat.corsair else ShipMesh.HULL[1])
+		&"board":
+			boarding.begin(_battle.boarding, _fleet, crews)
+			crews[e[2]].board = _battle.boarding
+			crews[id].board = _battle.boarding
+			_hear(&"rocket", _hull(id).origin, 0.35)
+			news.append([&"board", e[2]])
+		&"hooked":
+			_hear(&"ram", _hull(id).origin, 0.5)
+			_fleet.ship_node(id).sway.hit(_battle.boarding.their_side, 0.0, false)
+		&"duel":
+			_hear(&"bell", boarding.head(false))
+			news.append([&"duel", id])
+		&"swing":
+			_hear(&"scythe", boarding.head(false), 0.8)
+		&"whiff":
+			boarding.struck()
+			_hear(&"scythe", boarding.head(true), 0.7)
+		&"clack":
+			boarding.clacked = 0.0
+			_hear(&"clack", boarding.head(false))
+			shake = maxf(shake, 0.1)
+			_splinters.boards((boarding.head(true) + boarding.head(false)) * 0.5 - Vector3(0, 0.3, 0), 3, Vector3.UP, Vector3.ZERO, PersonMeshes.HANDLE)
+		&"bonk":
+			var us := id == _battle.flag
+			boarding.bonk(us)
+			if not us:
+				boarding.struck()
+			_hear(&"bonk", boarding.head(us))
+			shake = maxf(shake, 0.28 if us else 0.16)
+			if bool(e[2]):
+				moments.append([&"bonk", id])
+			for c: int in [_battle.boarding.ours.id, _battle.boarding.theirs.id]:
+				if c != id:
+					crews[c].cheer()
+		&"boarded":
+			_hear(&"cheer", _hull(id).origin)
+			news.append([&"boarded", id])
+		&"repelled":
+			news.append([&"repelled", id])
+		&"charge":
+			news.append([&"charge", id])
+			_hear(&"gust", _hull(id).origin)
+		&"rammed_us":
+			_crash(id, e[2], e[3], e[4], middle)
+			news.append([&"rammed_us", id])
 		&"ram":
 			_crash(id, e[2], e[3], e[4], middle)
 		&"fire":

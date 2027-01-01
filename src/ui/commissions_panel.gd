@@ -6,7 +6,7 @@ extends PanelContainer
 ## Somebody wants to do that one.
 signal chosen(id: StringName, mates: Array[int])
 
-const PLACE := Vector2(352, 376)
+const PLACE := Vector2(352, 394)
 const INSIDE := 306.0
 ## So many ships sail along with the governor's at the most, and so many are there to choose from.
 const MATES := 4

@@ -6805,6 +6805,8 @@ func _trial(out: String, part: String) -> void:
 		plan.ours.assign([StringName(part.get_slice("_", 1))])
 	plan.theirs.assign(BattlePlan.kinds((root.get_node("DefDatabase")).ships, false))
 	plan.ravens = BattlePlan.Ravens.TARGETS
+	if part.ends_with("_board"):
+		plan.theirs.assign([plan.ours[0]])
 	if part.contains("_sky"):
 		# trial_<kind>_sky<n>: the weather, with rocks
 		plan.sky = int(part.get_slice("_sky", 1))
@@ -6823,6 +6825,9 @@ func _trial(out: String, part: String) -> void:
 			game._show_curtain()
 			game.rig._process(0.05)
 	run.call(4.0)
+	if part.ends_with("_board"):
+		await _battle_board(game, mode, sea, run, out)
+		return
 	if part.contains("_sky"):
 		await _battle_sky(game, mode, sea, run, out)
 		return
@@ -6870,6 +6875,95 @@ func _trial(out: String, part: String) -> void:
 	run.call(1.0)
 	await _frames(3)
 	_save(out, "trial_6_alone_fires")
+
+
+## Boarding (trial_<kind>_board): hooks, over on the rope, strokes from three sides and parries, a bonk for everybody, the end; as
+## the player sees it, and the duel from two other sides.
+func _battle_board(game: Node, mode: StrollMode, sea: BattleMode, run: Callable, out: String) -> void:
+	var b := sea.battle
+	var them := b.ships[1]
+	var helm := mode.ship.helm
+	helm.speed = 2.0
+	helm.sail = 0.3
+	mode.controls.sails = 0.3
+	var place := WarHull.out_of(Vector3(b.flagship().hull.half_width + them.hull.half_width + 7.0, 0, 3.0), helm.at, helm.yaw)
+	them.at = Vector2(place.x, place.z)
+	them.yaw = helm.yaw + 0.25
+	them.speed = 2.0
+	game.fleet_view._process(0.05)
+	run.call(0.1)
+	game.fleet_view._process(0.05)
+	await _frames(2)
+	_save(out, "board_00_offer")
+	var cam := Camera3D.new()
+	game.add_child(cam)
+	cam.fov = 50.0
+	var go := func(seconds: float) -> void:
+		for k: int in roundi(seconds / 0.05):
+			run.call(0.05)
+			game.fleet_view._process(0.05)
+	var shot := func(name: String) -> void:
+		game.rig.camera.make_current()
+		await _frames(2)
+		_save(out, "board_" + name)
+	sea.board()
+	go.call(0.9)
+	await shot.call("01_hooks")
+	while b.boarding.phase == Boarding.Phase.HOOKS:
+		go.call(0.05)
+	go.call(0.8)
+	await shot.call("02_rope")
+	while b.boarding.phase == Boarding.Phase.PULL:
+		go.call(0.05)
+	go.call(0.5)
+	await shot.call("03_duel")
+	var duel := sea.view.boarding
+	for i: int in 3:
+		var eye: Vector3 = [duel.facing.cross(Vector3.UP) * 4.0, duel.facing * 4.6 + duel.facing.cross(Vector3.UP), Vector3(0.1, 7.0, 0.1)][i]
+		var hull: Transform3D = game.fleet_view.ship_node(them.id).hull.transform
+		cam.look_at_from_position(hull * (duel.middle + eye + Vector3(0, 1.9, 0)), hull * (duel.middle + Vector3(0, 1.0, 0)))
+		cam.make_current()
+		await _frames(2)
+		_save(out, "board_04_from_%d" % i)
+	var seen: Dictionary[int, bool] = {}
+	var side := 0
+	for k: int in 1500:
+		go.call(0.05)
+		var d := b.boarding
+		if d == null or d.phase != Boarding.Phase.DUEL:
+			break
+		if seen.size() < 3:
+			d.hats = 3
+			d.bonks = 0
+		if d.move == Boarding.Move.SWING and d.age == int(d.length() * 0.66) and not seen.has(d.from):
+			seen[d.from] = true
+			await shot.call("05_swing_%d" % d.from)
+			sea.parry(d.from)
+			go.call(0.2)
+			await shot.call("06_parry_%d" % d.from)
+			var hull: Transform3D = game.fleet_view.ship_node(them.id).hull.transform
+			cam.look_at_from_position(hull * (duel.middle + duel.facing.cross(Vector3.UP) * 2.3 + Vector3(0, 3.4, 0)), hull * (duel.middle + Vector3(0, 1.0, 0)))
+			cam.make_current()
+			mode.controls.hide()
+			await _frames(2)
+			mode.controls.show()
+			_save(out, "board_07_side_%d" % d.from)
+		elif d.move == Boarding.Move.SWING and d.age == d.length() - 4 and seen.size() >= 3 and side > 0:
+			sea.parry(d.from)
+		elif d.move == Boarding.Move.OUCH and d.age == 5:
+			side = 1
+			await shot.call("08_ouch")
+		elif d.move == Boarding.Move.OPEN and d.age == 6:
+			sea.strike()
+			go.call(0.2)
+			if d.bonks == 1:
+				await shot.call("09_bonk")
+	go.call(0.5)
+	await shot.call("10_won")
+	go.call(1.2)
+	await shot.call("11_back")
+	go.call(1.6)
+	await shot.call("12_after")
 
 
 ## What the sea is like: from the helm, a look at the rocks from near, lightning, the captains' ships from the side.

@@ -10,6 +10,8 @@ const LOW := 0.28
 const HIGH := 1.55
 ## A little step does not count.
 const STEP := 0.08
+## The capstan with its bars (half, m).
+const CAPSTAN := 1.0
 
 static var _made: Dictionary[String, DeckPlan] = {}
 
@@ -54,6 +56,8 @@ func _init(look: ShipLook, meshes: Array[ArrayMesh]) -> void:
 				grid.set_point_solid(Vector2i(x, z))
 	if look is HullLook and (look as HullLook).hatch.has_area():
 		block((look as HullLook).hatch)  # an open hold is nothing to stand on
+	if look.capstan != Vector3.INF:
+		block(Rect2(look.capstan.x, look.capstan.z, 0, 0).grow(CAPSTAN))  # it turns, so it is a mesh of its own
 	for mesh: ArrayMesh in meshes:
 		_measure(mesh)
 

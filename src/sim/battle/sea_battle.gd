@@ -58,6 +58,17 @@ const MEETING := 125.0
 const LATER := 90.0
 ## Our ship keeps out of every other hull by so much (m).
 const GAP := 0.7
+## Hooks fly so far between two hulls (m), and only from ships that go about the same way at about the same pace (m/s).
+const HOOKS := 12.0
+const HOOK_PACE := 4.6
+const HOOK_ASLANT := 0.8
+## A raven that has had enough tries to ram us too, once: with this much left (and with its mast), from so near (m), for so
+## long (steps). It hurts us a little, and its own mast comes down.
+const CHARGES := Vector2(0.35, 0.56)
+const CHARGE_FROM := 68.0
+const CHARGE_LASTS := 20 * 12
+const CHARGE_PUSH := 1.45
+const CHARGE_HURTS := 7
 ## Friends keep farther apart, so that their yards do not catch.
 const FRIENDS := 13.0
 ## How our own captains shoot and load: well, but the governor does it better.
@@ -106,6 +117,11 @@ var hits := 0
 ## Of those: through the stern; and enemies run into.
 var raked := 0
 var rammed := 0
+## The governor boards a raven (null = not now), and cabins searched for spoons (and gold) so far.
+var boarding: Boarding
+var cabins := 0
+## Ships that were boarded in vain: not again before that step.
+var _not_before: Dictionary[int, int] = {}
 var _ram_after := 0
 var _seed := 0
 var _drawn := 0
@@ -507,12 +523,109 @@ func _crash(me: BattleShip, o: BattleShip, l: Vector3) -> void:
 	_weaken(me, mini(roundi(hurt * RAM_OWN / (heavier * heavier)), me.strength - 1))
 
 
+# --- ropes and ladles -----------------------------------------------------------------------------------------
+
+## The raven one could throw hooks at now (null = none).
+func to_board() -> BattleShip:
+	var me := flagship()
+	if state != State.FIGHT or boarding or me.struck or me.hull.bow_gun:
+		return null
+	var best: BattleShip = null
+	var least := HOOKS
+	for o: BattleShip in ships:
+		if o.team == me.team or o.struck or o.hull.bow_gun or steps < _not_before.get(o.id, 0):
+			continue
+		var gap := between(me.at, me.yaw, me.hull.half_long, o.at, o.yaw, o.hull.half_long).length() - me.hull.half_width - o.hull.half_width
+		if gap < least and (me.way() - o.way()).length() < HOOK_PACE and absf(sin(o.yaw - me.yaw)) < HOOK_ASLANT:
+			# side by side, not one behind the other
+			var l := WarHull.within(Vector3(o.at.x, 0, o.at.y), me.at, me.yaw)
+			if absf(l.z) < (me.hull.half_long + o.hull.half_long) * 0.62:
+				least = gap
+				best = o
+	return best
+
+
+func board() -> bool:
+	var o := to_board()
+	if o == null:
+		return false
+	boarding = Boarding.new(flagship(), o, _seed + steps)
+	flagship().trusted = false
+	if o.captain:
+		o.captain.charging = 0
+	events.append([&"board", flag, o.id])
+	return true
+
+
+func _board() -> void:
+	var b := boarding
+	if b.ours.struck or b.theirs.struck and b.phase != Boarding.Phase.WON:
+		b.let_go()
+	var before := b.phase
+	b.step(events)
+	if b.phase == before:
+		if b.over() and b.since >= Boarding.ENDS:
+			boarding = null
+			if b.phase != Boarding.Phase.WON:
+				_part(b)
+		return
+	match b.phase:
+		Boarding.Phase.WON:
+			cabins += 1
+			b.theirs.fuse = 0
+			b.theirs.fires.clear()
+			events.append([&"boarded", b.theirs.id])
+			b.theirs.strength = 0
+			_give_in(b.theirs)
+		Boarding.Phase.LOST:
+			events.append([&"repelled", b.theirs.id])
+
+
+## The ropes are cut: both drift apart, and it is not tried again at once.
+func cut_loose() -> void:
+	if boarding:
+		boarding.let_go()
+
+
+func _part(b: Boarding) -> void:
+	_not_before[b.theirs.id] = steps + (Boarding.AGAIN_CUT if b.phase == Boarding.Phase.CUT else Boarding.AGAIN)
+	var out := b.theirs.at - b.ours.at
+	b.theirs.shoved = out.normalized() * 3.4
+
+
+# --- the ravens ram too -----------------------------------------------------------------------------------------
+
+## The bow of a raven that charges is in our planks: much noise, and their own mast does not like it.
+func _rammed_by(o: BattleShip) -> bool:
+	var me := flagship()
+	var bow := o.at + o.ahead() * o.hull.half_long * 0.95
+	var l := WarHull.within(Vector3(bow.x, 0, bow.y), me.at, me.yaw)
+	if absf(l.x) > me.hull.width(l.z) + 0.5:
+		return false
+	var side_ := 1 if l.x > 0.0 else -1
+	events.append([&"rammed_us", o.id, me.id, side_, l.z])
+	me.shoved = o.ahead() * 1.5
+	me.bounced = true
+	o.speed = RECOIL
+	_weaken(me, mini(CHARGE_HURTS, me.strength - 1))
+	if not o.mast_down:
+		o.mast_down = true
+		events.append([&"mast", o.id])
+	_weaken(o, mini(roundi(o.hull.strength * 0.08), o.strength - 1))
+	return true
+
+
 # --- a step ---------------------------------------------------------------------------------------------------
 
 func step() -> void:
 	steps += 1
-	_ram()
+	if boarding:
+		_board()
+	else:
+		_ram()
 	for s: BattleShip in ships:
+		if boarding and boarding.in_it(s):
+			continue
 		if s.captain:
 			# in a big battle they think in turns
 			if ships.size() < 4 or (steps + s.id) % 2 == 0:
@@ -539,6 +652,8 @@ func _burn(s: BattleShip) -> void:
 			events.append([&"fire_out", s.id])
 		elif f.bites(steps) and not s.struck and s.strength > SINGED and state == State.FIGHT:
 			_weaken(s, SINGED)
+	if s.fuse and boarding and boarding.in_it(s):
+		s.fuse += 1  # everybody watches the duel, the match too
 	if s.fuse and steps >= s.fuse:
 		s.fuse = 0
 		if not s.struck:
@@ -585,7 +700,7 @@ func _sail(s: BattleShip) -> void:
 	s.at += (s.way() + s.shoved) * STEP_SECONDS
 	s.shoved *= exp(-STEP_SECONDS * 1.3)
 	for o: BattleShip in ships:
-		if o == s or o.id == flag and rams(s):
+		if o == s or o.id == flag and (rams(s) or s.captain and s.captain.charging):
 			continue
 		# hull beside hull: the captain's one gives way
 		var mates := o.team == s.team
@@ -671,6 +786,10 @@ func _weaken(s: BattleShip, by: int) -> void:
 		events.append([&"mast", s.id])
 	if s.strength > 0 or s.struck:
 		return
+	_give_in(s)
+
+
+func _give_in(s: BattleShip) -> void:
 	s.strength = 0
 	s.struck = true
 	s.order = 0.0

@@ -29,7 +29,7 @@ const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
 	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", ROBE, &"watch_house", SERGEANT, &"powder_mill", &"battery"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug", &"mug_red",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush", &"halberd", &"halberd_lean", &"halberd_lamp", &"wood_sword", &"wood_sword_only", &"shield_rag", &"rammer", &"linstock", &"rag"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush", &"halberd", &"halberd_lean", &"halberd_lamp", &"wood_sword", &"wood_sword_only", &"shield_rag", &"rammer", &"linstock", &"rag", &"duel_ladle", &"gold_ladle"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -50,6 +50,8 @@ const WHITE := Color("#f4f0e6")
 const GOVERNOR := &"governor"
 ## Of the Raven Brotherhood: green vest, green kerchief; not a trade either.
 const CORSAIR := &"corsair"
+## Their captains: a long green coat, and a pot on the head (one never knows).
+const CORSAIR_CAPTAIN := &"corsair_captain"
 const IRON := Color("#8f9498")
 const IRON_LIGHT := Color("#c3c8ca")
 const HANDLE := Color("#9a6b3e")
@@ -218,6 +220,14 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.lower_color = Color("#5b4c3b")
 			c.boots = Color("#4a3322")
 			c.hat = CORSAIR
+		CORSAIR_CAPTAIN:
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#e4d9bd")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#3b3a38")
+			c.coat = Color("#1f4f33")
+			c.boots = Color("#2c211a")
+			c.hat = CORSAIR_CAPTAIN
 		LAMPLIGHTER:
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#efe5cd")
@@ -1516,6 +1526,16 @@ func _hat(hat: StringName) -> void:
 			_b(h, f, _dark(green), -4.9, 31.6, -4.6, 4.9, 32.5, 5.2)
 			_b(h, f, green, 3.6, 29.2, -6.0, 5.2, 32.2, -4.6)
 			_b(h, f, _dark(green), 4.6, 27.6, -6.4, 5.8, 30.4, -5.4)
+		CORSAIR_CAPTAIN:
+			# a soup pot, upside down, one handle at each ear, and a feather somebody has found
+			var iron := Color("#4b5058")
+			_round(f, _dark(iron, 0.8), 5.6, 31.2, 32.2, 1.0, 0.0)
+			_round(f, iron, 5.2, 32.2, 36.4, 1.0, 0.0, false)
+			_round(f, _light(iron, 1.18), 4.6, 36.4, 37.2, 1.2, 0.0)
+			for s: int in [-1, 1]:
+				_b(h, f, _dark(iron, 0.7), 5.0 if s > 0 else -6.6, 33.6, -1.4, 6.6 if s > 0 else -5.0, 34.5, 1.4)
+			for i: int in 4:
+				_b(h, f, Color("#2b2b33") if i % 2 == 0 else Color("#3c3c48"), 3.0 + i * 0.5, 36.4 + i * 1.5, -2.2 - i * 0.7, 4.0 + i * 0.5, 38.2 + i * 1.5, -0.6 - i * 0.7)
 		&"sailor":
 			_round(f, _dark(NAVY, 0.8), 4.8, 31.4, 32.6, 0.7, 0.0)
 			_round(f, NAVY, 5.5, 32.6, 34.6, 1.2, 0.0, false)
@@ -1874,6 +1894,19 @@ func _tool(what: StringName) -> void:
 			_b(t, f, HANDLE, X - 0.3, Y - 0.3, -2.0, X + 0.3, Y + 0.3, 6.4)
 			_b(t, f, _dark(HANDLE), X - 1.0, Y - 0.7, 6.2, X + 1.0, Y + 0.7, 8.6)
 			_b(t, f, Color("#e0a23a"), X - 0.7, Y + 0.6, 6.6, X + 0.7, Y + 0.8, 8.2)
+		&"duel_ladle", &"gold_ladle":
+			# as long as an arm and a half, for soup for a whole crew
+			var gold := what == &"gold_ladle"
+			var stem := Color("#d9a437") if gold else HANDLE
+			var bowl := Color("#efc35a") if gold else _light(HANDLE, 1.1)
+			_b(t, f, stem, X - 0.45, Y - 0.45, -4.0, X + 0.45, Y + 0.45, 14.0)
+			_b(t, f, _dark(stem, 0.75), X - 0.65, Y - 0.65, -1.6, X + 0.65, Y + 0.65, 1.6)
+			_b(t, f, _dark(stem, 0.8), X - 0.7, Y - 0.7, -4.8, X + 0.7, Y + 0.7, -3.8)
+			_b(t, f, bowl, X - 2.4, Y - 1.6, 14.0, X + 2.4, Y - 0.6, 19.4)
+			for s: int in [-1, 1]:
+				_b(t, f, _dark(bowl, 0.9), X + s * 2.4 - 0.5, Y - 1.2, 14.2, X + s * 2.4 + 0.5, Y + 1.5, 19.2)
+				var z := 16.7 + s * 2.6
+				_b(t, f, _dark(bowl, 0.94), X - 2.2, Y - 1.2, z - 0.5, X + 2.2, Y + 1.5, z + 0.5)
 		&"pole":
 			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -9.0, X + 0.4, Y + 0.4, 16.0)
 		&"lamp_pole":

@@ -12,7 +12,7 @@ extends Resource
 ## Names of the ships one meets there.
 @export var ships: Array[String] = []
 @export var gold: int = 10
-## The weather there (SeaSky.Kind), and whether there are rocks.
+## The weather there (0 = fine, 1 = sunset, 2 = fog, 3 = storm), and whether there are rocks.
 @export var sky: int = 0
 @export var rocks: bool = false
 ## Of each ship: what it stands, how far off its shots fall (m), how long it loads (ticks), how much sail its captain dares.

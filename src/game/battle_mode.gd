@@ -76,6 +76,19 @@ const MAST_THEIRS := "Ich maszt się złamał! Teraz pływają wolniej."
 const WON := "Kruk zdejmuje banderę i wciąga koszulę kucharza. Wygrana!"
 const LOST := "Kapitan zarządza odwrót. Król na pewno coś napisze."
 
+const BOARDS := ["Haki poszły! Chochle w dłoń, kto pierwszy, ten na pokładzie!", "Abordaż! Kucharz prosi, żeby chochle oddać czyste!"]
+const DUEL := "Kapitan „%s” wyzywa na chochle! Zasłoń się z tej strony, z której bije."
+const OPEN_NOW := "Odsłonił się! Pac go!"
+const BOARDED := "Kapitan Kruków siada na beczce i liczy gwiazdki. Okręt jest nasz!"
+const BOARDED_GOLD := "Wygrana na chochle! W kajucie było %d złota i bardzo dużo łyżek."
+const REPELLED := "Trzy guzy i wracamy do siebie. Chochla cała, kapelusz też!"
+const CUT := "Liny puszczone. Chochle do szuflady, walczymy dalej!"
+const TOO_FAR := "Żeby rzucić haki, zrównaj się z Krukiem: burta przy burcie i podobna prędkość."
+const CHARGES := ["Kruk pędzi prosto na nas! Uciekaj dziobem albo trzymaj kubek!", "Oni też chcą taranować! Widać, że pierwszy raz."]
+const THEY_RAM := ["ŁUP! Kruki staranowały nas i złamały sobie maszt. Brawa za odwagę!", "Kruk trafił dziobem w nas, a masztem w siebie. Szyba stłuczona, humor cały."]
+## Over the shoulder of the governor: how far behind, how steep, and how much from the side.
+const DUEL_LOOK := Vector3(4.5, 0.38, BoardingView.LOOKS_FROM)
+const SLOW_BONK := 0.9
 signal went(out: bool)
 ## The weather of the battle that begins now.
 signal begins(sky: SeaSky.Kind)
@@ -129,6 +142,9 @@ var _forecast_late := false
 var moves := Manoeuvres.new()
 var _raked_before := 0
 var _rammed := 0
+var _looked := Vector3.ZERO
+## The raven beside us was told about the hooks already.
+var _told_hooks := false
 ## The governor has tried a dash or the anchor once; else the boatswain tells about them.
 static var _knows := false
 var _hinted := false
@@ -170,6 +186,9 @@ func go_home() -> void:
 	if state not in [State.FIGHT, State.SWAP, State.OVER]:
 		return
 	_ended = battle.state
+	if boarding():
+		_leave_duel()
+		battle.boarding = null
 	_mode.shouts.clear()
 	state = State.HOME
 	_since = 0.0
@@ -180,6 +199,8 @@ func go_home() -> void:
 ## Without a curtain, because the walk is over.
 func drop() -> void:
 	_mode.shouts.clear()
+	if boarding():
+		_leave_duel()
 	if battle and not trial:
 		_ended = battle.state
 		_arrive_home()
@@ -249,6 +270,8 @@ func _moments() -> void:
 			_slow_before = 0.0
 		elif m[0] == &"ram":
 			slow = maxf(slow, SLOW_RAM)
+		elif m[0] == &"bonk":
+			slow = SLOW_BONK
 		elif m[0] == &"keg" and _slow_before > 4.0 and s.at.distance_to(_helm_mode.helm.at) < SEES:
 			slow = SLOW_KEG
 			_slow_before = 0.0
@@ -269,6 +292,17 @@ func _shout(delta: float) -> void:
 		var s := battle.ship(n[1])
 		if n[0] == &"fire" and s == me:
 			_mode.controls.note(BURNS[randi() % BURNS.size()])
+		elif n[0] == &"duel":
+			_mode.controls.note(DUEL % s.boat.name)
+		elif n[0] == &"boarded":
+			_mode.controls.note(BOARDED if _wish == null else BOARDED_GOLD % Commissions.CABIN)
+		elif n[0] == &"repelled":
+			_mode.controls.note(REPELLED)
+		elif n[0] == &"charge" and s.at.distance_to(me.at) < 110.0:
+			_mode.controls.note(CHARGES[randi() % CHARGES.size()])
+		elif n[0] == &"rammed_us":
+			_strength = me.strength
+			_mode.controls.note(THEY_RAM[randi() % THEY_RAM.size()])
 		elif n[0] == &"keg" and s.at.distance_to(me.at) < 160.0:
 			_mode.controls.note(KEGS[randi() % KEGS.size()])
 		if state != State.FIGHT or me.struck:
@@ -464,7 +498,8 @@ func _arrive_home() -> void:
 			hurt = state_
 		elif s.real:
 			with[s.real] = state_
-	gold = Commissions.gold_of(_wish, with.size()) if _wish else 0
+	var cabins := battle.cabins
+	gold = Commissions.gold_of(_wish, with.size()) + cabins * Commissions.CABIN if _wish else 0
 	view.end()
 	battle = null
 	_helm_mode.side = 0
@@ -477,19 +512,118 @@ func _arrive_home() -> void:
 	_mode.controls.command(false)
 	_helm_mode.helm.water = _helm_mode.bay_water()
 	went.emit(false)
-	_mode.sim.submit(GovernorBattlesCommand.new(_ended, _wish.id if _wish else &"", hurt, with))
+	_mode.sim.submit(GovernorBattlesCommand.new(_ended, _wish.id if _wish else &"", hurt, with, cabins))
 	_tells = _wish != null and _ended != SeaBattle.State.FIGHT
 	_mode.controls.sail(true, Gunnery.armed(_helm_mode._boat))
 	_mode.controls.note("Znowu w zatoce. Dziury są, humory też: załoga dolicza Krukom po dwa okręty." if _ended == SeaBattle.State.WON
 		else "Znowu w zatoce. Ważne, że wszyscy cali i że zupa jeszcze ciepła.")
 
 
+# --- ropes and ladles -----------------------------------------------------------------------------------------
+
+func boarding() -> bool:
+	return battle != null and battle.boarding != null
+
+
+## Near enough, slow enough, side by side.
+func _may_hook() -> bool:
+	return state == State.FIGHT and curtain <= 0.0 and battle.to_board() != null
+
+
+func board() -> void:
+	if state != State.FIGHT or boarding():
+		return
+	if not battle.board():
+		_mode.controls.note(TOO_FAR)
+		return
+	moves.begin()
+	_helm_mode.helm.haste = 1.0
+	_helm_mode.helm.swing = 0.0
+	view.weigh_anchor()
+	_helm_mode.side = 0
+	var rig := _mode.rig
+	_looked = Vector3(rig.walk_distance, rig.walk_pitch, 1.0)
+	_mode.controls.duel(true)
+	_mode.controls.note(BOARDS[randi() % BOARDS.size()])
+	_mode.figure.hold(&"duel_ladle")
+
+
+func parry(to: int) -> void:
+	if boarding() and battle.boarding.phase == Boarding.Phase.DUEL:
+		var before := battle.boarding.guarded
+		battle.boarding.parry(to)
+		if battle.boarding.guard == to and battle.boarding.guarded != before:
+			view.boarding.parried(to)
+
+
+func strike() -> void:
+	if boarding():
+		battle.boarding.strike(battle.events)
+
+
+## The ropes are off, whoever won.
+func _leave_duel() -> void:
+	_mode.controls.duel(false)
+	_mode.controls.command(battle != null and state == State.FIGHT and battle.state == SeaBattle.State.FIGHT and battle.line().size() > 1)
+	_mode.figure.hold(&"axe")
+	_mode.figure.work = -1.0
+	if _looked.z > 0.0:
+		_mode.rig.walk_distance = _looked.x
+		_mode.rig.distance = _looked.x
+		_mode.rig.walk_pitch = _looked.y
+		_looked = Vector3.ZERO
+	_mode.controls.untouched = 0.0
+	_helm_mode.helm.sail = 0.0
+	_mode.controls.sails = 0.35 if battle and battle.state == SeaBattle.State.FIGHT else 0.0
+
+
+## The governor and the camera while they are not at the wheel.
+func place_duel(figure: GovernorView, wheel: Vector3, delta: float) -> void:
+	var duel := view.boarding
+	var b := battle.boarding
+	if not duel.on():
+		return
+	if duel.pose >= 0.0:
+		figure.transform = duel.place
+		figure.work = duel.pose
+		figure.show_pose()
+	var rig := _mode.rig
+	var there := battle_middle()
+	# the look goes along with the rope, and comes back with it
+	var near := 0.0 if b.phase == Boarding.Phase.HOOKS or b.over() and b.since > 26 else smoothstep(0.0, 24.0, b.since) if b.phase == Boarding.Phase.PULL else 1.0
+	rig.target = wheel.lerp(there, near)
+	rig.eye_part = 0.0
+	var look := lerpf(_looked.x, DUEL_LOOK.x, near)
+	rig.walk_distance = lerpf(rig.walk_distance, look, 1.0 - exp(-delta * 5.0))
+	rig.distance = rig.walk_distance
+	rig.walk_pitch = lerpf(rig.walk_pitch, DUEL_LOOK.y if near > 0.0 else 0.35, 1.0 - exp(-delta * 4.0))
+	var way := _fleet_basis(b.theirs.id) * duel.facing
+	var side := Vector2(b.theirs.at - b.ours.at)
+	var yaw := atan2(way.x, way.z) + PI + DUEL_LOOK.z if near > 0.0 else atan2(side.x, side.y) + PI + 0.5
+	rig.rotate_by(wrapf(yaw - rig.yaw, -PI, PI) * (1.0 - exp(-delta * 4.5)))
+	var t := Time.get_ticks_msec() / 1000.0
+	rig.target += Vector3(sin(t * 47.0), sin(t * 39.0 + 1.0), cos(t * 43.0)) * view.shake * 0.35
+	rig.tips = lerpf(rig.tips, 0.0, 1.0 - exp(-delta * 4.0))
+	rig.wider = lerpf(rig.wider, 0.0, 1.0 - exp(-delta * 3.0))
+
+
+func battle_middle() -> Vector3:
+	return _mode.fleet.ship_node(battle.boarding.theirs.id).hull.transform * (view.boarding.middle - view.boarding.facing * 0.1) - Vector3(0, 0.3, 0)
+
+
+func _fleet_basis(id: int) -> Basis:
+	return _mode.fleet.ship_node(id).hull.transform.basis.orthonormalized()
+
+
 func _sail(rudder: float, delta: float) -> void:
 	var helm := _helm_mode.helm
 	var me := battle.flagship()
+	var hooked := boarding()
+	if hooked:
+		rudder = 0.0
 	helm.ships.clear()
 	for s: BattleShip in battle.ships:
-		if s != me and not battle.rams(s):
+		if s != me and not battle.rams(s) and not (s.captain and s.captain.charging) and not (hooked and battle.boarding.in_it(s)):
 			helm.ships.append([s.at, s.yaw, s.hull.half_long, s.hull.half_width, true])
 	var course := helm.yaw
 	var wish := _mode.controls.sails
@@ -497,7 +631,7 @@ func _sail(rudder: float, delta: float) -> void:
 		me.kicked = false
 		helm.speed = BattleShip.thrown_back(helm.speed)
 	_manoeuvre(delta)
-	helm.step(0.0 if me.struck else rudder, 0.0 if me.struck else wish, delta)
+	helm.step(0.0 if me.struck else rudder, 0.0 if me.struck or hooked else wish, delta)
 	if _helm_mode.side:
 		_mode.rig.rotate_by(wrapf(helm.yaw - course, -PI, PI))
 	_mode.controls.sails_set = helm.sail
@@ -512,6 +646,8 @@ func _sail(rudder: float, delta: float) -> void:
 			me.bounced = false
 			moves.dashing = 0.0
 			helm.bounce(SeaBattle.RECOIL)
+	if hooked and not boarding():
+		_leave_duel()
 	if view.watched:
 		view.spent[&"steps"] = view.spent.get(&"steps", 0) + Time.get_ticks_usec() - from
 	_show_fleet()
@@ -557,7 +693,7 @@ func _manoeuvre(delta: float) -> void:
 
 
 func _may_move() -> bool:
-	return battle != null and state in [State.FIGHT, State.OVER] and not battle.flagship().struck and curtain < 0.6
+	return battle != null and not boarding() and state in [State.FIGHT, State.OVER] and not battle.flagship().struck and curtain < 0.6
 
 
 ## All the canvas there is, for a few seconds.
@@ -620,6 +756,8 @@ func _trusted() -> BattleShip:
 
 
 func _tell() -> void:
+	if boarding():
+		return
 	var controls := _mode.controls
 	var me := battle.flagship()
 	for s: BattleShip in battle.ships:
@@ -676,7 +814,8 @@ func _tell() -> void:
 func aim() -> void:
 	_target = false
 	_friend = false
-	if state != State.FIGHT or battle.state != SeaBattle.State.FIGHT:
+	_mode.controls.may_board(_may_hook())
+	if state != State.FIGHT or battle.state != SeaBattle.State.FIGHT or boarding():
 		_helm_mode.side = 0
 		return
 	var side := _helm_mode.looks_over()
@@ -697,7 +836,7 @@ func ship_ready() -> bool:
 
 func fire() -> void:
 	var side := _helm_mode.side
-	if state != State.FIGHT:
+	if state != State.FIGHT or boarding():
 		return
 	if side == 0:
 		_mode.controls.note("Spójrz przed dziób i skieruj go na Kruka. Resztę zrobi działo." if Gunnery.bow_gun(boat()) else "Spójrz w bok, za burtę, a działa same się wycelują.")
@@ -732,6 +871,12 @@ func offer() -> void:
 	if state == State.SWAP:
 		controls.offer("")
 		controls.task("")
+		return
+	if boarding():
+		var b := battle.boarding
+		controls.offer("" if b.over() else "Puść liny", UiTheme.symbol("hook"))
+		controls.task(OPEN_NOW if b.move == Boarding.Move.OPEN and b.phase == Boarding.Phase.DUEL else "")
+		controls.show_duel(b)
 		return
 	controls.offer("Koniec" if trial else "Do domu" if state == State.OVER else "Odwrót", UiTheme.symbol("house"))
 	if state == State.OVER:

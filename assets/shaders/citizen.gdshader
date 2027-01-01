@@ -47,6 +47,8 @@
 //   330..331 = steering in an armchair, 332..333 = waving from it (HelmMode),
 //   334..335 = running with a full pail, 336..337 = emptying it with a swing, 338..339 = in the air over the rail of a ship,
 //   340..341 = afloat, paddling (BattleCrew),
+//   342..343 = on the watch with a big ladle, 344 / 346 / 348 = a stroke from the side of the hand, from the other one, from above, 350 / 352 / 354 =
+//   parried at the other side, at the side of the hand, over the head, 356..357 = bonked, 358..359 = on a rope through the air (BoardingView),
 //   306..307 = on tiptoe with a barrel, 308..309 = on one knee with the fingers in the ears, 310..311 = shaking a sieve,
 //   312..313 = black with soot: first stiff, then a cough, 314..315 = looking up at fireworks, 316..317 = standing with the
 //   fingers in the ears (PowderWork). 128 more in INSTANCE_CUSTOM.y = soot on everything but the eyes,
@@ -209,7 +211,97 @@ void vertex() {
 			float t = pose - float(kind);
 			float a = t * TAU;
 			float s = sin(a);
-			if (kind == 318) {
+			if (kind >= 342) {
+				// with a big ladle against another one (BoardingView)
+				float raise = smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.9, 1.0, t));
+				float hit = smoothstep(0.72, 0.9, t);
+				hip = vec2(-0.42, 0.34);
+				knee = vec2(0.5, 0.16);
+				arm = vec2(-0.55 + 0.05 * s, -0.95);
+				elbow = vec2(-1.1, -0.75);
+				spread = vec2(0.35, 0.05);
+				wrist = 0.35;
+				bend = 0.06;
+				if (kind == 342) {
+					// on the watch, from one foot to the other
+					wrist += 0.1 * s;
+					arm.y += 0.05 * s;
+					knee += 0.07 * sin(2.0 * a);
+					lean = 0.05 * s;
+				} else if (kind == 344) {
+					// from the side of the hand that holds it, wide and flat
+					arm.y = mix(-0.95, mix(-1.75, -1.3, hit), raise);
+					elbow.y = mix(-0.75, mix(-0.35, -0.08, hit), raise);
+					swing = mix(-1.95, 0.35, hit) * raise;
+					twist = mix(-0.2, 0.45, hit) * raise;
+					wrist = mix(0.35, mix(1.6, 1.25, hit), raise);
+					bend = mix(0.0, 0.18, hit);
+					lean = mix(0.22, -0.1, hit) * raise;
+					turned = -twist * 0.8;
+				} else if (kind == 346) {
+					// from the other side, over the other arm
+					arm.y = mix(-0.95, mix(-1.7, -1.35, hit), raise);
+					elbow.y = mix(-0.75, mix(-0.7, -0.08, hit), raise);
+					swing = mix(1.3, -0.45, hit) * raise;
+					twist = mix(0.55, -0.35, hit) * raise;
+					wrist = mix(0.35, mix(1.95, 1.25, hit), raise);
+					bend = mix(0.0, 0.18, hit);
+					lean = mix(-0.22, 0.1, hit) * raise;
+					turned = -twist * 0.8;
+				} else if (kind == 348) {
+					// from above, with everything there is
+					arm.y = mix(-0.95, mix(-2.9, -1.25, hit), raise);
+					elbow.y = mix(-0.75, mix(-0.55, -0.08, hit), raise);
+					arm.x = mix(-0.55, mix(-2.5, -1.1, hit), raise);
+					wrist = mix(0.35, mix(1.95, 1.15, hit), raise);
+					bend = mix(-0.16, 0.34, hit) * raise;
+					jump = 0.22 * smoothstep(0.6, 0.74, t) * (1.0 - smoothstep(0.78, 0.88, t));
+				} else if (kind == 350 || kind == 352) {
+					// held upright at one side
+					float up = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.85, 1.0, t));
+					float to = kind == 350 ? 1.35 : -0.75;
+					arm.y = mix(-0.95, -1.3, up);
+					elbow.y = mix(-0.75, -0.5, up);
+					wrist = mix(0.35, 0.22, up);
+					swing = to * up;
+					twist = to * 0.25 * up;
+					turned = -twist;
+					lean = -0.08 * sign(to) * up;
+				} else if (kind == 354) {
+					// over the head, like a roof
+					float up = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.85, 1.0, t));
+					arm.y = mix(-0.95, -2.25, up);
+					elbow.y = mix(-0.75, -0.45, up);
+					arm.x = mix(-0.55, -2.1, up);
+					wrist = mix(0.35, -0.35, up);
+					grip = 0.3 * up;
+					knee += 0.3 * up;
+					hip.x -= 0.15 * up;
+					nod = -0.2 * up;
+				} else if (kind == 356) {
+					// bonked: back, round and round, and a shake of the head
+					float e = 1.0 - smoothstep(0.8, 1.0, t);
+					float away = smoothstep(0.0, 0.12, t) * e;
+					bend = mix(0.06, -0.26, away);
+					lean = 0.24 * sin(t * 19.0) * away;
+					nod = 0.3 * sin(t * 17.0 + 1.0) * away;
+					turned = 0.4 * sin(t * 25.0) * away;
+					arm = mix(arm, vec2(-0.7, -0.25) + 0.3 * sin(t * 15.0), away);
+					elbow = mix(elbow, vec2(-0.35), away);
+					spread = mix(spread, vec2(0.75, 0.6), away);
+				} else {
+					// on a rope through the air: hands high, legs ahead
+					arm = vec2(-2.75, -2.75);
+					elbow = vec2(-0.25);
+					grip = 0.45;
+					spread = vec2(0.0);
+					hip = vec2(-0.85, -0.45) + 0.2 * vec2(s, -s);
+					knee = vec2(0.5, 0.75);
+					bend = -0.15;
+					wrist = 1.4;
+					feet_down = false;
+				}
+			} else if (kind == 318) {
 				// down, both hands on the hat, one eye open
 				float up = smoothstep(0.75, 1.0, t);
 				arm = vec2(-2.5 * (1.0 - up)) + 0.03 * sin(TIME * 15.0);

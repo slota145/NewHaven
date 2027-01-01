@@ -63,6 +63,9 @@ static func ships_of(one: CommissionDef, mates: int) -> Array[String]:
 	return out
 
 
+## What is found in the cabin of a raven that was boarded.
+const CABIN := 6
+
 static func gold_of(one: CommissionDef, mates: int) -> int:
 	return one.gold + MORE_GOLD[one.level - 1] * (ships_of(one, mates).size() - one.ships.size())
 

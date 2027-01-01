@@ -34,6 +34,24 @@ const THEIRS: Dictionary[StringName, Array] = {
 	&"keg": [
 		["To był… hm… fajerwerk!", "Bardzo ładny! Jeszcze jeden?"],
 		["Woda jest mokra! Składamy skargę!", "Przyjmujemy w poniedziałki!"]],
+	&"board": [
+		["Hej, to nasze relingi!", "Tylko pożyczamy! Na chwilę!"],
+		["Goście! Kto umył podłogę?!", "Wejdziemy w butach!"]],
+	&"duel": [
+		["Mam złotą chochlę i nie zawaham się jej użyć!", "A ja mam obiad o pierwszej!"],
+		["Jestem na chochle niepokonany! I niesprawdzony!", "To będzie pierwszy raz!"]],
+	&"boarded": [
+		["Poddaję się… Które z was trzech wygrało?", "To w środku!"],
+		["Mój garnek! On dzwoni jeszcze?", "Na fis. Bardzo czysto!"]],
+	&"repelled": [
+		["Ha! Zupa jest nasza!", "I tak była za słona!"],
+		["Wracajcie, jak urosną wam chochle!", "Wrócimy z wazówką!"]],
+	&"charge": [
+		["Cała naprzód! Gdzie jest hamulec?!", "Nie ma! Pozdrawiamy!"],
+		["Też umiemy taranować! Chyba!", "Zapraszamy na lekcję!"]],
+	&"rammed_us": [
+		["Ha! Trafiony! …Czyj to maszt?", "Wasz!"],
+		["To było zaplanowane! Oprócz masztu!", "Notujemy. Ładnie spadł!"]],
 	&"ram": [
 		["Uważajcie, jak pływacie!", "Mieliśmy pierwszeństwo!"],
 		["To nasza burta!", "Już ją oddajemy. W kawałkach!"]],

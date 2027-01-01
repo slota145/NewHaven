@@ -47,6 +47,11 @@ func _init() -> void:
 	visible = false
 
 
+## What is in the hand for that work (an axe, unless somebody has other plans).
+func hold(what: StringName) -> void:
+	_tool.mesh = PersonMeshes.tool(what)
+
+
 func dress(with: GovernorLook) -> void:
 	look = with
 	_mesh.mesh = look.mesh()
@@ -67,6 +72,14 @@ func nod() -> void:
 		_nod = NOD
 
 
+## Only what the work asks for; the place is somebody else's business.
+func show_pose() -> void:
+	_pose = work
+	_tool_node.visible = work >= BoardingView.GUARD and work < BoardingView.FLIES
+	_mesh.set_instance_custom_data(0, look.colours(_pose))
+	_tool.set_instance_custom_data(0, look.colours(_pose))
+
+
 func pose() -> float:
 	return _pose
 
@@ -78,7 +91,7 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 	_wave = maxf(_wave - delta, 0.0)
 	_nod = maxf(_nod - delta, 0.0)
 	var phase := fmod(_wave * 1.6, 1.0) * 0.98
-	_tool_node.visible = work >= CHOPS and work < CHOPS + 1.0
+	_tool_node.visible = work >= CHOPS and work < CHOPS + 1.0 or work >= BoardingView.GUARD and work < BoardingView.FLIES
 	if work >= 0.0:
 		_pose = work
 	elif seat != null:

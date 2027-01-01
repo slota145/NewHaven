@@ -72,6 +72,11 @@ var plan: DeckPlan
 ## The stack of kegs and balls, and the pails beside it.
 var stack := Vector2.INF
 var side := 1
+## A duel on this deck: everybody stands around it (Vector2.INF = there is none); and so many of ours have gone to one.
+var duel := Vector2.INF
+var away := 0
+var board: Boarding
+var _ring: Array[Vector2] = []
 var _rails: Array = [[] as Array[Vector2], [] as Array[Vector2]]
 var _people := MultiMesh.new()
 var _node := MultiMeshInstance3D.new()
@@ -218,6 +223,11 @@ func step(delta: float, steps: float, bang: float, fires: int, loads: bool, enem
 		for h: Hand in hands:
 			if h.job in [Job.LOOK, Job.WAIT]:
 				_send(h, _rail_of(h), Job.BACK)
+	if duel != Vector2.INF:
+		for h: Hand in hands:
+			_look_on(h, delta)
+		_show(steps, -1.0)
+		return
 	_fight_fires()
 	for h: Hand in hands:
 		_act(h, delta, steps, bang, loads)
@@ -287,6 +297,30 @@ func spot(f: ShipFire) -> Vector2:
 				best = p
 	_spots[f.number] = best
 	return best
+
+
+## There is a duel: to those places (empty = it is over, back to the rail).
+func watch(places: Array[Vector2], middle: Vector2) -> void:
+	_ring = places
+	duel = Vector2.INF if places.is_empty() else middle
+	for i: int in hands.size():
+		var h := hands[i]
+		h.load = Load.NONE
+		h.fire = null
+		h.ducks = 0.0
+		if i < places.size():
+			_send(h, places[i], Job.BACK)
+		else:
+			_send(h, _rail_of(h), Job.BACK)
+
+
+func _look_on(h: Hand, delta: float) -> void:
+	h.since += delta
+	h.moves = false
+	if h.next < h.way.size():
+		_walk(h, delta)
+	else:
+		_face_to(h, duel, delta)
 
 
 func _fight_fires() -> void:
@@ -461,6 +495,8 @@ func pose_of(h: Hand, bang: float) -> float:
 		return BatteryView.EARS + fposmod(_step * 0.5 + h.number * 0.3, 1.0)
 	if h.moves:
 		return (RUN if h.load == Load.NONE else PAIL_RUN if h.load == Load.PAIL else WALKS_LOADED) + h.phase * 0.999
+	if duel != Vector2.INF and board:
+		return WatchPose.of(_step, h.number, board.move, board.over(), _ship == board.ours)
 	if h.cheers > 0.0:
 		return WAVES + fposmod(_step / 0.7 + h.number * 0.37, 1.0)
 	match h.job:
@@ -486,7 +522,7 @@ func pose_of(h: Hand, bang: float) -> float:
 
 
 func _show(steps: float, bang: float) -> void:
-	_people.visible_instance_count = hands.size()
+	_people.visible_instance_count = maxi(hands.size() - away, 0)
 	var n: Dictionary[StringName, int] = {&"powder_barrel": 0, &"blast_stone": 0, &"bath_pail": 0}
 	var base := Vector3(stack.x, plan.deck, stack.y)
 	for i: int in 3:
@@ -495,7 +531,7 @@ func _show(steps: float, bang: float) -> void:
 		_put(n, &"blast_stone", Transform3D(Basis.IDENTITY, base + [Vector3(0.42, 0.17, 0.3), Vector3(0.42, 0.17, 0.62), Vector3(0.14, 0.17, 0.62), Vector3(0.33, 0.42, 0.5)][i]))
 	for i: int in 2:
 		_put(n, &"bath_pail", Transform3D(Basis.IDENTITY, base + Vector3(-0.45, 0.16, 0.25 + 0.36 * i)))
-	for i: int in hands.size():
+	for i: int in maxi(hands.size() - away, 0):
 		var h := hands[i]
 		var at := _hold(h)
 		var look := Color(3 if i % 3 else 1, 1 + (i % 3) * 16 if i % 4 == 1 else 1 + i % 2, i % 6, 0)
