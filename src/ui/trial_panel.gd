@@ -7,8 +7,8 @@ signal back_pressed
 signal start_pressed(plan: BattlePlan)
 
 const WIDE := 560.0
-const COLUMNS := 4
-const CARD := Vector2(136, 116)
+const COLUMNS := 5
+const CARD := Vector2(108, 110)
 const PLACE := 84.0
 const SKILLS: Array[String] = ["Tarcze", "Łagodne", "Zwykłe", "Zacięte"]
 const TOLD: Array[String] = [
@@ -109,10 +109,10 @@ func _side(who: int) -> Control:
 	grid.add_theme_constant_override("h_separation", 5)
 	grid.add_theme_constant_override("v_separation", 5)
 	stack.add_child(grid)
-	for kind: StringName in BattlePlan.kinds(DefDatabase.ships):
+	for kind: StringName in BattlePlan.kinds(DefDatabase.ships, who == 0):
 		var b := _ship(kind, CARD, 74.0)
 		b.tooltip_text = "Dodaj: %s" % DefDatabase.ships[kind].display_name
-		var name_ := UiTheme.ink(DefDatabase.ships[kind].display_name.get_slice(" ", 0), 18)
+		var name_ := UiTheme.ink(DefDatabase.ships[kind].display_name.get_slice(" ", 1 if DefDatabase.ships[kind].prize else 0), 17)
 		name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(name_)

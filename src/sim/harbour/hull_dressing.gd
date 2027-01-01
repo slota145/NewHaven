@@ -21,9 +21,9 @@ func _init(sim: Simulation) -> void:
 	late = 15 * 60
 
 
-## Any ship of our own.
+## Any ship that was built here: who has ever tried to paint the captured raven knows why.
 func may(boat: Boat) -> bool:
-	return boat != null and not boat.visitor and not boat.corsair and not _sim.fleet.def_of(boat.kind).foreign
+	return boat != null and not boat.visitor and not boat.corsair and not _sim.fleet.def_of(boat.kind).foreign and not _sim.fleet.def_of(boat.kind).prize
 
 
 func unlocked(option: StringName) -> bool:

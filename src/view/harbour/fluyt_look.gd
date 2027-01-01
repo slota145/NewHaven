@@ -186,6 +186,12 @@ func _cosy(m: MeshBuilder, at: Vector3, out: Vector3, wide: float, high: float) 
 		var p := at + across * s * (wide * 0.5 - 0.13) + out * 0.11
 		var half := across * 0.06 + Vector3(0, high * 0.5 - 0.09, 0) + out.abs() * 0.02
 		m.box(p - half, p + half, CURTAIN, true)
+	flower_box(m, at, out, wide, high)
+
+
+## Under a window of that size.
+static func flower_box(m: MeshBuilder, at: Vector3, out: Vector3, wide: float, high: float) -> void:
+	var across := Vector3(absf(out.z), 0, absf(out.x))
 	var c := at + out * 0.14 - Vector3(0, high * 0.5 + 0.1, 0)
 	var box := across * (wide * 0.5 + 0.03) + Vector3(0, 0.08, 0) + out.abs() * 0.12
 	m.box(c - box, c + box, HONEY[1], true)

@@ -531,6 +531,10 @@ func _process(delta: float) -> void:
 					var slides := _sim.fleet.boats.values().any(func(boat: Boat) -> bool: return boat.yard == c.building_id and boat.phase <= Boat.Phase.REST)
 					if (id + floori(time / 9.0)) % (3 if slides else 9) != (0 if not slides else 1):
 						pose = 17.0 + fmod(Time.get_ticks_msec() / 700.0 + id * 0.37, 1.0) if slides else 0.0
+				elif _prize_near(c):
+					# who would have thought of that: a raven, and ours
+					if (id + floori(time / 11.0)) % 4:
+						pose = 17.0 + fmod(_seconds * 1.4 + id * 0.37, 1.0)
 				elif _at_low_edge(c):
 					# sits with the legs over the water; some fish
 					pose = 11.0
@@ -3041,11 +3045,20 @@ func _look_from(c: Citizen, at: Vector2) -> float:
 				there = Vector2(pose.x, pose.y)
 		return atan2(there.x - at.x, there.y - at.y) + (c.id % 7 - 3) * 0.06
 	var h := _sim.harbour
+	if _prize_near(c):
+		var prize := _sim.gunnery.prize.arriving().pose(_sim.tick)
+		return atan2(prize.x - at.x, prize.y - at.y) + (c.id % 7 - 3) * 0.05
 	if h.sight() and not _at_low_edge(c):
 		var ship := h.ship.pose(_sim.tick)
 		return atan2(ship.x - at.x, ship.y - at.y) + (c.id % 7 - 3) * 0.08
 	var out: Vector2i = h.layout.views.get(c.cell, Vector2i.DOWN)
 	return atan2(out.x, out.y)
+
+
+## The captured raven comes in, or has just come.
+func _prize_near(c: Citizen) -> bool:
+	var boat := _sim.gunnery.prize.arriving()
+	return boat != null and c.building_id == 0 and c.cell in _sim.gunnery.prize.stands() and boat.pose(_sim.tick).y < _sim.region.size + 60
 
 
 func _at_low_edge(c: Citizen) -> bool:

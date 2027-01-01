@@ -45,9 +45,9 @@ func _looks() -> void:
 			var m := Finery.mesh(slot, option)
 			check(m.get_surface_count() == 1 and m.get_faces().size() / 3 < 1400, "%s is there and light (%d)" % [option, m.get_faces().size() / 3])
 			made.append(m)
-	for kind: StringName in [&"cutter", &"schooner", &"gunboat", &"caravel", &"cog", &"brig", &"galleon", &"corvette", &"frigate", &"yacht", &"fluyt"]:
+	for kind: StringName in [&"cutter", &"schooner", &"gunboat", &"caravel", &"cog", &"brig", &"galleon", &"corvette", &"frigate", &"yacht", &"fluyt", &"carrack"]:
 		var look := ShipLook.of(kind)
-		for war: bool in ([false, true] if kind in [&"schooner", &"brig", &"galleon", &"corvette", &"frigate", &"fluyt"] else [false]) as Array[bool]:
+		for war: bool in ([false, true] if kind in [&"schooner", &"brig", &"galleon", &"corvette", &"frigate", &"fluyt", &"carrack"] else [false]) as Array[bool]:
 			var plain := look.war_hull() if war else look.ready_parts()[0]
 			check(ShipPaint.hull(look, kind, war, _dress({})) == plain, "%s: undressed it is as ever" % kind)
 			var before: PackedColorArray = plain.surface_get_arrays(0)[Mesh.ARRAY_COLOR]

@@ -481,7 +481,7 @@ func step(rudder: float, delta: float) -> void:
 					var where := _sim.governor.helm.latest
 					hook.catch(where[1], Vector3((where[0] as Vector2).x, _fleet.water(), (where[0] as Vector2).y))
 					_mode.drift.look()
-			if _sim.weather.rough():
+			if _sim.weather.rough() and not _sim.fleet.voyage.steady(_boat):
 				_mode.controls.note("Idzie sztorm! Sternik przejmuje koło i wracamy.")
 				_put_rod_away()
 				_sim.submit(GovernorDocksCommand.new())

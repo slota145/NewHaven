@@ -4,6 +4,8 @@ extends "res://tests/test_big_shipyard.gd"
 
 
 var _kind: StringName = &"galleon"
+## Triangles of its hull.
+var _most := 40000
 var _tip := 16.2
 
 
@@ -45,7 +47,7 @@ func _shape(b: Building) -> void:
 	for k: int in 15:
 		check_mesh(look.hull(maxf(k * 0.5, 0.2)), "the ship at stage %.1f" % (k * 0.5))
 		BigYardModels.staging(k * 0.5, high, look)
-	check(look.hull(7.0).get_faces().size() / 3 < 40000, "it is not too heavy (%d triangles)" % (look.hull(7.0).get_faces().size() / 3))
+	check(look.hull(7.0).get_faces().size() / 3 < _most, "it is not too heavy (%d triangles)" % (look.hull(7.0).get_faces().size() / 3))
 	var wide := 0.0
 	for z: int in range(-13, 13):
 		for y: float in [0.5, 1.2, 2.0, 3.0]:

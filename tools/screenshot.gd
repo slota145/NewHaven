@@ -364,7 +364,7 @@ func _run() -> void:
 		await _hunt(game, out, part)
 		quit()
 		return
-	if part.get_slice("_", 0) in ["fri", "cor", "flu"] or part in ["big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
+	if part.get_slice("_", 0) in ["fri", "cor", "flu", "car"] or part in ["prize", "big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
 		await _big(game, out, part)
 		quit()
 		return
@@ -2162,7 +2162,7 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles offered ", mode.controls.offered())
 		_save(out, "helm_offer")
 		mode.act()
-		if kind in [&"galleon", &"frigate"]:
+		if kind in [&"galleon", &"frigate", &"carrack"]:
 			# no quay on this little map is long enough: it starts in the bay
 			boat.track.clear()
 			boat.add_key(sim.tick, Vector2(shape.bay_x, size - 6.0), 0.0)
@@ -5438,9 +5438,9 @@ func _big(game: Node, out: String, part: String) -> void:
 	sim.stockpile.add_all({&"bread": 1900, &"wood": 700, &"planks": 700, &"stone": 700, &"fish": 60, &"wool": 40, &"cheese": 90, &"shoes": 60} as Dictionary[StringName, int])
 	var def: BuildingDef = sim.building_defs[&"big_shipyard"]
 	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(map.size * 0.5), map.size - 40), 90)
-	# gal_, fri_ (frigate), cor_ (corvette) and flu_ (fluyt) are the same pictures with another ship
-	var kind: StringName = {"gal": &"galleon", "fri": &"frigate", "cor": &"corvette", "flu": &"fluyt"}.get(part.get_slice("_", 0), &"brig")
-	part = part.replace("fri_", "gal_").replace("cor_", "gal_").replace("flu_", "gal_")
+	# gal_, fri_ (frigate), cor_ (corvette) , flu_ (fluyt) and car_ (carrack) are the same pictures with another ship
+	var kind: StringName = {"gal": &"galleon", "fri": &"frigate", "cor": &"corvette", "flu": &"fluyt", "car": &"carrack"}.get(part.get_slice("_", 0), &"brig")
+	part = part.replace("fri_", "gal_").replace("cor_", "gal_").replace("flu_", "gal_").replace("car_", "gal_")
 	var galleon := part.begins_with("gal_")
 	var night := part == "gal_night"
 	part = {"gal_port": "brig", "gal_night": "brig", "gal_sea": "brig_sea"}.get(part, part.replace("gal_", "big_"))
@@ -5473,6 +5473,46 @@ func _big(game: Node, out: String, part: String) -> void:
 		for view: Array in [["left", 38.0, 50.0], ["right", -38.0, 50.0], ["back", 160.0, 50.0], ["top", 0.0, 62.0]]:
 			_look(game, c, yaw + view[1], view[2])
 			await _frames(30)
+			_save(out, str(view[0]))
+		return
+	if part == "prize":
+		sim.weather.forced = 0.0
+		_big_quay(sim, yard)
+		for i: int in 60:
+			sim.step()
+		_hour(sim, 7)
+		game.commissions_panel.open(false)
+		await _frames(8)
+		_save(out, "card")
+		sim.commissions.wins[2] = 1
+		sim.gunnery.prize.no_room = true
+		game.commissions_panel.open(false)
+		await _frames(8)
+		_save(out, "waits")
+		game.commissions_panel.hide()
+		sim.gunnery.prize.name = "Letnia Herbata"
+		while sim.gunnery.prize.boat_id == 0 and sim.tick < 9000:
+			sim.step()
+		var raven: Boat = sim.fleet.boats.get(sim.gunnery.prize.boat_id)
+		if raven == null:
+			print("no prize")
+			return
+		var seen := false
+		while raven.phase != Boat.Phase.MOORED:
+			sim.step()
+			var pose := raven.pose(sim.tick)
+			if not seen and Vector2(pose.x, pose.y).distance_to(Vector2(raven.place.x, raven.place.y) / 100.0) < 34.0:
+				seen = true
+				_arrive(game)
+				_sail_look(game, raven, 130.0, 40.0)
+				await _frames(40)
+				_save(out, "comes")
+		for view: Array in [["side", 80.0, 32.0], ["crowd", 250.0, 30.0], ["near", 40.0, 18.0]]:
+			for i: int in 20:
+				sim.step()
+			_arrive(game)
+			_sail_look(game, raven, view[1], view[2])
+			await _frames(40)
 			_save(out, str(view[0]))
 		return
 	yard.wanted_workers = 6
@@ -6763,7 +6803,7 @@ func _trial(out: String, part: String) -> void:
 	launch.set("at_once", true)
 	if part.contains("_"):
 		plan.ours.assign([StringName(part.get_slice("_", 1))])
-	plan.theirs.assign(BattlePlan.kinds((root.get_node("DefDatabase")).ships))
+	plan.theirs.assign(BattlePlan.kinds((root.get_node("DefDatabase")).ships, false))
 	plan.ravens = BattlePlan.Ravens.TARGETS
 	launch.set("trial", plan)
 	change_scene_to_file("res://scenes/game.tscn")

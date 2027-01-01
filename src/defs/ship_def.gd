@@ -56,5 +56,9 @@ extends Resource
 ## can fish from its deck.
 @export var hook := 0.0
 @export var rod := false
+## It sails in a storm as well.
+@export var steady := false
+## Nobody builds it: it is won (only one, and nobody takes its guns or its looks from it).
+@export var prize := false
 ## Names offered to the player.
 @export var names: Array[String] = []

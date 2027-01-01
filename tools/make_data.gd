@@ -393,6 +393,14 @@ func _initialize() -> void:
 		{&"wood": 13, &"planks": 24}, 340, 3.8, &"goods",
 		["Gruby Śledź", "Okrągła Zosia", "Złota Gouda", "Pełna Micha", "Gruszka", "Dokładka", "Powoli Ale Dużo", "Zupa Jeszcze Ciepła", "Pulchna Jagna", "Spiżarnia Babci", "Nie Popędzaj", "Ostatni Kęs"], 0.8, true,
 		{"half_long": 12, "seaward": 4.5, "nimble": 0.85, "lookout": 280.0, "cloth": 18, "tar": 7, "fittings": 7, "guns": 8, "powder": 3, "arms_cost": {&"planks": 8, &"cannon": 2} as Dictionary[StringName, int]})
+	_ship(&"carrack", "Karaka", "Zamów karakę", "Stary pływający zamek z blankami, domkiem kapitana i śpiącym niedźwiedziem. Zabiera do 380 sztuk towarów i jako jedyna pływa także w sztormie. Jako okręt wojenny znosi najwięcej trafień, tylko błagam, nie każcie jej skręcać.",
+		{&"wood": 24, &"planks": 42, &"gold": 3}, 380, 4.3, &"goods",
+		["Stary Zamek", "Śpiący Niedźwiedź", "Babcia Agata", "Twierdza Marta", "Nie Budzić", "Wielka Skrzynia", "Trzy Piętra", "Solidna Firma", "Zamek na Spacerze", "Gruba Baszta", "Sztorm? Jaki Sztorm", "Ciężka Jadwiga"], 0.85, true,
+		{"half_long": 15, "seaward": 7.2, "nimble": 0.75, "steady": true, "lookout": 330.0, "cloth": 24, "tar": 8, "fittings": 9, "guns": 12, "powder": 4, "arms_cost": {&"planks": 12, &"cannon": 3} as Dictionary[StringName, int]})
+	_ship(&"raven", "Zdobyczny Kruk", "", "Okręt Bractwa Kruka, teraz nasz: w dwóch trzecich pomalowany, z praniem między masztami i obrażonym krukiem w chuście. Nie da się go zamówić, tylko wygrać w trudnym zleceniu króla. Dopóki nie strzeli, inne Kruki biorą go za swojego.",
+		{}, 160, 3.4, &"goods",
+		["Obrażony Kruk", "Była Łyżka", "Dwie Trzecie", "Pranie Pana Kruka", "Nasz Ci On", "Znaleziony Kompas", "Druga Szansa", "Schnie Farba"], 1.15, true,
+		{"prize": true, "lookout": 300.0, "tar": 6, "fittings": 5, "guns": 8, "powder": 3})
 	_ship(&"corvette", "Korweta", "Zamów korwetę", "Lekka, niska i zwrotna jak kot na śliskiej podłodze: żaden okręt nie zawraca szybciej. W pokoju zabiera do 90 sztuk towarów, w bitwie wchodzi wrogowi za rufę, zanim ten znajdzie lunetę.",
 		{&"wood": 11, &"planks": 20}, 90, 3.3, &"goods",
 		["Jaskółka Morska", "Zwinna Ola", "Hop na Bok", "Piruet", "Łobuziara", "Zygzak", "Gdzie Ona Jest", "Iskierka", "Tu Mnie Nie Ma", "Psotnica", "Szybki Zakręt", "Mokra Koronka"], 1.2, true,

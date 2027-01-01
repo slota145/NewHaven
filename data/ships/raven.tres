@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ShipDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/ship_def.gd" id="1_4hs4k"]
+
+[resource]
+script = ExtResource("1_4hs4k")
+id = &"raven"
+display_name = "Zdobyczny Kruk"
+description = "Okręt Bractwa Kruka, teraz nasz: w dwóch trzecich pomalowany, z praniem między masztami i obrażonym krukiem w chuście. Nie da się go zamówić, tylko wygrać w trudnym zleceniu króla. Dopóki nie strzeli, inne Kruki biorą go za swojego."
+hold = 160
+half_width = 3.4
+half_long = 11
+depth = 3.0
+big = true
+trades = true
+lookout = 300.0
+tar = 6
+fittings = 5
+guns = 8
+powder = 3
+speed = 1.15
+prize = true
+names = Array[String](["Obrażony Kruk", "Była Łyżka", "Dwie Trzecie", "Pranie Pana Kruka", "Nasz Ci On", "Znaleziony Kompas", "Druga Szansa", "Schnie Farba"])

@@ -193,7 +193,7 @@ func _sides(m: MeshBuilder) -> void:
 			var rope := _shroud_z(i)
 			for z: float in rope:
 				var w := half_width(top(z) - 0.3, z)
-				m.box(Vector3(s * (w + 0.1) - 0.16, top(z) - 0.5, z - 0.2), Vector3(s * (w + 0.1) + 0.16, top(z) - 0.38, z + 0.2), FRAME_DARK, true)
+				m.box(Vector3(s * (w + 0.1) - 0.16, _tied(z) - 0.12, z - 0.2), Vector3(s * (w + 0.1) + 0.16, _tied(z), z + 0.2), FRAME_DARK, true)
 			if i == 1:
 				for n: int in floori(main_deck / 0.36):
 					var up := 0.3 + n * 0.36
@@ -288,6 +288,15 @@ func _shroud_z(i: int) -> Array[float]:
 	return out
 
 
+## The boards on which the shrouds end.
+func _tied(z: float) -> float:
+	return top(z) - 0.38
+
+
+func _mast_top(m: MeshBuilder, i: int) -> void:
+	GalleonLook._nest(m, Vector3(0, masts[i].z, masts[i].x), ([0.72, 0.85, 0.55][i] as float) * beam / 3.4)
+
+
 func rigging(k: float) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	for n: int in 3:
@@ -310,7 +319,7 @@ func rigging(k: float) -> ArrayMesh:
 		if grown >= 1.0:
 			m.box(Vector3(-0.17, mast.y, mast.x - 0.17), Vector3(0.17, mast.y + 0.18, mast.x + 0.17), TRIM, true)
 		if k > 0.5:
-			GalleonLook._nest(m, Vector3(0, mast.z, mast.x), ([0.72, 0.85, 0.55][i] as float) * beam / 3.4)
+			_mast_top(m, i)
 		if k > 0.7:
 			_shrouds(m, i)
 	if k >= 0.4:
@@ -322,7 +331,7 @@ func rigging(k: float) -> ArrayMesh:
 			var low: Vector3 = h[0]
 			var reach: Vector3 = h[1]
 			m.beam(Vector3(0, low.y, low.z), Vector3(0, low.y + reach.y * 1.04, low.z + reach.z * 1.04), 0.06, ROPE)
-		for stay: Array in [[Vector3(0, masts[0].z - 0.2, masts[0].x), Vector3(0, masts[1].y - 1.2, masts[1].x)], [Vector3(0, main_deck + 0.4, masts[0].x - 0.6), Vector3(0, masts[1].z - 0.4, masts[1].x)],
+		for stay: Array in [[Vector3(0, masts[0].z - 0.2, masts[0].x), Vector3(0, masts[1].y - 1.2, masts[1].x)], [Vector3(0, deck(masts[0].x) + 0.4, masts[0].x - 0.6), Vector3(0, masts[1].z - 0.4, masts[1].x)],
 				[Vector3(0, stern_deck + 0.9, stern_from), Vector3(0, masts[2].z - 0.3, masts[2].x)], [Vector3(0, masts[1].z - 0.4, masts[1].x), Vector3(0, masts[2].y - 0.6, masts[2].x)],
 				[sprit - Vector3(0, 0.1, 0.3), figure + Vector3(0, -0.3, -0.4)]]:
 			m.beam(stay[0], stay[1], 0.06, ROPE)
@@ -338,7 +347,7 @@ func _shrouds(m: MeshBuilder, i: int) -> void:
 		var feet: Array[Vector3] = []
 		var to := Vector3(s * 0.38 * beam / 3.4, mast.z - 0.1, mast.x - 0.05)
 		for z: float in _shroud_z(i):
-			var p := Vector3(s * (half_width(top(z) - 0.3, z) + 0.2), top(z) - 0.38, z)
+			var p := Vector3(s * (half_width(top(z) - 0.3, z) + 0.2), _tied(z), z)
 			feet.append(p)
 			m.beam(p, to, 0.055, ROPE)
 			m.box(p - Vector3(0.06, 0, 0.06), p + Vector3(0.06, 0.22, 0.06), FRAME_DARK, true)

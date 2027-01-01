@@ -17,11 +17,11 @@ var theirs: Array[StringName] = [&"brig"]
 var ravens := Ravens.USUAL
 
 
-## Everything that can fight, small ones first.
-static func kinds(defs: Dictionary[StringName, ShipDef]) -> Array[StringName]:
+## Everything that can fight, small ones first; prizes: also what the ravens have lost to us.
+static func kinds(defs: Dictionary[StringName, ShipDef], prizes := true) -> Array[StringName]:
 	var out: Array[StringName] = []
 	for id: StringName in defs:
-		if defs[id].guns > 0 and not defs[id].foreign:
+		if (prizes or not defs[id].prize) and defs[id].guns > 0 and not defs[id].foreign:
 			out.append(id)
 	out.sort_custom(func(a: StringName, b: StringName) -> bool: return WarHull.of(a).strength < WarHull.of(b).strength)
 	return out
@@ -54,7 +54,7 @@ static func from_dict(d: Dictionary, defs: Dictionary[StringName, ShipDef]) -> B
 	var p := BattlePlan.new()
 	var known := kinds(defs)
 	p.ours.assign(_known(d.get("ours", []), known, OURS))
-	p.theirs.assign(_known(d.get("theirs", []), known, THEIRS))
+	p.theirs.assign(_known(d.get("theirs", []), kinds(defs, false), THEIRS))
 	if p.ours.is_empty():
 		p.ours.append(known[0])
 	p.ravens = clampi(int(d.get("ravens", Ravens.USUAL)), 0, Ravens.size() - 1) as Ravens

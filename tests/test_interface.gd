@@ -300,7 +300,7 @@ func _on_screen() -> void:
 	shop.open()
 	check(not shop.visible, "no ships, no workshop")
 	var number := 500
-	for kind: StringName in [&"cutter", &"schooner", &"gunboat", &"caravel", &"cog", &"brig", &"galleon", &"corvette", &"frigate", &"yacht", &"fluyt"]:
+	for kind: StringName in [&"cutter", &"schooner", &"gunboat", &"caravel", &"cog", &"brig", &"galleon", &"corvette", &"frigate", &"yacht", &"fluyt", &"carrack"]:
 		var ship := Boat.new()
 		number += 1
 		ship.id = number
@@ -312,7 +312,7 @@ func _on_screen() -> void:
 		sim.fleet.boats[ship.id] = ship
 	for wide: int in [1280, 1600]:
 		root.size = Vector2i(wide, 720)
-		for id: int in range(501, 512):
+		for id: int in range(501, 513):
 			shop.open(id)
 			for slot: StringName in ShipDress.SLOTS:
 				shop.show_slot(slot)
@@ -327,7 +327,7 @@ func _on_screen() -> void:
 	shop._order.pressed.emit()
 	sim.step()
 	await _frames(2)
-	check(sim.fleet.boats[511].wish == ({&"carving": &"sun_board"} as Dictionary[StringName, StringName]) and shop._order.disabled, "ordered")
+	check(sim.fleet.boats[512].wish == ({&"carving": &"sun_board"} as Dictionary[StringName, StringName]) and shop._order.disabled, "ordered")
 	shop._other(1)
 	check(shop.boat_id == 501, "the next ship")
 	shop.hide()

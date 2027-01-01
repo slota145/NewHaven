@@ -161,6 +161,7 @@ func join(boat: Boat, team: BattleShip.Team, at: Vector2, yaw: float) -> BattleS
 	s.real = boat.id if team == BattleShip.Team.OURS else 0
 	s.quick = s.hull.quick if team == BattleShip.Team.OURS else 1.0
 	boat.id = s.id
+	s.trusted = team == BattleShip.Team.OURS and boat.kind == RavenPrize.KIND
 	s.at = at
 	s.yaw = yaw
 	ships.append(s)
@@ -297,6 +298,9 @@ func fire(s: BattleShip, side: int, shot: Array[float]) -> bool:
 		return false
 	var k := Gunnery.at(side)
 	s.boat.fired[k] = tick()
+	if s.trusted:
+		s.trusted = false
+		events.append([&"known", s.id])
 	s.boat.shots[k] = shot.duplicate()
 	for gun: int in s.hull.guns:
 		var b := Ball.new()

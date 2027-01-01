@@ -103,6 +103,22 @@ static func of(kind: StringName) -> WarHull:
 			h.guns = 4
 			h.quick = 0.85
 			h.nimble = 0.85
+		elif kind == &"carrack":
+			h.half_long = 12.7
+			h.half_width = 3.95
+			h.rail = 3.0
+			h.stern_from = -4.6
+			h.stern_rail = 5.6
+			h.bow_from = 7.2
+			h.bow_rail = 6.0
+			h.rig_top = 19.0
+			h.strength = 210
+			h.guns = 6
+			h.quick = 0.8
+			h.nimble = 0.75
+		elif kind == &"raven":
+			h.strength = 115
+			h.quick = 1.15
 		_known[kind] = h
 	return _known[kind]
 

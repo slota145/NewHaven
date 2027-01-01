@@ -49,6 +49,8 @@ var torn := 0
 var mast_down := false
 ## Its big gun has just pushed it back.
 var kicked := false
+## The ravens take it for one of theirs, until it fires (RavenPrize).
+var trusted := false
 ## It has lowered its flag.
 var struck := false
 

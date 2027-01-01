@@ -12,6 +12,10 @@ const COMES := 78.0
 const THINKS := 4
 ## So long near an enemy without firing (steps), and it turns its side ahead of it.
 const PATIENCE := 20 * 16
+## So long in sight of an enemy without firing, and it sails off for so many steps and comes again from another side (two
+## ships can circle a third one for ever, each behind it).
+const BORED := 20 * 40
+const OFF_FOR := 20 * 11
 ## An enemy that somebody else is after already counts as so much farther away (m).
 const TAKEN := 38.0
 ## With one gun at the bow: it points that at the enemy, and nearer than this it goes away while it loads.
@@ -38,6 +42,8 @@ var _ready_since := [-1, -1]
 var _shots := 0
 ## Steps near an enemy since the last broadside.
 var _silent := 0
+## The same from farther away.
+var _idle := 0
 
 
 func step(battle: SeaBattle, me: BattleShip) -> void:
@@ -77,6 +83,8 @@ func _choose(battle: SeaBattle, me: BattleShip) -> BattleShip:
 		for o: BattleShip in battle.ships:
 			if o != me and o.team == me.team and not o.struck and o.captain and o.captain.target == s.id:
 				d += TAKEN
+		if s.trusted:
+			d += 1000.0  # one of us, surely
 		if s.id == target:
 			d -= 15.0  # nobody changes their mind all the time
 		if d < least:
@@ -93,6 +101,13 @@ func _attack(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> float:
 	if me.hull.bow_gun:
 		return _point(battle, me, enemy, d)
 	_silent = _silent + 1 if d < LIKES + 12.0 and me.hull.guns > 0 else 0
+	_idle = _idle + 1 if d < COMES and me.hull.guns > 0 and not enemy.trusted or _idle > BORED else 0
+	if _idle > BORED:
+		if _idle > BORED + OFF_FOR:
+			_idle = 0
+			_way = -_way
+		me.order = hurry
+		return wrapf(straight + PI - me.yaw, -PI, PI)
 	if _silent > PATIENCE:
 		# loaded and no shot for so long: a quick one circles ahead of the guns, so the side goes to where it will be when the balls come down
 		var there := enemy.ahead_in((Gunnery.bang(0) + me.hull.guns * 0.5 + d / Cannonade.SPEED) * SeaBattle.TICK_SECONDS)
@@ -184,6 +199,8 @@ func _around(battle: SeaBattle, me: BattleShip, turn: float) -> float:
 
 
 func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
+	if enemy.trusted:
+		return
 	for side: int in Gunnery.ways(me.boat):
 		var k := Gunnery.at(side)
 		if battle.waits(me, side, loads):
@@ -209,13 +226,14 @@ func _fire(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> void:
 		shot[3] += cos(a - shot[2]) * far
 		_shots += 1
 		_silent = 0
+		_idle = 0
 		battle.fire(me, side, shot)
 
 
 ## Whoever else happens to be before that side.
 func _another(battle: SeaBattle, me: BattleShip, side: int) -> Array[float]:
 	for s: BattleShip in battle.ships:
-		if s.team != me.team and not s.struck and s.id != target:
+		if s.team != me.team and not s.struck and not s.trusted and s.id != target:
 			var shot := battle.lead(me, side, s)
 			if not shot.is_empty() and shot[3] <= Cannonade.FAR - 8.0:
 				return shot

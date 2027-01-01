@@ -66,7 +66,7 @@ func refuses(b: Boat) -> No:
 	var visitor := _sim.harbour.ship
 	if not suits(b) or aboard:
 		return No.AWAY
-	if _sim.weather.rough():
+	if _sim.weather.rough() and not _sim.fleet.voyage.steady(b):
 		return No.STORM
 	if visitor and visitor.phase != Ship.Phase.MOORED:
 		return No.SHIP

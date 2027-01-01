@@ -433,7 +433,7 @@ static func ship_text(sim: Simulation, boat: Boat, goods: Dictionary[StringName,
 		return "stoi na kotwicy. " + UiTheme.colored("Potrzebuje wolnego pomostu, do którego tragarze dojdą z magazynu", UiTheme.RED)
 	if boat.cargo.has(Letters.GOLD):
 		return "stoi przy pomoście. Tragarze znoszą złoto: %d" % boat.cargo[Letters.GOLD]
-	if sim.weather.rough():
+	if sim.weather.rough() and not sim.fleet.voyage.steady(boat):
 		return "czeka w porcie, aż sztorm minie"
 	var n := trade.loaded(boat)
 	if n == 0:

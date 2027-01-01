@@ -94,7 +94,7 @@ func _fat_one() -> void:
 	check(look.chimney != Vector3.INF and look.gun_ports().size() + look.painted_ports().size() == 6, "soup on the stove, six ports on each side")
 	var f: ShipDef = defs.ships[&"fluyt"]
 	for other: ShipDef in defs.ships.values():
-		if other == f or other.hold == 0:
+		if other == f or other.hold == 0 or other.prize:
 			continue
 		var wood := func(d: ShipDef) -> float: return float(int(d.stage_cost.get(&"wood", 0)) + 2 * int(d.stage_cost.get(&"planks", 0)))
 		check(other.speed > f.speed, "%s is quicker" % other.display_name)

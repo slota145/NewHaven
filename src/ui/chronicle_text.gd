@@ -119,6 +119,12 @@ static func line(entry: Dictionary) -> String:
 			return "„%s” wygrywa z okrętem Bractwa Kruka! Korsarze odpłynęli szalupą i jeszcze długo wymachiwali łyżką." % a
 		"raven_beaten":
 			return "„%s” znów przegania Bractwo Kruka. Na ich maszcie powiewała podobno koszula kucharza." % a
+		"prize_won":
+			return "Król pozwala nam zatrzymać „%s”! Bractwo Kruka zostawiło okręt, łyżki i jedną skarpetę." % a
+		"prize_comes":
+			return "Zielone żagle w zatoce! Spokojnie, to nasz „%s”: bandera jest już granatowa, reszta jeszcze schnie." % a
+		"prize_home":
+			return "Zdobyczny „%s” stoi przy naszym nabrzeżu. Kruk na dziobie ma marynarską chustę i na nikogo nie patrzy." % a
 		"king_thanks":
 			return "List od króla: „%s” tak zmęczył Bractwo Kruka, że królewska flota złapała je przy podwieczorku. Dziękuję! Załoga cała, tylko mokra." % a
 		"ship_dressed":
@@ -367,7 +373,7 @@ static func symbol(kind: String) -> String:
 			return "shield"
 		"ship_arms", "ship_disarms", "ship_dressed":
 			return "anchor"
-		"ship_armed", "first_broadside", "first_bang", "first_target", "target_row", "first_raven", "raven_beaten", "ship_mended":
+		"ship_armed", "first_broadside", "first_bang", "first_target", "target_row", "first_raven", "raven_beaten", "prize_won", "prize_comes", "prize_home", "ship_mended":
 			return "shield"
 		"first_salute":
 			return "bell"

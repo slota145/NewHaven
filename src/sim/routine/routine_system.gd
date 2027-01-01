@@ -967,6 +967,10 @@ func _harbour_spot(c: Citizen, child: bool) -> int:
 	var h := _sim.harbour
 	if h.layout.views.is_empty():
 		return -1
+	if _sim.gunnery.prize.arriving() and _pick(c, 39, 100) < 85:
+		var place := _sim.gunnery.prize.stand_for(c)
+		if place >= 0 and (_pos(place) - _pos(home_cell(c))).length() < HARBOUR_WALK and (place == c.cell or dry_way(c.cell, place)):
+			return place
 	var sight := h.sight()
 	var there := c.act == Citizen.Act.WATCH
 	var chance: int = [[4, 25], [15, 40], [45, 80]][sight][1 if child else 0]

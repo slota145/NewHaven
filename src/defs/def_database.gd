@@ -102,7 +102,7 @@ func load_all() -> void:
 	ships.clear()
 	for def: Resource in load_dir(SHIPS_DIR):
 		var s := def as ShipDef
-		if s == null or s.id == &"" or ships.has(s.id) or s.stage_cost.is_empty() != s.foreign or s.names.is_empty():
+		if s == null or s.id == &"" or ships.has(s.id) or s.stage_cost.is_empty() != (s.foreign or s.prize) or s.names.is_empty():
 			errors.append("bad or duplicate ship in %s" % SHIPS_DIR)
 			continue
 		ships[s.id] = s

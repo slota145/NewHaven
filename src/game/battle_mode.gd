@@ -22,6 +22,8 @@ const NOBODY := "Pusto aż po horyzont. Kruki dziś śpią, a działa mamy całe
 const ABOARD := ["Szalupa wiezie gubernatora…", "Kapelusz suchy. Nowy pokład już czeka!"]
 ## A look at the own ship that has had enough, before the boat comes (s).
 const SWAPS := 2.6
+const TRUSTED := "Kruki machają do „%s”: myślą, że to ich kolega! Dopóki nie strzeli, nikt w niego nie celuje."
+const KNOWN := "Kruki już wiedzą, czyj to okręt. Są bardzo obrażone!"
 const MEETS_MANY := "Zielono na horyzoncie! Kruków: %d, prowadzi „%s”."
 const WE_ARE := "Płynie z Tobą cała flota. Rozkazy wydajesz po lewej!"
 const MEETS_TWO := "Dwa okręty Bractwa! „%s” już tu jest, „%s” jeszcze szuka drogi."
@@ -84,6 +86,7 @@ var _with: Array[int] = []
 var trial := false
 var _away := false
 ## Still to be told that one can give orders.
+var _fooled := false
 var _greets := false
 
 
@@ -245,7 +248,8 @@ func _open(with: SeaBattle) -> void:
 	_mode.controls.untouched = 0.0
 	_mode.controls.note(NOBODY if them == null else MEETS % them.boat.name if battle.ravens() == 1 else MEETS_TWO % [them.boat.name, battle.ships.back().boat.name] if battle.ravens() == 2
 		else MEETS_MANY % [battle.ravens(), them.boat.name])
-	_greets = not alone
+	_greets = not alone or _trusted() != null and battle.ravens() > 0
+	_fooled = _trusted() != null
 
 
 ## The curtain is shut: the governor climbs on board of the next one.
@@ -392,6 +396,14 @@ func _show_fleet() -> void:
 
 
 ## What the crew has to say about it.
+## The ship of ours that the ravens take for one of theirs (null = none, or no longer).
+func _trusted() -> BattleShip:
+	for s: BattleShip in battle.ships:
+		if s.trusted and not s.struck:
+			return s
+	return null
+
+
 func _tell() -> void:
 	var controls := _mode.controls
 	var me := battle.flagship()
@@ -414,7 +426,11 @@ func _tell() -> void:
 		return
 	if _greets and _since > SHUT + OPENS + 5.0:
 		_greets = false
-		controls.note(WE_ARE)
+		controls.note(TRUSTED % _trusted().boat.name if _trusted() else WE_ARE)
+		return
+	if _fooled and _trusted() == null:
+		_fooled = false
+		controls.note(KNOWN)
 		return
 	if _volley >= 0 and not battle.balls.any(func(b: SeaBattle.Ball) -> bool: return b.from_ship == me.id):
 		_volley = -1

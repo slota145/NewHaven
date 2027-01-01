@@ -4,7 +4,7 @@ extends "res://tests/test_base.gd"
 
 
 func run() -> void:
-	for kind: StringName in [&"schooner", &"brig", &"galleon", &"corvette", &"frigate", &"fluyt"]:
+	for kind: StringName in [&"schooner", &"brig", &"galleon", &"corvette", &"frigate", &"fluyt", &"carrack"]:
 		var look := ShipLook.of(kind)
 		var def: ShipDef = load("res://data/ships/%s.tres" % kind)
 		var ports := look.gun_ports()
@@ -16,7 +16,7 @@ func run() -> void:
 		check(off < 0.35, "%s: ports lie on the hull (%.2f)" % [kind, off])
 		for i: int in ports.size() - 1:
 			check(ports[i + 1].z - ports[i].z > ShipGuns.SIZE * 2.0 + 0.3, "%s: ports do not touch" % kind)
-		check(look.war_hull().get_faces().size() == look.ready_parts()[0].get_faces().size(), "%s: only the paint is new" % kind)
+		check(kind == &"carrack" or look.war_hull().get_faces().size() == look.ready_parts()[0].get_faces().size(), "%s: only the paint is new" % kind)
 		check(look.war_hull() == look.war_hull(), "and it is made once")
 	for what: StringName in [&"frame", &"lid", &"barrel", &"streamer"]:
 		check(ShipGuns.mesh(what).get_faces().size() / 3 < 700, "%s is light (%d)" % [what, ShipGuns.mesh(what).get_faces().size() / 3])

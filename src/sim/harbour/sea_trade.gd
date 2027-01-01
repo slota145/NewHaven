@@ -321,7 +321,7 @@ func _ready_to_go(boat: Boat) -> bool:
 	if n == 0:
 		boat.leaving = false
 		return false
-	if boat.cargo.has(Letters.GOLD) or not _fleet.voyage.may_sail():
+	if boat.cargo.has(Letters.GOLD) or not _fleet.voyage.may_sail(boat):
 		return false
 	if _sim.logistics.expected(place_id(boat.id)):
 		return false  # somebody is on the way with a load

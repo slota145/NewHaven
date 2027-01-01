@@ -153,7 +153,7 @@ func _make(boat: Boat) -> Ship3D:
 	s.crew.transform_format = MultiMesh.TRANSFORM_3D
 	s.crew.use_custom_data = true
 	var guest := GuestStyle.of(boat.kind)
-	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else PersonMeshes.CORSAIR if boat.corsair else PersonMeshes.SAILOR if s.look.nest != Vector3.INF or s.look.armchair != Vector3.INF else &"shipyard", guest != null and guest.female, true)
+	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else PersonMeshes.CORSAIR if boat.corsair else PersonMeshes.SAILOR if s.look.nest != Vector3.INF or s.look.armchair != Vector3.INF or s.look is PrizeLook else &"shipyard", guest != null and guest.female, true)
 	s.crew.instance_count = 2 + s.look.more_hands.size() + (1 if s.look.nest != Vector3.INF else 0)
 	s.crew_node.multimesh = s.crew
 	var look := ShaderMaterial.new()
@@ -505,7 +505,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 ## Its paint, its sails and all that was put on it (ShipDress); while it is being painted the new colour grows from the middle.
 func _dress(boat: Boat, s: Ship3D, time: float) -> void:
 	if boat.corsair:
-		if boat.kind != &"brig" and s.shown != "raven":
+		if s.look is not RavenLook and s.shown != "raven":
 			# built like one of ours, painted and rigged like one of theirs
 			s.shown = "raven"
 			var colours: Dictionary[StringName, StringName] = {&"paint": ShipPaint.RAVEN}

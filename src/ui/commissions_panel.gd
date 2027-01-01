@@ -89,7 +89,7 @@ func _refresh() -> void:
 	if not ready:
 		mates.clear()
 	_with.assign(_with.filter(func(id: int) -> bool: return mates.any(func(b: Boat) -> bool: return b.id == id)))
-	var state := "%s %s %s %s %s" % [_sim.commissions.list, _sim.commissions.wins, ready, _with, mates.map(func(b: Boat) -> int: return b.id)]
+	var state := "%s %s %s %s %s %s" % [_sim.gunnery.prize.no_room and _sim.gunnery.prize.owed(), _sim.commissions.list, _sim.commissions.wins, ready, _with, mates.map(func(b: Boat) -> int: return b.id)]
 	if state == _shown:
 		return
 	_shown = state
@@ -108,6 +108,8 @@ func _refresh() -> void:
 
 
 static func hint(sim: Simulation, at_helm: bool, ready: bool, mates := 0) -> String:
+	if sim.gunnery.prize.owed() and sim.gunnery.prize.no_room and not ready:
+		return "Zdobyczny Kruk czeka na morzu! Potrzebuje wolnego miejsca przy wysokim nabrzeżu, na głębokiej wodzie."
 	if ready and mates:
 		return "Im większa flota, tym więcej Kruków przypłynie popatrzeć, a król dorzuci złota."
 	if ready:
@@ -199,7 +201,8 @@ func _card(def: CommissionDef, ready: bool) -> Control:
 	word.add_theme_color_override("font_color", UiTheme.SOFT_INK)
 	gifts.add_child(word)
 	gifts.add_child(UiTheme.picture(UiTheme.icon("good_gold"), 30))
-	gifts.add_child(UiTheme.ink("%d%s" % [Commissions.gold_of(def, _with.size()), " i bandera Kruka" if _sim.commissions.wins[def.level - 1] == 0 else ""], 20))
+	var more := " i okręt Kruka!" if def.level == Commissions.LEVELS and _sim.gunnery.prize.to_win() else " i bandera Kruka" if _sim.commissions.wins[def.level - 1] == 0 else ""
+	gifts.add_child(UiTheme.ink("%d%s" % [Commissions.gold_of(def, _with.size()), more], 20))
 	if _at_helm:
 		var go := UiStyle.button("Płyniemy!", Vector2(0, 52), 21)
 		for state: String in ["normal", "hover"]:

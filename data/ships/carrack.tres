@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="ShipDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/ship_def.gd" id="1_8vp84"]
+
+[resource]
+script = ExtResource("1_8vp84")
+id = &"carrack"
+display_name = "Karaka"
+ordered = "Zamów karakę"
+description = "Stary pływający zamek z blankami, domkiem kapitana i śpiącym niedźwiedziem. Zabiera do 380 sztuk towarów i jako jedyna pływa także w sztormie. Jako okręt wojenny znosi najwięcej trafień, tylko błagam, nie każcie jej skręcać."
+stage_cost = Dictionary[StringName, int]({
+&"gold": 3,
+&"planks": 42,
+&"wood": 24
+})
+hold = 380
+half_width = 4.3
+half_long = 15
+depth = 3.0
+big = true
+seaward = 7.2
+trades = true
+lookout = 330.0
+tar = 8
+fittings = 9
+cloth = 24
+guns = 12
+arms_cost = Dictionary[StringName, int]({
+&"cannon": 3,
+&"planks": 12
+})
+powder = 4
+speed = 0.85
+nimble = 0.75
+steady = true
+names = Array[String](["Stary Zamek", "Śpiący Niedźwiedź", "Babcia Agata", "Twierdza Marta", "Nie Budzić", "Wielka Skrzynia", "Trzy Piętra", "Solidna Firma", "Zamek na Spacerze", "Gruba Baszta", "Sztorm? Jaki Sztorm", "Ciężka Jadwiga"])

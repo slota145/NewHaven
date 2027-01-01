@@ -114,6 +114,9 @@ func order(building_id: int, name: String, kind: StringName = &"cutter") -> bool
 	if not ShoreFace.builds(_def(b), def):
 		_sim.events.command_failed.emit("Taki statek powstaje w dużej stoczni" if def.big else "Mniejsze statki powstają w małej stoczni")
 		return false
+	if def.prize:
+		_sim.events.command_failed.emit("Takiego okrętu nie da się zamówić. Da się go wygrać")
+		return false
 	if not may_order(def.id):
 		_sim.events.command_failed.emit("Najpierw przywilej „%s” z Księgi Przywilejów" % _sim.privileges.def(def.privilege).title)
 		return false

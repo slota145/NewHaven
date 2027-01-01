@@ -43,6 +43,8 @@ var _echo_day := -1
 var _sim: Simulation
 
 
+## The ship of the Brotherhood that we may keep.
+var prize: RavenPrize
 ## Barrels to shoot at, while the governor is at the helm.
 var practice: Practice
 
@@ -50,6 +52,7 @@ var practice: Practice
 func _init(sim: Simulation) -> void:
 	_sim = sim
 	practice = Practice.new(sim)
+	prize = RavenPrize.new(sim)
 
 
 static func armed(boat: Boat) -> bool:
@@ -72,7 +75,7 @@ func allowed() -> bool:
 
 ## Our ships for which there are guns, when they have nothing else to do.
 func suits(boat: Boat) -> bool:
-	return boat != null and guns_of(boat) > 0 and not _sim.fleet.def_of(boat.kind).bow_gun and _sim.governor.helm.suits(boat)
+	return boat != null and guns_of(boat) > 0 and not _sim.fleet.def_of(boat.kind).bow_gun and not _sim.fleet.def_of(boat.kind).prize and _sim.governor.helm.suits(boat)
 
 
 ## yard: only those it can haul up (null = all).
@@ -130,6 +133,7 @@ func short() -> int:
 
 func step() -> void:
 	practice.step()
+	prize.step()
 	for b: Building in _sim.fleet.yards():
 		if b.order and b.order.refits() and b.order.waits:
 			_fetch(b)
@@ -434,6 +438,9 @@ func back_from_sea(ended: SeaBattle.State, commission := &"", hurt: Array = [], 
 		_sim.commissions.finish(commission, ended == SeaBattle.State.WON)
 	if ended == SeaBattle.State.WON:
 		won += 1
+		if one and one.level == Commissions.LEVELS and prize.boat_id == 0 and not prize.name:
+			prize.name = one.ships[0]
+			_sim.chronicle.add(&"prize_won", [prize.name])
 		if one:
 			_sim.governor.helm.bring(Letters.GOLD, Commissions.gold_of(one, with.size()))
 		_sim.chronicle.add(&"first_raven" if won == 1 else &"raven_beaten", [boat.name])
@@ -462,13 +469,14 @@ func side_to(boat: Boat, at: Vector2) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"n": count, "echo": _echo_day, "practice": practice.to_dict(), "sea": [won, lost]}
+	return {"n": count, "echo": _echo_day, "practice": practice.to_dict(), "sea": [won, lost], "prize": prize.to_dict()}
 
 
 func from_dict(d: Dictionary) -> void:
 	count = int(d.get("n", 0))
 	_echo_day = int(d.get("echo", -1))
 	practice.from_dict(d.get("practice", {}))
+	prize.from_dict(d.get("prize", {}))
 	var sea: Array = d.get("sea", [0, 0])
 	won = int(sea[0])
 	lost = int(sea[1])
