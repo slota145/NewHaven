@@ -6,7 +6,7 @@ extends RefCounted
 ## keep; people choose by the time of the day, what they wear, and what they did last. Nothing bad happens without them.
 ## Settlers who have the evening off may sit down at the campfire or in the chapel too, and get what is left of the thick soup.
 
-enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL }
+enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL, TORCH, RELIEF }
 
 const KEEP := &"castle_keep"
 const WELL := &"castle_well"
@@ -32,7 +32,7 @@ const OFFERS: Dictionary[StringName, Array] = {
 const LASTS: Dictionary[int, Vector2i] = {Does.ENLIST: Vector2i(14, 1), Does.GUARD: Vector2i(75, 50), Does.TOP: Vector2i(60, 40), Does.PATROL: Vector2i(12, 8), Does.GATE: Vector2i(80, 40), Does.TERRACE: Vector2i(60, 40),
 	Does.DUMMY: Vector2i(36, 24), Does.BOW: Vector2i(40, 24), Does.SPAR: Vector2i(40, 16), Does.PUSHUPS: Vector2i(20, 10), Does.SHARPEN: Vector2i(30, 15), Does.POLISH: Vector2i(30, 20),
 	Does.WELL: Vector2i(18, 6), Does.SOUP: Vector2i(34, 12), Does.CARDS: Vector2i(50, 30), Does.FIRE: Vector2i(50, 60), Does.NAP: Vector2i(40, 30), Does.MAP: Vector2i(40, 30), Does.DRUM: Vector2i(60, 30),
-	Does.DINNER: Vector2i(30, 12), Does.BUNK: Vector2i(60, 30), Does.BOOTS: Vector2i(35, 20), Does.WASH: Vector2i(40, 15), Does.PEW: Vector2i(45, 40), Does.BELL: Vector2i(22, 6)}
+	Does.DINNER: Vector2i(30, 12), Does.BUNK: Vector2i(60, 30), Does.BOOTS: Vector2i(35, 20), Does.WASH: Vector2i(40, 15), Does.PEW: Vector2i(45, 40), Does.BELL: Vector2i(22, 6), Does.TORCH: Vector2i(2, 1), Does.RELIEF: Vector2i(60, 1)}
 ## Ticks from the door of a building to the place, where it is more than a step.
 const WAY_IN: Dictionary[int, int] = {Does.TERRACE: 72, Does.MAP: 34, Does.SOUP: 28, Does.CARDS: 28, Does.DRUM: 16, Does.DUMMY: 26, Does.BOW: 22, Does.SPAR: 20, Does.PUSHUPS: 18, Does.SHARPEN: 22, Does.WELL: 9, Does.POLISH: 12,
 	Does.DINNER: 34, Does.BUNK: 30, Does.BOOTS: 24, Does.WASH: 20, Does.PEW: 26, Does.BELL: 12}
@@ -57,6 +57,10 @@ const LEFTOVERS := Vector2i(12 * 60 + 40, 19 * 60)
 ## The bell rings when it is noon and when the evening begins, if somebody comes to ring it within so many minutes.
 const BELLS: Array[int] = [12 * 60, 18 * 60]
 const RINGS_WITHIN := 50
+## Those who watch at night come from then on.
+const DUSK := 16 * 60
+## Whoever is out with the pole at the end of their work finishes the round.
+const OVERTIME := 180
 ## The candles in the chapel burn down at that time.
 const CANDLES := 21 * 60 + 30
 ## Ticks between two people who come forward, and the hours they do.
@@ -100,6 +104,10 @@ class Spot:
 	var out := Vector2.ZERO
 	var way: CastleWay
 	var looked := false
+	## A round along torches: [metre of the way, number of the torch], in this order.
+	var marks: Array[Vector2] = []
+	## The nearest way down from the last of them.
+	var home: CastleWay
 
 
 ## Somebody on the way to a spot, there, or on the way back.
@@ -123,6 +131,9 @@ var volunteers: Dictionary[int, int] = {}
 var posts: Dictionary[int, Post] = {}
 var _spots: Dictionary[int, Spot] = {}
 var _spots_key := 0
+var torches: CastleTorches
+var relief: GuardRelief
+var _rounds_day := -1
 var _next_call := 0
 var _sergeant := 0
 ## The tick of everybody's last bowl of thick soup, and the last ringing (day * 2, one more for the evening).
@@ -139,6 +150,8 @@ var _sim: Simulation
 
 func _init(sim: Simulation) -> void:
 	_sim = sim
+	torches = CastleTorches.new(sim)
+	relief = GuardRelief.new(sim)
 
 
 func has(c: Citizen) -> bool:
@@ -235,7 +248,10 @@ func _recall(id: int) -> void:
 		posts.erase(id)
 	elif p:
 		var spot: Spot = spots().get(p.key)
-		p.ends = mini(p.ends, _sim.tick + mini(_sim.tick - p.came, travel(spot) if spot else 0))
+		var back := mini(_sim.tick - p.came, travel(spot) if spot else 0)
+		if p.does == Does.TORCH and spot:
+			back = mini(ceili(on_round(spot, _sim.tick - p.came).x / CastleTorches.BRISK), back)
+		p.ends = mini(p.ends, _sim.tick + back)
 
 
 ## Another one comes forward by themselves: first those who have been here, then whoever has no work.
@@ -315,7 +331,7 @@ static func has_night(rank: int, n: int, day: int) -> bool:
 
 func _shift(rank: int, n: int, day: int) -> Vector2i:
 	if has_night(rank, n, day):
-		return Vector2i(NightWatch.DUSK, NightWatch.DAWN)
+		return Vector2i(DUSK, NightWatch.DAWN)
 	return Vector2i(NightWatch.LATE if has_night(rank, n, day - 1) else _sim.balance.work_start_minute, _sim.balance.work_end_minute + 20)
 
 
@@ -349,7 +365,7 @@ func sleeps_in(c: Citizen) -> bool:
 # --- what there is to do ------------------------------------------------------------------------------------
 
 func spots() -> Dictionary[int, Spot]:
-	var key := hash([_sim.walls.version, _sim.engines.version, _sim.roads.version, _sim.buildings.version, _sim.moats.version])
+	var key := hash([_sim.walls.version, _sim.engines.version, _sim.roads.version, _sim.buildings.version, _sim.moats.version, relief.version])
 	if key != _spots_key:
 		_spots_key = key
 		_look_around()
@@ -358,6 +374,7 @@ func spots() -> Dictionary[int, Spot]:
 
 func _look_around() -> void:
 	_spots.clear()
+	_rounds_day = -1
 	for b: Building in _sim.buildings.buildings.values():
 		if not b.done or not OFFERS.has(b.def_id):
 			continue
@@ -370,7 +387,10 @@ func _look_around() -> void:
 				s.foot = _sim.routine.door_cell(b)
 				s.looked = true
 				_add(s, b.id * 1000 + int(offer[0]) * 20 + i)
+	var closed := _sim.walls.ring_mark() != 0
+	var outwards := func(cell: int) -> Vector2i: return _outwards(cell, closed)
 	if keeps().is_empty():
+		torches.look_around([], outwards)
 		return
 	var taken: Array[Vector2] = []
 	var gates: Dictionary[int, bool] = {}
@@ -381,7 +401,6 @@ func _look_around() -> void:
 				_at_gate(t)
 		elif not t.solid() and t.top == CastleTower.Top.BATTLEMENTS:
 			_on_top(t, taken)
-	var closed := _sim.walls.ring_mark() != 0
 	for cell: int in _sim.walls.cells:
 		if taken.size() >= MOST_POSTS:
 			break
@@ -409,6 +428,136 @@ func _look_around() -> void:
 					continue
 				s.at = Walk.centre(inner, _sim.region.size)
 			_add(s, -(cell * 4 + 1 + (1 if what == Does.PATROL else 0)))
+	torches.look_around(taken, outwards)
+	_on_parade()
+	if posts.values().any(func(p: Post) -> bool: return p.does == Does.TORCH):
+		_plan_rounds()
+
+
+## The places of the changing of the guard.
+func _on_parade() -> void:
+	if relief.ground.x < 0:
+		return
+	for part: int in GuardRelief.DRUMMER + 1:
+		var s := Spot.new()
+		s.does = Does.RELIEF
+		s.index = part
+		s.at = relief.place(GuardRelief.stands(part))
+		s.foot = relief.cell(GuardRelief.stands(part))
+		s.height = _sim.castle_ways.ground(s.foot)
+		s.looked = true
+		_add(s, -120000000 - part)
+
+
+## Walks along the battlements and through the gates that pass every torch somebody can get to; planned once a day.
+func _plan_rounds() -> void:
+	var day := _sim.calendar.day(_sim.tick)
+	if _rounds_day == day:
+		return
+	_rounds_day = day
+	var used := _busy()
+	for key: int in _spots.keys():
+		if _spots[key].does == Does.TORCH and not used.has(key):
+			_spots.erase(key)
+	for t: CastleTower in _sim.walls.towers.list.values():
+		if t.is_gate():
+			_through_gate(t)
+	var closed := _sim.walls.ring_mark() != 0
+	var seen: Dictionary[int, bool] = {}
+	var past: Dictionary[int, bool] = {}
+	for n: int in torches.list.size():
+		var t := torches.list[n]
+		if t.gate or seen.has(n):
+			continue
+		seen[n] = true
+		var at := Vector2(t.at.x, t.at.z)
+		var start := _sim.region.index(floori(at.x), floori(at.y))
+		var points := _sim.castle_ways.along(start, CastleTorches.ROUND, func(cell: int) -> Vector2i: return _outwards(cell, closed), past)
+		if points.is_empty():
+			continue
+		var way := _sim.castle_ways.find(Vector2(points[0].x, points[0].z), points[0].y, CastleTorches.STAIRS)
+		if way == null:
+			continue
+		var up := way.long
+		for p: Vector3 in points.slice(1):
+			way.add(p)
+		var s := Spot.new()
+		s.does = Does.TORCH
+		s.at = at
+		s.height = points[0].y
+		s.way = way
+		s.foot = way.foot
+		s.looked = true
+		for m: Vector2 in torches.beside(way, maxf(up - 0.5, 0.0)):
+			if not seen.has(int(m.y)) or int(m.y) == n:
+				seen[int(m.y)] = true
+				s.marks.append(m)
+				_pass(torches.list[int(m.y)], past)
+		if s.marks.is_empty():
+			continue
+		var last: Vector3 = way.at(s.marks[-1].x)[0]
+		s.home = _sim.castle_ways.find(Vector2(last.x, last.z), last.y, CastleTorches.STAIRS)
+		if s.home and s.home.long > s.marks[-1].x - 3.0:
+			s.home = null
+		if travel(s) <= CastleTorches.FARTHEST:
+			_add(s, -100000000 - start)
+
+
+## The next round begins beyond this torch.
+func _pass(t: CastleTorches.Torch, past: Dictionary[int, bool]) -> void:
+	for z: int in range(-2, 3):
+		for x: int in range(-2, 3):
+			var at := Vector2i(floori(t.at.x) + x, floori(t.at.z) + z)
+			if _sim.region.in_bounds(at.x, at.y):
+				past[_sim.region.index(at.x, at.y)] = true
+
+
+## From behind a gate through it and back: two torches there, two before it.
+func _through_gate(t: CastleTower) -> void:
+	var deep := t.deep_m() + 1.25
+	var s := Spot.new()
+	s.does = Does.TORCH
+	s.way = CastleWay.new()
+	s.looked = true
+	for p: Vector2 in [Vector2(1.2, -deep), Vector2(-1.2, -deep), Vector2(-1.1, deep), Vector2(1.2, deep)]:
+		var at := t.place(p)
+		var cell := _sim.region.index(floori(at.x), floori(at.y))
+		if p.y > 0.0 and t.shut or not _sim.castle_ways.open(cell) and not _sim.roads.has(cell):
+			break
+		if s.foot < 0:
+			s.foot = cell
+			s.at = at
+			s.height = _sim.castle_ways.ground(cell)
+		s.way.add(Vector3(at.x, _sim.castle_ways.ground(cell), at.y))
+		for n: int in torches.list.size():
+			var o := torches.list[n]
+			if o.gate == t.id and o.outside == (p.y > 0.0) and Vector2(o.at.x, o.at.z).distance_to(at) < 1.9:
+				s.marks.append(Vector2(s.way.long, n))
+	s.way.foot = s.foot
+	if s.foot >= 0 and s.way.points.size() > 1:
+		_add(s, -110000000 - t.id)
+
+
+## The metre of a round somebody has come to after so many ticks (x), the number of its torch they are at (y, -1 = they
+## walk), and how far they are with it (z).
+func on_round(s: Spot, since: float) -> Vector3:
+	for i: int in s.marks.size():
+		var there := s.marks[i].x / CastleTorches.BRISK + i * CastleTorches.LIGHTING
+		if since < there:
+			return Vector3(maxf(since - i * CastleTorches.LIGHTING, 0.0) * CastleTorches.BRISK, -1, 0)
+		if since < there + CastleTorches.LIGHTING:
+			return Vector3(s.marks[i].x, i, (since - there) / CastleTorches.LIGHTING)
+	return Vector3(s.marks[-1].x, -1, 0)
+
+
+## Somebody is at a torch just now: it catches fire.
+func _light(p: Post) -> void:
+	var s: Spot = spots().get(p.key)
+	if p.came < 0 or s == null or s.marks.is_empty():
+		return
+	var now := on_round(s, _sim.tick - p.came)
+	if now.y >= 0.0 and now.z >= CastleTorches.CATCHES and torches.light(torches.list[int(s.marks[int(now.y)].y)]):
+		_once(&"first_torch")
 
 
 func _add(s: Spot, key: int) -> void:
@@ -492,7 +641,14 @@ func _guarded(p: Vector3) -> bool:
 func travel(s: Spot) -> int:
 	if s.building:
 		return WAY_IN.get(s.does, STEP_IN)
+	if s.does == Does.TORCH:
+		return ceili(s.marks[-1].x / CastleTorches.BRISK)
 	return s.way.ticks() if s.way else 0
+
+
+## And from there back to the ground.
+func back(s: Spot) -> int:
+	return ceili(s.home.long / CastleTorches.BRISK) if s.home else travel(s)
 
 
 ## Somebody is at each of these, or going there.
@@ -509,6 +665,14 @@ func next(c: Citizen, left: int) -> bool:
 	var night := _sim.watch.is_night() or duty(c, _sim.calendar.minute_of_day(_sim.tick)).y > 24 * 60
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var busy := _busy()
+	if relief.parts.has(c.id) and relief.is_on() and minute < GuardRelief.PARADE.y - 20:
+		if relief.sets_out(c) and _take(c, Does.RELIEF, busy, GuardRelief.PARADE.y - minute):
+			return true
+		left = mini(left, maxi(GuardRelief.GATHER - minute, 0))
+	if torches.wait():
+		_plan_rounds()
+		if _lighters() < 1 + floori(soldiers.size() / 2.0) and _take(c, Does.TORCH, busy, left + OVERTIME):
+			return true
 	if not night and bell_waits(c) and _take(c, Does.BELL, busy, left):
 		return true
 	if not night and minute >= NOON.x and minute < NOON.y and s.ate != _sim.calendar.day(_sim.tick) and _take(c, Does.DINNER, busy, left):
@@ -547,6 +711,15 @@ func next(c: Citizen, left: int) -> bool:
 	return false
 
 
+func _lighters() -> int:
+	return posts.values().filter(func(p: Post) -> bool: return p.does == Does.TORCH).size()
+
+
+## Something on this round is still dark.
+func _dark(s: Spot) -> bool:
+	return s.marks.any(func(m: Vector2) -> bool: return not torches.lit.has(torches.list[int(m.y)].key))
+
+
 ## The first free place of that kind.
 func _take(c: Citizen, does: int, busy: Dictionary[int, bool], left: int) -> bool:
 	if does in DRY and _sim.weather.raining():
@@ -554,15 +727,21 @@ func _take(c: Citizen, does: int, busy: Dictionary[int, bool], left: int) -> boo
 	for spot: Spot in spots().values():
 		if spot.does != does or busy.has(spot.key) or not _reached(spot):
 			continue
+		if does == Does.RELIEF and spot.index != relief.parts.get(c.id, -1) or does == Does.TORCH and not _dark(spot):
+			continue
 		if c.cell != spot.foot and not _sim.routine.dry_way(c.cell, spot.foot):
 			continue
 		var span := LASTS[does]
 		var lasts := span.x + absi(hash(Vector2i(c.id, _sim.tick))) % span.y
-		if left < travel(spot) * 2 + 10 or does == Does.DINNER and not _soup_for_another(spot.building):
+		if left < travel(spot) + back(spot) + 10 or does == Does.DINNER and not _soup_for_another(spot.building):
 			continue
-		if does == Does.BUNK:
+		if does == Does.BUNK or does == Does.RELIEF:
 			lasts = left
-		_begin(c, spot, mini(lasts, left - travel(spot) * 2))
+		if does == Does.TORCH:
+			lasts = spot.marks.size() * CastleTorches.LIGHTING
+			if left < travel(spot) + back(spot) + lasts:
+				continue
+		_begin(c, spot, mini(lasts, left - travel(spot) - back(spot)))
 		return true
 	return false
 
@@ -601,7 +780,13 @@ func go_on(c: Citizen) -> bool:
 			_sim.routine.stay(c, Citizen.Act.SOLDIER, c.cell, 2, spot.building)
 			return true
 		p.came = _sim.tick
-		p.ends = _sim.tick + travel(spot) * 2 + p.lasts
+		p.ends = _sim.tick + travel(spot) + back(spot) + p.lasts
+		if p.does == Does.RELIEF:
+			var left := GuardRelief.PARADE.y - _sim.calendar.minute_of_day(_sim.tick)
+			if left < 6 or left > 200:
+				posts.erase(c.id)
+				return false
+			p.ends = _sim.tick + left
 		if p.does == Does.BELL:
 			_rings()
 	if _sim.tick >= p.ends:
@@ -613,6 +798,14 @@ func go_on(c: Citizen) -> bool:
 
 func _done(c: Citizen, p: Post) -> void:
 	posts.erase(c.id)
+	if p.does == Does.RELIEF and relief.parts.has(c.id) and _sim.calendar.minute_of_day(_sim.tick) >= GuardRelief.PARADE.y:
+		# they have changed sides
+		c.cell = relief.cell(GuardRelief.stands(relief.parts[c.id], true))
+		_once(&"first_relief")
+	if p.does == Does.TORCH:
+		var spot: Spot = spots().get(p.key)
+		if spot and spot.home and _sim.tick - p.came >= travel(spot) + p.lasts:
+			c.cell = spot.home.foot
 	var s: Soldier = soldiers.get(c.id)
 	if s and p.does in TRAINS:
 		# who has eaten well learns half as fast again
@@ -749,6 +942,20 @@ func far_away() -> int:
 # --- every tick ---------------------------------------------------------------------------------------------
 
 func step() -> void:
+	torches.step()
+	torches.awaited.clear()
+	for p: Post in posts.values():
+		if p.does != Does.TORCH:
+			continue
+		var s: Spot = spots().get(p.key)
+		if s == null:
+			continue
+		if p.came < 0 or _sim.tick - p.came <= travel(s) + p.lasts:
+			for m: Vector2 in s.marks:
+				torches.awaited[torches.list[int(m.y)].key] = true
+		_light(p)
+	if _sim.calendar.minute_of_day(_sim.tick) == GuardRelief.PICKED and not soldiers.is_empty():
+		relief.choose()
 	if _sim.tick % 7 == 3:
 		var out := far_away()
 		greets = (greets or out < _out) and _has(CHAPEL)
@@ -794,7 +1001,7 @@ func to_dict() -> Dictionary:
 	for id: int in posts:
 		at.append([id, posts[id].key, posts[id].does, posts[id].lasts, posts[id].came, posts[id].ends])
 	return {"wanted": wanted, "soldiers": _people(soldiers), "rested": _people(rested), "volunteers": volunteers.keys(), "since": volunteers.values(), "posts": at, "told": _told.keys(),
-		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call}
+		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array()}
 
 
 static func _people(from: Dictionary[int, Soldier]) -> Array:
@@ -846,5 +1053,7 @@ func from_dict(d: Dictionary) -> void:
 	_told.clear()
 	for kind: Variant in d.get("told", []):
 		_told[StringName(kind)] = true
+	torches.from_array(d.get("lit", []))
+	relief.from_array(d.get("relief", []))
 	_spots_key = 0
 	_find_sergeant()

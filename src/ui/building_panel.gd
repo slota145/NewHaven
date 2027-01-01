@@ -470,6 +470,8 @@ func _add_garrison(lines: PackedStringArray, b: Building) -> void:
 		for does: int in doing:
 			words.append("%s (%d)" % [DOING[does], doing[does]])
 		lines.append("Teraz: " + ", ".join(words) + ".")
+	if g.soldiers.size() >= 3:
+		lines.append("Zmiana warty: codziennie o 17:30, niedaleko drzwi.")
 	var sea := _sea_near(b)
 	lines.append("Pokój króla: " + ("z widokiem na morze. Przeciągów nie ma, tylko świeże powietrze." if sea else "łóżko miękkie, ale morza stąd nie widać. Król westchnie."))
 
@@ -477,7 +479,8 @@ func _add_garrison(lines: PackedStringArray, b: Building) -> void:
 const DOING: Dictionary[int, String] = {Garrison.Does.ENLIST: "zgłaszają się", Garrison.Does.GUARD: "warta na murze", Garrison.Does.TOP: "warta na wieży", Garrison.Does.PATROL: "obchód", Garrison.Does.GATE: "straż przy bramie",
 	Garrison.Does.TERRACE: "widok z tarasu", Garrison.Does.DUMMY: "walka z kukłą", Garrison.Does.BOW: "strzelanie z łuku", Garrison.Does.SPAR: "szermierka", Garrison.Does.PUSHUPS: "pompki", Garrison.Does.SHARPEN: "ostrzenie broni",
 	Garrison.Does.POLISH: "czyszczenie tarczy", Garrison.Does.WELL: "woda ze studni", Garrison.Does.SOUP: "zupa", Garrison.Does.CARDS: "karty", Garrison.Does.FIRE: "ognisko", Garrison.Does.NAP: "drzemka", Garrison.Does.MAP: "narada nad mapą", Garrison.Does.DRUM: "nabór z bębnem",
-	Garrison.Does.DINNER: "obiad z kuchni", Garrison.Does.BUNK: "sen w koszarach", Garrison.Does.BOOTS: "pastowanie butów", Garrison.Does.WASH: "pranie", Garrison.Does.PEW: "cisza w kaplicy", Garrison.Does.BELL: "bicie w dzwon"}
+	Garrison.Does.DINNER: "obiad z kuchni", Garrison.Does.BUNK: "sen w koszarach", Garrison.Does.BOOTS: "pastowanie butów", Garrison.Does.WASH: "pranie", Garrison.Does.PEW: "cisza w kaplicy", Garrison.Does.BELL: "bicie w dzwon",
+	Garrison.Does.TORCH: "zapalanie pochodni", Garrison.Does.RELIEF: "zmiana warty"}
 
 
 ## Barracks, kitchen and chapel: who is there just now, and what waits.

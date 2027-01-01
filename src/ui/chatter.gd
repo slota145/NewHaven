@@ -149,6 +149,9 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if c.act == Citizen.Act.WATCH:
 		if c.building_id:
 			var where: Building = _sim.buildings.buildings.get(c.building_id)
+			if where and where.def_id == Garrison.KEEP:
+				out[&"relief_show"] = 8.0
+				return out
 			out[&"watch_show" if where and (_sim.building_defs[where.def_id] as BuildingDef).watch else &"launch"] = 8.0
 			return out
 		out[&"harbour"] = 3.0

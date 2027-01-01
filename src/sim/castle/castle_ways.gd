@@ -20,7 +20,8 @@ func open(cell: int) -> bool:
 
 
 ## The nearest way up to a place on the stones, so high (m): by stairs, through a tower, or with a ladder. null = none.
-func find(at_: Vector2, height: float) -> CastleWay:
+## far: nobody who can put up a ladder goes farther than this for a door or stairs (m).
+func find(at_: Vector2, height: float, far := INF) -> CastleWay:
 	# from there down, turned round at the end
 	var down := CastleWay.new()
 	down.add(Vector3(at_.x, height, at_.y))
@@ -43,6 +44,8 @@ func find(at_: Vector2, height: float) -> CastleWay:
 		var cell := queue[i]
 		i += 1
 		var at := Walk.centre(cell, _sim.region.size)
+		if ladder >= 0 and at.distance_to(at_) > far:
+			break
 		var t := _sim.walls.towers.at(at)
 		if t and not t.solid() and t.gate >= 0:
 			_walk_down(down, from, cell)
@@ -111,8 +114,8 @@ func _ends_at(down: CastleWay, foot: int) -> CastleWay:
 
 
 ## A walk along the battlements from a cell to the farthest place within so many metres, as points. beside: which way from a
-## cell people stand on guard; whoever walks keeps to the other side.
-func along(start: int, most: int, beside: Callable) -> Array[Vector3]:
+## cell people stand on guard; whoever walks keeps to the other side. shut: cells nobody goes on to.
+func along(start: int, most: int, beside: Callable, shut: Dictionary[int, bool] = {}) -> Array[Vector3]:
 	var from: Dictionary[int, int] = {start: -1}
 	var far: Dictionary[int, int] = {start: 0}
 	var queue: Array[int] = [start]
@@ -125,7 +128,7 @@ func along(start: int, most: int, beside: Callable) -> Array[Vector3]:
 			break
 		for d: Vector2i in PathGrid.NEIGHBOURS:
 			var next := _sim.walls._next(cell, d)
-			if next < 0 or from.has(next) or not _sim.walls.has_walkway(next) or _sim.walls.cells[next] == WallSystem.Kind.STAIRS or absi(_sim.walls.tops[next] - _sim.walls.tops[cell]) > 80:
+			if next < 0 or from.has(next) or shut.has(next) or not _sim.walls.has_walkway(next) or _sim.walls.cells[next] == WallSystem.Kind.STAIRS or absi(_sim.walls.tops[next] - _sim.walls.tops[cell]) > 80:
 				continue
 			from[next] = cell
 			far[next] = far[cell] + 1

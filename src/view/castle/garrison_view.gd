@@ -65,11 +65,15 @@ var _rung: Dictionary[int, int] = {}
 ## What is in the bowl of each seat (kind of soup, ticks since it came): the kettle may hold another soup by now.
 var _served: Dictionary[Vector2i, Vector2] = {}
 var _seconds := 0.0
+var torches := TorchesView.new()
+var _drummed := false
 var _last := -1.0
 
 
 func setup(sim: Simulation, clock: SimClock, lit: Material) -> void:
 	_sim = sim
+	add_child(torches)
+	torches.setup(sim, lit)
 	_clock = clock
 	_lit = lit
 	for i: int in LIGHTS:
@@ -93,6 +97,8 @@ static func sits_on(pose: float) -> bool:
 static func tool_of(outfit: StringName, pose: float) -> StringName:
 	var wood := outfit in [PersonMeshes.RECRUIT, PersonMeshes.RECRUIT_HELMET, PersonMeshes.PADDED]
 	match floori(pose / 2.0) * 2:
+		208:
+			return &"lamp_pole"
 		284, 286, 292:
 			return &"spear_wood" if wood else &"spear"
 		288, 290:
@@ -156,6 +162,10 @@ func look(c: Citizen, time: float, tall := 1.0) -> Array:
 	var travel := _sim.garrison.travel(s)
 	var since := clampf(time - p.came, 0.0, p.ends - p.came)
 	var left := p.ends - p.came - since
+	if s.does == D.RELIEF:
+		return _on_parade(c, s, time)
+	if s.does == D.TORCH:
+		return _with_torches(s, p, time)
 	if s.building:
 		return _in_building(c, p, s, since, left, travel, tall)
 	var way := s.way
@@ -168,6 +178,78 @@ func look(c: Citizen, time: float, tall := 1.0) -> Array:
 		var on := end - way.points[-2]
 		return [Vector4(end.x, end.y, end.z, atan2(on.x, on.z) + 0.5 * sin(t * 0.4)), _watch(c, p, s, t), Basis.IDENTITY]
 	return [Vector4(s.at.x, s.height, s.at.y, atan2(s.out.x, s.out.y) + 0.25 * sin(t * 0.21 + c.id)), _watch(c, p, s, t), Basis.IDENTITY]
+
+
+## At the changing of the guard; whoever has just come takes the last step to their place.
+func _on_parade(c: Citizen, s: Garrison.Spot, time: float) -> Array:
+	var relief := _sim.garrison.relief
+	var t := relief.clock(time) * ReliefShow.SECOND
+	var how := ReliefShow.look(s.index, t, c.id)
+	var at := relief.place(how[0])
+	var came := clampf((time - _sim.garrison.posts[c.id].came) * SECOND / 1.2, 0.0, 1.0)
+	if came < 1.0:
+		at = Walk.centre(s.foot, _sim.region.size).lerp(at, came)
+	var along := Vector2(GuardRelief.WAYS[relief.ground.z])
+	var dir := (along * cos(how[1] as float) + Vector2(-along.y, along.x) * sin(how[1] as float))
+	return [Vector4(at.x, _floor(at), at.y, atan2(dir.x, dir.y)), how[2], Basis.IDENTITY]
+
+
+func _floor(at: Vector2) -> float:
+	return people._smooth_ground(at) if people else _sim.castle_ways.ground(_sim.region.index(floori(at.x), floori(at.y)))
+
+
+## Along the battlements with the pole: a stop at every torch, and at the end down by the nearest way.
+func _with_torches(s: Garrison.Spot, p_: Garrison.Post, time: float) -> Array:
+	var since := time - p_.came
+	var left := maxf(p_.ends - time, 0.0)
+	var gone := _sim.garrison.on_round(s, maxf(since, 0.0))
+	var walk := s.way
+	var back := left * CastleTorches.BRISK < gone.x and gone.y < 0.0
+	if s.home and since >= _sim.garrison.travel(s) + p_.lasts:
+		walk = s.home
+		back = true
+		gone.x = s.home.long
+	if back:
+		gone.x = minf(left * CastleTorches.BRISK, gone.x)
+	var way := walk.at(gone.x)
+	var p: Vector3 = way[0]
+	var dir: Vector3 = way[1]
+	var flat := Vector2(dir.x, dir.z)
+	if gone.y >= 0.0:
+		var torch := _sim.garrison.torches.list[int(s.marks[int(gone.y)].y)]
+		var to := Vector2(torch.at.x - p.x, torch.at.z - p.z)
+		# a step nearer, as far as the pole needs it, and back again
+		var near := to.normalized() * maxf(to.length() - 0.72, 0.0) * smoothstep(0.0, 0.2, gone.z) * (1.0 - smoothstep(0.84, 1.0, gone.z))
+		return [Vector4(p.x + near.x, p.y, p.z + near.y, atan2(to.x, to.y)), HarbourWork.lighting(gone.z), Basis.IDENTITY]
+	if int(way[2]) > 0 and absf(dir.y) > 1.0:
+		if int(way[2]) == 1:
+			p -= Vector3(flat.normalized().x, 0, flat.normalized().y) * 0.22
+		return [Vector4(p.x, p.y, p.z, atan2(flat.x, flat.y)), ON_LADDER + fposmod(gone.x / 0.7, 1.0) * 0.998, Basis.IDENTITY]
+	if back:
+		flat = -flat
+	return [Vector4(p.x, p.y, p.z, atan2(flat.x, flat.y)), 1.0 + fposmod(gone.x / STRIDE, 1.0) * 0.998, Basis.IDENTITY]
+
+
+## The gull in the row, and the drum.
+func _parade(time: float) -> void:
+	var relief := _sim.garrison.relief
+	var drum := false
+	if relief.is_on():
+		var t := relief.clock(time) * ReliefShow.SECOND
+		if t > -6.0 and t < ReliefShow.LONG + 2.0 and (rig == null or rig.target.distance_to(Vector3(relief.middle().x, rig.target.y, relief.middle().y)) < FAR):
+			var how := ReliefShow.gull(t)
+			var at := relief.place(how[0])
+			var along := Vector2(GuardRelief.WAYS[relief.ground.z])
+			var dir := along * cos(how[1] as float) + Vector2(-along.y, along.x) * sin(how[1] as float)
+			_put(&"gull", Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y)) * Basis(Vector3.RIGHT, how[3] as float), Vector3(at.x, _floor(at) + float(how[2]), at.y)))
+			for p: Garrison.Post in _sim.garrison.posts.values():
+				var s: Garrison.Spot = _sim.garrison.spots().get(p.key)
+				if p.came >= 0 and p.does == D.RELIEF and s and s.index == GuardRelief.DRUMMER:
+					drum = ReliefShow.drums(t) and t < ReliefShow.LONG
+		if drum and not _drummed and people and people.ears:
+			var at := relief.place(GuardRelief.DRUMS)
+			people.ears.play(&"guard_drum", Vector3(at.x, _floor(at) + 1.0, at.y), maxf(people.ears.work_volume(), 0.3))
+	_drummed = drum
 
 
 func _up_there(c: Citizen, way: CastleWay, gone: float, down: bool, does: int) -> Array:
@@ -531,6 +613,9 @@ func step(time: float, delta := 0.016) -> void:
 			_flags[id].queue_free()
 			_flags.erase(id)
 	_ladders()
+	_parade(time)
+	torches.ears = people.ears if people else null
+	torches.step(time, delta, rig.target if rig else Vector3.ZERO, fires)
 	_shine(fires)
 	for what: StringName in _many:
 		_many[what].visible_instance_count = _count.get(what, 0)
@@ -797,11 +882,16 @@ func _ladders() -> void:
 	var shown: Dictionary[int, bool] = {}
 	for p: Garrison.Post in g.posts.values():
 		var s: Garrison.Spot = g.spots().get(p.key)
-		if s == null or s.way == null or p.came < 0 or s.way.ladder() < 1 or shown.has(s.foot):
+		if s == null or s.way == null or p.came < 0:
 			continue
-		shown[s.foot] = true
-		var low := s.way.points[s.way.ladder() - 1]
-		var high := s.way.points[s.way.ladder()]
+		var way := s.way
+		if s.home and _sim.tick >= p.came + g.travel(s) + p.lasts:
+			way = s.home
+		if way.ladder() < 1 or shown.has(way.foot):
+			continue
+		shown[way.foot] = true
+		var low := way.points[way.ladder() - 1]
+		var high := way.points[way.ladder()]
 		var flat := Vector3(high.x - low.x, 0, high.z - low.z).normalized()
 		var d := high + Vector3(0, 0.7, 0) + flat * 0.05 - low
 		var n := maxi(1, roundi(d.length()))

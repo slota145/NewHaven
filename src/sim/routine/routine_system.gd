@@ -702,6 +702,10 @@ func _leisure(c: Citizen, minute: int) -> void:
 		return
 	if (not child or c.age_days(_sim.tick) > 3.0) and _pick(c, 98, 2) == 0 and _sim.garrison.by_the_fire(c, minute):
 		return
+	var parade := _sim.garrison.relief.show_for(c)
+	if parade.x >= 0 and not _sim.weather.raining():
+		_go(c, Citizen.Act.WATCH, parade.x, GuardRelief.PARADE.y - minute, parade.y)
+		return
 	var show := _sim.watch.show_for(c) if child else Vector2i(-1, 0)
 	if show.x >= 0 and not _sim.weather.raining():
 		_go(c, Citizen.Act.WATCH, show.x, maxi(NightWatch.SHOW_UNTIL - minute, 1), show.y)

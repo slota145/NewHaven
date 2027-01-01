@@ -531,7 +531,7 @@ func _windlass_room(m: MeshBuilder, y: float) -> void:
 		m.append(hatch, _inside(_t.hatch(), y))
 
 
-## Lanterns at the arch, our cloths beside it, the holes for the chains of a drawbridge; on a roofed gate four turrets,
+## Our cloths beside the arch (the torches there: TorchesView), the holes for the chains of a drawbridge; on a roofed gate four turrets,
 ## a balcony and the golden sun.
 func _dress(low: MeshBuilder, mid: MeshBuilder, roof: MeshBuilder) -> void:
 	var one := MeshBuilder.new()
@@ -541,9 +541,6 @@ func _dress(low: MeshBuilder, mid: MeshBuilder, roof: MeshBuilder) -> void:
 	var top := _t.top_cm() / 100.0
 	var deep := _t.deep_m()
 	var big := _t.shape == CastleTower.Shape.GATE
-	for s: float in [-1.0, 1.0]:
-		lantern(one, Vector3(s * (2.28 if big else 2.2), sill + 2.5, deep), 1.0)
-	lantern(one, Vector3(2.28 if big else 2.2, sill + 2.5, -deep), -1.0)
 	if big:
 		for s: float in [-1.0, 1.0]:
 			_banner(one, Vector3(s * 3.05, minf(floor_y - 0.15, sill + 5.6), deep + 0.06), 0.78, minf(floor_y - 0.15, sill + 5.6) - sill - 1.45)

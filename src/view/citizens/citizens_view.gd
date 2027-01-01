@@ -547,7 +547,14 @@ func _process(delta: float) -> void:
 			elif c.act == Citizen.Act.PATROL:
 				pose = WatchView.patrol(_sim.watch.is_night(), -1.0, 1.0 - (c.until_tick - time) / NightWatch.STAY)
 			elif c.act == Citizen.Act.WATCH:
-				if c.building_id and not _sim.watch.houses().is_empty() and _guard_house(c.building_id):
+				if c.building_id and _sim.buildings.buildings.has(c.building_id) and _sim.buildings.buildings[c.building_id].def_id == Garrison.KEEP:
+					# the changing of the guard: children salute as well as they can, and in the end everybody waves
+					var gone := _sim.garrison.relief.clock(time) * ReliefShow.SECOND
+					if gone > ReliefShow.DONE:
+						pose = 17.0 + fmod(_seconds * 1.4 + id * 0.37, 1.0)
+					elif c.stage == Citizen.Stage.CHILD and (id + floori(_seconds / 6.0)) % 3:
+						pose = OfficeView.SALUTE + fposmod(_seconds / 4.0 + id * 0.31, 1.0) * 0.998
+				elif c.building_id and not _sim.watch.houses().is_empty() and _guard_house(c.building_id):
 					# children before the guard: some salute, one waves
 					pose = OfficeView.SALUTE + fposmod(_seconds / 4.0 + id * 0.31, 1.0) * 0.998 if (id + floori(_seconds / 6.0)) % 3 else 17.0 + fmod(_seconds * 1.4 + id * 0.37, 1.0)
 				elif c.building_id:
@@ -3120,6 +3127,9 @@ func position_of(c: Citizen, time: float) -> Vector4:
 ## At the harbour people look at the ship, or out to the sea.
 func _look_from(c: Citizen, at: Vector2) -> float:
 	var yard: Building = _sim.buildings.buildings.get(c.building_id)
+	if yard and yard.def_id == Garrison.KEEP:
+		var parade := _sim.garrison.relief.middle()
+		return atan2(parade.x - at.x, parade.y - at.y)
 	if yard and _guard_house(yard.id):
 		var box := BuildingModels.within(yard, Transform3D(Basis.IDENTITY, WatchHouseModels.BOX)).origin
 		return atan2(box.x - at.x, box.z - at.y)
@@ -3278,6 +3288,8 @@ func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> 
 	if l.beard:
 		_put(Piece.BEARD + l.beard, at, data)
 	var tool := _tool_of(c, l.outfit, pose)
+	if c.act == Citizen.Act.SOLDIER and pose >= 1.0 and pose < 3.0 and c.walk == null and _sim.garrison.posts.has(c.id) and _sim.garrison.posts[c.id].does == Garrison.Does.TORCH:
+		tool = &"lamp_pole"
 	if tool == &"mug" and c.act == Citizen.Act.TAVERN and _sim.tavern.treated.get(c.id, &"") == TavernLife.MULLED:
 		tool = &"mug_red"
 	if tool != &"":

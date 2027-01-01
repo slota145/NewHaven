@@ -27,7 +27,7 @@ const COURT: Dictionary[StringName, Vector2i] = {&"castle_keep": Vector2i(21, 9)
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 28
+const TEST := 29
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0

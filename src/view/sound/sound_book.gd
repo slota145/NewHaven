@@ -80,6 +80,8 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"mugs": [["mugs_a"], -13.0, SoundSettings.WORK],
 	&"bell": [["bell_a"], -10.0, SoundSettings.INTERFACE],
 	&"chapel_bell": [["bell_a"], -7.0, SoundSettings.WORK],
+	&"guard_drum": [["guard_drum_a"], -9.0, SoundSettings.WORK],
+	&"torch": [["torch_a"], -13.0, SoundSettings.WORK],
 	&"tap": [["tap_a", "tap_b"], -16.0, SoundSettings.INTERFACE],
 	&"seal": [["rustle_a", "rustle_b"], -7.0, SoundSettings.INTERFACE],
 	&"place": [["place_a"], -9.0, SoundSettings.INTERFACE],

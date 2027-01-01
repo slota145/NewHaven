@@ -859,6 +859,26 @@ const LINES: Dictionary[StringName, Array] = {
 		"Mam latarnię, mam halabardę. Ciemność ma tylko sowę.",
 		"Sprawdzam drzwi. Zamknięte. Sprawdzam okno. Kot. Zamknięte.",
 	],
+	&"relief_show": [
+		"Ta mewa maszeruje równiej niż oni!",
+		"Kiedy dorosnę, będę mewą w straży.",
+		"Cicho, teraz oddają latarnię! To najważniejsze!",
+		"Lewa, prawa, lewa… o, mewa się pomyliła.",
+		"Przychodzimy co wieczór. Za bęben nikt nie każe płacić.",
+	],
+	&"castle_relief": [
+		"Melduję: nic się nie działo. Mewa kradła bułki.",
+		"Latarnia ciepła, mur zimny. Powodzenia!",
+		"Kto wpuścił do szeregu mewę?",
+		"Baczność! Ty też, z dziobem!",
+		"Zmiana! Nareszcie, nogi mi wrosły w mur.",
+	],
+	&"castle_torch": [
+		"Jeszcze jedna, i jeszcze jedna… kto je wszystkie postawił?",
+		"Nie dmuchać! Na pochodnie się nie dmucha!",
+		"Żerdź długa, więc brwi zostają na miejscu.",
+		"Niech z morza widać, że ktoś tu jest w domu.",
+	],
 	&"watch_show": [
 		"Zaraz się zmienią! Patrz, patrz, teraz!",
 		"Jak dorosnę, też będę stać bez ruchu. Tylko trochę szybciej.",

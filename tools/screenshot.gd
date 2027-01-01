@@ -1712,6 +1712,115 @@ func _keep(game: Node, out: String, part: String) -> void:
 
 ## The crew at work: garrison_<what>, every place of that kind, with the ranks one after the other, from two sides and at
 ## several moments.
+## The changing of the guard moment by moment from two sides, or somebody with the pole and the castle after them.
+func _by_torchlight(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var g := sim.garrison
+	for s: Garrison.Soldier in g.soldiers.values():
+		s.gambeson = true
+		s.arms = true
+	g._find_sergeant()
+	# a gate in the first straight piece of wall that takes one
+	var stones := sim.walls.cells.keys()
+	stones.reverse()
+	for cell: int in stones:
+		if g.torches.list.any(func(t: CastleTorches.Torch) -> bool: return t.gate != 0):
+			break
+		if cell % 5 == 0 and sim.walls.cells[cell] == WallSystem.Kind.HIGH:
+			@warning_ignore("integer_division")
+			sim.walls.towers.build_gate(Vector2i(cell % sim.region.size, cell / sim.region.size), 0, 1, CastleTower.Top.BATTLEMENTS)
+			g.spots()
+	var until := func(minute: int) -> void:
+		while sim.calendar.minute_of_day(sim.tick) != minute:
+			sim.step()
+	until.call(9 * 60)
+	until.call(GuardRelief.PARADE.x - 8)
+	if part == "garrison_relief":
+		print("relief ", g.relief.ground, " ", g.relief.parts)
+		var last := 0
+		for t: float in [-1.5, 4.2, 6.5, 8.6, 9.8, 11.8, 16.0, 19.5]:
+			until.call(GuardRelief.PARADE.x + floori(t / ReliefShow.SECOND))
+			for side: int in 2:
+				var mid := g.relief.place(Vector2(0, 0))
+				var y := sim.castle_ways.ground(g.relief.cell(Vector2.ZERO))
+				var eye := g.relief.place(Vector2(5.2, 3.6) if side == 0 else Vector2(-5.6, -3.4))
+				game.rig.set_process(false)
+				game.rig.target = Vector3(mid.x, y, mid.y)
+				await _frames(4)
+				root.get_camera_3d().look_at_from_position(Vector3(eye.x, y + 3.0, eye.y), Vector3(mid.x, y + 0.7, mid.y))
+				await _frames(6)
+				_save(out, "r%d_%s" % [last, "ab"[side]])
+			last += 1
+		return
+	until.call(19 * 60)
+	var n := 0
+	while n < 3 and sim.calendar.minute_of_day(sim.tick) < CastleTorches.SELF:
+		sim.step()
+		for p: Garrison.Post in g.posts.values():
+			var s: Garrison.Spot = g.spots().get(p.key)
+			if n > 2 or p.does != Garrison.Does.TORCH or p.came < 0 or s == null:
+				continue
+			var gone := g.on_round(s, sim.tick - p.came)
+			var wall: bool = g.torches.list[int(s.marks[0].y)].gate == 0
+			if gone.y < 0.0 or gone.z < 0.5 or gone.z > 0.7 or not wall:
+				continue
+			var t := g.torches.list[int(s.marks[int(gone.y)].y)]
+			var at: Vector3 = s.way.at(gone.x)[0]
+			game.rig.set_process(false)
+			game.rig.target = at
+			for side: int in 2:
+				var dir := Vector3(t.out.x, 0, t.out.y)
+				var eye := at + dir * (1.2 if side == 0 else 0.3) + Vector3(dir.z, 0, -dir.x) * (3.0 if side == 0 else -3.2) + Vector3(0, 2.0, 0)
+				await _frames(4)
+				root.get_camera_3d().look_at_from_position(eye, at.lerp(t.at, 0.5) + Vector3(0, 0.5, 0))
+				await _frames(8)
+				_save(out, "t%d_%s" % [n, "ab"[side]])
+			n += 1
+			for i: int in 30:
+				sim.step()
+			break
+	for s: Garrison.Spot in g.spots().values():
+		if s.does == Garrison.Does.TORCH:
+			print("round ", s.key, " torches ", s.marks.size(), " first ", roundi(s.marks[0].x), " ticks ", g.travel(s), " dry ", sim.routine.dry_way(sim.routine.door_cell(g.keeps()[0]), s.foot))
+	print("lit ", g.torches.lit.size(), " of ", g.torches.list.size(), " at ", sim.calendar.minute_of_day(sim.tick))
+	until.call(21 * 60 + 40)
+	game.rig.set_process(true)
+	await _frames(60)
+	var gate := Vector3.ZERO
+	for t: CastleTorches.Torch in g.torches.list:
+		if t.gate and t.outside:
+			gate = t.at
+	for t: CastleTower in sim.walls.towers.list.values():
+		if t.is_gate():
+			for side: float in [1.0, -1.0]:
+				var eye := t.place(Vector2(3.5, side * 9.0))
+				game.rig.set_process(false)
+				game.rig.target = gate
+				await _frames(4)
+				root.get_camera_3d().look_at_from_position(Vector3(eye.x, gate.y + 2.2, eye.y), Vector3(t.middle().x, gate.y + 0.4, t.middle().y))
+				await _frames(10)
+				_save(out, "n_gate" if side > 0.0 else "n_gate_in")
+			game.rig.set_process(true)
+	_look_near(game, g.relief.middle().x * Vector3.RIGHT + g.relief.middle().y * Vector3.BACK + Vector3(0, gate.y, 0), 30.0, 52.0)
+	await _frames(40)
+	_save(out, "n_all")
+	_look_near(game, g.relief.middle().x * Vector3.RIGHT + g.relief.middle().y * Vector3.BACK + Vector3(0, gate.y, 0), 200.0, 80.0)
+	await _frames(40)
+	_save(out, "n_far")
+	game.rig.set_process(false)
+	for t: CastleTorches.Torch in g.torches.list:
+		if t.gate == 0 and sim.walls.towers.list.values().all(func(o: CastleTower) -> bool: return o.middle().distance_to(Vector2(t.at.x, t.at.z)) > 10.0):
+			game.rig.target = t.at
+			await _frames(4)
+			root.get_camera_3d().look_at_from_position(t.at + Vector3(t.out.x, 0.5, t.out.y) * 3.4 + Vector3(t.out.y, 0.4, -t.out.x) * 2.4, t.at + Vector3(0, -0.5, 0))
+			await _frames(10)
+			_save(out, "n_wall")
+			root.get_camera_3d().look_at_from_position(t.at - Vector3(t.out.x, 0, t.out.y) * 11.0 + Vector3(t.out.y, 0.1, -t.out.x) * 8.0, t.at + Vector3(0, -1.0, 0))
+			await _frames(10)
+			_save(out, "n_outside")
+			break
+
+
 func _garrison(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
@@ -1765,6 +1874,9 @@ func _garrison(game: Node, out: String, part: String) -> void:
 		_look_near(game, Vector3(camp.x + 8, sim.region.height_range(Rect2i(camp, Vector2i(3, 3))).x * 0.25 + 2.0, camp.y + 8), 200.0, 34.0)
 		await _frames(30)
 		_save(out, part + "_back")
+		return
+	if part == "garrison_relief" or part == "garrison_torch":
+		await _by_torchlight(game, out, part)
 		return
 	if part == "garrison_panel":
 		game._ui.visible = true
