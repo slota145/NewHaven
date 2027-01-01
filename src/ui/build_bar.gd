@@ -54,6 +54,7 @@ const WOODS: Array[Array] = [
 	[ForestTool.PLANT, "Posadź las", "forest_plant", "za darmo", "Zaznacz, gdzie ma rosnąć las. Ludzie bez pracy posadzą drzewka, a te urosną w kilka dni."],
 	[ForestTool.PARK, "Park", "forest_park", "za darmo", "Zaznacz drzewa, których drwale mają nie ruszać. Pod nimi wyrosną kwiaty, a przy pięciu i więcej staną ławki, na których ludzie odpoczną po pracy."]]
 const WOODS_GROUP := 0
+const CASTLE_GROUP := 10
 const SORTS: Array[String] = ["Las: mieszany", "Las: liściasty", "Las: iglasty"]
 
 ## By RoadSystem.Stairs.
@@ -70,6 +71,10 @@ var _tool: BuildTool
 var _roads: RoadTool
 var _fields: FieldTool
 var _woods: ForestTool
+var _engines: EngineTool
+var _kinds: EnginePicker
+var _drill: Button
+var _take: Button
 var _sorts: Button
 var _turn: Button
 var _flip: Button
@@ -93,12 +98,14 @@ var _place: Button
 var _crops: CropPicker
 
 
-func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool, woods: ForestTool, goods: Dictionary[StringName, GoodDef]) -> void:
+func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool, woods: ForestTool, engines: EngineTool, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_tool = tool
 	_roads = roads
 	_fields = fields
 	_woods = woods
+	_engines = engines
+	engines.changed.connect(_refresh)
 	_goods = goods
 	sim.stockpile.changed.connect(_refresh_cards)
 	tool.changed.connect(_refresh)
@@ -198,6 +205,16 @@ func _fill() -> void:
 			card.tooltip_text = one[4]
 			card.pressed.connect(func() -> void: _woods.start(one[0]))
 			_add(card)
+	if group == CASTLE_GROUP:
+		var card := BuildCard.new(UiTheme.icon("engine_ballista"), "Machiny", FREE, "4 rodzaje")
+		card.tooltip_text = "Działo, balista, mangonela i trebusz. Stawiasz je na murach, wieżach, bastionach i kamiennych platformach i obracasz, jak chcesz. Ludzie bez pracy złożą je i raz dziennie poćwiczą na słomianych Krukach. W spacerze możesz sam stanąć przy każdej z nich."
+		if not _sim.engines.allowed():
+			card.praise("przywilej", GiftRow.GOLD)
+			card.tooltip_text += "\nNajpierw przywilej z Księgi: „%s”." % _sim.privileges.def(WallSystem.PRIVILEGE).title
+		card.pressed.connect(func() -> void: _engines.open())
+		_menu.add_child(card)
+		_menu.move_child(card, _cards.size() - 1)  # taking down comes last
+		_cards.append(card)
 	_refresh_cards()
 
 
@@ -283,6 +300,9 @@ func _ready() -> void:
 	_gates = GatePicker.new()
 	_gates.changed.connect(func() -> void: _roads.choose_gate(_gates.form, _gates.storeys, _gates.top, _gates.bridge))
 	rows.add_child(_gates)
+	_kinds = EnginePicker.new()
+	_kinds.changed.connect(func() -> void: _engines.set_kind(_kinds.kind))
+	rows.add_child(_kinds)
 	rows.add_child(line)
 	# dark on parchment: the reason why something cannot stand here must be easy to read
 	var note := PanelContainer.new()
@@ -307,6 +327,8 @@ func _ready() -> void:
 	_turn.pressed.connect(func() -> void:
 		if _roads.active():
 			_roads.next_turn()
+		elif _engines.active():
+			_engines.turn_on()
 		else:
 			_tool.rotate_building())
 	line.add_child(_turn)
@@ -328,6 +350,14 @@ func _ready() -> void:
 	_undo.tooltip_text = "Zrobić czy usunąć to, co już jest"
 	_undo.pressed.connect(func() -> void: _roads.next_undo())
 	line.add_child(_undo)
+	_drill = UiStyle.button("Ćwiczcie!", Vector2(120, 52))
+	_drill.tooltip_text = "Załoga przyjdzie i odda cztery strzały"
+	_drill.pressed.connect(func() -> void: _engines.drill())
+	line.add_child(_drill)
+	_take = UiStyle.button("Zabierz", Vector2(100, 52))
+	_take.tooltip_text = "Wraca połowa towarów, a działo całe"
+	_take.pressed.connect(func() -> void: _engines.take_away())
+	line.add_child(_take)
 	_sorts = UiStyle.button(SORTS[0], Vector2(150, 52))
 	_sorts.tooltip_text = "Jakie drzewa posadzić"
 	_sorts.pressed.connect(func() -> void: _woods.next_sort())
@@ -342,6 +372,8 @@ func _ready() -> void:
 			_fields.confirm()
 		elif _woods.active():
 			_woods.confirm()
+		elif _engines.active():
+			_engines.confirm()
 		else:
 			_tool.confirm())
 	_crops = CropPicker.new(52.0)
@@ -354,7 +386,8 @@ func _ready() -> void:
 		_tool.cancel()
 		_roads.cancel()
 		_fields.cancel()
-		_woods.cancel())
+		_woods.cancel()
+		_engines.cancel())
 	line.add_child(cancel)
 
 
@@ -398,7 +431,7 @@ static func _make_glow() -> TextureRect:
 
 
 func _refresh() -> void:
-	var placing := _tool.active() or _roads.active() or _fields.active() or _woods.active()
+	var placing := _tool.active() or _roads.active() or _fields.active() or _woods.active() or _engines.active()
 	_column.visible = not placing
 	_placing.visible = placing
 	if not placing:
@@ -410,8 +443,13 @@ func _refresh() -> void:
 func _write() -> void:
 	var tower := _roads.active() and _roads.kind == WallSystem.Kind.TOWER
 	var gate := _roads.active() and _roads.kind == WallSystem.Kind.GATE
-	_turn.visible = _tool.active() or tower or gate and _roads.form != CastleTower.Form.POSTERN
-	_turn.disabled = (tower or gate) and _roads.plan == null
+	var engine := _engines.active()
+	_kinds.visible = engine
+	_drill.visible = engine and _engines.chosen >= 0
+	_take.visible = _drill.visible
+	_place.visible = not _drill.visible
+	_turn.visible = engine or _tool.active() or tower or gate and _roads.form != CastleTower.Form.POSTERN
+	_turn.disabled = (tower or gate) and _roads.plan == null or engine and _engines.spot == null and _engines.chosen < 0
 	_gates.visible = gate
 	if gate:
 		_gates.choose(_roads.form, _roads.storeys, _roads.top, _roads.bridge)
@@ -431,6 +469,9 @@ func _write() -> void:
 	_sorts.visible = _woods.active() and _woods.def_id == ForestTool.PLANT
 	_sorts.text = SORTS[_woods.sort]
 	_place.text = "Postaw"
+	if engine:
+		_refresh_engine()
+		return
 	if _woods.active():
 		_refresh_woods()
 		return
@@ -454,6 +495,47 @@ func _write() -> void:
 		_info.text = "%s — %s" % [title, text]
 		_info.add_theme_color_override("font_color", GoodsBar.RED)
 	_place.disabled = _tool.problem != BuildingSystem.Problem.NONE
+
+
+func _refresh_engine() -> void:
+	_info.add_theme_color_override("font_color", UiTheme.INK)
+	_place.disabled = not _engines.ready_to_go()
+	var e := _engines.engine()
+	if e:
+		_kinds.choose(e.kind)
+		_drill.disabled = e.phase != CastleEngine.Phase.READY or e.work != null
+		_turn.disabled = e.work != null and e.work.start >= 0
+		var what := "ćwiczenia za nią: %d, celność załogi %d%%" % [e.drills, roundi(EngineSystem.skill(e) * 100.0)]
+		if e.phase == CastleEngine.Phase.WAITS:
+			what = "czeka, brakuje: " + UiStyle.cost_text(_sim.stockpile.missing(EngineSystem.cost_of(e.kind)), _goods)
+		elif e.phase == CastleEngine.Phase.BUILDS:
+			what = "ludzie ją składają: %d%%" % roundi(e.built * 50.0 / CastleEngine.BUILD[e.kind])
+		elif e.work:
+			what = "ćwiczą!" if e.work.start >= 0 else "załoga już idzie"
+		_info.text = "%s — %s · %s" % [e.title(), what, _goals(e)]
+		return
+	_kinds.choose(_engines.kind)
+	var p := _engines.spot
+	var title := CastleEngine.NAMES[_engines.kind]
+	if p == null:
+		_info.text = "%s — dotknij muru, wieży albo kamiennej platformy. Dotknij stojącej machiny, by ją obrócić albo zabrać (dwa palce przesuwają widok)" % title
+		return
+	if p.problem != "":
+		_info.text = "%s — %s" % [title, p.problem]
+		_info.add_theme_color_override("font_color", GoodsBar.RED)
+		return
+	var parts: PackedStringArray = ["%s — strzela na %d–%d m" % [title, roundi(CastleEngine.NEAR[_engines.kind]), roundi(CastleEngine.FAR[_engines.kind])], _goals(p.engine)]
+	if not _sim.setup.free_building:
+		parts.append("koszt: " + UiStyle.cost_text(p.cost, _goods))
+		if p.waits:
+			parts.append("na razie brakuje: %s, więc miejsce poczeka" % UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods))
+	_info.text = " · ".join(parts)
+
+
+static func _goals(e: CastleEngine) -> String:
+	if e.targets.is_empty():
+		return "brak bezpiecznego celu, załoga poćwiczy na sucho"
+	return "cele: słomiane Kruki na łące" if e.targets[0][2] == CastleEngine.Target.DUMMY else "cele: tratwa i beczki na wodzie"
 
 
 func _refresh_woods() -> void:

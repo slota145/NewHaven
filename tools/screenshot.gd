@@ -115,6 +115,10 @@ func _run() -> void:
 		await _towers(game, out, part)
 		quit()
 		return
+	if part.begins_with("engines"):
+		await _engines(game, out, part)
+		quit()
+		return
 	if part.begins_with("moats"):
 		await _moats(game, out, part)
 		quit()
@@ -1614,6 +1618,141 @@ func _gates(game: Node, out: String, part: String) -> void:
 				game.roads_view.walls.towers.gates._show(g)
 		await _frames(3)
 		_save(out, "%s_%s" % [part.trim_suffix("1").trim_suffix("2"), s[0]])
+
+
+## engines = each close up from two sides; engines_work = crews up there at several moments; engines_sea = from afar with targets.
+func _engines(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	var region := RegionShape.of(sim.region)
+	var at := Vector2i(roundi(region.bay_x), roundi(region.coast_z(region.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	var w := sim.walls
+	var W := WallSystem.Kind
+	w.build(at + Vector2i(-28, -6), at + Vector2i(28, -6), W.HIGH)
+	w.build(at + Vector2i(-10, -13), at + Vector2i(-2, -5), W.LOW, true)
+	w.build(at + Vector2i(3, -13), at + Vector2i(9, -7), W.LOW, true)
+	w.towers.build(at + Vector2i(20, -6), CastleTower.Shape.SQUARE, 1, CastleTower.Top.BATTLEMENTS)
+	w.towers.build(at + Vector2i(-28, -6), CastleTower.Shape.ROUND, 2, CastleTower.Top.BATTLEMENTS)
+	var K := CastleEngine.Kind
+	for one: Array in [[-20, -6, K.CANNON], [-6, -9, K.TREBUCHET], [6, -10, K.MANGONEL], [20, -6, K.BALLISTA], [13, -6, K.CANNON], [-28, -6, K.BALLISTA]]:
+		print("triangles ", one, " ", sim.engines.build(Vector2(at) + Vector2(one[0], one[1]) + Vector2(0.5, 0.5), one[2]), " ", sim.engines.plan(Vector2(at) + Vector2(one[0], one[1]), one[2]).problem)
+	var all: Array[CastleEngine] = []
+	all.assign(sim.engines.list.values())
+	game._ui.visible = false
+	if not part.begins_with("engines_build"):
+		for e: CastleEngine in all:
+			e.phase = CastleEngine.Phase.READY
+		sim.engines.version += 1
+	while sim.tick < 1440 + 560:
+		sim.step()
+	for e: CastleEngine in all:
+		print("triangles ", e.title(), " ", e.targets, " way ", sim.engines.way_of(e).long if sim.engines.way_of(e) else -1.0, " ", e.phase)
+	if part == "engines":
+		for i: int in mini(all.size(), 4):
+			var e := all[i]
+			for k: int in 2:
+				_look_near(game, Vector3(e.at().x, e.height() + [0.6, 1.8, 0.9, 0.8][e.kind], e.at().y), rad_to_deg(e.yaw()) + [35.0, 215.0][k], [5.5, 5.0, 7.0, 12.0][e.kind])
+				await _frames(40 if k == 0 else 12)
+				_save(out, "engines_%d_%d" % [i, k])
+		return
+	if part == "engines_sea":
+		for i: int in 4:
+			var e := all[i]
+			game.engines_view.chosen = e.id
+			game.engines_view.step(float(sim.tick))
+			var far := Vector2.ZERO
+			for t: Array in e.targets:
+				far += Vector2(t[0], t[1]) / e.targets.size()
+			_look_near(game, Vector3(e.at().x, 5, e.at().y).lerp(Vector3(far.x, 0, far.y), 0.45), 200.0 + 25.0 * i, 62.0)
+			await _frames(40)
+			_save(out, "engines_sea_%d" % i)
+			_look_near(game, Vector3(e.targets[0][0], sim.region.water_level_m() + 0.8, e.targets[0][1]), 20.0, 9.0)
+			await _frames(20)
+			_save(out, "engines_target_%d" % i)
+		return
+	if part == "engines_plan":
+		game._ui.visible = true
+		game.build_bar.open(10)
+		_look(game, sim.region.index(at.x, at.y - 8), 200.0, 60.0)
+		await _frames(30)
+		_save(out, "engines_chest")
+		game.build_bar.close()
+		game.engine_tool.open()
+		for i: int in 5:
+			if i == 4:
+				game.engine_tool.open(all[3].id)
+			else:
+				game.engine_tool.set_kind([1, 3, 0, 2][i])
+				game.engine_tool.put(Vector2(at) + [Vector2(-14, -5.5), Vector2(1, -5.5), Vector2(-16, -5.5), Vector2(-12, 30)][i])
+			await _frames(12)
+			_save(out, "engines_plan_%d" % i)
+		return
+	if part.begins_with("engines_seat"):
+		game._ui.visible = true
+		var e := all[part.right(1).to_int()]
+		game.stroll.enter(e.at() + e.way() * -2.0, true)
+		var w_ := game.stroll.walker as Stroll
+		w_.at = e.at() - e.way() * 1.5
+		w_.height = e.height()
+		game.stroll.step(0.05)
+		await _frames(20)
+		print("triangles near ", game.stroll.seat.near() != null, " ", w_.height, " ", e.height())
+		_save(out, "%s_0" % part)
+		game.stroll.seat.man(e)
+		var goal := e.target(0) - e.at()
+		game.stroll.rig.yaw = atan2(goal.x, goal.y) - PI
+		game.stroll.controls.note("")
+		for i: int in 6:
+			game.stroll.seat.aim.y = goal.length()
+			for k: int in ([1, 2, 1, 4, 6, 12][i] if i else 1):
+				game.stroll.step(0.1)
+				sim.step()
+				game.engines_view.step(float(sim.tick))
+			if i == 1:
+				game.stroll.seat.fire()
+				sim.step()
+			await _frames(25 if i == 0 else 3)
+			_save(out, "%s_%d" % [part, i + 1])
+		print("triangles hits ", sim.engines.hits)
+		return
+	# one crew after the other
+	var which := part.right(1).to_int() if part.right(1).is_valid_int() else 0
+	var e := all[which]
+	for o: CastleEngine in all:
+		o.last_day = 1
+		o.work = null
+	if part.begins_with("engines_build"):
+		sim.engines.list.clear()
+		sim.engines.list[e.id] = e
+		e.phase = CastleEngine.Phase.WAITS
+		e.built = 0
+		sim.engines.version += 1
+	else:
+		sim.engines.call_drill(e.id)
+	for i: int in 10:
+		var goal := 0
+		if part.begins_with("engines_build") or i < 2:
+			for k: int in [70, 25, 25, 30, 30, 30, 30, 30, 30, 30][i]:
+				sim.step()
+		else:
+			while e.work and e.work.start < 0:
+				sim.step()
+			goal = [3, 7, 12, CastleEngine.ROUND[e.kind] - 15, CastleEngine.ROUND[e.kind] - CastleEngine.AFTER, CastleEngine.ROUND[e.kind] - CastleEngine.AFTER + 2, CastleEngine.ROUND[e.kind] - 3, CastleEngine.ROUND[e.kind] * 4 + 4][i - 2]
+			while e.work and sim.tick - e.work.start < goal:
+				sim.step()
+				game.engines_view.step(float(sim.tick))
+				await process_frame
+		var people: Array = sim.engines.jobs.values().map(func(j: EngineSystem.Job) -> Array: return [j.rank, j.came, j.leaves])
+		print("triangles ", i, " tick ", sim.tick, " phase ", e.phase, " built ", e.built, " jobs ", people, " start ", e.work.start if e.work else -9)
+		var p := Vector3(e.at().x, e.height() + 1.0, e.at().y)
+		_look_near(game, p, rad_to_deg(e.yaw()) + (150.0 if i % 2 else 225.0), [8.0, 7.0, 9.0, 14.0][e.kind])
+		if i < 3:
+			var way := sim.engines.way_of(e)
+			_look_near(game, way.points[1].lerp(way.points[2], 0.5) if way.points.size() > 2 else p, rad_to_deg(e.yaw()) + 150.0, 13.0)
+		await _frames(10)
+		_save(out, "%s_%d" % [part, i])
 
 
 func _moats(game: Node, out: String, part: String) -> void:

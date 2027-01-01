@@ -127,6 +127,11 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 	if c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(c.id):
 		out[&"bring_wood" if c.wood else &"fells_for_us" if _sim.forestry.jobs[c.id].kind == Forestry.Kind.FELL else &"plants_tree"] = 12.0
 		return out
+	if c.act == Citizen.Act.ENGINE and _sim.engines.jobs.has(c.id):
+		var e: CastleEngine = _sim.engines.list.get(_sim.engines.jobs[c.id].engine)
+		var busy := e != null and e.work != null and _sim.engines.jobs[c.id].came >= 0
+		out[&"engine_way" if not busy else &"engine_builds" if not e.work.drill else &"engine_dry" if e.work.dry else &"engine_drill"] = 12.0
+		return out
 	if c.act == Citizen.Act.DIG and _sim.moats.jobs.has(c.id):
 		var kind := _sim.moats.jobs[c.id].kind
 		out[&"digs" if kind == MoatSystem.Kind.DIG else &"fills_in" if kind == MoatSystem.Kind.FILL else &"stakes"] = 12.0

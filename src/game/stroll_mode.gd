@@ -56,6 +56,7 @@ var _store := -1
 var _store_name := ""
 var _offer_wait := 0.0
 var ship: HelmMode
+var seat := EngineSeat.new(self)
 var drift := DriftView.new()
 var fleet: FleetView
 var look: GovernorLook
@@ -167,6 +168,7 @@ func leave() -> void:
 		return
 	panel.close()
 	get_up()
+	seat.leave()
 	ship.leave()
 	tail.clear()
 	tackle.hide_all()
@@ -305,9 +307,15 @@ func step(delta: float) -> void:
 		var stick: Vector2 = wish[0]
 		var ahead := Vector2(-sin(rig.yaw), -cos(rig.yaw))
 		var right := Vector2(cos(rig.yaw), -sin(rig.yaw))
+		if seat.on():
+			seat.step(stick, delta)
+			walker.speed = 0.0
+			stick = Vector2.ZERO
 		if stick.length() > 0.25:
 			get_up()
-		if sits.is_empty() and not angling.busy() and _hut == null:
+		if seat.on():
+			pass
+		elif sits.is_empty() and not angling.busy() and _hut == null:
 			walker.step(right * stick.x + ahead * stick.y, wish[1], delta)
 		else:
 			walker.speed = 0.0
@@ -323,7 +331,8 @@ func step(delta: float) -> void:
 
 func _place(delta: float) -> void:
 	var holds := angling.busy() or angling.fish > 0 or chopping.wood > 0
-	figure.work = GovernorView.CHOPS + 0.98 * chopping.lift() if _hut else -1.0
+	if not seat.on():
+		figure.work = GovernorView.CHOPS + 0.98 * chopping.lift() if _hut else -1.0
 	figure.show_at(walker, delta, _seat() if not sits.is_empty() else null, holds or _crate() > 0)
 	if _hut:
 		figure.position.y = _stand.y
@@ -361,6 +370,8 @@ func _hear(what: StringName) -> void:
 func act() -> void:
 	if ship.on():
 		ship.act()
+	elif seat.on():
+		seat.leave()
 	elif angling.busy():
 		angling.strike()
 	elif _hut:
@@ -374,6 +385,8 @@ func act() -> void:
 		var t := _windlass()
 		sim.submit(ShutGateCommand.new(t.id, not t.shut))
 		_hear(&"load_down")
+	elif _load() == 0 and seat.near() != null:
+		seat.man(seat.near())
 	elif _tower_way() != TowerWay.NONE:
 		_climb()
 	elif _at_store():
@@ -460,7 +473,7 @@ func _climb() -> void:
 	match way:
 		TowerWay.UP:
 			walker.perch = t
-			walker.at = t.middle()
+			walker.at = t.place(t.trapdoor()) if sim.engines.near(t.middle(), 2.0) else t.middle()
 			if not _told_view:
 				_told_view = true
 				controls.note("Widok wart każdego schodka. Schodków było dużo.")
@@ -754,6 +767,8 @@ func _work(delta: float) -> void:
 
 
 func _offer() -> void:
+	if seat.on():
+		return
 	var fish := UiTheme.icon("good_fish")
 	if angling.busy():
 		controls.offer("Ciągnij!", fish, angling.state == Angling.State.BITE)
@@ -772,6 +787,8 @@ func _offer() -> void:
 		controls.offer("Wstań", UiTheme.symbol("bench"))
 	elif _windlass():
 		controls.offer("Otwórz" if _windlass().shut else "Zamknij", UiTheme.symbol("castle"))
+	elif _load() == 0 and seat.near() != null:
+		controls.offer("Do machiny" if seat.near().kind != CastleEngine.Kind.CANNON else "Do działa", UiTheme.icon("good_cannon"))
 	elif _tower_way() != TowerWay.NONE:
 		controls.offer(TOWER_WORDS[_tower_way()], UiTheme.symbol("castle"))
 	elif _at_store():

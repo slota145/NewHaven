@@ -111,6 +111,12 @@ static func line(entry: Dictionary) -> String:
 			return "BUM! Kanonierka „%s” strzeliła i odjechała do tyłu. Załoga twierdzi, że tak właśnie miało być." % a
 		"first_broadside":
 			return "Pierwsza salwa burtowa! „%s” zniknął we własnym dymie, a potem wypłynął z niego bardzo z siebie zadowolony." % a
+		"first_engine":
+			return "Pierwsza machina na zamku: %s. Wszyscy pytają, do czego służy, a nikt nie chce stać z przodu." % a.to_lower()
+		"first_engine_hit":
+			return "%s, a przy niej gubernator: trafienie! Słomiany Kruk stracił garnek z głowy i całą pewność siebie." % a
+		"flying_cheese":
+			return "Trebusz wystrzelił ser. Nikt się nie przyznaje, a mewy proszą o powtórkę."
 		"first_target":
 			return "„%s” trafia w beczkę! Beczka była stara i niczego się nie spodziewała." % a
 		"target_row":
@@ -369,7 +375,7 @@ static func symbol(kind: String) -> String:
 			return "letter"
 		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon":
 			return "hammer"
-		"first_battery_gun", "battery_full":
+		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese":
 			return "shield"
 		"ship_arms", "ship_disarms", "ship_dressed":
 			return "anchor"

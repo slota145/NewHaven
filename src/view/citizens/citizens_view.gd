@@ -62,7 +62,7 @@ const LEVELS_FRAMES := 120
 ## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
 const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
 	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
-	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST, Citizen.Act.PARK, Citizen.Act.PATROL, Citizen.Act.DIG]
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST, Citizen.Act.PARK, Citizen.Act.PATROL, Citizen.Act.DIG, Citizen.Act.ENGINE]
 
 
 ## What was drawn of somebody far away, to be drawn again a little further on.
@@ -123,6 +123,8 @@ var office: OfficeView
 var guards: WatchView
 ## The gunners on the quay.
 var gunners: BatteryView
+## At the engines of the castle.
+var engines: EnginesView
 var wildlife: WildlifeView
 var pigs: PigsView
 ## Where strokes of the saw and of the axe stand still while the game is paused.
@@ -428,6 +430,12 @@ func _process(delta: float) -> void:
 				var how := HunterWork.look(self, _sim, c, hunt, time)
 				place = how[0]
 				unload_pose = how[1]
+			if engines and engines.works(c):
+				var how := engines.look(c, time)
+				place = how[0]
+				unload_pose = how[1]
+				_places.erase(id)
+				_behind.erase(id)
 			if c.act == Citizen.Act.UNLOAD and c.walk == null:
 				var how := _unload(c, time)
 				place = how[0]
@@ -3188,6 +3196,8 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 		woods = 1 if _sim.forestry.jobs[c.id].kind == Forestry.Kind.FELL else 2
 	elif c.act == Citizen.Act.DIG:
 		woods = 3
+	elif c.act == Citizen.Act.ENGINE:
+		woods = 4
 	var leads := not _sim.watch.houses().is_empty() and _sim.watch.is_sergeant(c)
 	var l: Look = _looks.get(c.id)
 	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps and l.leads == leads and l.robe == (c.act == Citizen.Act.BATH) and l.woods == woods:
@@ -3200,7 +3210,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	l.leads = leads
 	l.robe = c.act == Citizen.Act.BATH
 	l.woods = woods
-	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.DIGGER if woods == 3 else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
+	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.DIGGER if woods == 3 else PersonMeshes.ENGINEER if woods == 4 else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
 	l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
 	l.hair = hair_of(c, l.outfit)
 	l.colours = look_of(c, 0.0)

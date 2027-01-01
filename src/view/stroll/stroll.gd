@@ -132,6 +132,9 @@ func _round_trees(p: Vector2) -> Vector2:
 			if map.in_bounds(c.x + dx, c.y + dz) and map.has_tree(map.index(c.x + dx, c.y + dz)):
 				var root := FellingView.tree_at(map, map.index(c.x + dx, c.y + dz)).origin
 				p = _out_of(p, Vector2(root.x, root.z), TRUNK)
+	for e: CastleEngine in _sim.engines.list.values():
+		if absf(height - e.height()) < 1.0:
+			p = _out_of(p, e.at(), CastleEngine.ROOM[e.kind] * 0.8 + 0.25)
 	var camp := _sim.routine.campfire
 	if camp >= 0:
 		p = _out_of(p, Walk.centre(camp, map.size), 0.95)

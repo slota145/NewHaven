@@ -44,7 +44,7 @@ func rebuild() -> void:
 		var t := towers[id]
 		if t.shape == CastleTower.Shape.CHAIN:
 			continue
-		var key := hash([t.sill, t.bridge, t.form, t.at, t.shape, t.storeys, t.top, t.turn, t.floor_cm, t.doors, t.gate])
+		var key := hash([t.sill, t.bridge, t.form, t.at, t.shape, t.storeys, t.top, t.turn, t.floor_cm, t.doors, t.gate, _sim.engines.mark_near(t.middle())])
 		if _stands.has(id) and _stands[id].key == key:
 			continue
 		_clear(id)

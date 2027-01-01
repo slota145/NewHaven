@@ -176,6 +176,11 @@ func deep_m() -> float:
 	return GATE_DEEP if shape == Shape.GATE else MID_DEEP
 
 
+## The trapdoor on top of a tower with battlements, in its own directions.
+func trapdoor() -> Vector2:
+	return Vector2(-1.75, 1.4 if shape != Shape.HALF else 1.6)
+
+
 func hatch() -> Vector2:
 	if shape == Shape.GATE:
 		return Vector2(2.35 * (signf(local(pieces[gate].mid()).x) if gate >= 0 else 1.0), -1.65)

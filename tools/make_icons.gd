@@ -192,6 +192,8 @@ func _run() -> void:
 		await _take([_castle_tower(i)], out.path_join("tower_%s.png" % TowerPicker.SHAPES[i][0]), 30.0, 24.0)
 	for one: Array in GatePicker.FORMS:
 		await _take([_castle_gate(one[2])], out.path_join("gate_%s.png" % one[0]), 30.0, 24.0)
+	for kind: int in 4:
+		await _take([_engine(kind)], out.path_join("engine_%s.png" % ["cannon", "ballista", "mangonel", "trebuchet"][kind]), 35.0, 22.0)
 	for what: String in ["moat", "stakes"]:
 		await _take([_moat(what == "stakes")], out.path_join("%s.png" % what), 30.0, 30.0)
 	for wood: String in ["fell", "plant", "park"]:
@@ -307,6 +309,32 @@ static func _castle_gate(form: int) -> ArrayMesh:
 		_collect(g.root, g.root.transform, m)
 	gates.free()
 	return _opaque(m.build())
+
+
+static func _engine(kind: int) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var add := func(what: StringName, at: Transform3D) -> void:
+		var one := MeshBuilder.new()
+		EngineModels.part(one, what)
+		m.append(one, at)
+	match kind:
+		CastleEngine.Kind.CANNON:
+			BatteryModels.gun(m)
+		CastleEngine.Kind.BALLISTA:
+			add.call(&"ballista_foot", Transform3D.IDENTITY)
+			add.call(&"ballista_top", Transform3D(Basis.IDENTITY, EngineModels.TOP))
+			for side: int in [-1, 1]:
+				add.call(&"bow", Transform3D(Basis(Vector3.UP, 0.3 if side > 0 else PI - 0.3), EngineModels.TOP + Vector3(side, 1, 1) * EngineModels.BOW))
+			add.call(&"bolt", Transform3D(Basis.IDENTITY, EngineModels.TOP + Vector3(0, 0.23, 0.05)))
+		CastleEngine.Kind.MANGONEL:
+			add.call(&"mangonel_frame", Transform3D.IDENTITY)
+			add.call(&"spoon", Transform3D(Basis(Vector3.RIGHT, -0.9), EngineModels.SPOON))
+		_:
+			add.call(&"turntable", Transform3D.IDENTITY)
+			add.call(&"trebuchet_frame", Transform3D.IDENTITY)
+			add.call(&"beam", Transform3D(Basis(Vector3.RIGHT, -0.9), EngineModels.AXLE))
+			add.call(&"weight", Transform3D(Basis.IDENTITY, EngineModels.AXLE + Basis(Vector3.RIGHT, -0.9) * Vector3(0, -EngineModels.SHORT, 0)))
+	return m.build()
 
 
 ## A piece of a wet moat with a duck, or a row of stakes, as in the game.

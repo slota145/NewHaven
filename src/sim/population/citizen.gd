@@ -24,12 +24,13 @@ enum Stage { CHILD, ADULT, ELDER }
 ## SCOUT: getting ready for the way, setting out or coming home; AWAY: beyond the region (Explorers).
 ## BEACH: looking for amber on the shore after a storm, or bringing it to a store (Amber).
 ## DIG: with a spade at a moat the player wanted, or with a mallet at its stakes (MoatSystem).
+## ENGINE: at a gun or an engine of the castle, or on the way up there (EngineSystem).
 ## FOREST: felling or planting a tree the player wanted, on the way there, or bringing its wood to a store (Forestry).
 ## Gatherers (ForageSystem): PICK: at a plant or on the way to it. GATHER: carrying the basket to the hut; also a keeper of
 ## hens on the way to their crate and back with it (Poultry).
 ## PATROL: a guard on a round, on the way to the next stop or at it (NightWatch).
 ## PARK: sits on a bench in the park or walks about under its trees (ParkLife).
-enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD, BATH, FOREST, PARK, PATROL, DIG }
+enum Act { HOME, WORK, BREAK, CHOP, STROLL, HAUL, ABOARD, WATCH, FISH, BOAT, CATCH, UNLOAD, BRING, CREW, LOAD, TRACK, STALK, AIM, DRESS, GAME, PICK, GATHER, FEAST, SHOES, COAT, WARM, REST, TEND, ERRAND, TAVERN, LAMPS, MEND, SHOP, WELCOME, SCOUT, AWAY, BEACH, LEAD, BATH, FOREST, PARK, PATROL, DIG, ENGINE }
 
 var id: int
 var given_name: String

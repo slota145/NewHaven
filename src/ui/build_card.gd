@@ -4,7 +4,7 @@ extends Button
 
 const SIZE := Vector2(126, 152)
 ## Still wide enough for the longest name.
-const NARROWEST := 96.0
+const NARROWEST := 87.0
 
 ## What it costs; 0 = "some of it", shown without a number.
 var cost: Dictionary[StringName, int] = {}
@@ -81,9 +81,9 @@ func praise(text: String, color := GiftRow.GREEN) -> void:
 func widen(width: float) -> void:
 	custom_minimum_size.x = width
 	if _title.text.length() >= 12:
-		_title.add_theme_font_size_override("font_size", 15 if width > 118.0 else 13 if width > 104.0 else 12)
+		_title.add_theme_font_size_override("font_size", 15 if width > 118.0 else 13 if width > 104.0 else 12 if width > 92.0 else 11)
 	elif width < 104.0:
-		_title.add_theme_font_size_override("font_size", 15)
+		_title.add_theme_font_size_override("font_size", 15 if width > 92.0 or _title.text.length() < 8 else 13)
 	if _note and width < 104.0 and _note.text.length() > 8:
 		_note.add_theme_font_size_override("font_size", 12)
 

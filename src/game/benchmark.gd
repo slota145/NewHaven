@@ -339,6 +339,12 @@ func _build_castle() -> void:
 			sim.walls.towers.build(t[0], t[1], t[2], t[3])
 		sim.roads.build(Vector2i(a.x + 30, b.y - 8), Vector2i(a.x + 30, b.y + 8), RoadSystem.Kind.DIRT)
 		sim.walls.towers.build_gate(Vector2i(a.x + 30, b.y), CastleTower.Form.TWIN, 1, CastleTower.Top.BATTLEMENTS, true)
+		# a gun, a ballista and the two big ones, all at drill
+		var k := CastleEngine.Kind
+		for one: Array in [[Vector2(a) + Vector2(6.5, 6.5), k.TREBUCHET], [Vector2(b.x, a.y) + Vector2(-9, 0.5), k.CANNON], [Vector2(a.x + 16, b.y) + Vector2(0.5, 0.5), k.BALLISTA], [Vector2(b), k.MANGONEL]]:
+			sim.engines.build(one[0], one[1])
+		for e: CastleEngine in sim.engines.list.values():
+			e.phase = CastleEngine.Phase.READY
 		# a moat around it, wet where it can be, and stakes before the gate
 		var c := a - Vector2i(7, 7)
 		var d := b + Vector2i(7, 7)

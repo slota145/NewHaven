@@ -227,6 +227,8 @@ func _decide(c: Citizen) -> void:
 		return
 	if _sim.moats.jobs.has(c.id) and _sim.moats.go_on(c):
 		return
+	if _sim.engines.jobs.has(c.id) and _sim.engines.go_on(c):
+		return
 	if c.bundle:
 		if c.cell != home_cell(c):
 			_home(c, 20)
@@ -283,7 +285,7 @@ func _decide(c: Citizen) -> void:
 		return
 	elif work:
 		_worker(c, work, minute)
-	elif _sim.moats.set_out(c) or _sim.forestry.set_out(c) or c.stage != Citizen.Stage.CHILD and _new_haul(c):
+	elif _sim.engines.set_out(c) or _sim.moats.set_out(c) or _sim.forestry.set_out(c) or c.stage != Citizen.Stage.CHILD and _new_haul(c):
 		return
 	elif minute >= LEISURE_START + _pick(c, 1, 60, true) and minute < LEISURE_END:
 		_leisure(c, minute)
@@ -358,7 +360,7 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 		return
 	if def.store or def.carts:
 		if (def.carts and c.cell != door) or not _new_haul(c, 0, def.carts, def.food_only):
-			if def.store and not def.food_only and not def.carts and minute >= b.work_start_minute and (_sim.moats.set_out(c) or _sim.forestry.set_out(c)):
+			if def.store and not def.food_only and not def.carts and minute >= b.work_start_minute and (_sim.engines.set_out(c) or _sim.moats.set_out(c) or _sim.forestry.set_out(c)):
 				return
 			_go(c, Citizen.Act.WORK, door, mini(IDLE_TICKS, left), work.id)
 		return

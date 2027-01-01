@@ -15,6 +15,7 @@ var build_tool: BuildTool
 var road_tool: RoadTool
 var field_tool: FieldTool
 var forest_tool: ForestTool
+var engine_tool: EngineTool
 var roads_view: RoadsView
 var ship_view: ShipView
 var cargo: CargoView
@@ -45,6 +46,7 @@ var forage: ForageView
 var amber: AmberView
 var forestry: ForestryView
 var moats_view: MoatsView
+var engines_view: EnginesView
 var ducks: DucksView
 var feast: FeastView
 var fireworks: FireworkView
@@ -387,6 +389,11 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	world.add_child(moats_view)
 	moats_view.setup(sim, region_view.ground_material)
 	moats_view.region_view = region_view
+	engines_view = EnginesView.new()
+	engines_view.name = "Engines"
+	world.add_child(engines_view)
+	engines_view.walls = roads_view.walls
+	engines_view.setup(sim, runner.clock, region_view.lit_material)
 	ducks = DucksView.new()
 	ducks.name = "Ducks"
 	world.add_child(ducks)
@@ -462,6 +469,9 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	birds.rig = rig
 	wildlife.rig = rig
 	ducks.rig = rig
+	engines_view.rig = rig
+	engines_view.people = citizens_view
+	citizens_view.engines = engines_view
 	bear.rig = rig
 	hens.rig = rig
 	sheep.rig = rig
@@ -505,6 +515,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	hens.ears = sounds
 	ducks.ears = sounds
 	moats_view.ears = sounds
+	engines_view.ears = sounds
 	sheep.ears = sounds
 	pigs.ears = sounds
 	cows.ears = sounds
@@ -546,7 +557,13 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	forest_tool.camera = rig.camera
 	world.add_child(forest_tool)
 	build_tool.woods = forest_tool
-	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or field_tool.claims_touch(at) or forest_tool.claims_touch(at) or build_tool.claims_touch(at)
+	engine_tool = EngineTool.new()
+	engine_tool.runner = runner
+	engine_tool.camera = rig.camera
+	engine_tool.view = engines_view
+	world.add_child(engine_tool)
+	build_tool.engines = engine_tool
+	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or field_tool.claims_touch(at) or forest_tool.claims_touch(at) or engine_tool.claims_touch(at) or build_tool.claims_touch(at)
 
 	_ui = CanvasLayer.new()
 	var ui := _ui
@@ -571,6 +588,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	speech.camera = rig.camera
 	speech.rig = rig
 	speech.setup(sim, runner.clock)
+	engines_view.speak = func(id: int, words: String) -> void: speech.say(id, words)
 	speech.process_priority = 2  # after the people and the camera
 	ui.add_child(speech)
 	build_tool.person_at = func(at: Vector2) -> int: return citizens_view.person_at(at, rig.camera)
@@ -595,7 +613,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	goods.setup(sim)
 	build_bar = BuildBar.new()
 	ui.add_child(build_bar)
-	build_bar.setup(sim, build_tool, road_tool, field_tool, forest_tool, DefDatabase.goods)
+	build_bar.setup(sim, build_tool, road_tool, field_tool, forest_tool, engine_tool, DefDatabase.goods)
 	var panel := BuildingPanel.new()
 	building_panel = panel
 	ui.add_child(panel)
@@ -749,6 +767,9 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 		if id:
 			port_panel.hide()
 			guest_panel.hide())
+	build_tool.engine_tapped.connect(func(id: int) -> void:
+		build_bar.close()
+		engine_tool.open(id))
 	build_tool.spring_tapped.connect(func() -> void:
 		_show_message("Gorące źródło! Aż paruje. Można tu postawić łaźnię: znajdziesz ją w skrzyni „Domy”.", UiStyle.GOLD)
 		_message_left = 6.0)
@@ -770,7 +791,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 			panel.show_building(0)
 			port_panel.hide()
 			guest_panel.hide())
-	for drawing: FieldTool in [field_tool, forest_tool] as Array[FieldTool]:
+	for drawing: FieldTool in [field_tool, forest_tool, engine_tool] as Array[FieldTool]:
 		drawing.changed.connect(func() -> void:
 			if drawing.active():
 				panel.show_building(0)
@@ -816,6 +837,7 @@ func _on_map_turned(on: bool) -> void:
 		road_tool.cancel()
 		field_tool.cancel()
 		forest_tool.cancel()
+		engine_tool.cancel()
 		build_bar.close()
 	build_bar.visible = not on and not stroll.on
 	speech.visible = not on
@@ -836,7 +858,7 @@ func start_stroll() -> void:
 
 ## Everything that belongs to the view from above goes away: its cards, tools and panels.
 func _close_panels() -> void:
-	for tool: Variant in [build_tool, road_tool, field_tool, forest_tool]:
+	for tool: Variant in [build_tool, road_tool, field_tool, forest_tool, engine_tool]:
 		tool.cancel()
 	build_bar.close()
 	building_panel.show_building(0)
@@ -919,7 +941,7 @@ func _show_curtain() -> void:
 func _let_tools(listen: bool) -> void:
 	stroll.listen(listen)
 	_input.process_mode = Node.PROCESS_MODE_INHERIT if listen and not stroll.on else Node.PROCESS_MODE_DISABLED
-	for tool: Node in [build_tool, road_tool, field_tool, forest_tool]:
+	for tool: Node in [build_tool, road_tool, field_tool, forest_tool, engine_tool]:
 		tool.process_mode = Node.PROCESS_MODE_INHERIT if listen and not parchment.on and not stroll.on else Node.PROCESS_MODE_DISABLED
 
 
@@ -1207,6 +1229,8 @@ func _back() -> void:
 		field_tool.cancel()
 	elif forest_tool.active():
 		forest_tool.cancel()
+	elif engine_tool.active():
+		engine_tool.cancel()
 	elif build_tool.active():
 		build_tool.cancel()
 	elif stock_panel.visible:

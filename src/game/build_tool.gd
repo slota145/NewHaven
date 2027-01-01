@@ -11,6 +11,7 @@ extends Node3D
 
 ## The hot spring, before anybody has built there; and: show it, that is where the bathhouse goes.
 signal spring_tapped
+signal engine_tapped(id: int)
 signal spring_wanted
 signal changed
 signal selected(building_id: int)
@@ -41,6 +42,7 @@ var runner: SimRunner
 var roads: RoadTool
 var fields: FieldTool
 var woods: ForestTool
+var engines: EngineTool
 var camera: Camera3D
 var def_id: StringName = &""
 var rotation_q := 0
@@ -193,7 +195,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if runner == null:
 		return
-	if (roads and roads.active()) or (fields and fields.active()) or (woods and woods.active()):
+	if (roads and roads.active()) or (fields and fields.active()) or (woods and woods.active()) or (engines and engines.active()):
 		_touches.clear()
 		return
 	if event is InputEventScreenTouch:
@@ -289,6 +291,9 @@ func _tap(screen_pos: Vector2) -> void:
 		if who:
 			person_tapped.emit(who)
 			return
+	if not active() and EngineTool.engine_at(runner.simulation, camera, screen_pos) >= 0:
+		engine_tapped.emit(EngineTool.engine_at(runner.simulation, camera, screen_pos))
+		return
 	var cell := _cell_at(screen_pos)
 	if cell == NONE:
 		return

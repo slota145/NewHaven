@@ -239,6 +239,18 @@ func sail(on: bool, guns := false) -> void:
 	queue_redraw()
 
 
+## At a gun or an engine on a wall: the thumb aims, the knob of the guns lets it go.
+func man(yes: bool) -> void:
+	armed = yes
+	gun_word("Pal!" if yes else "Ognia!")
+	hush(false)
+	for k: Knob in _knobs:
+		if k.emits == wardrobe:
+			k.node.visible = not yes
+		elif k.emits == fired:
+			k.node.visible = yes
+
+
 ## The dash and the anchor: in a battle only.
 func manoeuvre(yes: bool) -> void:
 	for k: Knob in _knobs:

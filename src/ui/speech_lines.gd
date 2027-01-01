@@ -505,6 +505,17 @@ const LINES: Dictionary[StringName, Array] = {
 		"Kopię dół. Pytali po co. „Żeby był”.", "Im głębiej, tym chłodniej. Zostaję do wieczora.", "Kaczki już się pytały, kiedy otwarcie.",
 		"Znalaz[łem|łam] kamień. I drugi. Bogactwo!", "Kto pod kim dołki kopie… ten ma dziś wolne ręce.", "Jeszcze trochę i wyjdę po drugiej stronie.",
 		"Ziemia na lewo, ziemia na prawo, a ja w środku.", "Ta dżdżownica nadzoruje. Nic nie mówi, ale patrzy."],
+	&"engine_way": [
+		"Na górę, na górę… Kto wymyślił, że działa stoją na górze?", "Idę postrzelać do słomy. Mama byłaby dumna.", "Wczoraj prawie trafi[łem|łam]. Dziś też prawie trafię, tylko bliżej.",
+		"Sto dwa szczeble. Albo dwanaście, przesta[łem|łam] liczyć."],
+	&"engine_builds": [
+		"Został mi jeden kołek. Lepiej nie pytajcie, skąd.", "Ta belka tu, ta tam, a ta… ta będzie na ławkę.", "Instrukcja była, ale zjadła ją koza sąsiada. Nie mamy kóz.",
+		"Stoi prosto, jak się przechyli głowę."],
+	&"engine_drill": [
+		"Ładuj, celuj, zatkaj uszy! W tej kolejności, błagam.", "Słomiany Kruk krzywo na mnie patrzy. Zaraz przestanie.", "Żadna mewa nie ucierpiała. Jedna się obraziła.",
+		"Szkoda garnka. Dobry był, trzymał ciepło.", "Mówią: celuj w środek. A gdzie słoma ma środek?", "Kto wkłada sery do trebusza, niech się przyzna. Nie gniewamy się, tylko był dobry."],
+	&"engine_dry": [
+		"Prochu brak, więc krzyczę „BUM”. Też działa, tylko bliżej.", "BUM! …i co, trafi[łem|łam]?"],
 	&"fills_in": [
 		"Wczoraj kopa[łem|łam], dziś zasypuję. Mięśnie nie narzekają, ja tak.", "Był dół, nie ma dołu. Magia i łopata.",
 		"Żeby tylko nikt nie zostawił w środku łopaty. Właśnie… gdzie moja łopata?", "Kaczki będą niepocieszone."],

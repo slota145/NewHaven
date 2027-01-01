@@ -102,6 +102,17 @@ func rebuild(changed: PackedInt32Array) -> void:
 		towers.rebuild()
 
 
+## Guns and engines came or were turned: the battlements before them.
+func refresh_at(places: Array[Vector2]) -> void:
+	var chunks: Dictionary[Vector2i, bool] = {}
+	for p: Vector2 in places:
+		for d: Vector2 in [Vector2(-5, -5), Vector2(5, -5), Vector2(-5, 5), Vector2(5, 5)]:
+			chunks[Vector2i((p + d).clamp(Vector2.ZERO, Vector2.ONE * (_sim.region.size - 1))) / CHUNK] = true
+	for chunk: Vector2i in chunks:
+		_build_chunk(chunk)
+	towers.rebuild()
+
+
 var _last_rings := 0
 
 
@@ -333,6 +344,7 @@ func _battlements(m: MeshBuilder, e: Edge, level: bool, fine: bool) -> void:
 		parts.append(Vector2(0.5, 1.0))
 	if parts.size() > 1 and parts[0] == Vector2(0.0, 1.0):
 		parts = [parts[0]]
+	parts = parts.filter(func(part: Vector2) -> bool: return not _sim.engines.opens(e.point((part.x + part.y) * 0.5, OUT), e.out))
 	for part: Vector2 in parts:
 		var low := t + BREAST
 		_block(m, e, part.x, part.y, OUT, OUT - THICK, low, t + MERLON, _stone(e.at, 92))

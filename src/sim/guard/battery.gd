@@ -253,7 +253,7 @@ func wants_to_buy() -> bool:
 		if def.third_outputs.has(GUN) or def.recipe_outputs.has(GUN):
 			return false
 		short = short or def.battery and guns(b) < GUNS
-	short = short or _sim.gunnery.short() > 0
+	short = short or _sim.gunnery.short() + _sim.engines.short() > 0
 	return short and _sim.stockpile.amount(GUN) == 0
 
 
@@ -268,7 +268,7 @@ func burden(c: Citizen, cart: bool) -> float:
 ## Whether each iron works should cast a gun: only for a battery that waits, or for the reserve the player asked for.
 func _call_founders() -> void:
 	var works: Array[Building] = []
-	var short := (RESERVE if reserve else 0) + _sim.gunnery.short()
+	var short := (RESERVE if reserve else 0) + _sim.gunnery.short() + _sim.engines.short()
 	short -= _sim.stockpile.amount(GUN)
 	for h: Haul in _sim.logistics.hauls.values():
 		if h.good == GUN and h.loaded:

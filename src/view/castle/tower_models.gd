@@ -209,7 +209,7 @@ func _storeys(m: MeshBuilder, below: MeshBuilder, fine: bool) -> void:
 	_deck(m, top, fine)
 	if fine:
 		# the trapdoor
-		var c := _t.place(Vector2(-1.75, 1.4 if _t.shape != CastleTower.Shape.HALF else 1.6))
+		var c := _t.place(_t.trapdoor())
 		m.box(Vector3(c.x - 0.5, top, c.y - 0.5), Vector3(c.x + 0.5, top + 0.1, c.y + 0.5), TIMBER)
 		for k: int in 3:
 			m.box(Vector3(c.x - 0.42 + k * 0.28, top + 0.1, c.y - 0.42), Vector3(c.x - 0.16 + k * 0.28, top + 0.14, c.y + 0.42), WOOD[k])
