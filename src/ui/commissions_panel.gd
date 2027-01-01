@@ -117,7 +117,7 @@ static func hint(sim: Simulation, at_helm: bool, ready: bool, mates := 0) -> Str
 	if at_helm:
 		return "Teraz się nie da: na morze pływa się z prochem na pokładzie i nie w sztorm."
 	if not sim.fleet.boats.values().any(func(b: Boat) -> bool: return Gunnery.armed(b) and not b.visitor):
-		return "Potrzebny jest okręt wojenny: bryg albo galeon, któremu duża stocznia dała działa."
+		return "Potrzebny jest okręt wojenny: taki, któremu stocznia dała działa, albo kanonierka."
 	return "Żeby popłynąć, wybierz się na spacer, wejdź na okręt wojenny i na wodzie dotknij „Na morze!”."
 
 
