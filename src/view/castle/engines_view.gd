@@ -761,13 +761,14 @@ func look(c: Citizen, time: float) -> Array:
 func tending(e: CastleEngine, way: CastleWay, since: float, left: float, travel: int) -> Array:
 	var r := (HOME[e.kind][0] as Vector2).y
 	# [where, what, which way]
-	var places: Array[Array] = [[HOME[e.kind][0], BatteryView.RUB, INF], [Vector2(PI, r), BatteryView.KNEEL, INF], [HOME[e.kind][1], BatteryView.RUB, INF], [Vector2(-1.9, r), BatteryView.KNEEL, INF]]
+	var behind := r + (0.55 if e.kind == CastleEngine.Kind.CANNON else 0.2)
+	var places: Array[Array] = [[HOME[e.kind][0], BatteryView.RUB, INF], [Vector2(PI, behind), BatteryView.KNEEL, INF], [HOME[e.kind][1], BatteryView.RUB, INF], [Vector2(-1.9, r), BatteryView.KNEEL, INF]]
 	if e.kind == CastleEngine.Kind.CANNON:
 		places.append([Vector2(1.0, 1.2), BatteryView.RAM, 0.0])
 	if minf(since, left) < travel:
 		var h := Hand.new()
 		h.spot = HOME[e.kind][0]
-		return _on_the_way(e, h, way, minf(since, left) * way.long / travel, left < since)
+		return _on_the_way(e, h, way, minf(since, left) * way.long / travel, left < since) + [Basis.IDENTITY]
 	const STAYS := 7.0
 	const GOES := 2.2
 	var t := (since - travel) * SECOND

@@ -1342,6 +1342,10 @@ func _veteran(female: bool) -> void:
 		_b(t, f, [GUARD_GOLD, CASTLE_BLUE, WHITE][i] as Color, -4.0 + i * 1.15, 18.4, front, -3.2 + i * 1.15, 20.2, front + 0.35)
 	_b(t, f, cloak, -6.2, 13.6, -4.7, 6.2, 23.4, -3.3, false)
 	_b(Bone.SKIRT, f, _dark(cloak, 0.92), -6.4, 2.6, -5.4, 6.4, 14.2, -4.1)
+	# folds
+	for i: int in 3 if _detail else 0:
+		_b(t, f, _light(cloak, 1.16), -4.7 + i * 3.7, 13.9, -5.05, -2.7 + i * 3.7, 22.6, -4.6)
+		_b(Bone.SKIRT, f, _light(cloak, 1.1), -4.8 + i * 3.7, 3.0, -5.8, -2.6 + i * 3.7, 14.0, -5.3)
 	_b(Bone.SKIRT, f, GUARD_GOLD, -6.45, 2.2, -5.5, 6.45, 3.0, -4.05)
 	_b(t, f, Color("#b9b6ae"), -5.9, 22.0, -4.3, 5.9, 24.3, 2.2)
 	_b(t, f, _light(GUARD_GOLD, 1.1), -4.9, 21.6, 2.1, -3.1, 23.4, 3.5)

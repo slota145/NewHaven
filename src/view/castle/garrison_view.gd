@@ -164,7 +164,7 @@ func works(c: Citizen) -> bool:
 ## Nobody stands in the air where a roof has been taken away to look inside.
 func hides(c: Citizen) -> bool:
 	var p := _sim.garrison.posts[c.id]
-	if not p.does in [D.TERRACE, D.ROYAL] or buildings == null:
+	if p.does != D.TERRACE or buildings == null:
 		return false
 	return buildings.is_open(_sim.garrison.spots()[p.key].building)
 

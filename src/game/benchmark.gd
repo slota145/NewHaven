@@ -27,7 +27,7 @@ const COURT: Dictionary[StringName, Vector2i] = {&"castle_keep": Vector2i(21, 9)
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 29
+const TEST := 30
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -335,6 +335,8 @@ func _recruit() -> void:
 			s.gambeson = true
 			s.arms = true
 			s.practice = 300 + c.id
+			s.bent = SoldierCrafts.bent_for(g.soldiers)
+			s.craft = s.bent
 			g.soldiers[c.id] = s
 
 
