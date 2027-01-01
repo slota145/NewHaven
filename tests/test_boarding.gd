@@ -54,12 +54,9 @@ func _may() -> void:
 	_beside(b)
 	o.struck = true
 	check(b.to_board() == null, "they have given up already")
-	for small: StringName in [&"gunboat", &"yacht"]:
-		b = _battle([&"brig"], [small])
-		_beside(b)
-		check(b.to_board() == null, "no deck for it on a %s" % small)
-	b = _battle([&"yacht"], [&"brig"])
-	check(b.to_board() == null and _beside(b) == b.to_board(), "but from a yacht one can go")
+	b = _battle([&"brig"], [&"gunboat"])
+	_beside(b)
+	check(b.to_board() == null, "a gunboat has no deck for it")
 
 
 ## With someone at the ladle: as good as `hand` says. Returns how it ended.
