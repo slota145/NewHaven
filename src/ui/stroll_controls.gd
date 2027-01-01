@@ -9,6 +9,9 @@ signal left
 signal wardrobe
 signal acted
 signal fired
+## A dash, and a turn on the anchor, in a battle.
+signal dashed
+signal anchored
 ## Out to the open sea.
 signal ventured
 ## To the captains of the other ships: SeaBattle.Orders.
@@ -38,6 +41,9 @@ class Knob:
 	var face: TextureRect
 	var picture: TextureRect
 	var label: Label
+	## Share of the crew's rest still to come, drawn round the picture, or it is being done right now.
+	var rest := 0.0
+	var busy := false
 
 var rig: CameraRig
 ## Where to go as the thumb says: x to the right, y ahead (0..1).
@@ -111,6 +117,11 @@ func _ready() -> void:
 	_knobs[-1].node.hide()
 	_knob(ventured, "ship", "Na morze!", 84.0, Vector2(352, 124))
 	_knobs[-1].node.hide()
+	_knob(dashed, "fast", "Zryw!", 80.0, Vector2(352, 124))
+	_knob(anchored, "anchor", "Kotwica!", 80.0, Vector2(352, 240))
+	for k: Knob in _knobs.slice(-2):
+		k.node.draw.connect(_draw_rest.bind(k))
+		k.node.hide()
 	_knob(left, "gull", "Z góry", 66.0, Vector2(105, 352))
 	_knob(acted, "bench", "", 92.0, Vector2(236, 128))
 	_act = _knobs[-1]
@@ -189,6 +200,7 @@ func sail(on: bool, guns := false) -> void:
 	_lever_finger = -1
 	stick = Vector2.ZERO
 	_lever.visible = on
+	manoeuvre(false)
 	for k: Knob in _knobs:
 		if k.emits == wardrobe:
 			k.node.visible = not on
@@ -196,6 +208,41 @@ func sail(on: bool, guns := false) -> void:
 			k.node.visible = on and guns
 			armed = on and guns
 	queue_redraw()
+
+
+## The dash and the anchor: in a battle only.
+func manoeuvre(yes: bool) -> void:
+	for k: Knob in _knobs:
+		if k.emits in [dashed, anchored]:
+			k.node.visible = yes
+
+
+func manoeuvres() -> bool:
+	return _knobs.any(func(k: Knob) -> bool: return k.emits == dashed and k.node.visible)
+
+
+## Shares of the rest still to come, and what is being done now.
+func show_rest(dash: float, anchor: float, dashes: bool, swings: bool) -> void:
+	for k: Knob in _knobs:
+		if k.emits not in [dashed, anchored]:
+			continue
+		var rest := dash if k.emits == dashed else anchor
+		var busy := dashes if k.emits == dashed else swings
+		if k.emits == anchored and busy != k.busy:
+			k.label.text = "Puść!" if busy else "Kotwica!"
+		if absf(rest - k.rest) > 0.004 or busy != k.busy or rest == 0.0 and k.rest > 0.0:
+			k.rest = rest
+			k.busy = busy
+			k.picture.modulate = Color(1.25, 1.15, 0.85) if busy else Color(0.55, 0.55, 0.55, 0.75) if rest > 0.0 else Color.WHITE
+			k.node.queue_redraw()
+
+
+func _draw_rest(k: Knob) -> void:
+	if k.rest <= 0.0 and not k.busy:
+		return
+	var middle := Vector2(k.size, k.size) * 0.5
+	k.node.draw_arc(middle, k.size * 0.5 + 4.0, 0.0, TAU, 48, Color(0.12, 0.08, 0.05, 0.6), 7.0, true)
+	k.node.draw_arc(middle, k.size * 0.5 + 4.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 if k.busy else 1.0 - k.rest), 48, Color("#ffd257") if k.busy else Color("#f6e8c8"), 4.0, true)
 
 
 ## Where along the lever that much sail is (0 = top, 1 = bottom), and back; near a mark it stops there.
@@ -476,6 +523,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			waved.emit()
 		elif k.pressed and not k.echo and k.physical_keycode == KEY_G and armed:
 			fired.emit()
+			get_viewport().set_input_as_handled()
+		elif k.pressed and not k.echo and k.physical_keycode in [KEY_X, KEY_C] and manoeuvres():
+			(dashed if k.physical_keycode == KEY_X else anchored).emit()
 			get_viewport().set_input_as_handled()
 		elif k.pressed and not k.echo and k.physical_keycode in [KEY_1, KEY_2, KEY_3] and commands():
 			order_given.emit(k.physical_keycode - KEY_1)

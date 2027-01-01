@@ -23,6 +23,9 @@ var half_long := 6.0
 var half_width := 2.1
 var quick := 1.0
 var nimble := 1.0
+## For a while: how much faster than usual, and round the anchor (radians per second, + = towards its +x side; Manoeuvres).
+var haste := 1.0
+var swing := 0.0
 ## func(p: Vector2) -> bool: water deep enough for this ship.
 var water: Callable
 ## Other ships: [middle, direction (radians), half length, half width, moves].
@@ -37,6 +40,8 @@ func start(place: Vector3) -> void:
 	speed = 0.0
 	sail = 0.0
 	turning = 0.0
+	haste = 1.0
+	swing = 0.0
 
 
 static func ahead_of(angle: float) -> Vector2:
@@ -48,10 +53,12 @@ func step(rudder: float, order: float, delta: float) -> void:
 	_rest = maxf(_rest - delta, 0.0)
 	sail = move_toward(sail, maxf(order, 0.0), SET * delta * (1.0 if order > sail else 2.0))
 	var astern := order < 0.0 and sail <= 0.0
-	var wanted := -BACK if astern else sail * TOP * quick
-	speed = move_toward(speed, wanted, EASE * delta * (1.6 if absf(wanted) < absf(speed) else 1.0))
+	var wanted := -BACK if astern else sail * TOP * quick * haste
+	if swing:
+		wanted = minf(wanted, TOP * 0.3)
+	speed = move_toward(speed, wanted, EASE * delta * (3.0 if haste > 1.0 or swing else 1.6 if absf(wanted) < absf(speed) else 1.0))
 	var rate := TURN * nimble * pow(6.0 / half_long, 0.75) * clampf(absf(speed) / 2.2, 0.3, 1.0)
-	turning = lerpf(turning, -rudder * rate, 1.0 - exp(-delta * 2.2))
+	turning = lerpf(turning, swing if swing else -rudder * rate, 1.0 - exp(-delta * (5.0 if swing else 2.2)))
 	_shoved(delta)
 	var bad := _bad(at, yaw)
 	var turned := yaw + turning * delta
@@ -71,6 +78,13 @@ func step(rudder: float, order: float, delta: float) -> void:
 		bumped.emit(_hit_ship)
 	speed = 0.0
 	sail = 0.0
+
+
+## Thrown back from another hull; nobody says sorry for that.
+func bounce(by: float) -> void:
+	speed = by
+	sail *= 0.4
+	_rest = 4.0
 
 
 ## Ships that come along push this one aside: they cannot see who is steering.

@@ -12,6 +12,8 @@ const RAGGED := 0.055
 ## In the picture for the shader: new planks.
 const NEW := 0.12
 
+## The paint of the ship (ShipPaint), or nothing flies in its colours.
+var paint := &""
 var _look: ShipLook
 var _wood: ShaderMaterial
 var _canvas: Array[ShaderMaterial] = []
@@ -102,7 +104,7 @@ func open(side: int, hole: Vector3, closed := false) -> Array[Array]:
 			var color := (_look as HullLook).paint(at.y, at.x, j) if _look is HullLook else ShipMesh.HULL[j % 3]
 			if ShipRig._near(color, BrigLook.GREEN):
 				color = Color("#4b3121")
-			out.append([Vector3(side * w, at.y, at.x), color])
+			out.append([Vector3(side * w, at.y, at.x), ShipPaint.chip(color, paint)])
 	if not out.is_empty():
 		_texture.update(_image)
 	return out

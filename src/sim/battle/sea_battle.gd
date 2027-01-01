@@ -23,6 +23,19 @@ const UPPER_AT := 2.9
 const BALL := 0.25
 ## How far beside the ship as it will be the governor may aim, and the gunners still understand (m).
 const HELPS := 13.0
+## A ball that comes in over the stern flies through the whole ship: so much more it does, and to ours (the crew has moved the pots).
+const RAKE := 2.5
+const RAKE_US := 1.5
+## Running into an enemy bow first: from this speed between the two (m/s), strength lost for every m/s above SOFT, how much of that the
+## own ship feels, and steps until it can be done again.
+const RAM_FROM := 3.0
+const RAM := 5.0
+const SOFT := 1.5
+const RAM_OWN := 0.35
+const RAM_AGAIN := 20 * 5
+const RECOIL := -1.2
+## Numbers of holes no ball has made.
+const RAM_BALL := 1000000
 ## As in the bay (the ships of the governor and of the captains are equally quick).
 const TOP := 6.2
 const SET := 0.55
@@ -76,6 +89,10 @@ var events: Array[Array] = []
 ## Broadsides and hits of ours.
 var fired := 0
 var hits := 0
+## Of those: through the stern; and enemies run into.
+var raked := 0
+var rammed := 0
+var _ram_after := 0
 var _seed := 0
 var _drawn := 0
 var _balls := 0
@@ -370,16 +387,92 @@ static func _inside(s: BattleShip, pose: Vector3, p: Vector3) -> bool:
 	return absf(l.x) < s.hull.width(l.z) + BALL and l.y < s.hull.top(l.z)
 
 
+## Such a broadside would go in over the stern of an enemy.
+func would_rake(s: BattleShip, side: int, shot: Array[float]) -> bool:
+	var to := s.at + Cannonade.way(shot[2]) * shot[3]
+	return ships.any(func(o: BattleShip) -> bool:
+		if o.team == s.team or o.struck:
+			return false
+		var there := o.ahead_in((Gunnery.bang(0) + Cannonade.flight(shot)) * TICK_SECONDS)
+		return Vector2(there.x, there.y).distance_to(to) < o.hull.half_long * 0.8 and _from_behind(WarHull.within(Vector3(to.x, 0, to.y), s.at, there.z) ))
+
+
+## way: how a ball goes, in the space of the ship it hits.
+static func _from_behind(way: Vector3) -> bool:
+	return way.z > absf(way.x) * 1.15
+
+
+# --- bow first ------------------------------------------------------------------------------------------------
+
+## The governor's ship is about to run into this one with its bow, and means it: nobody gives way any more.
+func rams(o: BattleShip) -> bool:
+	var me := flagship()
+	if o.team == me.team or o.struck or me.struck or steps < _ram_after or state != State.FIGHT:
+		return false
+	if (me.way() - o.way()).dot(me.ahead()) < RAM_FROM:
+		return false
+	var bow := me.at + me.ahead() * me.hull.half_long
+	var along := o.ahead() * o.hull.half_long
+	var to := Geometry2D.get_closest_point_to_segment(bow, o.at - along, o.at + along) - bow
+	return to.length() < o.hull.half_width + 14.0 and (to.length() < o.hull.half_width or to.normalized().dot(me.ahead()) > 0.45)
+
+
+func _ram() -> void:
+	var me := flagship()
+	for o: BattleShip in ships:
+		if not rams(o):
+			continue
+		for share: float in [0.97, 0.85]:
+			var bow := me.at + me.ahead() * me.hull.half_long * share
+			var l := WarHull.within(Vector3(bow.x, 0, bow.y), o.at, o.yaw)
+			if absf(l.x) < o.hull.width(l.z) + 0.35:
+				_crash(me, o, l)
+				return
+
+
+func _crash(me: BattleShip, o: BattleShip, l: Vector3) -> void:
+	_ram_after = steps + RAM_AGAIN
+	rammed += 1
+	var speed := (me.way() - o.way()).dot(me.ahead())
+	var heavier := sqrt(me.hull.half_long * me.hull.half_width / (o.hull.half_long * o.hull.half_width))
+	var hurt := roundi(RAM * (speed - SOFT) * heavier)
+	# from which side: where this bow points, unless it comes from right behind
+	var goes := WarHull.within(Vector3(me.ahead().x, 0, me.ahead().y), Vector2.ZERO, o.yaw)
+	var side := 1 if (goes.x < 0.0 if absf(goes.x) > 0.2 else l.x > 0.0) else -1
+	events.append([&"ram", me.id, o.id, side, l.z, speed])
+	o.shoved = me.ahead() * clampf(speed * 0.45 * heavier, 1.0, 6.0)
+	o.turning -= side * clampf(l.z / o.hull.half_long, -1.0, 1.0) * 0.5 * heavier
+	o.speed *= 0.5
+	me.speed = RECOIL
+	me.bounced = true
+	var before := o.strength
+	for i: int in 3:
+		var hole := o.pierce(side, l.z + (i - 1) * 1.5, 1.0 + chance() * 0.9, chance(), i == 1)
+		if hole != Vector3.ZERO:
+			events.append([&"hit", o.id, side, hole, true, RAM_BALL + rammed * 3 + i])
+	o.strength = before
+	_weaken(o, hurt)
+	# nobody loses a battle by their own daring
+	_weaken(me, mini(roundi(hurt * RAM_OWN / (heavier * heavier)), me.strength - 1))
+
+
 # --- a step ---------------------------------------------------------------------------------------------------
 
 func step() -> void:
 	steps += 1
+	_ram()
 	for s: BattleShip in ships:
 		if s.captain:
 			# in a big battle they think in turns
 			if ships.size() < 4 or (steps + s.id) % 2 == 0:
 				s.captain.step(self, s)
 			_sail(s)
+		elif s.id != flag and s.shoved != Vector2.ZERO:
+			# a target without anybody at its wheel drifts as it was pushed
+			_sail(s)
+			if s.shoved.length() < 0.1:
+				s.shoved = Vector2.ZERO
+				s.turning = 0.0
 	for i: int in range(balls.size() - 1, -1, -1):
 		if _fly(balls[i]):
 			balls.remove_at(i)
@@ -393,9 +486,10 @@ func _sail(s: BattleShip) -> void:
 	var rate := TURN * s.hull.nimble * pow(6.0 / (s.hull.half_long + 1.0), 0.75) * clampf(s.speed / 2.2, 0.3, 1.0)
 	s.turning = lerpf(s.turning, -s.rudder * rate, 1.0 - exp(-STEP_SECONDS * 2.2))
 	s.yaw = wrapf(s.yaw + s.turning * STEP_SECONDS, -PI, PI)
-	s.at += s.way() * STEP_SECONDS
+	s.at += (s.way() + s.shoved) * STEP_SECONDS
+	s.shoved *= exp(-STEP_SECONDS * 1.3)
 	for o: BattleShip in ships:
-		if o == s:
+		if o == s or o.id == flag and rams(s):
 			continue
 		# hull beside hull: the captain's one gives way
 		var mates := o.team == s.team
@@ -454,7 +548,13 @@ func _strike(b: Ball, s: BattleShip, before: Vector3, l: Vector3) -> void:
 		hits += 1
 	var hole := s.pierce(side, l.z, l.y, chance(), ship(b.from_ship).hull.bow_gun)
 	events.append([&"hit", s.id, side, hole if hole != Vector3.ZERO else Vector3(l.z, maxf(l.y, 0.4), 0.5), hole != Vector3.ZERO, b.id])
-	_weaken(s, 0)
+	var more := 0.0
+	if _from_behind(l - before):
+		more = (RAKE if s.team == BattleShip.Team.RAVENS else RAKE_US) - 1.0
+		events.append([&"raked", s.id, l])
+		if b.from_ship == flagship().id:
+			raked += 1
+	_weaken(s, roundi((BattleShip.BIG_HIT if ship(b.from_ship).hull.bow_gun else BattleShip.HULL_HIT) * more))
 
 
 func _weaken(s: BattleShip, by: int) -> void:

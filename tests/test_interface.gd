@@ -155,6 +155,7 @@ func _stroll(game: Node) -> void:
 		_inside(mode.controls.note_box(), screen, "the word on top, %d" % wide)
 		check(mode.controls.note_box().get_global_rect().position.y >= TimeBar.HEIGHT, "under the top row")
 		mode.controls.sail(true, true)
+		mode.controls.manoeuvre(true)
 		mode.controls.command(true)
 		var five: Array[Array] = []
 		for i: int in 5:

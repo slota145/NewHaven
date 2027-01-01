@@ -6819,6 +6819,9 @@ func _trial(out: String, part: String) -> void:
 			game._show_curtain()
 			game.rig._process(0.05)
 	run.call(4.0)
+	if part.ends_with("_moves"):
+		await _battle_moves(game, mode, sea, run, out)
+		return
 	if part.ends_with("_show"):
 		await _battle_show(game, mode, sea, run, out)
 		return
@@ -6857,6 +6860,83 @@ func _trial(out: String, part: String) -> void:
 	run.call(1.0)
 	await _frames(3)
 	_save(out, "trial_6_alone_fires")
+
+
+## The manoeuvres (trial_<kind>_moves): a dash, a turn on the anchor, into a raven bow first, a broadside over its stern.
+func _battle_moves(game: Node, mode: StrollMode, sea: BattleMode, run: Callable, out: String) -> void:
+	var b := sea.battle
+	var me := b.flagship()
+	var them: BattleShip = b.ships[1]
+	var helm := mode.ship.helm
+	var cam := Camera3D.new()
+	game.add_child(cam)
+	cam.fov = 55.0
+	var outside := func(name_: String, at: Vector2, off: Vector3) -> void:
+		cam.look_at_from_position(Vector3(at.x, game.fleet_view.water(), at.y) + off, Vector3(at.x, game.fleet_view.water() + 4.0, at.y))
+		cam.make_current()
+		mode.controls.hide()
+		await _frames(2)
+		_save(out, name_)
+		mode.controls.show()
+		(game.rig.camera as Camera3D).make_current()
+	mode.controls.sails = 1.0
+	run.call(5.0)
+	mode.controls.dashed.emit()
+	run.call(2.5)
+	await _frames(2)
+	_save(out, "moves_0_dash")
+	run.call(3.0)
+	them.at = me.at + Vector2(me.ahead().y, -me.ahead().x) * 90.0
+	var beside := me.at + me.ahead().rotated(-0.7) * 45.0
+	mode.controls.anchored.emit()
+	for i: int in 6:
+		run.call(0.5)
+		if i % 2:
+			await _frames(2)
+			_save(out, "moves_1_anchor_%d" % i)
+		await outside.call("moves_1_anchor_%d_out" % i, me.at, Vector3(beside.x - me.at.x, 17.0, beside.y - me.at.y))
+	run.call(3.0)
+	them = b.ships[5]
+	mode.ship.side = 0
+	game.rig.yaw = helm.yaw + PI + 0.3
+	game.rig.walk_pitch = 0.3
+	helm.speed = 6.0
+	them.at = helm.at + me.ahead() * 48.0
+	them.yaw = helm.yaw + PI * 0.5
+	them.speed = 0.0
+	mode.controls.sails = 1.0
+	mode.ship.sea.moves.begin()
+	mode.controls.dashed.emit()
+	while b.rammed == 0 and them.at.distance_to(helm.at) < 60.0 and b.steps < 2000:
+		game.fleet_view._process(0.05)
+		run.call(0.05)
+	for i: int in 5:
+		await outside.call("moves_2_ram_%d_out" % i, them.at, Vector3(24, 9, -12).rotated(Vector3.UP, helm.yaw))
+		if i < 2:
+			await _frames(2)
+			_save(out, "moves_2_ram_%d" % i)
+		run.call(0.3 + 0.4 * i)
+	them = b.ships[2]
+	b.ships[5].at = me.at + me.ahead() * 300.0
+	helm.speed = 2.0
+	mode.controls.sails = 0.0
+	them.at = helm.at + Vector2(me.ahead().y, -me.ahead().x) * 38.0
+	them.yaw = helm.yaw + PI * 0.5
+	them.speed = 0.0
+	game.rig.yaw = helm.yaw + PI * 0.5 + PI
+	game.rig.walk_pitch = 0.09
+	run.call(1.2)
+	await _frames(2)
+	game.rig.walk_pitch = atan(ShipLook.of(me.boat.kind).gun_eye.y / 38.0)
+	run.call(0.3)
+	await _frames(2)
+	_save(out, "moves_3_stern")
+	mode.controls.fired.emit()
+	for i: int in 6:
+		for k: int in 4:
+			game.fleet_view._process(0.05)
+			run.call(0.2)
+		await outside.call("moves_3_stern_%d_out" % i, them.at, Vector3(-sin(them.yaw + 0.5), 0.5, -cos(them.yaw + 0.5)) * 21.0)
 
 
 ## What a fight looks like in motion (trial_<kind>_show): at full speed, in a turn, a broadside seen from the helm and from the water, a hit, the end.

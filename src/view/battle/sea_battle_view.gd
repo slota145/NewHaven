@@ -15,6 +15,8 @@ const FLOATS := 9.0
 const BOAT_AFTER := 3.0
 const ROWERS := 4
 const PUFFS := 13
+## Panes of a stern window, ours and theirs.
+const GLASS: Array[Color] = [Color("#ffe3a0"), Color("#a4f07a")]
 
 var cannonade: CannonadeView
 var ears: SoundView
@@ -44,6 +46,12 @@ var _masts: Array[MastTop] = []
 var _gave_up: Dictionary[int, float] = {}
 var _boats: Dictionary[int, RowBoat] = {}
 var _now := 0.0
+## The rope of the anchor: where that is (INF = on board), how much of it is out.
+var _anchor := Vector2.INF
+var _rope := MeshInstance3D.new()
+var _rope_end := Vector3.ZERO
+var _rope_out := 0.0
+var _bitten := false
 
 
 class MastTop:
@@ -78,6 +86,13 @@ func setup(sim: Simulation, fleet: FleetView) -> void:
 	add_child(_splinters)
 	_spray.setup()
 	add_child(_spray)
+	_rope.mesh = BoxMesh.new()
+	var hemp := StandardMaterial3D.new()
+	hemp.albedo_color = Color("#8d6f45")
+	hemp.roughness = 1.0
+	_rope.material_override = hemp
+	_rope.hide()
+	add_child(_rope)
 	for one: Array in [[_white, &"smoke_white", SMOKE], [_dark, &"smoke_dark", 60], [_flash, &"flash", FLASHES]]:
 		var mm: MultiMesh = one[0]
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -150,6 +165,8 @@ func begin(battle: SeaBattle) -> void:
 	for s: BattleShip in battle.ships:
 		var w := ShipWounds.new(_fleet.ship_node(s.id))
 		_wounds[s.id] = w
+		if _fleet.ship_node(s.id).look is not RavenLook:
+			w.paint = ShipPaint.RAVEN if s.boat.corsair else s.boat.dress.get(&"paint", &"")
 		_fleet.ship_node(s.id).sway = ShipSway.new(s.hull.half_long)
 		# nobody has mended it since the last time
 		if s.holes != [[], []]:
@@ -167,6 +184,9 @@ func end() -> void:
 	_splinters.clear()
 	_spray.clear()
 	moments.clear()
+	_anchor = Vector2.INF
+	_rope_out = 0.0
+	_rope.hide()
 	kick = Vector3.ZERO
 	_pushed = Vector3.ZERO
 	_wounds.clear()
@@ -226,6 +246,7 @@ func show_at(part: float, delta: float, middle: Vector2) -> void:
 		if s.at.distance_squared_to(middle) < BowSpray.NEAR * BowSpray.NEAR:
 			_spray.plough(s.id, node.hull.transform, s.hull.half_long * 0.84, s.hull.half_width, s.speed, level, delta, 1.0 if s == _battle.flagship() else 0.4)
 	_spray.step(delta, level)
+	_show_rope(delta, level)
 	for plop: Array in _splinters.plops:
 		_dust.append([plop[0], 0.0, -1])
 	_splinters.plops.clear()
@@ -278,6 +299,15 @@ func _happened(e: Array, middle: Vector2) -> void:
 		&"mast":
 			_break(id)
 			moments.append([&"mast", id])
+		&"raked":
+			var hull := _hull(id)
+			var behind := -hull.basis.z.normalized()
+			var ship := _battle.ship(id)
+			var stern := hull * Vector3((e[2] as Vector3).x * 0.6, ship.hull.stern_rail * 0.62, -ship.hull.half_long)
+			_splinters.boards(stern, 7, behind, _way_of(ship), GLASS[1] if ship.boat.corsair else GLASS[0])
+			_splinters.boards(stern, 8, behind, _way_of(ship), RavenLook.BONE if ship.boat.corsair else ShipMesh.HULL[1])
+		&"ram":
+			_crash(id, e[2], e[3], e[4], middle)
 		&"struck":
 			_gave_up[id] = 0.0
 			moments.append([&"struck", id])
@@ -303,6 +333,64 @@ func _hit(id: int, side: int, hole: Vector3, opens: bool, ball: int, middle: Vec
 		_pushed -= out * 3.2
 	elif Vector2(at.x, at.z).distance_to(middle) < 40.0:
 		shake = minf(shake + 0.04, 0.3)
+
+
+static func _way_of(ship: BattleShip) -> Vector3:
+	var way := ship.way() + ship.shoved
+	return Vector3(way.x, 0, way.y)
+
+
+## Bow into planks: whatever is there flies, and both ships feel it to the top of their masts.
+func _crash(id: int, other: int, side: int, z: float, middle: Vector2) -> void:
+	var ship := _battle.ship(other)
+	var hull := _hull(other)
+	var out := (hull.basis.x * side).normalized()
+	var at := hull * Vector3(side * _fleet.ship_node(other).look.side(1.6, z), 1.6, z)
+	for i: int in 3:
+		_splinters.boards(at + Vector3.UP * (i - 0.5), 14, (out + Vector3.UP * 0.5 * i).normalized(), _way_of(ship) * 0.5, RavenLook.WOOD[i] if ship.boat.corsair else ShipMesh.HULL[1])
+		_dust.append([at + Vector3.UP * i * 0.9, 0.0, 77 + i])
+		_splashes.append([Vector3(at.x, _fleet.water(), at.z) + out.cross(Vector3.UP) * (i - 1) * 1.6, _battle.time(), i, 1.0])
+	_fleet.ship_node(other).sway.hit(side, z / ship.hull.half_long, true)
+	_fleet.ship_node(other).sway.hit(side, z / ship.hull.half_long, true)
+	_fleet.ship_node(id).sway.hit(side, 1.0, true)
+	_hear(&"ram", at)
+	moments.append([&"ram", other])
+	if id == _battle.flag:
+		shake = 0.8
+		_pushed += _hull(id).basis.z.normalized() * 6.0
+
+
+# --- the anchor -------------------------------------------------------------------------------------------------
+
+## It bites there, and the ship of the governor hangs on it by a rope.
+func drop_anchor(at: Vector2) -> void:
+	_anchor = at
+	_rope_out = 0.0
+	_bitten = false
+	_hear(&"anchor", Vector3(at.x, _fleet.water(), at.y))
+
+
+func weigh_anchor() -> void:
+	_anchor = Vector2.INF
+
+
+func _show_rope(delta: float, level: float) -> void:
+	_rope_out = move_toward(_rope_out, 1.0 if _anchor != Vector2.INF else 0.0, delta * 3.2)
+	_rope.visible = _rope_out > 0.02
+	if not _rope.visible:
+		return
+	if _anchor != Vector2.INF:
+		_rope_end = Vector3(_anchor.x, level + Waves.height(_anchor.x, _anchor.y) - 0.2, _anchor.y)
+	var ship := _battle.flagship()
+	var hull := _hull(ship.id)
+	var side := 1.0 if (hull.affine_inverse() * _rope_end).x > 0.0 else -1.0
+	var from := hull * Vector3(side * _fleet.ship_node(ship.id).look.side(ship.hull.bow_rail * 0.62, ship.hull.half_long * 0.72), ship.hull.bow_rail * 0.62, ship.hull.half_long * 0.72)
+	var to := from.lerp(_rope_end, _rope_out)
+	if _rope_out >= 1.0 and not _bitten:
+		_bitten = true
+		for i: int in 2:
+			_splashes.append([_rope_end, _battle.time(), 90 + i, CannonadeView.BIG])
+	_rope.transform = Transform3D(Basis.looking_at(to - from, Vector3.UP), (from + to) * 0.5) * Transform3D(Basis.from_scale(Vector3(0.17, 0.17, from.distance_to(to))), Vector3.ZERO)
 
 
 # --- smoke ----------------------------------------------------------------------------------------------------

@@ -17,6 +17,7 @@ const SLOWLY := 0.3
 const SLOW := 1.25
 const SLOW_LAST := 2.1
 const SELDOM := 7.0
+const SLOW_RAM := 0.9
 ## Who sees a mast come down from that far has something of it (m).
 const SEES := 85.0
 ## After a victory the view goes round the ship by itself (radians per second), once nobody has touched it for a while (s).
@@ -52,6 +53,14 @@ const HITS: Array[Array] = [
 	["Prawie cała salwa! Deski fruwają jak mewy.", "Co za salwa! Kruki liczą dziury na palcach."]]
 const MISSES := ["Pudło! Śledzie składają zażalenie.", "Obok. Morze trafione, Kruki nie.", "Za wcześnie albo za późno. Kanonierzy winią falę."]
 const OUCH := ["Oberwaliśmy! Bosman szuka korka.", "Trafili nas! Zupa się wylała, załoga cała.", "Dziura w burcie! Widok z niej za to piękny."]
+const RAKED := ["Przez rufę! Kula zwiedziła cały okręt.", "W rufę! Kapitan Kruków stracił okna i humor.", "Prosto przez kajutę! Tam była zupa."]
+const RAMMED := ["BUM! Dziobem w burtę! Przepraszamy za parkowanie.", "Taran! Kruki zbierają talerze z pokładu.", "Dziób wytrzymał. Ich półki nie."]
+const DASHES := ["Wszystkie żagle w górę! Nawet obrus!", "Zryw! Trzymajcie kapelusze!", "Cała naprzód! Kucharz dmucha w żagle!"]
+const DASH_RESTS := "Załoga łapie oddech. Zaraz znowu pociągną!"
+const ANCHORS := ["Kotwica za burtę! Trzymać się czegokolwiek!", "Zwrot na kotwicy! Herbata na własną odpowiedzialność!", "Rzucaj! Kręcimy się!"]
+const ANCHOR_RESTS := "Kotwica jeszcze wraca na pokład. Chwilka!"
+const ANCHOR_SLOW := "Za wolno! Kotwica obraca tylko rozpędzony okręt."
+const HINT := "„Zryw” i dziobem w Kruka: taran! „Kotwica” obraca okręt prawie w miejscu, a w rufę boli najbardziej."
 const MAST_OURS := "Czubek masztu poszedł do wody! Trzyma się reszta i załoga."
 const MAST_THEIRS := "Ich maszt się złamał! Teraz pływają wolniej."
 const WON := "Kruk zdejmuje banderę i wciąga koszulę kucharza. Wygrana!"
@@ -103,6 +112,12 @@ var _away := false
 ## Still to be told that one can give orders.
 var _fooled := false
 var _greets := false
+var moves := Manoeuvres.new()
+var _raked_before := 0
+var _rammed := 0
+## The governor has tried a dash or the anchor once; else the boatswain tells about them.
+static var _knows := false
+var _hinted := false
 
 
 func _init(helm_mode: HelmMode, mode: StrollMode) -> void:
@@ -215,6 +230,8 @@ func _moments() -> void:
 		if last:
 			slow = SLOW_LAST
 			_slow_before = 0.0
+		elif m[0] == &"ram":
+			slow = maxf(slow, SLOW_RAM)
 		elif m[0] == &"mast" and _slow_before > SELDOM and s.at.distance_to(_helm_mode.helm.at) < SEES:
 			slow = SLOW
 			_slow_before = 0.0
@@ -303,7 +320,11 @@ func _open(with: SeaBattle) -> void:
 		if s.mast_down:
 			_masts.append(s.id)
 	_strength = battle.flagship().strength
+	_rammed = 0
+	_hinted = false
+	moves.begin()
 	_mode.controls.sail(true, true)
+	_mode.controls.manoeuvre(true)
 	_mode.controls.sails = 0.6
 	var them := battle.nearest_enemy(battle.flagship())
 	_mode.controls.command(not alone)
@@ -340,6 +361,8 @@ func _change_ships() -> void:
 	_since = SHUT * 0.6
 	_count = 0
 	_mode.controls.sail(true, true)
+	_mode.controls.manoeuvre(true)
+	moves.begin()
 	_mode.controls.sails = me.sail
 	_mode.controls.command(battle.line().size() > 1)
 	_mode.rig.yaw = wrapf(helm.yaw + PI, -PI, PI)
@@ -405,13 +428,14 @@ func _sail(rudder: float, delta: float) -> void:
 	var me := battle.flagship()
 	helm.ships.clear()
 	for s: BattleShip in battle.ships:
-		if s != me:
+		if s != me and not battle.rams(s):
 			helm.ships.append([s.at, s.yaw, s.hull.half_long, s.hull.half_width, true])
 	var course := helm.yaw
 	var wish := _mode.controls.sails
 	if me.kicked:
 		me.kicked = false
 		helm.speed = BattleShip.thrown_back(helm.speed)
+	_manoeuvre(delta)
 	helm.step(0.0 if me.struck else rudder, 0.0 if me.struck else wish, delta)
 	if _helm_mode.side:
 		_mode.rig.rotate_by(wrapf(helm.yaw - course, -PI, PI))
@@ -422,6 +446,10 @@ func _sail(rudder: float, delta: float) -> void:
 	for i: int in steps:
 		battle.steer(helm.at, helm.yaw, helm.speed, helm.turning, helm.sail)
 		battle.step()
+		if me.bounced:
+			me.bounced = false
+			moves.dashing = 0.0
+			helm.bounce(SeaBattle.RECOIL)
 	_show_fleet()
 	if state != State.SWAP:
 		_tell()
@@ -449,6 +477,62 @@ func _sail(rudder: float, delta: float) -> void:
 		State.OVER:
 			if battle.state == SeaBattle.State.LOST and _since > SHUT + OPENS + LOSES:
 				go_home()
+
+
+func _manoeuvre(delta: float) -> void:
+	var hung := moves.swinging > 0.0
+	moves.step(delta, _helm_mode.helm)
+	if battle.flagship().struck:
+		moves.swinging = 0.0
+		moves.dashing = 0.0
+		_helm_mode.helm.haste = 1.0
+		_helm_mode.helm.swing = 0.0
+	if hung and moves.swinging <= 0.0:
+		view.weigh_anchor()
+	_mode.controls.show_rest(moves.dash_rest(), moves.swing_rest(), moves.dashing > 0.0, moves.swinging > 0.0)
+
+
+func _may_move() -> bool:
+	return battle != null and state in [State.FIGHT, State.OVER] and not battle.flagship().struck and curtain < 0.6
+
+
+## All the canvas there is, for a few seconds.
+func dash() -> void:
+	if not _may_move():
+		return
+	if not moves.can_dash():
+		if moves.dashing <= 0.0:
+			_mode.controls.note(DASH_RESTS)
+		return
+	_knows = true
+	moves.dash()
+	_mode.controls.sails = 1.0
+	_mode.controls.note(DASHES[randi() % DASHES.size()])
+	_mode._hear(&"gust")
+
+
+## Round the anchor: to where the wheel is turned, else towards the nearest raven. Once more = let go.
+func anchor() -> void:
+	if not _may_move():
+		return
+	var helm := _helm_mode.helm
+	if moves.swinging > 0.0:
+		moves.let_go()
+		view.weigh_anchor()
+		return
+	if not moves.can_anchor(helm):
+		_mode.controls.note(ANCHOR_RESTS if moves.swing_rest() > 0.0 else ANCHOR_SLOW)
+		return
+	_knows = true
+	var wheel := _mode.controls.rudder()
+	var way := -1 if wheel > 0.0 else 1
+	var them := battle.nearest_enemy(battle.flagship())
+	if absf(wheel) < 0.15 and them:
+		var to := them.at - helm.at
+		way = 1 if wrapf(atan2(to.x, to.y) - helm.yaw, -PI, PI) > 0.0 else -1
+	moves.anchor(helm, way)
+	view.drop_anchor(helm.at + Helm.ahead_of(helm.yaw + moves.whole() * 0.5) * (helm.half_long + 7.0))
+	_mode.controls.note(ANCHORS[randi() % ANCHORS.size()])
 
 
 ## Small bars for our ships, the governor's first.
@@ -499,10 +583,19 @@ func _tell() -> void:
 		_fooled = false
 		controls.note(KNOWN)
 		return
+	if battle.rammed > _rammed:
+		_rammed = battle.rammed
+		_strength = me.strength
+		controls.note(RAMMED[randi() % RAMMED.size()])
+		return
+	if not _hinted and not _knows and _since > SHUT + OPENS + 13.0 and battle.ravens() > 0:
+		_hinted = true
+		controls.note(HINT)
+		return
 	if _volley >= 0 and not battle.balls.any(func(b: SeaBattle.Ball) -> bool: return b.from_ship == me.id):
 		_volley = -1
 		var n := battle.hits - _hits_before
-		var list: Array = MISSES if n == 0 else HITS[mini(n, HITS.size()) - 1]
+		var list: Array = MISSES if n == 0 else RAKED if battle.raked > _raked_before else HITS[mini(n, HITS.size()) - 1]
 		controls.note(list[randi() % list.size()])
 		_strength = me.strength
 	elif me.strength <= _strength - BattleShip.HULL_HIT * 2:
@@ -525,7 +618,7 @@ func aim() -> void:
 		_helm_mode.shot = battle.helped(side, rig.yaw + PI - _helm_mode.aside(), _helm_mode.reach())
 		_friend = battle.friend_in_way(battle.flagship(), side, _helm_mode.shot)
 		_target = not _friend and battle.would_hit(battle.flagship(), side, _helm_mode.shot) > 0
-	_mode.controls.gun_word(("Spójrz przed dziób" if Gunnery.bow_gun(boat()) else "Spójrz w bok") if side == 0 else HelmMode.word(side))
+	_mode.controls.gun_word(("Spójrz przed dziób" if Gunnery.bow_gun(boat()) else "Spójrz w bok") if side == 0 else "W rufę!" if _target and battle.would_rake(battle.flagship(), side, _helm_mode.shot) else HelmMode.word(side))
 	_mode.controls.hush(side == 0 or _friend or battle.waits(battle.flagship(), side))
 
 
@@ -547,6 +640,7 @@ func fire() -> void:
 	elif battle.fire(battle.flagship(), side, _helm_mode.shot):
 		_volley = battle.tick()
 		_hits_before = battle.hits
+		_raked_before = battle.raked
 
 
 func show_aim() -> void:
@@ -571,7 +665,7 @@ func offer() -> void:
 		controls.offer("")
 		controls.task("")
 		return
-	controls.offer("Koniec" if trial else "Do domu" if state == State.OVER else "Odwrót", UiTheme.symbol("anchor"))
+	controls.offer("Koniec" if trial else "Do domu" if state == State.OVER else "Odwrót", UiTheme.symbol("house"))
 	if state == State.OVER:
 		controls.task("Bractwo Kruka wiosłuje do domu. My też możemy." if battle.state == SeaBattle.State.WON else "")
 		return

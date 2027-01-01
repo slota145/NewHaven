@@ -47,6 +47,9 @@ var holes: Array = [[] as Array[Vector3], [] as Array[Vector3]]
 ## Balls that went through the sails.
 var torn := 0
 var mast_down := false
+## It has just run into an enemy, and how it is thrown aside itself (m/s, fades).
+var bounced := false
+var shoved := Vector2.ZERO
 ## Its big gun has just pushed it back.
 var kicked := false
 ## The ravens take it for one of theirs, until it fires (RavenPrize).

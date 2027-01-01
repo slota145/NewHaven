@@ -77,6 +77,16 @@ static func hull(look: ShipLook, kind: StringName, war: bool, dress: Dictionary[
 	return out
 
 
+## The same for a single cube that flies out of a side: blue was the belt, gold the trim, everything else planks.
+static func chip(from: Color, paint: StringName) -> Color:
+	if not PAINTS.has(paint):
+		return from
+	var role := 1 if from.b > from.r * 1.2 else 2 if from.get_luminance() > 0.55 else 0
+	var to: Color = PAINTS[paint][role]
+	var shade := clampf(from.get_luminance() / 0.35, 0.84, 1.14) if role == 0 else 1.0
+	return Color(to.r * shade, to.g * shade, to.b * shade, from.a)
+
+
 ## What every face of the hull is, by its place and its colour. All faces are quads (MeshBuilder).
 static func _roles_of(look: ShipLook, kind: StringName, war: bool, plain: ArrayMesh) -> PackedByteArray:
 	var key := "%s %s" % [kind, war]

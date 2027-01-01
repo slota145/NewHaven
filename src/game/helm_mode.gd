@@ -622,7 +622,7 @@ func place(delta: float) -> void:
 		var along := cos(wrapf(_mode.rig.yaw + PI - pose.z, -PI, PI))
 		var k := 1.0 - exp(-delta * 4.0)
 		_mode.rig.tips = lerpf(_mode.rig.tips, -sway.roll * along * TIPS, k) + sin(t * 33.0) * view.shake * 0.012
-		_mode.rig.wider = lerpf(_mode.rig.wider, WIDER * clampf(helm.speed / Helm.TOP, 0.0, 1.2) * (1.0 - _over), k * 0.4)
+		_mode.rig.wider = lerpf(_mode.rig.wider, WIDER * clampf(helm.speed / Helm.TOP, 0.0, 1.9) * (1.0 - _over), k * 0.4)
 	else:
 		_mode.rig.tips = 0.0
 		_mode.rig.wider = move_toward(_mode.rig.wider, 0.0, delta * 12.0)
