@@ -230,11 +230,12 @@ func _practice(sim: Simulation, boat: Boat) -> void:
 	for i: int in Practice.NEXT:
 		sim.step()
 	check(practice.floats(0) or practice.place(0).x < 0.0, "another rope is put out")
+	var others := practice.ran_over()  # another ship may have been there before
 	practice.barrels[0] = [size * 0.5, size + 20.0, -1, sim.tick]
 	boat.track.clear()
 	boat.add_key(sim.tick, Vector2(size * 0.5, size + 20.0), 0.0)
 	sim.step()
-	check(not practice.floats(0) and practice.hits == 3 and practice.ran_over() == 1, "sailing over one does not count")
+	check(not practice.floats(0) and practice.hits == 3 and practice.ran_over() == others + 1, "sailing over one does not count")
 	boat.powder = 2
 	for i: int in Gunnery.length(boat):
 		sim.step()
