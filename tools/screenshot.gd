@@ -1593,6 +1593,8 @@ func _gates(game: Node, out: String, part: String) -> void:
 	if part == "gates_night":
 		sim.tick = 1440 + 23 * 60
 		shots = [["twin", -1, -38, 150.0, 30.0], ["single", 44, -3, 70.0, 22.0], ["water", 6, 14, 20.0, 46.0], ["postern", -24, -36, 160.0, 12.0]]
+	if part == "gates_half":
+		shots = [["twin", -1, -38, 150.0, 26.0], ["single", 44, -3, 70.0, 22.0], ["roof", 34, -28, 120.0, 46.0], ["postern", -24, -36, 190.0, 13.0]]
 	for i: int in shots.size():
 		var s := shots[i]
 		if part.length() == 6 and i % 2 != int(part.ends_with("2")):
@@ -1600,9 +1602,11 @@ func _gates(game: Node, out: String, part: String) -> void:
 		var p := c + Vector2(s[1], s[2])
 		_look_near(game, Vector3(p.x, maxf(sim.region.height_m(floori(p.x), floori(p.y)), sim.region.water_level_m()) + 3.5, p.y), s[3], s[4])
 		await _frames(10)
-		if part == "gates_night":
+		if part in ["gates_night", "gates_half"]:
 			for g: GatesView.Gate in game.roads_view.walls.towers.gates._gates.values():
 				g.open = 0.0
+				if part == "gates_half":
+					g.open = 0.5
 				game.roads_view.walls.towers.gates._show(g)
 		await _frames(3)
 		_save(out, "%s_%s" % [part.trim_suffix("1").trim_suffix("2"), s[0]])

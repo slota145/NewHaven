@@ -270,11 +270,17 @@ func _look() -> void:
 	walls._sim = sim
 	var models := TowerModels.new(walls, sim.region)
 	for t: CastleTower in sim.walls.towers.list.values():
+		var n := 0
+		var f := 0
+		for m: MeshBuilder in models.build(t, false):
+			f += m.triangle_count()
 		for m: MeshBuilder in models.build(t, true):
+			n += m.triangle_count()
 			var whole := true
 			for v: Vector3 in m.vertices:
 				whole = whole and v.is_finite()
 			check(whole, "gate part %d has a whole model" % t.shape)
+		check(n < 14000 and f < 1000, "and it is not too heavy (%d, from afar %d)" % [n, f])
 	walls.free()
 	var view := GatesView.new()
 	view._sim = sim

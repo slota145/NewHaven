@@ -4,6 +4,8 @@ extends "res://tests/test_base.gd"
 
 const W := WallSystem.Kind
 const S := CastleTower.Shape
+## What the player chooses as a tower; the parts of gates are in test_gates.
+const SHAPES: Array[int] = [S.ROUND, S.SQUARE, S.OCTAGON, S.HALF, S.BASTION]
 const T := CastleTower.Top
 
 
@@ -32,7 +34,7 @@ func _flat(free := true) -> Simulation:
 
 
 func _shapes() -> void:
-	for shape: int in S.values():
+	for shape: int in SHAPES:
 		for turn: int in 8:
 			var t := CastleTower.new()
 			t.at = Vector2i(81, 81)
@@ -46,7 +48,7 @@ func _shapes() -> void:
 
 
 func _in_a_wall() -> void:
-	for shape: int in S.values():
+	for shape: int in SHAPES:
 		var sim := _flat()
 		var w := sim.walls
 		w.build(Vector2i(20, 40), Vector2i(70, 40), W.HIGH)
@@ -169,7 +171,7 @@ func _gulls_and_meshes() -> void:
 	var view := WallsView.new()
 	view._sim = sim
 	var models := TowerModels.new(view, sim.region)
-	for shape: int in S.values():
+	for shape: int in SHAPES:
 		for top: int in T.values():
 			sim.walls.towers.build(Vector2i(45, 40), shape, 2, top)
 			var t: CastleTower = sim.walls.towers.list[1]
