@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_iy41m"]
+
+[resource]
+script = ExtResource("1_iy41m")
+id = &"castle_barracks"
+display_name = "Koszary"
+description = "Osiem prycz, ciepły piec i sznur na skarpety. Śpi tu, kto nie ma jeszcze domu, kto mieszka sam, albo kto wraca z nocnej warty i nie chce budzić dzieci. Reszta śpi u siebie. Prycze nie ograniczają liczby żołnierzy. Na drzwiach wisi lista chrapiących, alfabetycznie."
+category = &"castle"
+footprint = Vector2i(12, 10)
+gaps = Array[Rect2i]([Rect2i(7, 6, 5, 4)])
+door = Vector2i(3, 10)
+build_cost = Dictionary[StringName, int]({
+&"planks": 50,
+&"stone": 70,
+&"wood": 24
+})
+build_time = 620
+privilege = &"castle"
+wall_color = Color(0.6, 0.6, 0.58, 1)
+roof_color = Color(0.25, 0.33, 0.47, 1)
+wall_height = 5.0
+open_walls = true

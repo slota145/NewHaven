@@ -58,7 +58,7 @@ func _run() -> void:
 			parts.append(CitizenMeshes.load_of(&"basket"))
 		if id == &"grain":
 			parts = [_sheaf()]
-		elif id in [&"cannon", &"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets", &"woad", &"blue_dye", &"blue_cloth", &"blue_coat", &"powder", &"saltpetre", &"dung"] or id in Crops.KINDS:
+		elif id in [&"cannon", &"stone", &"flour", &"bread", &"hide", &"wood", &"fish", &"leather", &"shoes", &"coat", &"eggs", &"pancakes", &"wool", &"milk", &"cheese", &"cider", &"beer", &"honey", &"mead", &"gingerbread", &"truffles", &"amber", &"salt", &"salted_fish", &"sauerkraut", &"clay", &"pots", &"bricks", &"tar", &"coal", &"ore", &"iron", &"tools", &"fittings", &"grapes", &"wine", &"raisins", &"horse", &"olives", &"oil", &"soap", &"fresh_spices", &"sachets", &"woad", &"blue_dye", &"blue_cloth", &"blue_coat", &"powder", &"saltpetre", &"dung", &"soup"] or id in Crops.KINDS:
 			parts = [_good(id)]
 		await _take(parts, out.path_join("good_%s.png" % id), 32.0, 30.0)
 	await _take([CitizenMeshes.load_of(&"crate_mixed")], out.path_join("good_vegetables.png"), 32.0, 30.0)
@@ -133,6 +133,14 @@ func _run() -> void:
 		if id == Garrison.KEEP:
 			_offsets = [KeepModels.FLAG + Vector3(0, 2.7, 0)]
 			looks.append(ShipMesh.flag())
+		if id == Garrison.CHAPEL:
+			_offsets = [CastleHouseModels.BELL]
+			looks.append(GarrisonView._mesh(&"chapel_bell"))
+		if id == Garrison.BARRACKS:
+			_offsets = []
+			for i: int in 7:
+				_offsets.append(Vector3(1.95 + i * 0.47, CastleHouseModels.LINE_Y - 0.01, CastleHouseModels.LINE_Z))
+				looks.append(GarrisonView._mesh(&"blue_washing" if i in [0, 3, 6] else &"striped_sock"))
 		if id == Garrison.YARD:
 			_offsets = [CourtyardModels.DUMMIES[0], CourtyardModels.DUMMIES[1]]
 			looks.append_array([WatchHouseModels.dummy(0), WatchHouseModels.dummy(1)] as Array[ArrayMesh])
@@ -744,6 +752,8 @@ static func _good(id: StringName) -> ArrayMesh:
 			return DyeWork.in_blue(_good(&"coat"))
 		&"oil", &"soap":
 			OilWork.thing(m, StringName(id + "_big"))
+		&"soup":
+			KitchenWork.thing(m, &"soup_big")
 		&"wine", &"raisins":
 			WineWork.thing(m, StringName(id + "_big"))
 		&"cannon":

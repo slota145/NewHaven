@@ -79,15 +79,16 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"parrot_chat": [["parrot_b"], -17.0, SoundSettings.NATURE],
 	&"mugs": [["mugs_a"], -13.0, SoundSettings.WORK],
 	&"bell": [["bell_a"], -10.0, SoundSettings.INTERFACE],
+	&"chapel_bell": [["bell_a"], -7.0, SoundSettings.WORK],
 	&"tap": [["tap_a", "tap_b"], -16.0, SoundSettings.INTERFACE],
 	&"seal": [["rustle_a", "rustle_b"], -7.0, SoundSettings.INTERFACE],
 	&"place": [["place_a"], -9.0, SoundSettings.INTERFACE],
 	&"done": [["done_b", "done_c"], -11.0, SoundSettings.INTERFACE],
 }
 ## Played slower and so deeper: the one big gun of a gunboat.
-const DEEP: Dictionary[StringName, float] = {&"big_boom": 0.6}
+const DEEP: Dictionary[StringName, float] = {&"big_boom": 0.6, &"chapel_bell": 0.62}
 ## What is heard much farther than everything else (m).
-const FAR_AWAY: Dictionary[StringName, float] = {&"boom": 190.0, &"big_boom": 230.0, &"rocket": 170.0, &"hull_hit": 170.0, &"mast_breaks": 170.0, &"ram": 170.0, &"sail_torn": 110.0, &"ball_splash": 130.0}
+const FAR_AWAY: Dictionary[StringName, float] = {&"boom": 190.0, &"big_boom": 230.0, &"rocket": 170.0, &"hull_hit": 170.0, &"mast_breaks": 170.0, &"ram": 170.0, &"sail_torn": 110.0, &"ball_splash": 130.0, &"chapel_bell": 150.0}
 ## Sounds without an end: [recordings, volume (dB), bus]. Several recordings of different length play together, so that
 ## the ear does not find where they begin again.
 const LOOPS: Dictionary[StringName, Array] = {

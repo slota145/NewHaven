@@ -258,6 +258,42 @@ void vertex() {
 						grip = 0.25;
 						bend = 0.22 - 0.06 * up;
 						nod = 0.25 + 0.05 * sin(TIME * 9.0) * up;
+					} else if (kind == 368) {
+						// at the bell rope: up on the toes with it, and down with all one's weight
+						float pull = 0.5 - 0.5 * cos(a);
+						feet_down = true;
+						hip = vec2(-0.55 * pull);
+						knee = vec2(0.95 * pull);
+						arm = vec2(mix(-2.85, -1.2, pull), mix(-2.7, -1.05, pull));
+						elbow = vec2(mix(-0.12, -1.35, pull));
+						spread = vec2(0.02);
+						grip = 0.2;
+						bend = 0.16 * pull;
+						nod = mix(-0.5, 0.05, pull);
+					} else if (kind == 370) {
+						// a boot over one hand, the cloth goes round and round; then it is held up against the light
+						float look = smoothstep(0.74, 0.82, t) * (1.0 - smoothstep(0.94, 1.0, t));
+						float go = t * TAU * 5.0;
+						arm = vec2(mix(-0.7, -1.35, look), -0.72 + 0.2 * sin(go) * (1.0 - look));
+						elbow = vec2(mix(-1.05, -0.8, look), mix(-1.0 + 0.22 * cos(go), -0.5, look));
+						swing = 0.5 * (1.0 - look);
+						grip = 0.25;
+						bend = 0.2 - 0.16 * look;
+						nod = 0.32 - 0.35 * look;
+						turned = 0.3 * look;
+					} else if (kind == 372) {
+						// the knife goes up and down, then everything is pushed aside with the blade
+						float cut = abs(sin(t * TAU * 3.2)) * (1.0 - smoothstep(0.76, 0.8, t));
+						float away = smoothstep(0.8, 0.86, t) * (1.0 - smoothstep(0.94, 1.0, t));
+						feet_down = true;
+						hip = vec2(-0.08, 0.1);
+						knee = vec2(0.14, 0.05);
+						arm = vec2(-0.62, -0.72 - 0.22 * cut);
+						elbow = vec2(-0.95, -0.8 - 0.4 * cut);
+						swing = 0.3 - 0.75 * away;
+						grip = 0.3;
+						bend = 0.2;
+						nod = 0.34;
 					} else {
 						// a stone goes along the blade over the knees, then a thumb tries the edge
 						float tries = smoothstep(0.78, 0.84, t) * (1.0 - smoothstep(0.94, 1.0, t));

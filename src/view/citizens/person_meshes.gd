@@ -35,13 +35,13 @@ const SOLDIER := &"soldier"
 const CASTLE_SERGEANT := &"castle_sergeant"
 const PADDING := Color("#dcc595")
 const CASTLE_BLUE := Color("#2c4f96")
-const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", &"watch_house", &"powder_mill", &"battery"]
+const TRADES: Array[StringName] = [&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", &"watch_house", &"powder_mill", &"battery", &"castle_kitchen"]
 ## All clothes; the number of an entry is used as a key by CitizensView.
 const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
-	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", ROBE, &"watch_house", SERGEANT, &"powder_mill", &"battery", DIGGER, ENGINEER, RECRUIT, RECRUIT_HELMET, PADDED, SOLDIER, CASTLE_SERGEANT]
+	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", ROBE, &"watch_house", SERGEANT, &"powder_mill", &"battery", DIGGER, ENGINEER, RECRUIT, RECRUIT_HELMET, PADDED, SOLDIER, CASTLE_SERGEANT, &"castle_kitchen"]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug", &"mug_red",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush", &"halberd", &"halberd_lean", &"halberd_lamp", &"wood_sword", &"wood_sword_only", &"shield_rag", &"rammer", &"linstock", &"rag", &"duel_ladle", &"gold_ladle", &"spear", &"spear_lamp", &"spear_lean", &"spear_wood", &"cards", &"spoon", &"sword_whet"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush", &"halberd", &"halberd_lean", &"halberd_lamp", &"wood_sword", &"wood_sword_only", &"shield_rag", &"rammer", &"linstock", &"rag", &"duel_ladle", &"gold_ladle", &"spear", &"spear_lamp", &"spear_lean", &"spear_wood", &"cards", &"spoon", &"sword_whet", &"boot_rag", &"knife"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -619,6 +619,16 @@ static func clothes(outfit: StringName, female: bool) -> Clothes:
 			c.apron = Color("#f1ebdc")
 			c.boots = Color("#8d7560")
 			c.hat = &"flat"
+		&"castle_kitchen":
+			# white with blue stripes, a red neckerchief and a tall hat one sees over every kettle
+			c.shirt = Tint.FIXED
+			c.shirt_color = Color("#f2eee2")
+			c.lower = Tint.FIXED
+			c.lower_color = Color("#3d5a86") if female else Color("#4c5568")
+			c.apron = Color("#dfe6ee")
+			c.bib = true
+			c.boots = Color("#5a3b25")
+			c.hat = &"cook"
 		&"bakery":
 			c.shirt = Tint.FIXED
 			c.shirt_color = Color("#ead9b6")
@@ -1553,6 +1563,12 @@ func _hat(hat: StringName) -> void:
 			_round(f, Color("#d08a3e"), 4.95, 32.2, 33.5, 1.0)
 			_round(f, _light(c, 1.12), 4.8, 33.5, 37.6, 1.0, 0.0, false)
 			_round(f, _light(c, 1.3), 4.3, 37.6, 38.2, 1.0, -0.4)
+		&"cook":
+			_round(f, Color("#2f5596"), 4.9, 31.4, 33.0, 0.7, 0.0, false)
+			_round(f, WHITE, 4.6, 33.0, 36.8, 0.9, 0.0, false)
+			_round(f, WHITE, 6.0, 36.8, 39.4, 1.5, -0.2)
+			_b(Bone.TORSO, f, RED, -3.4, 22.8, -3.6, 3.4, 24.6, 4.2, false)
+			_b(Bone.TORSO, f, _dark(RED, 0.9), -1.3, 19.6, 3.9, 1.3, 23.2, 4.8)
 		&"baker":
 			_round(f, _dark(WHITE, 0.93), 4.75, 31.4, 33.2, 0.7, 0.0, false)
 			_round(f, WHITE, 5.7, 33.2, 35.6, 1.4, 0.0, false)
@@ -2130,6 +2146,15 @@ func _tool(what: StringName) -> void:
 				_b(Bone.FOREARM_L, f, WHITE if i % 2 else _dark(WHITE, 0.92), -X - 1.9 + i * 0.8, 9.4 - 0.25 * absf(i - 1.5), 1.2 + i * 0.12, -X - 0.3 + i * 0.8, 11.9, 1.34 + i * 0.12)
 			_b(t, f, WHITE, X - 0.8, Y - 2.6, 0.9, X + 0.8, Y - 0.2, 1.05)
 			_b(t, f, CASTLE_BLUE, X - 0.3, Y - 1.8, 1.05, X + 0.3, Y - 1.1, 1.1)
+		&"boot_rag":
+			# a boot over the left hand, a cloth in the right one
+			_b(Bone.FOREARM_L, f, LEATHER_DARK, -X - 1.3, Y - 1.2, -0.6, -X + 1.3, Y + 4.4, 2.2)
+			_b(Bone.FOREARM_L, f, LEATHER_DARK, -X - 1.3, Y - 2.6, -0.6, -X + 1.3, Y - 1.0, 4.8)
+			_b(Bone.FOREARM_L, f, _light(LEATHER_DARK, 0.7), -X - 1.4, Y - 3.0, -0.8, -X + 1.4, Y - 2.5, 4.9)
+			_b(t, f, LINEN, X - 1.6, Y - 1.6, -1.0, X + 1.6, Y - 0.2, 1.8)
+		&"knife":
+			_b(t, f, HANDLE, X - 0.4, Y - 0.5, -1.2, X + 0.4, Y + 0.5, 1.8)
+			_b(t, f, _light(STEEL, 1.15), X - 0.2, Y - 1.5, 1.8, X + 0.2, Y + 0.5, 7.0)
 		&"spoon":
 			_b(t, f, _light(HANDLE, 1.2), X - 0.25, Y - 0.6, -1.0, X + 0.25, Y - 0.1, 3.6)
 			_b(t, f, _light(HANDLE, 1.3), X - 0.6, Y - 0.8, 3.6, X + 0.6, Y + 0.1, 5.0)

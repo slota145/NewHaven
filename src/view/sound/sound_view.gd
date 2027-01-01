@@ -219,7 +219,7 @@ func play(what: StringName, at: Vector3, strength := 1.0) -> void:
 		v.stream = SoundBook.stream(recordings[number])
 		v.bus = entry[2]
 		v.volume_db = float(entry[1]) + linear_to_db(strength) + _rng.randf_range(-2.0, 0.5)
-		v.pitch_scale = _rng.randf_range(0.93, 1.07) * SoundBook.DEEP.get(what, 1.0)
+		v.pitch_scale = (1.0 if what == &"chapel_bell" else _rng.randf_range(0.93, 1.07)) * SoundBook.DEEP.get(what, 1.0)
 		v.global_position = at
 		v.max_distance = SoundBook.FAR_AWAY.get(what, REACH)
 		v.unit_size = NEAR * (3.0 if SoundBook.FAR_AWAY.has(what) else 1.0)

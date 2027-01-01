@@ -704,6 +704,7 @@ func demolish(id: int) -> void:
 	_sim.population.on_building_removed(b)
 	# goods waiting in the building go back to the stock
 	_sim.stockpile.add_all(b.input)
+	b.output.erase(Garrison.THICK)  # nobody carries soup away; it is eaten up on the spot
 	_sim.stockpile.add_all(b.output)
 	_fill(b, 0)
 	_sim.spring.mark()

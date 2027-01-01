@@ -2922,7 +2922,7 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return TavernWork.pose(_sim, b, maxi(_turn_of(c, b.id), 0), _seconds)
 	if LeatherWork.does(b.def_id):
 		# at the brewery two push the same bar
-		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, PowderMillModels.MILL] else c.id * 1.7), b.second, b.recipe)
+		return LeatherWork.pose(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), _seconds + (0.0 if b.def_id in [BreweryModels.BREWERY, SaltModels.WORKS, PotteryModels.WORKS, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, PowderMillModels.MILL, KitchenWork.KITCHEN] else c.id * 1.7), b.second, b.recipe)
 	if _cranks(c, b):
 		_cranking[b.id] = at
 		return SawWork.pose(_progress(b), AnnexModels.has(def, b), _seconds)
@@ -3202,7 +3202,7 @@ class Look:
 
 func _look(c: Citizen, inside: Indoors) -> Look:
 	# the feast is no place for working clothes
-	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or inside >= Indoors.BENCH or c.act == Citizen.Act.FEAST or c.act == Citizen.Act.TAVERN or c.act == Citizen.Act.BATH
+	var at_home := inside == Indoors.BED or inside == Indoors.TABLE or inside >= Indoors.BENCH or c.act == Citizen.Act.FEAST or c.act == Citizen.Act.TAVERN or c.act == Citizen.Act.BATH or garrison != null and garrison.undressed(c)
 	if at_home and inside == Indoors.NO:
 		inside = Indoors.TABLE
 	var lamps := c.act == Citizen.Act.LAMPS
@@ -3391,6 +3391,8 @@ static func hair_of(c: Citizen, outfit: StringName) -> int:
 static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 	if c.act == Citizen.Act.SOLDIER:
 		return GarrisonView.tool_of(outfit, pose)
+	if outfit == KitchenWork.KITCHEN and c.act == Citizen.Act.WORK:
+		return KitchenWork.tool_of(pose)
 	if pose >= BatteryView.HAT:
 		return BatteryView.tool_of(pose)
 	if pose >= PowderWork.TIPTOE:

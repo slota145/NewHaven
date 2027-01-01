@@ -164,7 +164,7 @@ static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 	if def.extra_inputs.has(good):
 		return def.extra_inputs[good]
 	if not def.inner_goods.is_empty():
-		return BlackPowder.DUNG_KEPT if good == BlackPowder.DUNG else maxi(def.recipe_inputs.get(good, 0), def.second_inputs.get(good, 0)) * 3
+		return BlackPowder.DUNG_KEPT if good == BlackPowder.DUNG else [def.recipe_inputs, def.second_inputs, def.third_inputs, def.fourth_inputs].map(func(r: Dictionary[StringName, int]) -> int: return r.get(good, 0)).max() * 3
 	if def.third_outputs.has(Battery.GUN) and def.third_inputs.has(good) and not def.recipe_inputs.has(good):
 		return def.third_inputs[good]
 	if not def.recipe_inputs.has(good):

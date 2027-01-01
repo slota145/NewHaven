@@ -436,7 +436,7 @@ func _guard(c: Citizen, work: Building, minute: int) -> void:
 		_home(c, _until_minute(minute, leave if leave > minute else 5 * 60))
 
 
-## Soldiers of the castle: also in shifts, one in three at night; they sleep at home.
+## Soldiers of the castle: also in shifts, one in three at night; they sleep at home or in the barracks.
 func _soldier(c: Citizen, minute: int) -> void:
 	var duty := _sim.garrison.duty(c, minute)
 	var leave := duty.x - _pick(c, 2, 20, true) - 5
@@ -452,10 +452,11 @@ func _soldier(c: Citizen, minute: int) -> void:
 	var up := NightWatch.UP if _sim.garrison.sleeps_in(c) else 7 * 60
 	if minute >= up and minute < mini(LEISURE_END, leave - 30):
 		_leisure(c, minute)
-	elif minute < up and leave > up:
-		_home(c, up - minute)
-	else:
-		_home(c, _until_minute(minute, leave if leave > minute else 5 * 60))
+		return
+	var left := up - minute if minute < up and leave > up else _until_minute(minute, leave if leave > minute else 5 * 60)
+	if (minute < up or minute >= LEISURE_END) and _sim.garrison.to_bunk(c, left):
+		return
+	_home(c, left)
 
 
 ## The next thing to do for the hens, the sheep or the pigs.
@@ -696,6 +697,8 @@ func _leisure(c: Citizen, minute: int) -> void:
 	if not child:
 		left = mini(left, IDLE_TICKS)  # soon ready to carry something
 	if not (child and c.age_days(_sim.tick) < 1.0) and _launch_spot(c, left):
+		return
+	if _sim.garrison.drops_in(c, minute):
 		return
 	if (not child or c.age_days(_sim.tick) > 3.0) and _pick(c, 98, 2) == 0 and _sim.garrison.by_the_fire(c, minute):
 		return

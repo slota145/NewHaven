@@ -4,36 +4,47 @@ extends RefCounted
 ## when the player lets them go they return to their old work. There is no limit; only the clothes and the arms have to be
 ## made first (GearSystem). What there is to do is offered by the castle itself: walls, towers, gates, the courtyard and the
 ## keep; people choose by the time of the day, what they wear, and what they did last. Nothing bad happens without them.
-## Settlers who have the evening off may sit down at the campfire too.
+## Settlers who have the evening off may sit down at the campfire or in the chapel too, and get what is left of the thick soup.
 
-enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM }
+enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL }
 
 const KEEP := &"castle_keep"
 const WELL := &"castle_well"
 const TABLE := &"long_table"
 const YARD := &"training_yard"
 const FIRE := &"campfire"
+const BARRACKS := &"castle_barracks"
+const KITCHEN := &"castle_kitchen"
+const CHAPEL := &"castle_chapel"
+## Made in the kitchen, and only eaten there.
+const THICK := &"soup"
 ## What each building offers: [what, for how many].
 const OFFERS: Dictionary[StringName, Array] = {
 	KEEP: [[Does.DRUM, 1], [Does.TERRACE, 2], [Does.MAP, 2], [Does.POLISH, 1], [Does.NAP, 1]],
 	WELL: [[Does.WELL, 1]],
 	TABLE: [[Does.SOUP, 8], [Does.CARDS, 4]],
 	YARD: [[Does.DUMMY, 2], [Does.BOW, 2], [Does.SPAR, 2], [Does.PUSHUPS, 1], [Does.SHARPEN, 1]],
-	FIRE: [[Does.FIRE, 5]]}
+	FIRE: [[Does.FIRE, 5]],
+	BARRACKS: [[Does.BUNK, 8], [Does.BOOTS, 2], [Does.WASH, 1]],
+	KITCHEN: [[Does.DINNER, 8]],
+	CHAPEL: [[Does.PEW, 12], [Does.BELL, 1]]}
 ## Ticks somebody stays at it, and how many more at most.
 const LASTS: Dictionary[int, Vector2i] = {Does.ENLIST: Vector2i(14, 1), Does.GUARD: Vector2i(75, 50), Does.TOP: Vector2i(60, 40), Does.PATROL: Vector2i(12, 8), Does.GATE: Vector2i(80, 40), Does.TERRACE: Vector2i(60, 40),
 	Does.DUMMY: Vector2i(36, 24), Does.BOW: Vector2i(40, 24), Does.SPAR: Vector2i(40, 16), Does.PUSHUPS: Vector2i(20, 10), Does.SHARPEN: Vector2i(30, 15), Does.POLISH: Vector2i(30, 20),
-	Does.WELL: Vector2i(18, 6), Does.SOUP: Vector2i(34, 12), Does.CARDS: Vector2i(50, 30), Does.FIRE: Vector2i(50, 60), Does.NAP: Vector2i(40, 30), Does.MAP: Vector2i(40, 30), Does.DRUM: Vector2i(60, 30)}
+	Does.WELL: Vector2i(18, 6), Does.SOUP: Vector2i(34, 12), Does.CARDS: Vector2i(50, 30), Does.FIRE: Vector2i(50, 60), Does.NAP: Vector2i(40, 30), Does.MAP: Vector2i(40, 30), Does.DRUM: Vector2i(60, 30),
+	Does.DINNER: Vector2i(30, 12), Does.BUNK: Vector2i(60, 30), Does.BOOTS: Vector2i(35, 20), Does.WASH: Vector2i(40, 15), Does.PEW: Vector2i(45, 40), Does.BELL: Vector2i(22, 6)}
 ## Ticks from the door of a building to the place, where it is more than a step.
-const WAY_IN: Dictionary[int, int] = {Does.TERRACE: 72, Does.MAP: 34, Does.SOUP: 28, Does.CARDS: 28, Does.DRUM: 16, Does.DUMMY: 26, Does.BOW: 22, Does.SPAR: 20, Does.PUSHUPS: 18, Does.SHARPEN: 22, Does.WELL: 9, Does.POLISH: 12}
+const WAY_IN: Dictionary[int, int] = {Does.TERRACE: 72, Does.MAP: 34, Does.SOUP: 28, Does.CARDS: 28, Does.DRUM: 16, Does.DUMMY: 26, Does.BOW: 22, Does.SPAR: 20, Does.PUSHUPS: 18, Does.SHARPEN: 22, Does.WELL: 9, Does.POLISH: 12,
+	Does.DINNER: 34, Does.BUNK: 30, Does.BOOTS: 24, Does.WASH: 20, Does.PEW: 26, Does.BELL: 12}
 const STEP_IN := 16
 ## How gladly each is done: by day with arms, by day without them, at night.
 const LIKES: Dictionary[int, Vector3] = {Does.GUARD: Vector3(5, 0.7, 5), Does.TOP: Vector3(3, 0.4, 3), Does.PATROL: Vector3(3.5, 0.5, 6), Does.GATE: Vector3(5, 0.4, 5), Does.TERRACE: Vector3(2.5, 0.3, 3),
 	Does.DUMMY: Vector3(2, 5, 0), Does.BOW: Vector3(2, 2, 0), Does.SPAR: Vector3(2.5, 3, 0), Does.PUSHUPS: Vector3(0.8, 3, 0), Does.SHARPEN: Vector3(1.5, 0.7, 0), Does.POLISH: Vector3(1.3, 1, 0),
-	Does.WELL: Vector3(1, 2, 0), Does.CARDS: Vector3(1, 1, 0), Does.NAP: Vector3(0.6, 0.6, 0.3), Does.FIRE: Vector3(0, 0, 2), Does.MAP: Vector3(0.5, 0, 0.3)}
+	Does.WELL: Vector3(1, 2, 0), Does.CARDS: Vector3(1, 1, 0), Does.NAP: Vector3(0.6, 0.6, 0.3), Does.FIRE: Vector3(0, 0, 2), Does.MAP: Vector3(0.5, 0, 0.3),
+	Does.BOOTS: Vector3(1, 1.5, 0.5), Does.WASH: Vector3(0.9, 1.3, 0)}
 const TRAINS: Array[int] = [Does.DUMMY, Does.BOW, Does.SPAR, Does.PUSHUPS]
 ## Not in the rain.
-const DRY: Array[int] = [Does.BOW, Does.SPAR, Does.PUSHUPS, Does.SOUP, Does.CARDS, Does.FIRE, Does.NAP, Does.SHARPEN, Does.POLISH]
+const DRY: Array[int] = [Does.BOW, Does.SPAR, Does.PUSHUPS, Does.SOUP, Does.CARDS, Does.FIRE, Does.NAP, Does.SHARPEN, Does.POLISH, Does.WASH, Does.DINNER]
 ## Metres between two guards on a wall, of a round along it, and how many posts there are at most.
 const APART := 14.0
 const ROUND := 44
@@ -41,6 +52,13 @@ const MOST_POSTS := 24
 ## Soup is ready between these minutes of the day; the campfire burns for everybody from then on.
 const NOON := Vector2i(11 * 60 + 20, 13 * 60 + 40)
 const EVENING := Vector2i(18 * 60, 22 * 60 + 30)
+## From then on neighbours get soup too, until the kettle is washed.
+const LEFTOVERS := Vector2i(12 * 60 + 40, 19 * 60)
+## The bell rings when it is noon and when the evening begins, if somebody comes to ring it within so many minutes.
+const BELLS: Array[int] = [12 * 60, 18 * 60]
+const RINGS_WITHIN := 50
+## The candles in the chapel burn down at that time.
+const CANDLES := 21 * 60 + 30
 ## Ticks between two people who come forward, and the hours they do.
 const EACH := 14
 const CALLS := Vector2i(7 * 60, 18 * 60)
@@ -107,6 +125,12 @@ var _spots: Dictionary[int, Spot] = {}
 var _spots_key := 0
 var _next_call := 0
 var _sergeant := 0
+## The tick of everybody's last bowl of thick soup, and the last ringing (day * 2, one more for the evening).
+var fed: Dictionary[int, int] = {}
+var rung := -1
+## One of our ships has come back from far away: the bell tells everybody.
+var greets := false
+var _out := 0
 var _keeps: Array[Building] = []
 var _keeps_version := -1
 var _told: Dictionary[StringName, bool] = {}
@@ -485,6 +509,11 @@ func next(c: Citizen, left: int) -> bool:
 	var night := _sim.watch.is_night() or duty(c, _sim.calendar.minute_of_day(_sim.tick)).y > 24 * 60
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var busy := _busy()
+	if not night and bell_waits(c) and _take(c, Does.BELL, busy, left):
+		return true
+	if not night and minute >= NOON.x and minute < NOON.y and s.ate != _sim.calendar.day(_sim.tick) and _take(c, Does.DINNER, busy, left):
+		s.ate = _sim.calendar.day(_sim.tick)
+		return true
 	if not night and minute >= NOON.x and minute < NOON.y and s.ate != _sim.calendar.day(_sim.tick) and _take(c, Does.SOUP, busy, left):
 		s.ate = _sim.calendar.day(_sim.tick)
 		return true
@@ -529,8 +558,10 @@ func _take(c: Citizen, does: int, busy: Dictionary[int, bool], left: int) -> boo
 			continue
 		var span := LASTS[does]
 		var lasts := span.x + absi(hash(Vector2i(c.id, _sim.tick))) % span.y
-		if left < travel(spot) * 2 + 10:
+		if left < travel(spot) * 2 + 10 or does == Does.DINNER and not _soup_for_another(spot.building):
 			continue
+		if does == Does.BUNK:
+			lasts = left
 		_begin(c, spot, mini(lasts, left - travel(spot) * 2))
 		return true
 	return false
@@ -563,8 +594,16 @@ func go_on(c: Citizen) -> bool:
 			_sim.routine.stay(c, Citizen.Act.SOLDIER, spot.foot, 1, spot.building)
 			if c.walk:
 				return true
+		if p.does == Does.DINNER and not _bowl(c, spot.building):
+			posts.erase(c.id)
+			return false
+		if p.does == Does.BELL and not greets and _too_early(spot):
+			_sim.routine.stay(c, Citizen.Act.SOLDIER, c.cell, 2, spot.building)
+			return true
 		p.came = _sim.tick
 		p.ends = _sim.tick + travel(spot) * 2 + p.lasts
+		if p.does == Does.BELL:
+			_rings()
 	if _sim.tick >= p.ends:
 		_done(c, p)
 		return false
@@ -576,9 +615,16 @@ func _done(c: Citizen, p: Post) -> void:
 	posts.erase(c.id)
 	var s: Soldier = soldiers.get(c.id)
 	if s and p.does in TRAINS:
-		s.practice += p.lasts
-		if s.practice >= SKILLED and s.practice - p.lasts < SKILLED:
+		# who has eaten well learns half as fast again
+		@warning_ignore("integer_division")
+		var more := p.lasts * 3 / 2 if fed_today(c.id) else p.lasts
+		s.practice += more
+		if s.practice >= SKILLED and s.practice - more < SKILLED:
 			_find_sergeant()
+	if p.does == Does.PEW:
+		# a quiet evening lasts until work is over on the next day
+		@warning_ignore("integer_division")
+		c.rested_until = maxi(c.rested_until, (_sim.tick / GameCalendar.MINUTES_PER_DAY + 1) * GameCalendar.MINUTES_PER_DAY + _sim.balance.work_end_minute)
 
 
 ## Somebody who would like to join goes to the keep.
@@ -602,17 +648,118 @@ func _comes(c: Citizen) -> bool:
 func by_the_fire(c: Citizen, minute: int) -> bool:
 	if minute < EVENING.x or minute >= EVENING.y - 30 or posts.has(c.id):
 		return false
+	if bell_waits(c) and _take(c, Does.BELL, _busy(), EVENING.y - minute):
+		return true
+	# not every evening the same
+	var day := _sim.calendar.day(_sim.tick)
+	if minute < CANDLES - 60 and posmod(hash(Vector2i(c.id, day)), 3) == 0 and _take(c, Does.PEW, _busy(), CANDLES - minute):
+		return true
 	return _take(c, Does.FIRE, _busy(), EVENING.y - minute)
+
+
+## A neighbour with time on their hands gets some of the soup when the soldiers have had theirs, and rings the bell when nobody else does.
+func drops_in(c: Citizen, minute: int) -> bool:
+	if posts.has(c.id) or c.stage == Citizen.Stage.CHILD:
+		return false
+	if bell_waits(c) and _take(c, Does.BELL, _busy(), 120):
+		return true
+	return minute >= LEFTOVERS.x and minute < LEFTOVERS.y and not fed_today(c.id) and posmod(hash(Vector2i(c.id, _sim.calendar.day(_sim.tick) + 7)), 2) == 0 \
+		and _take(c, Does.DINNER, _busy(), LEFTOVERS.y + 60 - minute)
+
+
+## The night in the barracks, for so many minutes: for those without a house, who live alone, or who come from the night
+## watch and would only wake the children. Everybody else sleeps at home.
+func to_bunk(c: Citizen, left: int) -> bool:
+	if not soldiers.has(c.id) or left < 90:
+		return false
+	var h: Household = _sim.population.households.get(c.household_id)
+	if _sim.population.home_of(c) and h and h.members().size() > 1 and not sleeps_in(c):
+		return false
+	return _take(c, Does.BUNK, _busy(), left)
+
+
+func fed_today(id: int) -> bool:
+	return fed.has(id) and _sim.calendar.day(fed[id]) == _sim.calendar.day(_sim.tick)
+
+
+## A bowl is left that nobody is on the way to.
+func _soup_for_another(id: int) -> bool:
+	var b: Building = _sim.buildings.buildings.get(id)
+	if b == null:
+		return false
+	var n: int = b.output.get(THICK, 0)
+	for p: Post in posts.values():
+		var s: Spot = spots().get(p.key)
+		if p.does == Does.DINNER and p.came < 0 and s and s.building == id:
+			n -= 1
+	return n > 0
+
+
+func _bowl(c: Citizen, id: int) -> bool:
+	var b: Building = _sim.buildings.buildings.get(id)
+	if b == null or b.output.get(THICK, 0) <= 0:
+		return false
+	b.output[THICK] -= 1
+	fed[c.id] = _sim.tick
+	_once(&"first_soup", [c.given_name])
+	return true
+
+
+## The bell should ring when somebody who sets out now is there, and nobody else is going.
+func bell_waits(c: Citizen) -> bool:
+	if greets and not _sim.watch.is_night():
+		return true
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	for s: Spot in spots().values():
+		if s.does == Does.BELL:
+			var size := _sim.region.size
+			@warning_ignore("integer_division")
+			var away := Vector2(c.cell % size - s.foot % size, c.cell / size - s.foot / size).length()
+			minute += roundi(away * 1.2 / _sim.balance.walk_speed) + travel(s)
+			break
+	for i: int in BELLS.size():
+		if minute >= BELLS[i] and minute < BELLS[i] + RINGS_WITHIN:
+			return rung < _sim.calendar.day(_sim.tick) * 2 + i
+	return false
+
+
+## Whoever comes to the chapel too early waits in front of it.
+func _too_early(spot: Spot) -> bool:
+	var there := _sim.calendar.minute_of_day(_sim.tick) + travel(spot)
+	return BELLS.any(func(at: int) -> bool: return there >= at - 2 * RINGS_WITHIN and there < at)
+
+
+func _rings() -> void:
+	greets = false
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	for i: int in BELLS.size():
+		if minute >= BELLS[i] - 20:
+			rung = _sim.calendar.day(_sim.tick) * 2 + i
+	_once(&"first_bell")
+
+
+## Our own ships that are out of sight: a candle burns in the chapel for each of them.
+func far_away() -> int:
+	var n := 0
+	for boat: Boat in _sim.fleet.boats.values():
+		n += 1 if boat.phase in [Boat.Phase.VOYAGE, Boat.Phase.AWAY] and not boat.visitor else 0
+	return n
 
 
 # --- every tick ---------------------------------------------------------------------------------------------
 
 func step() -> void:
 	if _sim.tick % 7 == 3:
+		var out := far_away()
+		greets = (greets or out < _out) and _has(CHAPEL)
+		_out = out
 		for id: int in posts.keys():
 			var c: Citizen = _sim.population.citizens.get(id)
 			if c == null or c.act != Citizen.Act.SOLDIER:
 				posts.erase(id)
+		for id: int in fed.keys():
+			if not fed_today(id):
+				fed.erase(id)
 		for id: int in volunteers.keys():
 			if not _sim.population.citizens.has(id) or _sim.tick - volunteers[id] > 600:
 				volunteers.erase(id)
@@ -625,6 +772,13 @@ func step() -> void:
 		_find_sergeant()
 
 
+func _has(id: StringName) -> bool:
+	for s: Spot in spots().values():
+		if s.building and s.does == OFFERS[id][0][0]:
+			return true
+	return false
+
+
 func _once(kind: StringName, args: Array[String] = []) -> void:
 	if not _told.has(kind):
 		_told[kind] = true
@@ -634,12 +788,13 @@ func _once(kind: StringName, args: Array[String] = []) -> void:
 # --- save ---------------------------------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	if soldiers.is_empty() and rested.is_empty() and posts.is_empty() and wanted == 0:
+	if soldiers.is_empty() and rested.is_empty() and posts.is_empty() and wanted == 0 and fed.is_empty() and rung < 0:
 		return {}
 	var at: Array = []
 	for id: int in posts:
 		at.append([id, posts[id].key, posts[id].does, posts[id].lasts, posts[id].came, posts[id].ends])
-	return {"wanted": wanted, "soldiers": _people(soldiers), "rested": _people(rested), "volunteers": volunteers.keys(), "posts": at, "told": _told.keys()}
+	return {"wanted": wanted, "soldiers": _people(soldiers), "rested": _people(rested), "volunteers": volunteers.keys(), "since": volunteers.values(), "posts": at, "told": _told.keys(),
+		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call}
 
 
 static func _people(from: Dictionary[int, Soldier]) -> Array:
@@ -669,8 +824,9 @@ func from_dict(d: Dictionary) -> void:
 	_read(soldiers, d.get("soldiers", []))
 	_read(rested, d.get("rested", []))
 	volunteers.clear()
+	var since: Array = d.get("since", [])
 	for id: Variant in d.get("volunteers", []):
-		volunteers[int(id)] = _sim.tick
+		volunteers[int(id)] = int(since[volunteers.size()]) if volunteers.size() < since.size() else _sim.tick
 	posts.clear()
 	for a: Array in d.get("posts", []):
 		var p := Post.new()
@@ -680,6 +836,13 @@ func from_dict(d: Dictionary) -> void:
 		p.came = int(a[4])
 		p.ends = int(a[5])
 		posts[int(a[0])] = p
+	fed.clear()
+	for id: Variant in d.get("fed", []):
+		fed[int(id)] = _sim.tick
+	rung = int(d.get("rung", -1))
+	greets = bool(d.get("greets", false))
+	_out = int(d.get("out", 0))
+	_next_call = int(d.get("next", 0))
 	_told.clear()
 	for kind: Variant in d.get("told", []):
 		_told[StringName(kind)] = true

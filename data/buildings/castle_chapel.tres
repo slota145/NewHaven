@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_lqihc"]
+
+[resource]
+script = ExtResource("1_lqihc")
+id = &"castle_chapel"
+display_name = "Kaplica"
+description = "Ciche miejsce z kolorowymi oknami i złotym słońcem nad ławkami. W południe i wieczorem ktoś z osady bije w dzwon, a dzwoni się też, gdy nasz statek wraca z daleka. Za każdy statek w drodze pali się tu świeczka. Kto posiedzi tu wieczorem, nazajutrz jest wypoczęty. Mewa na dzwonnicy jest głucha, więc nie narzeka."
+category = &"castle"
+footprint = Vector2i(7, 12)
+gaps = Array[Rect2i]([Rect2i(0, 9, 2, 3), Rect2i(5, 9, 2, 3)])
+door = Vector2i(3, 12)
+build_cost = Dictionary[StringName, int]({
+&"planks": 30,
+&"stone": 110,
+&"wood": 18
+})
+build_time = 760
+wall_color = Color(0.6, 0.6, 0.58, 1)
+roof_color = Color(0.25, 0.33, 0.47, 1)
+wall_height = 5.2
+open_walls = true

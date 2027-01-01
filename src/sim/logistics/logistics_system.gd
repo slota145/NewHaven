@@ -511,7 +511,7 @@ func _best(from: int, only: int, cart := false, food_only := false, takes := 0) 
 				recipe = recipe.merged({ToolKits.GOOD: kit} as Dictionary[StringName, int])
 			for good: StringName in recipe:
 				var food := is_food(good)
-				if food_only and not food:
+				if food_only and not food or not deliver and good in def.inner_goods:
 					continue
 				var count := 0
 				var urgent := false

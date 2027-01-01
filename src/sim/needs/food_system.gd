@@ -91,6 +91,8 @@ func _meal() -> void:
 		var own := mini(h.larder, need)
 		h.larder -= own
 		need -= own
+		# and who has had thick soup in the castle is full
+		need = maxi(need - 2 * h.members().filter(_sim.garrison.fed_today).size(), 0)
 		if need <= have - eaten:
 			eaten += need
 			in_pots += need * _sim.comforts.kitchen(h)

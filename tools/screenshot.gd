@@ -1630,6 +1630,15 @@ func _gates(game: Node, out: String, part: String) -> void:
 
 ## engines = each close up from two sides; engines_work = crews up there at several moments; engines_sea = from afar with targets.
 ## The donjon and the courtyard alone: keep = from four sides, keep_inside, keep_small, keep_site.
+func _near(sim: Simulation, what: StringName, at: Vector2i) -> Vector2i:
+	for r: int in 30:
+		for z: int in range(-r, r + 1):
+			for x: int in range(-r, r + 1):
+				if maxi(absi(x), absi(z)) == r and sim.buildings.check(what, at + Vector2i(x, z), 0) == BuildingSystem.Problem.NONE:
+					return at + Vector2i(x, z)
+	return at
+
+
 func _keep(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
 	sim.setup.free_building = true
@@ -1638,14 +1647,15 @@ func _keep(game: Node, out: String, part: String) -> void:
 	var flattest := 999
 	for z: int in range(70, size - 70, 6):
 		for x: int in range(70, size - 70, 6):
-			var h := sim.region.height_range(Rect2i(x - 16, z - 10, 44, 30))
+			var h := sim.region.height_range(Rect2i(x - 17, z - 8, 44, 38))
 			if h.x > sim.region.water_level + 1 and h.y - h.x < flattest and not sim.region.is_water(x, z):
 				flattest = h.y - h.x
 				camp = Vector2i(x, z)
 	sim.region.remove_trees_in(Rect2i(camp - Vector2i(24, 18), Vector2i(60, 48)))
 	var stand := {}
-	for one: Array in [[&"castle_keep", 0, 0], [&"castle_well", 15, 9], [&"long_table", 15, 3], [&"campfire", 15, -5], [&"training_yard", -12, 4]]:
-		var id := sim.buildings.place(one[0], camp + Vector2i(one[1], one[2]), 0)
+	for one: Array in [[&"castle_keep", 0, 0], [&"castle_well", 15, 9], [&"long_table", 15, 3], [&"campfire", 15, -5], [&"training_yard", -12, 4],
+			[&"castle_barracks", -15, 16], [&"castle_kitchen", 2, 17], [&"castle_chapel", 17, 16]]:
+		var id := sim.buildings.place(one[0], _near(sim, one[0], camp + Vector2i(one[1], one[2])), 0)
 		print("triangles ", one[0], " ", id)
 		stand[one[0]] = sim.buildings.buildings.get(id)
 	while part != "keep_site" and (sim.calendar.minute_of_day(sim.tick) != 640 or sim.buildings.buildings.values().any(func(b: Building) -> bool: return not b.done)) or sim.calendar.minute_of_day(sim.tick) != 640:
@@ -1667,6 +1677,20 @@ func _keep(game: Node, out: String, part: String) -> void:
 			_look_near(game, at + [Vector3(3.5, 2.5, 0), Vector3(-2.5, 7.4, -2)][i % 2], 25.0 + 160.0 * (i / 2), 11.0)
 			await _frames(60 if i == 0 else 20)
 			_save(out, "keep_inside_%d" % i)
+	elif part in ["keep_barracks", "keep_kitchen", "keep_chapel"]:
+		# from four sides, inside from two, and the site
+		var b: Building = stand[StringName("castle_" + part.trim_prefix("keep_"))]
+		var middle := Vector3(b.middle().x, b.base_height * 0.25, b.middle().y)
+		for i: int in 4:
+			_look_near(game, middle + Vector3(0, 2.8, 0), [25.0, 115.0, 205.0, 300.0][i], 19.0)
+			await _frames(25)
+			_save(out, "%s_%d" % [part, i])
+		b.started_tick = sim.tick - 10000
+		game.buildings_view.open(b.id)
+		for i: int in 2:
+			_look_near(game, middle + Vector3(0, 1.0, 0), 20.0 + 180.0 * i, 13.0)
+			await _frames(60 if i == 0 else 20)
+			_save(out, "%s_inside_%d" % [part, i])
 	elif part == "keep_small":
 		var i := 0
 		for id: StringName in [&"castle_well", &"long_table", &"campfire", &"training_yard"]:
@@ -1703,19 +1727,27 @@ func _garrison(game: Node, out: String, part: String) -> void:
 	sim.region.remove_trees_in(Rect2i(camp - Vector2i(26, 18), Vector2i(64, 54)))
 	sim.population.add_settlers(20, 2)
 	sim.walls.build(camp + Vector2i(-20, -8), camp + Vector2i(30, -8), WallSystem.Kind.HIGH)
-	sim.walls.build(camp + Vector2i(30, -8), camp + Vector2i(30, 24), WallSystem.Kind.HIGH)
+	sim.walls.build(camp + Vector2i(30, -8), camp + Vector2i(30, 4 if (part.contains("houses") or part.contains("cook")) else 24), WallSystem.Kind.HIGH)
 	sim.walls.build(camp + Vector2i(-20, -8), camp + Vector2i(-20, 24), WallSystem.Kind.LOW)
 	sim.walls.towers.build(camp + Vector2i(30, -8), CastleTower.Shape.ROUND, 1, CastleTower.Top.BATTLEMENTS)
-	sim.walls.build(camp + Vector2i(-20, 24), camp + Vector2i(30, 24), WallSystem.Kind.HIGH)
-	sim.walls.towers.build_gate(camp + Vector2i(5, 24), 0, 1, CastleTower.Top.BATTLEMENTS)
-	for one: Array in [[&"castle_keep", 0, 0], [&"castle_well", 15, 9], [&"long_table", 15, 3], [&"campfire", 15, -4], [&"training_yard", -14, 4]]:
-		print("triangles ", one[0], " ", sim.buildings.place(one[0], camp + Vector2i(one[1], one[2]), 0))
+	if not (part.contains("houses") or part.contains("cook")):
+		sim.walls.build(camp + Vector2i(-20, 24), camp + Vector2i(30, 24), WallSystem.Kind.HIGH)
+		sim.walls.towers.build_gate(camp + Vector2i(5, 24), 0, 1, CastleTower.Top.BATTLEMENTS)
+	for one: Array in [[&"castle_keep", 0, 0], [&"castle_well", 15, 9], [&"long_table", 15, 3], [&"campfire", 15, -4], [&"training_yard", -14, 4],
+			[&"castle_barracks", -17, 13], [&"castle_kitchen", -3, 13], [&"castle_chapel", 22, 9]]:
+		print("triangles ", one[0], " ", sim.buildings.place(one[0], _near(sim, one[0], camp + Vector2i(one[1], one[2])), 0))
 	var G := sim.garrison
 	var night := part.ends_with("_night") or part.contains("fire")
 	G.call_for(14)
+	var kitchen: Building = null
 	var until := 1440 * 2 + (21 * 60 if night else 640)
 	while sim.tick < until:
 		sim.step()
+		if sim.tick % 60 == 0:
+			for b: Building in sim.buildings.buildings.values():
+				if b.def_id == Garrison.KITCHEN:
+					kitchen = b
+					b.input = {&"fish": 8, &"beans": 8, &"cabbages": 8, &"mushrooms": 8}
 		if sim.tick == 1440 * 2 - 300:
 			var n := 0
 			for s: Garrison.Soldier in G.soldiers.values():
@@ -1747,48 +1779,108 @@ func _garrison(game: Node, out: String, part: String) -> void:
 		_save(out, "g_bar")
 		return
 	# everybody to their places
-	var what := part.trim_prefix("garrison_").trim_suffix("_night")
-	var kinds: Array = {"walls": [1, 2, 3, 4], "yard": [6, 7, 8, 9, 10], "table": [13], "cards": [14], "fire": [15], "keep": [5, 11, 16, 18], "well": [12], "map": [17]}[what]
-	G.posts.clear()
-	var ids := G.soldiers.keys()
-	for id: int in ids:
-		var c: Citizen = sim.population.citizens[id]
-		c.walk = null
-		c.act = Citizen.Act.STROLL
-	var at := 0
-	for kind: int in kinds:
-		var many := 0
-		for s: Garrison.Spot in G.spots().values():
-			if s.does != kind or at >= ids.size() or not G._reached(s) or many >= (2 if what == "walls" else 8):
+	var whats: Array = [part.trim_prefix("garrison_").trim_suffix("_night")]
+	if whats == ["houses"]:
+		whats = ["boots", "chapel"]
+	for what: String in whats:
+		var kinds: Array = {"walls": [1, 2, 3, 4], "yard": [6, 7, 8, 9, 10], "table": [13], "cards": [14], "fire": [15], "keep": [5, 11, 16, 18], "well": [12], "map": [17], "bunk": [20], "boots": [21, 22], "dinner": [19], "chapel": [23], "bell": [24], "cook": []}[what]
+		G.posts.clear()
+		var ids := G.soldiers.keys()
+		for id: int in ids:
+			var c: Citizen = sim.population.citizens[id]
+			c.walk = null
+			c.act = Citizen.Act.STROLL
+		var at := 0
+		for kind: int in kinds:
+			var many := 0
+			for s: Garrison.Spot in G.spots().values():
+				if s.does != kind or at >= ids.size() or not G._reached(s) or many >= (2 if what == "walls" else 8):
+					continue
+				many += 1
+				var p := Garrison.Post.new()
+				p.key = s.key
+				p.does = s.does
+				p.lasts = 200
+				p.came = sim.tick - G.travel(s) - (37 if what != "way" else 0)
+				p.ends = p.came + 2 * G.travel(s) + 200
+				G.posts[ids[at]] = p
+				var c: Citizen = sim.population.citizens[ids[at]]
+				c.act = Citizen.Act.SOLDIER
+				c.cell = s.foot
+				c.until_tick = sim.tick + 900
+				at += 1
+		if what == "map":
+			game.buildings_view.open(G.keeps()[0].id)
+		if what == "dinner":
+			kitchen.output[Garrison.THICK] = 9
+		for b: Building in sim.buildings.buildings.values():
+			if b.def_id == {"bunk": Garrison.BARRACKS, "boots": Garrison.BARRACKS, "chapel": Garrison.CHAPEL, "bell": Garrison.CHAPEL, "cook": Garrison.KITCHEN}.get(what, &"") and (what == "chapel" or not part.ends_with("_night")):
+				if what != "bell":
+					game.buildings_view.open(b.id)
+				var middle := Vector3(b.middle().x, b.base_height * 0.25 + 1.0, b.middle().y)
+				for k: int in 3:
+					_look_near(game, middle + Vector3(0, 4.0 if what == "bell" and k == 0 else 0.0, 0), [25.0, 200.0, 290.0][k], 12.0)
+					await _frames(40 if k == 0 else 10)
+					_save(out, "g_%s_all_%d" % [what, k])
+					sim.step()
+		if what == "cook":
+			print("triangles cook ", kitchen.workers, " ", kitchen.status, " ", kitchen.input, kitchen.output)
+			var middle := Vector3(kitchen.middle().x, kitchen.base_height * 0.25 + 1.2, kitchen.middle().y)
+			for k: int in 12:
+				kitchen.output.clear()
+				_look_near(game, middle + Vector3(0.5, 0, -1.5), [20.0, 65.0, -25.0][k % 3], 5.0)
+				await _frames(24 if k == 0 else 10)
+				_save(out, "g_cook_%d" % k)
+				for j: int in 5:
+					sim.step()
+		if what == "chapel":
+			# six ships far away: a candle for each
+			for n: int in 6:
+				var boat := Boat.new()
+				boat.id = 9000 + n
+				boat.phase = Boat.Phase.VOYAGE
+				sim.fleet.boats[boat.id] = boat
+			for b: Building in sim.buildings.buildings.values():
+				if b.def_id == Garrison.CHAPEL:
+					var far := BuildingModels.within(b, Transform3D(Basis.IDENTITY, CastleHouseModels.CANDLES + Vector3(-0.6, 0.9, 0))).origin
+					for k: int in 2:
+						_look_near(game, far, [20.0, -35.0][k], 4.0)
+						await _frames(20)
+						_save(out, "g_chapel_candles_%d" % k)
+			for n: int in 6:
+				sim.fleet.boats.erase(9000 + n)
+		if what == "bell":
+			# up at the bell, from as low as the walk, at four moments of the swing
+			for b: Building in sim.buildings.buildings.values():
+				if b.def_id == Garrison.CHAPEL:
+					game.rig.set_process(false)
+					var bell := Vector3(b.middle().x, b.base_height * 0.25 + 6.4, b.middle().y + 3.6)
+					for k: int in 4:
+						root.get_camera_3d().look_at_from_position(bell + [Vector3(2.5, -2.5, 6.5), Vector3(-5.5, -1.0, 4.5)][k % 2], bell)
+						await _frames(8)
+						_save(out, "g_bell_top_%d" % k)
+						sim.step()
+					game.rig.set_process(true)
+		if what == "bell":
+			for b: Building in sim.buildings.buildings.values():
+				if b.def_id == Garrison.CHAPEL:
+					game.buildings_view.open(b.id)
+		var shown := 0
+		for id: int in G.posts:
+			if whats.size() > 1 and shown >= 4:
+				break
+			shown += 1
+			var p := G.posts[id]
+			if p.does == 8 and G.spots()[p.key].index == 1 or p.does in [13, 15] and G.spots()[p.key].index % 3 > 0:
 				continue
-			many += 1
-			var p := Garrison.Post.new()
-			p.key = s.key
-			p.does = s.does
-			p.lasts = 200
-			p.came = sim.tick - G.travel(s) - (37 if what != "way" else 0)
-			p.ends = p.came + 2 * G.travel(s) + 200
-			G.posts[ids[at]] = p
-			var c: Citizen = sim.population.citizens[ids[at]]
-			c.act = Citizen.Act.SOLDIER
-			c.cell = s.foot
-			c.until_tick = sim.tick + 900
-			at += 1
-	if what == "map":
-		game.buildings_view.open(G.keeps()[0].id)
-	for id: int in G.posts:
-		var p := G.posts[id]
-		if p.does == 8 and G.spots()[p.key].index == 1 or p.does in [13, 15] and G.spots()[p.key].index % 3 > 0:
-			continue
-		var how: Array = game.garrison_view.look(sim.population.citizens[id], float(sim.tick), 1.0)
-		var place: Vector4 = how[0]
-		for k: int in 3:
-			_look_near(game, Vector3(place.x, place.y + 1.0, place.z), rad_to_deg(place.w) + [35.0, -60.0, 150.0][k], 4.6 if what != "table" else 6.0)
-			await _frames(24 if k == 0 else 8)
-			_save(out, "g_%s_%d_%d_%d" % [what, p.does, id, k])
-			for j: int in 2:
-				sim.step()
-
+			var how: Array = game.garrison_view.look(sim.population.citizens[id], float(sim.tick), 1.0)
+			var place: Vector4 = how[0]
+			for k: int in 3:
+				_look_near(game, Vector3(place.x, place.y + 1.0, place.z), rad_to_deg(place.w) + [35.0, -60.0, 150.0][k], 4.6 if what != "table" else 6.0)
+				await _frames(24 if k == 0 else 8)
+				_save(out, "g_%s_%d_%d_%d" % [what, p.does, id, k])
+				for j: int in 2:
+					sim.step()
 
 func _engines(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation

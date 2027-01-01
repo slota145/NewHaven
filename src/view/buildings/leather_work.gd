@@ -37,12 +37,14 @@ const LAP := Vector3(0.0, 0.74, 0.34)
 
 
 static func does(id: StringName) -> bool:
-	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, PowderMillModels.MILL, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE]
+	return id in [LeatherModels.TANNERY, LeatherModels.SHOEMAKER, TailorModels.TAILOR, DairyModels.DAIRY, ApiaryModels.APIARY, SaltModels.WORKS, PotteryModels.WORKS, TarModels.YARD, PowderMillModels.MILL, WineryModels.WINERY, OilMillModels.MILL_HOUSE, SpiceHouseModels.HOUSE, DyeHouseModels.HOUSE, MineModels.MINE, IronModels.WORKS, ForgeModels.FORGE, BreweryModels.BREWERY, TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE, KitchenWork.KITCHEN]
 
 
 ## Where the worker of this turn (0 = the first of those at work) stands: x, z and the direction (degrees).
 ## second: it works by its second recipe (Building.second); recipe: its number.
 static func place(id: StringName, turn: int, p: float, second := false, recipe := 0) -> Vector3:
+	if id == KitchenWork.KITCHEN:
+		return KitchenWork.place(p)
 	if id == BreweryModels.BREWERY:
 		return BreweryWork.place(turn, p, second)
 	if id == DairyModels.DAIRY:
@@ -82,6 +84,8 @@ static func place(id: StringName, turn: int, p: float, second := false, recipe :
 
 ## The pose; `time` in seconds (stands still while the game is paused).
 static func pose(id: StringName, turn: int, p: float, time: float, second := false, recipe := 0) -> float:
+	if id == KitchenWork.KITCHEN:
+		return KitchenWork.pose(p, time)
 	if id == BreweryModels.BREWERY:
 		return BreweryWork.pose(turn, p, time, second)
 	if id == DairyModels.DAIRY:
@@ -140,6 +144,8 @@ static func seat(pose_now: float) -> float:
 
 ## What a tanner has in the arms on the way from one place to the next.
 static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringName:
+	if id == KitchenWork.KITCHEN:
+		return KitchenWork.carries(p)
 	if id == BreweryModels.BREWERY:
 		return BreweryWork.carries(turn, p, recipe)
 	if id == DairyModels.DAIRY:
@@ -172,6 +178,8 @@ static func carries(id: StringName, turn: int, p: float, recipe := 0) -> StringN
 static func things(b: Building, p: float, walking: bool, time: float) -> Array[Array]:
 	if b.def_id in [TavernModels.TAVERN, InnModels.INN, FishMarketModels.MARKET, HarbourOfficeModels.OFFICE, BathModels.HOUSE, WatchHouseModels.HOUSE, BatteryModels.BATTERY]:
 		return []
+	if b.def_id == KitchenWork.KITCHEN:
+		return KitchenWork.things(b, p, walking, time)
 	if b.def_id == DairyModels.DAIRY:
 		return DairyWork.things(b, p, walking, time)
 	if b.def_id == ApiaryModels.APIARY:

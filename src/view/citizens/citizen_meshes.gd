@@ -444,6 +444,9 @@ static func load_of(good: StringName) -> ArrayMesh:
 			BatteryModels.thing(b, good)
 		&"gambeson", &"arms":
 			GarrisonView.thing(b, good)
+		&"soup", &"soup_cut", &"soup_tray", &"soup_bowl_0", &"soup_bowl_1", &"soup_bowl_2", &"soup_bowl_3", &"soup_bits_0", &"soup_bits_1", &"soup_bits_2", &"soup_bits_3", \
+				&"soup_whole_0", &"soup_whole_1", &"soup_whole_2", &"soup_whole_3":
+			KitchenWork.thing(b, good)
 		&"blast_shield", &"blast_stone", &"fuse", &"flash":
 			BlastWork.thing(b, good)
 		&"grapes", &"grapes_empty", &"grape_bunch", &"grape", &"vine_leaf", &"grape_hod", &"grape_hod_empty":

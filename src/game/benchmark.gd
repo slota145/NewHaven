@@ -21,12 +21,13 @@ const MORE: Array[Array] = [
 	[&"sheep_pasture", &"pig_pen", &"cow_pasture", &"coop", &"brewery", &"hop_garden", &"tavern", &"inn", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"vineyard", &"winery", &"ore_mine", &"iron_works", &"forge", &"stud", &"olive_grove", &"oil_mill", &"bathhouse", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"watch_house", &"powder_mill"]]
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office", &"battery"]
 ## Inside the walls: where they stand in the castle.
-const COURT: Dictionary[StringName, Vector2i] = {&"castle_keep": Vector2i(21, 9), &"training_yard": Vector2i(6, 15), &"castle_well": Vector2i(17, 13), &"long_table": Vector2i(15, 24), &"campfire": Vector2i(8, 25)}
+const COURT: Dictionary[StringName, Vector2i] = {&"castle_keep": Vector2i(21, 9), &"training_yard": Vector2i(6, 15), &"castle_well": Vector2i(17, 13), &"long_table": Vector2i(15, 24), &"campfire": Vector2i(8, 25),
+	&"castle_barracks": Vector2i(43, 5), &"castle_kitchen": Vector2i(33, 23), &"castle_chapel": Vector2i(35, 8)}
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 27
+const TEST := 28
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0
@@ -342,7 +343,7 @@ func _build_castle() -> void:
 	var sim := runner.simulation
 	var W := WallSystem.Kind
 	for at: Vector2i in [Vector2i(-84, -64), Vector2i(40, -64), Vector2i(-84, 30), Vector2i(40, 30), Vector2i(-130, -20), Vector2i(90, -20)]:
-		var r := Rect2i(_centre + at, Vector2i(44, 36))
+		var r := Rect2i(_centre + at, Vector2i(60, 36))
 		if not Rect2i(4, 4, sim.region.size - 8, sim.region.size - 8).encloses(r) or not _free(sim, r) or _by_water(sim, r):
 			continue
 		var a := r.position
@@ -365,7 +366,13 @@ func _build_castle() -> void:
 			e.phase = CastleEngine.Phase.READY
 		# the donjon, what stands in the courtyard, and those who live there
 		for id: StringName in COURT:
-			sim.buildings.place(id, a + COURT[id], 0)
+			# a few steps aside where a rock lies
+			for i: int in 15 * 15:
+				@warning_ignore("integer_division")
+				var aside := Vector2i(i % 15, i / 15)
+				aside = Vector2i((aside.x + 1) / 2 * (1 if aside.x % 2 else -1), (aside.y + 1) / 2 * (1 if aside.y % 2 else -1))
+				if sim.buildings.place(id, a + COURT[id] + aside, 0):
+					break
 		# a moat around it, wet where it can be, and stakes before the gate
 		var c := a - Vector2i(7, 7)
 		var d := b + Vector2i(7, 7)

@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_ugawe"]
+
+[resource]
+script = ExtResource("1_ugawe")
+id = &"castle_kitchen"
+display_name = "Kuchnia zamkowa"
+description = "Wielki komin, ceglany piec i okienko, przez które podaje się miski. Kucharz bierze z magazynu ryby, groch, kapustę albo grzyby i gotuje z nich gęstą zupę: z czterech porcji robi sześć. Żołnierz po takiej zupie ćwiczy o połowę szybciej. Gdy wojsko już zjadło, na zupę wpadają sąsiedzi. Kto zjadł tutaj, ten nie jada wieczorem w domu. Grochówka jest w czwartki. Kucharz uważa, że często jest czwartek."
+category = &"castle"
+footprint = Vector2i(11, 9)
+gaps = Array[Rect2i]([Rect2i(0, 0, 2, 2)])
+door = Vector2i(8, 9)
+build_cost = Dictionary[StringName, int]({
+&"planks": 34,
+&"stone": 80,
+&"wood": 20
+})
+build_time = 560
+workers = 1
+job_male = "kucharz"
+job_female = "kucharka"
+recipe_inputs = Dictionary[StringName, int]({
+&"fish": 4
+})
+recipe_outputs = Dictionary[StringName, int]({
+&"soup": 6
+})
+recipe_time = 45
+second_inputs = Dictionary[StringName, int]({
+&"beans": 4
+})
+second_outputs = Dictionary[StringName, int]({
+&"soup": 6
+})
+third_inputs = Dictionary[StringName, int]({
+&"cabbages": 4
+})
+third_outputs = Dictionary[StringName, int]({
+&"soup": 6
+})
+fourth_inputs = Dictionary[StringName, int]({
+&"mushrooms": 4
+})
+fourth_outputs = Dictionary[StringName, int]({
+&"soup": 6
+})
+buffer_cycles = 4
+privilege = &"castle"
+inner_goods = Array[String](["soup"])
+wall_color = Color(0.6, 0.6, 0.58, 1)
+roof_color = Color(0.25, 0.33, 0.47, 1)
+wall_height = 4.6
+open_walls = true
+work_spots = Array[Vector3]([Vector3(1.6, -2.35, 180)])
+work_poses = Array[String](["stand"])

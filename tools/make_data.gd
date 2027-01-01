@@ -297,6 +297,21 @@ func _initialize() -> void:
 	_building(&"campfire", "Ognisko", &"castle", Vector2i(5, 5), {&"wood": 6, &"stone": 4}, 40,
 		"Kamienny krąg i kłody do siedzenia. Wieczorem siadają tu żołnierze i sąsiedzi, ktoś przynosi lutnię, a ktoś inny historię, która z każdym wieczorem robi się dłuższa. Może stać na dziedzińcu albo między domami.",
 		Color(0.6, 0.6, 0.6), Color(0.6, 0.4, 0.25), 0.6, false, {}, [], {"open": true})
+	_building(&"castle_barracks", "Koszary", &"castle", Vector2i(12, 10), {&"wood": 24, &"planks": 50, &"stone": 70}, 620,
+		"Osiem prycz, ciepły piec i sznur na skarpety. Śpi tu, kto nie ma jeszcze domu, kto mieszka sam, albo kto wraca z nocnej warty i nie chce budzić dzieci. Reszta śpi u siebie. Prycze nie ograniczają liczby żołnierzy. Na drzwiach wisi lista chrapiących, alfabetycznie.",
+		Color(0.6, 0.6, 0.58), Color(0.25, 0.33, 0.47), 5.0, false, {}, [],
+		{"open": true, "privilege": &"castle", "gaps": [Rect2i(7, 6, 5, 4)], "door": Vector2i(3, 10)})
+	_building(&"castle_kitchen", "Kuchnia zamkowa", &"castle", Vector2i(11, 9), {&"wood": 20, &"planks": 34, &"stone": 80}, 560,
+		"Wielki komin, ceglany piec i okienko, przez które podaje się miski. Kucharz bierze z magazynu ryby, groch, kapustę albo grzyby i gotuje z nich gęstą zupę: z czterech porcji robi sześć. Żołnierz po takiej zupie ćwiczy o połowę szybciej. Gdy wojsko już zjadło, na zupę wpadają sąsiedzi. Kto zjadł tutaj, ten nie jada wieczorem w domu. Grochówka jest w czwartki. Kucharz uważa, że często jest czwartek.",
+		Color(0.6, 0.6, 0.58), Color(0.25, 0.33, 0.47), 4.6, false,
+		{"workers": 1, "inputs": {&"fish": 4}, "outputs": {&"soup": 6}, "second": [{&"beans": 4}, {&"soup": 6}], "third": [{&"cabbages": 4}, {&"soup": 6}], "fourth": [{&"mushrooms": 4}, {&"soup": 6}], "time": 45, "buffer": 4,
+		"inner": ["soup"], "privilege": &"castle", "jobs": ["kucharz", "kucharka"]}, [],
+		{"open": true, "spots": [Vector3(1.6, -2.35, 180)], "poses": ["stand"],
+		"gaps": [Rect2i(0, 0, 2, 2)], "door": Vector2i(8, 9)})
+	_building(&"castle_chapel", "Kaplica", &"castle", Vector2i(7, 12), {&"wood": 18, &"planks": 30, &"stone": 110}, 760,
+		"Ciche miejsce z kolorowymi oknami i złotym słońcem nad ławkami. W południe i wieczorem ktoś z osady bije w dzwon, a dzwoni się też, gdy nasz statek wraca z daleka. Za każdy statek w drodze pali się tu świeczka. Kto posiedzi tu wieczorem, nazajutrz jest wypoczęty. Mewa na dzwonnicy jest głucha, więc nie narzeka.",
+		Color(0.6, 0.6, 0.58), Color(0.25, 0.33, 0.47), 5.2, false, {}, [],
+		{"open": true, "gaps": [Rect2i(0, 9, 2, 3), Rect2i(5, 9, 2, 3)], "door": Vector2i(3, 12)})
 	_building(&"powder_mill", "Prochownia", &"guard", Vector2i(16, 13), {&"wood": 30, &"planks": 30, &"stone": 70}, 720,
 		"Trzy osobne domki za ziemnymi wałami, daleko od domów i ognia. Pasterze przywożą tu obornik, z którego na grządkach rośnie biała saletra. Potem trzeba ją zmielić z węglem drzewnym ze smolarni, przesiać i odnieść beczkę na palcach do piwniczki. Chodzi się tu w filcowych kapciach. Proch przyda się w kamieniołomie i na fajerwerki w święto plonów. Czasem coś zrobi „puff” i prochmistrz wraca do domu czarny jak kominiarz.",
 		Color(0.6, 0.6, 0.6), Color(0.76, 0.56, 0.33), 3.6, false,
@@ -582,6 +597,7 @@ func _guests() -> void:
 	_good(&"woad", "Liście urzetu", &"goods", Color(0.33, 0.55, 0.47))
 	_good(&"blue_dye", "Błękitny barwnik", &"goods", Color(0.16, 0.33, 0.7))
 	_good(&"blue_cloth", "Błękitne sukno", &"goods", Color(0.25, 0.45, 0.8))
+	_good(&"soup", "Gęsta zupa", &"food", Color(0.79, 0.55, 0.23))
 	_good(&"gambeson", "Przeszywanice", &"goods", Color(0.84, 0.76, 0.58))
 	_good(&"arms", "Hełmy i włócznie", &"goods", Color(0.6, 0.66, 0.72))
 	_good(&"blue_coat", "Błękitne płaszcze", &"goods", Color(0.2, 0.38, 0.72))

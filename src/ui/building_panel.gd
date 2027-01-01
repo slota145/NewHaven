@@ -476,7 +476,33 @@ func _add_garrison(lines: PackedStringArray, b: Building) -> void:
 
 const DOING: Dictionary[int, String] = {Garrison.Does.ENLIST: "zgłaszają się", Garrison.Does.GUARD: "warta na murze", Garrison.Does.TOP: "warta na wieży", Garrison.Does.PATROL: "obchód", Garrison.Does.GATE: "straż przy bramie",
 	Garrison.Does.TERRACE: "widok z tarasu", Garrison.Does.DUMMY: "walka z kukłą", Garrison.Does.BOW: "strzelanie z łuku", Garrison.Does.SPAR: "szermierka", Garrison.Does.PUSHUPS: "pompki", Garrison.Does.SHARPEN: "ostrzenie broni",
-	Garrison.Does.POLISH: "czyszczenie tarczy", Garrison.Does.WELL: "woda ze studni", Garrison.Does.SOUP: "zupa", Garrison.Does.CARDS: "karty", Garrison.Does.FIRE: "ognisko", Garrison.Does.NAP: "drzemka", Garrison.Does.MAP: "narada nad mapą", Garrison.Does.DRUM: "nabór z bębnem"}
+	Garrison.Does.POLISH: "czyszczenie tarczy", Garrison.Does.WELL: "woda ze studni", Garrison.Does.SOUP: "zupa", Garrison.Does.CARDS: "karty", Garrison.Does.FIRE: "ognisko", Garrison.Does.NAP: "drzemka", Garrison.Does.MAP: "narada nad mapą", Garrison.Does.DRUM: "nabór z bębnem",
+	Garrison.Does.DINNER: "obiad z kuchni", Garrison.Does.BUNK: "sen w koszarach", Garrison.Does.BOOTS: "pastowanie butów", Garrison.Does.WASH: "pranie", Garrison.Does.PEW: "cisza w kaplicy", Garrison.Does.BELL: "bicie w dzwon"}
+
+
+## Barracks, kitchen and chapel: who is there just now, and what waits.
+func _add_castle_house(lines: PackedStringArray, b: Building) -> void:
+	var g := _sim.garrison
+	var people := UiTheme.inline("symbols/people") + " "
+	var here: Dictionary[int, int] = {}
+	for p: Garrison.Post in g.posts.values():
+		var s: Garrison.Spot = g.spots().get(p.key)
+		if s and s.building == b.id:
+			here[p.does] = here.get(p.does, 0) + 1
+	match b.def_id:
+		Garrison.BARRACKS:
+			var n: int = here.get(Garrison.Does.BUNK, 0)
+			lines.append(people + ("Śpi tu teraz: %d. Cicho, bo obudzisz." % n if n else "Prycze zaścielone równo jak pod sznurek."))
+			if g.soldiers.is_empty():
+				lines.append("Zamek nie ma jeszcze żołnierzy. Nabór ogłasza się w donżonie.")
+		Garrison.KITCHEN:
+			lines.append(UiTheme.inline("icons/good_soup") + " Miski w okienku: %d. Je teraz: %d." % [b.output.get(Garrison.THICK, 0), here.get(Garrison.Does.DINNER, 0)])
+			lines.append("Żołnierze jedzą w południe, sąsiedzi po nich, do wieczora.")
+		Garrison.CHAPEL:
+			lines.append(people + "W ławkach: %d." % here.get(Garrison.Does.PEW, 0))
+			var away := g.far_away()
+			lines.append(UiTheme.inline("symbols/anchor") + (" Świeczki za nasze statki w drodze: %d." % away if away else " Wszystkie nasze statki są w domu."))
+			lines.append("Dzwon bije w południe, wieczorem i gdy statek wraca z daleka.")
 
 
 func _sea_near(b: Building) -> bool:
@@ -553,6 +579,8 @@ func _refresh() -> void:
 			_add_porters(lines, b, def)
 		if b.def_id == Garrison.KEEP:
 			_add_garrison(lines, b)
+		if b.def_id in [Garrison.BARRACKS, Garrison.KITCHEN, Garrison.CHAPEL]:
+			_add_castle_house(lines, b)
 		for w: Dwelling in _sim.population.dwellings_of(b.id):
 			if w.household_id:
 				lines.append(UiTheme.inline("symbols/people") + " " + PopulationPanel.family_text(_sim, _sim.population.households[w.household_id]))

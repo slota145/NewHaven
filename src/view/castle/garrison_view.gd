@@ -15,6 +15,15 @@ const PUSHUP := 360.0
 const CARDS := 362.0
 const SPOON := 364.0
 const WHET := 366.0
+const RINGS := 368.0
+const SHINES := 370.0
+const CARRIES := 15.0
+const HANGS := 66.0
+const BENDS := 21.0
+## Seconds of one pull at the bell rope.
+const PULL := 1.7
+## The chapel bell is the one of the harbour, played slower.
+const BELL_SOUND := &"chapel_bell"
 const CRANKS := 228.0
 const DRUM := 78.0
 const FLAT := 23.0
@@ -51,6 +60,10 @@ var _flags: Dictionary[int, MeshInstance3D] = {}
 var _here: Dictionary[Vector3i, float] = {}
 var _people: Dictionary[Vector3i, int] = {}
 var _burns: Dictionary[int, float] = {}
+## The stroke of each bell that was heard last.
+var _rung: Dictionary[int, int] = {}
+## What is in the bowl of each seat (kind of soup, ticks since it came): the kettle may hold another soup by now.
+var _served: Dictionary[Vector2i, Vector2] = {}
 var _seconds := 0.0
 var _last := -1.0
 
@@ -74,7 +87,7 @@ func now() -> float:
 
 
 static func sits_on(pose: float) -> bool:
-	return pose >= SITS and pose < SITS + 1.0 or InnWork.sits(pose) or pose >= CARDS and pose < WHET + 2.0 or pose >= WatchView.POLISH and pose < WatchView.POLISH + 1.5
+	return pose >= SITS and pose < SITS + 1.0 or InnWork.sits(pose) or pose >= CARDS and pose < WHET + 2.0 or pose >= SHINES and pose < SHINES + 2.0 or pose >= WatchView.POLISH and pose < WatchView.POLISH + 1.5
 
 
 static func tool_of(outfit: StringName, pose: float) -> StringName:
@@ -98,6 +111,8 @@ static func tool_of(outfit: StringName, pose: float) -> StringName:
 			return &"spoon"
 		366:
 			return &"sword_whet"
+		370:
+			return &"boot_rag"
 		186:
 			return &"fiddle"
 		62:
@@ -268,20 +283,73 @@ static func path(does: int, index: int) -> Array:
 					yaw = PI * 0.5
 				else:
 					points.append_array([Vector3(3.2, top, 1.0), Vector3(2.9, top, 3.85)] as Array[Vector3])
+		D.BUNK:
+			# the lower beds fill first
+			var f := CastleHouseModels.FLOOR
+			var x := CastleHouseModels.BUNKS[index % 4] + 0.3
+			points = [Vector3(-2.5, 0.14, 4.75), Vector3(-2.5, f, 3.6), Vector3(-2.5, f, -1.35), Vector3(x, f, -1.45), Vector3(x, f, -1.8)]
+			if index >= 4:
+				points.append(Vector3(x, f + CastleHouseModels.BEDS[1] - 0.2, -1.84))
+			yaw = 0.0
+		D.BOOTS:
+			var f := CastleHouseModels.FLOOR
+			var x := 2.9 + 1.15 * index
+			points = [Vector3(-2.5, 0.14, 4.75), Vector3(-2.5, f, 3.6), Vector3(-2.5, f, -1.45), Vector3(1.7, f, -1.55), Vector3(2.0, f, -1.95), Vector3(x, f, -1.95), Vector3(x, f, CastleHouseModels.BENCH.position.y + 0.12)]
+			yaw = PI
+		D.WASH:
+			points = [Vector3(1.1, T, 4.9), Vector3(1.25, T, 1.3), Vector3(2.1, T, CastleHouseModels.LINE_Z + 0.5)]
+			yaw = PI
+		D.DINNER:
+			points = window_way()
+			var x: float = CastleHouseModels.TABLES[1 - floori(index / 4.0)] + (-0.55 if index % 2 == 0 else 0.55)
+			if index % 4 < 2:
+				points.append_array([Vector3(1.7, T, 1.5), Vector3(x, T, 1.5), Vector3(x, T, CastleHouseModels.TABLE_Z - 0.73)] as Array[Vector3])
+			else:
+				points.append_array([Vector3(1.0, T, 2.3), Vector3(0.9, T, 4.2), Vector3(x, T, 4.25), Vector3(x, T, CastleHouseModels.TABLE_Z + 0.73)] as Array[Vector3])
+				yaw = PI
+		D.PEW:
+			var f := CastleHouseModels.FLOOR
+			@warning_ignore("integer_division")
+			var z := CastleHouseModels.PEWS[index / 4]
+			var x: float = [0.92, -0.92, 1.68, -1.68][index % 4]
+			points = [Vector3(0.1, 0.14, 5.5), Vector3(0.35, f, 4.4), Vector3(0.3, f, 2.2), Vector3(0, f, 1.5), Vector3(0, f, z - 0.45), Vector3(x, f, z - 0.45), Vector3(x, f, z)]
+			yaw = PI
+		D.BELL:
+			var f := CastleHouseModels.FLOOR
+			points = [Vector3(0, 0.14, 5.5), Vector3(0, f, 4.4), Vector3(-0.45, f, 3.15)]
 		D.ENLIST:
 			points = [Vector3(-1.0, 0.05, 5.6)]
 			yaw = PI
 	return [points, yaw]
 
 
-func _in_building(c: Citizen, p: Garrison.Post, s: Garrison.Spot, since: float, left: float, travel: int, tall: float) -> Array:
-	var b: Building = _sim.buildings.buildings[s.building]
+## Up to the window where the bowls are.
+static func window_way() -> Array[Vector3]:
+	return [Vector3(CastleHouseModels.HATCH_X, T, 3.9), Vector3(CastleHouseModels.HATCH_X, T, 1.95)]
+
+
+## The whole way from the door of a building to a place in it, in the space of the building.
+func _way_in(b: Building, s: Garrison.Spot) -> Array:
 	var all := path(s.does, s.index)
 	var points: Array[Vector3] = all[0]
-	var size := _sim.region.size
-	var door := Walk.centre(s.foot, size)
+	var door := Walk.centre(s.foot, _sim.region.size)
 	var out := BuildingModels.place(b).affine_inverse() * Vector3(door.x, _sim.castle_ways.ground(s.foot), door.y)
 	points.insert(0, BuildingModels.at(b, out))
+	return all
+
+
+## Somebody asleep, or in the chapel, has left helmet and apron at the door.
+func undressed(c: Citizen) -> bool:
+	if c.act != Citizen.Act.SOLDIER or c.walk:
+		return false
+	var p: Garrison.Post = _sim.garrison.posts.get(c.id)
+	return p != null and p.came >= 0 and p.does in [D.BUNK, D.PEW] and now() > p.came + 6.0
+
+
+func _in_building(c: Citizen, p: Garrison.Post, s: Garrison.Spot, since: float, left: float, travel: int, tall: float) -> Array:
+	var b: Building = _sim.buildings.buildings[s.building]
+	var all := _way_in(b, s)
+	var points: Array[Vector3] = all[0]
 	if minf(since, left) < travel:
 		var way := CastleWay.new()
 		for q: Vector3 in points:
@@ -298,6 +366,8 @@ func _in_building(c: Citizen, p: Garrison.Post, s: Garrison.Spot, since: float, 
 		if left < since:
 			dir = -dir
 		var steps := fposmod(gone / STRIDE, 1.0)
+		if s.does == D.DINNER and left > since and gone > points[0].distance_to(points[1]) + points[1].distance_to(points[2]):
+			return _placed(b, q, atan2(dir.x, dir.z), CARRIES + steps * 0.998)
 		var armed := _sim.garrison.rank_of(c) >= 1 and s.does == D.TERRACE
 		return _placed(b, q, atan2(dir.x, dir.z), WatchView.patrol(_sim.watch.is_night(), steps, 0.0) if armed else 1.0 + steps * 0.998)
 	var t := (since - travel) * SECOND
@@ -311,7 +381,7 @@ func _in_building(c: Citizen, p: Garrison.Post, s: Garrison.Spot, since: float, 
 	var out_ := _placed(b, to, float(all[1]), done[0])
 	if s.does == D.PUSHUPS:
 		out_[2] = Basis(Vector3.RIGHT, lowered(float(done[0]) - PUSHUP))
-	elif s.does == D.NAP:
+	elif s.does in [D.NAP, D.BUNK]:
 		out_[2] = Basis(Vector3.RIGHT, -PI * 0.5)
 	return out_
 
@@ -358,6 +428,26 @@ func _at_it(c: Citizen, p: Garrison.Post, s: Garrison.Spot, t: float, _tall: flo
 			return [WatchView.POLISH + fposmod(t / 9.0, 1.0) * 0.998, 0.05 + 0.02]
 		D.NAP:
 			return [FLAT, -1.0, Vector3(0.84, KeepModels.SEAT + 0.16 - 0.05, -0.58)]
+		D.BUNK:
+			var n := s.index % 4
+			@warning_ignore("integer_division")
+			var y := CastleHouseModels.FLOOR + CastleHouseModels.BEDS[s.index / 4] + 0.19
+			var from: Vector3 = (path(s.does, s.index)[0] as Array[Vector3])[-1]
+			return [FLAT, -1.0, Vector3(CastleHouseModels.BUNKS[n], y, CastleHouseModels.BUNK_Z.y - 0.1) - from]
+		D.BOOTS:
+			return [SHINES + fposmod(t / 8.0 + s.index * 0.4, 1.0) * 0.998, CastleHouseModels.FLOOR + CastleHouseModels.SEAT]
+		D.PEW:
+			return [SITS, CastleHouseModels.FLOOR + CastleHouseModels.SEAT]
+		D.BELL:
+			return [RINGS + fposmod(t / PULL, 1.0) * 0.998, -1.0]
+		D.WASH:
+			# a few steps with the basket, down for something wet, and up with it
+			var n := floori(t / 8.0)
+			var u := fposmod(t, 8.0)
+			var x := lerpf(_hung_at(n - 1), _hung_at(n), smoothstep(0.0, 1.1, u)) if n else _hung_at(0)
+			return [1.0 + fposmod(u / 1.1, 1.0) * 0.998 if u < 1.1 and n else BENDS + clampf((u - 1.1) / 1.9, 0.0, 0.998) if u < 3.0 else HANGS + fposmod((u - 3.0) / 1.3, 1.0) * 0.998, -1.0, Vector3(x, 0, 0)]
+		D.DINNER:
+			return [SPOON + fposmod(t / 3.4 + c.id * 0.37, 1.0) * 0.998, CastleHouseModels.SEAT]
 		D.DRUM:
 			return [DRUM + fposmod(t * 1.6, 1.0) * 0.998, -1.0]
 		D.MAP:
@@ -365,6 +455,11 @@ func _at_it(c: Citizen, p: Garrison.Post, s: Garrison.Spot, t: float, _tall: flo
 		D.TERRACE:
 			return [_watch(c, p, s, t), -1.0]
 	return [0.0, -1.0]
+
+
+## How far along the line somebody hangs up the piece of this number.
+static func _hung_at(n: int) -> float:
+	return 0.45 * posmod(n, 7)
 
 
 ## The one who sat down first has brought a fiddle, the next one a story.
@@ -425,6 +520,12 @@ func step(time: float, delta := 0.016) -> void:
 				_fire(b, fires, delta)
 			Garrison.YARD:
 				_yard(b, time)
+			Garrison.BARRACKS:
+				_barracks(b, time)
+			Garrison.KITCHEN:
+				_kitchen(b, time, fires, delta)
+			Garrison.CHAPEL:
+				_chapel(b, time, fires)
 	for id: int in _flags.keys():
 		if not _sim.buildings.buildings.has(id):
 			_flags[id].queue_free()
@@ -500,6 +601,116 @@ func _fire(b: Building, fires: Array[Array], delta: float) -> void:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var burns := minute >= Garrison.EVENING.x - 10 and minute < Garrison.EVENING.y + 30 and not _sim.weather.raining()
 	_flames(b, Vector3(0, T + 0.08, 0), burns, 1.35, fires, delta)
+
+
+func _barracks(b: Building, time: float) -> void:
+	# nobody hangs out washing when it rains
+	var wash := _since(b, D.WASH, 0, time)
+	var n := 7
+	if wash >= 0.0:
+		n = mini(floori((wash + 4.0) / 8.0), 7)
+		_put(&"wash_basket", BuildingModels.within(b, Transform3D(Basis.IDENTITY, Vector3(2.1 + _hung_at(floori(wash / 8.0)) + 0.5, T, CastleHouseModels.LINE_Z + 0.45))))
+	elif _sim.weather.raining():
+		n = 0
+	for i: int in n:
+		var sway := 0.13 * sin(_seconds * 1.7 + i * 0.9) + 0.06 * sin(_seconds * 3.1 + i)
+		_put(&"blue_washing" if i in [0, 3, 6] else &"striped_sock", BuildingModels.within(b, Transform3D(Basis(Vector3.RIGHT, sway), Vector3(1.95 + i * 0.47, CastleHouseModels.LINE_Y - 0.01, CastleHouseModels.LINE_Z))))
+	for i: int in 8:
+		if _since(b, D.BUNK, i, time) < 0.0:
+			continue
+		# a blanket that goes up and down
+		@warning_ignore("integer_division")
+		var y := CastleHouseModels.FLOOR + CastleHouseModels.BEDS[i / 4] + 0.05
+		var breath := 1.0 + 0.07 * sin(_seconds * 1.5 + i * 1.3)
+		_put(&"blanket_%d" % (i % 2), BuildingModels.within(b, Transform3D(Basis.from_scale(Vector3(1, breath, 1)), Vector3(CastleHouseModels.BUNKS[i % 4], y, CastleHouseModels.BUNK_Z.y))))
+
+
+func _kitchen(b: Building, time: float, fires: Array[Array], delta: float) -> void:
+	var cooks := b.status == ProductionSystem.Status.WORKING
+	var at := CastleHouseModels.KETTLE
+	_put(&"kettle", BuildingModels.within(b, Transform3D(Basis(Vector3.BACK, 0.02 * sin(_seconds * 1.3)).scaled(Vector3.ONE * 0.8), at)))
+	_flames(b, Vector3(at.x, CastleHouseModels.FLOOR + 0.26, at.z), cooks, 0.5, fires, delta)
+	if cooks:
+		for k: int in 3:
+			var u := fposmod(_seconds * 0.4 + k * 0.33, 1.0)
+			_put(&"steam", BuildingModels.within(b, Transform3D(Basis.from_scale(Vector3.ONE * sin(u * PI) * 2.2), at + Vector3(0.12 * sin(u * 5.0 + k * 2.0), 0.4 + u * 0.6, 0.1 * cos(k * 2.0)))))
+	var bowl := StringName("soup_bowl_%d" % b.recipe)
+	for i: int in 8:
+		var t := _since(b, D.DINNER, i, time)
+		if t < 0.0:
+			continue
+		var x: float = CastleHouseModels.TABLES[1 - floori(i / 4.0)] + (-0.55 if i % 2 == 0 else 0.55)
+		var p := Vector3(x, CastleHouseModels.TABLE_Y, CastleHouseModels.TABLE_Z + (-0.24 if i % 4 < 2 else 0.24))
+		var seat := Vector2i(b.id, i)
+		if not _served.has(seat) or _served[seat].y > t:
+			_served[seat] = Vector2(b.recipe, t)
+		_served[seat].y = t
+		_put(StringName("soup_bowl_%d" % int(_served[seat].x)), BuildingModels.within(b, Transform3D(Basis.IDENTITY, p)))
+		for k: int in 2:
+			var u := fposmod(_seconds * 0.5 + k * 0.5 + i * 0.23, 1.0)
+			_put(&"steam", BuildingModels.within(b, Transform3D(Basis.from_scale(Vector3.ONE * sin(u * PI)), p + Vector3(0.05 * sin(u * 6.0 + i), 0.12 + u * 0.4, 0.0))))
+	# a full bowl on the way from the window to the table
+	var g := _sim.garrison
+	for id: int in g.posts:
+		var p := g.posts[id]
+		if p.does != D.DINNER or p.came < 0 or not g.spots().has(p.key) or g.spots()[p.key].building != b.id:
+			continue
+		var s := g.spots()[p.key]
+		var travel := g.travel(s)
+		if time - p.came >= travel:
+			continue
+		var points: Array[Vector3] = _way_in(b, s)[0]
+		var way := CastleWay.new()
+		for q: Vector3 in points:
+			way.add(q)
+		var gone := (time - p.came) * way.long / travel
+		if gone > points[0].distance_to(points[1]) + points[1].distance_to(points[2]):
+			var here := way.at(gone)
+			var dir := (here[1] as Vector3) * Vector3(1, 0, 1)
+			_put(bowl, BuildingModels.within(b, Transform3D(Basis.IDENTITY, (here[0] as Vector3) + dir.normalized() * 0.4 + Vector3(0, 0.98, 0))))
+
+
+func _chapel(b: Building, time: float, fires: Array[Array]) -> void:
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	var open := buildings != null and buildings.is_open(b.id)
+	var t := _since(b, D.BELL, 0, time)
+	var swing := 0.0
+	var pull := 0.0
+	if t >= 0.0:
+		var u := t / PULL
+		swing = 0.62 * smoothstep(0.0, 4.0, u) * sin(u * TAU)
+		pull = 0.5 - 0.5 * cos(u * TAU)
+		if floori(u * 2.0) != floori((t - 0.05) / PULL * 2.0) or floori(u * 2.0) != int(_rung.get(b.id, -1)):
+			if floori(u * 2.0) != int(_rung.get(b.id, -1)) and u > 1.0 and people and people.ears:
+				people.ears.play(BELL_SOUND, BuildingModels.within(b, Transform3D(Basis.IDENTITY, CastleHouseModels.BELL)).origin, maxf(people.ears.work_volume(), 0.3) * (1.0 if floori(u * 2.0) % 2 else 0.7))
+			_rung[b.id] = floori(u * 2.0)
+	if not open:
+		_put(&"chapel_bell", BuildingModels.within(b, Transform3D(Basis(Vector3.BACK, swing), CastleHouseModels.BELL)))
+	# the rope, with the bar the hands hold
+	var high := CastleHouseModels.FLOOR + 1.0 + 0.72 * (1.0 - pull) if t >= 0.0 else CastleHouseModels.FLOOR + 1.35
+	_put(&"bell_grip", BuildingModels.within(b, Transform3D(Basis.IDENTITY, Vector3(-0.45, high, 3.5))))
+	_put(&"rope", BuildingModels.within(b, Transform3D(Basis.from_scale(Vector3(0.8, (2.6 if open else CastleHouseModels.BELFRY) - high, 0.8)), Vector3(-0.45, high, 3.5))))
+	# one candle for each of our ships far away, day and night; those on the altar in the evening
+	for i: int in mini(_sim.garrison.far_away(), 12):
+		@warning_ignore("integer_division")
+		_candle(b, CastleHouseModels.CANDLES + Vector3(-0.3 + 0.2 * (i % 4), 0.78 + 0.14 * (i / 4), 0.23 - 0.2 * (i / 4)), i, true)
+	var evening := minute >= Garrison.EVENING.x - 30 and minute < Garrison.CANDLES
+	if evening or t >= 0.0:
+		for s: int in [-1, 1]:
+			_candle(b, CastleHouseModels.ALTAR + Vector3(s * 0.65, 1.36, 0), 20 + s, false)
+	if evening:
+		fires.append([BuildingModels.within(b, Transform3D(Basis.IDENTITY, CastleHouseModels.ALTAR + Vector3(0, 1.9, 0.9))).origin, 0.7])
+	for i: int in 2:
+		var at := Vector3(1.1 if i else -1.1, 2.9 - 0.95 * 0.95, 0.15 if i else -2.55)
+		_put(&"votive", BuildingModels.within(b, Transform3D(Basis(Vector3.UP, 0.6 * sin(_seconds * 0.21 + i * 2.0) + i * PI).scaled(Vector3.ONE * 0.95), at)))
+
+
+func _candle(b: Building, at: Vector3, n: int, whole: bool) -> void:
+	if whole:
+		_put(&"candle", BuildingModels.within(b, Transform3D(Basis.IDENTITY, at)))
+		at.y += 0.16
+	var k := 0.85 + 0.22 * sin(_seconds * 7.0 + n * 1.9) * sin(_seconds * 3.3 + n)
+	_put(&"tongue_candle", BuildingModels.within(b, Transform3D(Basis.from_scale(Vector3(1, k, 1)), at)))
 
 
 func _flames(b: Building, at: Vector3, burns: bool, size: float, fires: Array[Array], delta: float) -> void:
@@ -647,11 +858,52 @@ func _put(what: StringName, at: Transform3D) -> void:
 
 static func _mesh(what: StringName) -> ArrayMesh:
 	var m := MeshBuilder.new()
+	if what.begins_with("soup_"):
+		KitchenWork.thing(m, what)
+		return m.build()
 	match what:
 		&"dummy0":
 			return WatchHouseModels.dummy(0)
 		&"dummy1":
 			return WatchHouseModels.dummy(1)
+		&"chapel_bell":
+			CastleHouseModels.bell(m, Vector3.ZERO)
+		&"votive":
+			CastleHouseModels.votive(m)
+		&"candle":
+			m.box(Vector3(-0.028, 0, -0.028), Vector3(0.028, 0.16, 0.028), Color("#f2e6c4", 0.0))
+		&"tongue_candle":
+			m.box(Vector3(-0.022, 0, -0.022), Vector3(0.022, 0.06, 0.022), Color("#ffb347", 0.0))
+			m.box(Vector3(-0.013, 0.05, -0.013), Vector3(0.013, 0.1, 0.013), Color("#ffe08a", 0.0))
+		&"bell_grip":
+			# a wooden bar for both hands at the end of the rope
+			m.box(Vector3(-0.4, -0.035, -0.035), Vector3(0.4, 0.035, 0.035), HouseModels.WOOD_LIGHT, true)
+			for s: int in [-1, 1]:
+				m.box(Vector3(s * 0.43 - 0.05, -0.05, -0.05), Vector3(s * 0.43 + 0.05, 0.05, 0.05), CastleHouseModels.BLUE, true)
+			m.box(Vector3(-0.06, -0.06, -0.06), Vector3(0.06, 0.08, 0.06), HouseModels.ROPE, true)
+		&"wash_basket":
+			m.box(Vector3(-0.28, 0, -0.2), Vector3(0.28, 0.24, 0.2), Color("#c79a58", 0.0))
+			m.box(Vector3(-0.31, 0.2, -0.23), Vector3(0.31, 0.27, 0.23), Color("#b0823f", 0.0))
+			m.box(Vector3(-0.2, 0.27, -0.13), Vector3(0.05, 0.34, 0.12), CastleHouseModels.BLUE)
+			m.box(Vector3(0.02, 0.27, -0.1), Vector3(0.2, 0.32, 0.1), CastleHouseModels.WHITE)
+		&"blue_washing":
+			# a coat by its shoulders, with a golden hem
+			m.box(Vector3(-0.2, -0.62, -0.03), Vector3(0.2, 0.0, 0.03), YardParts.tint(CastleHouseModels.BLUE, 1.15))
+			for s: int in [-1, 1]:
+				m.box(Vector3(minf(s * 0.2, s * 0.31), -0.4, -0.025), Vector3(maxf(s * 0.2, s * 0.31), 0.0, 0.025), CastleHouseModels.BLUE)
+				m.box(Vector3(s * 0.17 - 0.02, -0.02, -0.045), Vector3(s * 0.17 + 0.02, 0.05, 0.045), HouseModels.WOOD_LIGHT)
+			m.box(Vector3(-0.205, -0.66, -0.035), Vector3(0.205, -0.6, 0.035), CastleHouseModels.GOLD)
+		&"striped_sock":
+			for i: int in 5:
+				m.box(Vector3(-0.065, -0.1 - i * 0.08, -0.03), Vector3(0.065, -0.02 - i * 0.08, 0.03), CastleHouseModels.RED if i % 2 else CastleHouseModels.WHITE)
+			m.box(Vector3(-0.065, -0.47, -0.03), Vector3(0.17, -0.38, 0.03), CastleHouseModels.RED)
+			m.box(Vector3(-0.02, -0.03, -0.045), Vector3(0.02, 0.05, 0.045), HouseModels.WOOD_LIGHT)
+		&"blanket_0", &"blanket_1":
+			var c := YardParts.tint(CastleHouseModels.BLUE, 1.25) if what == &"blanket_0" else Color("#8c3a34", 0.0)
+			m.box(Vector3(-0.43, 0.0, -1.3), Vector3(0.43, 0.3, -0.03), c)
+			m.box(Vector3(-0.44, 0.02, -1.36), Vector3(0.44, 0.33, -1.22), CastleHouseModels.WHITE)
+			for i: int in 3:
+				m.box(Vector3(-0.435, 0.0, -0.95 + i * 0.35), Vector3(0.435, 0.305, -0.89 + i * 0.35), CastleHouseModels.GOLD)
 		&"tongue0", &"tongue1", &"tongue2":
 			return WatchHouseModels.tongue(what.right(1).to_int())
 		&"gull":
