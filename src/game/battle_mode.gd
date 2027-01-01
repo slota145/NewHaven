@@ -86,9 +86,9 @@ const CUT := "Liny puszczone. Chochle do szuflady, walczymy dalej!"
 const TOO_FAR := "Żeby rzucić haki, zrównaj się z Krukiem: burta przy burcie i podobna prędkość."
 const CHARGES := ["Kruk pędzi prosto na nas! Uciekaj dziobem albo trzymaj kubek!", "Oni też chcą taranować! Widać, że pierwszy raz."]
 const THEY_RAM := ["ŁUP! Kruki staranowały nas i złamały sobie maszt. Brawa za odwagę!", "Kruk trafił dziobem w nas, a masztem w siebie. Szyba stłuczona, humor cały."]
-## Over the shoulder of the governor: how far behind, how steep, and how much from the side.
-const DUEL_LOOK := Vector3(4.5, 0.38, BoardingView.LOOKS_FROM)
 const SLOW_BONK := 0.9
+## From astern between the two ships: how far off for the hooks, how far for the people on ropes, and how steep.
+const BETWEEN := Vector3(13.0, 8.5, 0.42)
 signal went(out: bool)
 ## The weather of the battle that begins now.
 signal begins(sky: SeaSky.Kind)
@@ -589,22 +589,43 @@ func place_duel(figure: GovernorView, wheel: Vector3, delta: float) -> void:
 		figure.show_pose()
 	var rig := _mode.rig
 	var there := battle_middle()
-	# the look goes along with the rope, and comes back with it
-	var near := 0.0 if b.phase == Boarding.Phase.HOOKS or b.over() and b.since > 26 else smoothstep(0.0, 24.0, b.since) if b.phase == Boarding.Phase.PULL else 1.0
-	rig.target = wheel.lerp(there, near)
+	# while hooks and people fly the look is from astern, between the two ships, where nothing stands in the way
+	var flies := b.phase <= Boarding.Phase.PULL and not duel.armed or b.over() and not duel.armed
+	if flies:
+		_look_between(b, wheel, delta)
+		return
+	rig.target = rig.target.lerp(there, 1.0 - exp(-delta * 7.0))
 	rig.eye_part = 0.0
-	var look := lerpf(_looked.x, DUEL_LOOK.x, near)
-	rig.walk_distance = lerpf(rig.walk_distance, look, 1.0 - exp(-delta * 5.0))
+	rig.walk_distance = lerpf(rig.walk_distance, BoardingView.LOOKS.x, 1.0 - exp(-delta * 5.0))
 	rig.distance = rig.walk_distance
-	rig.walk_pitch = lerpf(rig.walk_pitch, DUEL_LOOK.y if near > 0.0 else 0.35, 1.0 - exp(-delta * 4.0))
+	rig.walk_pitch = lerpf(rig.walk_pitch, BoardingView.LOOKS.y, 1.0 - exp(-delta * 4.0))
 	var way := _fleet_basis(b.theirs.id) * duel.facing
-	var side := Vector2(b.theirs.at - b.ours.at)
-	var yaw := atan2(way.x, way.z) + PI + DUEL_LOOK.z if near > 0.0 else atan2(side.x, side.y) + PI + 0.5
+	var yaw := atan2(way.x, way.z) + PI + (BoardingView.LOOKS.z) * duel.looks
 	rig.rotate_by(wrapf(yaw - rig.yaw, -PI, PI) * (1.0 - exp(-delta * 4.5)))
 	var t := Time.get_ticks_msec() / 1000.0
 	rig.target += Vector3(sin(t * 47.0), sin(t * 39.0 + 1.0), cos(t * 43.0)) * view.shake * 0.35
 	rig.tips = lerpf(rig.tips, 0.0, 1.0 - exp(-delta * 4.0))
 	rig.wider = lerpf(rig.wider, 0.0, 1.0 - exp(-delta * 3.0))
+
+
+## Along the water between the two hulls.
+func _look_between(b: Boarding, wheel: Vector3, delta: float) -> void:
+	var rig := _mode.rig
+	var ours := _mode.fleet.ship_node(b.ours.id).hull.transform.orthonormalized()
+	var duel := view.boarding
+	var rail := ours * Vector3(b.side * (b.ours.hull.half_width + 1.0), 0, 0)
+	rail.y = wheel.y
+	var far := BETWEEN.x * (0.75 if b.ours.hull.half_long < 8.0 else 1.0)
+	if duel.pose >= 0.0:
+		# after whoever hangs on the rope
+		rail = rail.lerp(duel.place.origin, 0.65)
+		far = BETWEEN.y
+	rig.eye_part = 0.0
+	rig.target = rig.target.lerp(rail, 1.0 - exp(-delta * 6.0))
+	rig.walk_distance = lerpf(rig.walk_distance, far, 1.0 - exp(-delta * 4.0))
+	rig.distance = rig.walk_distance
+	rig.walk_pitch = lerpf(rig.walk_pitch, BETWEEN.z, 1.0 - exp(-delta * 4.0))
+	rig.rotate_by(wrapf(b.ours.yaw + PI + b.side * 0.12 - rig.yaw, -PI, PI) * (1.0 - exp(-delta * 5.0)))
 
 
 func battle_middle() -> Vector3:

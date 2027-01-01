@@ -7,10 +7,13 @@ const ROPES := 4
 const MATES := 3
 ## Governor and captain stand so far apart (m), and the others so far from them.
 const APART := 1.72
-const RING := Vector2(2.05, 4.6)
+const RING := Vector2(2.05, 9.0)
+## Nobody stands so near to the line from the player to the two.
+const IN_VIEW := 1.35
 const SHOULDERS := 0.85
-## The player looks on from behind the governor, and from so much to a side (radians).
-const LOOKS_FROM := 0.55
+## The player looks on from behind the governor: how far off, how steep, and from how much to a side (radians);
+## near, and low enough to see under a boom.
+const LOOKS := Vector3(3.2, 0.14, 0.85)
 ## Seconds of a swing on the rope, and how much later the next one comes.
 const SWINGS := 1.5
 const AFTER := 0.28
@@ -28,6 +31,8 @@ var board: Boarding
 ## Where the duel is on their deck (in the space of their hull), and the way from ours to theirs.
 var middle := Vector3.ZERO
 var facing := Vector3.BACK
+## From which side: 1 = the side of the hand that holds the ladle, -1 = the other one.
+var looks := 1.0
 ## The governor: where in the world, and doing what.
 var place := Transform3D.IDENTITY
 var pose := GUARD
@@ -148,21 +153,31 @@ func begin(with: Boarding, fleet: FleetView, crews: Dictionary[int, BattleCrew])
 		mine.append(_spots[i])
 	var rest: Array[Vector2] = _spots.slice(mine.size())
 	crew.watch(rest, _flat())
+	crew.away = maxi(crew.hands.size() - rest.size(), 0)  # no room: they listen from below
 	_spots = mine
 	crews[board.ours.id].away = mini(mine.size(), maxi(crews[board.ours.id].hands.size() - 2, 0))
 	_captain_node.show()
 	_gold_node.show()
 	_mates_node.show()
 	_mates.visible_instance_count = mine.size()
+	# the one at the bow could stand right before our nose
+	var bow := _fleet.ship_node(board.theirs.id).look.bow_hand
+	var nose := Vector2(bow.x, bow.z)
+	var eye := _eye(_flat(), Vector2(facing.x, facing.z), looks)
+	if nose.distance_to(Geometry2D.get_closest_point_to_segment(nose, _flat(), eye + (eye - _flat()).normalized())) < IN_VIEW + 0.4:
+		_fleet.cleared = board.theirs.id
 
 
 func end() -> void:
 	if board and _crews.has(board.theirs.id):
 		_crews[board.theirs.id].watch([] as Array[Vector2], Vector2.ZERO)
+		_crews[board.theirs.id].away = 0
 	if board and _crews.has(board.ours.id):
 		_crews[board.ours.id].away = 0
 	board = null
 	armed = false
+	if _fleet:
+		_fleet.cleared = 0
 	for node: Node3D in [_captain_node, _gold_node, _mates_node] + _ropes + _hooks + _lines:
 		node.hide()
 	_stars.visible_instance_count = 0
@@ -181,27 +196,42 @@ func _choose_place(crew: BattleCrew) -> void:
 	facing = Vector3.BACK
 	var z := plan.from + 1.4
 	while z < plan.to - 1.4:
-		for x: float in [0.0, 0.6, -0.6, 1.2, -1.2]:
+		for x: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]:
 			for way: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(-board.their_side, 0), Vector2(-board.their_side * 0.7, 0.7), Vector2(-board.their_side * 0.7, -0.7)]:
 				var c := Vector2(x, z)
 				if not plan.is_free(c + way * APART * 0.5) or not plan.is_free(c - way * APART * 0.5) or not plan.is_free(c):
 					continue
 				var good := -absf(x) * 0.4 - absf(z) * 0.08
-				# nothing between the two and whoever looks on
-				var eye := c - way.rotated(-LOOKS_FROM) * 4.5
-				for i: int in range(0, 9):
-					for one: float in [-0.5, 0.5]:
-						good += 0.5 if plan.is_free((c + way * APART * one).lerp(eye, i / 9.0)) else -1.6 + i * 0.1
 				for i: int in 12:
 					var a := i * TAU / 12.0
 					good += 0.35 if plan.is_free(c + Vector2(cos(a), sin(a)) * 2.4) else 0.0
 				if crew.stack != Vector2.INF:
 					good -= 6.0 * maxf(2.2 - c.distance_to(crew.stack), 0.0)
-				if good > best:
-					best = good
-					middle = Vector3(c.x, look.deck(c.y), c.y)
-					facing = Vector3(way.x, 0, way.y)
-		z += 0.45
+				for side: float in [1.0, -1.0]:
+					var seen := good + _seen(plan, c, way, side)
+					if seen > best:
+						best = seen
+						middle = Vector3(c.x, look.deck(c.y), c.y)
+						facing = Vector3(way.x, 0, way.y)
+						looks = side
+		z += 0.3
+
+
+static func _eye(c: Vector2, way: Vector2, side: float) -> Vector2:
+	return c - way.rotated(-LOOKS.z * side) * LOOKS.x
+
+
+## How well the two are seen from there: nothing tall between them and the player, and not from outside the rail, through all
+## the ropes there.
+func _seen(plan: DeckPlan, c: Vector2, way: Vector2, side: float) -> float:
+	var eye := _eye(c, way, side)
+	# (from the other side a stroke is not seen quite as well)
+	var good := (0.0 if side > 0.0 else -2.5) - 3.0 * maxf(absf(eye.x) - board.theirs.hull.half_width + 0.7, 0.0)
+	for i: int in 9:
+		for one: float in [-0.5, 0.5]:
+			var p := (c + way * APART * one).lerp(eye, i / 9.0)
+			good += -3.0 if plan.is_tall(p) else 0.5 if plan.is_free(p) else -1.6 + i * 0.1
+	return good
 
 
 ## Places to watch from: around the two, never in the way of the player's look.
@@ -209,16 +239,18 @@ func _ring(crew: BattleCrew) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var c := _flat()
 	var way := Vector2(facing.x, facing.z)
+	var eye := _eye(c, way, looks)
+	eye += (eye - c).normalized() * 2.0
 	var r := RING.x
 	while r <= RING.y:
 		var n := floori(r * TAU / SHOULDERS)
 		for i: int in n:
 			var a := (i + 0.5 * out.size()) * TAU / n
 			var to := Vector2(cos(a), sin(a))
-			if absf(to.angle_to((-way).rotated(-LOOKS_FROM))) < 0.95:
-				continue
 			var p := crew.plan.near(c + to * r, 0.3)
 			if p == Vector2.INF or p.distance_to(c) < RING.x - 0.25 or crew.stack != Vector2.INF and p.distance_to(crew.stack) < 0.9:
+				continue
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, c, eye)) < IN_VIEW + 0.12 * p.distance_to(c):
 				continue
 			if out.all(func(o: Vector2) -> bool: return o.distance_to(p) >= SHOULDERS):
 				out.append(p)

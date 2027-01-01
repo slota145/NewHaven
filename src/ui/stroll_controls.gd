@@ -286,6 +286,9 @@ func duels() -> bool:
 func show_duel(b: Boarding) -> void:
 	var fights := b.phase == Boarding.Phase.DUEL
 	for k: Knob in _knobs:
+		if k.guards >= 0 or k.emits == struck:
+			k.node.visible = not b.over()
+	for k: Knob in _knobs:
 		if k.guards >= 0:
 			var comes := fights and b.move == Boarding.Move.SWING and b.from == k.guards
 			var held := b.guard == k.guards

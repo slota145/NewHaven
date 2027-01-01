@@ -60,6 +60,8 @@ const LATER := 90.0
 const GAP := 0.7
 ## Hooks fly so far between two hulls (m), and only from ships that go about the same way at about the same pace (m/s).
 const HOOKS := 12.0
+## On a ship shorter than this (half, m) nobody can swing a ladle without hitting the mast.
+const DUEL_DECK := 6.0
 const HOOK_PACE := 4.6
 const HOOK_ASLANT := 0.8
 ## A raven that has had enough tries to ram us too, once: with this much left (and with its mast), from so near (m), for so
@@ -533,7 +535,7 @@ func to_board() -> BattleShip:
 	var best: BattleShip = null
 	var least := HOOKS
 	for o: BattleShip in ships:
-		if o.team == me.team or o.struck or o.hull.bow_gun or steps < _not_before.get(o.id, 0):
+		if o.team == me.team or o.struck or o.hull.bow_gun or o.hull.half_long < DUEL_DECK or steps < _not_before.get(o.id, 0):
 			continue
 		var gap := between(me.at, me.yaw, me.hull.half_long, o.at, o.yaw, o.hull.half_long).length() - me.hull.half_width - o.hull.half_width
 		if gap < least and (me.way() - o.way()).length() < HOOK_PACE and absf(sin(o.yaw - me.yaw)) < HOOK_ASLANT:

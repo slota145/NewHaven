@@ -10,6 +10,7 @@ const LOW := 0.28
 const HIGH := 1.55
 ## A little step does not count.
 const STEP := 0.08
+const TALL := 1.25
 ## The capstan with its bars (half, m).
 const CAPSTAN := 1.0
 
@@ -18,6 +19,8 @@ static var _made: Dictionary[String, DeckPlan] = {}
 ## The height of this deck.
 var deck := 0.0
 var grid := AStarGrid2D.new()
+## Cells with something as high as the eyes of people in them (TALL): masts, and sails that hang low.
+var _tall: Dictionary[Vector2i, bool] = {}
 ## Ends of the deck along the ship.
 var from := 0.0
 var to := 0.0
@@ -81,6 +84,8 @@ func _measure(mesh: ArrayMesh) -> void:
 				continue
 			if high.x - low.x < 0.6 and high.z - low.z < 0.6:
 				block(Rect2(low.x, low.z, high.x - low.x, high.z - low.z))
+				if high.y > deck + TALL:
+					_see_not(Rect2(low.x, low.z, high.x - low.x, high.z - low.z))
 				continue
 			# a big one, perhaps a rope that runs up aslant: only where it is as low as people are
 			var n_ab := ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.25)
@@ -92,6 +97,8 @@ func _measure(mesh: ArrayMesh) -> void:
 					var at := p.lerp(q, v / float(n_pq))
 					if at.y >= deck + LOW and at.y <= deck + HIGH:
 						_spot(Vector2(at.x, at.z))
+						if at.y > deck + TALL:
+							_see_not(Rect2(at.x, at.z, 0, 0))
 
 
 func _spot(p: Vector2) -> void:
@@ -104,6 +111,23 @@ func block(room: Rect2) -> void:
 	for x: int in range(maxi(ceili(big.position.x / CELL), grid.region.position.x), mini(floori(big.end.x / CELL) + 1, grid.region.end.x)):
 		for z: int in range(maxi(ceili(big.position.y / CELL), grid.region.position.y), mini(floori(big.end.y / CELL) + 1, grid.region.end.y)):
 			grid.set_point_solid(Vector2i(x, z))
+
+
+func _see_not(room: Rect2) -> void:
+	var a := _cell(room.position - Vector2.ONE * 0.2)
+	var b := _cell(room.end + Vector2.ONE * 0.2)
+	for x: int in range(a.x, b.x + 1):
+		for z: int in range(a.y, b.y + 1):
+			_tall[Vector2i(x, z)] = true
+
+
+static func _cell(p: Vector2) -> Vector2i:
+	return Vector2i((p / CELL).round())
+
+
+## One cannot look over it.
+func is_tall(p: Vector2) -> bool:
+	return _tall.has(_cell(p))
 
 
 func is_free(p: Vector2) -> bool:

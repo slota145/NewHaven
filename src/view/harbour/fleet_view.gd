@@ -17,6 +17,8 @@ var _drops := MultiMesh.new()
 var _drops_node := MultiMeshInstance3D.new()
 var _splash := 0.0
 ## The ship the governor is on (0 = none), where it is steered: x, z, direction, speed (m/s), or null: it goes as planned.
+## On this ship the one at the bow is out of the way (0 = everybody stays), see BoardingView.
+var cleared := 0
 var aboard := 0
 var _steered: Variant
 var _steered_sail := 0.0
@@ -858,7 +860,7 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) ->
 		elif i == 0 and boat.id == aboard:
 			s.crew.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), s.look.helm))  # the governor stands there
 			continue
-		elif s.busy and i >= 2:
+		elif s.busy and i >= 2 or i == 1 and boat.id == cleared:
 			s.crew.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), s.look.helm))
 			continue
 		if s.speaks > 0.0 and i == s.speaker and not bangs:
