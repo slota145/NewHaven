@@ -10,7 +10,7 @@ extends RefCounted
 enum Kind { NONE, DIRT, PLANKS, BRIDGE, PIER_LOW, PIER_HIGH, QUAY_LOW, QUAY_HIGH }
 ## Where a low deck meets a high one. AUTO: stairs when drawn touching it, none with one free cell between.
 enum Stairs { AUTO, YES, NO }
-enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP }
+enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP, PRIVILEGE, ALONG, NO_WALL }
 const PROBLEM_TEXT := {
 	Problem.NOTHING: "Nic tu nie trzeba zmieniać",
 	Problem.NO_BANK: "Most musi sięgać od brzegu do brzegu",
@@ -20,6 +20,9 @@ const PROBLEM_TEXT := {
 	Problem.NO_SHORE: "Musi się stykać z brzegiem albo z innym nabrzeżem",
 	Problem.DRY: "To buduje się nad wodą",
 	Problem.SHIP: "To miejsce zajmuje statek",
+	Problem.PRIVILEGE: "Najpierw przywilej z Księgi: „Zamek”",
+	Problem.ALONG: "Mur może przeciąć drogę, ale nie biec wzdłuż niej",
+	Problem.NO_WALL: "Dotknij ziemi przy kamiennym murze, gdzie jest dość miejsca na schody",
 }
 ## Time to cross a cell, against a meadow.
 const TIME: Dictionary[int, float] = {Kind.DIRT: 0.6, Kind.PLANKS: 0.5, Kind.BRIDGE: 0.5, Kind.PIER_LOW: 0.5,
@@ -65,7 +68,7 @@ func is_bridge(cell: int) -> bool:
 
 ## A pier or a quay.
 static func is_harbour(kind: int) -> bool:
-	return kind >= Kind.PIER_LOW
+	return kind >= Kind.PIER_LOW and kind <= Kind.QUAY_HIGH
 
 
 ## There is a pier or a quay somewhere.
@@ -118,13 +121,17 @@ func is_stairs(cell: int) -> bool:
 	return is_low(kind) and decks[cell] > level_of(kind)
 
 
-## Height people walk at: the ground, or the bridge over it (metres).
+## Height people walk at: the ground, the bridge over it or the walkway of a wall (metres).
 func height_m(x: int, z: int) -> float:
 	var map := _sim.region
 	if not decks.is_empty() and map.in_bounds(x, z):
 		var cell := map.index(x, z)
 		if decks.has(cell):
 			return decks[cell] / 100.0
+	if not _sim.walls.cells.is_empty() and map.in_bounds(x, z):
+		var cell := map.index(x, z)
+		if _sim.walls.has(cell) and not kinds.has(cell):
+			return _sim.walls.tops[cell] / 100.0
 	return map.height_m(x, z)
 
 
@@ -176,11 +183,12 @@ func _plan(from: Vector2i, to: Vector2i, kind: int, stairs: int) -> RoadPlan:
 		return p
 	_plan_bridges(p, line)
 	var planks := 0
+	var through := _through_walls(line)
 	for at: Vector2i in line:
 		for cell: int in _brush(at):
 			if p.cells.has(cell) or p.blocked.has(cell):
 				continue
-			if _sim.buildings.occupancy[cell] != 0 or cell == _sim.routine.campfire or map.is_crag(cell):
+			if _sim.buildings.occupancy[cell] != 0 and not (through and _sim.walls.may_pass(cell)) or cell == _sim.routine.campfire or map.is_crag(cell):
 				p.blocked.append(cell)
 			elif not map.is_water(cell % map.size, _row(cell)) and kinds.get(cell, Kind.NONE) < kind:
 				p.cells[cell] = kind
@@ -192,6 +200,16 @@ func _plan(from: Vector2i, to: Vector2i, kind: int, stairs: int) -> RoadPlan:
 		elif not _sim.setup.free_building and not _sim.stockpile.has_all(p.cost):
 			p.problem = Problem.COST
 	return p
+
+
+## The line crosses walls, and does not run along inside one.
+func _through_walls(line: Array[Vector2i]) -> bool:
+	var run := 0
+	for at: Vector2i in line:
+		run = run + 1 if _sim.walls.has(_sim.region.index(at.x, at.y)) else 0
+		if run > WallSystem.ARCH:
+			return false
+	return true
 
 
 ## Builds (or removes) the road. False when it cannot be done (the player is told why).
@@ -232,17 +250,26 @@ func build(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> bo
 		else:
 			flush.erase(cell)
 	changed.append_array(_settle_stairs())
+	for cell: int in p.cells:
+		if _sim.walls.has(cell):
+			_sim.walls.mark(cell)
+			_sim.walls.version += 1
+	_sim.routine.on_roads_changed(p.cells)
+	ground_taken(changed, trees)
+	return true
+
+
+## Roads or walls changed there, and these trees are gone: everybody who cares is told.
+func ground_taken(changed: PackedInt32Array, trees: PackedInt32Array) -> void:
 	if not trees.is_empty():
 		_sim.events.trees_removed.emit(trees)
 	version += 1
 	_sim.paths.on_roads_changed(changed, trees)
-	_sim.routine.on_roads_changed(p.cells)
 	_sim.gardens.on_ground_taken()
 	_sim.feast.on_ground_taken()
 	_sim.harbour.on_roads_changed()
 	_sim.fleet.on_roads_changed()
 	_sim.events.roads_changed.emit(changed)
-	return true
 
 
 ## A pier (a straight line) or a quay (a rectangle between the two corners): a level deck over the water and

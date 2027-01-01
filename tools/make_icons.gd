@@ -185,9 +185,77 @@ func _run() -> void:
 	for road: Array in [["dirt", _road(false)], ["planks", _road(true)], ["remove", _road(false)], ["pier_low", _pier(1.0, 0.16)], ["pier_high", _pier(2.2, 0.26)],
 			["quay_low", _quay(0.9)], ["quay_high", _quay(2.3)]]:
 		await _take([road[1]], out.path_join("road_%s.png" % road[0]))
+	for wall: String in ["palisade", "low", "high", "stairs", "remove"]:
+		await _take([_castle_wall(wall)], out.path_join("wall_%s.png" % wall), 30.0, 26.0)
+	await _take([_tower()], out.path_join("symbol_castle.png"), 30.0, 14.0)
 	for wood: String in ["fell", "plant", "park"]:
 		await _take([_grove(wood)], out.path_join("forest_%s.png" % wood))
 	quit()
+
+
+## A piece of wall as it stands in the game, on flat ground.
+static func _castle_wall(what: String) -> ArrayMesh:
+	var setup := GameSetup.new()
+	setup.region_size = 64
+	setup.free_building = true
+	var sim := Simulation.new(null, setup)
+	sim.region.heights.fill(20)
+	sim.region.terrain.fill(RegionMap.MEADOW)
+	sim.region.removed_trees.clear()
+	sim.region.tree_cells.clear()
+	sim.region.crags.fill(0)
+	var W := WallSystem.Kind
+	var at := Vector2i(20, 20)
+	var kind: int = {"palisade": W.PALISADE, "high": W.HIGH}.get(what, W.LOW)
+	sim.walls.build(at, at + Vector2i(6, 0), kind)
+	if what == "stairs":
+		sim.walls.build(at + Vector2i(4, 2), at + Vector2i(0, 2), W.STAIRS)
+	var m := MeshBuilder.new()
+	var ground := MeshBuilder.new()
+	var view := WallsView.new()
+	view._sim = sim
+	view.draw(m, MeshBuilder.new(), Rect2i(at - Vector2i(6, 6), Vector2i(20, 20)))
+	view.free()
+	m.box(Vector3(18, 4.5, 17), Vector3(28, 5.0, 25), Color("#7fae3c"))
+	m.box(Vector3(18, 4.0, 17), Vector3(28, 4.5, 25), Color("#7a5534"))
+	m.append(ground, Transform3D.IDENTITY)
+	if what == "remove":
+		m = _without_right_half(m)
+	return _opaque(m.build())
+
+
+## The wall half taken down: everything above the ground beyond the middle is gone, and a heap of stones lies there.
+static func _without_right_half(m: MeshBuilder) -> MeshBuilder:
+	var out := MeshBuilder.new()
+	for i: int in range(0, m.vertices.size(), 4):
+		var mid := (m.vertices[i] + m.vertices[i + 2]) * 0.5
+		if mid.y > 5.05 + maxf(0.0, 24.0 - mid.x) * 1.2:
+			continue
+		out.quad(m.vertices[i], m.vertices[i + 1], m.vertices[i + 2], m.vertices[i + 3], m.normals[i], m.colors[i])
+	for i: int in 9:
+		var p := Vector3(24.0 + 0.5 * (i % 4), 5.0 + 0.4 * (i / 6), 22.2 + 0.6 * (i % 3))
+		out.box(p, p + Vector3(0.55, 0.42, 0.5), WallsView.STONE[i % 5])
+	return out
+
+
+## The sign of the castle in the chest: a tower with a flag.
+static func _tower() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	var stone := Color("#b9b6ae")
+	m.box(Vector3(-1.5, 0, -1.5), Vector3(1.5, 4.0, 1.5), stone)
+	m.box(Vector3(-1.7, 0, -1.7), Vector3(1.7, 0.5, 1.7), stone.darkened(0.15))
+	m.box(Vector3(-1.95, 3.7, -1.95), Vector3(1.95, 4.5, 1.95), stone.lightened(0.08), true)
+	for x: int in 3:
+		for z: int in 3:
+			if x != 1 or z != 1:
+				m.box(Vector3(-1.95 + x * 1.5, 4.5, -1.95 + z * 1.5), Vector3(-1.05 + x * 1.5, 5.3, -1.05 + z * 1.5), stone.lightened(0.08))
+	for side: Vector3 in [Vector3(0, 0, 1.45), Vector3(1.45, 0, 0)]:
+		m.box(side + Vector3(-0.35, 1.9, -0.35), side + Vector3(0.35, 2.9, 0.35), Color("#3f4654"))
+	m.box(Vector3(-0.55, 0.0, 1.3), Vector3(0.55, 1.35, 1.6), Color("#7a4a26"))
+	m.box(Vector3(-0.1, 4.5, -0.1), Vector3(0.1, 7.6, 0.1), Color("#6b492c"))
+	m.box(Vector3(0.1, 6.2, -0.07), Vector3(2.1, 7.5, 0.07), Color("#2c4a86"), true)
+	m.box(Vector3(0.75, 6.6, -0.1), Vector3(1.35, 7.1, 0.1), Color("#f0c040"), true)
+	return _opaque(m.build())
 
 
 ## A few trees: with a stump and logs before them, with saplings, or with a bench and flowers.

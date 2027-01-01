@@ -386,6 +386,9 @@ func _mark() -> void:
 	for cell: int in kinds:
 		@warning_ignore("integer_division")
 		image.set_pixel(cell % wide, cell / wide, Color(0, 0, 1) if kinds[cell] >= RoadSystem.Kind.PIER_LOW else Color(1, 0, 0))
+	for cell: int in _sim.walls.cells:
+		@warning_ignore("integer_division")
+		image.set_pixel(cell % wide, cell / wide, Color(0, 0, 1))
 	for id: int in buildings:
 		var b: Building = buildings[id]
 		if b.def_id == &"field":

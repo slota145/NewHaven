@@ -258,6 +258,7 @@ func _grow(units: int) -> void:
 		if _units == 0:
 			await _build_port()
 			_build_roads()
+			_build_castle()
 		for id: StringName in UNIT + MORE[_units % MORE.size()]:
 			_place(id, _port if (sim.building_defs[id] as BuildingDef).harvest == ProductionSystem.SALT else Vector2i(-1, -1))
 			await get_tree().process_frame
@@ -316,6 +317,27 @@ func _build_port() -> void:
 	_run_ticks(func() -> bool: return yard.done, 600)
 	if sim.fleet.order(yard.id, "Próbny"):
 		yard.order.stage = ShipOrder.STAGES
+
+
+## A castle of medium size: high walls with a platform and a road through them, and a low wall out into the sea.
+func _build_castle() -> void:
+	var sim := runner.simulation
+	var W := WallSystem.Kind
+	for at: Vector2i in [Vector2i(-84, -64), Vector2i(40, -64), Vector2i(-84, 30), Vector2i(40, 30), Vector2i(-130, -20), Vector2i(90, -20)]:
+		var r := Rect2i(_centre + at, Vector2i(44, 36))
+		if not Rect2i(4, 4, sim.region.size - 8, sim.region.size - 8).encloses(r) or not _free(sim, r) or _by_water(sim, r):
+			continue
+		var a := r.position
+		var b := r.end
+		for line: Array in [[a, Vector2i(b.x, a.y)], [Vector2i(b.x, a.y), b], [b, Vector2i(a.x, b.y)], [Vector2i(a.x, b.y), a]]:
+			sim.walls.build(line[0], line[1], W.HIGH)
+		sim.walls.build(a + Vector2i(2, 2), a + Vector2i(11, 11), W.HIGH, true)
+		sim.walls.build(a + Vector2i(26, 3), a + Vector2i(18, 3), W.STAIRS)
+		sim.roads.build(Vector2i(a.x + 30, b.y - 8), Vector2i(a.x + 30, b.y + 8), RoadSystem.Kind.DIRT)
+		break
+	var foot := Vector2i(clampi(_port.x - 92, 6, sim.region.size - 7), 0)
+	foot.y = _coast(foot.x)
+	sim.walls.build(foot - Vector2i(0, 6), foot + Vector2i(0, 14), W.LOW)
 
 
 ## The last dry row before the sea.

@@ -32,6 +32,8 @@ const CLUTTER_COST := 8.0
 const FIELD_COST := 6.0
 ## Climbing over the fence of a pasture: only when there is no other way.
 const FENCE_COST := 40.0
+## Over a wall with a ladder: only when there is no other way at all.
+const WALL_COST := 60.0
 const NEIGHBOURS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 ## Wear per cell (only cells that have any).
@@ -151,7 +153,7 @@ func _read_all() -> void:
 	if _sim.spring and _sim.spring.exists():
 		for cell: int in FieldPlan.rect_cells(_sim.spring.rect(), size):
 			more[cell] = true
-	for cells: Dictionary in [_sim.buildings.decks, levels, _map.height_edits] + ([_sim.gardens.cells] if _sim.gardens else []) \
+	for cells: Dictionary in [_sim.buildings.decks, levels, _map.height_edits, _sim.walls.cells] + ([_sim.gardens.cells] if _sim.gardens else []) \
 			+ ([_sim.harbour.layout.blocked] if _sim.harbour else []):
 		for cell: int in cells:
 			more[cell] = true
@@ -208,11 +210,12 @@ func on_roads_changed(cells: PackedInt32Array, trees: PackedInt32Array) -> void:
 
 
 func is_blocked(cell: int) -> bool:
-	return _sim.buildings.occupancy[cell] != 0 and _sim.buildings.fields[cell] == 0 or _map.is_crag(cell)
+	return _sim.buildings.occupancy[cell] != 0 and _sim.buildings.occupancy[cell] != WallSystem.MARK and _sim.buildings.fields[cell] == 0 or _map.is_crag(cell)
 
 
 func is_water(cell: int) -> bool:
-	return _map.terrain[cell] == RegionMap.WATER and not _sim.roads.has_deck(cell) and not _sim.buildings.decks.has(cell)
+	return _map.terrain[cell] == RegionMap.WATER and not _sim.roads.has_deck(cell) and not _sim.buildings.decks.has(cell) \
+		and not _sim.walls.has(cell)
 
 
 ## Free dry ground a person can stand on.
@@ -479,6 +482,8 @@ func _update_cell(x: int, z: int) -> void:
 		var steepest := 0
 		for d: Vector2i in NEIGHBOURS:
 			if _map.in_bounds(x + d.x, z + d.y) and not _map.is_water(x + d.x, z + d.y):
+				if _sim.walls.has(_map.index(x + d.x, z + d.y)):
+					continue
 				# the foot of a quay is a wall as well
 				steepest = maxi(steepest, absi(roundi(_sim.roads.height_m(x + d.x, z + d.y) / RegionMap.HEIGHT_STEP) - h))
 		var road := _sim.roads.has(cell)
@@ -487,6 +492,8 @@ func _update_cell(x: int, z: int) -> void:
 			cost += TREE_COST
 	elif _sim.roads.is_wall_foot(cell):
 		cost += LADDER_COST
+	if _sim.walls.has(cell) and not _sim.roads.has(cell):
+		cost = WALL_COST
 	if is_cluttered(cell):
 		cost += CLUTTER_COST
 	if _sim.buildings.fields[cell]:

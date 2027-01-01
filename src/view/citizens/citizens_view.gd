@@ -2022,6 +2022,10 @@ static func _hands(phase: float) -> Vector3:
 	return Vector3(0, HIP - down + y * cos(bend) - z * sin(bend), y * sin(bend) + z * cos(bend))
 
 
+## What is higher beside one is a wall (m).
+const WALL_STEP := 1.3
+
+
 ## Height of the ground between the middles of cells, without steps.
 func _smooth_ground(at: Vector2) -> float:
 	var road := roads.surface(at) if roads else -INF
@@ -2030,6 +2034,14 @@ func _smooth_ground(at: Vector2) -> float:
 	var p := at - Vector2(0.5, 0.5)
 	var a := p.floor() + Vector2(0.5, 0.5)
 	var t := p - p.floor()
+	if not _sim.walls.cells.is_empty():
+		# at the foot of a wall one stands on the ground, not on the way up
+		var own := _ground(at)
+		var h := Vector4(_ground(a), _ground(a + Vector2(1, 0)), _ground(a + Vector2(0, 1)), _ground(a + Vector2(1, 1)))
+		for i: int in 4:
+			if absf(h[i] - own) > WALL_STEP:
+				h[i] = own
+		return lerpf(lerpf(h.x, h.y, t.x), lerpf(h.z, h.w, t.x), t.y)
 	return lerpf(lerpf(_ground(a), _ground(a + Vector2(1, 0)), t.x), lerpf(_ground(a + Vector2(0, 1)), _ground(a + Vector2(1, 1)), t.x), t.y)
 
 

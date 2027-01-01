@@ -138,7 +138,7 @@ func _ready() -> void:
 		_world.add_child(region_view)
 		region_view.build(runner.simulation.region, DefDatabase.terrains)
 		_keep_settlement()
-		region_view.show_sea(runner.simulation.roads.kinds)
+		region_view.show_sea(runner.simulation.walls.shore())
 	else:
 		SoundBook.fetch()
 		var screen := LoadingScreen.new(GameLaunch.heading(saved))
@@ -202,7 +202,7 @@ func _load_slowly(setup: GameSetup, saved: Dictionary, realm: Realm) -> void:
 			since = Time.get_ticks_msec()
 	LoadProgress.stage(0.85, 0.93)
 	await _beside(func() -> void:
-		region_view.work_out_sea(sim.roads.kinds)
+		region_view.work_out_sea(sim.walls.shore())
 		LoadProgress.part(0.5, 1.0)
 		region_view.work_out_puddles())
 	if not is_inside_tree():
@@ -919,7 +919,7 @@ func _on_roads_changed(cells: PackedInt32Array) -> void:
 		if runner.simulation.region.terrain[cell] == RegionMap.WATER:
 			wet.append(cell)
 	if not wet.is_empty():
-		region_view.show_sea(runner.simulation.roads.kinds, wet)
+		region_view.show_sea(runner.simulation.walls.shore(), wet)
 
 
 ## The camera goes to the ship.

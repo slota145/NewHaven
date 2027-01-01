@@ -16,6 +16,7 @@ var _sim: Simulation
 var _region: RegionView
 ## Piers and quays.
 var harbour := HarbourView.new()
+var walls := WallsView.new()
 ## Chunk -> its meshes (planks and bridges; ramps of dirt roads).
 var _nodes: Dictionary[Vector2i, Array] = {}
 ## Cells with a ramp -> height of the corners (-x -z, +x -z, -x +z, +x +z), in metres.
@@ -27,6 +28,8 @@ func setup(sim: Simulation, region: RegionView) -> void:
 	_region = region
 	add_child(harbour)
 	harbour.setup(sim, region)
+	add_child(walls)
+	walls.setup(sim, region)
 	sim.events.roads_changed.connect(rebuild)
 	rebuild(PackedInt32Array(sim.roads.kinds.keys()))
 
@@ -94,6 +97,8 @@ func surface(at: Vector2) -> float:
 		return -INF
 	var cell := map.index(x, z)
 	var kind: int = _sim.roads.kinds.get(cell, RoadSystem.Kind.NONE)
+	if kind == RoadSystem.Kind.NONE and _sim.walls.has(cell):
+		return _sim.walls.surface(at)
 	if RoadSystem.is_harbour(kind):
 		return harbour.surface(at)
 	if kind != RoadSystem.Kind.DIRT and kind != RoadSystem.Kind.PLANKS:

@@ -1,6 +1,6 @@
 class_name RoadTool
 extends Node3D
-## Drawing roads, bridges, piers and quays with a finger or the mouse: drag from the start to the end, then tap the line
+## Drawing roads, bridges, piers, quays and castle walls with a finger or the mouse: drag from the start to the end, then tap the line
 ## (or press "Zbuduj"). An end of the drawn line can be dragged further; a line starting or ending by a road
 ## joins it. Two fingers move the camera meanwhile. The tool only submits commands.
 
@@ -14,10 +14,12 @@ const GRAB := 3
 
 var runner: SimRunner
 var camera: Camera3D
-## RoadSystem.Kind to build; -1 = the tool is put away; NONE = removing.
+## RoadSystem.Kind or WallSystem.Kind to build; -1 = the tool is put away; NONE = removing.
 var kind := -1
 ## Stairs between decks of the harbour (RoadSystem.Stairs); stays as chosen.
 var stairs: int = RoadSystem.Stairs.AUTO
+## Walls: a whole rectangle instead of a line.
+var block := false
 var plan: RoadPlan
 var _from := NONE
 var _to := NONE
@@ -49,7 +51,12 @@ func active() -> bool:
 
 func start(p_kind: int) -> void:
 	kind = p_kind
+	block = false
 	_clear()
+
+
+func walls() -> bool:
+	return WallSystem.is_wall(kind)
 
 
 func cancel() -> void:
@@ -59,7 +66,10 @@ func cancel() -> void:
 
 func confirm() -> void:
 	if active() and plan and plan.problem == RoadSystem.Problem.NONE:
-		runner.simulation.submit(BuildRoadCommand.new(plan.from, plan.to, kind, stairs))
+		if walls():
+			runner.simulation.submit(BuildWallCommand.new(plan.from, plan.to, kind, block))
+		else:
+			runner.simulation.submit(BuildRoadCommand.new(plan.from, plan.to, kind, stairs))
 		UiSound.play(&"place", 250)
 		_clear()
 
@@ -68,6 +78,17 @@ func confirm() -> void:
 func next_stairs() -> void:
 	stairs = (stairs + 1) % RoadSystem.Stairs.size()
 	_refresh()
+
+
+## A line or a whole rectangle.
+func next_shape() -> void:
+	block = not block
+	_refresh()
+
+
+func _plan() -> RoadPlan:
+	var sim := runner.simulation
+	return sim.walls.plan(_from, _to, kind, block) if walls() else sim.roads.plan(_from, _to, kind, stairs)
 
 
 ## For the camera input: while drawing, one finger draws.
@@ -92,7 +113,7 @@ func _clear() -> void:
 func _process(_delta: float) -> void:
 	# the stock may change while the line waits
 	if active() and plan and _touch < 0:
-		var now := runner.simulation.roads.plan(_from, _to, kind, stairs)
+		var now := _plan()
 		if now.problem != plan.problem:
 			_refresh()
 
@@ -118,6 +139,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_touch = -1
 				if not _moved and plan and _near_line(_press_cell):
 					confirm()
+				elif not _moved and kind == WallSystem.Kind.STAIRS:
+					draw_line(_press_cell, _press_cell)
 				changed.emit()
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
@@ -165,7 +188,7 @@ func _drag(at: Vector2) -> void:
 
 ## The cell itself, or a road right by it. Not in the harbour: there one free cell means "no stairs".
 func _snap(cell: Vector2i) -> Vector2i:
-	if RoadSystem.is_harbour(kind):
+	if RoadSystem.is_harbour(kind) or kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.REMOVE] or block:
 		return cell
 	var sim := runner.simulation
 	var best := cell
@@ -173,7 +196,8 @@ func _snap(cell: Vector2i) -> Vector2i:
 	for dz: int in range(-SNAP, SNAP + 1):
 		for dx: int in range(-SNAP, SNAP + 1):
 			var p := cell + Vector2i(dx, dz)
-			if sim.region.in_bounds(p.x, p.y) and dx * dx + dz * dz < best_d and sim.roads.has(sim.region.index(p.x, p.y)):
+			if sim.region.in_bounds(p.x, p.y) and dx * dx + dz * dz < best_d \
+					and (sim.walls if walls() else sim.roads).has(sim.region.index(p.x, p.y)):
 				best = p
 				best_d = dx * dx + dz * dz
 	return best
@@ -196,7 +220,7 @@ func _refresh() -> void:
 	plan = null
 	_mesh.mesh = null
 	if active() and _from != NONE and _to != NONE:
-		plan = runner.simulation.roads.plan(_from, _to, kind, stairs)
+		plan = _plan()
 		_mesh.mesh = _line_mesh()
 	changed.emit()
 
@@ -213,20 +237,29 @@ func _line_mesh() -> ArrayMesh:
 			shown[cell] = true
 	for cell: int in shown:
 		var color := Color(0.35, 0.95, 0.45, 0.5)
-		if bad or kind == RoadSystem.Kind.NONE:
+		if bad or kind in [RoadSystem.Kind.NONE, WallSystem.Kind.REMOVE]:
 			color = Color(1.0, 0.3, 0.25, 0.5)
 		elif plan.walls.has(cell):
 			color = Color(0.35, 0.65, 1.0, 0.75)
-		elif plan.stairs.has(cell) or plan.cells[cell] == RoadSystem.Kind.BRIDGE:
+		elif plan.stairs.has(cell) or plan.cells[cell] == RoadSystem.Kind.BRIDGE or walls() and sim.roads.has(cell):  # an arch
 			color = Color(0.95, 0.72, 0.35, 0.75)
 		@warning_ignore("integer_division")
 		var z := cell / size
 		var x := cell % size
 		_square(m, x, z, plan.decks[cell] / 100.0 if plan.decks.has(cell) else maxf(sim.roads.height_m(x, z), sim.region.water_level_m()), color)
+		if walls() and plan.decks.has(cell):
+			_rise(m, x, z, maxf(sim.region.surface_m(x, z), sim.region.water_level_m()), plan.decks[cell] / 100.0, Color(color, 0.16))
 	for cell: int in plan.blocked:
 		@warning_ignore("integer_division")
 		_square(m, cell % size, cell / size, maxf(sim.roads.height_m(cell % size, cell / size), sim.region.water_level_m()) + 0.3, Color(1.0, 0.3, 0.25, 0.5))
 	return m.build()
+
+
+## The sides of a wall to be: how high it will stand.
+func _rise(m: MeshBuilder, x: int, z: int, low: float, top: float, color: Color) -> void:
+	for d: Vector2i in PathGrid.NEIGHBOURS:
+		if runner.simulation.region.in_bounds(x + d.x, z + d.y) and not plan.cells.has(runner.simulation.region.index(x + d.x, z + d.y)):
+			HarbourView._face(m, x, z, d, 0.0, 1.0, 0.0, low, top, color)
 
 
 static func _square(m: MeshBuilder, x: int, z: int, y: float, color: Color) -> void:

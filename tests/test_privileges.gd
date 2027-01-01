@@ -83,7 +83,7 @@ func _definitions() -> void:
 		for good: StringName in p.cost:
 			goods += p.cost[good] * defs.balance.trade_values[good] if good != &"gold" else 0
 		check(goods > p.cost[&"gold"] * defs.balance.trade_values[&"gold"], "%s: most of the price is in goods" % id)
-	check(tabs.size() == 5 and ready == 5, "five parts, five privileges ready (%d)" % ready)
+	check(tabs.size() == 5 and ready == 6, "five parts, six privileges ready (%d)" % ready)
 
 
 func _nothing_closed() -> void:

@@ -707,6 +707,8 @@ func _solid(at: Vector3) -> float:
 	var h := maxf(_sim.roads.height_m(x, z), map.water_level_m())
 	if map.has_tree(cell):
 		h += TREE
+	elif _sim.walls.has(cell):
+		h += 2.0  # the battlements
 	elif _sim.buildings.occupancy[cell]:
 		h += ROOF
 	return h

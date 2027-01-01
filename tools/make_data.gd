@@ -362,6 +362,9 @@ func _initialize() -> void:
 	_privilege(&"black_powder", &"crafts", Vector2i(0, 2), "Czarny proch",
 		"Król przysyła przepis z nadpalonym rogiem. Wolno Wam zbudować prochownię i baterię na nabrzeżu. Na dole dopisek: „Nie próbować w kuchni.”",
 		"icons/build_powder_mill", "black_powder", [], {&"planks": 80, &"stone": 60, &"leather": 15, &"gold": 40})
+	_privilege(&"castle", &"town", Vector2i(0, 2), "Zamek",
+		"Król zgadza się na mury, wieże i wszystko, co zamek mieć powinien. Prosi tylko o jeden pokój z widokiem na morze i bez przeciągów.",
+		"icons/wall_high", "castle", [], {&"planks": 60, &"stone": 120, &"bread": 40, &"gold": 50})
 	for page: Array in [[&"lighthouse", &"port", Vector2i(2, 1), "Latarnia morska", [&"ship_plan", &"crane"]],
 			[&"big_herds", &"fields", Vector2i(1, 0), "Większe stada", [&"big_fields"]], [&"new_crops", &"fields", Vector2i(1, 2), "Nowe uprawy", [&"big_fields"]],
 			[&"extensions", &"crafts", Vector2i(0, 1), "Rozbudowy warsztatów", []], [&"new_crafts", &"crafts", Vector2i(1, 1), "Nowe warsztaty", [&"extensions"]],

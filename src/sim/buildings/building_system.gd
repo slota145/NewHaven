@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING, NO_PRIVILEGE, NEAR_HOMES, NEAR_POWDER, IN_FIELD }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING, NO_PRIVILEGE, NEAR_HOMES, NEAR_POWDER, IN_FIELD, WALL }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -13,6 +13,7 @@ const PROBLEM_TEXT := {
 	Problem.OCCUPIED: "Miejsce jest zajęte",
 	Problem.COST: "Brakuje towarów",
 	Problem.ROAD: "Tędy biegnie droga",
+	Problem.WALL: "Tu stoi mur",
 	Problem.NO_ROCK: "Kamieniołom musi stać na skałach (szare miejsca)",
 	Problem.NO_FACE: "Kamieniołom musi stać tyłem do dużej skały",
 	Problem.NO_WATER: "Rybacy muszą mieć blisko do wody",
@@ -34,7 +35,7 @@ const FINISH_EVENT := &"building_finished"
 const ANNEX_EVENT := &"annex_finished"
 
 var buildings: Dictionary[int, Building] = {}
-## Building id per cell (0 = free, HotSpring.MARK = the hot spring).
+## Building id per cell (0 = free, HotSpring.MARK = the hot spring, WallSystem.MARK = a wall).
 var occupancy := PackedInt32Array()
 ## 1 where a field is: one can walk through it, though nobody likes to.
 var fields := PackedByteArray()
@@ -193,6 +194,8 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 	for cell: int in cells:
 		if occupancy[cell] == HotSpring.MARK and not def.bath:
 			return Problem.SPRING
+		if occupancy[cell] == WallSystem.MARK:
+			return Problem.WALL
 		if occupancy[cell] > 0:
 			return Problem.OCCUPIED
 		if _sim.roads.has(cell):
@@ -547,7 +550,7 @@ func _field_problem(def: BuildingDef, cell: int) -> Problem:
 	if _sim.roads.has(cell):
 		return Problem.ROAD
 	if occupancy[cell] != 0:
-		return Problem.OCCUPIED if occupancy[cell] > 0 else Problem.SPRING
+		return Problem.OCCUPIED if occupancy[cell] > 0 else Problem.WALL if occupancy[cell] == WallSystem.MARK else Problem.SPRING
 	for dz: int in range(-1, 2):
 		for dx: int in range(-1, 2):
 			if map.in_bounds(x + dx, z + dz):

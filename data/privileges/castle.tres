@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PrivilegeDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/privilege_def.gd" id="1_64h3m"]
+
+[resource]
+script = ExtResource("1_64h3m")
+id = &"castle"
+tab = &"town"
+place = Vector2i(0, 2)
+title = "Zamek"
+text = "Król zgadza się na mury, wieże i wszystko, co zamek mieć powinien. Prosi tylko o jeden pokój z widokiem na morze i bez przeciągów."
+icon = "icons/wall_high"
+picture = "castle"
+cost = Dictionary[StringName, int]({
+&"bread": 40,
+&"gold": 50,
+&"planks": 60,
+&"stone": 120
+})

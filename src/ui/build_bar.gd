@@ -17,14 +17,17 @@ const GROUPS: Array[Array] = [
 	["coat", "Skóra i ubrania", [], [&"tannery", &"shoemaker", &"tailor", &"dye_house"]],
 	["anchor", "Nabrzeża i pomosty", [], []],
 	["ship", "Port", [], [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office", &"tavern"]],
-	["shield", "Straż", [&"guard"], []]]
+	["shield", "Straż", [&"guard"], []],
+	["castle", "Zamek", [], []]]
 
 const FREE: Dictionary[StringName, int] = {}
 const PIER_COST: Dictionary[StringName, int] = {&"wood": 0, &"planks": 0}
 const QUAY_COST: Dictionary[StringName, int] = {&"stone": 0}
 const BOARD_COST: Dictionary[StringName, int] = {&"planks": 1}
+const WALL_COST: Dictionary[StringName, int] = {&"stone": 0, &"wood": 0}
+const LOG_COST: Dictionary[StringName, int] = {&"wood": 1}
 
-## [RoadSystem.Kind, name, picture, cost, note, tooltip, groups].
+## [RoadSystem.Kind or WallSystem.Kind, name, picture, cost, note, tooltip, groups].
 const ROADS: Array[Array] = [
 	[RoadSystem.Kind.DIRT, "Droga", "road_dirt", FREE, "za darmo", "Droga gruntowa: ludzie idą szybciej, mogą nią jechać wozy. Nad wodą powstaje most (na metr: 2 deski i 1 drewno).", [0]],
 	[RoadSystem.Kind.PLANKS, "Droga z desek", "road_planks", BOARD_COST, "na metr", "Jeszcze szybsza. Nad wodą powstaje most.", [0]],
@@ -32,7 +35,12 @@ const ROADS: Array[Array] = [
 	[RoadSystem.Kind.PIER_HIGH, "Wysoki pomost", "road_pier_high", PIER_COST, "", "Dla średnich statków: 2 m nad wodą, na grubych palach. Przy 3 m wody zacznie tu przypływać statek.", [7]],
 	[RoadSystem.Kind.QUAY_LOW, "Niskie nabrzeże", "road_quay_low", QUAY_COST, "", "Kamienny plac 0,75 m nad wodą. Przeciągnij prostokąt. Przy wysokim nabrzeżu same powstają schody; zostaw 1 kratkę odstępu, by stało przy ścianie bez schodów.", [7]],
 	[RoadSystem.Kind.QUAY_HIGH, "Wysokie nabrzeże", "road_quay_high", QUAY_COST, "", "Dla średnich i dużych statków: kamienny plac 2,25 m nad wodą. Przy 3 m wody zacznie tu przypływać statek. Zjazd na ląd powstaje sam.", [7]],
-	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 7]]]
+	[RoadSystem.Kind.NONE, "Usuń", "road_remove", FREE, "zwrot połowy", "Usuwa drogi wzdłuż linii, a mosty w całości. Zacznij na pomoście albo nabrzeżu, by usunąć ich prostokąt.", [0, 7]],
+	[WallSystem.Kind.PALISADE, "Palisada", "wall_palisade", LOG_COST, "na metr", "Zaostrzone bale, 3 m wysokości. Przywilej niepotrzebny. Gdzie przetnie ją droga, powstaje brama z belek, a później można ją zastąpić murem.", [10]],
+	[WallSystem.Kind.LOW, "Niski mur", "wall_low", WALL_COST, "", "4 m wysokości, także w wodzie. Mury obok siebie zlewają się w platformę. Gdzie przetnie go droga, powstaje przejście.", [10]],
+	[WallSystem.Kind.HIGH, "Wysoki mur", "wall_high", WALL_COST, "", "7 m wysokości i 3 m grubości, także w wodzie. Gdy mury zamkną się w pierścień, blanki zostają tylko od zewnątrz.", [10]],
+	[WallSystem.Kind.STAIRS, "Schody na mur", "wall_stairs", WALL_COST, "", "Dotknij ziemi przy murze. Pociągnij palcem wzdłuż muru, by wybrać, w którą stronę mają schodzić.", [10]],
+	[WallSystem.Kind.REMOVE, "Rozbierz", "wall_remove", FREE, "zwrot połowy", "Rozbiera mury, palisady i schody wzdłuż linii albo w prostokącie.", [10]]]
 
 ## [ForestTool.def_id, name, picture, note, tooltip], in the group with the roads.
 const WOODS: Array[Array] = [
@@ -43,7 +51,9 @@ const WOODS_GROUP := 0
 const SORTS: Array[String] = ["Las: mieszany", "Las: liściasty", "Las: iglasty"]
 
 ## By RoadSystem.Stairs.
+const SHAPES: Array[String] = ["Kształt: linia", "Kształt: plac"]
 const STAIRS: Array[String] = ["Schody: auto", "Schody: tak", "Schody: nie"]
+const STAIRS_HELP := "Między niskim a wysokim pokładem. Auto: na styk powstają schody, z odstępem 1 kratki ściana."
 const RING := 76.0
 ## How deep the cards stand in the chest.
 const SUNK := 16
@@ -141,9 +151,12 @@ func _fill() -> void:
 	for road: Array in ROADS:
 		if group not in road[6]:
 			continue
-		var free: bool = _sim.setup.free_building and road[0] != RoadSystem.Kind.NONE
+		var free: bool = _sim.setup.free_building and not road[0] in [RoadSystem.Kind.NONE, WallSystem.Kind.REMOVE]
 		var card := BuildCard.new(UiTheme.icon(road[2]), road[1], FREE if free else road[3], "za darmo" if free else road[4])
 		card.tooltip_text = road[5]
+		if WallSystem.is_wall(road[0]) and not _sim.walls.allowed(road[0]):
+			card.praise("przywilej", GiftRow.GOLD)
+			card.tooltip_text += "\nNajpierw przywilej z Księgi: „%s”." % _sim.privileges.def(WallSystem.PRIVILEGE).title
 		card.pressed.connect(func() -> void: _roads.start(road[0]))
 		_add(card)
 	for id: StringName in buildings_of(group, _sim.building_defs):
@@ -279,8 +292,11 @@ func _ready() -> void:
 	_flip.pressed.connect(func() -> void: _tool.flip_building())
 	line.add_child(_flip)
 	_stairs = UiStyle.button(STAIRS[0], Vector2(136, 52))
-	_stairs.tooltip_text = "Między niskim a wysokim pokładem. Auto: na styk powstają schody, z odstępem 1 kratki ściana."
-	_stairs.pressed.connect(func() -> void: _roads.next_stairs())
+	_stairs.pressed.connect(func() -> void:
+		if _roads.walls():
+			_roads.next_shape()
+		else:
+			_roads.next_stairs())
 	line.add_child(_stairs)
 	_sorts = UiStyle.button(SORTS[0], Vector2(150, 52))
 	_sorts.tooltip_text = "Jakie drzewa posadzić"
@@ -364,8 +380,9 @@ func _refresh() -> void:
 func _write() -> void:
 	_turn.visible = _tool.active()
 	_flip.visible = _tool.active() and _tool.can_flip()
-	_stairs.visible = _roads.active() and RoadSystem.is_harbour(_roads.kind)
-	_stairs.text = STAIRS[_roads.stairs]
+	_stairs.visible = _roads.active() and (RoadSystem.is_harbour(_roads.kind) or _roads.walls() and not _roads.kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.PALISADE])
+	_stairs.text = SHAPES[int(_roads.block)] if _roads.walls() else STAIRS[_roads.stairs]
+	_stairs.tooltip_text = "Linia muru albo cały prostokąt: platforma na działa i machiny." if _roads.walls() else STAIRS_HELP
 	_crops.visible = _fields.active() and _sim.building_defs[_fields.def_id].garden
 	_sorts.visible = _woods.active() and _woods.def_id == ForestTool.PLANT
 	_sorts.text = SORTS[_woods.sort]
@@ -501,12 +518,12 @@ func _farm_parts(parts: PackedStringArray, p: FieldPlan, def: BuildingDef) -> vo
 
 
 func _refresh_road() -> void:
-	var removing := _roads.kind == RoadSystem.Kind.NONE
+	var removing := _roads.kind in [RoadSystem.Kind.NONE, WallSystem.Kind.REMOVE]
 	var title := ""
 	for road: Array in ROADS:
 		if road[0] == _roads.kind:
 			title = road[1]
-	_place.text = "Usuń" if removing else "Zbuduj"
+	_place.text = "Rozbierz" if removing and _roads.walls() else "Usuń" if removing else "Zbuduj"
 	_info.add_theme_color_override("font_color", UiTheme.INK)
 	var p := _roads.plan
 	_place.disabled = p == null or p.problem != RoadSystem.Problem.NONE
@@ -516,6 +533,10 @@ func _refresh_road() -> void:
 			how = "przeciągnij prostokąt od brzegu w głąb wody"
 		elif RoadSystem.is_harbour(_roads.kind):
 			how = "przeciągnij od brzegu w głąb wody"
+		elif _roads.kind == WallSystem.Kind.STAIRS:
+			how = "dotknij ziemi przy murze"
+		elif _roads.walls() and _roads.block:
+			how = "przeciągnij na skos, by zaznaczyć prostokąt"
 		_info.text = "%s — %s (dwa palce przesuwają widok)" % [title, how]
 		return
 	var parts: PackedStringArray = ["%s — %d m" % [title, p.length]]
@@ -526,6 +547,8 @@ func _refresh_road() -> void:
 			parts.append("ze schodami")
 		elif not p.walls.is_empty():
 			parts.append("równo do ściany, bez schodów")
+	if _roads.walls() and not removing and not p.cells.is_empty():
+		_wall_parts(parts, p)
 	if p.bridge_length and not removing:
 		parts.append("w tym most %d m" % p.bridge_length)
 	if not p.cost.is_empty() and (removing or not _sim.setup.free_building):
@@ -539,3 +562,15 @@ func _refresh_road() -> void:
 		parts.append(text)
 		_info.add_theme_color_override("font_color", GoodsBar.RED)
 	_info.text = " · ".join(parts)
+
+
+func _wall_parts(parts: PackedStringArray, p: RoadPlan) -> void:
+	if _roads.block:
+		parts[0] = "%s — %d × %d m" % [parts[0].get_slice(" — ", 0), p.area.size.x, p.area.size.y]
+	var arch := false
+	for cell: int in p.cells:
+		arch = arch or _sim.roads.has(cell)
+	if arch:
+		parts.append("z przejściem nad drogą")
+	if p.depth > 0.1:
+		parts.append("woda do %.1f m" % p.depth + (" (dalej za głęboko)" if p.shortened else ""))

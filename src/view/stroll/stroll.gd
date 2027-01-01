@@ -143,6 +143,8 @@ func open(p: Vector2) -> bool:
 		return false
 	if _sim.buildings.decks.has(cell):
 		return true
+	if _sim.walls.has(cell) and _sim.walls.cut(cell) != Vector2i.ZERO:
+		return (p - Vector2(x + 0.5, z + 0.5)).dot(Vector2(_sim.walls.cut(cell))) < 0.0
 	return not _sim.paths.is_blocked(cell) and _sim.buildings.fields[cell] < 2
 
 
@@ -158,7 +160,7 @@ func sight(from: Vector3, to: Vector3) -> float:
 			continue
 		var cell := map.index(x, z)
 		var top := maxf(_sim.roads.height_m(x, z), map.water_level_m()) + 0.35
-		if _sim.buildings.occupancy[cell] and _sim.buildings.fields[cell] == 0 and not _sim.buildings.decks.has(cell):
+		if _sim.buildings.occupancy[cell] and not _sim.walls.has(cell) and _sim.buildings.fields[cell] == 0 and not _sim.buildings.decks.has(cell):
 			top += PortLifeView.ROOF
 		if p.y < top:
 			return maxf(float(i - 1) / steps, 0.0)

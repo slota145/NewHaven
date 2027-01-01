@@ -415,6 +415,8 @@ func _solid(at: Vector2) -> float:
 	if map.has_tree(cell):
 		return _top(cell).y
 	var id := _sim.buildings.occupancy[cell]
+	if _sim.walls.has(cell):
+		return _sim.roads.height_m(x, z) + 2.0
 	if id:
 		var b: Building = _sim.buildings.buildings.get(id)
 		return h + (6.0 if b and b.cells.is_empty() else 0.8)

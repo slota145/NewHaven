@@ -303,7 +303,7 @@ func _tap(screen_pos: Vector2) -> void:
 			selected.emit(0)
 			spring_tapped.emit()
 		else:
-			selected.emit(runner.simulation.buildings.at(cell))
+			selected.emit(maxi(runner.simulation.buildings.at(cell), 0))  # a wall is no building
 		return
 	if _seeks_spring():
 		if Rect2i(origin, size()).has_point(cell):

@@ -107,6 +107,10 @@ func _run() -> void:
 		await _wake(game, out, part)
 		quit()
 		return
+	if part.begins_with("castle"):
+		await _castle(game, out, part)
+		quit()
+		return
 	if part.begins_with("stroll"):
 		await _stroll(game, out, part)
 		quit()
@@ -1449,6 +1453,112 @@ func _ship(game: Node, out: String) -> void:
 		sim.step()
 	p = h.ship.pose(sim.tick)
 	await shoot.call("ship_leaving", Vector2(p.x, p.y), -30.0, 50.0)
+
+
+## A small castle at the shore that goes out into the water, a fort in the bay, a palisade: walls of both heights, platforms,
+## stairs, arches over roads. castle: from above; castle_walk: on top of it; castle_plan: while it is drawn.
+func _castle(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	var shape := RegionShape.of(sim.region)
+	var at := Vector2i(roundi(shape.bay_x), roundi(shape.coast_z(shape.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	var w := sim.walls
+	var W := WallSystem.Kind
+	# the castle: a ring with two corners cut off, its south side in the sea
+	var ring: Array[Vector2i] = [Vector2i(-16, -24), Vector2i(8, -24), Vector2i(16, -16), Vector2i(16, 2), Vector2i(8, 10), Vector2i(-16, 10)]
+	for i: int in ring.size():
+		print("wall ", w.build(at + ring[i], at + ring[(i + 1) % ring.size()], W.HIGH))
+	print("platform ", w.build(at + Vector2i(-15, 2), at + Vector2i(-7, 9), W.HIGH, true))
+	print("low ", w.build(at + Vector2i(-46, -14), at + Vector2i(-18, -14), W.LOW))
+	print("stairs ", w.build(at + Vector2i(-8, -21), at + Vector2i(0, -21), W.STAIRS), w.build(at + Vector2i(13, -6), at + Vector2i(13, 0), W.STAIRS),
+		w.build(at + Vector2i(-34, -11), at + Vector2i(-28, -11), W.STAIRS))
+	print("road ", sim.roads.build(at + Vector2i(2, -44), at + Vector2i(2, -6), RoadSystem.Kind.DIRT), sim.roads.build(at + Vector2i(-40, -30), at + Vector2i(-40, -4), RoadSystem.Kind.PLANKS))
+	# a fort in the water
+	var f := at + Vector2i(32, 24)
+	for i: int in 8:
+		var corners: Array[Vector2i] = [Vector2i(-4, -9), Vector2i(4, -9), Vector2i(9, -4), Vector2i(9, 4), Vector2i(4, 9), Vector2i(-4, 9), Vector2i(-9, 4), Vector2i(-9, -4)]
+		w.build(f + corners[i], f + corners[(i + 1) % 8], W.LOW)
+	w.build(f + Vector2i(-7, -7), f + Vector2i(7, 7), W.LOW, true)
+	var p := at + Vector2i(26, -44)
+	for side: Array in [[0, 0, 18, 0], [18, 0, 24, 6], [24, 6, 24, 16], [24, 16, 0, 16], [0, 16, 0, 0]]:
+		w.build(p + Vector2i(side[0], side[1]), p + Vector2i(side[2], side[3]), W.PALISADE)
+	sim.roads.build(p + Vector2i(8, 8), p + Vector2i(8, 26), RoadSystem.Kind.DIRT)
+	while sim.tick < 660:
+		sim.step()
+	var c := Vector2(at)
+	if part.begins_with("castle_walk"):
+		await _castle_walk(game, out, at, f, Vector2(p), part.ends_with("2"))
+		return
+	if part == "castle_plan":
+		game.build_bar.open(10)
+		_look(game, sim.region.index(at.x - 30, at.y - 14), -20.0, 46.0)
+		await _frames(14)
+		_save(out, "castle_chest")
+		game.build_bar.close()
+		for one: Array in [["line", W.HIGH, Vector2i(-46, -34), Vector2i(-22, -34), false], ["block", W.LOW, Vector2i(-40, -12), Vector2i(-28, -6), true], ["stairs", W.STAIRS, Vector2i(-26, -16), Vector2i(-26, -16), false],
+				["remove", W.REMOVE, Vector2i(-46, -14), Vector2i(-38, -14), false]]:
+			game.road_tool.start(one[1])
+			game.road_tool.block = one[4]
+			game.road_tool.draw_line(at + one[2], at + one[3])
+			await _frames(10)
+			_save(out, "castle_plan_" + one[0])
+		return
+	if part == "castle_splash":
+		for one: Array in [["a", c + Vector2(4, 12), 40.0, 22.0], ["b", Vector2(f) + Vector2(4, 9), 15.0, 20.0], ["c", Vector2(f), 60.0, 40.0]]:
+			_look(game, sim.region.index(floori(one[1].x), floori(one[1].y)), one[2], one[3])
+			await _frames(40)
+			_save(out, "castle_splash_" + one[0])
+		return
+	if part == "castle_night":
+		for when: Array in [["night", 1], ["winter", 20]]:
+			sim.tick = 1440 * when[1] + (22 * 60 if when[1] == 1 else 13 * 60)
+			_look(game, sim.region.index(at.x + 4, at.y - 2), 30.0, 62.0)
+			await _frames(60)
+			_save(out, "castle_" + when[0])
+		return
+	var shots: Dictionary[String, Array] = {
+		"all": [c + Vector2(4, -6), 35.0, 75.0],
+		"sea": [c + Vector2(4, 8), 20.0, 42.0],
+		"splash": [c + Vector2(4, 12), 40.0, 15.0],
+		"yard": [c + Vector2(0, -8), 200.0, 36.0],
+		"gate": [c + Vector2(2, -25), 155.0, 26.0],
+		"corner": [c + Vector2(13, -20), 130.0, 24.0],
+		"low": [c + Vector2(-26, -13), -20.0, 24.0],
+		"fort": [Vector2(f), 30.0, 42.0],
+		"palisade": [Vector2(p) + Vector2(10, 10), 25.0, 34.0]}
+	for name: String in shots:
+		var s: Array = shots[name]
+		_look(game, sim.region.index(floori(s[0].x), floori(s[0].y)), s[1], s[2])
+		game.rig.target.y = 7.0
+		game.rig.snap()
+		await _frames(14)
+		_save(out, "castle_" + name)
+
+
+## The governor before the gate, on the walls and on the fort.
+func _castle_walk(game: Node, out: String, at: Vector2i, fort: Vector2i, wood: Vector2, second: bool) -> void:
+	var mode: StrollMode = game.stroll
+	mode.look = GovernorLook.new()
+	mode.look.chosen = true
+	mode.figure.dress(mode.look)
+	var c := Vector2(at)
+	# [where, where to look (degrees), steps forward]
+	var places: Array[Array] = [["gate", c + Vector2(3, -36), 180.0], ["under", c + Vector2(3, -28.5), 180.0], ["foot", c + Vector2(18.5, -13), 100.0], ["top", c + Vector2(-6, -24), -90.0], ["platform", c + Vector2(-11, 5), 180.0], ["down", c + Vector2(-2, -24), 60.0],
+			["steps", c + Vector2(-22, -14), -90.0], ["flight", c + Vector2(-26, -8), 40.0], ["fort", Vector2(fort) + Vector2(0, -2), 200.0], ["wood", wood + Vector2(9, 22), 0.0]]
+	for one: Array in places.slice(5) if second else places.slice(0, 5):
+		mode.leave()
+		_look(game, game.runner.simulation.region.index(floori(one[1].x), floori(one[1].y)), one[2], 20.0)
+		if not mode.enter(one[1]):
+			print("triangles no place ", one[0])
+			continue
+		mode.controls.untouched = 0.0
+		for i: int in 30:
+			mode.step(0.05)
+			game.rig._process(0.05)
+		await _frames(12)
+		_save(out, "castle_walk_" + one[0])
 
 
 ## Quays of both heights with stairs, piers of both heights, a road onto the quay.

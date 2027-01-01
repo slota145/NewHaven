@@ -40,9 +40,10 @@ func _init(sim: Simulation, big := false) -> void:
 static func taken_water(sim: Simulation) -> Dictionary[int, bool]:
 	var map := sim.region
 	var out: Dictionary[int, bool] = {}
-	for cell: int in sim.roads.kinds:
-		if map.terrain[cell] == RegionMap.WATER:
-			out[cell] = true
+	for cells: Array in [sim.roads.kinds.keys(), sim.walls.cells.keys()]:
+		for cell: int in cells:
+			if map.terrain[cell] == RegionMap.WATER:
+				out[cell] = true
 	for id: int in sim.buildings.buildings:
 		for cell: int in sim.buildings.cells_of(sim.buildings.buildings[id]):
 			if map.terrain[cell] == RegionMap.WATER and sim.buildings.occupancy[cell] != 0:
