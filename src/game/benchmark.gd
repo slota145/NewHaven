@@ -339,7 +339,21 @@ func _build_castle() -> void:
 			sim.walls.towers.build(t[0], t[1], t[2], t[3])
 		sim.roads.build(Vector2i(a.x + 30, b.y - 8), Vector2i(a.x + 30, b.y + 8), RoadSystem.Kind.DIRT)
 		sim.walls.towers.build_gate(Vector2i(a.x + 30, b.y), CastleTower.Form.TWIN, 1, CastleTower.Top.BATTLEMENTS, true)
+		# a moat around it, wet where it can be, and stakes before the gate
+		var c := a - Vector2i(7, 7)
+		var d := b + Vector2i(7, 7)
+		for line: Array in [[c, Vector2i(d.x, c.y)], [Vector2i(d.x, c.y), d], [d, Vector2i(c.x, d.y)], [Vector2i(c.x, d.y), c]]:
+			sim.moats.order(line[0], line[1], W.MOAT, 5, false, false)
+		sim.moats.order(Vector2i(a.x, d.y + 5), Vector2i(a.x + 24, d.y + 5), W.STAKES, 1, false, false)
 		break
+	# a pond by the sea for the ducks
+	for x: int in [20, 34, -30, 48, -44]:
+		var pond := Vector2i(clampi(_port.x + x, 12, sim.region.size - 13), 0)
+		pond.y = _coast(pond.x)
+		if sim.moats.plan(pond - Vector2i(6, 12), pond + Vector2i(6, 0), W.MOAT, 5, true, false).water == 2:
+			sim.moats.order(pond - Vector2i(6, 12), pond + Vector2i(6, 0), W.MOAT, 5, true, false)
+			break
+	sim.moats.finish_all()
 	var foot := Vector2i(clampi(_port.x - 92, 6, sim.region.size - 7), 0)
 	foot.y = _coast(foot.x)
 	sim.walls.build(foot - Vector2i(0, 6), foot + Vector2i(0, 14), W.LOW)

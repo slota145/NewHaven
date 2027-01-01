@@ -28,6 +28,9 @@ var turn := -1
 ## The gate to be (CastleTower.Form), with the same height and top; whether it gets a drawbridge.
 var form: int = CastleTower.Form.GATE
 var bridge := false
+## Moats: how broad (cells), and whether they, or stakes, shall go instead.
+var wide := MoatSystem.WIDTHS[0]
+var undo := false
 var plan: RoadPlan
 var _from := NONE
 var _to := NONE
@@ -61,7 +64,23 @@ func start(p_kind: int) -> void:
 	kind = p_kind
 	block = false
 	turn = -1
+	undo = false
 	_clear()
+
+
+## A moat or stakes are drawn.
+func digs() -> bool:
+	return kind in [WallSystem.Kind.MOAT, WallSystem.Kind.STAKES]
+
+
+func next_width() -> void:
+	wide = MoatSystem.WIDTHS[(MoatSystem.WIDTHS.find(wide) + 1) % MoatSystem.WIDTHS.size()]
+	_refresh()
+
+
+func next_undo() -> void:
+	undo = not undo
+	_refresh()
 
 
 func walls() -> bool:
@@ -81,6 +100,8 @@ func confirm() -> void:
 		elif kind == WallSystem.Kind.TOWER:
 			runner.simulation.submit(BuildTowerCommand.new(_from, shape, storeys, top, plan.tower.turn))
 			turn = -1
+		elif digs():
+			runner.simulation.submit(DigCommand.new(plan.from, plan.to, kind, wide, block, undo))
 		elif walls():
 			runner.simulation.submit(BuildWallCommand.new(plan.from, plan.to, kind, block))
 		else:
@@ -133,6 +154,8 @@ func _plan() -> RoadPlan:
 		return sim.walls.towers.plan_gate(_from, form, storeys, top, bridge, turn)
 	if kind == WallSystem.Kind.TOWER:
 		return sim.walls.towers.plan(_from, shape, storeys, top, turn)
+	if digs():
+		return sim.moats.plan(_from, _to, kind, wide, block, undo)
 	return sim.walls.plan(_from, _to, kind, block) if walls() else sim.roads.plan(_from, _to, kind, stairs)
 
 
@@ -238,7 +261,7 @@ func _drag(at: Vector2) -> void:
 
 ## The cell itself, or a road right by it. Not in the harbour: there one free cell means "no stairs".
 func _snap(cell: Vector2i) -> Vector2i:
-	if RoadSystem.is_harbour(kind) or kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.REMOVE, WallSystem.Kind.TOWER, WallSystem.Kind.GATE] or block:
+	if RoadSystem.is_harbour(kind) or kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.REMOVE, WallSystem.Kind.TOWER, WallSystem.Kind.GATE] or block or digs():
 		return cell
 	var sim := runner.simulation
 	var best := cell
@@ -315,8 +338,10 @@ func _line_mesh() -> ArrayMesh:
 			shown[cell] = true
 	for cell: int in shown:
 		var color := Color(0.35, 0.95, 0.45, 0.5)
-		if bad or kind in [RoadSystem.Kind.NONE, WallSystem.Kind.REMOVE]:
+		if bad or undo or kind in [RoadSystem.Kind.NONE, WallSystem.Kind.REMOVE]:
 			color = Color(1.0, 0.3, 0.25, 0.5)
+		elif kind == WallSystem.Kind.MOAT and not plan.crossing.has(cell):
+			color = Color(0.3, 0.65, 1.0, 0.6) if plan.water >= 2 and plan.levels.get(cell, 999) < sim.region.water_level else Color(0.85, 0.62, 0.36, 0.6)
 		elif plan.walls.has(cell):
 			color = Color(0.35, 0.65, 1.0, 0.75)
 		elif plan.stairs.has(cell) or plan.cells[cell] == RoadSystem.Kind.BRIDGE or walls() and sim.roads.has(cell):  # an arch
@@ -325,7 +350,7 @@ func _line_mesh() -> ArrayMesh:
 		var z := cell / size
 		var x := cell % size
 		_square(m, x, z, plan.decks[cell] / 100.0 if plan.decks.has(cell) else maxf(sim.roads.height_m(x, z), sim.region.water_level_m()), color)
-		if walls() and plan.decks.has(cell):
+		if walls() and not digs() and plan.decks.has(cell):
 			_rise(m, x, z, maxf(sim.region.surface_m(x, z), sim.region.water_level_m()), plan.decks[cell] / 100.0, Color(color, 0.16))
 	for cell: int in plan.blocked:
 		@warning_ignore("integer_division")

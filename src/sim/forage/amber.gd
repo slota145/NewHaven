@@ -106,7 +106,7 @@ func _beach() -> Array[int]:
 	for z: int in range(from.y, to.y, 2):
 		for x: int in range(from.x, to.x, 2):
 			var cell := map.index(x, z)
-			if map.terrain[cell] != RegionMap.SAND or not _by_the_sea(x, z) or map.has_tree(cell) \
+			if map.terrain[cell] != RegionMap.SAND or map.bare.has(cell) or not _by_the_sea(x, z) or map.has_tree(cell) \
 					or _sim.buildings.occupancy[cell] or _sim.roads.has(cell) or not _sim.paths.can_stand(x, z):
 				continue
 			var at := Vector2(x + 0.5, z + 0.5)

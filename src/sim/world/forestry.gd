@@ -221,7 +221,7 @@ func _row(cell: int) -> int:
 
 ## Built over, or somebody's garden.
 func _taken(cell: int) -> bool:
-	return _sim.buildings.occupancy[cell] != 0 or _sim.roads.has(cell) or _sim.gardens.cells.has(cell)
+	return _sim.buildings.occupancy[cell] != 0 or _sim.roads.has(cell) or _sim.gardens.cells.has(cell) or _sim.moats.has(cell) or _sim.moats.stakes.has(cell) or _sim.moats.posts.has(cell)
 
 
 ## The player has decided (OrderTreesCommand).

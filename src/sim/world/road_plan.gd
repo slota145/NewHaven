@@ -34,5 +34,9 @@ var towers: Array[CastleTower] = []
 var parts: Array[CastleTower] = []
 var postern: CastleTowers.Postern
 var turn_step := 1
+## A moat: heights to dig to (steps), where roads get a bridge (cell -> it runs along x), and whether water comes in (MoatSystem._will_fill).
+var levels: Dictionary[int, int] = {}
+var crossing: Dictionary[int, bool] = {}
+var water := 0
 var stroke: Dictionary[int, bool] = {}
 var problem := 0

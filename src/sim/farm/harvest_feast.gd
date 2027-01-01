@@ -403,7 +403,7 @@ func fits(p: Vector2i, rough := false) -> bool:
 	for d: Vector2i in _ground():
 		var q := p + d
 		var cell := region.index(q.x, q.y)
-		if not _sim.paths.can_stand(q.x, q.y) or region.has_tree(cell) or _sim.roads.has(cell) or (not rough and region.terrain[cell] == RegionMap.ROCK):
+		if not _sim.paths.can_stand(q.x, q.y) or region.has_tree(cell) or _sim.roads.has(cell) or _sim.moats.has(cell) or _sim.moats.stakes.has(cell) or (not rough and region.terrain[cell] == RegionMap.ROCK):
 			return false
 		var plant: ForagePlant = _sim.forage.plants.get(cell)
 		if plant and _sim.forage.grows(plant):

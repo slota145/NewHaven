@@ -44,6 +44,8 @@ var rain: RainView
 var forage: ForageView
 var amber: AmberView
 var forestry: ForestryView
+var moats_view: MoatsView
+var ducks: DucksView
 var feast: FeastView
 var fireworks: FireworkView
 var tavern: TavernView
@@ -380,6 +382,16 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	amber.name = "Amber"
 	world.add_child(amber)
 	amber.setup(sim, runner.clock, region_view.ground_material)
+	moats_view = MoatsView.new()
+	moats_view.name = "Moats"
+	world.add_child(moats_view)
+	moats_view.setup(sim, region_view.ground_material)
+	moats_view.region_view = region_view
+	ducks = DucksView.new()
+	ducks.name = "Ducks"
+	world.add_child(ducks)
+	ducks.setup(sim, runner.clock)
+	ducks.moats = moats_view
 	forestry = ForestryView.new()
 	forestry.name = "Forestry"
 	world.add_child(forestry)
@@ -431,6 +443,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	sim.events.roads_changed.connect(_on_roads_changed)
 	sim.events.building_placed.connect(func(id: int) -> void: region_view.keep_near_rect(sim.buildings.buildings[id].rect()))
 	sim.events.terrain_changed.connect(region_view.rebuild_area)
+	sim.events.ground_dug.connect(region_view.dig_area)
 	sim.events.trees_removed.connect(region_view.rebuild_trees)
 	sim.events.trees_grown.connect(region_view.rebuild_trees)
 
@@ -448,6 +461,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	port_life.rig = rig
 	birds.rig = rig
 	wildlife.rig = rig
+	ducks.rig = rig
 	bear.rig = rig
 	hens.rig = rig
 	sheep.rig = rig
@@ -489,6 +503,8 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	roads_view.walls.towers.gates.ears = sounds
 	birds.ears = sounds
 	hens.ears = sounds
+	ducks.ears = sounds
+	moats_view.ears = sounds
 	sheep.ears = sounds
 	pigs.ears = sounds
 	cows.ears = sounds

@@ -1,7 +1,7 @@
 class_name WildlifeView
 extends Node3D
-## Draws the wild animals of the simulation (WildlifeSystem) near the camera, and some that are only decoration: ducks on
-## the water, a fox, squirrels, hedgehogs and owls at night. One MultiMesh per model; how they move: animal.gdshader.
+## Draws the wild animals of the simulation (WildlifeSystem) near the camera, and some that are only decoration: a fox,
+## squirrels, hedgehogs and owls at night (ducks: DucksView). One MultiMesh per model; how they move: animal.gdshader.
 
 const MAX_DISTANCE := 130.0
 ## Animals farther than this from what the camera looks at are not drawn (m).
@@ -233,7 +233,7 @@ func _keep(around: Vector2) -> void:
 			_extras.remove_at(i)
 	var wanted: Dictionary[AnimalMeshes.Model, int] = {
 		AnimalMeshes.Model.FOX: 1, AnimalMeshes.Model.SQUIRREL: 3 if night < 0.5 else 0, AnimalMeshes.Model.HEDGEHOG: 2 if night > 0.6 else 0,
-		AnimalMeshes.Model.OWL: 2 if night > 0.6 else 0, AnimalMeshes.Model.DRAKE: 2, AnimalMeshes.Model.DUCK: 3}
+		AnimalMeshes.Model.OWL: 2 if night > 0.6 else 0}
 	for model: AnimalMeshes.Model in wanted:
 		var have := 0
 		for e: Extra in _extras:
@@ -262,13 +262,6 @@ func _appear(model: AnimalMeshes.Model, around: Vector2) -> void:
 				if not tree:
 					continue
 				e.state.at = _foot_of(cell)
-			AnimalMeshes.Model.DRAKE, AnimalMeshes.Model.DUCK:
-				# together with those already there
-				for other: Extra in _extras:
-					if other.model == AnimalMeshes.Model.DRAKE or other.model == AnimalMeshes.Model.DUCK:
-						e.state.at = other.state.at + Vector2.from_angle(_rng.randf() * TAU) * 1.2
-				if not _swims(e.state.at):
-					continue
 			_:
 				if tree or not _sim.paths.can_stand(cell.x, cell.y) or _near_people(p, 12.0):
 					continue
@@ -280,23 +273,6 @@ func _appear(model: AnimalMeshes.Model, around: Vector2) -> void:
 
 func _foot_of(tree: Vector2i) -> Vector2:
 	return Vector2(tree) + Vector2(0.5, 0.5) + Vector2.from_angle(_rng.randf() * TAU) * 0.6
-
-
-## Open water, not under a quay or a ship.
-func _swims(p: Vector2) -> bool:
-	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var c := Vector2i(p.floor()) + d
-		if not _sim.region.in_bounds(c.x, c.y) or not _sim.paths.is_water(_sim.region.index(c.x, c.y)) or _sim.buildings.at(c) != 0 \
-				or _sim.roads.has(_sim.region.index(c.x, c.y)):
-			return false
-	for boat: Boat in _sim.fleet.boats.values():
-		var pose := boat.pose(_sim.tick)
-		if Vector2(pose.x, pose.y).distance_to(p) < 9.0:
-			return false
-	if _sim.harbour.ship:
-		var pose := _sim.harbour.ship.pose(_sim.tick)
-		return Vector2(pose.x, pose.y).distance_to(p) > 17.0
-	return true
 
 
 func _near_people(p: Vector2, distance: float) -> bool:
@@ -311,7 +287,6 @@ func _near_people(p: Vector2, distance: float) -> bool:
 func _live(e: Extra, delta: float, pace: float) -> void:
 	var s := e.state
 	var passed := delta * minf(pace, 3.0)
-	var swims := e.model == AnimalMeshes.Model.DRAKE or e.model == AnimalMeshes.Model.DUCK
 	var gait := 0.0
 	var left := e.goal - s.at
 	if left.length() > 0.08:
@@ -320,28 +295,24 @@ func _live(e: Extra, delta: float, pace: float) -> void:
 		s.yaw = lerp_angle(s.yaw, atan2(left.x, left.y), minf(passed * 5.0, 1.0))
 		s.phase += step_
 		s.head = move_toward(s.head, 0.1, passed * 3.0)
-		if not swims:
-			gait = (3.0 + fposmod(s.phase / LEAP[e.model], 1.0) * 0.999) if e.speed > 1.6 else 1.0 + fposmod(s.phase / STRIDE[e.model], 1.0) * 0.999
+		gait = (3.0 + fposmod(s.phase / LEAP[e.model], 1.0) * 0.999) if e.speed > 1.6 else 1.0 + fposmod(s.phase / STRIDE[e.model], 1.0) * 0.999
 	else:
 		e.wait -= passed
 		if e.model != AnimalMeshes.Model.OWL:
 			s.head = move_toward(s.head, 1.0 if fmod(e.wait, 5.0) < 1.9 else 0.0, passed * 2.5)
 		if e.wait <= 0.0:
 			e.wait = _rng.randf_range(2.0, 9.0)
-			_wander(e, swims)
+			_wander(e)
 	if e.model == AnimalMeshes.Model.FOX and e.speed < 3.0 and pace > 0.0 and _near_people(s.at, 6.0):
 		e.speed = 5.0
 		e.goal = _walkable(s.at, 14.0, s.at)
 	var size := 1.0 if e.model != AnimalMeshes.Model.SQUIRREL else 0.9
 	var at := Transform3D(Basis(Vector3.UP, s.yaw).scaled(Vector3.ONE * size), Vector3(s.at.x, 0.0, s.at.y))
-	if swims:
-		at.origin.y = _sim.region.water_level_m() - 0.24 + Waves.height(s.at.x, s.at.y) + 0.02 * sin(Time.get_ticks_msec() / 600.0 + s.at.x)
-	else:
-		at.origin.y = ground(s.at) + e.up
+	at.origin.y = ground(s.at) + e.up
 	put(e.model, at, Color(gait, s.head, 0.0, 0.0))
 
 
-func _wander(e: Extra, swims: bool) -> void:
+func _wander(e: Extra) -> void:
 	var here := e.state.at
 	match e.model:
 		AnimalMeshes.Model.OWL:
@@ -358,12 +329,7 @@ func _wander(e: Extra, swims: bool) -> void:
 						return
 		_:
 			e.speed = {AnimalMeshes.Model.FOX: 1.1, AnimalMeshes.Model.HEDGEHOG: 0.22}.get(e.model, 0.4)
-			if swims:
-				var p := here + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(1.0, 5.0)
-				if _swims(p) and _swims(here.lerp(p, 0.5)):
-					e.goal = p
-			else:
-				e.goal = _walkable(here, 9.0 if e.model == AnimalMeshes.Model.FOX else 3.0, here)
+			e.goal = _walkable(here, 9.0 if e.model == AnimalMeshes.Model.FOX else 3.0, here)
 
 
 func _walkable(here: Vector2, far: float, otherwise: Vector2) -> Vector2:

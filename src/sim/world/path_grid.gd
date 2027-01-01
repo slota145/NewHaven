@@ -153,7 +153,7 @@ func _read_all() -> void:
 	if _sim.spring and _sim.spring.exists():
 		for cell: int in FieldPlan.rect_cells(_sim.spring.rect(), size):
 			more[cell] = true
-	for cells: Dictionary in [_sim.buildings.decks, levels, _map.height_edits, _sim.walls.cells] + ([_sim.gardens.cells] if _sim.gardens else []) \
+	for cells: Dictionary in [_sim.buildings.decks, levels, _map.height_edits, _sim.walls.cells, _sim.moats.stakes] + ([_sim.gardens.cells] if _sim.gardens else []) \
 			+ ([_sim.harbour.layout.blocked] if _sim.harbour else []):
 		for cell: int in cells:
 			more[cell] = true
@@ -496,6 +496,8 @@ func _update_cell(x: int, z: int) -> void:
 		cost = WALL_COST
 	if is_cluttered(cell):
 		cost += CLUTTER_COST
+	if _sim.moats.stakes.has(cell):
+		cost += MoatSystem.PRICKLY
 	if _sim.buildings.fields[cell]:
 		cost += FIELD_COST if _sim.buildings.fields[cell] == 1 else FENCE_COST
 	# at least 1 everywhere, or the search would not find the best way

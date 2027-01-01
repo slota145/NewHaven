@@ -26,6 +26,7 @@ const QUAY_COST: Dictionary[StringName, int] = {&"stone": 0}
 const BOARD_COST: Dictionary[StringName, int] = {&"planks": 1}
 const WALL_COST: Dictionary[StringName, int] = {&"stone": 0, &"wood": 0}
 const TOWER_COST: Dictionary[StringName, int] = {&"stone": 0, &"wood": 0}
+const STAKE_COST: Dictionary[StringName, int] = {&"wood": 1}
 const LOG_COST: Dictionary[StringName, int] = {&"wood": 1}
 
 ## [RoadSystem.Kind or WallSystem.Kind, name, picture, cost, note, tooltip, groups].
@@ -43,6 +44,8 @@ const ROADS: Array[Array] = [
 	[WallSystem.Kind.STAIRS, "Schody na mur", "wall_stairs", WALL_COST, "", "Dotknij ziemi przy murze. Pociągnij palcem wzdłuż muru, by wybrać, w którą stronę mają schodzić.", [10]],
 	[WallSystem.Kind.TOWER, "Wieża", "tower_round", TOWER_COST, "", "Pięć kształtów, trzy wysokości, blanki, dach albo ganek. Dotknij muru, a wieża sama w nim stanie; chodnik biegnie przez nią dalej. Stoi też sama, także w wodzie.", [10]],
 	[WallSystem.Kind.GATE, "Brama", "gate_single", TOWER_COST, "", "Wieża bramna z kratą i wrotami, brama między dwiema wieżami, brama wodna z łańcuchem albo mała furtka. Dotknij muru: brama sama stanie na drodze, która go przecina. W dzień otwarta, nocą przepuszcza każdego, kto podejdzie.", [10]],
+	[WallSystem.Kind.MOAT, "Fosa", "moat", FREE, "za darmo", "Linia albo cały staw. Kopią ją łopatami ludzie bez pracy. Połączona z morzem, rzeką albo inną fosą sama napełni się wodą, jeśli teren leży nisko; inna zostaje sucha i można wbić w niej pale. Nad nią droga staje się mostem. Tym samym narzędziem ją zasypiesz. Przywilej niepotrzebny.", [10]],
+	[WallSystem.Kind.STAKES, "Pale", "stakes", STAKE_COST, "na 2 m", "Zaostrzone pale, na łące albo w suchej fosie. Wbijają je ludzie bez pracy. Kto musi, ten przejdzie, tylko bardzo powoli. Przywilej niepotrzebny.", [10]],
 	[WallSystem.Kind.REMOVE, "Rozbierz", "wall_remove", FREE, "zwrot połowy", "Rozbiera mury, palisady i schody wzdłuż linii albo w prostokącie. Dotknięta wieża, brama albo furtka znika, a mur, w którym stała, zostaje.", [10]]]
 
 ## [ForestTool.def_id, name, picture, note, tooltip], in the group with the roads.
@@ -71,6 +74,8 @@ var _sorts: Button
 var _turn: Button
 var _flip: Button
 var _stairs: Button
+var _wide: Button
+var _undo: Button
 var _towers: TowerPicker
 var _gates: GatePicker
 var _sim: Simulation
@@ -316,6 +321,13 @@ func _ready() -> void:
 		else:
 			_roads.next_stairs())
 	line.add_child(_stairs)
+	_wide = UiStyle.button("Szerokość: 5 m", Vector2(160, 52))
+	_wide.pressed.connect(func() -> void: _roads.next_width())
+	line.add_child(_wide)
+	_undo = UiStyle.button("Kopanie", Vector2(140, 52))
+	_undo.tooltip_text = "Zrobić czy usunąć to, co już jest"
+	_undo.pressed.connect(func() -> void: _roads.next_undo())
+	line.add_child(_undo)
 	_sorts = UiStyle.button(SORTS[0], Vector2(150, 52))
 	_sorts.tooltip_text = "Jakie drzewa posadzić"
 	_sorts.pressed.connect(func() -> void: _woods.next_sort())
@@ -407,9 +419,14 @@ func _write() -> void:
 	if tower:
 		_towers.choose(_roads.shape, _roads.storeys, _roads.top)
 	_flip.visible = _tool.active() and _tool.can_flip()
-	_stairs.visible = _roads.active() and (RoadSystem.is_harbour(_roads.kind) or _roads.walls() and not _roads.kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.PALISADE, WallSystem.Kind.TOWER, WallSystem.Kind.GATE])
+	_stairs.visible = _roads.active() and (RoadSystem.is_harbour(_roads.kind) or _roads.walls() and not _roads.kind in [WallSystem.Kind.STAIRS, WallSystem.Kind.PALISADE, WallSystem.Kind.TOWER, WallSystem.Kind.GATE, WallSystem.Kind.STAKES])
+	_wide.visible = _roads.active() and _roads.kind == WallSystem.Kind.MOAT
+	_wide.disabled = _roads.block
+	_wide.text = "Szerokość: %d m" % _roads.wide
+	_undo.visible = _roads.active() and _roads.digs()
+	_undo.text = ("Zasypywanie" if _roads.undo else "Kopanie") if _roads.kind == WallSystem.Kind.MOAT else "Wyciąganie" if _roads.undo else "Wbijanie"
 	_stairs.text = SHAPES[int(_roads.block)] if _roads.walls() else STAIRS[_roads.stairs]
-	_stairs.tooltip_text = "Linia muru albo cały prostokąt: platforma na działa i machiny." if _roads.walls() else STAIRS_HELP
+	_stairs.tooltip_text = "Fosa wzdłuż linii albo cały staw." if _roads.digs() else "Linia muru albo cały prostokąt: platforma na działa i machiny." if _roads.walls() else STAIRS_HELP
 	_crops.visible = _fields.active() and _sim.building_defs[_fields.def_id].garden
 	_sorts.visible = _woods.active() and _woods.def_id == ForestTool.PLANT
 	_sorts.text = SORTS[_woods.sort]
@@ -550,7 +567,7 @@ func _refresh_road() -> void:
 	for road: Array in ROADS:
 		if road[0] == _roads.kind:
 			title = road[1]
-	_place.text = "Rozbierz" if removing and _roads.walls() else "Usuń" if removing else "Zbuduj"
+	_place.text = (("Zasyp" if _roads.undo else "Kop") if _roads.kind == WallSystem.Kind.MOAT else "Wyciągnij" if _roads.undo else "Wbij") if _roads.digs() else "Rozbierz" if removing and _roads.walls() else "Usuń" if removing else "Zbuduj"
 	_info.add_theme_color_override("font_color", UiTheme.INK)
 	var p := _roads.plan
 	_place.disabled = p == null or p.problem != RoadSystem.Problem.NONE
@@ -575,6 +592,8 @@ func _refresh_road() -> void:
 		_gate_parts(parts, p)
 	elif p.tower:
 		parts[0] = "%s — %s, %.0f m wysokości" % [("Przebudowa wieży" if p.tower.id else title), TowerPicker.SHAPES[p.tower.shape][1].get_slice(":", 0).get_slice(",", 0).to_lower(), (p.tower.top_cm() - _sim.walls._ground(p.tower.cells[0])) / 100.0 if not p.tower.cells.is_empty() else 0.0]
+	if _roads.digs():
+		_dig_parts(parts, p)
 	if RoadSystem.is_harbour(_roads.kind):
 		parts[0] = "%s — %d × %d m" % [title, maxi(p.area.size.x, p.area.size.y), mini(p.area.size.x, p.area.size.y)]
 		parts.append("woda do %.1f m" % p.depth + (" (dalej za głęboko)" if p.shortened else ""))
@@ -582,7 +601,7 @@ func _refresh_road() -> void:
 			parts.append("ze schodami")
 		elif not p.walls.is_empty():
 			parts.append("równo do ściany, bez schodów")
-	if _roads.walls() and not removing and p.tower == null and p.postern == null and _roads.kind != WallSystem.Kind.GATE and not p.cells.is_empty():
+	if _roads.walls() and not _roads.digs() and not removing and p.tower == null and p.postern == null and _roads.kind != WallSystem.Kind.GATE and not p.cells.is_empty():
 		_wall_parts(parts, p)
 	if p.bridge_length and not removing:
 		parts.append("w tym most %d m" % p.bridge_length)
@@ -611,6 +630,22 @@ func _gate_parts(parts: PackedStringArray, p: RoadPlan) -> void:
 		parts.append("%.0f m wysokości" % ((p.parts[-1].top_cm() - _sim.walls._ground(p.parts[-1].cells[0])) / 100.0))
 	if p.tower.bridge:
 		parts.append("z mostem zwodzonym")
+
+
+func _dig_parts(parts: PackedStringArray, p: RoadPlan) -> void:
+	var ditch := _roads.kind == WallSystem.Kind.MOAT
+	if _roads.block:
+		parts[0] = "%s — %d × %d m" % [parts[0].get_slice(" — ", 0), p.area.size.x, p.area.size.y]
+	if p.problem != RoadSystem.Problem.NONE and p.problem != RoadSystem.Problem.COST:
+		return
+	if _roads.undo:
+		parts.append("wróci łąka" if ditch else "pale znikną")
+	elif ditch:
+		parts.append(["sucha: teren leży za wysoko na wodę", "na razie sucha: dociągnij ją do morza, rzeki albo mokrej fosy, by się napełniła", "napełni się wodą", "woda dojdzie tylko do niższej części"][p.water])
+		if not p.crossing.is_empty():
+			parts.append("z mostem na drodze")
+	var hands := _sim.workforce.unemployed()
+	parts.append("wolne ręce: %d" % hands if hands else "nikt nie ma teraz wolnych rąk, więc to potrwa")
 
 
 func _wall_parts(parts: PackedStringArray, p: RoadPlan) -> void:

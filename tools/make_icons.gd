@@ -192,6 +192,8 @@ func _run() -> void:
 		await _take([_castle_tower(i)], out.path_join("tower_%s.png" % TowerPicker.SHAPES[i][0]), 30.0, 24.0)
 	for one: Array in GatePicker.FORMS:
 		await _take([_castle_gate(one[2])], out.path_join("gate_%s.png" % one[0]), 30.0, 24.0)
+	for what: String in ["moat", "stakes"]:
+		await _take([_moat(what == "stakes")], out.path_join("%s.png" % what), 30.0, 30.0)
 	for wood: String in ["fell", "plant", "park"]:
 		await _take([_grove(wood)], out.path_join("forest_%s.png" % wood))
 	quit()
@@ -304,6 +306,52 @@ static func _castle_gate(form: int) -> ArrayMesh:
 		gates._show(g)
 		_collect(g.root, g.root.transform, m)
 	gates.free()
+	return _opaque(m.build())
+
+
+## A piece of a wet moat with a duck, or a row of stakes, as in the game.
+static func _moat(stakes: bool) -> ArrayMesh:
+	var setup := GameSetup.new()
+	setup.region_size = 64
+	setup.free_building = true
+	var sim := Simulation.new(null, setup)
+	sim.region.heights.fill(sim.region.water_level + 4)
+	sim.region.terrain.fill(RegionMap.MEADOW)
+	sim.region.tree_cells.clear()
+	sim.region.crags.fill(0)
+	sim.routine.campfire = sim.region.index(4, 4)
+	var at := Vector2i(30, 30)
+	sim.moats.order(at - Vector2i(3, 0), at + Vector2i(1, 0), WallSystem.Kind.STAKES if stakes else WallSystem.Kind.MOAT, 5, false, false)
+	sim.moats.finish_all()
+	var m := MeshBuilder.new()
+	var water := sim.region.water_level_m() - 0.1
+	if not stakes:
+		for cell: int in sim.moats.dug:
+			if sim.region.heights[cell] < sim.region.water_level:
+				sim.region.terrain[cell] = RegionMap.WATER
+	var size := sim.region.size
+	for z: int in range(at.y - 3, at.y + 4):
+		for x: int in range(at.x - 3, at.x + 2):
+			if stakes and absi(z - at.y) > 1:
+				continue
+			var wet := sim.region.terrain[z * size + x] == RegionMap.WATER
+			var y := water if wet else sim.region.height_m(x, z)
+			var c := Color("#54b3bb") if wet else Color("#7fa83f") if not sim.moats.dug.has(z * size + x) else Color("#8a6240")
+			m.box(Vector3(x, water - 0.9, z), Vector3(x + 1, y, z + 1), c * (0.96 + 0.06 * ((x + z) % 2)))
+	var view := MoatsView.new()
+	view._sim = sim
+	view.refresh()
+	for cell: int in sim.moats.dug.keys() + sim.moats.stakes.keys():
+		if cell % size >= at.x - 3 and cell % size < at.x + 2:
+			view._cell(m, cell, view._sock(), MoatsView.Square.new())
+	view.free()
+	if not stakes:
+		var duck := MeshBuilder.new()
+		_collect_mesh(AnimalMeshes.mesh(AnimalMeshes.Model.DRAKE), Transform3D.IDENTITY, duck)
+		for i: int in duck.vertices.size():
+			if absf(duck.vertices[i].x) > 0.13:
+				duck.vertices[i] = Vector3.ZERO  # wings folded away
+		m.append(duck, Transform3D(Basis(Vector3.UP, 0.9).scaled(Vector3.ONE * 4.2), Vector3(at.x - 0.6, water - 0.85, at.y + 0.3)))
 	return _opaque(m.build())
 
 

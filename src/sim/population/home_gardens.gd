@@ -73,7 +73,7 @@ func on_ground_taken() -> void:
 	for house: int in plots.keys():
 		var gone := not _way_around(plots[house], house)
 		for cell: int in cells_of(plots[house]):
-			gone = gone or _sim.buildings.occupancy[cell] != 0 or _sim.roads.has(cell)
+			gone = gone or _sim.buildings.occupancy[cell] != 0 or _sim.roads.has(cell) or _sim.moats.has(cell)
 		if gone:
 			remove(house)
 
@@ -196,7 +196,7 @@ func _fits(b: Building, p: Vector4i, own: Dictionary[int, bool], doors: Dictiona
 			high = maxi(high, map.heights[cell])
 			if high - low > SLOPE or absi(map.heights[cell] - b.base_height) > LEVEL or not _sim.paths.can_stand(q.x, q.y):
 				return false
-			if j < DEEP and (doors.has(q) or map.has_tree(cell) or _sim.roads.has(cell) or _sim.paths.levels.has(cell) or _sim.forage.plants.has(cell) or _in_camp(q)):
+			if j < DEEP and (doors.has(q) or map.has_tree(cell) or _sim.roads.has(cell) or _sim.moats.has(cell) or _sim.paths.levels.has(cell) or _sim.forage.plants.has(cell) or _in_camp(q)):
 				return false
 	return _way_around(p, b.id)
 

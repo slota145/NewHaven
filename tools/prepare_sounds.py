@@ -23,7 +23,7 @@ ONE=dict(axe_a=(.24,1.0),axe_b=(.026,.29),axe_c=(.07,.9),split_a=(.04,1.1),split
  song_a=(0,2.2),song_b=(.3,1.5),bell_a=(0,3),cheer_a=(0,3),done_b=(0,1.6),done_c=(0,1.6),tap_a=(0,.4),tap_b=(0,.4),place_a=(.28,.9),purr_a=(0,3),purr_b=(0,3),rooster_a=(0,2.3),hens_a=(0,1.35),hens_b=(.2,1.2),
  sheep_a=(.17,1.15),sheep_b=(.02,1.2),lamb_a=(.12,1.0),shears_a=(.23,.85),pig_a=(.1,1.5),pig_b=(.1,1.05),piglet_a=(.6,1.2),mud_a=(.08,1.1),cow_a=(.15,1.9),cow_b=(.1,1.55),calf_a=(0,1.3),milking_a=(.28,1.5),cowbell_a=(0,1.4),splash_a=(.09,1.0),splash_b=(.14,1.1),load_down_a=(.53,1.02),parrot_a=(.03,1.35),parrot_b=(.85,1.35),mugs_a=(0,.5),
  hit_a=(.1,1.35),hit_b=(.02,1.6),hit_c=(.08,1.2),hit_d=(.12,1.2),mast_a=(.15,3.0),mast_b=(1.0,3.0),sail_a=(.14,.95),water_a=(.02,1.9),water_b=(.2,1.55),
- anchor_a=(.1,2.5),anchor_b=(.02,2.9),gust_a=(0,2.0),gust_b=(.02,2.0),ram_a=(.3,2.6),ram_b=(.06,2.5),portcullis_a=(0,3.2),gate_door_a=(0,2.0),
+ anchor_a=(.1,2.5),anchor_b=(.02,2.9),gust_a=(0,2.0),gust_b=(.02,2.0),ram_a=(.3,2.6),ram_b=(.06,2.5),portcullis_a=(0,3.2),gate_door_a=(0,2.0),dig_a=(0,1.3),quack_a=(.05,1.35),
  thunder_a=(.48,3.9),bonk_a=(0,.6),clack_a=(.075,.3))
 def one(n):
     a=rd(n); s,e=ONE[n]; a=a[int(s*R):int(e*R)].copy()

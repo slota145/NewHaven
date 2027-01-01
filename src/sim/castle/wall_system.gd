@@ -8,7 +8,7 @@ extends RefCounted
 ## unwillingly, so nobody is ever shut in.
 
 ## Stand beside RoadSystem.Kind, so the same tool can draw both.
-enum Kind { PALISADE = 20, LOW, HIGH, STAIRS, REMOVE, TOWER, GATE }
+enum Kind { PALISADE = 20, LOW, HIGH, STAIRS, REMOVE, TOWER, GATE, MOAT, STAKES }
 const HEIGHT: Dictionary[int, int] = {Kind.PALISADE: 300, Kind.LOW: 400, Kind.HIGH: 700}
 const WIDTH: Dictionary[int, int] = {Kind.PALISADE: 1, Kind.LOW: 2, Kind.HIGH: 3}
 ## Which takes the place of which.
@@ -78,7 +78,7 @@ func is_arch(cell: int) -> bool:
 
 ## The king has allowed it, or nobody asks him. A palisade needs no leave.
 func allowed(kind: int) -> bool:
-	return kind in [Kind.PALISADE, Kind.REMOVE] or _sim.setup.free_building or PRIVILEGE in _sim.privileges.granted or _sim.privileges.def(PRIVILEGE) == null
+	return kind in [Kind.PALISADE, Kind.REMOVE, Kind.MOAT, Kind.STAKES] or _sim.setup.free_building or PRIVILEGE in _sim.privileges.granted or _sim.privileges.def(PRIVILEGE) == null
 
 
 ## Where the walkway of this cell goes up: to the next one that is a little higher. ZERO = it is level.
@@ -725,3 +725,8 @@ func shore() -> Dictionary[int, int]:
 					out[next] = RoadSystem.Kind.QUAY_HIGH
 			out[cell] = RoadSystem.Kind.QUAY_HIGH
 	return out
+
+
+## Somebody has dug or filled in: what is known of the ground no longer holds.
+func ground_changed() -> void:
+	_known_ground = -1

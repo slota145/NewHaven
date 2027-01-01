@@ -3,7 +3,7 @@ extends RefCounted
 ## Animals after assets/concepts/nature/wildlife_v01.jpg, made of boxes measured in cubes of 5 cm, looking towards +z.
 ## The hens of the coop, the sheep, the pigs and the cows after livestock_v01.jpg. COLOR.a tells animal.gdshader the bone; the joints of each model are in material().
 
-enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK, SHEEP, SHEEP_SHORN, RAM, RAM_SHORN, LAMB, PIG, PIG_MUDDY, HOG, HOG_MUDDY, PINK_PIGLET, PINK_PIGLET_MUDDY, COW, COW_BLACK, BULL, CALF, CALF_BLACK, BEAR, BEAR_POT, BEAR_SITS, HORSE_BROWN, HORSE_DARK, HORSE_LIGHT, HORSE_GREY, FOAL_BROWN, FOAL_DARK, FOAL_LIGHT, FOAL_GREY }
+enum Model { STAG, DOE, FAWN, BOAR, SOW, PIGLET, HARE, COCK, HEN, FOX, SQUIRREL, HEDGEHOG, OWL, DRAKE, DUCK, HEN_WHITE, HEN_RUST, HEN_SPECKLED, ROOSTER, CHICK, SHEEP, SHEEP_SHORN, RAM, RAM_SHORN, LAMB, PIG, PIG_MUDDY, HOG, HOG_MUDDY, PINK_PIGLET, PINK_PIGLET_MUDDY, COW, COW_BLACK, BULL, CALF, CALF_BLACK, BEAR, BEAR_POT, BEAR_SITS, HORSE_BROWN, HORSE_DARK, HORSE_LIGHT, HORSE_GREY, FOAL_BROWN, FOAL_DARK, FOAL_LIGHT, FOAL_GREY, DUCKLING }
 enum Bone { BODY, NECK, HEAD, FORE_L, FORE_R, HIND_L, HIND_R, TAIL, WING, WING_TIP }
 
 const CUBE := 0.05
@@ -87,7 +87,7 @@ static func material(model: Model) -> ShaderMaterial:
 				j[2] = Vector2(6.2, 1.8)
 				j[3] = Vector2(9.4, 2.6)
 				j[6] = 2.3
-			elif model == Model.CHICK:
+			elif model in [Model.CHICK, Model.DUCKLING]:
 				j = [Vector3(1.3, 0, 0.6), Vector3(1.3, 0, 0.6), Vector2(2.4, 0.6), Vector2(3.2, 0.9), Vector2(1.6, -0.7), 0.0, 1.1, 0.0]
 	s.set_shader_parameter("fore", (j[0] as Vector3) * CUBE)
 	s.set_shader_parameter("hind", (j[1] as Vector3) * CUBE)
@@ -130,6 +130,8 @@ func _make(model: Model) -> void:
 			_hedgehog()
 		Model.OWL:
 			_owl()
+		Model.DUCKLING:
+			_duckling()
 		Model.DRAKE:
 			_duck(true)
 		Model.DUCK:
@@ -891,6 +893,21 @@ func _duck(drake: bool) -> void:
 	_b(Bone.HEAD, Color("#e8b433") if drake else Color("#c98a3c"), -0.7, 8.4, 4.3, 0.7, 9, 6)
 	_wings(_dark(grey, 0.86), _dark(grey, 0.6), 4.8, -2.4, 1.2, 1.9, 7.0)
 	_bird_legs(Color("#e07a2c"), 2.6)
+
+
+## Yellow with a brown cap, hardly bigger than a fist.
+func _duckling() -> void:
+	var c := Color("#f0cf52")
+	_b(Bone.BODY, c, -0.95, 1.0, -1.5, 0.95, 2.6, 1.0)
+	_b(Bone.BODY, Color("#8a6a3a"), -0.7, 2.6, -1.4, 0.7, 2.85, 0.7)
+	_b(Bone.BODY, _dark(c, 0.9), -0.5, 2.0, -2.0, 0.5, 2.6, -1.5)
+	_b(Bone.NECK, c, -0.5, 2.2, 0.5, 0.5, 3.2, 1.3)
+	_b(Bone.HEAD, c, -0.75, 3.0, 0.4, 0.75, 4.3, 1.7)
+	_b(Bone.HEAD, Color("#8a6a3a"), -0.6, 4.3, 0.45, 0.6, 4.5, 1.4)
+	_pair(Bone.HEAD, EYE, 0.75, 3.6, 1.0, 0.8, 3.95, 1.35)
+	_b(Bone.HEAD, Color("#e0913a"), -0.38, 3.2, 1.7, 0.38, 3.55, 2.4)
+	_wings(_dark(c, 0.88), _dark(c, 0.8), 2.1, -0.9, 0.5, 0.95, 1.5)
+	_legs(false, Color("#e07a2c"), 0.25, 0.1, -0.1, 0.5, 1.3, 0.15)
 
 
 ## A hen of the coop, or the rooster with his tail.

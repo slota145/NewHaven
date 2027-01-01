@@ -41,7 +41,7 @@ func _init() -> void:
 		_say())
 	add_child(_top)
 	_bridge = UiStyle.button(BRIDGES[0], Vector2(120, 52))
-	_bridge.tooltip_text = "Most zwodzony na łańcuchach, 5 m przed bramą: nad wodą albo na razie na trawie"
+	_bridge.tooltip_text = "Most zwodzony na łańcuchach, 5 m przed bramą: nad fosą, nad wodą albo po prostu na trawie"
 	_bridge.pressed.connect(func() -> void:
 		bridge = not bridge
 		_say())

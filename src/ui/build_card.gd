@@ -4,12 +4,13 @@ extends Button
 
 const SIZE := Vector2(126, 152)
 ## Still wide enough for the longest name.
-const NARROWEST := 108.0
+const NARROWEST := 96.0
 
 ## What it costs; 0 = "some of it", shown without a number.
 var cost: Dictionary[StringName, int] = {}
 var _numbers: Dictionary[StringName, Label] = {}
 var _title: Label
+var _note: Label
 
 
 func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int], note := "") -> void:
@@ -47,7 +48,8 @@ func _init(picture: Texture2D, title: String, p_cost: Dictionary[StringName, int
 			row.add_child(n)
 			_numbers[good] = n
 	if note != "":
-		row.add_child(UiTheme.ink(note, 12 if tight else 15))
+		_note = UiTheme.ink(note, 12 if tight else 15)
+		row.add_child(_note)
 
 
 ## A little tag in the corner: this land gives more there, or has it alone.
@@ -79,7 +81,11 @@ func praise(text: String, color := GiftRow.GREEN) -> void:
 func widen(width: float) -> void:
 	custom_minimum_size.x = width
 	if _title.text.length() >= 12:
-		_title.add_theme_font_size_override("font_size", 15 if width > 118.0 else 13)
+		_title.add_theme_font_size_override("font_size", 15 if width > 118.0 else 13 if width > 104.0 else 12)
+	elif width < 104.0:
+		_title.add_theme_font_size_override("font_size", 15)
+	if _note and width < 104.0 and _note.text.length() > 8:
+		_note.add_theme_font_size_override("font_size", 12)
 
 
 func refresh(stock: Stockpile) -> void:

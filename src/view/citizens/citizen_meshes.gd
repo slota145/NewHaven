@@ -489,6 +489,11 @@ static func load_of(good: StringName) -> ArrayMesh:
 				b.box(Vector3(x - 0.03, -0.175, -0.195), Vector3(x + 0.03, 0.05, 0.195), Color("#5f636b", 0.0), true)
 				b.box(Vector3(x - 0.03, 0.08, -0.2), Vector3(x + 0.03, 0.21, 0.2), Color("#5f636b", 0.0), true)
 			b.box(Vector3(-0.045, -0.02, 0.18), Vector3(0.045, 0.1, 0.21), Color("#e0a92e", 0.0), true)
+		&"post_stake":
+			# sharpened, its foot at the bottom
+			b.box(Vector3(-0.09, 0.0, -0.09), Vector3(0.09, 1.5, 0.09), MoatsView.LOG, true)
+			b.box(Vector3(-0.06, 1.5, -0.06), Vector3(0.06, 1.62, 0.06), MoatsView.TIP)
+			b.box(Vector3(-0.03, 1.62, -0.03), Vector3(0.03, 1.74, 0.03), MoatsView.TIP)
 		&"billet", &"split_wood":
 			HutModels.thing(b, good)
 		&"half_log":

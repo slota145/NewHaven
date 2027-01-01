@@ -10,6 +10,7 @@ const TREAD := 234
 const THROW := 236
 const PUZZLED := 238
 const DIG := 146
+const DIG_SECONDS := 2.6
 const KNEEL := 60
 const KNEAD := 26
 const REACH := 64
@@ -55,7 +56,7 @@ static func pose(turn: int, p: float, time: float, recipe: int) -> float:
 			return (THROW + fmod(time / 3.2, 1.0) * 0.998) if p < THROWN else (REACH + fmod(time / 1.8, 1.0) * 0.998) if p < PUT else PUZZLED + fmod(time / 6.0, 1.0) * 0.998
 		2:
 			return KNEAD + fmod(time / 1.5, 1.0) * 0.998 if p < PRESSED else REACH + fmod(time / 1.8, 1.0) * 0.998
-	return DIG + fmod(time / 2.6, 1.0) * 0.998 if p < DUG else TREAD + fmod(time / 1.25, 1.0) * 0.998
+	return DIG + fmod(time / DIG_SECONDS, 1.0) * 0.998 if p < DUG else TREAD + fmod(time / 1.25, 1.0) * 0.998
 
 
 ## In the arms on the way from one place to the next.

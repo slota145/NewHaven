@@ -3,7 +3,7 @@ extends RefCounted
 ## Placing, finishing and demolishing buildings: checks the ground and free space, takes the cost from the
 ## settlement stock, clears trees, keeps the grid occupancy and plans the end of construction.
 
-enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING, NO_PRIVILEGE, NEAR_HOMES, NEAR_POWDER, IN_FIELD, WALL }
+enum Problem { NONE, UNKNOWN, OUTSIDE, WATER, TERRAIN, STEEP, OCCUPIED, COST, ROAD, NO_ROCK, TOO_SMALL, TOO_BIG, NO_FACE, NO_WATER, NO_SHORE, HIGH_SHORE, NO_QUAY, NOT_HERE, NO_SEA, NO_SPRING, SPRING, NO_PRIVILEGE, NEAR_HOMES, NEAR_POWDER, IN_FIELD, WALL, MOAT }
 const PROBLEM_TEXT := {
 	Problem.UNKNOWN: "Nieznany budynek",
 	Problem.OUTSIDE: "Poza regionem",
@@ -13,6 +13,7 @@ const PROBLEM_TEXT := {
 	Problem.OCCUPIED: "Miejsce jest zajęte",
 	Problem.COST: "Brakuje towarów",
 	Problem.ROAD: "Tędy biegnie droga",
+	Problem.MOAT: "Tu jest fosa albo pale",
 	Problem.WALL: "Tu stoi mur",
 	Problem.NO_ROCK: "Kamieniołom musi stać na skałach (szare miejsca)",
 	Problem.NO_FACE: "Kamieniołom musi stać tyłem do dużej skały",
@@ -200,6 +201,8 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 			return Problem.OCCUPIED
 		if _sim.roads.has(cell):
 			return Problem.ROAD
+		if in_moat(cell):
+			return Problem.MOAT
 	if def.harvest == &"fish" and not grounds_at(def, origin, rotation, true, flip).enough():
 		return Problem.NO_WATER
 	if def.harvest == ProductionSystem.SALT and not _sim.region.sea_within(rect, def.work_radius):
@@ -209,6 +212,11 @@ func check(def_id: StringName, origin: Vector2i, rotation: int, flip := false) -
 	if not _sim.setup.free_building and not _sim.stockpile.has_all(cost_of(def, rect.get_area())):
 		return Problem.COST
 	return Problem.NONE
+
+
+## A moat or stakes are there, or people are about to dig.
+func in_moat(cell: int) -> bool:
+	return _sim.moats.has(cell) or _sim.moats.stakes.has(cell) or _sim.moats.posts.has(cell)
 
 
 ## The king has allowed it, or nobody asks him.
@@ -255,6 +263,8 @@ func _check_shore(def: BuildingDef, rect: Rect2i, rotation: int) -> Problem:
 	for cell: int in FieldPlan.rect_cells(rect, _sim.region.size):
 		if occupancy[cell] != 0 or _sim.region.is_crag(cell):
 			return Problem.OCCUPIED
+		if in_moat(cell):
+			return Problem.MOAT
 		if _sim.roads.has(cell):
 			return Problem.ROAD
 	var keep := _sim.harbour.lane()
@@ -547,6 +557,8 @@ func _field_problem(def: BuildingDef, cell: int) -> Problem:
 	var tdef: TerrainDef = _sim.terrain_defs.get(tid)
 	if (tdef != null and not tdef.buildable) or (not def.allowed_terrain.is_empty() and tid not in def.allowed_terrain):
 		return Problem.TERRAIN
+	if in_moat(cell):
+		return Problem.MOAT
 	if _sim.roads.has(cell):
 		return Problem.ROAD
 	if occupancy[cell] != 0:

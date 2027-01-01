@@ -10,6 +10,9 @@ const MOSS := Color("#6f8a3e")
 ## Thickness of the layers seen in walls of rock (m).
 const LAYER := 0.75
 const BED := Color("#c49a64")
+## Where people dug: fresh earth, and the bed of a moat.
+const DUG := Color("#8a6240")
+const MUD := Color("#7f6c4a")
 ## Surface of the water (m).
 const WATER_Y := RegionShape.WATER_LEVEL_M - 0.1
 ## Bottom of the region block (metres).
@@ -373,8 +376,12 @@ class Near:
 				# (the shader makes every cell a little lighter or darker)
 				var look := h * 8 + kind
 				if kind == RegionMap.WATER:
-					base = BED
+					base = MUD if map.bare.has(cell) else BED
+					look += int(base == MUD) << 24
 					water.top(x, WATER_Y, z, 1.0, Color.WHITE)
+				elif kind == RegionMap.SAND and map.bare.has(cell):
+					base = DUG
+					look += 1 << 24
 				elif kind == RegionMap.ROCK:
 					base = TerrainMesher._stone_top(map, x, z, base)
 					look += base.to_rgba32() << 24
@@ -414,6 +421,8 @@ class Near:
 								TerrainMesher._rock_wall(ground, map, x, z, NEIGHBOURS[k], low, top)
 							else:
 								TerrainMesher._side(ground, x, z, NEIGHBOURS[k], low, top, base, TerrainMesher.side_color(kind))
+						elif base == DUG or base == MUD:
+							TerrainMesher._side(ground, x, z, NEIGHBOURS[k], low, top, base, TerrainMesher.side_color(kind))
 						else:
 							walls.add(k, x, z, low, top, kind)
 			slabs.end_row(z - z0)

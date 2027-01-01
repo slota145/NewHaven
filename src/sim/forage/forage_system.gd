@@ -83,7 +83,7 @@ func _grow() -> void:
 func grows(p: ForagePlant) -> bool:
 	@warning_ignore("integer_division")
 	var at := Vector2i(p.cell % _sim.region.size, p.cell / _sim.region.size)
-	if _sim.buildings.occupancy[p.cell] != 0 or _sim.roads.has(p.cell) or not _sim.paths.can_stand(at.x, at.y) or _sim.paths.levels.has(p.cell):
+	if _sim.buildings.occupancy[p.cell] != 0 or _sim.roads.has(p.cell) or _sim.moats.has(p.cell) or not _sim.paths.can_stand(at.x, at.y) or _sim.paths.levels.has(p.cell):
 		return false
 	for tent: int in _sim.routine.tents.values():
 		@warning_ignore("integer_division")

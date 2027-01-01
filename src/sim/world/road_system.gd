@@ -10,7 +10,7 @@ extends RefCounted
 enum Kind { NONE, DIRT, PLANKS, BRIDGE, PIER_LOW, PIER_HIGH, QUAY_LOW, QUAY_HIGH }
 ## Where a low deck meets a high one. AUTO: stairs when drawn touching it, none with one free cell between.
 enum Stairs { AUTO, YES, NO }
-enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP, PRIVILEGE, ALONG, NO_WALL, NO_ROOM, NO_STRAIGHT, NO_STRAIT, WET_GATE, STEEP_GATE, STEEP_BRIDGE }
+enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP, PRIVILEGE, ALONG, NO_WALL, NO_ROOM, NO_STRAIGHT, NO_STRAIT, WET_GATE, STEEP_GATE, STEEP_BRIDGE, NO_DIGGING }
 const PROBLEM_TEXT := {
 	Problem.NOTHING: "Nic tu nie trzeba zmieniać",
 	Problem.NO_BANK: "Most musi sięgać od brzegu do brzegu",
@@ -28,6 +28,7 @@ const PROBLEM_TEXT := {
 	Problem.WET_GATE: "Przejazd pod bramą musi być suchy; dla okrętów jest brama wodna",
 	Problem.STEEP_GATE: "Za stromo na przejazd, wóz by tu nie wjechał",
 	Problem.STEEP_BRIDGE: "Most nie ma się gdzie położyć: ziemia przed bramą jest za wysoka",
+	Problem.NO_DIGGING: "Tu nie można kopać (dom, skała, namiot, ogródek albo nabrzeże za blisko)",
 	Problem.NO_WALL: "Dotknij ziemi przy kamiennym murze, gdzie jest dość miejsca na schody",
 }
 ## Time to cross a cell, against a meadow.
@@ -286,6 +287,7 @@ func ground_taken(changed: PackedInt32Array, trees: PackedInt32Array) -> void:
 		_sim.events.trees_removed.emit(trees)
 	version += 1
 	_sim.paths.on_roads_changed(changed, trees)
+	_sim.moats.on_ground_taken(changed)
 	_sim.gardens.on_ground_taken()
 	_sim.feast.on_ground_taken()
 	_sim.harbour.on_roads_changed()
@@ -646,7 +648,7 @@ func _bank(line: Array[Vector2i], i: int) -> float:
 ## Some of the road's width there is over water without a bridge.
 func _wet(at: Vector2i) -> bool:
 	for cell: int in _brush(at):
-		if _sim.region.terrain[cell] == RegionMap.WATER and not has_deck(cell):
+		if (_sim.region.terrain[cell] == RegionMap.WATER or _sim.moats.has(cell)) and not has_deck(cell):
 			return true
 	return false
 

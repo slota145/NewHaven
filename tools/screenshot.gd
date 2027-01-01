@@ -115,6 +115,10 @@ func _run() -> void:
 		await _towers(game, out, part)
 		quit()
 		return
+	if part.begins_with("moats"):
+		await _moats(game, out, part)
+		quit()
+		return
 	if part.begins_with("castle"):
 		await _castle(game, out, part)
 		quit()
@@ -1610,6 +1614,119 @@ func _gates(game: Node, out: String, part: String) -> void:
 				game.roads_view.walls.towers.gates._show(g)
 		await _frames(3)
 		_save(out, "%s_%s" % [part.trim_suffix("1").trim_suffix("2"), s[0]])
+
+
+func _moats(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	var region := RegionShape.of(sim.region)
+	var at := Vector2i(roundi(region.bay_x), roundi(region.coast_z(region.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	var w := sim.walls
+	var W := WallSystem.Kind
+	var F := CastleTower.Form
+	var c := Vector2(at)
+	print("triangles coast ", at, " over water ", sim.region.height(at.x, at.y - 20) - sim.region.water_level, " ", sim.region.height(at.x, at.y - 40) - sim.region.water_level)
+	if part == "moats_dig":
+		while sim.tick < 1440 + 540:
+			sim.step()
+		sim.moats.order(at + Vector2i(-6, -22), at + Vector2i(-6, 4), W.MOAT, 5, false, false)
+		sim.moats.order(at + Vector2i(-12, -18), at + Vector2i(-12, -8), W.STAKES, 1, false, false)
+		game._ui.visible = false
+		for i: int in 5:
+			for k: int in [70, 60, 90, 120, 160][i]:
+				sim.step()
+			print("triangles jobs ", sim.moats.jobs.size(), " left ", sim.moats.waiting(), " dug ", sim.moats.dug.size(), " tick ", sim.tick)
+			_look_near(game, Vector3(at.x - 6, sim.region.height_m(at.x - 6, at.y - 12), at.y - 12), 40.0 + 60.0 * i, 20.0)
+			await _frames(45)
+			_save(out, "moats_dig_%d" % i)
+			if not sim.moats.jobs.is_empty():
+				var j: MoatSystem.Job = sim.moats.jobs.values()[i % sim.moats.jobs.size()]
+				var p := Walk.centre(j.stand, sim.region.size)
+				_look_near(game, Vector3(p.x, sim.region.height_m(int(p.x), int(p.y)) + 0.6, p.y), 30.0 + 80.0 * i, 8.0)
+				await _frames(12)
+				_save(out, "moats_dig_near_%d" % i)
+		return
+	sim.roads.build(at + Vector2i(-2, -56), at + Vector2i(-2, -10), RoadSystem.Kind.DIRT)
+	sim.roads.build(at + Vector2i(-2, -14), at + Vector2i(54, -14), RoadSystem.Kind.DIRT)
+	for wall: Array in [[-28, -26, 24, -26], [24, -26, 24, 10], [-28, 10, -28, -26]]:
+		w.build(at + Vector2i(wall[0], wall[1]), at + Vector2i(wall[2], wall[3]), W.HIGH)
+	for t: Array in [[-28, -26, 0, 2, 1], [24, -26, 0, 2, 1], [24, 10, 2, 1, 0], [-28, 10, 2, 1, 0]]:
+		w.towers.build(at + Vector2i(t[0], t[1]), t[2], t[3], t[4])
+	w.towers.build_gate(at + Vector2i(-2, -26), F.TWIN, 1, CastleTower.Top.CONE, true)
+	w.towers.build_gate(at + Vector2i(24, -14), F.GATE, 1, 0, false)
+	if part == "moats_plan":
+		game.build_bar.open(10)
+		_look(game, sim.region.index(at.x, at.y - 20), 20.0, 90.0)
+		await _frames(30)
+		_save(out, "moats_chest")
+		game.build_bar.close()
+		for one: Array in [["wet", W.MOAT, Vector2i(-35, -33), Vector2i(-35, 8), false], ["dry", W.MOAT, Vector2i(-30, -42), Vector2i(20, -42), false], ["pond", W.MOAT, Vector2i(-16, -12), Vector2i(-4, 0), true], ["stakes", W.STAKES, Vector2i(-30, -48), Vector2i(20, -48), false]]:
+			var mid: Vector2i = at + (one[2] + one[3]) / 2
+			_look(game, sim.region.index(mid.x, mid.y), 200.0, 60.0)
+			game.road_tool.start(one[1])
+			game.road_tool.block = one[4]
+			game.road_tool.draw_line(at + one[2], at + one[3])
+			await _frames(10)
+			_save(out, "moats_plan_" + one[0])
+		return
+	var m := sim.moats
+	m.order(at + Vector2i(-36, -33), at + Vector2i(-36, 18), W.MOAT, 8, false, false)
+	m.order(at + Vector2i(-36, -33), at + Vector2i(32, -33), W.MOAT, 8, false, false)
+	m.order(at + Vector2i(32, -33), at + Vector2i(32, 18), W.MOAT, 5, false, false)
+	m.order(at + Vector2i(-30, -44), at + Vector2i(-8, -44), W.MOAT, 5, false, false)
+	m.order(at + Vector2i(-30, -44), at + Vector2i(-8, -44), W.STAKES, 1, false, false)
+	m.order(at + Vector2i(2, -42), at + Vector2i(28, -42), W.STAKES, 1, false, false)
+	m.order(at + Vector2i(-16, -14), at + Vector2i(-7, -5), W.MOAT, 5, true, false)
+	m.finish_all()
+	while sim.tick < 660:
+		sim.step()
+	game.moats_view.settle()
+	game._ui.visible = false
+	var shots: Array[Array] = [["all", -4, -20, 160.0, 105.0], ["gate", -2, -36, 150.0, 30.0], ["corner", -34, -32, 215.0, 30.0], ["side", 32, -12, 70.0, 26.0], ["dry", -14, -44, 20.0, 18.0], ["stakes", 14, -42, 200.0, 13.0], ["mouth", -36, 6, 300.0, 34.0], ["bank", -10, -33, 170.0, 12.0]]
+	if part == "moats_ducks":
+		for i: int in 6:
+			var ducks: DucksView = game.ducks
+			_look_near(game, Vector3(at.x - 36.0, sim.region.water_level_m(), at.y - 12.0), 30.0, 30.0)
+			if i == 0:
+				ducks.keep(Vector2(at.x - 36.0, at.y - 12.0), true)
+				ducks.keep(Vector2(at.x - 36.0, at.y - 12.0), true)
+			await _frames(60)
+			print("triangles ducks ", ducks.ducks.size())
+			for k: int in 40:
+				ducks.step(0.1, 1.0, Vector2(at.x - 36.0, at.y - 12.0), 30.0)
+			if ducks.ducks.is_empty():
+				continue
+			var d: DucksView.Duck = ducks.ducks[i % ducks.ducks.size()]
+			for one: DucksView.Duck in ducks.ducks:
+				if i < 2 and not one.little.is_empty():
+					d = one
+			if i == 2:
+				ducks._do(d, DucksView.Does.TIP, 9.0)
+				for k: int in 8:
+					ducks.step(0.1, 1.0, d.at, 20.0)
+			elif i == 3:
+				ducks._do(d, DucksView.Does.FLAP, 9.0)
+				for k: int in 3:
+					ducks.step(0.1, 1.0, d.at, 20.0)
+			elif i == 4:
+				d.does = DucksView.Does.FLY
+				d.goal = d.at
+				d.at += Vector2(1, 5)
+				ducks.step(0.1, 1.0, d.goal, 20.0)
+			_look_near(game, Vector3(d.at.x, sim.region.water_level_m() + 0.2, d.at.y), 40.0 + 70.0 * i, 6.0)
+			await _frames(8 if i != 4 else 3)
+			_save(out, "moats_ducks_%d" % i)
+		return
+	for i: int in shots.size():
+		var s := shots[i]
+		if i % 2 != int(part.ends_with("2")):
+			continue
+		var p := c + Vector2(s[1], s[2])
+		_look_near(game, Vector3(p.x, maxf(sim.region.height_m(floori(p.x), floori(p.y)), sim.region.water_level_m()) + 1.5, p.y), s[3], s[4])
+		await _frames(25)
+		_save(out, "moats_" + s[0])
 
 
 func _gates_walk(game: Node, out: String) -> void:

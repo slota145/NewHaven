@@ -501,6 +501,16 @@ const LINES: Dictionary[StringName, Array] = {
 		"Zawsze chcia[łem|łam] krzyknąć „uwaga, leci!”. Dziś mam okazję.", "Drwal mówi, że to łatwe. Drwal ma inne plecy.",
 		"Wstążka jest, siekiera jest, zapał… zaraz będzie.", "Drzewko, nic osobistego.", "Będzie tu widniej. I będzie co wrzucić do pieca.",
 		"Najpierw patrzę, w którą stronę uciekać.", "Wiewiórki dostały wypowiedzenie z wyprzedzeniem."],
+	&"digs": [
+		"Kopię dół. Pytali po co. „Żeby był”.", "Im głębiej, tym chłodniej. Zostaję do wieczora.", "Kaczki już się pytały, kiedy otwarcie.",
+		"Znalaz[łem|łam] kamień. I drugi. Bogactwo!", "Kto pod kim dołki kopie… ten ma dziś wolne ręce.", "Jeszcze trochę i wyjdę po drugiej stronie.",
+		"Ziemia na lewo, ziemia na prawo, a ja w środku.", "Ta dżdżownica nadzoruje. Nic nie mówi, ale patrzy."],
+	&"fills_in": [
+		"Wczoraj kopa[łem|łam], dziś zasypuję. Mięśnie nie narzekają, ja tak.", "Był dół, nie ma dołu. Magia i łopata.",
+		"Żeby tylko nikt nie zostawił w środku łopaty. Właśnie… gdzie moja łopata?", "Kaczki będą niepocieszone."],
+	&"stakes": [
+		"Ostrym do góry. Sprawdz[iłem|iłam], dlaczego.", "Kto powiesi tu pranie, ten pierze drugi raz.", "Prosto? Prosto. No, prawie.",
+		"Jeż by się ucieszył.", "Stuk, stuk, w palec, stuk."],
 	&"plants_tree": [
 		"Rośnij duże. Większe od sąsiada, bo ciągle się chwali.", "Zieloną stroną do góry. Zapamiętane.",
 		"Za parę dni usiądę w twoim cieniu. Nie spiesz się, ja też nie.", "Jedno drzewko, a człowiek od razu wyższy.",

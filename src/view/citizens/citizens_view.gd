@@ -43,6 +43,7 @@ const PULLING := 148.0
 const LISTENING := 240.0
 const ANVIL := 162.0
 const PUSHING := 164.0
+const SLEDGE := 50.0
 ## Where the load lies on a barrow.
 const ON_BARROW := Vector3(0, 0.86, 1.2)
 const LOAD := Vector3(0.0, 1.08, 0.42)
@@ -61,7 +62,7 @@ const LEVELS_FRAMES := 120
 ## Those doing something else (on board, hunting, at the feast) are always worked out: they are not where their cell is.
 const AT_THEIR_CELL: Array[Citizen.Act] = [Citizen.Act.HOME, Citizen.Act.WORK, Citizen.Act.BREAK, Citizen.Act.CHOP, Citizen.Act.STROLL,
 	Citizen.Act.HAUL, Citizen.Act.WATCH, Citizen.Act.FISH, Citizen.Act.CATCH, Citizen.Act.BRING, Citizen.Act.PICK, Citizen.Act.GATHER,
-	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST, Citizen.Act.PARK, Citizen.Act.PATROL]
+	Citizen.Act.SHOES, Citizen.Act.COAT, Citizen.Act.WARM, Citizen.Act.REST, Citizen.Act.TEND, Citizen.Act.ERRAND, Citizen.Act.LAMPS, Citizen.Act.BEACH, Citizen.Act.FOREST, Citizen.Act.PARK, Citizen.Act.PATROL, Citizen.Act.DIG]
 
 
 ## What was drawn of somebody far away, to be drawn again a little further on.
@@ -601,6 +602,8 @@ func _process(delta: float) -> void:
 				else:
 					_sprinkle(id, Transform3D(basis, pos), sin(beat * 0.5 * TAU))
 					pose = 140.0 + fposmod(beat * 0.5, 1.0)
+			elif c.act == Citizen.Act.DIG and c.walk == null and _sim.moats.jobs.has(id):
+				pose = _digs(c, time, Transform3D(basis, pos))
 			elif c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(id) and _sim.forestry.jobs[id].kind == Forestry.Kind.PLANT:
 				var u := Forestry.part(_sim.forestry.jobs[id], time)
 				if u >= 0.0:
@@ -1351,6 +1354,35 @@ func _sapling(c: Citizen) -> StringName:
 
 
 ## Plants a tree: the sod is lifted with a trowel, the sapling goes in, then it gets water. Returns the pose.
+## Strokes of the spade already heard, by person.
+var _stroke: Dictionary[int, int] = {}
+
+
+## At a moat: with the spade, earth flying over the shoulder, and now and then a rest; or with the mallet at a stake.
+func _digs(c: Citizen, time: float, at: Transform3D) -> float:
+	var j := _sim.moats.jobs[c.id]
+	if j.since < 0 or j.cells.is_empty():
+		return 0.0
+	if j.kind in [MoatSystem.Kind.DRIVE, MoatSystem.Kind.PULL]:
+		var cell := j.cells[0]
+		var spot := Walk.centre(cell, _sim.region.size)
+		var q := MoatSystem.part(j, time)
+		var high := lerpf(1.7, 1.15, q) if j.kind == MoatSystem.Kind.DRIVE else lerpf(1.15, 1.9, q)
+		_show_load(&"post_stake", Transform3D(Basis(Vector3.UP, c.id), Vector3(spot.x, _ground(spot) + high - 1.7, spot.y)))
+		return SLEDGE + fposmod(_seconds / 1.5 + c.id * 0.31, 1.0) * 0.998
+	# everybody in their own time
+	var t := _seconds / PotteryWork.DIG_SECONDS + c.id * 0.37
+	if floori(t) % 9 == 8:
+		return Idling.BROW + fposmod(t, 1.0) * 0.998  # wipes the forehead
+	var u := (fposmod(t, 1.0) - 0.5) / 0.32
+	if ears and fposmod(t, 1.0) > 0.18 and _stroke.get(c.id, -1) != floori(t):
+		_stroke[c.id] = floori(t)
+		ears.play(&"dig", at.origin, ears.work_volume())
+	if u > 0.0 and u < 1.0:
+		_show_load(&"clay_lump", Transform3D(at.basis * Basis(Vector3.UP, u * 3.0), at * (Vector3(0.15, 0.55, 0.75).lerp(Vector3(-0.9, 0.5, -0.6), u) + Vector3(0, 2.0 * u * (1.0 - u), 0))))
+	return PotteryWork.DIG + fposmod(t, 1.0) * 0.998
+
+
 func _plants_tree(c: Citizen, u: float, beat: float, at: Transform3D) -> float:
 	var side := Vector3(-0.55, 0.0, 0.25)
 	if u < 0.66:
@@ -2993,6 +3025,15 @@ func position_of(c: Citizen, time: float) -> Vector4:
 			var cut := _cut_of(c, time)
 			if cut:
 				return felling.work_place(cut, _station.get(c.id, 0) if c.act == Citizen.Act.CHOP else 0, time)[0]
+		if c.act == Citizen.Act.DIG and _sim.moats.jobs.has(c.id) and not _sim.moats.jobs[c.id].cells.is_empty():
+			var j := _sim.moats.jobs[c.id]
+			if j.kind == MoatSystem.Kind.DIG:
+				at += aside
+				return Vector4(at.x, _ground(at), at.y, c.id * 1.7 + j.layer * 1.3)
+			var to := Walk.centre(j.cells[0], size) - at
+			if j.kind != MoatSystem.Kind.FILL and to.length() > 0.5:
+				at = at + to - to.normalized() * 0.95  # as far as the hammer reaches
+			return Vector4(at.x, _ground(at), at.y, atan2(to.x, to.y))
 		if c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(c.id):
 			# before the hole, with the water still to come
 			var root := FellingView.tree_at(_sim.region, _sim.forestry.jobs[c.id].cell).origin
@@ -3126,7 +3167,7 @@ class Look:
 	var lamps := false
 	var leads := false
 	var robe := false
-	## 1 = fells a tree for the player, 2 = plants one.
+	## 1 = fells a tree for the player, 2 = plants one, 3 = digs a moat.
 	var woods := 0
 	var outfit := &""
 	var number := 0
@@ -3145,6 +3186,8 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	var woods := 0
 	if c.act == Citizen.Act.FOREST and _sim.forestry.jobs.has(c.id):
 		woods = 1 if _sim.forestry.jobs[c.id].kind == Forestry.Kind.FELL else 2
+	elif c.act == Citizen.Act.DIG:
+		woods = 3
 	var leads := not _sim.watch.houses().is_empty() and _sim.watch.is_sergeant(c)
 	var l: Look = _looks.get(c.id)
 	if l and l.stage == c.stage and l.workplace == c.workplace_id and l.at_home == at_home and l.lamps == lamps and l.leads == leads and l.robe == (c.act == Citizen.Act.BATH) and l.woods == woods:
@@ -3157,7 +3200,7 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 	l.leads = leads
 	l.robe = c.act == Citizen.Act.BATH
 	l.woods = woods
-	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
+	l.outfit = &"woodcutter" if woods == 1 else &"garden" if woods == 2 else PersonMeshes.DIGGER if woods == 3 else PersonMeshes.LAMPLIGHTER if lamps else PersonMeshes.ROBE if l.robe else outfit_of(c, inside)
 	l.number = PersonMeshes.OUTFITS.find(l.outfit) * 2 + (1 if c.female else 0)
 	l.hair = hair_of(c, l.outfit)
 	l.colours = look_of(c, 0.0)
@@ -3356,7 +3399,7 @@ static func _tool_of(c: Citizen, outfit: StringName, pose: float) -> StringName:
 			return &"spade"
 		if pose >= TarWork.LADLE and pose < TarWork.LADLE + 2.0:
 			return &"ladle"
-	if outfit == PotteryModels.WORKS and pose >= PotteryWork.DIG and pose < PotteryWork.DIG + 2.0:
+	if (outfit == PotteryModels.WORKS or c.act == Citizen.Act.DIG) and pose >= PotteryWork.DIG and pose < PotteryWork.DIG + 2.0:
 		return &"spade"
 	if outfit == SaltModels.WORKS and c.act == Citizen.Act.WORK:
 		if pose >= SaltWork.CRANK:

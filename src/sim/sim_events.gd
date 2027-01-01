@@ -17,6 +17,10 @@ signal building_changed(id: int)
 signal trees_removed(cells: PackedInt32Array)
 ## The ground height changed inside the rectangle of cells (dug out for a building, later earthworks).
 signal terrain_changed(rect: Rect2i)
+## People dug a little deeper there, or filled it up (MoatSystem): often, so the view takes its time.
+signal ground_dug(rect: Rect2i)
+## Water came into these cells of a moat, or it is gone from them.
+signal moat_filled(cells: PackedInt32Array)
 ## Roads or bridges were built or removed on these cells.
 signal roads_changed(cells: PackedInt32Array)
 ## Population (rare: a few per game day).

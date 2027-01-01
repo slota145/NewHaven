@@ -37,6 +37,8 @@ var removed_trees: Dictionary[int, bool] = {}
 ## Ground changed by the game (cell index -> height in steps), e.g. dug out under buildings. Saved like
 ## removed_trees.
 var height_edits: Dictionary[int, int] = {}
+## Where people dug: no grass, only earth, and a muddy bed under water (kept by MoatSystem).
+var bare: Dictionary[int, bool] = {}
 
 
 func _init(p_world_seed: int = 0, p_size: int = 0) -> void:

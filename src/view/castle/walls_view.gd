@@ -217,7 +217,7 @@ func _fill_edge(e: Edge, x: int, z: int, cell: int, d: Vector2i, edges: Array[Ed
 			e.foot = _sim.walls.tops[e.other] / 100.0
 		else:
 			@warning_ignore("integer_division")
-			e.foot = minf(e.foot, _sim.roads.height_m(x + d.x, z + d.y) if _sim.roads.has_deck(e.other) else map.height_m(x + d.x, z + d.y))
+			e.foot = minf(e.foot, _sim.roads.height_m(x + d.x, z + d.y) if _sim.roads.has_deck(e.other) and not _sim.moats.dug.has(e.other) else _sim.moats.was_m(e.other))  # a wall by a moat stands on earth, not on its bottom
 	edges.append(e)
 	if e.top - e.foot < 0.85 and _sim.walls.has(e.other):
 		return  # a step within the walkway, no part of the outline

@@ -28,6 +28,8 @@ const SCAN := 160
 const LOOK_AGAIN := 8.0
 ## The water shader knows the way to the shore up to this far (m).
 const SHORE_M := 8.0
+## What it is told of the depth of moats: too little for waves and surf.
+const CALM := 6
 const TERRAIN_SHADER := preload("res://assets/shaders/terrain.gdshader")
 const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
 
@@ -78,6 +80,8 @@ var _job: RegionChunk.Job
 ## Where the ways to the shore are known from (show_sea).
 var _shore := PackedFloat32Array()
 var _sea := PackedByteArray()
+var _dug := Rect2i()
+var _dug_wait := 0.0
 
 
 func _init() -> void:
@@ -195,6 +199,21 @@ func rebuild_area(rect: Rect2i) -> void:
 		_refresh(chunk)
 
 
+## People dig there: drawn soon, one chunk at a time.
+func dig_area(rect: Rect2i) -> void:
+	_dug = rect if _dug.size == Vector2i.ZERO else _dug.merge(rect)
+
+
+func _show_dug(delta: float) -> void:
+	_dug_wait -= delta
+	if _dug.size == Vector2i.ZERO or _dug_wait > 0.0:
+		return
+	_dug_wait = 0.3
+	var rect := _dug
+	_dug = Rect2i()
+	rebuild_area(rect)
+
+
 func _in_rect(rect: Rect2i) -> Array[RegionChunk]:
 	var out: Array[RegionChunk] = []
 	var c0 := Vector2i(floori(rect.position.x / float(CHUNK)), floori(rect.position.y / float(CHUNK))) * CHUNK
@@ -245,8 +264,9 @@ func _chunk_of(cell: int) -> Vector2i:
 
 # --- near and far -------------------------------------------------------------------------------------------
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	Waves.roll()
+	_show_dug(delta)
 	if rig == null:
 		return
 	_look_at_shadows()
@@ -609,11 +629,16 @@ func work_out_sea(roads: Dictionary[int, int] = {}, cells := PackedInt32Array())
 	var data := _sea
 	_sea = PackedByteArray()
 	var heights := _map.heights
+	var calm := _map.bare
 	for z: int in range(area.position.y, area.end.y):
 		for i: int in range(z * size + area.position.x, z * size + area.end.x):
 			var depth := (_map.water_level - heights[i]) * RegionMap.HEIGHT_STEP
 			data[i * 2] = clampi(roundi(depth / RegionShape.DEEPEST * 255.0), 0, 255)
 			data[i * 2 + 1] = clampi(roundi(way[i] / SHORE_M * 255.0), 0, 255)
+			if calm.has(i) and depth > 0.0:
+				# no surf and no waves in a moat, only a thin edge
+				data[i * 2] = CALM
+				data[i * 2 + 1] = clampi(roundi((way[i] + 0.3) / SHORE_M * 255.0), 0, 255)
 	_sea = data
 
 
