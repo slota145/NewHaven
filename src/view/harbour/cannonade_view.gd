@@ -3,8 +3,8 @@ extends Node3D
 ## Cannonballs of our warships on their way, the columns of water where they fall (Cannonade), now and then a herring that is
 ## thrown out by one, and the marks on the water that show the governor where a broadside will fall.
 
-const BALLS := 24
-const DROPS := 900
+const BALLS := 64
+const DROPS := 1600
 const DROPS_EACH := 46
 const TRAIL := 5
 const FISH := 6
@@ -60,7 +60,7 @@ func setup(sim: Simulation) -> void:
 	_ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ink.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ink.render_priority = 5  # over the water, which is see-through as well
-	_marks_node = _many(_marks, drop, _ink, (DASHES + DOTS) * 8)
+	_marks_node = _many(_marks, drop, _ink, (DASHES + DOTS) * Gunnery.TIER * 2)
 	hide_marks()
 
 

@@ -31,7 +31,7 @@ var sill := 0.62
 ## The planks around them.
 var panel: Array[Color] = BLUE
 var lights: Array[float] = []
-## [mast, height of the yard, half of it, half of the sail's foot, height of the sail, sun (below 0: a cheese)], the lower ones first.
+## [mast, height of the yard, half of it, half of the sail's foot, height of the sail, sun (below 0: a cheese)] and perhaps a picture, as in GalleonRig._sail; the lower ones first.
 var squares: Array[Array] = []
 ## The gaff sail: height of its boom; throat, peak, clew as in GaffSail.
 var boom := 4.7
@@ -245,7 +245,11 @@ func _gear(m: MeshBuilder) -> void:
 	m.box(b + Vector3(-0.5, 1.15, -0.09), b + Vector3(0.5, 1.27, 0.09), RAIL, true)
 	m.box(b + Vector3(-0.15, 0.78, -0.15), b + Vector3(0.15, 1.1, 0.15), TRIM_LIGHT, true)
 	m.box(b + Vector3(-0.2, 0.72, -0.2), b + Vector3(0.2, 0.82, 0.2), TRIM, true)
-	# guns on their carriages: from above one sees what kind of ship this is
+	_carriages(m)
+
+
+## Guns on their carriages: from above one sees what kind of ship this is.
+func _carriages(m: MeshBuilder) -> void:
 	for port: Vector3 in gun_ports():
 		for s: int in [-1, 1]:
 			var x := s * (half_width(main_deck + 0.1, port.z) - 0.75)

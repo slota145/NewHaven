@@ -19,6 +19,7 @@ const BIG_LOADS := 14
 const BIG_GUN_AT := 2.0
 ## The guns stand so high (m), and a ball is this much of a ball.
 const GUNS_AT := 1.2
+const UPPER_AT := 2.9
 const BALL := 0.25
 ## How far beside the ship as it will be the governor may aim, and the gunners still understand (m).
 const HELPS := 13.0
@@ -38,6 +39,8 @@ const FRIENDS := 13.0
 ## How our own captains shoot and load: well, but the governor does it better.
 const ERRS := 6.5
 const LOADING := 38
+## Loading beside the ship of the admiral (WarHull.admiral), against other days.
+const ADMIRAL := 0.8
 
 
 class Ball:
@@ -233,7 +236,7 @@ func friend_in_way(s: BattleShip, side: int, shot: Array[float]) -> bool:
 		var there := o.ahead_in(Cannonade.flight(shot) * 0.5 * TICK_SECONDS)
 		var gap := between(s.at + out * shot[3] * 0.5, shot[2], shot[3] * 0.5, Vector2(there.x, there.y), there.z, o.hull.half_long)
 		var place := WarHull.within(Vector3(there.x, 0, there.y), s.at, s.yaw)
-		if gap.length() < s.hull.guns * 0.5 * Cannonade.GAP + o.hull.half_width + 1.5 and (place.z if side == Cannonade.AHEAD else place.x * side) > 0.0:
+		if gap.length() < Gunnery.row(s.hull.guns) * 0.5 * Cannonade.GAP + o.hull.half_width + 1.5 and (place.z if side == Cannonade.AHEAD else place.x * side) > 0.0:
 			return true
 	return false
 
@@ -287,10 +290,18 @@ func helped(side: int, bearing: float, distance: float) -> Array[float]:
 	return shot
 
 
+## How long its crew takes to load, against others: while the admiral's ship fights beside it, nobody wants to be the last.
+func pace(s: BattleShip) -> float:
+	for o: BattleShip in ships:
+		if o != s and o.team == s.team and o.hull.admiral and not o.struck:
+			return ADMIRAL
+	return 1.0
+
+
 ## Still loading; loads: how long that takes.
 func waits(s: BattleShip, side: int, loads := LOADS) -> bool:
 	var last: int = s.boat.fired[Gunnery.at(side)]
-	return last >= 0 and tick() - last < loads + s.hull.guns + (BIG_LOADS if s.hull.bow_gun else 0)
+	return last >= 0 and tick() - last < roundi(loads * pace(s)) + s.hull.guns + (BIG_LOADS if s.hull.bow_gun else 0)
 
 
 func fire(s: BattleShip, side: int, shot: Array[float]) -> bool:
@@ -319,7 +330,7 @@ func fire(s: BattleShip, side: int, shot: Array[float]) -> bool:
 
 
 static func port_z(hull: WarHull, gun: int) -> float:
-	return lerpf(-0.36, 0.46, gun / maxf(hull.guns - 1.0, 1.0)) * hull.half_long
+	return lerpf(-0.36, 0.46, gun % Gunnery.TIER / maxf(Gunnery.row(hull.guns) - 1.0, 1.0)) * hull.half_long
 
 
 ## Where that side has to shoot so that the balls and the other ship are there at the same time ([] = it cannot).
@@ -327,7 +338,7 @@ func lead(s: BattleShip, side: int, target: BattleShip) -> Array[float]:
 	var d := s.at.distance_to(target.at)
 	var to := target.at
 	for i: int in 3:
-		var there := target.ahead_in((Gunnery.bang(0) + s.hull.guns * 0.5 + d / Cannonade.SPEED) * TICK_SECONDS)
+		var there := target.ahead_in((Gunnery.bang(0) + Gunnery.row(s.hull.guns) * 0.5 + d / Cannonade.SPEED) * TICK_SECONDS)
 		to = Vector2(there.x, there.y)
 		d = s.at.distance_to(to)
 	var bearing := atan2(to.x - s.at.x, to.y - s.at.y)
@@ -347,7 +358,7 @@ func would_hit(s: BattleShip, side: int, shot: Array[float]) -> int:
 		for i: int in 8:
 			var u := lerpf(0.72, 1.0, i / 7.0)
 			var over := s.at.lerp(to, u)
-			var p := Vector3(over.x, GUNS_AT * (1.0 - u) + 4.0 * reach * Cannonade.ARCH * u * (1.0 - u), over.y)
+			var p := Vector3(over.x, (UPPER_AT if gun >= Gunnery.TIER else GUNS_AT) * (1.0 - u) + 4.0 * reach * Cannonade.ARCH * u * (1.0 - u), over.y)
 			if ships.any(func(o: BattleShip) -> bool: return o.team != s.team and not o.struck and _inside(o, o.ahead_in((Gunnery.bang(gun) + takes * u) * TICK_SECONDS), p)):
 				n += 1
 				break
@@ -410,7 +421,7 @@ func _fly(b: Ball) -> bool:
 			by.speed = BattleShip.thrown_back(by.speed)
 			by.kicked = true
 		else:
-			b.from = WarHull.out_of(Vector3(b.side * (by.hull.half_width + 0.8), GUNS_AT, port_z(by.hull, b.gun)), by.at, by.yaw)
+			b.from = WarHull.out_of(Vector3(b.side * (by.hull.half_width + 0.8), UPPER_AT if b.gun >= Gunnery.TIER else GUNS_AT, port_z(by.hull, b.gun)), by.at, by.yaw)
 		events.append([&"bang", b.from_ship, b.gun, b.side])
 	var before := b.place(steps - 1) if steps > b.starts else b.from
 	var p := b.place(steps)

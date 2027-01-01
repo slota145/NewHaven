@@ -59,7 +59,10 @@ func setup(wood: Material, water_y: float) -> void:
 func _meshes() -> Array[ArrayMesh]:
 	var out: Array[ArrayMesh] = []
 	for s: Array in _look.squares:
-		out.append_array([GalleonRig._yard(s[2]), GalleonRig._sail(s[2] - 0.22, s[3], s[4], s[5]), GalleonRig._roll(s[2] - 0.22)])
+		var picture: Array[String] = []
+		if s.size() > 6:
+			picture.assign(s[6])
+		out.append_array([GalleonRig._yard(s[2]), GalleonRig._sail(s[2] - 0.22, s[3], s[4], s[5], picture), GalleonRig._roll(s[2] - 0.22)])
 	for h: Array in _look.heads:
 		out.append(CutterMesh.headsail(_corners(h)))
 	out.append_array([ShipMesh.flag(), SchoonerRig.streamer(36)])

@@ -110,7 +110,7 @@ func _attack(battle: SeaBattle, me: BattleShip, enemy: BattleShip) -> float:
 		return wrapf(straight + PI - me.yaw, -PI, PI)
 	if _silent > PATIENCE:
 		# loaded and no shot for so long: a quick one circles ahead of the guns, so the side goes to where it will be when the balls come down
-		var there := enemy.ahead_in((Gunnery.bang(0) + me.hull.guns * 0.5 + d / Cannonade.SPEED) * SeaBattle.TICK_SECONDS)
+		var there := enemy.ahead_in((Gunnery.bang(0) + Gunnery.row(me.hull.guns) * 0.5 + d / Cannonade.SPEED) * SeaBattle.TICK_SECONDS)
 		straight = atan2(there.x - me.at.x, there.y - me.at.y)
 	var off := PI * 0.5
 	if d > LIKES:

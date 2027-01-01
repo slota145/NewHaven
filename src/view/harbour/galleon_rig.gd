@@ -106,8 +106,8 @@ static func _at(u: float, v: float, half: float, low: float, height: float) -> V
 
 
 ## Hanging from the yard and full of wind from behind. sun: radius of the golden sun sewn onto both of its sides
-## (0 = none, below 0 = a wheel of cheese).
-static func _sail(half: float, low: float, height: float, sun: float) -> ArrayMesh:
+## (0 = none, below 0 = a wheel of cheese); picture: rows of # instead of it.
+static func _sail(half: float, low: float, height: float, sun: float, picture: Array[String] = []) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	const COLUMNS := 20
 	const ROWS := 14
@@ -122,6 +122,17 @@ static func _sail(half: float, low: float, height: float, sun: float) -> ArrayMe
 			var normal := (b - a).cross(e - a).normalized()
 			@warning_ignore("integer_division")
 			m.quad(a, b, d, e, normal if normal.z > 0.0 else -normal, ShipMesh.CLOTH[0 if c / 2 % 2 else 2])
+	for r: int in picture.size():
+		# stitched square by square, in its own proportions
+		var size := minf(height * 0.74 / picture.size(), half * 1.3 / picture[r].length())
+		for c: int in picture[r].length():
+			if picture[r][c] != "#":
+				continue
+			var at := func(x: float, y: float) -> Vector3:
+				var v := 0.5 + (y - picture.size() * 0.5) * size / height
+				return _at((x - picture[r].length() * 0.5) * size / lerpf(half, low, v), v, half, low, height)
+			for front: float in [-1.0, 1.0]:
+				_patch(m, [at.call(c, r), at.call(c + 1, r), at.call(c + 1, r + 1), at.call(c, r + 1)], front, ShipMesh.FLAG_GOLD, 0.07)
 	if sun == 0.0:
 		return m.build()
 	var big := absf(sun)

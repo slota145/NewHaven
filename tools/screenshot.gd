@@ -364,7 +364,7 @@ func _run() -> void:
 		await _hunt(game, out, part)
 		quit()
 		return
-	if part.get_slice("_", 0) in ["fri", "cor", "flu", "car"] or part in ["prize", "big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
+	if part.get_slice("_", 0) in ["fri", "cor", "flu", "car", "lin"] or part in ["prize", "big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
 		await _big(game, out, part)
 		quit()
 		return
@@ -2162,7 +2162,7 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		print("triangles offered ", mode.controls.offered())
 		_save(out, "helm_offer")
 		mode.act()
-		if kind in [&"galleon", &"frigate", &"carrack"]:
+		if kind in [&"galleon", &"frigate", &"carrack", &"liner"]:
 			# no quay on this little map is long enough: it starts in the bay
 			boat.track.clear()
 			boat.add_key(sim.tick, Vector2(shape.bay_x, size - 6.0), 0.0)
@@ -5439,8 +5439,8 @@ func _big(game: Node, out: String, part: String) -> void:
 	var def: BuildingDef = sim.building_defs[&"big_shipyard"]
 	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(map.size * 0.5), map.size - 40), 90)
 	# gal_, fri_ (frigate), cor_ (corvette) , flu_ (fluyt) and car_ (carrack) are the same pictures with another ship
-	var kind: StringName = {"gal": &"galleon", "fri": &"frigate", "cor": &"corvette", "flu": &"fluyt", "car": &"carrack"}.get(part.get_slice("_", 0), &"brig")
-	part = part.replace("fri_", "gal_").replace("cor_", "gal_").replace("flu_", "gal_").replace("car_", "gal_")
+	var kind: StringName = {"gal": &"galleon", "fri": &"frigate", "cor": &"corvette", "flu": &"fluyt", "car": &"carrack", "lin": &"liner"}.get(part.get_slice("_", 0), &"brig")
+	part = part.replace("fri_", "gal_").replace("cor_", "gal_").replace("flu_", "gal_").replace("car_", "gal_").replace("lin_", "gal_")
 	var galleon := part.begins_with("gal_")
 	var night := part == "gal_night"
 	part = {"gal_port": "brig", "gal_night": "brig", "gal_sea": "brig_sea"}.get(part, part.replace("gal_", "big_"))

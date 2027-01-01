@@ -364,7 +364,7 @@ func _boats_near() -> bool:
 	var end := from + Cannonade.way(shot[2]) * (shot[3] + Cannonade.ROOM)
 	return _mode.gulls._boat_places.any(func(b: Transform3D) -> bool:
 		var at := Vector2(b.origin.x, b.origin.z)
-		return Geometry2D.get_closest_point_to_segment(at, from, end).distance_to(at) < Gunnery.sides(_boat) * Cannonade.GAP * 0.5 + 5.0)
+		return Geometry2D.get_closest_point_to_segment(at, from, end).distance_to(at) < Gunnery.row(Gunnery.sides(_boat)) * Cannonade.GAP * 0.5 + 5.0)
 
 
 func _show_aim(delta: float) -> void:
@@ -382,7 +382,7 @@ func _show_aim(delta: float) -> void:
 	# as long as balls fly the marks stay where those will fall
 	var t := _sim.gunnery.since(_boat, side)
 	var sent: Array[float] = _boat.shots[Gunnery.at(side)]
-	if t >= 0 and not sent.is_empty() and t < Gunnery.bang(Gunnery.sides(_boat)) + Cannonade.flight(sent):
+	if t >= 0 and not sent.is_empty() and t < Gunnery.length(_boat) - Gunnery.SMOKES + Cannonade.flight(sent):
 		marks.show_marks(sent, side, _fleet.muzzles(_boat.id, side), _fleet.water(), CannonadeView.READY, false)
 		return
 	var ink := CannonadeView.BLOCKED if not free else CannonadeView.LOADING if not _sim.gunnery.ready(_boat, side) \

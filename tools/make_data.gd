@@ -397,6 +397,10 @@ func _initialize() -> void:
 		{&"wood": 24, &"planks": 42, &"gold": 3}, 380, 4.3, &"goods",
 		["Stary Zamek", "Śpiący Niedźwiedź", "Babcia Agata", "Twierdza Marta", "Nie Budzić", "Wielka Skrzynia", "Trzy Piętra", "Solidna Firma", "Zamek na Spacerze", "Gruba Baszta", "Sztorm? Jaki Sztorm", "Ciężka Jadwiga"], 0.85, true,
 		{"half_long": 15, "seaward": 7.2, "nimble": 0.75, "steady": true, "lookout": 330.0, "cloth": 24, "tar": 8, "fittings": 9, "guns": 12, "powder": 4, "arms_cost": {&"planks": 12, &"cannon": 3} as Dictionary[StringName, int]})
+	_ship(&"liner", "Liniowiec", "Zamów liniowiec", "Duma admirała: największy okręt ze wszystkich, z dwoma rzędami furt, trzema latarniami i lwem, który rządzi chochlą. Zabiera do 300 sztuk towarów, a kupcy na jego widok płacą o 1/5 więcej. Jako wojenny ma po 16 dział na burcie, a gdy walczy, reszta floty ładuje szybciej. Cumuje przy wysokim nabrzeżu z 39 m głębokiej wody.",
+		{&"wood": 32, &"planks": 58, &"wool": 6, &"gold": 10}, 300, 4.8, &"goods",
+		["Lew z Chochlą", "Admirał Zupa", "Dwa Pokłady", "Jego Ogromność", "Złoty Lew", "Królewska Dokładka", "Nie Mieści Się", "Pani Admirałowa", "Góra Żagli", "Król na Falach", "Skromny Początek", "Druga Dokładka"], 0.9, true,
+		{"half_long": 18, "seaward": 10.5, "nimble": 0.8, "renown": 1.2, "lookout": 370.0, "cloth": 34, "tar": 10, "fittings": 12, "guns": 32, "powder": 5, "arms_cost": {&"planks": 16, &"cannon": 8} as Dictionary[StringName, int]})
 	_ship(&"raven", "Zdobyczny Kruk", "", "Okręt Bractwa Kruka, teraz nasz: w dwóch trzecich pomalowany, z praniem między masztami i obrażonym krukiem w chuście. Nie da się go zamówić, tylko wygrać w trudnym zleceniu króla. Dopóki nie strzeli, inne Kruki biorą go za swojego.",
 		{}, 160, 3.4, &"goods",
 		["Obrażony Kruk", "Była Łyżka", "Dwie Trzecie", "Pranie Pana Kruka", "Nasz Ci On", "Znaleziony Kompas", "Druga Szansa", "Schnie Farba"], 1.15, true,

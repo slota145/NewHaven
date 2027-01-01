@@ -13,6 +13,8 @@ const TRAVERSE := 0.35
 ## Between the places where two balls fall, and how far off that a ball may fall (m).
 const GAP := 3.6
 const STRAY := 1.0
+## The upper guns of a ship with two decks of them shoot so much farther.
+const UPPER := 3.0
 ## Metres in a tick, and how high a ball flies, as a share of the way.
 const SPEED := 8.0
 const ARCH := 0.12
@@ -43,7 +45,7 @@ static func mark(shot: Array[float], gun: int, guns: int, side: int) -> Vector2:
 	var out := way(shot[2])
 	# a broadside keeps the order of its guns: the one at the stern falls on the side of the stern
 	var ahead := Vector2(-out.y, out.x) * side
-	return Vector2(shot[0], shot[1]) + out * shot[3] + ahead * (gun - (guns - 1) * 0.5) * GAP
+	return Vector2(shot[0], shot[1]) + out * (shot[3] + (UPPER if gun >= Gunnery.TIER else 0.0)) + ahead * (gun % Gunnery.TIER - (Gunnery.row(guns) - 1) * 0.5) * GAP
 
 
 ## Where it does fall.
@@ -61,7 +63,7 @@ static func clear(sim: Simulation, shot: Array[float], guns: int, side: int, own
 	var out := way(shot[2])
 	var across := Vector2(-out.y, out.x)
 	var from := Vector2(shot[0], shot[1])
-	var half := guns * 0.5 * GAP + 2.0
+	var half := Gunnery.row(guns) * 0.5 * GAP + 2.0
 	var end := from + out * (shot[3] + ROOM)
 	for gun: int in guns:
 		var to := mark(shot, gun, guns, side) + out * ROOM

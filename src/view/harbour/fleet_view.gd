@@ -667,7 +667,7 @@ func smoke() -> Array[Array]:
 			for i: int in Gunnery.sides(boat) if since >= 0.0 else 0:
 				var t := since - Gunnery.bang(i)
 				if t < 0.0:
-					break
+					continue
 				# the smoke stays where the gun was, the ship sails on
 				var at := s.hull.transform * s.guns.muzzle(i, side)
 				at.origin -= s.hull.transform.basis.z * _way(boat, id) * 0.6 * t * BatteryView.SECOND
@@ -804,7 +804,7 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) ->
 		s.capstan.rotation.y = -round_
 	var shot := Vector2(_fired(boat, -1, _time()), _fired(boat, 1, _time())) if boat.guns else -Vector2.ONE
 	var since := maxf(shot.x, shot.y) if minf(shot.x, shot.y) < 0.0 else minf(shot.x, shot.y)
-	var bangs := since >= 0.0 and since < Gunnery.bang(Gunnery.sides(boat)) + 3
+	var bangs := since >= 0.0 and since < Gunnery.length(boat) - Gunnery.SMOKES + 3
 	for i: int in s.crew.instance_count:
 		var look := Color(3, 1, i, 0) if i else Color(1, 2 + 16, 2, 0)
 		look.a = BatteryView.EARS + fmod(now * 0.5 + i * 0.3, 1.0) if bangs else 17.0 + fmod(now / 0.7 + i * 0.4, 1.0) if launched and (i == 1 or fmod(now, 6.0) > 3.0) else 9.0 + fmod(now * (0.8 if i else 0.2), 1.0) if hauling or i == 0 and not moored else 0.0

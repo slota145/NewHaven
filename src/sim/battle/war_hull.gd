@@ -20,6 +20,8 @@ var quick := 1.1
 var bow_gun := false
 ## How much faster it turns than others of its length (ShipDef.nimble).
 var nimble := 1.0
+## Our other ships load quicker beside it (SeaBattle.pace).
+var admiral := false
 
 static var _known: Dictionary[StringName, WarHull] = {}
 
@@ -116,6 +118,20 @@ static func of(kind: StringName) -> WarHull:
 			h.guns = 6
 			h.quick = 0.8
 			h.nimble = 0.75
+		elif kind == &"liner":
+			h.half_long = 16.4
+			h.half_width = 4.5
+			h.rail = 4.9
+			h.stern_from = -7.2
+			h.stern_rail = 7.0
+			h.bow_from = 9.6
+			h.bow_rail = 5.7
+			h.rig_top = 27.0
+			h.strength = 190
+			h.guns = 16
+			h.quick = 0.85
+			h.nimble = 0.8
+			h.admiral = true
 		elif kind == &"raven":
 			h.strength = 115
 			h.quick = 1.15

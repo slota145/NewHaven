@@ -46,7 +46,7 @@ func setup(look: ShipLook, wood: Material, water_y: float, raven := false) -> vo
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = wood
-		node.custom_aabb = AABB(Vector3(-6, 0, -16), Vector3(12, 5, 32))
+		node.custom_aabb = AABB(Vector3(-6.5, 0, -19), Vector3(13, 6, 38))
 		node.visibility_range_end = FAR
 		add_child(node)
 	_streamer.mesh = mesh(&"streamer")

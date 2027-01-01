@@ -87,7 +87,7 @@ static func of(kind: StringName) -> ShipLook:
 		if guest:
 			_known[kind] = GuestCaravelLook.new(guest) if guest.three_masts else GuestCogLook.new(guest)
 			return _known[kind]
-		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else SchoonerLook.new() if kind == &"schooner" else GunboatLook.new() if kind == &"gunboat" else BrigLook.new() if kind == &"brig" else RavenLook.new() if kind == RAVEN else GalleonLook.new() if kind == &"galleon" else FrigateLook.new() if kind == &"frigate" else CorvetteLook.new() if kind == &"corvette" else FluytLook.new() if kind == &"fluyt" else CarrackLook.new() if kind == &"carrack" else PrizeLook.new() if kind == &"raven" else YachtLook.new() if kind == &"yacht" else ShipLook.new()
+		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else SchoonerLook.new() if kind == &"schooner" else GunboatLook.new() if kind == &"gunboat" else BrigLook.new() if kind == &"brig" else RavenLook.new() if kind == RAVEN else GalleonLook.new() if kind == &"galleon" else FrigateLook.new() if kind == &"frigate" else CorvetteLook.new() if kind == &"corvette" else FluytLook.new() if kind == &"fluyt" else CarrackLook.new() if kind == &"carrack" else LinerLook.new() if kind == &"liner" else PrizeLook.new() if kind == &"raven" else YachtLook.new() if kind == &"yacht" else ShipLook.new()
 	return _known[kind]
 
 

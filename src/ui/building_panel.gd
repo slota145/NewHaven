@@ -73,7 +73,7 @@ var _flip := false
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
-	for id: StringName in [&"cutter", &"schooner", &"cog", &"caravel", &"gunboat", &"yacht", &"corvette", &"brig", &"frigate", &"galleon", &"fluyt", &"carrack"]:
+	for id: StringName in [&"cutter", &"schooner", &"cog", &"caravel", &"gunboat", &"yacht", &"corvette", &"brig", &"frigate", &"galleon", &"fluyt", &"carrack", &"liner"]:
 		if sim.ship_defs.has(id):
 			var card := _ship_card(sim.ship_defs[id])
 			_kinds.add_child(card)
@@ -345,7 +345,8 @@ func _ship_card(def: ShipDef) -> Button:
 	picture.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	picture.offset_top = 8
 	picture.offset_bottom = 58
-	var name_of := UiTheme.ink(def.display_name.get_slice(" ", 0), 17)
+	var word := def.display_name.get_slice(" ", 0)
+	var name_of := UiTheme.ink(word, 17 if word.length() < 9 else 15)
 	name_of.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(name_of)
 	name_of.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -359,8 +360,12 @@ func _ship_card(def: ShipDef) -> Button:
 
 ## Only the ships this yard builds.
 func _show_kinds(yard: BuildingDef) -> void:
+	var many := 0
 	for id: StringName in _ship_cards:
 		_ship_cards[id].visible = ShoreFace.builds(yard, _sim.ship_defs[id])
+		many += int(_ship_cards[id].visible)
+	# never more than two rows, so that the text about the ship can be read
+	_kinds.columns = maxi(3, ceili(many / 2.0))
 	if _ship_cards.has(_kind) and not _ship_cards[_kind].visible:
 		for id: StringName in _ship_cards:
 			if _ship_cards[id].visible:

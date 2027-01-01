@@ -21,6 +21,8 @@ const UNARMED_COST: Dictionary[StringName, int] = {&"planks": 6}
 ## A broadside, in ticks: the lids go up and the guns run out, then one bang after another on each side.
 const FIRST := 3
 const EACH := 1
+## More guns than that on a side stand on two decks, one row above the other, and fire two by two.
+const TIER := 8
 const SMOKES := 26
 ## Hauled up the slipway: metres per tick.
 const HAUL := 0.32
@@ -331,7 +333,7 @@ static func ways(boat: Boat) -> Array[int]:
 
 
 static func length(boat: Boat) -> int:
-	return FIRST + EACH * sides(boat) + SMOKES
+	return FIRST + EACH * row(sides(boat)) + SMOKES
 
 
 ## Ticks since the last broadside of a side (1 or -1; 0 = the later of both) began (-1 = long ago).
@@ -351,7 +353,12 @@ static func at(side: int) -> int:
 
 ## The tick of the bang of a gun, counted from the beginning; gun: from the stern to the bow, so that the smoke, which stays behind, makes one long bank.
 static func bang(gun: int) -> int:
-	return FIRST + EACH * gun
+	return FIRST + EACH * (gun % TIER)
+
+
+## Guns beside each other, of so many on a side.
+static func row(guns: int) -> int:
+	return mini(guns, TIER)
 
 
 ## The guns of that side are loaded (0 = of both), and there is powder. A barrel is enough for both sides once.
