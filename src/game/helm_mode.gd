@@ -7,6 +7,11 @@ enum State { ASHORE, CASTING_OFF, STEERING, HOMEWARD }
 ## How near one has to come to the ship.
 const AT_SHIP := 2.7
 const POSE := 9.0
+## In an armchair: steering, and waving.
+const SITS := 330.0
+const SITS_WAVING := 332.0
+## Nobody fishes from a ship that moves faster (m/s).
+const STILL := 0.35
 ## The look goes past the sails, not into them.
 const ASIDE := 0.55
 ## The governor waits so long for the crew to come back, and calls it so often (ticks).
@@ -67,6 +72,10 @@ var _rail := 1
 ## The boat has been thrown back by the last shot.
 var _kicked := false
 var sea: BattleMode
+## Fishing from the deck of the yacht, and its boat hook.
+var fishing := false
+var hook := HookView.new()
+var _fish_look := Vector3.ZERO
 
 
 func _init(mode: StrollMode, fleet: FleetView) -> void:
@@ -74,6 +83,8 @@ func _init(mode: StrollMode, fleet: FleetView) -> void:
 	_sim = mode.sim
 	_fleet = fleet
 	sea = BattleMode.new(self, mode)
+	hook.setup(mode.citizens._wood)
+	fleet.add_child(hook)
 	helm.bumped.connect(func(ship: bool) -> void:
 		_mode.controls.sails = 0.0  # the crew takes them in
 		if sea.there():
@@ -172,6 +183,8 @@ func bay_water() -> Callable:
 func act() -> void:
 	if sea.on():
 		sea.go_home()
+	elif fishing:
+		_mode.angling.strike()
 	elif state == State.STEERING:
 		_sim.submit(GovernorDocksCommand.new())
 		state = State.HOMEWARD
@@ -186,6 +199,9 @@ func fire() -> void:
 	if sea.on():
 		sea.fire()
 		return
+	if _has_rod():
+		_rod()
+		return
 	if not _sim.gunnery.has_powder(_boat, side):
 		_mode.controls.note("Prochownia pusta. Załoga przyniesie proch, gdy wrócimy do pomostu.")
 		return
@@ -197,6 +213,86 @@ func fire() -> void:
 		_mode.controls.note(FIRE[randi() % FIRE.size()] % _boat.name)
 	else:
 		_volley = _sim.tick
+
+
+# --- the yacht ------------------------------------------------------------------------------------------------
+
+func _has_rod() -> bool:
+	return _sim.fleet.def_of(_boat.kind).rod
+
+
+## Takes the rod, or puts it away again.
+func _rod() -> void:
+	if fishing:
+		_put_rod_away()
+		return
+	if helm.sail > 0.02 or _mode.controls.sails != 0.0 or absf(helm.speed) > STILL:
+		_mode.controls.note("Za szybko! Zwiń żagle, bo ryby nie nadążą.")
+		return
+	var ahead := Helm.ahead_of(helm.yaw + PI * 0.5)
+	var out := helm.at + ahead * (ShipLook.of(_boat.kind).angler.x + Angling.LINE)
+	if not helm.water.call(out) or not _mode.gulls.clear_of_ships(out):
+		_mode.controls.note("Tu spławik nie ma gdzie pływać. Podpłyń kawałek dalej.")
+		return
+	fishing = true
+	var rig := _mode.rig
+	_fish_look = Vector3(rig.walk_distance, rig.walk_pitch, rig.yaw)
+	_mode.angling.fish = 0
+	_mode.angling.full_words = "Kosz pełny! Załoga schowała ryby pod pokład."
+	_mode.angling.start()
+	rig.walk_distance = 7.5
+	rig.distance = rig.walk_distance
+	rig.walk_pitch = 0.5
+	rig.yaw = wrapf(helm.yaw + PI * 0.5 + PI + 2.1, -PI, PI)  # from the water, past the sails
+	rig._shown_yaw = rig.yaw - wrapf(rig.yaw - rig._shown_yaw, -PI, PI)
+
+
+func _put_rod_away() -> void:
+	if not fishing:
+		return
+	fishing = false
+	_stow()
+	_mode.angling.stop()
+	_mode.angling.full_words = Angling.FULL
+	var rig := _mode.rig
+	rig.walk_distance = _fish_look.x
+	rig.distance = rig.walk_distance
+	rig.walk_pitch = _fish_look.y
+
+
+func _stow() -> void:
+	if _mode.angling.fish > 0:
+		_sim.submit(GovernorCatchesCommand.new(_mode.angling.fish))
+		_mode.angling.fish = 0
+
+
+func _angle(delta: float) -> void:
+	if _mode.controls.sails != 0.0:
+		_put_rod_away()
+		return
+	if _mode.controls.visible:
+		_mode.angling.step(delta)
+	if not _mode.angling.busy():
+		# the basket is full: the crew empties it, and on we go
+		_stow()
+		_mode.angling.start()
+
+
+## The governor at the rail with a rod, the basket and the envious gull beside them; the hook and the crates on deck.
+func _show_yacht(hull: Transform3D, look: ShipLook, delta: float) -> void:
+	_fleet.hooked = hook.at
+	if hook.show_at(hull, look, delta):
+		_mode._hear(&"load_down")
+	if look.angler == Vector3.INF:
+		return
+	var deck := hull.orthonormalized()
+	var body := deck * Transform3D(Basis(Vector3.UP, PI * 0.5), look.angler)
+	var tackle := _mode.tackle
+	if fishing:
+		tackle.basket_at = deck * Transform3D(Basis(Vector3.UP, PI * 0.5), look.angler + Vector3(0.0, 0.17, -0.65))
+		tackle.gull_spot = deck * (look.angler + Vector3(-0.55, 0.0, -0.6))
+	if tackle.show_at(_mode.angling, body, _fleet.water(), true, delta):
+		_mode._hear(&"gull")
 
 
 ## What came of the broadside, and of careless steering.
@@ -300,11 +396,16 @@ func leave() -> void:
 	if _sim.governor.helm.aboard or _asked_for:
 		_sim.submit(GovernorDocksCommand.new())
 	if on():
+		_put_rod_away()
 		_ashore()
 
 
 func _ashore() -> void:
+	_put_rod_away()
 	state = State.ASHORE
+	hook.clear()
+	_fleet.hooked = Vector3.INF
+	_mode.tackle.hide_all()
 	_mode.controls.sail(false)
 	_fleet.cannonade.hide_marks()
 	side = 0
@@ -341,7 +442,9 @@ func step(rudder: float, delta: float) -> void:
 			if _sim.governor.helm.afloat():
 				helm.start(_boat.pose(_sim.tick))
 				state = State.STEERING
-				_mode.controls.sail(true, Gunnery.armed(_boat))
+				_mode.controls.sail(true, Gunnery.armed(_boat) or _has_rod())
+				if _has_rod():
+					_mode.controls.note("Fotel wygodny, herbata gorąca. Bosak czeka na skrzynie, a wędka na postój.")
 				if _sim.gunnery.may_go_out(_boat):
 					_mode.controls.note("Za zatoką widziano zielone żagle Bractwa Kruka. Gdy się odważysz: „Na morze!”")
 				elif Gunnery.armed(_boat):
@@ -350,11 +453,17 @@ func step(rudder: float, delta: float) -> void:
 			_note_ships()
 			var course := helm.yaw
 			_throw_back()
-			helm.step(rudder, _mode.controls.sails, delta)
+			if fishing:
+				_angle(delta)
+			helm.step(0.0 if fishing else rudder, _mode.controls.sails, delta)
 			if side:
 				_mode.rig.rotate_by(wrapf(helm.yaw - course, -PI, PI))  # who aims turns with the ship
 			_mode.controls.sails_set = helm.sail
-			_mode.controls.hush(not _sim.gunnery.ready(_boat, side))
+			if _has_rod():
+				_mode.controls.gun_word("Dość" if fishing else "Łów", "good_fish")
+				_mode.controls.hush(not fishing and (helm.sail > 0.02 or absf(helm.speed) > STILL))
+			else:
+				_mode.controls.hush(not _sim.gunnery.ready(_boat, side))
 			# also while the game is paused, or the ship would have to leap afterwards
 			_since += delta
 			if _sent != _sim.tick or _since > 0.25:
@@ -366,9 +475,15 @@ func step(rudder: float, delta: float) -> void:
 				_fished = _sim.governor.helm.fished
 				_mode._hear(&"splash")
 				_mode.figure.nod()
-				_mode.controls.note("Skrzynia wyłowiona! Załoga wystawi ją na nabrzeże.")
+				var hooks := ShipLook.of(_boat.kind).hooker != Vector3.INF
+				_mode.controls.note("Hop, bosakiem na pokład! Załoga wystawi skrzynię na nabrzeże." if hooks else "Skrzynia wyłowiona! Załoga wystawi ją na nabrzeże.")
+				if hooks:
+					var where := _sim.governor.helm.latest
+					hook.catch(where[1], Vector3((where[0] as Vector2).x, _fleet.water(), (where[0] as Vector2).y))
+					_mode.drift.look()
 			if _sim.weather.rough():
 				_mode.controls.note("Idzie sztorm! Sternik przejmuje koło i wracamy.")
+				_put_rod_away()
 				_sim.submit(GovernorDocksCommand.new())
 				state = State.HOMEWARD
 				_mode.controls.sail(false)
@@ -400,7 +515,7 @@ func _throw_back() -> void:
 
 
 func _come_round(delta: float) -> void:
-	if _mode.controls.untouched > (BACK_AIMING if side and side != Cannonade.AHEAD else BACK):
+	if not fishing and _mode.controls.untouched > (BACK_AIMING if side and side != Cannonade.AHEAD else BACK):
 		var rig := _mode.rig
 		rig.rotate_by(wrapf(_pose().z + PI + (BOW_ASIDE if Gunnery.bow_gun(sea.boat()) else ASIDE) - rig.yaw, -PI, PI) * (1.0 - exp(-delta * 1.1)))
 
@@ -470,14 +585,22 @@ func place(delta: float) -> void:
 	var look := ShipLook.of(sea.boat().kind)
 	var figure := _mode.figure
 	var walker := _mode.walker
-	var at := hull * look.helm
+	# an armchair, if there is one: one sits a little lower than one stands
+	var seated := look.armchair != Vector3.INF and not fishing
+	var spot := look.armchair - Vector3(0, CitizensView.SITTING * 1.04, 0) if seated else look.angler if fishing else look.helm
+	var at := hull * spot
 	walker.at = Vector2(at.x, at.z)
 	walker.height = at.y
 	walker.yaw = _pose().z
-	figure.work = -1.0 if figure.waves() else POSE + fmod(Time.get_ticks_msec() / 1000.0 * (0.25 + absf(helm.turning) * 1.4), 1.0) * 0.98
-	figure.show_at(walker, delta)
-	figure.transform = hull.orthonormalized() * Transform3D(Basis.IDENTITY, look.helm)
-	_mode.rig.target = Vector3(at.x, at.y, at.z).lerp(hull * Vector3(0, look.helm.y, 0), 0.6)
+	var turns := fmod(Time.get_ticks_msec() / 1000.0 * (0.25 + absf(helm.turning) * 1.4), 1.0) * 0.98
+	if seated:
+		figure.work = SITS_WAVING + fmod(Time.get_ticks_msec() / 1000.0 * 1.6, 1.0) * 0.98 if figure.waves() else SITS + turns
+	else:
+		figure.work = -1.0 if figure.waves() or fishing else POSE + turns
+	figure.show_at(walker, delta, null, fishing)
+	figure.transform = hull.orthonormalized() * Transform3D(Basis(Vector3.UP, PI * 0.5) if fishing else Basis.IDENTITY, spot)
+	_mode.rig.target = Vector3(at.x, at.y, at.z).lerp(hull * Vector3(0, look.helm.y, 0), 0.0 if fishing else 0.6)
+	_show_yacht(hull, look, delta)
 	_show_aim(delta)
 	# between the masts and over the rail, or one would only see sails
 	var pose := _pose()
@@ -500,6 +623,12 @@ func offer() -> void:
 	if state != State.STEERING:
 		controls.offer("")
 		controls.task("Gra stoi na pauzie, statek też." if _mode.clock.paused else "Odbijamy…" if state == State.CASTING_OFF else "Sternik prowadzi do pomostu.")
+		return
+	if fishing:
+		var angling := _mode.angling
+		controls.offer("Ciągnij!", UiTheme.icon("good_fish"), angling.state == Angling.State.BITE)
+		controls.float_at = _mode.tackle.float_at
+		controls.task("Kosz: %d z %d. Ciągnij, gdy spławik zniknie." % [angling.fish, Angling.BASKET])
 		return
 	controls.offer("Do portu", UiTheme.symbol("anchor"))
 	if side:

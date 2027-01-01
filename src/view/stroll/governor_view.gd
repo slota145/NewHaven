@@ -78,7 +78,7 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 	_wave = maxf(_wave - delta, 0.0)
 	_nod = maxf(_nod - delta, 0.0)
 	var phase := fmod(_wave * 1.6, 1.0) * 0.98
-	_tool_node.visible = work >= CHOPS
+	_tool_node.visible = work >= CHOPS and work < CHOPS + 1.0
 	if work >= 0.0:
 		_pose = work
 	elif seat != null:
@@ -100,5 +100,5 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 	else:
 		_pose = 0.0
 	_mesh.set_instance_custom_data(0, look.colours(_pose))
-	if work >= CHOPS:
+	if _tool_node.visible:
 		_tool.set_instance_custom_data(0, look.colours(_pose))

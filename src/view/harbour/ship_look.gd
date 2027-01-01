@@ -19,6 +19,15 @@ var lantern := Vector3(0.55, 2.7, -2.4)
 var rail := 1.7
 ## Where along the ship they are tied (z).
 var tie_ends := Vector2(4.2, -4.6)
+## Where a governor who steers sits in their own armchair (INF = they stand at the helm like everybody), and where they
+## stand with a rod, looking over the side (INF = nobody fishes there).
+var armchair := Vector3.INF
+var angler := Vector3.INF
+## Where somebody stands who pulls crates out of the water with a hook, and where these are put down.
+var hooker := Vector3.INF
+var crates: Array[Vector3] = []
+## The top of the cook's chimney (INF = none).
+var chimney := Vector3.INF
 ## More of its crew on deck, on a big ship.
 var more_hands: Array[Vector3] = []
 ## Where a lookout with a spyglass stands, and where the anchor capstan is on deck (INF = none).
@@ -32,6 +41,8 @@ var keel_from := -5.6
 var keel_to := 7.0
 ## Where its bow and stern are when it stands in the yard: how much nearer to the water than a brig (ShipDef.seaward).
 var seaward := 0.0
+## Below this its sides lean inwards, so that the upper edges of planks are seen and painted as well.
+var leans := 0.0
 ## Where its main mast breaks in a battle: how high, and from where to where along the ship.
 var mast_breaks := Vector3(7.0, 0.4, 2.0)
 ## From where to where above that height ropes hang on it, which come down too.
@@ -76,7 +87,7 @@ static func of(kind: StringName) -> ShipLook:
 		if guest:
 			_known[kind] = GuestCaravelLook.new(guest) if guest.three_masts else GuestCogLook.new(guest)
 			return _known[kind]
-		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else SchoonerLook.new() if kind == &"schooner" else GunboatLook.new() if kind == &"gunboat" else BrigLook.new() if kind == &"brig" else RavenLook.new() if kind == RAVEN else GalleonLook.new() if kind == &"galleon" else FrigateLook.new() if kind == &"frigate" else CorvetteLook.new() if kind == &"corvette" else ShipLook.new()
+		_known[kind] = CogLook.new() if kind == &"cog" else CaravelLook.new() if kind == &"caravel" else SchoonerLook.new() if kind == &"schooner" else GunboatLook.new() if kind == &"gunboat" else BrigLook.new() if kind == &"brig" else RavenLook.new() if kind == RAVEN else GalleonLook.new() if kind == &"galleon" else FrigateLook.new() if kind == &"frigate" else CorvetteLook.new() if kind == &"corvette" else FluytLook.new() if kind == &"fluyt" else YachtLook.new() if kind == &"yacht" else ShipLook.new()
 	return _known[kind]
 
 
@@ -120,6 +131,11 @@ func cargo(pieces: Array[StringName]) -> ArrayMesh:
 ## Lines of pennants from bow to stern for the launch: ropes and cloth (none for small ships).
 func dressing() -> Array[ArrayMesh]:
 	return []
+
+
+## An awning that is put up over the deck at a pier (null = none).
+func awning() -> ArrayMesh:
+	return null
 
 
 ## Parts of the finished ship, made once for all ships of the kind.

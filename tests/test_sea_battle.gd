@@ -20,7 +20,7 @@ func _boat(kind := &"brig") -> Boat:
 
 
 func _outline() -> void:
-	for kind: StringName in [&"schooner", &"brig", &"galleon", &"corvette", &"frigate"]:
+	for kind: StringName in [&"schooner", &"brig", &"galleon", &"corvette", &"frigate", &"fluyt"]:
 		var h := WarHull.of(kind)
 		check(h.guns * 2 == (defs.ships[kind] as ShipDef).guns, "%s: as many guns as in the bay" % kind)
 		check(h.width(0.0) == h.half_width and h.width(h.half_long) == 0.0 and h.width(h.half_long * 0.9) < h.half_width, "narrow at its ends")

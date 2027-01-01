@@ -23,6 +23,10 @@ const BOOTS := 13
 const BOOT_WORDS: Array[String] = ["But! Lewy. Ktoś tu wracał do domu na jednej nodze.", "Stary but. Ryby pewnie odetchnęły, że to już nie ich kłopot.",
 	"Znowu but? Nie, pierwszy raz. Ale mewa już wie."]
 
+## What is said when nothing more goes into it.
+const FULL := "Kosz pełny! Zanieś go do składu."
+var full_words := FULL
+
 var state := State.IDLE
 var fish := 0
 ## 0..1 through the present state.
@@ -121,7 +125,7 @@ func step(delta: float) -> void:
 			if boot:
 				told.emit(BOOT_WORDS[rng.randi() % BOOT_WORDS.size()])
 			if full():
-				told.emit("Kosz pełny! Zanieś go do składu.")
+				told.emit(full_words)
 				stop()
 			else:
 				_go(State.CAST, CAST_TIME)

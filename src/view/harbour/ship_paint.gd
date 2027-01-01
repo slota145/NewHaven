@@ -106,7 +106,7 @@ static func _roles_of(look: ShipLook, kind: StringName, war: bool, plain: ArrayM
 			out[q] = Role.TRIM
 			continue
 		var n := normals[q * 4]
-		if maxf(a.y, b.y) < 0.12 or absf(n.y) > 0.5 or n.x * middle.x < -0.01 or c.r > 0.72:
+		if maxf(a.y, b.y) < 0.12 or absf(n.y) > 0.5 and (n.y < 0.0 or middle.y > look.leans) or n.x * middle.x < -0.01 or c.r > 0.72:
 			continue
 		var there := look.side(middle.y, middle.z)
 		var behind := n.z < -0.5 and look.side(middle.y, middle.z - 0.5) <= 0.0
@@ -192,7 +192,7 @@ static func _cloth(base: ArrayMesh, option: StringName, blue: bool, bears: bool)
 			elif c.a < 0.5 and k == 1:  # tied up under the yard: something of the pattern can be seen
 				to = {&"blue_stripes": NAVY, &"teal_stripes": TEAL, &"chess": GOLD, &"patches": NAVY}.get(option, to)
 			colors[i] = Color(to, c.a)
-		elif c.a > 0.9 and ShipRig._near(c, ShipMesh.FLAG_GOLD):
+		elif c.a > 0.9 and ShipMesh.SEWN.any(func(s: Color) -> bool: return ShipRig._near(c, s)):
 			colors[i] = Color(0, 0, 0, -1)  # a sun of its own
 		middle += points[i]
 	if not is_cloth:

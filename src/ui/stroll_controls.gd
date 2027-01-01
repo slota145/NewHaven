@@ -402,11 +402,12 @@ func may_venture(yes: bool) -> void:
 			k.node.visible = yes
 
 
-## What the knob of the guns does now.
-func gun_word(word: String) -> void:
+## What the knob of the guns does now; on a ship without any it may be for something else.
+func gun_word(word: String, picture := "good_cannon") -> void:
 	for k: Knob in _knobs:
 		if k.emits == fired and k.label.text != word:
 			k.label.text = word
+			k.picture.texture = UiTheme.icon(picture)
 
 
 ## Not to be fired just now: the gunners are loading, or there is no powder.

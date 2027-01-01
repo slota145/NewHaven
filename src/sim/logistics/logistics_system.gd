@@ -517,7 +517,8 @@ func _best(from: int, only: int, cart := false, food_only := false, takes := 0) 
 				var urgent := false
 				if deliver:
 					var coming: int = b.input.get(good, 0) + _promised(id, good, true)
-					urgent = coming < recipe[good] and def.recipe_inputs.has(good) and b.flock == null
+					# a yard waits for the last two coins of a ship as well
+					urgent = coming < recipe[good] and (def.slip or def.recipe_inputs.has(good)) and b.flock == null
 					count = mini((kit if good == ToolKits.GOOD else ProductionSystem.wanted(b, def, good)) - coming,
 						to_spare(def, good) - _booked.get(good, 0))
 				else:

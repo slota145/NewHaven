@@ -36,6 +36,11 @@ func setup(throat: float, peak: Vector2, clew: Vector2, rake: float, wood: Mater
 		_boom.add_child(parts[i])
 
 
+## Another cloth between the same corners.
+func sew(mesh: ArrayMesh) -> void:
+	_sail.mesh = mesh
+
+
 ## k: 0 = furled, 1 = set; out: how far the boom is swung out (radians).
 func pose(k: float, out: float) -> void:
 	_boom.rotation.y = out

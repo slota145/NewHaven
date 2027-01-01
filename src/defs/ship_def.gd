@@ -52,5 +52,9 @@ extends Resource
 @export var speed := 1.0
 ## How much faster it turns than others of its length, with the governor at the helm and in a battle.
 @export var nimble := 1.0
+## For the governor at its helm: how much farther than others its crew reaches for crates in the water (m), and whether one
+## can fish from its deck.
+@export var hook := 0.0
+@export var rod := false
 ## Names offered to the player.
 @export var names: Array[String] = []

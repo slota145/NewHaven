@@ -25,15 +25,20 @@ var blue_rows := 5
 var masts: Array[Vector3] = []
 var sprit := Vector3.ZERO
 var sprit_foot := Vector3.ZERO
-## Windows at the stern, and lanterns (x) over them.
+## Windows at the stern, how high over the main deck their middle is, and lanterns (x) over them.
 var windows := 5
+var sill := 0.62
+## The planks around them.
+var panel: Array[Color] = BLUE
 var lights: Array[float] = []
-## [mast, height of the yard, half of it, half of the sail's foot, height of the sail, sun], the lower ones first.
+## [mast, height of the yard, half of it, half of the sail's foot, height of the sail, sun (below 0: a cheese)], the lower ones first.
 var squares: Array[Array] = []
 ## The gaff sail: height of its boom; throat, peak, clew as in GaffSail.
 var boom := 4.7
 var gaff: Array = [3.4, Vector2(4.6, -3.6), Vector2(0.5, -5.2)]
-## Three sails before the foremast as in CutterMesh.
+## The mizzen carries a slanting sail instead: where its yard crosses the mast, and its shape as in CaravelRig.SAILS.
+var lateen: Array = []
+## Sails before the foremast as in CutterMesh.
 var heads: Array[Array] = []
 
 
@@ -145,11 +150,11 @@ func _step(m: MeshBuilder) -> void:
 func _stern(m: MeshBuilder) -> void:
 	var z := stern_end - 0.04
 	var high := top(stern_end + 0.1)
-	var mid := main_deck + 0.62
+	var mid := main_deck + sill
 	var half := half_width(mid, stern_end + 0.1)
 	# a row of windows between two golden mouldings
 	m.box(Vector3(-half - 0.05, mid - 0.6, z - 0.14), Vector3(half + 0.05, mid - 0.45, z + 0.1), TRIM, true)
-	m.box(Vector3(-half, mid - 0.45, z - 0.05), Vector3(half, mid + 0.45, z + 0.05), BLUE[1])
+	m.box(Vector3(-half, mid - 0.45, z - 0.05), Vector3(half, mid + 0.45, z + 0.05), panel[1])
 	m.box(Vector3(-half - 0.05, mid + 0.42, z - 0.14), Vector3(half + 0.05, mid + 0.57, z + 0.1), TRIM, true)
 	for i: int in windows:
 		GalleonLook._window(m, Vector3(lerpf(-half, half, (i + 0.5) / windows), mid, z - 0.04), Vector3.FORWARD, minf(half * 2.0 / windows - 0.12, 0.72), 0.78)
@@ -159,9 +164,9 @@ func _stern(m: MeshBuilder) -> void:
 		var y0 := mid + 0.57 if i == 0 else high + (i - 1) * 0.22
 		var y1 := high + i * 0.22
 		var w := half - 0.06 - [0.0, 0.35, 0.95][i] as float
-		m.box(Vector3(-w, y0, z - 0.05), Vector3(w, y1, z + 0.12), BLUE[i])
+		m.box(Vector3(-w, y0, z - 0.05), Vector3(w, y1, z + 0.12), panel[i])
 		m.box(Vector3(-w - 0.06, y1 - 0.08, z - 0.1), Vector3(w + 0.06, y1 + 0.05, z + 0.16), TRIM, true)
-	var c := Vector3(0, (mid + 0.62 + high) * 0.5 + 0.1, z - 0.07)
+	var c := Vector3(0, (mid + 0.62 + maxf(high, mid + 1.0)) * 0.5 + 0.1, z - 0.07)
 	m.box(c - Vector3(0.2, 0.2, 0.05), c + Vector3(0.2, 0.2, 0.05), TRIM_LIGHT, true)
 	for i: int in 8:
 		var a := i * PI / 4.0
@@ -179,7 +184,7 @@ func _stern(m: MeshBuilder) -> void:
 ## Along the sides: the windows of the cabin, boards for the shrouds, steps, the anchor.
 func _sides(m: MeshBuilder) -> void:
 	for s: int in [-1, 1]:
-		var y := main_deck + 0.62
+		var y := main_deck + sill
 		for i: int in 2:
 			var z := stern_end + 0.75 + i * 0.85
 			GalleonLook._window(m, Vector3(s * (half_width(y, z) + 0.03), y, z), Vector3(s, 0, 0), 0.62, 0.72)
@@ -206,6 +211,11 @@ func _sides(m: MeshBuilder) -> void:
 
 ## The wheel, gratings, barrels, coils of rope and the ship's bell.
 func _things(m: MeshBuilder) -> void:
+	_wheel(m)
+	_gear(m)
+
+
+func _wheel(m: MeshBuilder) -> void:
 	var at := Vector3(0, stern_deck + 0.95, _wheel_z())
 	m.box(Vector3(-0.14, stern_deck, at.z - 0.3), Vector3(0.14, at.y, at.z - 0.05), RAIL)
 	for i: int in 8:
@@ -215,6 +225,9 @@ func _things(m: MeshBuilder) -> void:
 		m.beam(at, at + d * 0.68, 0.07, RAIL)
 		m.beam(at + d * 0.47, at + e * 0.47, 0.1, planks[2])
 	m.box(at - Vector3(0.09, 0.09, 0.11), at + Vector3(0.09, 0.09, 0.1), TRIM, true)
+
+
+func _gear(m: MeshBuilder) -> void:
 	for z: float in _gratings():
 		m.box(Vector3(-0.75, main_deck, z - 0.55), Vector3(0.75, main_deck + 0.16, z + 0.55), RAIL)
 		m.box(Vector3(-0.62, main_deck + 0.16, z - 0.42), Vector3(0.62, main_deck + 0.17, z + 0.42), DARK)

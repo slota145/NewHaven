@@ -36,6 +36,12 @@ const CLOTH: Array[Color] = [Color("#efe5cb", 1.0), Color("#e6dabb", 1.0), Color
 const LIGHT := Color("#ffd98a", 0.5)
 const FLAG_BLUE := Color("#22396b", 1.0)
 const FLAG_GOLD := Color("#e2b544", 1.0)
+## More colours of things sewn onto sails.
+const CHEESE_RIND := Color("#b57c28", 1.0)
+const CHEESE_HOLE := Color("#c8922f", 1.0)
+const SHIP_GOLD := Color("#c8972f", 1.0)
+const SHIP_LIGHT := Color("#ecc868", 1.0)
+const SEWN: Array[Color] = [FLAG_GOLD, CHEESE_RIND, CHEESE_HOLE, SHIP_GOLD, SHIP_LIGHT]
 
 ## A small crowned ship and a sun (rows from the top).
 const EMBLEM: Array[String] = [

@@ -364,7 +364,7 @@ func _run() -> void:
 		await _hunt(game, out, part)
 		quit()
 		return
-	if part.get_slice("_", 0) in ["fri", "cor"] or part in ["big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
+	if part.get_slice("_", 0) in ["fri", "cor", "flu"] or part in ["big_yard", "big_site", "big_work", "big_work2", "big_late", "big_launch", "brig", "brig_sea", "big_ui", "gal_work", "gal_work2", "gal_late", "gal_launch", "gal_port", "gal_sea", "gal_ui", "gal_night"]:
 		await _big(game, out, part)
 		quit()
 		return
@@ -2273,6 +2273,9 @@ func _stroll(game: Node, out: String, part: String) -> void:
 				if shots == 1:
 					break
 		mode.controls.stick = Vector2.ZERO
+		if kind == &"yacht":
+			await _yacht_trip(game, mode, out)
+			return
 		game.rig.yaw = ship.yaw + 0.6
 		game.rig.walk_distance = 13.0
 		game.rig.distance = 13.0
@@ -5435,9 +5438,9 @@ func _big(game: Node, out: String, part: String) -> void:
 	sim.stockpile.add_all({&"bread": 1900, &"wood": 700, &"planks": 700, &"stone": 700, &"fish": 60, &"wool": 40, &"cheese": 90, &"shoes": 60} as Dictionary[StringName, int])
 	var def: BuildingDef = sim.building_defs[&"big_shipyard"]
 	var spot := ShoreFace.nearest(sim, def, Vector2i(roundi(map.size * 0.5), map.size - 40), 90)
-	# gal_, fri_ (frigate) and cor_ (corvette) are the same pictures with another ship
-	var kind: StringName = {"gal": &"galleon", "fri": &"frigate", "cor": &"corvette"}.get(part.get_slice("_", 0), &"brig")
-	part = part.replace("fri_", "gal_").replace("cor_", "gal_")
+	# gal_, fri_ (frigate), cor_ (corvette) and flu_ (fluyt) are the same pictures with another ship
+	var kind: StringName = {"gal": &"galleon", "fri": &"frigate", "cor": &"corvette", "flu": &"fluyt"}.get(part.get_slice("_", 0), &"brig")
+	part = part.replace("fri_", "gal_").replace("cor_", "gal_").replace("flu_", "gal_")
 	var galleon := part.begins_with("gal_")
 	var night := part == "gal_night"
 	part = {"gal_port": "brig", "gal_night": "brig", "gal_sea": "brig_sea"}.get(part, part.replace("gal_", "big_"))
@@ -9826,6 +9829,56 @@ func _around(game: Node, at: Vector2, yaw: float, out: String, word: String, sca
 		cam.queue_free()
 
 
+## On board the yacht: the hook pulls a crate out, the governor in the armchair, and with a rod.
+func _yacht_trip(game: Node, mode: StrollMode, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var ship := mode.ship.helm
+	var steps := func(n: int, still: bool) -> void:
+		for k: int in n:
+			mode.controls.untouched = 0.0
+			if still:
+				mode.controls.sails = 0.0
+			mode.step(0.05)
+			game.rig._process(0.05)
+			if k % 6 == 5:
+				sim.step()
+	game.rig.walk_distance = 11.0
+	game.rig.walk_pitch = 0.45
+	game.rig.yaw = ship.yaw + (0.9 if mode.ship.hook._from.x * cos(ship.yaw) - mode.ship.hook._from.z * sin(ship.yaw) > ship.at.x * cos(ship.yaw) - ship.at.y * sin(ship.yaw) else -0.9)
+	for i: int in 4:
+		await steps.call(8 if i else 3, true)
+		await _frames(3)
+		_save(out, "hook_%d" % i)
+	print("triangles hook ", mode.ship.hook.goods, " at ", mode.ship.hook.at)
+	await steps.call(200, true)
+	for view: Array in [["front", 0.5, 6.0, 0.3], ["side", -1.5, 6.0, 0.4], ["back", PI - 0.4, 8.0, 0.5]]:
+		game.rig.yaw = ship.yaw + float(view[1])
+		game.rig.walk_distance = view[2]
+		game.rig.walk_pitch = view[3]
+		await steps.call(30, true)
+		await _frames(3)
+		_save(out, "chair_%s" % view[0])
+	mode.ship.fire()
+	print("triangles fishing ", mode.ship.fishing)
+	await steps.call(40, true)
+	await _frames(3)
+	_save(out, "rod_0")
+	for k: int in 900:
+		await steps.call(1, true)
+		if mode.angling.state == Angling.State.BITE:
+			mode.ship.act()
+		if mode.angling.fish == 2:
+			break
+	await _frames(3)
+	_save(out, "rod_1")
+	mode.ship.fire()
+	sim.apply_commands()
+	print("triangles caught ", sim.governor.helm.hold, " fishing ", mode.ship.fishing)
+	await steps.call(10, true)
+	await _frames(3)
+	_save(out, "rod_2")
+
+
 ## The schooner and the gunboat: small_look_<kind> (with sails), small_war_<kind> (the warship, sails furled).
 func _small(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
@@ -9855,8 +9908,9 @@ func _small(game: Node, out: String, part: String) -> void:
 		game.fleet_view.set_process(false)
 		var node: FleetView.Ship3D = game.fleet_view._nodes[70]
 		node.rig.pose(0.0 if war else 1.0, 0.3)
-		for view: Array in [["side", 90.0, 24.0], ["bow", 28.0, 20.0], ["stern", 215.0, 20.0], ["deck", 60.0, 11.0], ["back", 160.0, 12.0], ["other", 300.0, 13.0]]:
-			_look(game, map.index(roundi(at.x), roundi(at.y)), view[1], view[2])
+		var far := maxf(sim.fleet.def_of(kind).half_long / 6.0, 0.8)
+		for view: Array in [["front", 2.0, 16.0], ["side", 90.0, 24.0], ["bow", 28.0, 20.0], ["stern", 215.0, 20.0], ["deck", 60.0, 11.0], ["back", 160.0, 12.0], ["other", 300.0, 13.0]]:
+			_look(game, map.index(roundi(at.x), roundi(at.y)), view[1], (view[2] as float) * far)
 			game.rig.target.y += 3.5 if (view[2] as float) > 14.0 else 1.5
 			await _frames(5)
 			_save(out, str(view[0]))
@@ -9878,7 +9932,7 @@ func _small(game: Node, out: String, part: String) -> void:
 	if part == "small_ui":
 		_hour(sim, 10)
 		game.build_tool.selected.emit(yard.id)
-		for id: StringName in [&"schooner", &"gunboat"]:
+		for id: StringName in [&"schooner", &"gunboat", &"yacht"]:
 			game.building_panel._choose_ship(sim.ship_defs[id], game.building_panel._ship_cards[id])
 			await _frames(14)
 			_save(out, "order_%s" % id)

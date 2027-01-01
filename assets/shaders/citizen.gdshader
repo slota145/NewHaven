@@ -44,6 +44,7 @@
 //   above the eyes, 304..305 = giving orders (WatchView),
 //   318..319 = holding the hat, 320..321 = ramming a gun, 322..323 = looking into it, 324..325 = with a match on a long stick,
 //   326..327 = rubbing bronze, 328..329 = pulling with all their weight (BatteryView),
+//   330..331 = steering in an armchair, 332..333 = waving from it (HelmMode),
 //   306..307 = on tiptoe with a barrel, 308..309 = on one knee with the fingers in the ears, 310..311 = shaking a sieve,
 //   312..313 = black with soot: first stiff, then a cough, 314..315 = looking up at fireworks, 316..317 = standing with the
 //   fingers in the ears (PowderWork). 128 more in INSTANCE_CUSTOM.y = soot on everything but the eyes,
@@ -156,7 +157,7 @@ void vertex() {
 		}
 	} else if (slot >= 5) {
 		// eyes: they blink now and then, and are shut in bed
-		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || (pose > 270.05 && pose < 271.5 && VERTEX.x > 0.0) || (pose > 272.3 && pose < 272.75) || (pose > 294.03 && pose < 294.86) || (pose > 307.999 && pose < 309.5) || pose > 315.999 || fract(TIME * 0.23 + seed) < 0.035;
+		bool shut = lying || (pose > 201.999 && pose < 203.5) || (pose > 263.999 && pose < 265.5) || (pose > 270.05 && pose < 271.5 && VERTEX.x > 0.0) || (pose > 272.3 && pose < 272.75) || (pose > 294.03 && pose < 294.86) || (pose > 307.999 && pose < 309.5) || (pose > 315.999 && pose < 317.5) || fract(TIME * 0.23 + seed) < 0.035;
 		tint = shut ? skin * 0.93 : slot == 5 ? vec3(0.95, 0.94, 0.90) : vec3(0.17, 0.12, 0.10);
 	}
 	if (pose > 245.5 && pose < 249.5 && (slot == 7 || slot == 8 || bone == 8 || bone == 9)) {
@@ -265,6 +266,23 @@ void vertex() {
 				twist = 0.1 * s;
 				hip = vec2(-0.2, 0.12);
 				knee = vec2(0.24, 0.08);
+			} else if (kind >= 330) {
+				// one does not get up for the sea
+				feet_down = false;
+				hip = vec2(-1.47);
+				knee = vec2(1.3);
+				bend = 0.03;
+				if (kind == 330) {
+					arm = vec2(-0.95) + vec2(0.16, -0.16) * s;
+					elbow = vec2(-0.5) + vec2(0.2, -0.2) * s;
+					grip = 0.3;
+					nod = 0.04;
+				} else {
+					arm = vec2(-0.45, -2.75);
+					elbow = vec2(-0.85, -0.3 + 0.4 * s);
+					spread = vec2(0.06, 0.25);
+					nod = -0.06;
+				}
 			} else {
 				// leaning back with all their weight
 				float pull = 0.5 + 0.5 * s;

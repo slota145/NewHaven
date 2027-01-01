@@ -70,18 +70,24 @@ func pose(k: float, out: float) -> void:
 		_rolls[i].visible = open < 0.6
 		_rolls[i].scale = Vector3(1.0, 1.0 - open * 0.9, 1.0 - open * 0.7)
 	var open := smoothstep(0.0, 1.0, k)
-	_pivot.rotation.y = out * 0.6
-	var a: Vector2 = LATEEN[1]
-	var b: Vector2 = LATEEN[2]
-	var slope := (b.y - a.y) / (b.x - a.x)
-	var tall := lerpf(0.05, 1.0, open)
-	_lateen.basis = Basis(Vector3(lerpf(0.2, 1.0, open), 0, 0), Vector3(0, tall, 0), Vector3(0, (1.0 - tall) * slope, 1))
-	_lateen.position.y = (1.0 - tall) * (a.y - slope * a.x)
-	_lateen.visible = k > 0.02
+	slant(_pivot, _lateen, LATEEN, k, out)
 	_rolls[4].visible = open < 0.6
 	for jib: MeshInstance3D in _jibs:
 		jib.visible = k > 0.1
 		jib.scale = Vector3.ONE * maxf(open, 0.01)
+
+
+## The slanting sail of a mizzen (its shape as in CaravelRig.SAILS), drawn up towards its yard or let down.
+static func slant(pivot: Node3D, sail: MeshInstance3D, shape: Array, k: float, out: float) -> void:
+	pivot.rotation.y = out * 0.6
+	var open := smoothstep(0.0, 1.0, k)
+	var a: Vector2 = shape[1]
+	var b: Vector2 = shape[2]
+	var slope := (b.y - a.y) / (b.x - a.x)
+	var tall := lerpf(0.05, 1.0, open)
+	sail.basis = Basis(Vector3(lerpf(0.2, 1.0, open), 0, 0), Vector3(0, tall, 0), Vector3(0, (1.0 - tall) * slope, 1))
+	sail.position.y = (1.0 - tall) * (a.y - slope * a.x)
+	sail.visible = k > 0.02
 
 
 static func _yard(half: float) -> ArrayMesh:
@@ -99,7 +105,8 @@ static func _at(u: float, v: float, half: float, low: float, height: float) -> V
 	return Vector3(u * lerpf(half, low, v), -v * height + 0.55 * (1.0 - u * u) * v, 1.3 * sin(PI * minf(v * 0.8 + 0.08, 1.0)) * (1.0 - 0.55 * u * u))
 
 
-## Hanging from the yard and full of wind from behind. sun: radius of the golden sun sewn onto both of its sides (0 = none).
+## Hanging from the yard and full of wind from behind. sun: radius of the golden sun sewn onto both of its sides
+## (0 = none, below 0 = a wheel of cheese).
 static func _sail(half: float, low: float, height: float, sun: float) -> ArrayMesh:
 	var m := MeshBuilder.new()
 	const COLUMNS := 20
@@ -115,13 +122,17 @@ static func _sail(half: float, low: float, height: float, sun: float) -> ArrayMe
 			var normal := (b - a).cross(e - a).normalized()
 			@warning_ignore("integer_division")
 			m.quad(a, b, d, e, normal if normal.z > 0.0 else -normal, ShipMesh.CLOTH[0 if c / 2 % 2 else 2])
-	if sun <= 0.0:
+	if sun == 0.0:
 		return m.build()
+	var big := absf(sun)
 	for front: float in [-1.0, 1.0]:
 		var on := func(angle: float, r: float) -> Vector3:
-			var v := 0.5 - sin(angle) * r * sun / height
-			var u := cos(angle) * r * sun / lerpf(half, low, v)
+			var v := 0.5 - sin(angle) * r * big / height
+			var u := cos(angle) * r * big / lerpf(half, low, v)
 			return _at(u, v, half, low, height) + Vector3(0, 0, 0.07 * front)
+		if sun < 0.0:
+			_cheese(m, on, front)
+			continue
 		for i: int in 32:
 			var a0 := i * TAU / 32.0
 			var a1 := (i + 1) * TAU / 32.0
@@ -140,8 +151,32 @@ static func _sail(half: float, low: float, height: float, sun: float) -> ArrayMe
 	return m.build()
 
 
-static func _patch(m: MeshBuilder, p: Array[Vector3], front: float) -> void:
-	m.quad(p[0], p[1], p[2], p[3], Vector3(0, 0, front), ShipMesh.FLAG_GOLD)
+## A golden wheel of cheese with a dark rind and holes, a slice of it already on its way to somebody.
+## on: func(angle, distance from the middle) -> the place on the sail.
+static func _cheese(m: MeshBuilder, on: Callable, front: float) -> void:
+	const SLICE := Vector2(0.3, 1.1)
+	const OFF := 0.3
+	var at := func(p: Vector2) -> Vector3: return on.call(p.angle(), p.length())
+	var parts := 40
+	for i: int in parts:
+		var a0 := i * TAU / parts
+		var a1 := (i + 1) * TAU / parts
+		var middle := (a0 + a1) * 0.5
+		var out := Vector2.from_angle((SLICE.x + SLICE.y) * 0.5) * OFF if middle > SLICE.x and middle < SLICE.y else Vector2.ZERO
+		for ring: int in 4:
+			var r0: float = [0.0, 0.42, 0.84, 1.14][ring]
+			var r1: float = [0.42, 0.84, 1.14, 1.3][ring]
+			_patch(m, [at.call(out + Vector2.from_angle(a0) * r0), at.call(out + Vector2.from_angle(a1) * r0), at.call(out + Vector2.from_angle(a1) * r1), at.call(out + Vector2.from_angle(a0) * r1)], front,
+				ShipMesh.CHEESE_RIND if ring == 3 else ShipMesh.FLAG_GOLD)
+	for hole: Vector3 in [Vector3(-0.5, 0.45, 0.2), Vector3(-0.15, -0.6, 0.24), Vector3(0.6, -0.25, 0.15), Vector3(-0.72, -0.2, 0.13), Vector3(0.1, 0.1, 0.12), Vector3(-0.02, 0.82, 0.14), Vector3(0.9, 0.78, 0.13)]:
+		for i: int in 10:
+			var a := Vector2(hole.x, hole.y)
+			_patch(m, [at.call(a), at.call(a + Vector2.from_angle(i * TAU / 10.0) * hole.z), at.call(a + Vector2.from_angle((i + 1) * TAU / 10.0) * hole.z), at.call(a)], front, ShipMesh.CHEESE_HOLE, 0.03)
+
+
+static func _patch(m: MeshBuilder, p: Array[Vector3], front: float, color := ShipMesh.FLAG_GOLD, off := 0.0) -> void:
+	var d := Vector3(0, 0, off * front)
+	m.quad(p[0] + d, p[1] + d, p[2] + d, p[3] + d, Vector3(0, 0, front), color)
 
 
 ## A round sun of radius 1 with eight rays, up to 1.85 from its middle.

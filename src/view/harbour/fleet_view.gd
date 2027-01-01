@@ -29,6 +29,9 @@ var cannonade := CannonadeView.new()
 var practice := PracticeView.new()
 var _plain := ShaderMaterial.new()
 var _delta := 0.0
+## Where a crate is that somebody of the crew is pulling out of the water (INF = none).
+var hooked := Vector3.INF
+var _cook: ShaderMaterial
 ## A battle on the open sea: its ships instead of those of the settlement, and how much of its next step is over (0..1).
 var battle: SeaBattle
 var battle_part := 0.0
@@ -65,6 +68,10 @@ class Ship3D:
 	var heard: Array[float] = [-1.0, -1.0]
 	var left: Dictionary[int, Vector3] = {}
 	var fish := MeshInstance3D.new()
+	## Smoke from the cook's chimney, and an awning that is up (1) or rolled together (0).
+	var puffs: MultiMeshInstance3D
+	var awning: MeshInstance3D
+	var shade := 0.0
 	## On big ships: the capstan and the lookout's spyglass; pennants for the launch.
 	var capstan := MeshInstance3D.new()
 	var glass := MeshInstance3D.new()
@@ -146,7 +153,7 @@ func _make(boat: Boat) -> Ship3D:
 	s.crew.transform_format = MultiMesh.TRANSFORM_3D
 	s.crew.use_custom_data = true
 	var guest := GuestStyle.of(boat.kind)
-	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else PersonMeshes.CORSAIR if boat.corsair else PersonMeshes.SAILOR if s.look.nest != Vector3.INF else &"shipyard", guest != null and guest.female, true)
+	s.crew.mesh = PersonMeshes.whole(boat.kind if guest else PersonMeshes.CORSAIR if boat.corsair else PersonMeshes.SAILOR if s.look.nest != Vector3.INF or s.look.armchair != Vector3.INF else &"shipyard", guest != null and guest.female, true)
 	s.crew.instance_count = 2 + s.look.more_hands.size() + (1 if s.look.nest != Vector3.INF else 0)
 	s.crew_node.multimesh = s.crew
 	var look := ShaderMaterial.new()
@@ -175,6 +182,15 @@ func _make(boat: Boat) -> Ship3D:
 	for extra: MeshInstance3D in [s.capstan, s.glass]:
 		extra.material_override = s.wood
 		s.hull.add_child(extra)
+	if s.look.chimney != Vector3.INF:
+		_light_stove(s)
+	var shade := s.look.awning()
+	if shade:
+		s.awning = MeshInstance3D.new()
+		s.awning.mesh = shade
+		s.awning.material_override = ShipRig.cloth(_water(), &"wave", 0.0)
+		s.awning.visible = false
+		s.hull.add_child(s.awning)
 	if not s.look.rowers.is_empty():
 		s.oars = Oars.new()
 		s.hull.add_child(s.oars)
@@ -187,6 +203,51 @@ func _make(boat: Boat) -> Ship3D:
 		s.hull.add_child(line)
 		s.dressing.append(line)
 	return s
+
+
+const PUFFS := 9
+
+func _light_stove(s: Ship3D) -> void:
+	if _cook == null:
+		_cook = ShaderMaterial.new()
+		_cook.shader = BuildingsView.SMOKE_SHADER
+	var puff := BoxMesh.new()
+	puff.size = Vector3.ONE * 0.34
+	puff.material = _cook
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = puff
+	many.instance_count = PUFFS
+	for k: int in PUFFS:
+		many.set_instance_transform(k, Transform3D(Basis(Vector3.UP, k * 0.7), Vector3.ZERO))
+		many.set_instance_custom_data(k, Color(float(k) / PUFFS, absi(hash(k)) % 100 / 100.0, 0, 0))
+	s.puffs = MultiMeshInstance3D.new()
+	s.puffs.multimesh = many
+	s.puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	s.puffs.custom_aabb = AABB(Vector3(-8, -1, -8), Vector3(16, 8, 16))
+	s.puffs.visible = false
+	s.add_child(s.puffs)
+
+
+## The cook makes soup whenever somebody is on board and nobody shoots; the awning goes up at a pier, in daylight or not.
+func _comforts(boat: Boat, s: Ship3D, pose: Vector3, speed: float) -> void:
+	if s.puffs:
+		var minute := _sim.calendar.minute_of_day(_sim.tick)
+		s.puffs.visible = battle == null and boat.phase not in [Boat.Phase.SLIDE, Boat.Phase.REST, Boat.Phase.HAUL] and minute >= 5 * 60 + 30 and minute < 21 * 60
+		if s.puffs.visible:
+			# it stays a little behind a ship under way
+			var back := Vector3(-sin(pose.z), 0, -cos(pose.z)) * clampf(speed, 0.0, 1.5) * 0.8
+			s.puffs.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.UP + back, Vector3.BACK), s.hull.transform * s.look.chimney)
+			_cook.set_shader_parameter("gale", RainView.gale)
+	if s.awning:
+		var up := boat.phase == Boat.Phase.MOORED and boat.has_place and boat.id != aboard and not boat.leaving and RainView.gale < 0.3
+		s.shade = move_toward(s.shade, 1.0 if up else 0.0, _delta * 0.7)
+		s.awning.visible = s.shade > 0.01
+		var k := smoothstep(0.0, 1.0, s.shade)
+		# it is drawn from the mast to the stern
+		var front := s.awning.mesh.get_aabb().end.z
+		s.awning.transform = Transform3D(Basis.from_scale(Vector3(1, 1, k)), Vector3(0, 0, front * (1.0 - k)))
 
 
 ## The name of a ship on one side of its bow.
@@ -404,6 +465,7 @@ func _show(boat: Boat, s: Ship3D, time: float, now: float, night: float) -> void
 	else:
 		_fill(boat, s, part)
 	_arm(boat, s, time)
+	_comforts(boat, s, pose, speed)
 	if s.oars:
 		# when the sails do not pull, or not enough
 		s.oars.row(boat.phase in [Boat.Phase.SAIL, Boat.Phase.VOYAGE, Boat.Phase.HELM, Boat.Phase.TO_YARD] and speed > 0.12 and (battle != null or sails < 0.7), _delta)
@@ -774,7 +836,14 @@ func _crew(boat: Boat, s: Ship3D, sails: float, now: float, weighing := -1.0) ->
 			s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI), s.look.rowers[i - 2] - Vector3(0, CitizensView.SITTING, 0)))
 			s.crew.set_instance_custom_data(i, look)
 			continue
-		if i == 0 and boat.id == aboard:
+		if i == 0 and boat.id == aboard and s.look.armchair != Vector3.INF:
+			look.a = 0.0  # the wheel is taken, but somebody has to pour the tea
+			angle = sin(now * 0.2) * 0.6
+		elif i == 1 and boat.id == aboard and hooked != Vector3.INF:
+			var to := s.hull.transform.affine_inverse() * hooked - s.look.hooker
+			angle = atan2(to.x, to.z)
+			look.a = 328.0 + fmod(now * 0.9, 1.0) * 0.98
+		elif i == 0 and boat.id == aboard:
 			s.crew.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), s.look.helm))  # the governor stands there
 			continue
 		s.crew.set_instance_transform(i, Transform3D(Basis(Vector3.UP, angle), s.look.helm if i == 0 else s.look.bow_hand if i == 1 else s.look.more_hands[i - 2]))

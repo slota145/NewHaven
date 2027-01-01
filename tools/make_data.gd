@@ -385,6 +385,14 @@ func _initialize() -> void:
 	_ship(&"brig", "Bryg handlowy", "Zamów bryg", "Dwa maszty i ładownia jak stodoła: 240 sztuk towarów w jednym rejsie na Stary Kontynent. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
 		{&"wood": 14, &"planks": 26}, 240, 3.4, &"goods",
 		["Duma Portu", "Gruba Wanda", "Złoty Interes", "Wielki Śledź", "Królewna Fala", "Dębowa Panna", "Morska Stodoła", "Niezatapialna", "Pani Ładownia", "Cztery Wiatry", "Srebrna Mewa", "Hrabina Bryza"], 1.1, true, {"lookout": 290.0, "cloth": 16, "tar": 6, "fittings": 6, "guns": 8, "powder": 3, "arms_cost": {&"planks": 8, &"cannon": 2} as Dictionary[StringName, int]})
+	_ship(&"yacht", "Jacht gubernatora", "Zamów jacht", "Prywatna zabawka na zatokę: fotel przy kole, czajniczek na mapie i mewa w Waszym kapeluszu na dziobie. Towarów nie wozi. Za to bosak sięga po skrzynie dużo dalej niż na innych statkach, a z pokładu łowi się ryby.",
+		{&"wood": 3, &"planks": 5, &"gold": 2}, 0, 1.85, &"",
+		["Mewa Gubernatora", "Druga Herbata", "Nic Nie Muszę", "Ważne Sprawy", "Pilna Narada", "Słodkie Lenistwo", "Byle Nie Papiery", "Wolna Sobota", "Urlop na Żądanie", "Podwieczorek", "Zaraz Wracam", "Biuro na Falach"], 1.4, false,
+		{"half_long": 5, "nimble": 1.5, "tar": 2, "cloth": 4, "hook": 5.0, "rod": true})
+	_ship(&"fluyt", "Fluita", "Zamów fluitę", "Gruba, powolna i tania: pływająca spiżarnia z serem na żaglu i dymiącym kominkiem. Zabiera aż 340 sztuk towarów, ale na Stary Kontynent się nie spieszy, bo zupa wystygnie. Cumuje przy wysokim nabrzeżu na głębokiej wodzie.",
+		{&"wood": 13, &"planks": 24}, 340, 3.8, &"goods",
+		["Gruby Śledź", "Okrągła Zosia", "Złota Gouda", "Pełna Micha", "Gruszka", "Dokładka", "Powoli Ale Dużo", "Zupa Jeszcze Ciepła", "Pulchna Jagna", "Spiżarnia Babci", "Nie Popędzaj", "Ostatni Kęs"], 0.8, true,
+		{"half_long": 12, "seaward": 4.5, "nimble": 0.85, "lookout": 280.0, "cloth": 18, "tar": 7, "fittings": 7, "guns": 8, "powder": 3, "arms_cost": {&"planks": 8, &"cannon": 2} as Dictionary[StringName, int]})
 	_ship(&"corvette", "Korweta", "Zamów korwetę", "Lekka, niska i zwrotna jak kot na śliskiej podłodze: żaden okręt nie zawraca szybciej. W pokoju zabiera do 90 sztuk towarów, w bitwie wchodzi wrogowi za rufę, zanim ten znajdzie lunetę.",
 		{&"wood": 11, &"planks": 20}, 90, 3.3, &"goods",
 		["Jaskółka Morska", "Zwinna Ola", "Hop na Bok", "Piruet", "Łobuziara", "Zygzak", "Gdzie Ona Jest", "Iskierka", "Tu Mnie Nie Ma", "Psotnica", "Szybki Zakręt", "Mokra Koronka"], 1.2, true,

@@ -21,6 +21,8 @@ const OUT := 12.0
 var aboard := 0
 ## Crates fished out so far.
 var fished := 0
+## The last crate: where it was and what was in it.
+var latest: Array = []
 ## What it has fished out on this trip, and the ship that has it.
 var hold: Dictionary[StringName, int] = {}
 var _bearer := 0
@@ -169,6 +171,12 @@ func bring(good: StringName, n: int) -> void:
 	_bearer = aboard
 
 
+## Caught from its deck (ShipDef.rod).
+func stow_fish(n: int) -> void:
+	if afloat() and _sim.fleet.def_of(boat().kind).rod and n > 0:
+		bring(&"fish", mini(n, GovernorDeeds.LOAD))
+
+
 func _unload() -> void:
 	var b: Boat = _sim.fleet.boats.get(_bearer)
 	if b and b.phase != Boat.Phase.MOORED:
@@ -259,13 +267,14 @@ func _fish(b: Boat, at: Vector2, degrees: float) -> void:
 	var drift := drifting()
 	for i: int in drift:
 		var there: Vector2 = drift[i][0]
-		if Geometry2D.get_closest_point_to_segment(there, at - ahead, at + ahead).distance_to(there) > def.half_width + REACH:
+		if Geometry2D.get_closest_point_to_segment(there, at - ahead, at + ahead).distance_to(there) > def.half_width + REACH + def.hook:
 			continue
 		var day := _sim.calendar.day(_sim.tick)
 		if _day != day:
 			_day = day
 			_taken.clear()
 		_taken.append(i)
+		latest = [there, drift[i][1]]
 		if fished == 0:
 			_sim.chronicle.add(&"first_catch", [b.name])
 		fished += 1

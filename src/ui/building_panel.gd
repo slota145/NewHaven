@@ -73,7 +73,7 @@ var _flip := false
 func setup(sim: Simulation, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_goods = goods
-	for id: StringName in [&"cutter", &"schooner", &"cog", &"caravel", &"gunboat", &"corvette", &"brig", &"frigate", &"galleon"]:
+	for id: StringName in [&"cutter", &"schooner", &"cog", &"caravel", &"gunboat", &"yacht", &"corvette", &"brig", &"frigate", &"galleon", &"fluyt"]:
 		if sim.ship_defs.has(id):
 			var card := _ship_card(sim.ship_defs[id])
 			_kinds.add_child(card)

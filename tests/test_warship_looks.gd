@@ -4,7 +4,7 @@ extends "res://tests/test_base.gd"
 
 
 func run() -> void:
-	for kind: StringName in [&"schooner", &"brig", &"galleon", &"corvette", &"frigate"]:
+	for kind: StringName in [&"schooner", &"brig", &"galleon", &"corvette", &"frigate", &"fluyt"]:
 		var look := ShipLook.of(kind)
 		var def: ShipDef = load("res://data/ships/%s.tres" % kind)
 		var ports := look.gun_ports()
