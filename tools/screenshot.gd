@@ -1661,7 +1661,10 @@ func _engines(game: Node, out: String, part: String) -> void:
 		for i: int in 4:
 			var e := all[i]
 			game.engines_view.chosen = e.id
-			game.engines_view.step(float(sim.tick))
+			sim.engines.call_drill(e.id)
+			for k: int in 12:
+				sim.step()
+				game.engines_view.step(float(sim.tick))
 			var far := Vector2.ZERO
 			for t: Array in e.targets:
 				far += Vector2(t[0], t[1]) / e.targets.size()
