@@ -158,7 +158,7 @@ func draw(near: MeshBuilder, far: MeshBuilder, area: Rect2i) -> void:
 				if area.has_point(Vector2i(x, z)):
 					_deck(near, x, z, cell, true)
 					_deck(far, x, z, cell, false)
-					if _sim.walls.is_arch(cell):
+					if _sim.walls.is_arch(cell) and kind != WallSystem.Kind.TOWER:
 						_arch(near, x, z, cell, true)
 						_arch(far, x, z, cell, false)
 	for e: Edge in edges:
@@ -274,12 +274,12 @@ func _wall(m: MeshBuilder, e: Edge, fine: bool) -> void:
 	var level := _sim.walls.rise(e.cell) == Vector2i.ZERO
 	var below := _stone_at(e.other)
 	var on_wall := below > WallSystem.Kind.PALISADE
-	var arch := _sim.walls.is_arch(e.cell)
+	var arch := _sim.walls.is_arch(e.cell) and kind != WallSystem.Kind.TOWER
 	var inner := kind == WallSystem.Kind.STAIRS or on_wall or e.other >= 0 and _sim.walls.inside(e.other)
 	var water := map.water_level_m()
 	var foot := e.foot
 	if arch:
-		foot = map.height_m(e.cell % map.size, floori(float(e.cell) / map.size)) + WallSystem.ARCH_HEIGHT / 100.0
+		foot = map.height_m(e.cell % map.size, floori(float(e.cell) / map.size)) + _arch_height(e.cell)
 	var high := e.top - e.foot
 	if high <= 0.02:
 		return
@@ -481,10 +481,14 @@ func _deck(m: MeshBuilder, x: int, z: int, cell: int, fine: bool) -> void:
 			m.level(Vector2(x, z) + from, Vector2(x, z) + to, y, PAVING[floori(_hash(x * 2 + i, z * 2 + j, 12) * 2.99)])
 
 
+func _arch_height(cell: int) -> float:
+	return GatesView.POSTERN if _sim.walls.towers.narrow.has(cell) else WallSystem.ARCH_HEIGHT / 100.0
+
+
 ## The cell is part of a way through: a vault above, and walls where the stone stands beside it.
 func _arch(m: MeshBuilder, x: int, z: int, cell: int, fine: bool) -> void:
 	var ground := _sim.region.height_m(x, z)
-	var top := ground + WallSystem.ARCH_HEIGHT / 100.0
+	var top := ground + _arch_height(cell)
 	m.quad(Vector3(x, top, z), Vector3(x + 1, top, z), Vector3(x + 1, top, z + 1), Vector3(x, top, z + 1), Vector3.DOWN, DARK)
 	for d: Vector2i in PathGrid.NEIGHBOURS:
 		var next := _next(cell, d)
@@ -495,6 +499,7 @@ func _arch(m: MeshBuilder, x: int, z: int, cell: int, fine: bool) -> void:
 			continue
 		if _sim.walls.is_arch(next):
 			continue
+		var small := _sim.walls.towers.narrow.has(cell)
 		var low := ground - 0.3
 		var y := low
 		var row := 0
@@ -510,6 +515,9 @@ func _arch(m: MeshBuilder, x: int, z: int, cell: int, fine: bool) -> void:
 				m.quad(Vector3(x, y, fz), Vector3(x + 1, y, fz), Vector3(x + 1, high, fz), Vector3(x, high, fz), Vector3(0, 0, -d.y), c)
 			y = high
 			row += 1
+		if small:
+			HarbourView._edge_box(m, x, z, d, 0.0, 1.0, 0.0, 0.14, top - 0.3, top, COPING.darkened(0.08))
+			continue
 		# the shoulders of the vault
 		HarbourView._edge_box(m, x, z, d, 0.0, 1.0, 0.0, 0.18, top - 0.85, top, COPING.darkened(0.08))
 		if fine:

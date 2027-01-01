@@ -267,6 +267,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	world.add_child(roads_view)
 	roads_view.setup(sim, region_view)
 	citizens_view.roads = roads_view
+	roads_view.walls.towers.gates.people = citizens_view
 	wakes = WakeView.new()
 	wakes.name = "Wakes"
 	world.add_child(wakes)
@@ -485,6 +486,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	tavern.buildings = buildings_view
 	tavern.citizens = citizens_view
 	citizens_view.ears = sounds
+	roads_view.walls.towers.gates.ears = sounds
 	birds.ears = sounds
 	hens.ears = sounds
 	sheep.ears = sounds

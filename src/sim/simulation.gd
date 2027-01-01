@@ -323,6 +323,7 @@ func to_dict() -> Dictionary:
 		"roads": roads.to_dict(),
 		"walls": walls.to_dict(),
 		"towers": walls.towers.to_array(),
+		"posterns": walls.towers.posterns_to_array(),
 		"harbour": harbour.to_dict(),
 		"letters": letters.to_dict(),
 		"privileges": privileges.to_dict(),
@@ -423,7 +424,7 @@ func from_dict(d: Dictionary) -> void:
 	buildings.from_dict(d.get("buildings", {}))
 	roads.from_dict(d.get("roads", []))
 	walls.from_dict(d.get("walls", []))
-	walls.towers.from_array(d.get("towers", []))
+	walls.towers.from_array(d.get("towers", []), d.get("posterns", []))
 	production.after_load()
 	population.from_dict(d.get("population", {}))
 	logistics.from_dict(d.get("logistics", {}))

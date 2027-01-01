@@ -333,7 +333,7 @@ func _find_cart_way(from: int, to: int) -> PackedInt32Array:
 		_cart_grid.update()
 		_cart_grid.fill_solid_region(around, true)
 		for cell: int in _sim.roads.kinds:
-			if _sim.roads.is_stairs(cell) or _sim.roads.is_wall_foot(cell):
+			if _sim.roads.is_stairs(cell) or _sim.roads.is_wall_foot(cell) or _sim.walls.towers.narrow.has(cell):
 				continue
 			_cart_grid.set_point_solid(_pos(cell), false)
 			_cart_grid.set_point_weight_scale(_pos(cell), (cell_time(cell) + (CLUTTER_COST if is_cluttered(cell) else 0.0)) / FASTEST)

@@ -34,6 +34,8 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"sail_torn": [["sail_a"], -9.0, SoundSettings.WORK],
 	&"ball_splash": [["water_a", "water_b"], -7.0, SoundSettings.NATURE],
 	&"anchor": [["anchor_a", "anchor_b"], -6.0, SoundSettings.WORK],
+	&"portcullis": [["portcullis_a"], -8.0, SoundSettings.WORK],
+	&"gate_door": [["gate_door_a"], -14.0, SoundSettings.WORK],
 	&"gust": [["gust_a", "gust_b"], -8.0, SoundSettings.NATURE],
 	&"ram": [["ram_a", "ram_b"], 2.0, SoundSettings.WORK],
 	&"thunder": [["thunder_a"], -3.0, SoundSettings.NATURE],

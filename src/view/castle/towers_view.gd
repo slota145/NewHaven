@@ -23,12 +23,15 @@ var _sim: Simulation
 var _region: RegionView
 var _models: TowerModels
 var _stands: Dictionary[int, Stand] = {}
+var gates := GatesView.new()
 
 
 func setup(sim: Simulation, region: RegionView, walls: WallsView) -> void:
 	_sim = sim
 	_region = region
 	_models = TowerModels.new(walls, sim.region)
+	add_child(gates)
+	gates.setup(sim, region)
 	rebuild()
 
 
@@ -39,11 +42,14 @@ func rebuild() -> void:
 			_clear(id)
 	for id: int in towers:
 		var t := towers[id]
-		var key := hash([t.at, t.shape, t.storeys, t.top, t.turn, t.floor_cm, t.doors, t.gate])
+		if t.shape == CastleTower.Shape.CHAIN:
+			continue
+		var key := hash([t.sill, t.bridge, t.form, t.at, t.shape, t.storeys, t.top, t.turn, t.floor_cm, t.doors, t.gate])
 		if _stands.has(id) and _stands[id].key == key:
 			continue
 		_clear(id)
 		_stands[id] = _make(t, key)
+	gates.rebuild()
 
 
 func _clear(id: int) -> void:
@@ -69,11 +75,25 @@ func _make(t: CastleTower, key: int) -> Stand:
 				node.visibility_range_begin = FAR
 				s.far.append(node)
 			add_child(node)
-	if t.top == CastleTower.Top.CONE and not t.solid():
+	# over blue roofs, and over one tower of a gate without them
+	var bare := t.form in [CastleTower.Form.TWIN, CastleTower.Form.WATER] and not t.is_gate() and t.top == CastleTower.Top.BATTLEMENTS and t.id % 2 == 0
+	if bare:
+		var pole := MeshBuilder.new()
+		var foot := TowerModels.tip(t) - Vector3(0, TowerModels.CONE, 0)
+		pole.box(foot - Vector3(0.07, 0, 0.07), foot + Vector3(0.07, 5.6, 0.07), TowerModels.TIMBER)
+		pole.box(foot + Vector3(-0.12, 5.6, -0.12), foot + Vector3(0.12, 5.84, 0.12), TowerModels.GOLD)
+		for i: int in pole.colors.size():
+			pole.colors[i].a = 0.0
+		for m: Array in [s.near, s.far]:
+			var node := MeshInstance3D.new()
+			node.mesh = pole.build()
+			node.material_override = _region.lit_material
+			(m[2] as MeshInstance3D).add_child(node)
+	if bare or t.top == CastleTower.Top.CONE and not t.solid() and t.shape != CastleTower.Shape.MID:
 		s.flag = MeshInstance3D.new()
 		s.flag.mesh = ShipMesh.flag()
 		s.flag.material_override = ShipRig.cloth(-100.0, &"wave", 0.11)
-		s.flag.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-60.0)).scaled(Vector3.ONE * 0.75), TowerModels.tip(t) + Vector3(0, 2.25, 0))
+		s.flag.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-60.0)).scaled(Vector3.ONE * 0.75), TowerModels.tip(t) + Vector3(0, 0.1 if bare else 2.25, 0))
 		s.flag.visibility_range_end = 220.0
 		add_child(s.flag)
 	return s

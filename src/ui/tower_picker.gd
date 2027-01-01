@@ -20,13 +20,7 @@ func _init() -> void:
 	add_theme_constant_override("separation", 6)
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	for i: int in SHAPES.size():
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(74, 58)
-		b.icon = UiTheme.icon("tower_" + SHAPES[i][0])
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = SHAPES[i][1]
+		var b := picture("tower_" + SHAPES[i][0], SHAPES[i][1])
 		b.pressed.connect(func() -> void:
 			shape = i
 			_show()
@@ -49,6 +43,29 @@ func _init() -> void:
 	_show()
 
 
+## A button with a picture to choose a form.
+static func picture(icon_name: String, what: String) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(74, 58)
+	b.icon = UiTheme.icon(icon_name)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = what
+	return b
+
+
+static func mark(b: Button, chosen: bool) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#fff3d2") if chosen else Color("#e2c893")
+	box.set_border_width_all(4 if chosen else 2)
+	box.border_color = Color("#e0a024") if chosen else Color("#8a5c36")
+	box.set_corner_radius_all(7)
+	box.set_content_margin_all(3)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, box)
+
+
 func choose(p_shape: int, p_storeys: int, p_top: int) -> void:
 	shape = p_shape
 	storeys = p_storeys
@@ -58,14 +75,7 @@ func choose(p_shape: int, p_storeys: int, p_top: int) -> void:
 
 func _show() -> void:
 	for i: int in _buttons.size():
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("#fff3d2") if i == shape else Color("#e2c893")
-		box.set_border_width_all(4 if i == shape else 2)
-		box.border_color = Color("#e0a024") if i == shape else Color("#8a5c36")
-		box.set_corner_radius_all(7)
-		box.set_content_margin_all(3)
-		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
-			_buttons[i].add_theme_stylebox_override(state, box)
+		mark(_buttons[i], i == shape)
 	var solid := shape == CastleTower.Shape.BASTION
 	_height.text = HEIGHTS[storeys - 1]
 	_top.text = TOPS[top]

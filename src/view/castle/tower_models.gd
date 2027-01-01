@@ -42,6 +42,8 @@ func build(t: CastleTower, fine: bool) -> Array[MeshBuilder]:
 	var mid := MeshBuilder.new()
 	var roof := MeshBuilder.new()
 	_below(low, fine)
+	if t.is_gate():
+		_passage(low, fine)
 	if t.solid():
 		_deck(low, t.top_cm() / 100.0, fine)
 		for e: WallsView.Edge in _edges:
@@ -55,6 +57,8 @@ func build(t: CastleTower, fine: bool) -> Array[MeshBuilder]:
 				_cone(roof, fine)
 			CastleTower.Top.GALLERY:
 				_gallery(mid, roof, fine)
+		if fine and t.is_gate():
+			_dress(low, mid, roof)
 	var out: Array[MeshBuilder] = [low, mid, roof]
 	for m: MeshBuilder in out:
 		for i: int in m.colors.size():
@@ -102,6 +106,8 @@ func _below(m: MeshBuilder, fine: bool) -> void:
 	var floor_y := _t.floor_cm / 100.0
 	for i: int in _edges.size():
 		var e := _edges[i]
+		if _mouth(i):
+			continue
 		_walls._courses(m, e, e.foot - 0.2, floor_y - (0.12 if _t.solid() else 0.0), 0.0, fine)
 		if _wet(e):
 			_walls._sea_foot(m, e, _map.water_level_m(), fine)
@@ -123,7 +129,7 @@ func _below(m: MeshBuilder, fine: bool) -> void:
 		for i: int in _slit_pieces():
 			var e := _edges[i]
 			var y := floor_y - 2.7
-			if i != _t.gate and absi(i - _t.gate) > 1 and y > maxf(e.foot, _map.water_level_m()) + 1.6:
+			if not _mouth(i) and not (_t.is_gate() and absf(_t.pieces[i].out.dot(_t.front())) > 0.5) and i != _t.gate and absi(i - _t.gate) > 1 and y > maxf(e.foot, _map.water_level_m()) + 1.6:
 				_slit(m, e, y)
 
 
@@ -192,7 +198,7 @@ func _storeys(m: MeshBuilder, below: MeshBuilder, fine: bool) -> void:
 			_inside_wall(m, e, low + (DOOR if door else PARAPET), ceiling, i)
 			if door:
 				_doorway(m, e, low)
-		if _t.top != CastleTower.Top.GALLERY:
+		if _t.top != CastleTower.Top.GALLERY and not (_t.shape == CastleTower.Shape.MID and absf(e.out.dot(_t.front())) < 0.5):
 			_walls._battlements(m, e, true, fine)
 	if fine:
 		for i: int in _slit_pieces():
@@ -336,6 +342,9 @@ func _room(m: MeshBuilder) -> void:
 	var y := _t.floor_cm / 100.0
 	_fill(m, _inset(0.05), y + 0.015, Vector3.UP, TIMBER.darkened(0.2))
 	_rows(m, _inset(0.02), y + 0.03, 0.32, 2.2, WOOD, 0.008)
+	if _t.is_gate():
+		_windlass_room(m, y)
+		return
 	var one := MeshBuilder.new()
 	# +z is the front
 	one.box(Vector3(-0.75, 0.72, -0.36), Vector3(0.75, 0.8, 0.36), WOOD[2], true)
@@ -378,6 +387,265 @@ func _inside(p: Vector2, y: float) -> Transform3D:
 	return Transform3D(Basis(Vector3(f.y, 0, -f.x), Vector3.UP, Vector3(f.x, 0, f.y)), Vector3(at.x, y, at.y))
 
 
+# --- gates --------------------------------------------------------------------------------------------------
+
+const PLANKS: Array[Color] = [Color("#8a5a33"), Color("#7b4f2c"), Color("#956339")]
+const CLOTH := Color("#28457f")
+## Where the arch begins to bend (m above the ground), and how far inside the front the portcullis, the leaves and the drum are.
+const SPRING := 1.75
+const GROOVE := 0.95
+const LEAVES := 1.45
+const DRUM := 1.68
+
+
+## A piece of the outline over the opening of a gate.
+func _mouth(i: int) -> bool:
+	return _t.is_gate() and (i if _edges.size() == _t.corners.size() else _t.pieces[i].side) in CastleTower.MOUTHS
+
+
+static func _bow(k: int, n: int, r := CastleTower.WAY) -> Vector2:
+	return Vector2.from_angle(PI * k / n) * r
+
+
+## The way through: a vault of stone between two walls, the faces over the arches, and light stones round them.
+func _passage(m: MeshBuilder, fine: bool) -> void:
+	var one := MeshBuilder.new()
+	var sill := _t.sill / 100.0
+	var spring := sill + SPRING
+	var crown := sill + CastleTower.ARCH
+	var floor_y := _t.floor_cm / 100.0
+	var low := sill - 1.3
+	var deep := _t.deep_m()
+	var n := 12 if fine else 6
+	var rows := 5 if fine else 1
+	for s: float in [-1.0, 1.0]:
+		var x := CastleTower.WAY * s
+		for r: int in rows:
+			var z0 := lerpf(-deep, deep, float(r) / rows)
+			var z1 := lerpf(-deep, deep, float(r + 1) / rows)
+			var y := low
+			var row := 0
+			while y < spring - 0.01:
+				var to := minf(y + (0.5 if fine else 9.0), spring)
+				one.quad(Vector3(x, y, z0), Vector3(x, y, z1), Vector3(x, to, z1), Vector3(x, to, z0), Vector3(-s, 0, 0), WallsView._stone(r * 7 + row, 61 + int(s)).darkened(0.08))
+				y = to
+				row += 1
+	for k: int in n:
+		var a := _bow(k, n)
+		var b := _bow(k + 1, n)
+		for r: int in rows:
+			var z0 := lerpf(-deep, deep, float(r) / rows)
+			var z1 := lerpf(-deep, deep, float(r + 1) / rows)
+			one.quad(Vector3(a.x, spring + a.y, z0), Vector3(b.x, spring + b.y, z0), Vector3(b.x, spring + b.y, z1), Vector3(a.x, spring + a.y, z1), Vector3(-a.x - b.x, -a.y - b.y, 0).normalized(), WallsView._stone(k + r * 5, 63).darkened(0.16))
+		for s: float in [-1.0, 1.0]:
+			var y := minf(a.y, b.y) + spring
+			while y < crown - 0.01:
+				var to := minf((floorf(y / 0.5 + 0.001) + 1.0) * 0.5, crown) if fine else crown
+				var ya := clampf(spring + a.y, y, to)
+				var yb := clampf(spring + b.y, y, to)
+				one.quad(Vector3(a.x, ya, deep * s), Vector3(b.x, yb, deep * s), Vector3(b.x, to, deep * s), Vector3(a.x, to, deep * s), Vector3(0, 0, s), WallsView._stone(floori(a.x * 1.1 + 9.0), floori(y * 2.0) + 64))
+				y = to
+	for s: float in [-1.0, 1.0]:
+		for e: int in (3 if fine else 1):
+			var w := CastleTower.WAY * 2.0 / (3 if fine else 1)
+			var y := crown
+			while y < floor_y - 0.01:
+				var to := minf(y + (0.5 if fine else 9.0), floor_y)
+				one.quad(Vector3(-CastleTower.WAY + e * w, y, deep * s), Vector3(-CastleTower.WAY + (e + 1) * w, y, deep * s), Vector3(-CastleTower.WAY + (e + 1) * w, to, deep * s), Vector3(-CastleTower.WAY + e * w, to, deep * s), Vector3(0, 0, s), WallsView._stone(e + 11, floori(y * 2.0)))
+				y = to
+		# the stones round the arch stand out a little
+		var stones := 11 if fine else 5
+		for k: int in stones:
+			var c := WallsView.COPING.lightened(0.12) if k % 2 else WallsView.DARK
+			var wide := 0.5 if k == stones / 2 else 0.38
+			_wedge(one, _bow(k, stones), _bow(k + 1, stones), _bow(k, stones, CastleTower.WAY + wide), _bow(k + 1, stones, CastleTower.WAY + wide), spring, deep * s, (deep + 0.15) * s, c)
+		if fine:
+			for side: float in [-1.0, 1.0]:
+				var y := low
+				var row := 0
+				while y < spring - 0.01:
+					var wide := 0.5 if row % 2 else 0.34
+					var x0 := CastleTower.WAY * side
+					one.box(Vector3(minf(x0, x0 + wide * side), y, minf(deep * s, (deep + 0.15) * s)), Vector3(maxf(x0, x0 + wide * side), minf(y + 0.44, spring), maxf(deep * s, (deep + 0.15) * s)), WallsView.COPING.lightened(0.1) if row % 2 else WallsView.DARK)
+					y += 0.44
+					row += 1
+	m.append(one, _inside(Vector2.ZERO, 0.0))
+	# cobbles
+	for cell: int in _t.cells:
+		var x := cell % _map.size
+		var z := floori(float(cell) / _map.size)
+		if not _t.in_way(Vector2(x + 0.5, z + 0.5), CastleTower.WAY + 0.5):
+			continue
+		var y := _map.height_m(x, z)
+		m.top(x, y + 0.045, z, 1.0, WallsView.JOINT)
+		if fine:
+			for i: int in 9:
+				var c := Vector2(x + (i % 3) / 3.0, z + floori(i / 3.0) / 3.0)
+				m.level(c + Vector2(0.025, 0.025), c + Vector2(0.31, 0.31), y + 0.06, WallsView.PAVING[floori(WallsView._hash(cell, i, 15) * 2.99)].darkened(0.08))
+		for d: Vector2i in PathGrid.NEIGHBOURS:
+			if _map.in_bounds(x + d.x, z + d.y) and _map.height_m(x + d.x, z + d.y) < y - 0.1:
+				HarbourView._edge_box(m, x, z, d, 0.0, 1.0, 0.0, 0.03, _map.height_m(x + d.x, z + d.y) - 0.1, y + 0.05, WallsView.JOINT)
+
+
+## One stone of an arch: a to b inside, c to d outside (x and height over the spring), from the wall to its face.
+static func _wedge(m: MeshBuilder, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float, back: float, face: float, color: Color) -> void:
+	var s := signf(face)
+	m.quad(Vector3(a.x, y + a.y, face), Vector3(b.x, y + b.y, face), Vector3(d.x, y + d.y, face), Vector3(c.x, y + c.y, face), Vector3(0, 0, s), color)
+	m.quad(Vector3(c.x, y + c.y, face), Vector3(d.x, y + d.y, face), Vector3(d.x, y + d.y, back), Vector3(c.x, y + c.y, back), Vector3(c.x + d.x, c.y + d.y, 0).normalized(), color.darkened(0.1))
+	m.quad(Vector3(a.x, y + a.y, face), Vector3(b.x, y + b.y, face), Vector3(b.x, y + b.y, back), Vector3(a.x, y + a.y, back), -Vector3(a.x + b.x, a.y + b.y, 0).normalized(), color.darkened(0.1))
+
+
+## Above a gate: the posts of the windlass (its drum turns: GatesView), a barrel, the ladder and the hatch.
+func _windlass_room(m: MeshBuilder, y: float) -> void:
+	var z := _t.deep_m() - DRUM
+	var one := MeshBuilder.new()
+	for s: float in [-1.0, 1.0]:
+		one.box(Vector3(s * 1.15 - 0.11, 0, z - 0.3), Vector3(s * 1.15 + 0.11, 0.16, z + 0.3), TIMBER)
+		one.beam(Vector3(s * 1.15, 0.1, z - 0.24), Vector3(s * 1.15, 1.0, z), 0.13, TIMBER)
+		one.beam(Vector3(s * 1.15, 0.1, z + 0.24), Vector3(s * 1.15, 1.0, z), 0.13, TIMBER)
+		one.box(Vector3(s * 1.15 - 0.13, 0.78, z - 0.14), Vector3(s * 1.15 + 0.13, 1.02, z + 0.14), IRON)
+	# the slot in the floor
+	one.box(Vector3(-1.9, 0.02, _t.deep_m() - GROOVE - 0.16), Vector3(1.9, 0.045, _t.deep_m() - GROOVE + 0.16), Color("#2c2a28"))
+	m.append(one, _inside(Vector2.ZERO, y))
+	var big := _t.shape == CastleTower.Shape.GATE
+	var keg := MeshBuilder.new()
+	keg.box(Vector3(-0.28, 0, -0.28), Vector3(0.28, 0.8, 0.28), WOOD[1])
+	for h: float in [0.14, 0.58]:
+		keg.box(Vector3(-0.305, h, -0.305), Vector3(0.305, h + 0.08, 0.305), IRON)
+	keg.box(Vector3(-0.1, 0.8, -0.08), Vector3(0.08, 1.0, 0.1), Color("#b5643c"))
+	m.append(keg, _inside(Vector2(2.5, 1.5) if big else Vector2(1.55, 0.95), y))
+	var high := CastleTower.STOREY / 100.0 - SLAB
+	var ladder := MeshBuilder.new()
+	for x: float in [-0.26, 0.26]:
+		ladder.beam(Vector3(x, 0, 0), Vector3(x, high, 0.5), 0.09, TIMBER)
+	for i: int in 9:
+		var f := (i + 0.7) / 9.5
+		ladder.box(Vector3(-0.26, high * f - 0.03, 0.5 * f - 0.03), Vector3(0.26, high * f + 0.03, 0.5 * f + 0.03), WOOD[2], true)
+	m.append(ladder, _inside(Vector2(-2.5, 1.0) if big else Vector2(-1.5, 0.85), y))
+	if _t.gate >= 0:
+		var hatch := MeshBuilder.new()
+		hatch.box(Vector3(-0.5, 0.0, -0.45), Vector3(0.5, 0.05, 0.45), TIMBER)
+		for k: int in 3:
+			hatch.box(Vector3(-0.44 + k * 0.3, 0.05, -0.38), Vector3(-0.16 + k * 0.3, 0.08, 0.38), WOOD[(k + 1) % 3])
+		hatch.box(Vector3(-0.08, 0.08, 0.2), Vector3(0.08, 0.12, 0.26), IRON)
+		m.append(hatch, _inside(_t.hatch(), y))
+
+
+## Lanterns at the arch, our cloths beside it, the holes for the chains of a drawbridge; on a roofed gate four turrets,
+## a balcony and the golden sun.
+func _dress(low: MeshBuilder, mid: MeshBuilder, roof: MeshBuilder) -> void:
+	var one := MeshBuilder.new()
+	var up := MeshBuilder.new()
+	var sill := _t.sill / 100.0
+	var floor_y := _t.floor_cm / 100.0
+	var top := _t.top_cm() / 100.0
+	var deep := _t.deep_m()
+	var big := _t.shape == CastleTower.Shape.GATE
+	for s: float in [-1.0, 1.0]:
+		lantern(one, Vector3(s * (2.28 if big else 2.2), sill + 2.5, deep), 1.0)
+	lantern(one, Vector3(2.28 if big else 2.2, sill + 2.5, -deep), -1.0)
+	if big:
+		for s: float in [-1.0, 1.0]:
+			_banner(one, Vector3(s * 3.05, minf(floor_y - 0.15, sill + 5.6), deep + 0.06), 0.78, minf(floor_y - 0.15, sill + 5.6) - sill - 1.45)
+	if _t.bridge:
+		for s: float in [-1.0, 1.0]:
+			one.box(Vector3(s * 1.5 - 0.24, sill + 3.98, deep), Vector3(s * 1.5 + 0.24, sill + 4.6, deep + 0.07), WallsView.COPING)
+			one.box(Vector3(s * 1.5 - 0.13, sill + 4.08, deep), Vector3(s * 1.5 + 0.13, sill + 4.5, deep + 0.085), Color("#2c2a28"))
+	if _t.top == CastleTower.Top.CONE and big:
+		var wide := CastleTower.GATE_WIDE
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				_turret(up, roof, Vector2(sx * (wide + 0.12), sz * (deep + 0.12)), top)
+		var at := Vector3(0, top - 1.75, deep + 0.05)
+		for i: int in 12:
+			var a := i * TAU / 12.0
+			up.beam(at + Vector3(cos(a), sin(a), 0) * 0.3, at + Vector3(cos(a), sin(a), 0) * (0.78 if i % 2 == 0 else 0.58), 0.1, GOLD)
+		up.box(at - Vector3(0.36, 0.2, 0.05), at + Vector3(0.36, 0.2, 0.08), GOLD.lightened(0.15))
+		up.box(at - Vector3(0.2, 0.36, 0.05), at + Vector3(0.2, 0.36, 0.08), GOLD.lightened(0.15))
+		if _t.storeys > 1:
+			_balcony(up, floor_y, deep)
+	low.append(one, _inside(Vector2.ZERO, 0.0))
+	mid.append(up, _inside(Vector2.ZERO, 0.0))
+
+
+## An iron arm with a lantern; way: +1 towards +z.
+static func lantern(m: MeshBuilder, at: Vector3, way: float) -> void:
+	m.beam(at + Vector3(0, 0.3, 0), at + Vector3(0, 0.3, 0.52 * way), 0.06, IRON)
+	m.beam(at + Vector3(0, -0.05, 0), at + Vector3(0, 0.3, 0.36 * way), 0.05, IRON)
+	var c := at + Vector3(0, 0, 0.48 * way)
+	m.box(c + Vector3(-0.13, -0.3, -0.13), c + Vector3(0.13, -0.24, 0.13), IRON, true)
+	m.box(c + Vector3(-0.1, -0.24, -0.1), c + Vector3(0.1, 0.06, 0.1), Color("#f2c65a", GLASS))
+	m.box(c + Vector3(-0.15, 0.06, -0.15), c + Vector3(0.15, 0.13, 0.15), IRON, true)
+	m.box(c + Vector3(-0.07, 0.13, -0.07), c + Vector3(0.07, 0.24, 0.07), IRON)
+
+
+## Blue with a golden border and the sun, hanging from a rod.
+static func _banner(m: MeshBuilder, at: Vector3, wide: float, high: float) -> void:
+	var w := wide * 0.5
+	m.box(at + Vector3(-w - 0.1, -0.05, -0.04), at + Vector3(w + 0.1, 0.05, 0.06), GOLD.darkened(0.1))
+	var z := at.z
+	m.box(Vector3(at.x - w, at.y - high, z - 0.03), Vector3(at.x + w, at.y - 0.03, z), GOLD)
+	m.box(Vector3(at.x - w + 0.07, at.y - high + 0.07, z - 0.03), Vector3(at.x + w - 0.07, at.y - 0.03, z + 0.015), CLOTH)
+	# a cut at the lower end
+	for s: float in [-1.0, 1.0]:
+		m.quad(Vector3(at.x + s * w, at.y - high, z), Vector3(at.x, at.y - high, z), Vector3(at.x + s * w, at.y - high - 0.3, z), Vector3(at.x + s * w, at.y - high - 0.3, z), Vector3(0, 0, 1), GOLD)
+	var c := Vector3(at.x, at.y - high * 0.42, z + 0.02)
+	for i: int in 8:
+		var a := i * TAU / 8.0
+		m.beam(c, c + Vector3(cos(a), sin(a), 0) * 0.27, 0.05, GOLD)
+	m.box(c - Vector3(0.11, 0.11, 0.0), c + Vector3(0.11, 0.11, 0.045), GOLD.lightened(0.15))
+
+
+## A little round turret hanging at a corner, with its own blue roof.
+static func _turret(m: MeshBuilder, roof: MeshBuilder, at: Vector2, top: float) -> void:
+	const N := 8
+	const R := 0.82
+	var levels: Array[Vector2] = [Vector2(0.1, top - 3.0), Vector2(R, top - 1.9), Vector2(R, top + 1.7)]
+	for i: int in N:
+		var a := Vector2.from_angle((i + 0.5) * TAU / N)
+		var b := Vector2.from_angle((i + 1.5) * TAU / N)
+		var n := (a + b).normalized()
+		for k: int in 2:
+			var p := levels[k]
+			var q := levels[k + 1]
+			var rows := 1 if k == 0 else 7
+			for r: int in rows:
+				var y0 := lerpf(p.y, q.y, float(r) / rows)
+				var y1 := lerpf(p.y, q.y, float(r + 1) / rows)
+				m.quad(Vector3(at.x + a.x * p.x, y0, at.y + a.y * p.x), Vector3(at.x + b.x * p.x, y0, at.y + b.y * p.x), Vector3(at.x + b.x * q.x, y1, at.y + b.y * q.x), Vector3(at.x + a.x * q.x, y1, at.y + a.y * q.x),
+					Vector3(n.x, -0.4 if k == 0 else 0.0, n.y).normalized(), WallsView._stone(i * 3, r + 70) if k else WallsView.CORBEL)
+		if i % 2 == 0:
+			var c := at + n * (R * cos(PI / N) + 0.01)
+			var side := n.orthogonal() * 0.09
+			m.quad(Vector3(c.x - side.x, top + 0.1, c.y - side.y), Vector3(c.x + side.x, top + 0.1, c.y + side.y), Vector3(c.x + side.x, top + 1.0, c.y + side.y), Vector3(c.x - side.x, top + 1.0, c.y - side.y), Vector3(n.x, 0, n.y), PANE)
+		for r: int in 4:
+			var s0 := (R + 0.25) * (1.0 - r / 4.0)
+			var s1 := (R + 0.25) * (1.0 - (r + 1) / 4.0)
+			var y0 := top + 1.65 + r * 0.72
+			roof.quad(Vector3(at.x + a.x * s0, y0, at.y + a.y * s0), Vector3(at.x + b.x * s0, y0, at.y + b.y * s0), Vector3(at.x + b.x * s1, y0 + 0.66, at.y + b.y * s1), Vector3(at.x + a.x * s1, y0 + 0.66, at.y + a.y * s1), Vector3(n.x, 0.4, n.y).normalized(), SLATE[(i + r) % 4])
+			roof.quad(Vector3(at.x + a.x * s0, y0 - 0.07, at.y + a.y * s0), Vector3(at.x + b.x * s0, y0 - 0.07, at.y + b.y * s0), Vector3(at.x + b.x * s0, y0, at.y + b.y * s0), Vector3(at.x + a.x * s0, y0, at.y + a.y * s0), Vector3(n.x, 0, n.y), SLATE[2].darkened(0.2))
+	roof.box(Vector3(at.x - 0.05, top + 4.3, at.y - 0.05), Vector3(at.x + 0.05, top + 5.0, at.y + 0.05), GOLD)
+
+
+static func _balcony(m: MeshBuilder, y: float, z: float) -> void:
+	m.box(Vector3(-1.3, y - 0.12, z - 0.05), Vector3(1.3, y + 0.08, z + 1.0), WallsView.COPING)
+	for x: float in [-0.95, 0.0, 0.95]:
+		m.box(Vector3(x - 0.14, y - 0.5, z), Vector3(x + 0.14, y - 0.12, z + 0.45), WallsView.CORBEL)
+		m.box(Vector3(x - 0.14, y - 0.3, z), Vector3(x + 0.14, y - 0.12, z + 0.8), WallsView.CORBEL)
+	for i: int in 11:
+		var x := lerpf(-1.22, 1.22, i / 10.0)
+		m.box(Vector3(x - 0.05, y + 0.08, z + 0.88), Vector3(x + 0.05, y + 0.72, z + 0.96), WallsView.STONE[i % 3])
+	for s: float in [-1.0, 1.0]:
+		for i: int in 3:
+			m.box(Vector3(s * 1.24 - 0.04, y + 0.08, z + 0.15 + i * 0.28), Vector3(s * 1.24 + 0.04, y + 0.72, z + 0.25 + i * 0.28), WallsView.STONE[i])
+		m.box(Vector3(s * 1.24 - 0.07, y + 0.72, z), Vector3(s * 1.24 + 0.07, y + 0.84, z + 1.0), WallsView.COPING)
+	m.box(Vector3(-1.31, y + 0.72, z + 0.84), Vector3(1.31, y + 0.84, z + 1.0), WallsView.COPING)
+	# its door
+	m.box(Vector3(-0.62, y + 0.08, z - 0.05), Vector3(0.62, y + 2.3, z + 0.05), WallsView.COPING)
+	for k: int in 4:
+		m.box(Vector3(-0.44 + k * 0.22, y + 0.08, z - 0.05), Vector3(-0.23 + k * 0.22, y + (2.1 if k in [1, 2] else 1.95), z + 0.075), PLANKS[k % 3])
+
+
 # --- roofs -------------------------------------------------------------------------------------------------
 
 ## Rows of tiles from an eave to a point over the middle.
@@ -416,6 +684,8 @@ func _cone(m: MeshBuilder, fine: bool) -> void:
 ## Where a gull likes to sit: on the battlements, or on the point of a wooden roof.
 static func perches(t: CastleTower) -> Array[Vector3]:
 	var out: Array[Vector3] = []
+	if t.shape in [CastleTower.Shape.MID, CastleTower.Shape.CHAIN]:
+		return out
 	var y := t.top_cm() / 100.0
 	if t.top == CastleTower.Top.GALLERY and not t.solid():
 		return [Vector3(t.middle().x, y + EAVES + 2.5, t.middle().y)]

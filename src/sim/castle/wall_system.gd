@@ -8,7 +8,7 @@ extends RefCounted
 ## unwillingly, so nobody is ever shut in.
 
 ## Stand beside RoadSystem.Kind, so the same tool can draw both.
-enum Kind { PALISADE = 20, LOW, HIGH, STAIRS, REMOVE, TOWER }
+enum Kind { PALISADE = 20, LOW, HIGH, STAIRS, REMOVE, TOWER, GATE }
 const HEIGHT: Dictionary[int, int] = {Kind.PALISADE: 300, Kind.LOW: 400, Kind.HIGH: 700}
 const WIDTH: Dictionary[int, int] = {Kind.PALISADE: 1, Kind.LOW: 2, Kind.HIGH: 3}
 ## Which takes the place of which.
@@ -140,6 +140,10 @@ func _look_inside() -> void:
 	for cell: int in cells:
 		var p := _pos(cell) - _box.position
 		_inside[p.y * w + p.x] = 2
+	for cell: int in towers.opening:
+		var p := _pos(cell)
+		if _box.has_point(p):
+			_inside[(p.y - _box.position.y) * w + p.x - _box.position.x] = 2  # the chain closes the ring
 	var queue := PackedInt32Array([0])
 	_inside[0] = 0
 	while not queue.is_empty():
@@ -197,6 +201,8 @@ func _bare(cell: int) -> Vector2i:
 
 ## Somebody's house or work is behind a closed wall without an arch.
 func shut_in() -> bool:
+	if not towers.opening.is_empty():
+		return false
 	for cell: int in cells:
 		if is_arch(cell):
 			for d: Vector2i in PathGrid.NEIGHBOURS:
@@ -233,13 +239,21 @@ func plan(from: Vector2i, to: Vector2i, kind: int, block := false) -> RoadPlan:
 	if kind == Kind.REMOVE:
 		for cell: int in line:
 			p.stroke[cell] = from != to or not towers.of.has(cell)
-			if towers.of.has(cell):
-				if towers.at_cell(cell) not in p.towers:
-					p.towers.append(towers.at_cell(cell))
+			if towers.of.has(cell) or from == to and towers.opening.has(cell):
+				for t: CastleTower in towers.standing_on(cell):
+					if t not in p.towers:
+						p.towers.append(t)
 			elif cells.has(cell):
 				p.cells[cell] = 0
 		if from == to and not p.towers.is_empty():
 			p.cells.clear()  # a tap takes the tower out of its wall
+		elif from == to and towers.postern_at(_sim.region.index(from.x, from.y)):
+			p.postern = towers.postern_at(_sim.region.index(from.x, from.y))
+			p.cells.clear()
+			for cell: int in p.postern.cells:
+				p.cells[cell] = 0
+			p.cost = {&"planks": 2, &"stone": 1}
+			return p
 		var back := cost_of(p.cells.keys(), cells, tops)
 		for good: StringName in back:
 			@warning_ignore("integer_division")
@@ -342,6 +356,9 @@ func _take(p: RoadPlan, cell: int, kind: int, along: bool, flat := 0) -> void:
 	var map := _sim.region
 	var at := _pos(cell)
 	var old: int = cells.get(cell, 0)
+	if towers.opening.has(cell):
+		p.blocked.append(cell)
+		return
 	if p.cells.has(cell) or old and RANK[old] >= RANK[kind] and not (old == kind and flat > bases[cell]):
 		return
 	if not old and _sim.buildings.occupancy[cell] != 0 or cell == _sim.routine.campfire or map.is_crag(cell) or _sim.roads.has_deck(cell) \
@@ -533,6 +550,9 @@ func build(from: Vector2i, to: Vector2i, kind: int, block := false) -> bool:
 	var size := _sim.region.size
 	var trees := PackedInt32Array()
 	var changed: Dictionary[int, bool] = {}
+	if p.postern:
+		towers.drop_postern(p.postern, changed)
+		p.cells.clear()
 	if kind == Kind.REMOVE:
 		for t: CastleTower in p.towers:
 			var without: Dictionary[int, bool] = {}
@@ -556,12 +576,13 @@ func build(from: Vector2i, to: Vector2i, kind: int, block := false) -> bool:
 		mark(cell)
 	finish(changed, trees)
 	if kind != Kind.REMOVE and shut_in():
-		_sim.events.command_failed.emit("Mur jest zamknięty! Poprowadź przez niego drogę, a powstanie przejście. Na razie ludzie chodzą po drabinie.")
+		_sim.events.command_failed.emit("Mur jest zamknięty! Wstaw w niego bramę albo furtkę, ewentualnie poprowadź przez niego drogę. Na razie ludzie chodzą po drabinie.")
 	return true
 
 
 ## After walls or towers changed: what joins them, and everybody who cares is told.
 func finish(changed: Dictionary[int, bool], trees: PackedInt32Array) -> void:
+	towers.settle_posterns(changed)
 	towers.settle(changed)
 	_settle(changed)
 	_drop_stairs(changed)

@@ -30,5 +30,9 @@ var walls: Dictionary[int, bool] = {}
 ## A tower of the castle that would stand there, towers that go, and the cells of the stroke that takes walls away.
 var tower: CastleTower
 var towers: Array[CastleTower] = []
+## All parts of a gate (the first is `tower`), or a postern; by how many eighths the player turns it at a time.
+var parts: Array[CastleTower] = []
+var postern: CastleTowers.Postern
+var turn_step := 1
 var stroke: Dictionary[int, bool] = {}
 var problem := 0

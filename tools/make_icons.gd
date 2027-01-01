@@ -190,6 +190,8 @@ func _run() -> void:
 	await _take([_tower()], out.path_join("symbol_castle.png"), 30.0, 14.0)
 	for i: int in TowerPicker.SHAPES.size():
 		await _take([_castle_tower(i)], out.path_join("tower_%s.png" % TowerPicker.SHAPES[i][0]), 30.0, 24.0)
+	for one: Array in GatePicker.FORMS:
+		await _take([_castle_gate(one[2])], out.path_join("gate_%s.png" % one[0]), 30.0, 24.0)
 	for wood: String in ["fell", "plant", "park"]:
 		await _take([_grove(wood)], out.path_join("forest_%s.png" % wood))
 	quit()
@@ -262,6 +264,69 @@ static func _castle_tower(shape: int) -> ArrayMesh:
 		m.append(part, Transform3D.IDENTITY)
 	view.free()
 	return _opaque(m.build())
+
+
+## A gate as it stands in the game: shut, so one sees what it is.
+static func _castle_gate(form: int) -> ArrayMesh:
+	var setup := GameSetup.new()
+	setup.region_size = 64
+	setup.free_building = true
+	var sim := Simulation.new(null, setup)
+	var water := form == CastleTower.Form.WATER
+	sim.region.heights.fill(floori(sim.region.water_level) - 8 if water else 20)
+	sim.region.terrain.fill(RegionMap.WATER if water else RegionMap.MEADOW)
+	sim.region.removed_trees.clear()
+	sim.region.tree_cells.clear()
+	sim.region.crags.fill(0)
+	var at := Vector2i(30, 30)
+	var long := 16 if water else 3 if form == CastleTower.Form.POSTERN else 11 if form == CastleTower.Form.TWIN else 7
+	sim.walls.build(at - Vector2i(long, 0), at + Vector2i(long, 0), WallSystem.Kind.LOW)
+	sim.walls.towers.build_gate(at, form, 1, CastleTower.Top.CONE if water else CastleTower.Top.BATTLEMENTS, false, 2)
+	var view := WallsView.new()
+	view._sim = sim
+	var m := MeshBuilder.new()
+	view.draw(m, MeshBuilder.new(), Rect2i(at - Vector2i(20, 20), Vector2i(41, 41)))
+	for t: CastleTower in sim.walls.towers.list.values():
+		if t.shape != CastleTower.Shape.CHAIN:
+			for part: MeshBuilder in TowerModels.new(view, sim.region).build(t, true):
+				m.append(part, Transform3D.IDENTITY)
+	view.free()
+	for p: CastleTowers.Postern in sim.walls.towers.posterns:
+		# its face to the eye
+		p.cell = p.cells[-1]
+		p.out = -p.out
+		p.cells.reverse()
+	var gates := GatesView.new()
+	gates._sim = sim
+	gates.rebuild()
+	for g: GatesView.Gate in gates._gates.values():
+		g.open = 0.35 if g.tower else 0.5
+		gates._show(g)
+		_collect(g.root, g.root.transform, m)
+	gates.free()
+	return _opaque(m.build())
+
+
+## Adds the meshes under a node to one.
+static func _collect(node: Node3D, at: Transform3D, m: MeshBuilder) -> void:
+	for child: Node in node.get_children():
+		if child is MeshInstance3D:
+			_collect_mesh((child as MeshInstance3D).mesh, at * (child as MeshInstance3D).transform, m)
+			_collect(child, at * (child as MeshInstance3D).transform, m)
+		elif child is MultiMeshInstance3D:
+			var mm := (child as MultiMeshInstance3D).multimesh
+			for i: int in mm.visible_instance_count:
+				_collect_mesh(mm.mesh, at * mm.get_instance_transform(i), m)
+
+
+static func _collect_mesh(mesh: Mesh, at: Transform3D, m: MeshBuilder) -> void:
+	var a := mesh.surface_get_arrays(0)
+	var one := MeshBuilder.new()
+	one.vertices = a[Mesh.ARRAY_VERTEX]
+	one.normals = a[Mesh.ARRAY_NORMAL]
+	one.colors = a[Mesh.ARRAY_COLOR]
+	one.indices = a[Mesh.ARRAY_INDEX]
+	m.append(one, at)
 
 
 ## The sign of the castle in the chest: a tower with a flag.

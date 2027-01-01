@@ -107,6 +107,10 @@ func _run() -> void:
 		await _wake(game, out, part)
 		quit()
 		return
+	if part.begins_with("gates"):
+		await _gates(game, out, part)
+		quit()
+		return
 	if part.begins_with("towers"):
 		await _towers(game, out, part)
 		quit()
@@ -1539,6 +1543,97 @@ func _castle(game: Node, out: String, part: String) -> void:
 		game.rig.snap()
 		await _frames(14)
 		_save(out, "castle_" + name)
+
+
+## Gates of every kind in a castle by the sea. gates1, gates2: from outside and inside; gates_night: shut, and opening for somebody;
+## gates_walk: the governor below, in the room and at the windlass; gates_plan: while one is drawn.
+func _gates(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	sim.setup.free_building = true
+	var region := RegionShape.of(sim.region)
+	var at := Vector2i(roundi(region.bay_x), roundi(region.coast_z(region.bay_x)) - 6)
+	while not sim.region.is_water(at.x, at.y + 1):
+		at.y += 1
+	var w := sim.walls
+	var W := WallSystem.Kind
+	var F := CastleTower.Form
+	var T := CastleTower.Top
+	sim.roads.build(at + Vector2i(-2, -56), at + Vector2i(-2, -10), RoadSystem.Kind.DIRT)
+	var ring: Array[Vector2i] = [Vector2i(-40, -34), Vector2i(24, -34), Vector2i(40, -18), Vector2i(40, 12), Vector2i(-40, 12)]
+	for i: int in ring.size():
+		w.build(at + ring[i], at + ring[(i + 1) % ring.size()], W.HIGH if i != 4 else W.LOW)
+	for t: Array in [[-40, -34, 0, 2, 1], [24, -34, 2, 1, 0], [40, -18, 0, 2, 0], [40, 12, 0, 3, 1], [-40, 12, 4, 1, 0]]:
+		w.towers.build(at + Vector2i(t[0], t[1]), t[2], t[3], t[4])
+	var list: Array[Array] = [[-1, -34, F.TWIN, 1, T.BATTLEMENTS, true], [32, -26, F.GATE, 2, T.CONE, false], [40, -3, F.GATE, 1, T.BATTLEMENTS, false], [6, 12, F.WATER, 1, T.CONE, false], [-24, -34, F.POSTERN, 1, 0, false], [0, -66, F.GATE, 1, T.GALLERY, true]]
+	for g: Array in list:
+		if not w.towers.build_gate(at + Vector2i(g[0], g[1]), g[2], g[3], g[4], g[5]):
+			print("triangles no gate ", g, " ", RoadSystem.PROBLEM_TEXT.get(w.towers.plan_gate(at + Vector2i(g[0], g[1]), g[2], g[3], g[4], g[5]).problem, ""))
+	while sim.tick < 660:
+		sim.step()
+	var c := Vector2(at)
+	if part == "gates_plan":
+		game.build_bar.open(10)
+		_look(game, sim.region.index(at.x, at.y - 12), 20.0, 110.0)
+		await _frames(30)
+		_save(out, "gates_chest")
+		game.build_bar.close()
+		for one: Array in [["twin", F.TWIN, Vector2i(12, -34)], ["postern", F.POSTERN, Vector2i(-12, -33)], ["bad", F.WATER, Vector2i(0, -20)]]:
+			_look(game, sim.region.index(at.x + one[2].x, at.y + one[2].y), 200.0, 46.0)
+			game.road_tool.start(W.GATE)
+			game.road_tool.choose_gate(one[1], 2, 0, one[1] == F.TWIN)
+			game.road_tool.draw_line(at + one[2], at + one[2])
+			await _frames(10)
+			_save(out, "gates_plan_" + one[0])
+		return
+	if part == "gates_walk":
+		await _gates_walk(game, out)
+		return
+	game._ui.visible = false
+	var shots: Array[Array] = [["twin", -1, -38, 150.0, 30.0], ["twin_in", -1, -30, 20.0, 26.0], ["roof", 34, -28, 120.0, 30.0], ["single", 44, -3, 70.0, 26.0], ["water", 6, 14, 20.0, 46.0], ["postern", -24, -36, 160.0, 15.0], ["gallery", 0, -68, 200.0, 26.0], ["all", -4, -16, 160.0, 120.0]]
+	if part == "gates_night":
+		sim.tick = 1440 + 23 * 60
+		shots = [["twin", -1, -38, 150.0, 30.0], ["single", 44, -3, 70.0, 22.0], ["water", 6, 14, 20.0, 46.0], ["postern", -24, -36, 160.0, 12.0]]
+	for i: int in shots.size():
+		var s := shots[i]
+		if part.length() == 6 and i % 2 != int(part.ends_with("2")):
+			continue
+		var p := c + Vector2(s[1], s[2])
+		_look_near(game, Vector3(p.x, maxf(sim.region.height_m(floori(p.x), floori(p.y)), sim.region.water_level_m()) + 3.5, p.y), s[3], s[4])
+		await _frames(10)
+		if part == "gates_night":
+			for g: GatesView.Gate in game.roads_view.walls.towers.gates._gates.values():
+				g.open = 0.0
+				game.roads_view.walls.towers.gates._show(g)
+		await _frames(3)
+		_save(out, "%s_%s" % [part.trim_suffix("1").trim_suffix("2"), s[0]])
+
+
+func _gates_walk(game: Node, out: String) -> void:
+	var mode: StrollMode = game.stroll
+	mode.look = GovernorLook.new()
+	mode.look.chosen = true
+	mode.figure.dress(mode.look)
+	var sim: Simulation = game.runner.simulation
+	var gates: Array = sim.walls.towers.list.values().filter(func(t: CastleTower) -> bool: return t.is_gate())
+	for one: Array in [["before", 0, Vector2(0, 11), 0.0], ["under", 1, Vector2(0.3, 3.8), 0.0], ["inside", 1, Vector2(0.3, -5.5), 3.14], ["room", 1, Vector2(0.4, -0.6), 0.5], ["windlass", 2, Vector2(0.2, 0.3), 2.7], ["mid", 0, Vector2(-0.5, 0.0), 0.4], ["over", 0, Vector2(-5.5, 0), 1.2]]:
+		mode.leave()
+		var t: CastleTower = gates[one[1]]
+		if not mode.enter(t.place(one[2] if absf(one[2].y) > 3.0 else Vector2(0, 7))):
+			print("triangles no place ", one[0])
+			continue
+		mode.walker.at = t.place(one[2])
+		if absf(one[2].y) < 3.0:
+			mode.walker.height = t.floor_cm / 100.0
+			if one[0] == "windlass":
+				t.shut = true
+		game.rig.yaw = atan2(t.front().x, t.front().y) + one[3]
+		mode.walker.yaw = game.rig.yaw + PI
+		mode.controls.untouched = 0.0
+		for i: int in 30:
+			mode.step(0.05)
+			game.rig._process(0.05)
+		await _frames(30)
+		_save(out, "gates_walk_" + one[0])
 
 
 ## Towers of every shape and roof: in the walls of a castle by the sea, and alone. towers: from above; towers_near: close up;

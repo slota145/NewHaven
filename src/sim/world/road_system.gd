@@ -10,7 +10,7 @@ extends RefCounted
 enum Kind { NONE, DIRT, PLANKS, BRIDGE, PIER_LOW, PIER_HIGH, QUAY_LOW, QUAY_HIGH }
 ## Where a low deck meets a high one. AUTO: stairs when drawn touching it, none with one free cell between.
 enum Stairs { AUTO, YES, NO }
-enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP, PRIVILEGE, ALONG, NO_WALL, NO_ROOM }
+enum Problem { NONE, NOTHING, NO_BANK, TOO_WIDE, COST, TOO_DEEP, NO_SHORE, DRY, SHIP, PRIVILEGE, ALONG, NO_WALL, NO_ROOM, NO_STRAIGHT, NO_STRAIT, WET_GATE, STEEP_GATE, STEEP_BRIDGE }
 const PROBLEM_TEXT := {
 	Problem.NOTHING: "Nic tu nie trzeba zmieniać",
 	Problem.NO_BANK: "Most musi sięgać od brzegu do brzegu",
@@ -22,7 +22,12 @@ const PROBLEM_TEXT := {
 	Problem.SHIP: "To miejsce zajmuje statek",
 	Problem.PRIVILEGE: "Najpierw przywilej z Księgi: „Zamek”",
 	Problem.ALONG: "Mur może przeciąć drogę, ale nie biec wzdłuż niej",
-	Problem.NO_ROOM: "Wieża się tu nie zmieści (przeszkadza droga, budynek, skała albo inna wieża)",
+	Problem.NO_ROOM: "Nie zmieści się tu (przeszkadza droga, budynek, skała albo inna wieża)",
+	Problem.NO_STRAIGHT: "Dotknij prostego kawałka kamiennego muru z płaską ziemią po obu stronach",
+	Problem.NO_STRAIT: "Brama wodna stoi w wodzie: między wieżami potrzeba 14 m wody bez pomostów",
+	Problem.WET_GATE: "Przejazd pod bramą musi być suchy; dla okrętów jest brama wodna",
+	Problem.STEEP_GATE: "Za stromo na przejazd, wóz by tu nie wjechał",
+	Problem.STEEP_BRIDGE: "Most nie ma się gdzie położyć: ziemia przed bramą jest za wysoka",
 	Problem.NO_WALL: "Dotknij ziemi przy kamiennym murze, gdzie jest dość miejsca na schody",
 }
 ## Time to cross a cell, against a meadow.
@@ -258,6 +263,21 @@ func build(from: Vector2i, to: Vector2i, kind: int, stairs := Stairs.AUTO) -> bo
 	_sim.routine.on_roads_changed(p.cells)
 	ground_taken(changed, trees)
 	return true
+
+
+## A single cell under a gate changes; whoever calls it tells the others (ground_taken).
+func put(cell: int, kind: int, along := false, deck := 0) -> void:
+	decks.erase(cell)
+	flush.erase(cell)
+	along_x.erase(cell)
+	if kind == Kind.NONE:
+		kinds.erase(cell)
+		return
+	kinds[cell] = kind
+	if along:
+		along_x[cell] = true
+	if kind == Kind.BRIDGE:
+		decks[cell] = deck
 
 
 ## Roads or walls changed there, and these trees are gone: everybody who cares is told.
@@ -552,7 +572,7 @@ func _plan_removal(p: RoadPlan, line: Array[Vector2i]) -> void:
 	var queue: Array[int] = []
 	for at: Vector2i in line:
 		for cell: int in _brush(at):
-			if kinds.has(cell) and not is_harbour(kinds[cell]) and not p.cells.has(cell):
+			if kinds.has(cell) and not is_harbour(kinds[cell]) and not p.cells.has(cell) and not _sim.walls.towers.owned.has(cell):
 				p.cells[cell] = Kind.NONE
 				queue.append(cell)
 	while not queue.is_empty():
@@ -566,7 +586,7 @@ func _plan_removal(p: RoadPlan, line: Array[Vector2i]) -> void:
 			var n := Vector2i(cell % _sim.region.size, _row(cell)) + d
 			if _sim.region.in_bounds(n.x, n.y):
 				var next := _sim.region.index(n.x, n.y)
-				if is_bridge(next) and not p.cells.has(next):
+				if is_bridge(next) and not p.cells.has(next) and not _sim.walls.towers.owned.has(next):
 					p.cells[next] = Kind.NONE
 					queue.append(next)
 	var full := cost_of(planks, bridge)

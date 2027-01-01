@@ -370,6 +370,10 @@ func act() -> void:
 			chopping.start()
 	elif not sits.is_empty():
 		get_up()
+	elif _windlass():
+		var t := _windlass()
+		sim.submit(ShutGateCommand.new(t.id, not t.shut))
+		_hear(&"load_down")
 	elif _tower_way() != TowerWay.NONE:
 		_climb()
 	elif _at_store():
@@ -425,6 +429,18 @@ func _tower_way() -> TowerWay:
 	return TowerWay.UP
 
 
+## The gate at whose windlass they stand (null = at none).
+func _windlass() -> CastleTower:
+	if walker.perch or _load() > 0:
+		return null
+	for t: CastleTower in sim.walls.towers.list.values():
+		if t.is_gate() and absf(walker.height - t.floor_cm / 100.0) < 0.6:
+			var p := t.local(walker.at)
+			if absf(p.x) < 1.25 and p.y > -0.35 and p.y < CastleTower.WINDLASS + 0.3:
+				return t
+	return null
+
+
 ## The tower whose room they are in or at whose door they stand.
 func _tower() -> CastleTower:
 	for t: CastleTower in sim.walls.towers.list.values():
@@ -456,7 +472,8 @@ func _climb() -> void:
 			else:
 				walker.at = t.middle()
 	walker.speed = 0.0
-	walker.height = t.top_cm() / 100.0 if walker.perch else citizens.ground_at(walker.at)
+	walker.height = t.floor_cm / 100.0 if way == TowerWay.DOWN or way == TowerWay.IN and not t.doors.is_empty() else -1000.0
+	walker.height = walker.ground(walker.at)
 	_hear(&"load_down")
 
 
@@ -753,6 +770,8 @@ func _offer() -> void:
 		controls.note("Skrzynie ze statku czekają na nabrzeżu. Podejdź i weź jedną!")
 	if not sits.is_empty():
 		controls.offer("Wstań", UiTheme.symbol("bench"))
+	elif _windlass():
+		controls.offer("Otwórz" if _windlass().shut else "Zamknij", UiTheme.symbol("castle"))
 	elif _tower_way() != TowerWay.NONE:
 		controls.offer(TOWER_WORDS[_tower_way()], UiTheme.symbol("castle"))
 	elif _at_store():

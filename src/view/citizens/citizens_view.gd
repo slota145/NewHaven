@@ -2022,6 +2022,16 @@ static func _hands(phase: float) -> Vector3:
 	return Vector3(0, HIP - down + y * cos(bend) - z * sin(bend), y * sin(bend) + z * cos(bend))
 
 
+## Somebody one can see, or the governor, is so near.
+func someone_near(at: Vector2, far: float) -> bool:
+	if walker != Vector3.INF and Vector2(walker.x, walker.z).distance_to(at) < far:
+		return true
+	for d: Drawn in _drawn.values():
+		if Vector2(d.at.x, d.at.z).distance_squared_to(at) < far * far:
+			return true
+	return false
+
+
 ## What is higher beside one is a wall (m).
 const WALL_STEP := 1.3
 

@@ -338,6 +338,7 @@ func _build_castle() -> void:
 				[Vector2i(a.x, b.y), kinds.ROUND, 3, CastleTower.Top.CONE], [Vector2i(b.x, a.y + 18), kinds.HALF, 1, CastleTower.Top.BATTLEMENTS], [Vector2i(a.x + 16, b.y), kinds.SQUARE, 2, CastleTower.Top.BATTLEMENTS]]:
 			sim.walls.towers.build(t[0], t[1], t[2], t[3])
 		sim.roads.build(Vector2i(a.x + 30, b.y - 8), Vector2i(a.x + 30, b.y + 8), RoadSystem.Kind.DIRT)
+		sim.walls.towers.build_gate(Vector2i(a.x + 30, b.y), CastleTower.Form.TWIN, 1, CastleTower.Top.BATTLEMENTS, true)
 		break
 	var foot := Vector2i(clampi(_port.x - 92, 6, sim.region.size - 7), 0)
 	foot.y = _coast(foot.x)

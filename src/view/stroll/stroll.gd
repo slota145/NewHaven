@@ -37,6 +37,7 @@ func _init(sim: Simulation, ground: Callable, level: Callable) -> void:
 ## Starts at the free place nearest to this one; false when there is none around.
 func start(near: Vector2) -> bool:
 	speed = 0.0  # every height is welcome
+	height = -1000.0
 	perch = null
 	var size := _sim.region.size
 	var from := Vector2i(near.floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (size - 1))
@@ -49,7 +50,7 @@ func start(near: Vector2) -> bool:
 					best = p
 		if best != Vector2.INF:
 			at = best
-			height = _ground.call(at)
+			height = ground(at)
 			speed = 0.0
 			return true
 	return false
@@ -75,7 +76,42 @@ func step(way: Vector2, run: bool, delta: float) -> void:
 	walked += gone
 	if delta > 0.0 and gone < speed * delta * 0.25:
 		speed = minf(speed, 0.4)  # against a wall
-	height = lerpf(height, perch.top_cm() / 100.0 if perch else float(_ground.call(at)), 1.0 - exp(-delta * 13.0))
+	height = lerpf(height, ground(at), 1.0 - exp(-delta * 13.0))
+
+
+## What they stand on there: on top of an arch or under it, as they came.
+func ground(p: Vector2) -> float:
+	if perch:
+		return perch.top_cm() / 100.0
+	var other := _other_level(p)
+	return other if other > -INF else float(_ground.call(p))
+
+
+## The same without slopes.
+func level(p: Vector2) -> float:
+	var other := _other_level(p)
+	return other if other > -INF else float(_level.call(p))
+
+
+## The cell lies deep below their feet.
+func _above(cell: int) -> bool:
+	var size := _sim.region.size
+	return height > _sim.region.height_m(cell % size, floori(float(cell) / size)) + 2.0
+
+
+## Where the simulation knows one level only: the walkway over an arch, and the whole breadth of the way through a gate. -INF = elsewhere.
+func _other_level(p: Vector2) -> float:
+	var x := floori(p.x)
+	var z := floori(p.y)
+	if _sim.walls.cells.is_empty() or not _sim.region.in_bounds(x, z):
+		return -INF
+	var cell := _sim.region.index(x, z)
+	if not _sim.walls.has(cell):
+		return -INF
+	if _sim.walls.is_arch(cell):
+		return _sim.walls.tops[cell] / 100.0 if _above(cell) else -INF
+	var tower := _sim.walls.towers.at(p)
+	return _sim.region.height_m(x, z) if tower and tower.in_way(p) and not _above(cell) else -INF
 
 
 func _move(d: Vector2) -> void:
@@ -113,9 +149,9 @@ static func _out_of(p: Vector2, middle: Vector2, radius: float) -> Vector2:
 func _free(p: Vector2) -> bool:
 	if perch:
 		return open(p)
-	var level: float = _level.call(at) if speed > 0.0 else _level.call(p)
+	var own := level(at) if speed > 0.0 else level(p)
 	for corner: Vector2 in CORNERS:
-		if not open(p + corner) or absf(float(_level.call(p + corner)) - level) > STEP:
+		if not open(p + corner) or absf(level(p + corner) - own) > STEP:
 			return false
 	return true
 
@@ -132,7 +168,7 @@ func _roomy(p: Vector2) -> bool:
 		return false
 	var ways := 0
 	for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
-		ways += 1 if open(p + d) and absf(float(_level.call(p + d)) - float(_level.call(p))) <= STEP else 0
+		ways += 1 if open(p + d) and absf(level(p + d) - level(p)) <= STEP else 0
 	return ways >= 2
 
 
@@ -152,6 +188,8 @@ func open(p: Vector2) -> bool:
 		return true
 	if not _sim.walls.towers.list.is_empty():
 		var tower := _sim.walls.towers.at(p)
+		if tower and tower.is_gate() and not _above(cell):
+			return tower.in_way(p)
 		if tower and not tower.open_at(p):
 			return false
 	if _sim.walls.has(cell) and _sim.walls.cut(cell) != Vector2i.ZERO:

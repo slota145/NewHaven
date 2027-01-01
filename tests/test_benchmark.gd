@@ -30,7 +30,7 @@ func run() -> void:
 	if reports.is_empty():
 		return
 	print(reports[0])
-	check(walls[0] > 500 and towers[0] >= 5, "with a castle (%d, %d towers)" % [walls[0], towers[0]])
+	check(walls[0] > 500 and towers[0] >= 8, "with a castle (%d, %d towers)" % [walls[0], towers[0]])
 	var rows: Array[PackedStringArray] = []
 	for line: String in reports[0].split("\n"):
 		if line.contains("\t"):

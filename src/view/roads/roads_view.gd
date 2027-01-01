@@ -70,7 +70,7 @@ func _build_chunk(chunk: Vector2i) -> void:
 					_boards(m, x, z, h, ground)
 				elif ramp:
 					_dirt_ramp(dirt, x, z, h, ground)
-			elif kind == RoadSystem.Kind.BRIDGE:
+			elif kind == RoadSystem.Kind.BRIDGE and not _sim.walls.towers.spans.has(map.index(x, z)):
 				_bridge(m, x, z)
 	for i: int in m.colors.size():
 		m.colors[i].a = 0.0  # not alive: snow lies on it in winter
