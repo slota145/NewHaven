@@ -150,7 +150,7 @@ func situations(c: Citizen) -> Dictionary[StringName, float]:
 		if c.building_id:
 			var where: Building = _sim.buildings.buildings.get(c.building_id)
 			if where and where.def_id == Garrison.KEEP:
-				out[&"relief_show"] = 8.0
+				out[&"drill_show" if minute < 17 * 60 else &"relief_show"] = 8.0
 				return out
 			out[&"watch_show" if where and (_sim.building_defs[where.def_id] as BuildingDef).watch else &"launch"] = 8.0
 			return out

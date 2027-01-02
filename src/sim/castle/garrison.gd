@@ -6,7 +6,7 @@ extends RefCounted
 ## keep; people choose by the time of the day, what they wear, and what they did last. Nothing bad happens without them.
 ## Settlers who have the evening off may sit down at the campfire or in the chapel too, and get what is left of the thick soup.
 
-enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL, TORCH, RELIEF, FLETCH, TEND, TEACH, ROYAL, POST, GRIND, DENTS, MIRROR, SHAFT, BALLS }
+enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL, TORCH, RELIEF, FLETCH, TEND, TEACH, ROYAL, POST, GRIND, DENTS, MIRROR, SHAFT, BALLS, HANG, UNPEG, DRILL }
 
 const KEEP := &"castle_keep"
 const WELL := &"castle_well"
@@ -36,7 +36,7 @@ const LASTS: Dictionary[int, Vector2i] = {Does.ENLIST: Vector2i(14, 1), Does.GUA
 	Does.WELL: Vector2i(18, 6), Does.SOUP: Vector2i(34, 12), Does.CARDS: Vector2i(50, 30), Does.FIRE: Vector2i(50, 60), Does.NAP: Vector2i(40, 30), Does.MAP: Vector2i(40, 30), Does.DRUM: Vector2i(60, 30),
 	Does.DINNER: Vector2i(30, 12), Does.BUNK: Vector2i(60, 30), Does.BOOTS: Vector2i(35, 20), Does.WASH: Vector2i(40, 15), Does.PEW: Vector2i(45, 40), Does.BELL: Vector2i(22, 6), Does.TORCH: Vector2i(2, 1), Does.RELIEF: Vector2i(60, 1),
 	Does.FLETCH: Vector2i(44, 24), Does.TEND: Vector2i(40, 20), Does.TEACH: Vector2i(90, 50), Does.ROYAL: Vector2i(60, 30), Does.POST: Vector2i(110, 50),
-	Does.GRIND: Vector2i(40, 20), Does.DENTS: Vector2i(36, 18), Does.MIRROR: Vector2i(50, 24), Does.SHAFT: Vector2i(40, 20), Does.BALLS: Vector2i(40, 20)}
+	Does.GRIND: Vector2i(40, 20), Does.DENTS: Vector2i(36, 18), Does.MIRROR: Vector2i(50, 24), Does.SHAFT: Vector2i(40, 20), Does.BALLS: Vector2i(40, 20), Does.HANG: Vector2i(60, 1), Does.UNPEG: Vector2i(60, 1), Does.DRILL: Vector2i(60, 1)}
 ## Ticks from the door of a building to the place, where it is more than a step.
 const WAY_IN: Dictionary[int, int] = {Does.TERRACE: 72, Does.MAP: 34, Does.SOUP: 28, Does.CARDS: 28, Does.DRUM: 16, Does.DUMMY: 26, Does.BOW: 22, Does.SPAR: 20, Does.PUSHUPS: 18, Does.SHARPEN: 22, Does.WELL: 9, Does.POLISH: 12,
 	Does.DINNER: 34, Does.BUNK: 30, Does.BOOTS: 24, Does.WASH: 20, Does.PEW: 26, Does.BELL: 12, Does.FLETCH: 24, Does.TEACH: 18, Does.ROYAL: 76,
@@ -48,11 +48,11 @@ const LIKES: Dictionary[int, Vector3] = {Does.GUARD: Vector3(5, 0.7, 5), Does.TO
 	Does.WELL: Vector3(1, 2, 0), Does.CARDS: Vector3(1, 1, 0), Does.NAP: Vector3(0.6, 0.6, 0.3), Does.FIRE: Vector3(0, 0, 2), Does.MAP: Vector3(0.5, 0, 0.3),
 	Does.BOOTS: Vector3(1, 1.5, 0.5), Does.WASH: Vector3(0.9, 1.3, 0), Does.FLETCH: Vector3(1, 0, 0), Does.TEND: Vector3(1.6, 0, 0),
 	Does.GRIND: Vector3(1.7, 0.6, 0), Does.DENTS: Vector3(1.6, 0.6, 0), Does.MIRROR: Vector3(2, 1.2, 0), Does.SHAFT: Vector3(1.2, 1.2, 0), Does.BALLS: Vector3(1, 1, 0)}
-const TRAINS: Array[int] = [Does.DUMMY, Does.BOW, Does.SPAR, Does.PUSHUPS]
+const TRAINS: Array[int] = [Does.DUMMY, Does.BOW, Does.SPAR, Does.PUSHUPS, Does.DRILL]
 ## Looking after what they carry: who has done it today or yesterday learns a quarter faster.
 const CARES: Array[int] = [Does.GRIND, Does.DENTS, Does.MIRROR, Does.SHAFT, Does.BALLS]
 ## Not in the rain.
-const DRY: Array[int] = [Does.BOW, Does.SPAR, Does.PUSHUPS, Does.SOUP, Does.CARDS, Does.FIRE, Does.NAP, Does.SHARPEN, Does.POLISH, Does.WASH, Does.DINNER, Does.FLETCH, Does.TEND, Does.TEACH, Does.GRIND, Does.MIRROR]
+const DRY: Array[int] = [Does.BOW, Does.SPAR, Does.PUSHUPS, Does.SOUP, Does.CARDS, Does.FIRE, Does.NAP, Does.SHARPEN, Does.POLISH, Does.WASH, Does.DINNER, Does.FLETCH, Does.TEND, Does.TEACH, Does.GRIND, Does.MIRROR, Does.HANG, Does.DRILL]
 ## The keys of the places the player has chosen: this minus the id of each. Nobody chooses a place by themselves closer to one.
 const PLACES := -140000000
 const ASIDE := 4.0
@@ -155,6 +155,8 @@ var _spots: Dictionary[int, Spot] = {}
 var _spots_key := 0
 var torches: CastleTorches
 var relief: GuardRelief
+var drill: GuardDrill
+var laundry: CastleLaundry
 var veteran: KingsVeteran
 var places: GuardPlaces
 var _rounds_day := -1
@@ -176,6 +178,8 @@ func _init(sim: Simulation) -> void:
 	_sim = sim
 	torches = CastleTorches.new(sim)
 	relief = GuardRelief.new(sim)
+	drill = GuardDrill.new(sim)
+	laundry = CastleLaundry.new(sim)
 	veteran = KingsVeteran.new(sim)
 	places = GuardPlaces.new(sim)
 
@@ -459,6 +463,7 @@ func _look_around() -> void:
 	var outwards := func(cell: int) -> Vector2i: return _outwards(cell, closed)
 	if keeps().is_empty():
 		torches.look_around([], outwards)
+		laundry.lines.clear()
 		return
 	for p: GuardPlaces.Place in places.list.values():
 		var s := places.spot(p)
@@ -504,6 +509,8 @@ func _look_around() -> void:
 		taken.append(p.at)
 	torches.look_around(taken, outwards)
 	_on_parade()
+	laundry.look_around()
+	laundry.add_spots(_add)
 	_at_engines()
 	if posts.values().any(func(p: Post) -> bool: return p.does == Does.TORCH):
 		_plan_rounds()
@@ -613,6 +620,15 @@ func _on_parade() -> void:
 		s.height = _sim.castle_ways.ground(s.foot)
 		s.looked = true
 		_add(s, -120000000 - part)
+	for part: int in GuardDrill.LEADER + 1:
+		var s := Spot.new()
+		s.does = Does.DRILL
+		s.index = part
+		s.at = relief.place(GuardDrill.stands(part))
+		s.foot = relief.cell(GuardDrill.stands(part))
+		s.height = _sim.castle_ways.ground(s.foot)
+		s.looked = true
+		_add(s, -125000000 - part)
 
 
 ## Walks along the battlements and through the gates that pass every torch somebody can get to; planned once a day.
@@ -835,6 +851,13 @@ func next(c: Citizen, left: int) -> bool:
 		if relief.sets_out(c) and _take(c, Does.RELIEF, busy, GuardRelief.PARADE.y - minute):
 			return true
 		left = mini(left, maxi(GuardRelief.GATHER - minute, 0))
+	if drill.parts.has(c.id) and drill.is_on() and minute < GuardDrill.DRILL.y - 20:
+		if relief.sets_out(c, GuardDrill.DRILL.x, GuardDrill.EARLY) and _take(c, Does.DRILL, busy, GuardDrill.DRILL.y - minute):
+			return true
+		if not _sim.weather.raining():
+			left = mini(left, maxi(GuardDrill.GATHER - minute, 0))
+	if laundry.any(Does.UNPEG) and _take(c, Does.UNPEG, busy, left + OVERTIME):
+		return true
 	if torches.wait():
 		_plan_rounds()
 		if _lighters() < 1 + floori(soldiers.size() / 2.0) and _take(c, Does.TORCH, busy, left + OVERTIME):
@@ -848,6 +871,8 @@ func next(c: Citizen, left: int) -> bool:
 		s.ate = _sim.calendar.day(_sim.tick)
 		return true
 	if not night and soldiers.size() + volunteers.size() < wanted and minute < CALLS.y and _take(c, Does.DRUM, busy, left):
+		return true
+	if not night and laundry.any(Does.HANG) and _take(c, Does.HANG, busy, left):
 		return true
 	if _to_place(c, busy, left):
 		return true
@@ -964,6 +989,15 @@ func _to_place(c: Citizen, busy: Dictionary[int, bool], left: int) -> bool:
 func hurry_to(p: GuardPlaces.Place, new := true) -> void:
 	if not places.wanted(p):
 		return
+	_call_to(p.at, new)
+
+
+## It rains on the washing: somebody who has the time leaves what they are at.
+func call_over(at: Vector2) -> void:
+	_call_to(at, true)
+
+
+func _call_to(at: Vector2, new: bool) -> void:
 	var best := 0
 	var least := INF
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
@@ -972,12 +1006,12 @@ func hurry_to(p: GuardPlaces.Place, new := true) -> void:
 		if c == null or not on_duty(c, minute) or _sim.engines.jobs.has(id):
 			continue
 		var post: Post = posts.get(id)
-		if post and post.does in [Does.POST, Does.DINNER, Does.SOUP, Does.BELL, Does.DRUM, Does.RELIEF, Does.TORCH, Does.TEND, Does.ENLIST]:
+		if post and post.does in [Does.POST, Does.DINNER, Does.SOUP, Does.BELL, Does.DRUM, Does.RELIEF, Does.TORCH, Does.TEND, Does.ENLIST, Does.HANG, Does.UNPEG, Does.DRILL]:
 			continue
 		if not new and (post == null or soldiers[id].last == Does.POST or post.does in TRAINS or post.does == Does.FLETCH or _sim.tick >= post.ends - 40):
 			continue
 		var s: Spot = spots().get(post.key) if post else null
-		var takes := (travel(s) if s else 0) + Walk.centre(c.cell, _sim.region.size).distance_to(p.at)
+		var takes := (travel(s) if s else 0) + Walk.centre(c.cell, _sim.region.size).distance_to(at)
 		if takes < least:
 			least = takes
 			best = id
@@ -986,6 +1020,24 @@ func hurry_to(p: GuardPlaces.Place, new := true) -> void:
 			soldiers[best].last = -1
 		_recall(best)
 		_sim.routine.replan(_sim.population.citizens[best])
+
+
+## Whoever is still at something when they have to set out leaves it.
+func _call_to_drill() -> void:
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	if minute < GuardDrill.GATHER - 60 or minute >= GuardDrill.DRILL.x or not drill.is_on() or _sim.weather.raining():
+		return
+	for id: int in drill.parts:
+		var p: Post = posts.get(id)
+		var c: Citizen = _sim.population.citizens.get(id)
+		if p == null or c == null or p.does in [Does.DRILL, Does.HANG, Does.UNPEG] or p.ends >= 0 and p.ends < _sim.tick + 5:
+			continue
+		var s: Spot = spots().get(p.key)
+		var down := mini(_sim.tick - p.came, travel(s)) if s and p.came >= 0 else 0
+		if relief.sets_out(c, GuardDrill.DRILL.x - down, GuardDrill.EARLY):
+			_recall(id)
+			if p.came < 0:
+				_sim.routine.replan(c)
 
 
 ## Nobody has to stand there any more.
@@ -1024,6 +1076,8 @@ func _take(c: Citizen, does: int, busy: Dictionary[int, bool], left: int) -> boo
 	for spot: Spot in spots().values():
 		if spot.does != does or busy.has(spot.key) or not _reached(spot):
 			continue
+		if does in [Does.HANG, Does.UNPEG] and not laundry.waits(spot) or does == Does.DRILL and spot.index != drill.parts.get(c.id, -1):
+			continue
 		if does == Does.RELIEF and spot.index != relief.parts.get(c.id, -1) or does == Does.TORCH and not _dark(spot) or does == Does.TEND and not _untended(spot):
 			continue
 		if c.cell != spot.foot and not _sim.routine.dry_way(c.cell, spot.foot):
@@ -1032,10 +1086,14 @@ func _take(c: Citizen, does: int, busy: Dictionary[int, bool], left: int) -> boo
 		var lasts := span.x + absi(hash(Vector2i(c.id, _sim.tick))) % span.y
 		if left < travel(spot) + back(spot) + 10 or does == Does.DINNER and not _soup_for_another(spot.building):
 			continue
-		if does == Does.BUNK or does == Does.RELIEF or does == Does.ROYAL:
+		if does == Does.BUNK or does == Does.RELIEF or does == Does.DRILL or does == Does.ROYAL:
 			lasts = left
 		if does == Does.TORCH:
 			lasts = spot.marks.size() * CastleTorches.LIGHTING
+			if left < travel(spot) + back(spot) + lasts:
+				continue
+		if does in [Does.HANG, Does.UNPEG]:
+			lasts = laundry.lasts(spot)
 			if left < travel(spot) + back(spot) + lasts:
 				continue
 		_begin(c, spot, mini(lasts, left - travel(spot) - back(spot)))
@@ -1078,12 +1136,14 @@ func go_on(c: Citizen) -> bool:
 			return true
 		p.came = _sim.tick
 		p.ends = _sim.tick + travel(spot) + back(spot) + p.lasts
-		if p.does == Does.RELIEF:
-			var left := GuardRelief.PARADE.y - _sim.calendar.minute_of_day(_sim.tick)
+		if p.does == Does.RELIEF or p.does == Does.DRILL:
+			var left := (GuardRelief.PARADE.y if p.does == Does.RELIEF else GuardDrill.DRILL.y) - _sim.calendar.minute_of_day(_sim.tick)
 			if left < 6 or left > 200:
 				posts.erase(c.id)
 				return false
 			p.ends = _sim.tick + left
+			if p.does == Does.DRILL:
+				p.lasts = mini(left, GuardDrill.DRILL.y - GuardDrill.DRILL.x)
 		if p.does == Does.BELL:
 			_rings()
 	if _sim.tick >= p.ends:
@@ -1099,6 +1159,9 @@ func _done(c: Citizen, p: Post) -> void:
 		# they have changed sides
 		c.cell = relief.cell(GuardRelief.stands(relief.parts[c.id], true))
 		_once(&"first_relief")
+	if p.does == Does.DRILL and _sim.tick >= p.ends and soldiers.has(drill.odd) and drill.has_odd():
+		var who: Citizen = _sim.population.citizens.get(drill.odd)
+		_once(&"first_drill_f" if who.female else &"first_drill_m", [who.given_name])
 	if p.does == Does.TORCH:
 		var spot: Spot = spots().get(p.key)
 		if spot and spot.home and _sim.tick - p.came >= travel(spot) + p.lasts:
@@ -1272,7 +1335,11 @@ func step() -> void:
 		_light(p)
 	if _sim.calendar.minute_of_day(_sim.tick) == GuardRelief.PICKED and not soldiers.is_empty():
 		relief.choose()
+	if _sim.calendar.minute_of_day(_sim.tick) == GuardDrill.PICKED and not soldiers.is_empty():
+		drill.choose()
+	laundry.step()
 	if _sim.tick % 7 == 3:
+		_call_to_drill()
 		places.clear_up()
 		for p: GuardPlaces.Place in places.list.values():
 			if not p.gone and not places.wanted(p):
@@ -1322,7 +1389,7 @@ func to_dict() -> Dictionary:
 	for id: int in posts:
 		at.append([id, posts[id].key, posts[id].does, posts[id].lasts, posts[id].came, posts[id].ends])
 	return {"wanted": wanted, "soldiers": _people(soldiers), "rested": _people(rested), "volunteers": volunteers.keys(), "since": volunteers.values(), "posts": at, "told": _told.keys(),
-		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array(), "veteran": veteran.to_array(), "places": places.to_array()}
+		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array(), "drill": drill.to_array(), "laundry": laundry.to_array(), "veteran": veteran.to_array(), "places": places.to_array()}
 
 
 static func _people(from: Dictionary[int, Soldier]) -> Array:
@@ -1384,6 +1451,8 @@ func from_dict(d: Dictionary) -> void:
 		_told[StringName(kind)] = true
 	torches.from_array(d.get("lit", []))
 	relief.from_array(d.get("relief", []))
+	drill.from_array(d.get("drill", []))
+	laundry.from_array(d.get("laundry", []))
 	veteran.from_array(d.get("veteran", []))
 	places.from_array(d.get("places", []))
 	# settlements from before there were archers and gunners

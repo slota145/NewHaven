@@ -713,6 +713,10 @@ func _leisure(c: Citizen, minute: int) -> void:
 	if parade.x >= 0 and not _sim.weather.raining():
 		_go(c, Citizen.Act.WATCH, parade.x, GuardRelief.PARADE.y - minute, parade.y)
 		return
+	var copies := _sim.garrison.drill.show_for(c)
+	if copies.x >= 0 and not _sim.weather.raining():
+		_go(c, Citizen.Act.WATCH, copies.x, GuardDrill.DRILL.y - minute, copies.y)
+		return
 	var show := _sim.watch.show_for(c) if child else Vector2i(-1, 0)
 	if show.x >= 0 and not _sim.weather.raining():
 		_go(c, Citizen.Act.WATCH, show.x, maxi(NightWatch.SHOW_UNTIL - minute, 1), show.y)

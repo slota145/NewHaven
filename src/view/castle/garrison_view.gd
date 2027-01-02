@@ -72,6 +72,7 @@ var _served: Dictionary[Vector2i, Vector2] = {}
 var _seconds := 0.0
 var torches := TorchesView.new()
 var _drummed := false
+var _marched := false
 var _last := -1.0
 
 
@@ -186,7 +187,7 @@ func look(c: Citizen, time: float, tall := 1.0) -> Array:
 	var travel := _sim.garrison.travel(s)
 	var since := clampf(time - p.came, 0.0, p.ends - p.came)
 	var left := p.ends - p.came - since
-	if s.does == D.RELIEF:
+	if s.does == D.RELIEF or s.does == D.DRILL:
 		return _on_parade(c, s, time)
 	if s.does == D.TORCH:
 		return _with_torches(s, p, time)
@@ -197,6 +198,8 @@ func look(c: Citizen, time: float, tall := 1.0) -> Array:
 	var way := s.way
 	if way and minf(since, left) < travel:
 		return _up_there(c, way, minf(since, left) * way.long / travel, left < since, p.does)
+	if s.does == D.HANG or s.does == D.UNPEG:
+		return _with_washing(s, p, time)
 	var t := (since - travel) * SECOND
 	if s.does == D.PATROL and way:
 		# the far end of the round
@@ -245,8 +248,8 @@ func _posted(c: Citizen, p: Garrison.Post, s: Garrison.Spot, time: float, t: flo
 ## At the changing of the guard; whoever has just come takes the last step to their place.
 func _on_parade(c: Citizen, s: Garrison.Spot, time: float) -> Array:
 	var relief := _sim.garrison.relief
-	var t := relief.clock(time) * ReliefShow.SECOND
-	var how := ReliefShow.look(s.index, t, c.id)
+	var drill := _sim.garrison.drill
+	var how := ReliefShow.look(s.index, relief.clock(time) * ReliefShow.SECOND, c.id) if s.does == D.RELIEF else DrillShow.look(s.index, drill.clock(time) * SECOND, c.id, c.id == drill.odd)
 	var at := relief.place(how[0])
 	var came := clampf((time - _sim.garrison.posts[c.id].came) * SECOND / 1.2, 0.0, 1.0)
 	if came < 1.0:
@@ -292,6 +295,58 @@ func _with_torches(s: Garrison.Spot, p_: Garrison.Post, time: float) -> Array:
 	return [Vector4(p.x, p.y, p.z, atan2(flat.x, flat.y)), 1.0 + fposmod(gone.x / STRIDE, 1.0) * 0.998, Basis.IDENTITY]
 
 
+## Pegging it out, or taking it in.
+func _with_washing(s: Garrison.Spot, _p: Garrison.Post, time: float) -> Array:
+	var l := _sim.garrison.laundry.of(s)
+	var yaw := atan2(s.out.x, s.out.y)
+	if l == null or l.n == 0:
+		return [Vector4(s.at.x, s.height, s.at.y, yaw), 0.0, Basis.IDENTITY]
+	return [Vector4(s.at.x, s.height, s.at.y, yaw), LaundryWork.pose(_out(l, time) * l.all(), l.n, s.does == D.UNPEG), Basis.IDENTITY]
+
+
+## How much of a rope is out at this (not whole) tick.
+func _out(l: CastleLaundry.Line, time: float) -> float:
+	var g := _sim.garrison
+	for p: Garrison.Post in g.posts.values():
+		var s: Garrison.Spot = g.spots().get(p.key)
+		if s and p.came >= 0 and p.does in [D.HANG, D.UNPEG] and s.index == l.key and l.n and _sim.tick >= p.came + g.travel(s) and _sim.tick < p.ends - g.back(s):
+			return clampf(l.share + (time - _sim.tick) / (l.all() * CastleLaundry.TICKS) * (1.0 if p.does == D.HANG else -1.0), 0.0, 1.0)
+	return l.share
+
+
+func _washing(time: float) -> void:
+	var g := _sim.garrison
+	var frozen := _sim.calendar.season(_sim.tick) == 3
+	for i: int in g.laundry.lines.size():
+		var l := g.laundry.lines[i]
+		if rig and rig.target.distance_to(l.from) > FAR * 1.4 + rig.distance * 0.3:
+			continue
+		var share := _out(l, time)
+		var basket := share > 0.0
+		var alone := true
+		var at := Transform3D(Basis(Vector3.UP, atan2(l.flat().x, l.flat().y) + 0.2), Vector3(l.stand.x, l.floor_, l.stand.y) + Vector3(l.flat().y, 0, -l.flat().x) * 0.55 + Vector3(l.flat().x, 0, l.flat().y) * 0.1)
+		for id: int in g.posts:
+			var p := g.posts[id]
+			var s: Garrison.Spot = g.spots().get(p.key)
+			if s == null or p.came < 0 or not p.does in [D.HANG, D.UNPEG] or s.index != l.key:
+				continue
+			alone = false
+			var travel := g.travel(s)
+			var since := time - p.came
+			var left := p.ends - time
+			if since >= travel and left >= g.back(s):
+				basket = true
+			elif s.way and (p.does == D.HANG and since < travel or p.does == D.UNPEG and left < travel and share <= 0.0):
+				# in the arms, on the head of the ladder it goes ahead
+				var c: Citizen = _sim.population.citizens.get(id)
+				var who: Vector4 = look(c, time)[0]
+				var turn := Basis(Vector3.UP, who.w)
+				_put(&"wash_basket", Transform3D(turn, Vector3(who.x, who.y + 0.86, who.z) + turn * Vector3(0, 0, 0.42)))
+		if basket:
+			_put(&"wash_basket", at)
+		LaundryWork.draw(self, l, share, _seconds, i == 0, frozen, alone)
+
+
 ## The gull in the row, and the drum.
 func _parade(time: float) -> void:
 	var relief := _sim.garrison.relief
@@ -311,7 +366,29 @@ func _parade(time: float) -> void:
 		if drum and not _drummed and people and people.ears:
 			var at := relief.place(GuardRelief.DRUMS)
 			people.ears.play(&"guard_drum", Vector3(at.x, _floor(at) + 1.0, at.y), maxf(people.ears.work_volume(), 0.3))
+	_drill(time)
 	_drummed = drum
+
+
+func _drill(time: float) -> void:
+	var drill := _sim.garrison.drill
+	var ground := _sim.garrison.relief
+	if not drill.is_on() or not _sim.garrison.posts.values().any(func(p: Garrison.Post) -> bool: return p.does == D.DRILL and p.came >= 0):
+		_marched = false
+		return
+	var t := drill.clock(time) * SECOND
+	var mid := ground.middle()
+	if t < -6.0 or t > DrillShow.LONG + 2.0 or rig and rig.target.distance_to(Vector3(mid.x, rig.target.y, mid.y)) > FAR:
+		return
+	var how := DrillShow.gull(t, not drill.has_odd())
+	var at := ground.place(how[0])
+	var along := Vector2(GuardRelief.WAYS[ground.ground.z])
+	var dir := along * cos(how[1] as float) + Vector2(-along.y, along.x) * sin(how[1] as float)
+	_put(&"gull", Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y)) * Basis(Vector3.RIGHT, how[3] as float), Vector3(at.x, _floor(at) + float(how[2]), at.y)))
+	var marches := DrillShow.drums(t)
+	if marches and not _marched and people and people.ears:
+		people.ears.play(&"guard_drum", Vector3(mid.x, _floor(mid) + 1.0, mid.y), maxf(people.ears.work_volume(), 0.3))
+	_marched = marches
 
 
 func _up_there(c: Citizen, way: CastleWay, gone: float, down: bool, does: int) -> Array:
@@ -319,7 +396,8 @@ func _up_there(c: Citizen, way: CastleWay, gone: float, down: bool, does: int) -
 	var p: Vector3 = at[0]
 	var dir: Vector3 = at[1]
 	var flat := Vector2(dir.x, dir.z)
-	var armed := _sim.garrison.rank_of(c) >= 1
+	var washes := does == D.HANG or does == D.UNPEG
+	var armed := _sim.garrison.rank_of(c) >= 1 and not washes
 	if int(at[2]) > 0 and absf(dir.y) > 1.0:
 		if int(at[2]) == 1:
 			p -= Vector3(flat.normalized().x, 0, flat.normalized().y) * 0.22
@@ -328,6 +406,8 @@ func _up_there(c: Citizen, way: CastleWay, gone: float, down: bool, does: int) -
 		flat = -flat
 	var steps := fposmod(gone / STRIDE, 1.0)
 	var pose := WatchView.patrol(_sim.watch.is_night(), steps, 0.0) if armed or does == D.PATROL else 1.0 + steps * 0.998
+	if does == D.HANG and not down or does == D.UNPEG and down:
+		pose = CARRIES + steps * 0.998
 	return [Vector4(p.x, p.y, p.z, atan2(flat.x, flat.y)), pose, Basis.IDENTITY]
 
 
@@ -730,6 +810,7 @@ func step(time: float, delta := 0.016) -> void:
 			_flags.erase(id)
 	_ladders()
 	_parade(time)
+	_washing(time)
 	torches.ears = people.ears if people else null
 	torches.step(time, delta, rig.target if rig else Vector3.ZERO, fires)
 	_shine(fires)
@@ -1102,6 +1183,9 @@ func _put(what: StringName, at: Transform3D) -> void:
 
 static func _mesh(what: StringName) -> ArrayMesh:
 	var m := MeshBuilder.new()
+	if what.begins_with("wash_") and what != &"wash_basket":
+		LaundryWork.garment(m, what)
+		return m.build()
 	if what.begins_with("soup_"):
 		KitchenWork.thing(m, what)
 		return m.build()

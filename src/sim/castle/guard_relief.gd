@@ -62,10 +62,10 @@ func place(p: Vector2) -> Vector2:
 
 
 ## Time for somebody to go there, so that they arrive a little before it begins.
-func sets_out(c: Citizen) -> bool:
+func sets_out(c: Citizen, begins := PARADE.x, early := 38) -> bool:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	var way := _sim.paths.route(c.cell, _sim.region.index(ground.x, ground.y))
-	return minute + (_sim.paths.walk_ticks(way) if way.size() > 1 else 0) + 38 >= PARADE.x
+	return minute + (_sim.paths.walk_ticks(way) if way.size() > 1 else 0) + early >= begins
 
 
 func cell(p: Vector2) -> int:
@@ -110,7 +110,7 @@ func choose() -> void:
 		else:
 			old.append(id)
 	var pairs := mini(PAIRS, mini(old.size(), new.size()))
-	if pairs == 0 or not _find_ground():
+	if pairs == 0 or not find_ground():
 		return
 	for i: int in pairs:
 		parts[old[i]] = i
@@ -123,7 +123,7 @@ func choose() -> void:
 
 
 ## The same ground as yesterday, or the best one near the door of the keep.
-func _find_ground() -> bool:
+func find_ground() -> bool:
 	var known: Dictionary[int, bool] = {}
 	if ground.x >= 0 and _fits(ground, known):
 		return true
@@ -199,6 +199,11 @@ func show_for(c: Citizen) -> Vector2i:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
 	if minute < COME or minute >= PARADE.y - 20 or not is_on() or c.age_days(_sim.tick) < 1.0 or _sim.garrison.posts.has(c.id):
 		return Vector2i(-1, 0)
+	return seat(c, CROWD)
+
+
+## A free place beside the ground for a neighbour who lives near, for so many at most (-1 = none), and the keep.
+func seat(c: Citizen, most: int) -> Vector2i:
 	var home := _sim.routine.home_cell(c)
 	if home < 0 or Walk.centre(home, _sim.region.size).distance_to(middle()) > WALK:
 		return Vector2i(-1, 0)
@@ -209,7 +214,7 @@ func show_for(c: Citizen) -> Vector2i:
 		if o != c and o.act == Citizen.Act.WATCH and o.building_id == keep:
 			others += 1
 			taken[o.walk.cells[-1] if o.walk else o.cell] = true
-	if others >= CROWD:
+	if others >= most:
 		return Vector2i(-1, 0)
 	for p: Vector2 in [Vector2(1, 4), Vector2(0, -4), Vector2(2, 4), Vector2(1, -4), Vector2(0, 4), Vector2(-1, -4), Vector2(3, 4), Vector2(2, -4), Vector2(5, 1), Vector2(5, 0), Vector2(5, -1)]:
 		var at := place(p)

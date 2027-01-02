@@ -1871,6 +1871,102 @@ func _masters(game: Node, out: String, part: String) -> void:
 				sim.step()
 
 
+## The drill, or the washing between two towers, moment by moment from two sides.
+func _drill_and_washing(game: Node, out: String, part: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var g := sim.garrison
+	sim.weather.forced = 0.0
+	for s: Garrison.Soldier in g.soldiers.values():
+		s.gambeson = true
+		s.arms = true
+	g._find_sergeant()
+	var until := func(minute: int) -> void:
+		while sim.calendar.minute_of_day(sim.tick) != minute:
+			sim.step()
+	if part == "garrison_drill":
+		until.call(4 * 60)
+		until.call(GuardDrill.DRILL.x - 8)
+		print("drill ", g.relief.ground, " ", g.drill.parts, " odd ", g.drill.odd)
+		var mid := g.relief.middle()
+		var y := sim.castle_ways.ground(g.relief.cell(Vector2.ZERO))
+		game.rig.set_process(false)
+		game.rig.target = Vector3(mid.x, y, mid.y)
+		var n := 0
+		for t: float in [-1.0, 1.0, 3.5, 6.3, 9.0, 11.3, 12.3, 13.7, 15.8, 20.5, 25.0]:
+			until.call(GuardDrill.DRILL.x + floori(t / DrillShow.SECOND))
+			for side: int in 2:
+				var eye := g.relief.place(Vector2(-5.4, 3.6) if side == 0 else Vector2(6.2, 3.8))
+				await _frames(4)
+				root.get_camera_3d().look_at_from_position(Vector3(eye.x, y + 3.0, eye.y), Vector3(mid.x, y + 0.7, mid.y))
+				await _frames(6)
+				_save(out, "d%02d_%s" % [n, "ab"[side]])
+			n += 1
+		return
+	g.spots()
+	print("ropes ", g.laundry.lines.size())
+	# two towers in a wall that runs straight for long enough
+	for cell: int in sim.walls.cells.keys():
+		if not g.laundry.lines.is_empty():
+			break
+		@warning_ignore("integer_division")
+		var at := Vector2i(cell % sim.region.size, cell / sim.region.size)
+		for far: Vector2i in [Vector2i(18, 0), Vector2i(0, 18)]:
+			if g.laundry.lines.is_empty() and sim.walls.cells.has(sim.region.index(at.x + far.x, at.y + far.y)) and sim.walls.cells.has(sim.region.index(at.x + far.x / 2, at.y + far.y / 2)):
+				if sim.walls.towers.build(at, CastleTower.Shape.ROUND, 1, CastleTower.Top.BATTLEMENTS):
+					sim.walls.towers.build(at + far, CastleTower.Shape.SQUARE, 1, CastleTower.Top.BATTLEMENTS)
+				g.spots()
+	print("ropes ", g.laundry.lines.size())
+	if g.laundry.lines.is_empty():
+		return
+	var l := g.laundry.lines[0]
+	var flat := Vector3(l.flat().x, 0, l.flat().y)
+	var side_ := Vector3(flat.z, 0, -flat.x)
+	var show := func(eye: Vector3, to: Vector3, name: String) -> void:
+		game.rig.set_process(false)
+		game.rig.target = to
+		await _frames(5)
+		root.get_camera_3d().look_at_from_position(eye, to)
+		await _frames(7)
+		_save(out, name)
+	until.call(4 * 60)
+	var until_share := func(share: float) -> void:
+		for i: int in 900:
+			if l.share >= share:
+				return
+			sim.step()
+	var carried := false
+	for i: int in 900:
+		sim.step()
+		for id: int in g.posts:
+			var p := g.posts[id]
+			if p.does == Garrison.Does.HANG and p.came >= 0 and sim.tick - p.came == g.travel(g.spots()[p.key]) - 7:
+				var who: Vector4 = game.garrison_view.look(sim.population.citizens[id], float(sim.tick))[0]
+				var at := Vector3(who.x, who.y + 0.9, who.z)
+				await show.call(at + side_ * 2.6 + Vector3(0, 1.0, 0) + flat, at, "w0_way")
+				carried = true
+		if carried:
+			break
+	until_share.call(0.3)
+	var stand := Vector3(l.stand.x, l.floor_ + 1.2, l.stand.y)
+	for k: int in 6:
+		await show.call(stand + side_ * (3.0 if k % 2 else -2.8) + Vector3(0, 1.1, 0) - flat * 0.6, stand + flat * 0.6, "w1_%d" % k)
+		sim.step()
+		sim.step()
+	until_share.call(0.55)
+	var mid := l.from.lerp(l.to, 0.5)
+	await show.call(mid + side_ * 12.0 + Vector3(0, 3.0, 0), mid - Vector3(0, 1.0, 0), "w2_half")
+	until_share.call(1.0)
+	for i: int in 120:
+		sim.step()
+	for k: int in 2:
+		var way := side_ * (1.0 if k else -1.0)
+		await show.call(mid + way * 15.0 + Vector3(0, 4.0, 0) - flat * 5.0, mid - Vector3(0, 2.0, 0), "w3_all_%d" % k)
+		await show.call(mid + way * 5.0 + Vector3(0, 0.6, 0), mid - Vector3(0, 0.5, 0), "w4_near_%d" % k)
+	await show.call(l.from - flat * 3.0 + side_ * 1.6 + Vector3(0, 0.8, 0), l.from + flat * 3.0 - Vector3(0, 0.6, 0), "w5_near")
+	await show.call(l.to + flat * 3.0 + side_ * 1.6 + Vector3(0, 0.8, 0), l.to - flat * 3.0 - Vector3(0, 0.6, 0), "w5_far")
+	await show.call(mid + side_ * 42.0 + Vector3(0, 22.0, 0), mid - Vector3(0, 4.0, 0), "w6_castle")
+
+
 ## The changing of the guard moment by moment from two sides, or somebody with the pole and the castle after them.
 func _by_torchlight(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
@@ -2038,6 +2134,9 @@ func _garrison(game: Node, out: String, part: String) -> void:
 		return
 	if part == "garrison_relief" or part == "garrison_torch":
 		await _by_torchlight(game, out, part)
+		return
+	if part == "garrison_drill" or part == "garrison_laundry":
+		await _drill_and_washing(game, out, part)
 		return
 	if part == "garrison_panel":
 		game._ui.visible = true

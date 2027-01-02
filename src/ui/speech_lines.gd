@@ -933,6 +933,30 @@ const LINES: Dictionary[StringName, Array] = {
 		"Lewa, prawa, lewa… o, mewa się pomyliła.",
 		"Przychodzimy co wieczór. Za bęben nikt nie każe płacić.",
 	],
+	&"castle_hang": [
+		"Skarpeta, skarpeta… a gdzie druga do pary? Nigdy jej nie ma.",
+		"Gacie króla wieszamy wysoko. Z szacunkiem.",
+		"Jak wróg zobaczy te kalesony, sam zawróci.",
+		"Mewo, to nie jest gniazdo. To moja koszula!",
+	],
+	&"castle_unpeg": [
+		"Suche! Pachnie morzem i trochę mewą.",
+		"Siedem skarpet. Rano było osiem. Widziałem ją, tę z dziobem.",
+		"Szybciej, szybciej, bo znowu będzie padać!",
+	],
+	&"castle_drill": [
+		"W lewo zwrot! Nie, w drugie lewo!",
+		"Lewa to ta z kciukiem w prawo. Chyba.",
+		"Równaj do mewy! Ona jedna wie, co robi.",
+		"Raz, dwa, raz, dwa… ile było dwa?",
+		"Ja skręciłem dobrze. To reszta się pomyliła.",
+	],
+	&"drill_show": [
+		"My też umiemy! W prawo… nie, w lewo!",
+		"Jak dorosnę, będę wołać „baczność”!",
+		"Raz, dwa! Raz, dwa! Gdzie jest trzy?",
+		"On znowu poszedł w złą stronę! Hihi!",
+	],
 	&"castle_relief": [
 		"Melduję: nic się nie działo. Mewa kradła bułki.",
 		"Latarnia ciepła, mur zimny. Powodzenia!",

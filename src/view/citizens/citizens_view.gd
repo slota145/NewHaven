@@ -550,7 +550,13 @@ func _process(delta: float) -> void:
 				if c.building_id and _sim.buildings.buildings.has(c.building_id) and _sim.buildings.buildings[c.building_id].def_id == Garrison.KEEP:
 					# the changing of the guard: children salute as well as they can, and in the end everybody waves
 					var gone := _sim.garrison.relief.clock(time) * ReliefShow.SECOND
-					if gone > ReliefShow.DONE:
+					var drilled := _sim.garrison.drill.clock(time) * DrillShow.SECOND
+					if drilled < DrillShow.LONG + 3.0:
+						# children turn and march with them, a little later
+						var copied := DrillShow.copy(drilled, id)
+						pose = copied[1]
+						basis = basis * Basis(Vector3.UP, -float(copied[0]) * TAU)
+					elif gone > ReliefShow.DONE:
 						pose = 17.0 + fmod(_seconds * 1.4 + id * 0.37, 1.0)
 					elif c.stage == Citizen.Stage.CHILD and (id + floori(_seconds / 6.0)) % 3:
 						pose = OfficeView.SALUTE + fposmod(_seconds / 4.0 + id * 0.31, 1.0) * 0.998

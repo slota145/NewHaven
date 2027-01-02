@@ -494,6 +494,17 @@ func _add_garrison(lines: PackedStringArray, b: Building) -> void:
 		lines.append("Teraz: " + ", ".join(words) + ".")
 	if g.soldiers.size() >= 3:
 		lines.append("Zmiana warty: codziennie o 17:30, niedaleko drzwi.")
+	if g.soldiers.size() >= 5:
+		var odd: Citizen = _sim.population.citizens.get(g.drill.odd)
+		lines.append("Musztra: codziennie o 14:30, gdy nie pada." + (" W złą stronę skręca zawsze %s." % odd.given_name if odd and g.soldiers.has(odd.id) else ""))
+	if g.soldiers.size() >= CastleLaundry.LEAST:
+		g.spots()
+		if g.laundry.lines.is_empty():
+			lines.append("Pranie: postaw niedaleko siebie dwie baszty z otwartym szczytem, a załoga rozciągnie między nimi sznur.")
+		elif g.laundry.lines.any(func(l: CastleLaundry.Line) -> bool: return l.share > 0.0):
+			lines.append("Pranie schnie między basztami. Gacie króla też.")
+		else:
+			lines.append("Pranie: sznur między basztami czeka na ładny poranek.")
 	var sea := _sea_near(b)
 	lines.append("Pokój króla: " + ("z widokiem na morze. Przeciągów nie ma, tylko świeże powietrze." if sea else "łóżko miękkie, ale morza stąd nie widać. Król westchnie."))
 
@@ -503,7 +514,8 @@ const DOING: Dictionary[int, String] = {Garrison.Does.ENLIST: "zgłaszają się"
 	Garrison.Does.POLISH: "czyszczenie tarczy", Garrison.Does.WELL: "woda ze studni", Garrison.Does.SOUP: "zupa", Garrison.Does.CARDS: "karty", Garrison.Does.FIRE: "ognisko", Garrison.Does.NAP: "drzemka", Garrison.Does.MAP: "narada nad mapą", Garrison.Does.DRUM: "nabór z bębnem",
 	Garrison.Does.DINNER: "obiad z kuchni", Garrison.Does.BUNK: "sen w koszarach", Garrison.Does.BOOTS: "pastowanie butów", Garrison.Does.WASH: "pranie", Garrison.Does.PEW: "cisza w kaplicy", Garrison.Does.BELL: "bicie w dzwon",
 	Garrison.Does.TORCH: "zapalanie pochodni", Garrison.Does.RELIEF: "zmiana warty", Garrison.Does.FLETCH: "robienie strzał", Garrison.Does.TEND: "smarowanie machin", Garrison.Does.TEACH: "lekcja", Garrison.Does.ROYAL: "sen w łóżku króla", Garrison.Does.POST: "warta we wskazanym miejscu",
-	Garrison.Does.GRIND: "ostrzenie na toczydle", Garrison.Does.DENTS: "klepanie hełmów", Garrison.Does.MIRROR: "polerowanie hełmu", Garrison.Does.SHAFT: "struganie drzewca", Garrison.Does.BALLS: "liczenie kul"}
+	Garrison.Does.GRIND: "ostrzenie na toczydle", Garrison.Does.DENTS: "klepanie hełmów", Garrison.Does.MIRROR: "polerowanie hełmu", Garrison.Does.SHAFT: "struganie drzewca", Garrison.Does.BALLS: "liczenie kul",
+	Garrison.Does.HANG: "wieszanie prania między basztami", Garrison.Does.UNPEG: "zdejmowanie prania", Garrison.Does.DRILL: "musztra"}
 
 
 ## Barracks, kitchen and chapel: who is there just now, and what waits.
