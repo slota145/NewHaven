@@ -96,7 +96,7 @@ func now() -> float:
 
 
 static func sits_on(pose: float) -> bool:
-	return pose >= SITS and pose < SITS + 1.0 or InnWork.sits(pose) or pose >= CARDS and pose < WHET + 2.0 or pose >= SHINES and pose < SHINES + 2.0 or pose >= WatchView.POLISH and pose < WatchView.POLISH + 1.5
+	return pose >= SITS and pose < SITS + 1.0 or InnWork.sits(pose) or pose >= CARDS and pose < WHET + 2.0 or pose >= SHINES and pose < SHINES + 2.0 or pose >= ArmouryWork.MIRROR and pose < ArmouryWork.MIRROR + 2.0 or pose >= WatchView.POLISH and pose < WatchView.POLISH + 1.5
 
 
 static func tool_of(outfit: StringName, pose: float) -> StringName:
@@ -137,6 +137,12 @@ static func tool_of(outfit: StringName, pose: float) -> StringName:
 			return &"sword_whet"
 		370:
 			return &"boot_rag"
+		374:
+			return &"helmet_rag"
+		162:
+			return &"smith_hammer"
+		108:
+			return &"scraper"
 		186:
 			return &"fiddle"
 		62:
@@ -465,6 +471,8 @@ static func path(does: int, index: int) -> Array:
 		D.BELL:
 			var f := CastleHouseModels.FLOOR
 			points = [Vector3(0, 0.14, 5.5), Vector3(0, f, 4.4), Vector3(-0.45, f, 3.15)]
+		D.GRIND, D.DENTS, D.MIRROR, D.SHAFT, D.BALLS:
+			return ArmouryWork.way(does, index)
 		D.ENLIST:
 			points = [Vector3(-1.0, 0.05, 5.6)]
 			yaw = PI
@@ -491,7 +499,7 @@ func undressed(c: Citizen) -> bool:
 	if c.act != Citizen.Act.SOLDIER or c.walk:
 		return false
 	var p: Garrison.Post = _sim.garrison.posts.get(c.id)
-	return p != null and p.came >= 0 and p.does in [D.BUNK, D.PEW, D.ROYAL] and now() > p.came + 6.0
+	return p != null and p.came >= 0 and p.does in [D.BUNK, D.PEW, D.ROYAL, D.MIRROR] and now() > p.came + 6.0
 
 
 func _in_building(c: Citizen, p: Garrison.Post, s: Garrison.Spot, since: float, left: float, travel: int, tall: float) -> Array:
@@ -603,6 +611,8 @@ func _at_it(c: Citizen, p: Garrison.Post, s: Garrison.Spot, t: float, _tall: flo
 			return [1.0 + fposmod(u / 1.1, 1.0) * 0.998 if u < 1.1 and n else BENDS + clampf((u - 1.1) / 1.9, 0.0, 0.998) if u < 3.0 else HANGS + fposmod((u - 3.0) / 1.3, 1.0) * 0.998, -1.0, Vector3(x, 0, 0)]
 		D.DINNER:
 			return [SPOON + fposmod(t / 3.4 + c.id * 0.37, 1.0) * 0.998, CastleHouseModels.SEAT]
+		D.GRIND, D.DENTS, D.MIRROR, D.SHAFT, D.BALLS:
+			return ArmouryWork.look(s.does, s.index, t)
 		D.DRUM:
 			return [DRUM + fposmod(t * 1.6, 1.0) * 0.998, -1.0]
 		D.MAP:
@@ -712,6 +722,8 @@ func step(time: float, delta := 0.016) -> void:
 				_kitchen(b, time, fires, delta)
 			Garrison.CHAPEL:
 				_chapel(b, time, fires)
+			Garrison.ARMOURY:
+				_armoury(b, time, fires, delta)
 	for id: int in _flags.keys():
 		if not _sim.buildings.buildings.has(id):
 			_flags[id].queue_free()
@@ -876,6 +888,21 @@ func _kitchen(b: Building, time: float, fires: Array[Array], delta: float) -> vo
 			var here := way.at(gone)
 			var dir := (here[1] as Vector3) * Vector3(1, 0, 1)
 			_put(bowl, BuildingModels.within(b, Transform3D(Basis.IDENTITY, (here[0] as Vector3) + dir.normalized() * 0.4 + Vector3(0, 0.98, 0))))
+
+
+func _armoury(b: Building, time: float, fires: Array[Array], delta: float) -> void:
+	var since: Dictionary[int, float] = {}
+	for does: int in [D.GRIND, D.DENTS, D.SHAFT]:
+		since[does] = _since(b, does, 0, time)
+	for one: Array in ArmouryWork.things(since, _seconds, _sim.garrison.in_racks()):
+		_put(one[0], BuildingModels.within(b, one[1]))
+	_flames(b, ArmouryModels.FIRE + Vector3(0, 0.08, 0), _sim.garrison.has_at(b.id, D.DENTS), 0.6, fires, delta)
+	var night := TorchesView.night_at(fposmod(_sim.calendar.minute_of_day(_sim.tick) + time - floorf(time), 1440.0))
+	if night > 0.3 and _sim.calendar.minute_of_day(_sim.tick) >= 12 * 60:
+		fires.append([BuildingModels.within(b, Transform3D(Basis.IDENTITY, Vector3(0.6, 2.0, 0.6))).origin, 0.55 * night])
+	if not _sim.garrison.has_at(b.id, D.BALLS) and ArmouryWork.broods(b.id, _sim.tick, _sim.watch.is_night()):
+		var top := ArmouryModels.BALLS + Vector3(0, 0.07 + ArmouryModels.BALL * 4.6, 0)
+		_put(&"gull", BuildingModels.within(b, Transform3D(Basis(Vector3.UP, 0.7 + 0.5 * signf(sin(_seconds * 0.6))), top)))
 
 
 func _chapel(b: Building, time: float, fires: Array[Array]) -> void:
@@ -1090,6 +1117,9 @@ static func _mesh(what: StringName) -> ArrayMesh:
 		&"guard_peg":
 			m.box(Vector3(-0.1, 0, -0.1), Vector3(0.1, 0.07, 0.1), Color("#8f9498", 0.0), true)
 			m.box(Vector3(-0.03, 0, -0.03), Vector3(0.03, 1.02, 0.03), HouseModels.WOOD_LIGHT, true)
+			m.box(Vector3(-0.3, 0.74, -0.012), Vector3(-0.03, 0.98, 0.012), CastleHouseModels.BLUE)
+			m.box(Vector3(-0.38, 0.8, -0.01), Vector3(-0.3, 0.92, 0.01), CastleHouseModels.BLUE)
+			m.box(Vector3(-0.22, 0.81, -0.018), Vector3(-0.11, 0.91, 0.018), Color("#e3b23f", 0.0))
 			# the lantern on top
 			m.box(Vector3(-0.085, 1.02, -0.085), Vector3(0.085, 1.05, 0.085), TorchesView.IRON)
 			m.box(Vector3(-0.06, 1.05, -0.06), Vector3(0.06, 1.2, 0.06), Color("#e9dcae", 0.0))
@@ -1100,9 +1130,6 @@ static func _mesh(what: StringName) -> ArrayMesh:
 			m.box(Vector3(-0.04, 1.235, -0.04), Vector3(0.04, 1.28, 0.04), Color("#e3b23f", 0.0))
 		&"peg_glow":
 			m.box(Vector3(-0.066, 1.052, -0.066), Vector3(0.066, 1.198, 0.066), Color("#ffe08a", 0.0))
-			m.box(Vector3(-0.3, 0.74, -0.012), Vector3(-0.03, 0.98, 0.012), CastleHouseModels.BLUE)
-			m.box(Vector3(-0.38, 0.8, -0.01), Vector3(-0.3, 0.92, 0.01), CastleHouseModels.BLUE)
-			m.box(Vector3(-0.22, 0.81, -0.018), Vector3(-0.11, 0.91, 0.018), Color("#e3b23f", 0.0))
 		&"candle":
 			m.box(Vector3(-0.028, 0, -0.028), Vector3(0.028, 0.16, 0.028), Color("#f2e6c4", 0.0))
 		&"tongue_candle":
@@ -1141,8 +1168,10 @@ static func _mesh(what: StringName) -> ArrayMesh:
 			return WatchHouseModels.tongue(what.right(1).to_int())
 		&"gull":
 			return BatteryModels.gull(0)
-		&"arrow":
-			return CitizenMeshes.load_of(&"arrow")
+		&"arrow", &"mill_stone":
+			return CitizenMeshes.load_of(what)
+		&"rack_spear", &"rack_helmet", &"ground_sword", &"shaved_shaft", &"raw_shaft", &"curl":
+			ArmouryModels.thing(m, what)
 		&"bowl":
 			m.box(Vector3(-0.11, 0, -0.11), Vector3(0.11, 0.08, 0.11), YardParts.tint(HouseModels.WOOD, 1.1))
 			m.box(Vector3(-0.08, 0.08, -0.08), Vector3(0.08, 0.085, 0.08), Color("#c98c3a", 0.0))

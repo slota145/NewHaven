@@ -9,6 +9,7 @@ const GOODS: Array[StringName] = [GAMBESON, ARMS]
 const TRY_ON := 14
 ## So many of each are kept ready once there is a castle with people in it.
 const SPARE := 2
+const SPARE_SHED := 4
 
 
 func _init(sim: Simulation) -> void:
@@ -80,8 +81,9 @@ func put_on(c: Citizen) -> bool:
 func step() -> void:
 	if _sim.tick % 10 != 6:
 		return
+	var spare := 0 if _sim.garrison.soldiers.is_empty() else SPARE_SHED if _sim.garrison.has_armoury() else SPARE
 	for what: StringName in GOODS:
-		var short := lacks(what) + (SPARE if not _sim.garrison.soldiers.is_empty() else 0) - _sim.stockpile.amount(what)
+		var short := lacks(what) + spare - _sim.stockpile.amount(what)
 		for b: Building in makers():
 			if made_by(_sim.building_defs[b.def_id]) == what:
 				short -= b.output.get(what, 0)

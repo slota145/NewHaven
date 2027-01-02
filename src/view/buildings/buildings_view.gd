@@ -421,14 +421,14 @@ func _update_life() -> void:
 		var def: BuildingDef = _sim.building_defs.get(b.def_id)
 		var home := homes.has(id)
 		var shines := lit_material != null and (home and (home_lit(id, minute) or gloomy and id % 3 > 0) or b.workers > 0 and (minute >= 17 * 60 + 30 or def.watch and minute < 5 * 60 + 30) and minute < (24 * 60 if def.watch else TavernLife.CLOSE if def.tavern else BathLife.CLOSE if def.bath else 20 * 60))
-		if def.id in [Garrison.BARRACKS, Garrison.CHAPEL]:
+		if def.id in [Garrison.BARRACKS, Garrison.CHAPEL, Garrison.ARMOURY]:
 			shines = lit_material != null and minute >= 17 * 60 + 30 and minute < (Garrison.CANDLES if def.id == Garrison.CHAPEL else 22 * 60)
 		var look := lit_material if shines else material
 		if _nodes[id].material_override != look:
 			_nodes[id].material_override = look
 			if _far.has(id):
 				_far[id].material_override = look
-		if def.chimney and (home and home_fire(id, minute, winter) or b.status == ProductionSystem.Status.WORKING or def.id == Garrison.BARRACKS and (winter or minute >= 18 * 60 or minute < 7 * 60)):
+		if def.chimney and (home and home_fire(id, minute, winter) or b.status == ProductionSystem.Status.WORKING or def.id == Garrison.ARMOURY and _sim.garrison.has_at(id, Garrison.Does.DENTS) or def.id == Garrison.BARRACKS and (winter or minute >= 18 * 60 or minute < 7 * 60)):
 			smoking.append(id)
 	if smoking == _smoking:
 		return

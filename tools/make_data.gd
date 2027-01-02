@@ -312,6 +312,10 @@ func _initialize() -> void:
 		"Ciche miejsce z kolorowymi oknami i złotym słońcem nad ławkami. W południe i wieczorem ktoś z osady bije w dzwon, a dzwoni się też, gdy nasz statek wraca z daleka. Za każdy statek w drodze pali się tu świeczka. Kto posiedzi tu wieczorem, nazajutrz jest wypoczęty. Mewa na dzwonnicy jest głucha, więc nie narzeka.",
 		Color(0.6, 0.6, 0.58), Color(0.25, 0.33, 0.47), 5.2, false, {}, [],
 		{"open": true, "gaps": [Rect2i(0, 9, 2, 3), Rect2i(5, 9, 2, 3)], "door": Vector2i(3, 12)})
+	_building(&"castle_armoury", "Szopa zbrojowni", &"castle", Vector2i(12, 9), {&"wood": 26, &"planks": 30, &"stone": 36}, 420,
+		"Dach na słupach, a pod nim wszystko, co się błyszczy albo powinno. Toczydło z pedałem, kowadło do wyklepywania hełmów, ława do polerowania, drzewce na włócznie i kule liczone codziennie, bo mewy. Kto zadbał tu o swoje rzeczy, do końca następnego dnia ćwiczy o ćwierć szybciej. W stojaku stoją włócznie tych, którzy mają wolne. Gdy jest szopa, zamek trzyma w zapasie dwa razy więcej broni i przeszywanic.",
+		Color(0.6, 0.6, 0.58), Color(0.5, 0.33, 0.2), 4.5, true, {}, [],
+		{"open": true, "privilege": &"castle", "gaps": [Rect2i(9, 6, 3, 3)], "door": Vector2i(8, 9)})
 	_building(&"powder_mill", "Prochownia", &"guard", Vector2i(16, 13), {&"wood": 30, &"planks": 30, &"stone": 70}, 720,
 		"Trzy osobne domki za ziemnymi wałami, daleko od domów i ognia. Pasterze przywożą tu obornik, z którego na grządkach rośnie biała saletra. Potem trzeba ją zmielić z węglem drzewnym ze smolarni, przesiać i odnieść beczkę na palcach do piwniczki. Chodzi się tu w filcowych kapciach. Proch przyda się w kamieniołomie i na fajerwerki w święto plonów. Czasem coś zrobi „puff” i prochmistrz wraca do domu czarny jak kominiarz.",
 		Color(0.6, 0.6, 0.6), Color(0.76, 0.56, 0.33), 3.6, false,

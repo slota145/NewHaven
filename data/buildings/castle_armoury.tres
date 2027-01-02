@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="BuildingDef" format=3]
+
+[ext_resource type="Script" path="res://src/defs/building_def.gd" id="1_nbxr3"]
+
+[resource]
+script = ExtResource("1_nbxr3")
+id = &"castle_armoury"
+display_name = "Szopa zbrojowni"
+description = "Dach na słupach, a pod nim wszystko, co się błyszczy albo powinno. Toczydło z pedałem, kowadło do wyklepywania hełmów, ława do polerowania, drzewce na włócznie i kule liczone codziennie, bo mewy. Kto zadbał tu o swoje rzeczy, do końca następnego dnia ćwiczy o ćwierć szybciej. W stojaku stoją włócznie tych, którzy mają wolne. Gdy jest szopa, zamek trzyma w zapasie dwa razy więcej broni i przeszywanic."
+category = &"castle"
+footprint = Vector2i(12, 9)
+gaps = Array[Rect2i]([Rect2i(9, 6, 3, 3)])
+door = Vector2i(8, 9)
+build_cost = Dictionary[StringName, int]({
+&"planks": 30,
+&"stone": 36,
+&"wood": 26
+})
+build_time = 420
+privilege = &"castle"
+wall_color = Color(0.6, 0.6, 0.58, 1)
+roof_color = Color(0.5, 0.33, 0.2, 1)
+wall_height = 4.5
+chimney = true
+open_walls = true

@@ -141,6 +141,9 @@ func _run() -> void:
 			for i: int in 7:
 				_offsets.append(Vector3(1.95 + i * 0.47, CastleHouseModels.LINE_Y - 0.01, CastleHouseModels.LINE_Z))
 				looks.append(GarrisonView._mesh(&"blue_washing" if i in [0, 3, 6] else &"striped_sock"))
+		if id == Garrison.ARMOURY:
+			_offsets = [Vector3.ZERO]
+			looks.append(_armoury_things())
 		if id == Garrison.YARD:
 			_offsets = [CourtyardModels.DUMMIES[0], CourtyardModels.DUMMIES[1]]
 			looks.append_array([WatchHouseModels.dummy(0), WatchHouseModels.dummy(1)] as Array[ArrayMesh])
@@ -377,6 +380,15 @@ static func _dressed(mesh: ArrayMesh) -> ArrayMesh:
 
 
 ## Somebody in a helmet on a piece of wall, and the peg with our colours.
+## Full racks, a sword at the stone and a helmet on the anvil.
+static func _armoury_things() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for one: Array in ArmouryWork.things({Garrison.Does.GRIND: 1.0, Garrison.Does.DENTS: 1.0, Garrison.Does.SHAFT: 6.0} as Dictionary[int, float], 1.0, ArmouryModels.MOST):
+		st.append_from(GarrisonView._mesh(one[0]), 0, one[1])
+	return st.commit()
+
+
 static func _guard_place() -> ArrayMesh:
 	var m := MeshBuilder.new()
 	m.box(Vector3(-0.85, -0.5, -0.6), Vector3(0.85, 0.0, 0.6), Color("#a9aaa6"))

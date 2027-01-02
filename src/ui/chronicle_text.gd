@@ -247,6 +247,8 @@ static func line(entry: Dictionary) -> String:
 			return "%s rozgląda się po donżonie i wybiera pokój. Ten z koroną nad łóżkiem. Kapcie pasują." % a
 		"first_lesson":
 			return "Pierwsza lekcja u weterana! Wszyscy ćwiczą dwa razy szybciej, głównie ze strachu przed opowieścią o kozie."
+		"first_mirror":
+			return "W szopie zbrojowni ktoś wypolerował hełm tak, że zobaczył w nim siebie. Spodobało mu się i pokazuje wszystkim."
 		"first_place":
 			return "Na mapie w donżonie pojawił się pierwszy słupek z proporczykiem. Od dziś ktoś tam stoi i patrzy. Głównie na mewy."
 		"first_torch":
@@ -409,7 +411,7 @@ static func symbol(kind: String) -> String:
 			return "letter"
 		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon":
 			return "hammer"
-		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese", "first_recruit_f", "first_recruit_m", "first_soldier_f", "first_soldier_m", "first_sergeant_f", "first_sergeant_m", "first_archer_f", "first_archer_m", "first_gunner_f", "first_gunner_m", "veteran_landed_f", "veteran_landed_m", "veteran_home_f", "veteran_home_m", "first_lesson", "first_place", "garrison_grown", "first_soup", "first_bell", "first_torch", "first_relief":
+		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese", "first_recruit_f", "first_recruit_m", "first_soldier_f", "first_soldier_m", "first_sergeant_f", "first_sergeant_m", "first_archer_f", "first_archer_m", "first_gunner_f", "first_gunner_m", "veteran_landed_f", "veteran_landed_m", "veteran_home_f", "veteran_home_m", "first_lesson", "first_mirror", "first_place", "garrison_grown", "first_soup", "first_bell", "first_torch", "first_relief":
 			return "shield"
 		"ship_arms", "ship_disarms", "ship_dressed":
 			return "anchor"

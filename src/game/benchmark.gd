@@ -22,12 +22,12 @@ const MORE: Array[Array] = [
 const PORT: Array[StringName] = [&"shipyard", &"big_shipyard", &"net_house", &"harbour_store", &"harbour_crane", &"fish_market", &"harbour_office", &"battery"]
 ## Inside the walls: where they stand in the castle.
 const COURT: Dictionary[StringName, Vector2i] = {&"castle_keep": Vector2i(21, 9), &"training_yard": Vector2i(6, 15), &"castle_well": Vector2i(17, 13), &"long_table": Vector2i(15, 24), &"campfire": Vector2i(8, 25),
-	&"castle_barracks": Vector2i(43, 5), &"castle_kitchen": Vector2i(33, 23), &"castle_chapel": Vector2i(35, 8)}
+	&"castle_barracks": Vector2i(43, 5), &"castle_kitchen": Vector2i(33, 23), &"castle_chapel": Vector2i(35, 8), &"castle_armoury": Vector2i(46, 20)}
 ## 40 people as before; more of them are grown, because there is more to do.
 const UNIT_FAMILIES := 13
 const UNIT_CHILDREN := 14
 ## Which test this is. A higher number measures more, so its results do not compare with those of a lower one.
-const TEST := 30
+const TEST := 31
 const HOUR := 9
 const FAR := 110.0
 const NEAR := 28.0

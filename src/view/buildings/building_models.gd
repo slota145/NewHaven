@@ -108,6 +108,8 @@ static func _site(def: BuildingDef, b: Building, progress: float) -> ArrayMesh:
 		return KeepModels.site(b, progress)
 	if CastleHouseModels.has(def):
 		return CastleHouseModels.site(def, b, progress)
+	if ArmouryModels.has(def):
+		return ArmouryModels.site(b, progress)
 	if CourtyardModels.has(def):
 		return CourtyardModels.site(def, b, progress)
 	return HouseModels.site(def, b, progress) if HouseModels.is_house(def) else WorkshopModels.site(def, b, progress)
@@ -137,6 +139,8 @@ static func _finished(def: BuildingDef, b: Building, detail: bool, alpha: float)
 		return KeepModels.finished(b, detail, alpha)
 	if CastleHouseModels.has(def):
 		return CastleHouseModels.finished(def, b, detail, alpha)
+	if ArmouryModels.has(def):
+		return ArmouryModels.finished(b, detail, alpha)
 	if CourtyardModels.has(def):
 		return CourtyardModels.finished(def, b, detail, alpha)
 	return HouseModels.finished(def, b, detail, alpha) if HouseModels.is_house(def) else WorkshopModels.finished(def, b, detail, alpha)
@@ -145,7 +149,7 @@ static func _finished(def: BuildingDef, b: Building, detail: bool, alpha: float)
 ## The building in pieces, for looking inside: {"base": ground, floor, furniture and the stone base of the walls,
 ## "walls": one mesh per WALL_DIRS (none for a shed), "roof"}.
 static func parts(def: BuildingDef, b: Building) -> Dictionary:
-	var out := KeepModels.parts(b) if KeepModels.has(def) else CastleHouseModels.parts(def, b) if CastleHouseModels.has(def) else CourtyardModels.parts(def, b) if CourtyardModels.has(def) else DockModels.parts(def, b) if DockModels.has(def) else FishMarketModels.parts(b) if FishMarketModels.has(def) else HarbourOfficeModels.parts(b) if HarbourOfficeModels.has(def) else WatchHouseModels.parts(b) if WatchHouseModels.has(def) else BatteryModels.parts(b) if BatteryModels.has(def) else HouseModels.parts(def, b) if HouseModels.is_house(def) else WorkshopModels.parts(def, b)
+	var out := KeepModels.parts(b) if KeepModels.has(def) else CastleHouseModels.parts(def, b) if CastleHouseModels.has(def) else ArmouryModels.parts(b) if ArmouryModels.has(def) else CourtyardModels.parts(def, b) if CourtyardModels.has(def) else DockModels.parts(def, b) if DockModels.has(def) else FishMarketModels.parts(b) if FishMarketModels.has(def) else HarbourOfficeModels.parts(b) if HarbourOfficeModels.has(def) else WatchHouseModels.parts(b) if WatchHouseModels.has(def) else BatteryModels.parts(b) if BatteryModels.has(def) else HouseModels.parts(def, b) if HouseModels.is_house(def) else WorkshopModels.parts(def, b)
 	if b.flip:
 		var walls: Array[ArrayMesh] = []
 		for mesh: ArrayMesh in out["walls"]:
@@ -185,6 +189,8 @@ static func bed_count(def: BuildingDef) -> int:
 
 
 static func hearth(def: BuildingDef) -> Vector3:
+	if ArmouryModels.has(def):
+		return ArmouryModels.FIRE
 	if WorkshopModels.is_workshop(def):
 		return WorkshopModels.hearth(def)
 	if TownModels.has(def):
@@ -197,6 +203,8 @@ static func hearth(def: BuildingDef) -> Vector3:
 static func chimney_top(def: BuildingDef) -> Vector3:
 	if def.slip:
 		return BigYardModels.chimney_top() if ShoreFace.yard_of(def.footprint.y).big else ShipyardModels.chimney_top()
+	if ArmouryModels.has(def):
+		return ArmouryModels.SMOKE
 	if CastleHouseModels.has(def):
 		return CastleHouseModels.K_CHIMNEY if def.id == Garrison.KITCHEN else Vector3(4.35, 8.4, -3.95)
 	return HouseModels.chimney_top(def) if HouseModels.is_house(def) else WorkshopModels.chimney_top(def)

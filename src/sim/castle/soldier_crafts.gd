@@ -48,6 +48,10 @@ static func likes(s: Garrison.Soldier, does: int) -> float:
 			return 2.5 if s.craft == Craft.GUNNER else 1.0 if s.bent == Craft.GUNNER else 0.3
 		Garrison.Does.TOP:
 			return 1.6 if s.craft == Craft.ARCHER else 1.0
+		Garrison.Does.BALLS:
+			return 2.0 if s.bent == Craft.GUNNER else 1.0
+		Garrison.Does.SHAFT:
+			return 2.0 if s.bent == Craft.ARCHER else 1.0
 	return 1.0
 
 

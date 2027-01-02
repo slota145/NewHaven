@@ -2001,13 +2001,15 @@ func _garrison(game: Node, out: String, part: String) -> void:
 	if not (part.contains("houses") or part.contains("cook")):
 		sim.walls.build(camp + Vector2i(-20, 24), camp + Vector2i(30, 24), WallSystem.Kind.HIGH)
 		sim.walls.towers.build_gate(camp + Vector2i(5, 24), 0, 1, CastleTower.Top.BATTLEMENTS)
-	for one: Array in [[&"castle_keep", 0, 0], [&"castle_well", 15, 9], [&"long_table", 15, 3], [&"campfire", 15, -4], [&"training_yard", -14, 4],
+	for one: Array in [[&"castle_keep", 0, 0], [&"castle_well", 15, 9], [&"long_table", 15, 3], [&"campfire", 15, -4], [&"castle_armoury" if part.contains("armoury") else &"training_yard", -14, 2],
 			[&"castle_barracks", -17, 13], [&"castle_kitchen", -3, 13], [&"castle_chapel", 22, 9]]:
 		print("triangles ", one[0], " ", sim.buildings.place(one[0], _near(sim, one[0], camp + Vector2i(one[1], one[2])), 0))
 	var G := sim.garrison
 	var night := part.ends_with("_night") or part.contains("fire")
 	G.call_for(14)
 	var kitchen: Building = null
+	if part.contains("armoury"):
+		sim.stockpile.add(GearSystem.ARMS, 3)
 	var until := 1440 * 2 + (21 * 60 if night else 640)
 	while sim.tick < until:
 		sim.step()
@@ -2060,7 +2062,7 @@ func _garrison(game: Node, out: String, part: String) -> void:
 	if whats == ["houses"]:
 		whats = ["boots", "chapel"]
 	for what: String in whats:
-		var kinds: Array = {"walls": [1, 2, 3, 4], "yard": [6, 7, 8, 9, 10], "table": [13], "cards": [14], "fire": [15], "keep": [5, 11, 16, 18], "well": [12], "map": [17], "bunk": [20], "boots": [21, 22], "dinner": [19], "chapel": [23], "bell": [24], "cook": []}[what]
+		var kinds: Array = {"walls": [1, 2, 3, 4], "yard": [6, 7, 8, 9, 10], "table": [13], "cards": [14], "fire": [15], "keep": [5, 11, 16, 18], "well": [12], "map": [17], "bunk": [20], "boots": [21, 22], "dinner": [19], "chapel": [23], "bell": [24], "cook": [], "armoury": Garrison.CARES, "armoury_work": [Garrison.Does.BALLS, Garrison.Does.SHAFT, Garrison.Does.DENTS]}[what]
 		G.posts.clear()
 		var ids := G.soldiers.keys()
 		for id: int in ids:
@@ -2100,6 +2102,46 @@ func _garrison(game: Node, out: String, part: String) -> void:
 					await _frames(40 if k == 0 else 10)
 					_save(out, "g_%s_all_%d" % [what, k])
 					sim.step()
+		if what == "armoury":
+			for b: Building in sim.buildings.buildings.values():
+				if b.def_id == Garrison.ARMOURY:
+					var middle := Vector3(b.middle().x, b.base_height * 0.25 + 1.0, b.middle().y)
+					for k: int in 5:
+						_look_near(game, middle, [20.0, -35.0, 200.0, 290.0, 60.0][k], [15.0, 15.0, 17.0, 17.0, 11.0][k])
+						await _frames(40 if k == 0 else 12)
+						_save(out, "g_armoury_all_%d" % k)
+						sim.step()
+					if part.ends_with("_night"):
+						return
+					game.buildings_view.open(b.id)
+					_look_near(game, middle, 15.0, 14.0)
+					await _frames(50)
+					_save(out, "g_armoury_open")
+					game.buildings_view.open(0)
+					await _frames(30)
+		if what == "armoury_work":
+			for b: Building in sim.buildings.buildings.values():
+				if b.def_id == Garrison.ARMOURY:
+					game.buildings_view.open(b.id)
+					await _frames(40)
+					for p: Garrison.Post in G.posts.values():
+						var s: Garrison.Spot = G.spots()[p.key]
+						var how: Array = game.garrison_view.look(sim.population.citizens[G.posts.find_key(p)], float(sim.tick), 1.0)
+						var place: Vector4 = how[0]
+						for k: int in 6:
+							_look_near(game, Vector3(place.x, place.y + 0.9, place.z), rad_to_deg(place.w) + [40.0, -50.0][k % 2], 4.2)
+							await _frames(16 if k == 0 else 6)
+							_save(out, "g_work_%d_%d" % [s.does, k])
+							for j: int in 5:
+								sim.step()
+					game.buildings_view.open(0)
+					G.posts.clear()
+					while not ArmouryWork.broods(b.id, sim.tick, sim.watch.is_night()) or absi(sim.calendar.minute_of_day(sim.tick) - 780) > 180:
+						sim.tick += 1
+					_look_near(game, BuildingModels.within(b, Transform3D(Basis.IDENTITY, ArmouryModels.BALLS + Vector3(0, 0.6, 0))).origin, 25.0, 4.5)
+					await _frames(40)
+					_save(out, "g_work_gull")
+			return
 		if what == "cook":
 			print("triangles cook ", kitchen.workers, " ", kitchen.status, " ", kitchen.input, kitchen.output)
 			var middle := Vector3(kitchen.middle().x, kitchen.base_height * 0.25 + 1.2, kitchen.middle().y)

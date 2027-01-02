@@ -49,6 +49,7 @@
 //   340..341 = afloat, paddling (BattleCrew),
 //   342..343 = on the watch with a big ladle, 344 / 346 / 348 = a stroke from the side of the hand, from the other one, from above, 350 / 352 / 354 =
 //   parried at the other side, at the side of the hand, over the head, 356..357 = bonked, 358..359 = on a rope through the air (BoardingView),
+//   360..375 = in the castle: push-ups, cards, soup, a whetstone, the bell rope, boots, a kitchen knife, a helmet as a mirror (GarrisonView),
 //   306..307 = on tiptoe with a barrel, 308..309 = on one knee with the fingers in the ears, 310..311 = shaking a sieve,
 //   312..313 = black with soot: first stiff, then a cough, 314..315 = looking up at fireworks, 316..317 = standing with the
 //   fingers in the ears (PowderWork). 128 more in INSTANCE_CUSTOM.y = soot on everything but the eyes,
@@ -281,6 +282,19 @@ void vertex() {
 						bend = 0.2 - 0.16 * look;
 						nod = 0.32 - 0.35 * look;
 						turned = 0.3 * look;
+					} else if (kind == 374) {
+						// a helmet over one hand is polished; then it is a mirror: from the left, from the right, and a hand through the hair
+						float look = smoothstep(0.5, 0.57, t) * (1.0 - smoothstep(0.95, 1.0, t));
+						float hair = smoothstep(0.72, 0.77, t) * (1.0 - smoothstep(0.88, 0.93, t));
+						float go = t * TAU * 6.0;
+						arm = vec2(mix(-0.7, -1.3, look), mix(-0.72 + 0.2 * sin(go) * (1.0 - look), -2.15, hair));
+						elbow = vec2(mix(-1.05, -0.75, look), mix(mix(-1.0 + 0.22 * cos(go), -0.5, look), -2.1 + 0.25 * sin(t * 90.0), hair));
+						swing = 0.5 * (1.0 - look);
+						grip = 0.25;
+						bend = 0.2 - 0.18 * look;
+						nod = 0.32 - 0.3 * look;
+						turned = look * 0.45 * (smoothstep(0.57, 0.6, t) * (1.0 - smoothstep(0.63, 0.66, t)) - smoothstep(0.64, 0.67, t) * (1.0 - smoothstep(0.7, 0.73, t)));
+						lean = -0.12 * look * sin((t - 0.57) * 20.0);
 					} else if (kind == 372) {
 						// the knife goes up and down, then everything is pushed aside with the blade
 						float cut = abs(sin(t * TAU * 3.2)) * (1.0 - smoothstep(0.76, 0.8, t));

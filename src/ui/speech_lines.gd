@@ -805,6 +805,30 @@ const LINES: Dictionary[StringName, Array] = {
 	&"castle_map": [
 		"A tu są smoki. Nie, to plama po zupie.",
 	],
+	&"castle_grind": [
+		"Iskry są za darmo. Na urodziny też się nadają.",
+		"Kto pożyczał ten nóż do sera? Nie, nie, nic nie mówię.",
+		"Pedał, kamień, iskry. Życie jest proste.",
+	],
+	&"castle_dents": [
+		"To wgniecenie jest od belki. To też. Ta belka jest groźna.",
+		"Hełm jak nowy! No, prawie. Od tej strony nie patrz.",
+		"Klep, klep. Głowy w środku nie ma, sprawdzałem dwa razy.",
+	],
+	&"castle_mirror": [
+		"Ooo. A kto to taki przystojny? A, to hełm.",
+		"Z lewej dobrze. Z prawej jeszcze lepiej.",
+		"Jeszcze raz szmatką i można się w nim czesać.",
+	],
+	&"castle_shaft": [
+		"Prosta jak strzała. Tylko dłuższa.",
+		"Z wiórów będzie podpałka, a z reszty włócznia.",
+	],
+	&"castle_balls": [
+		"Dwanaście, trzynaście, czternaście. Wczoraj też było czternaście.",
+		"Kula wytarta. Poleci z godnością.",
+		"Mewa! Zostaw! To nie jest jajko!",
+	],
 	&"castle_post": [
 		"Kazali stać tutaj, to stoję. Widok ładny, nie narzekam.",
 		"Nikt nie przejdzie! No, piekarka może. Ma bułki.",

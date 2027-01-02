@@ -502,7 +502,8 @@ const DOING: Dictionary[int, String] = {Garrison.Does.ENLIST: "zgłaszają się"
 	Garrison.Does.TERRACE: "widok z tarasu", Garrison.Does.DUMMY: "walka z kukłą", Garrison.Does.BOW: "strzelanie z łuku", Garrison.Does.SPAR: "szermierka", Garrison.Does.PUSHUPS: "pompki", Garrison.Does.SHARPEN: "ostrzenie broni",
 	Garrison.Does.POLISH: "czyszczenie tarczy", Garrison.Does.WELL: "woda ze studni", Garrison.Does.SOUP: "zupa", Garrison.Does.CARDS: "karty", Garrison.Does.FIRE: "ognisko", Garrison.Does.NAP: "drzemka", Garrison.Does.MAP: "narada nad mapą", Garrison.Does.DRUM: "nabór z bębnem",
 	Garrison.Does.DINNER: "obiad z kuchni", Garrison.Does.BUNK: "sen w koszarach", Garrison.Does.BOOTS: "pastowanie butów", Garrison.Does.WASH: "pranie", Garrison.Does.PEW: "cisza w kaplicy", Garrison.Does.BELL: "bicie w dzwon",
-	Garrison.Does.TORCH: "zapalanie pochodni", Garrison.Does.RELIEF: "zmiana warty", Garrison.Does.FLETCH: "robienie strzał", Garrison.Does.TEND: "smarowanie machin", Garrison.Does.TEACH: "lekcja", Garrison.Does.ROYAL: "sen w łóżku króla", Garrison.Does.POST: "warta we wskazanym miejscu"}
+	Garrison.Does.TORCH: "zapalanie pochodni", Garrison.Does.RELIEF: "zmiana warty", Garrison.Does.FLETCH: "robienie strzał", Garrison.Does.TEND: "smarowanie machin", Garrison.Does.TEACH: "lekcja", Garrison.Does.ROYAL: "sen w łóżku króla", Garrison.Does.POST: "warta we wskazanym miejscu",
+	Garrison.Does.GRIND: "ostrzenie na toczydle", Garrison.Does.DENTS: "klepanie hełmów", Garrison.Does.MIRROR: "polerowanie hełmu", Garrison.Does.SHAFT: "struganie drzewca", Garrison.Does.BALLS: "liczenie kul"}
 
 
 ## Barracks, kitchen and chapel: who is there just now, and what waits.
@@ -523,6 +524,16 @@ func _add_castle_house(lines: PackedStringArray, b: Building) -> void:
 		Garrison.KITCHEN:
 			lines.append(UiTheme.inline("icons/good_soup") + " Miski w okienku: %d. Je teraz: %d." % [b.output.get(Garrison.THICK, 0), here.get(Garrison.Does.DINNER, 0)])
 			lines.append("Żołnierze jedzą w południe, sąsiedzi po nich, do wieczora.")
+		Garrison.ARMOURY:
+			var n := 0
+			for k: int in here.values():
+				n += k
+			lines.append(people + ("Pracuje tu teraz: %d." % n if n else "Teraz nikogo tu nie ma. Toczydło odpoczywa."))
+			if g.soldiers.is_empty():
+				lines.append("Zamek nie ma jeszcze żołnierzy. Nabór ogłasza się w donżonie.")
+			else:
+				lines.append("O swoje rzeczy zadbało i ćwiczy szybciej: %d z %d." % [g.soldiers.values().filter(g.cares).size(), g.soldiers.size()])
+				lines.append(UiTheme.inline("icons/good_arms") + " W stojaku: %d. W zapasie: broń %d, przeszywanice %d." % [g.in_racks(), _sim.stockpile.amount(GearSystem.ARMS), _sim.stockpile.amount(GearSystem.GAMBESON)])
 		Garrison.CHAPEL:
 			lines.append(people + "W ławkach: %d." % here.get(Garrison.Does.PEW, 0))
 			var away := g.far_away()
@@ -606,7 +617,7 @@ func _refresh() -> void:
 			_add_porters(lines, b, def)
 		if b.def_id == Garrison.KEEP:
 			_add_garrison(lines, b)
-		if b.def_id in [Garrison.BARRACKS, Garrison.KITCHEN, Garrison.CHAPEL]:
+		if b.def_id in [Garrison.BARRACKS, Garrison.KITCHEN, Garrison.CHAPEL, Garrison.ARMOURY]:
 			_add_castle_house(lines, b)
 		for w: Dwelling in _sim.population.dwellings_of(b.id):
 			if w.household_id:
