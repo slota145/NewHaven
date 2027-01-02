@@ -172,6 +172,16 @@ static func shake(t: float) -> Angles:
 	return a
 
 
+## At an anvil (162); up: how high the hammer is.
+static func strike(up: float) -> Angles:
+	var a := Angles.new()
+	a.arm = Vector2(-0.75, -0.62 - 1.25 * up)
+	a.elbow = Vector2(-1.15, -0.7 - 0.85 * up)
+	a.swing = 0.3
+	a.bend = 0.3 - 0.16 * up
+	return a
+
+
 ## Both hands on the lever of a pair of bellows; down: 0 high up, 1 pressed.
 static func pump(down: float) -> Angles:
 	var a := Angles.new()

@@ -436,7 +436,11 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
   - **Zrobione (2027-01-02): własne drzewo od pnia do szczap.** Przycisk „Zetnij” przy drzewie: kilka ciosów w pień na kółko, „Uwaga, leci!”, potem szybkie obrąbywanie gałęzi
     i dwa cięcia na kłody. Kłody niesie się do chaty drwala i rąbie na pieńku po staremu (z jednej dwie szczapy, czyli 6 drewna z drzewa) albo oddaje prosto do składu (3 drewna).
     Drzewo odrasta jak po drwalu, drzew w parku i zajętych przez drwali gubernator nie rusza. Gdy przy pieńku nie da się rąbać, gra mówi dlaczego.
-  - **W planie (życzenie autora 2027-01-02): gubernator w kuźni**, najbardziej wciągająca z prac: miech i kolor żaru, kucie na kowadle, hartowanie, szlifowanie, własne dzieła.
+  - **Zrobione (2027-01-02, życzenie autora): gubernator w kuźni.** Przy gotowej kuźni przycisk „Kuj”: hak okrętowy, podkowa, siekiera albo miecz. Miechem rozgrzewa się żelazo (kolor mówi temperaturę, przegrzane iskrzy i się pali),
+    na kowadle palec wskazuje miejsce, a przytrzymanie unosi młot wyżej. Pręt naprawdę zmienia kształt pod ciosami, stygnie i wraca do ognia. Potem wiśniowy kolor i do wody, na koniec szlifowanie na kamieniu. Cztery oceny: kształt, ogień, hart, połysk.
+    Jedna sztaba żelaza daje jedną rzecz (hak i podkowa to okucia, siekiera to narzędzie, miecz to broń), mistrzowska liczy się za dwie. Liczy się dopiero w składzie, dokąd trzeba ją zanieść. Bez żelaza kuje się ze złomu, tylko dla wprawy.
+    Najlepsze dzieło każdego rodzaju wisi na tablicy w kuźni. Nic nie przepada i nie ma kar; odejść można w każdej chwili i wrócić do tej samej sztuki.
+  - **Pomysły na następne prace gubernatora:** garncarz przy kole, piekarz, doktor koni albo działonowy na ćwiczeniach.
   - **Zrobione: noszenie skrzyń ze statku.** Ładunek królewskiego statku (oprócz jedzenia) czeka w skrzyniach na nabrzeżu i liczy się dopiero w składzie. Noszą go tragarze i gubernator,
     który nosi też złoto i towary z naszych i obcych statków przy pomostach. Czego nikt nie zdąży zanieść, donoszą marynarze przed odpłynięciem. Na skrzyni czasem jedzie mewa na gapę.
   - **Zrobione: ster okrętu w zatoce.** Przy naszym zacumowanym statku (każdym, od kutra po galeon) gubernator wchodzi na pokład, załoga wraca z karczmy i wyprowadza statek, a gracz steruje:

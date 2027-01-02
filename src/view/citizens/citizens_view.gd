@@ -1620,11 +1620,15 @@ func _leather() -> void:
 			var visit := _sim.horse_shoes.at_forge(id)
 			at_horse = visit != null and visit.since >= 0 and not visit.shod and _sim.population.citizens.has(visit.smith) and _turn_of(_sim.population.citizens[visit.smith], id) == 0
 			_horses.post(b, visit, _sim.tick + _part_of_tick(), _seconds)
+			for thing: Array in ForgeWork.wall(_sim.governor.smith.best):
+				_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 		for thing: Array in LeatherWork.things(b, _progress(b), walking, _seconds):
 			if at_horse and ForgeWork.is_of_the_first(thing[0]):
 				continue
 			if thing[0] == &"bees" and _sim.weather.raining():
 				continue  # no bee likes to get wet
+			if b.flip and thing[0] in CitizenMeshes.SIDED:
+				thing[0] = StringName("flipped_" + String(thing[0]))
 			_show_load(thing[0], BuildingModels.within(b, thing[1] as Transform3D))
 
 
@@ -2346,6 +2350,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and b.def_id == ForgeModels.FORGE and _sim.horse_shoes.job_of(c.id):
 		local = ForgeWork.AT_HOOF
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and b.id == ForgeWork.lent:
+		local = ForgeWork.MOVED if _turn_of(c, b.id) == 1 else ForgeWork.WATCHES
+		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
 		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second, b.recipe)
 		if b.def_id == PotteryModels.WORKS:
@@ -2927,6 +2934,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return _ship_pose(c, b, def, chop, at, yaw)
 	if b.def_id == ForgeModels.FORGE and _sim.horse_shoes.job_of(c.id):
 		return ForgeWork.SHOE + fposmod(_seconds / 3.4, 1.0) * 0.998
+	if b.id == ForgeWork.lent:
+		return ForgeWork.FILE + fposmod(_seconds * 0.8, 1.0) * 0.998 if _turn_of(c, b.id) == 1 else 0.0
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
 		return _lodge_pose(b, spot, beat, at)
 	if def.pasture:

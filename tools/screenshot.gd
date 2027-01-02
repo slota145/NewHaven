@@ -3172,13 +3172,13 @@ func _workshops_near(game: Node, out: String) -> void:
 
 
 ## Puts a finished building where it has room and few trees around; returns its ID.
-func _place_apart(sim: Simulation, id: StringName) -> int:
+func _place_apart(sim: Simulation, id: StringName, flip := false) -> int:
 	var def: BuildingDef = sim.building_defs[id]
 	var best := Vector2i(-1, -1)
 	var least := 9999
 	for z: int in range(20, sim.region.size - 40, 4):
 		for x: int in range(20, sim.region.size - 40, 4):
-			if sim.buildings.check(id, Vector2i(x, z), 0) != BuildingSystem.Problem.NONE or not _free(sim, Rect2i(x - 6, z - 6, def.footprint.x + 12, def.footprint.y + 12)):
+			if sim.buildings.check(id, Vector2i(x, z), 0, flip) != BuildingSystem.Problem.NONE or not _free(sim, Rect2i(x - 6, z - 6, def.footprint.x + 12, def.footprint.y + 12)):
 				continue
 			var trees := absi(x - 64) + absi(z - 80)
 			for cell: int in FieldPlan.rect_cells(Rect2i(x - 3, z - 3, def.footprint.x + 12, def.footprint.y + 14), sim.region.size):
@@ -3186,7 +3186,7 @@ func _place_apart(sim: Simulation, id: StringName) -> int:
 			if trees < least:
 				least = trees
 				best = Vector2i(x, z)
-	sim.buildings.place(id, best, 0)
+	sim.buildings.place(id, best, 0, flip)
 	var last: Building = sim.buildings.buildings[sim.buildings.next_id() - 1]
 	sim.scheduler.cancel(last.finish_event)
 	sim.buildings._on_finished({"data": {"id": last.id}})
@@ -3591,6 +3591,102 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		await _frames(3)
 		_save(out, "chop_carry")
 		print("triangles wood ", mode.chopping.wood, " ", mode._store_name)
+		return
+	if part.begins_with("stroll_smith"):
+		# part: stroll_smith<kind> (0 hook, 1 shoe, 2 axe, 3 sword), with _night: in the evening, with _flip: mirrored
+		var forge: Building = sim.buildings.buildings[_place_apart(sim, &"forge", part.ends_with("_flip"))]
+		sim.stockpile.add(&"iron", 9)
+		_hour(sim, 21 if part.ends_with("_night") else 11)
+		_arrive(game)
+		game._message_left = 0.0
+		game._message.hide()
+		var a := BuildingModels.within(forge, Transform3D(Basis.IDENTITY, ForgeModels.ANVIL + Vector3(0.6, 0, 1.2))).origin
+		mode.enter(Vector2(a.x, a.z))
+		await go.call(Vector2.ZERO, false, 1.5)
+		await _frames(3)
+		_save(out, "a_offer")
+		print("offered ", mode.controls.offered())
+		mode.act()
+		await go.call(Vector2.ZERO, false, 4.0)
+		await _frames(3)
+		_save(out, "b_choose")
+		var w := mode.smith.work
+		mode.smith._start(int(part.substr(12, 1)))
+		var taken: Dictionary[String, bool] = {}
+		var held := 0.0
+		for i: int in 9000:
+			var shot := ""
+			if w.stage == Smithing.Stage.FIRE:
+				if w.air >= 1.0:
+					mode.act()
+				if w.pull > 0.4 and w.pull < 0.5 and w.heat > 700.0:
+					shot = "c_fire"
+				if w.heat > (800.0 if w.shaped() else 1150.0):
+					mode.smith.next()
+			elif w.stage == Smithing.Stage.ANVIL:
+				if w.shaped():
+					shot = "g_shaped"
+					if w.heat < 880.0:
+						mode.smith.next()
+				elif w.softness() < 0.2:
+					mode.smith.next()
+				elif not w.held and w.falling <= 0.0 and w.resting <= 0.0:
+					if w.blows % 3 == 1 and mode.smith.panel.spots.size() > 2:
+						# a finger on one of the dots
+						var spot: Vector2 = mode.smith.panel.spots[2][0]
+						mode.controls._down(3, spot)
+						if not w.held or mode.smith.panel.aim.distance_to(spot) > 40.0 and mode.smith.panel.aim != Vector2.INF:
+							print("the finger missed ", w.held, spot, mode.smith.panel.aim)
+						mode.controls._up(3, spot, false)
+						taken["finger"] = true
+					else:
+						mode.act()
+					held = 0.0
+				elif w.held:
+					held += 0.02
+					if held > 0.4:
+						shot = "d_part%d_up" % w.piece.part
+						mode.smith.let_up()
+				elif w.resting > 0.08 and w.blows % 4 == 2:
+					shot = "e_part%d_hit" % w.piece.part
+			elif w.stage == Smithing.Stage.WATER:
+				if w.sunk > 0.7:
+					shot = "h_water"
+			elif w.stage == Smithing.Stage.WHEEL:
+				if not taken.has("i_wheel_rest") and w.touches < 0.0:
+					shot = "i_wheel_rest"
+				elif w.touches < 0.0:
+					mode.act()
+				elif w.piece.shine() > 0.45:
+					shot = "j_wheel"
+			else:
+				if mode.smith._shown > 1.4:
+					shot = "k_shown"
+					if taken.has("k_shown"):
+						break
+			mode.step(0.02)
+			game.rig._process(0.02)
+			if i % 15 == 0 and w.stage != Smithing.Stage.SHOWN:
+				sim.step()
+			if shot != "" and not taken.has(shot):
+				taken[shot] = true
+				await _frames(2)
+				_save(out, shot)
+		print("finger ", taken.has("finger"), " marks ", w.marks(), " blows ", w.blows)
+		sim.step()
+		mode.act()
+		await go.call(Vector2.ZERO, false, 1.5)
+		await _frames(3)
+		_save(out, "l_carried")
+		mode.leave()
+		game.region_view.settle()
+		_look(game, sim.region.index(floori(forge.middle().x), floori(forge.middle().y)), 25.0, 14.0)
+		await _frames(10)
+		_save(out, "m_wall")
+		sim.governor.smith.best = {0: 50, 1: 70, 2: 90, 3: 95}
+		_look(game, sim.region.index(floori(forge.middle().x), floori(forge.middle().y)), 62.0, 9.0)
+		await _frames(10)
+		_save(out, "n_wall")
 		return
 	if part.begins_with("stroll_lumber"):
 		# part: stroll_lumber (leafy) or stroll_lumber_fir

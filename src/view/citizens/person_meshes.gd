@@ -45,7 +45,7 @@ const OUTFITS: Array[StringName] = [PLAIN, PLAIN_LIGHT, CHILD, ELDER, SAILOR,
 	&"woodcutter", &"sawmill", &"quarry", &"field", &"fisher_hut", &"mill", &"bakery", &"storehouse", &"cart_shed", &"shipyard", &"net_house", &"hunter_lodge", &"gatherer_hut", &"tannery", &"shoemaker", &"tailor", &"garden", &"granary", &"coop", &"sheep_pasture", &"pig_pen", &"cow_pasture", &"dairy", &"big_shipyard", &"harbour_store", &"harbour_crane", &"orchard", &"hop_garden", &"brewery", &"tavern", &"inn", LAMPLIGHTER, &"fish_market", &"harbour_office", &"apiary", &"salt_works", &"pottery", &"tar_yard", &"ore_mine", &"iron_works", &"forge", &"vineyard", &"winery", &"olive_grove", &"oil_mill", &"spice_garden", &"spice_house", &"woad_field", &"dye_house", &"stud", &"bathhouse", ROBE, &"watch_house", SERGEANT, &"powder_mill", &"battery", DIGGER, ENGINEER, RECRUIT, RECRUIT_HELMET, PADDED, SOLDIER, CASTLE_SERGEANT, &"castle_kitchen", ARCHER, GUNNER, VETERAN]
 const TOOLS: Array[StringName] = [&"axe", &"axe_back", &"saw", &"hoe", &"scythe", &"seed_bag", &"pickaxe", &"crowbar", &"chisel", &"stick", &"net", &"frame", &"scarf", &"scarf_green",
 	&"mallet", &"caulking", &"brush", &"adze", &"sledge", &"pole", &"bow", &"bow_arrow", &"arm_basket", &"arm_truffles", &"fiddle", &"flute", &"drum", &"mug", &"mug_red",
-	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush", &"halberd", &"halberd_lean", &"halberd_lamp", &"wood_sword", &"wood_sword_only", &"shield_rag", &"rammer", &"linstock", &"rag", &"duel_ladle", &"gold_ladle", &"spear", &"spear_lamp", &"spear_lean", &"spear_wood", &"cards", &"spoon", &"sword_whet", &"boot_rag", &"helmet_rag", &"knife", &"bow_rest", &"bow_lamp", &"sponge_rest", &"sponge_lamp", &"fletch"]
+	&"scraper", &"cobbler_hammer", &"paddle", &"shears", &"trowel", &"watering_can", &"grain_shovel", &"pitchfork", &"crook", &"pail", &"pail_full", &"pail_pour", &"stool", &"smith_hammer", &"forge_hammer", &"ladle", &"iron_ladle", &"lamp_pole", &"mop", &"smoker", &"salt_rake", &"skimmer", &"spade", &"horse_brush", &"halberd", &"halberd_lean", &"halberd_lamp", &"wood_sword", &"wood_sword_only", &"shield_rag", &"rammer", &"linstock", &"rag", &"duel_ladle", &"gold_ladle", &"spear", &"spear_lamp", &"spear_lean", &"spear_wood", &"cards", &"spoon", &"sword_whet", &"boot_rag", &"helmet_rag", &"knife", &"bow_rest", &"bow_lamp", &"sponge_rest", &"sponge_lamp", &"fletch"]
 ## What is put on over the clothes for the winter (winter_piece); after these one piece for each entry of OUTFITS: the
 ## apron, the scarf or the cape that shows the trade.
 const WINTER: Array[StringName] = [&"coat_m", &"coat_f", &"kid_m", &"kid_f", &"old_cloak", &"hat_flaps", &"hat_cap", &"hat_hood", &"shawl", &"rain_cape", &"rain_hood"]
@@ -2117,6 +2117,10 @@ func _tool(what: StringName) -> void:
 			_b(t, f, IRON, X - 1.2, Y - 2.4, 5.2, X + 1.2, Y + 2.0, 7.6)
 			_b(Bone.FOREARM_L, f, IRON, -X - 0.4, Y - 7.5, -0.4, -X + 0.4, Y + 1.0, 0.4)
 			_b(Bone.FOREARM_L, Tint.GLOW, Color("#ff9a3c"), -X - 0.6, Y - 10.5, -0.6, -X + 0.6, Y - 7.0, 0.6)
+		&"forge_hammer":
+			# as above, without the tongs: these hold real iron (SmithView)
+			_b(t, f, HANDLE, X - 0.4, Y - 0.4, -1.5, X + 0.4, Y + 0.4, 6.4)
+			_b(t, f, IRON, X - 1.2, Y - 2.4, 5.2, X + 1.2, Y + 2.0, 7.6)
 		&"caulking":
 			# a mallet in the right hand, the iron with a strand of oakum in the left
 			_b(t, f, HANDLE, X - 0.35, Y - 0.35, -1.5, X + 0.35, Y + 0.35, 5.6)

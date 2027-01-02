@@ -94,7 +94,8 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 	_wave = maxf(_wave - delta, 0.0)
 	_nod = maxf(_nod - delta, 0.0)
 	var phase := fmod(_wave * 1.6, 1.0) * 0.98
-	_tool_node.visible = work >= CHOPS and work < CHOPS + 1.0 or work >= FELLS and work < FELLS + 1.0 or work >= CUTS and work < CUTS + 1.0 or work >= BoardingView.GUARD and work < BoardingView.FLIES
+	_tool_node.visible = work >= CHOPS and work < CHOPS + 1.0 or work >= FELLS and work < FELLS + 1.0 or work >= CUTS and work < CUTS + 1.0 or work >= BoardingView.GUARD and work < BoardingView.FLIES \
+			or work >= ForgeWork.STRIKE and work < ForgeWork.STRIKE + 1.0
 	if work >= 0.0:
 		_pose = work
 	elif seat != null:

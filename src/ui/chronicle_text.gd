@@ -329,6 +329,10 @@ static func line(entry: Dictionary) -> String:
 			return "Gubernator porąbał kloc, z którym dwóch drwali kłóciło się od wiosny! Kloc przegrał."
 		"first_deed_tree":
 			return "Gubernator własnoręcznie powalił drzewo! Wiewiórka z trzeciej gałęzi złożyła skargę na piśmie."
+		"first_deed_forge":
+			return "Gubernator stanął przy kowadle! Kowal mówi, że iskry słuchają go jak nikogo. Brwi odrosną."
+		"masterpiece":
+			return "Arcydzieło z rąk gubernatora: %s! Kowal powiesił je na ścianie i nikomu nie daje dotknąć." % ForgedPiece.TITLES[int(a)].to_lower()
 		"first_deed_crate":
 			return "Gubernator osobiście przyniósł skrzynię ze statku! Tragarze pytają, czy to już na stałe."
 		"first_catch":

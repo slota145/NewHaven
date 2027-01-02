@@ -21,6 +21,8 @@ const SHED_TOP := 2.15
 const BELLOWS := Vector3(-5.15, 0.75, 0.32)
 const ANVIL := Vector3(-1.55, 0.86, 2.0)
 const BARREL := Vector3(-0.2, 0.1, 1.25)
+## The grindstone (ForgeWork turns it); one sits on the stump behind it.
+const WHEEL := Vector3(-2.35, 0.95, 4.35)
 const TABLE := Rect2(0.7, -2.7, 2.0, 0.7)
 const HIGH := 0.85
 const BARS := Vector3(-5.35, 0, -3.3)
@@ -321,6 +323,12 @@ static func _yard(m: MeshBuilder, detail: bool) -> void:
 	WorkshopModels._heap(m, Vector3(-4.55, y, 1.85), 0.42, 0.4, IronModels.BLACK)
 	WorkshopModels._basket(m, Vector3(4.5, y, 2.75), 0.24, WorkshopModels.HAY)
 	WorkshopModels._stump(m, Vector3(0.4, y, 2.9), 0.24, 0.42)
+	var w := WHEEL
+	for x: float in [-0.2, 0.2]:
+		for z: float in [-0.25, 0.25]:
+			m.box(Vector3(w.x + x - 0.05, y, w.z + z - 0.06), Vector3(w.x + x + 0.05, w.y - 0.03, w.z + z + 0.06), WorkshopModels.LIGHT)
+		m.box(Vector3(w.x + x - 0.06, w.y - 0.11, w.z - 0.36), Vector3(w.x + x + 0.06, w.y - 0.01, w.z + 0.36), WorkshopModels.WOOD, true)
+	WorkshopModels._stump(m, Vector3(w.x, y, w.z + SawWork.AT_STONE.y - SawmillModels.STONE.z), 0.24, SawWork.STUMP)
 
 
 static func _inside(m: MeshBuilder) -> void:

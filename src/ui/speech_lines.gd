@@ -1431,6 +1431,17 @@ const LINES: Dictionary[StringName, Array] = {
 		"U nas się mówi: sęk nie wróg, sęk to charakter.",
 		"{Kto} z siekierą! Jak dobrze, że to tylko na drewno.",
 	],
+	&"hail_forge": [
+		"Dzyń, dzyń! Ładnie dzwoni, {gub}. Równo.",
+		"Łokieć niżej… albo nie. Tak też działa!",
+		"Żelazo nie gryzie. Parzy, ale nie gryzie.",
+		"{Kto} kuje! Zawołam kogoś, bo nikt mi nie uwierzy.",
+	],
+	&"hail_forged": [
+		"Podpisz to, {gub}. Powiesimy nad kominem!",
+		"No proszę! A mówili, że tylko do podpisywania papierów.",
+		"Gdyby to ode mnie zależało, młot byłby już twój.",
+	],
 	&"hail_streak": [
 		"Trzy razy czysto! {Kto} minął się z powołaniem.",
 		"I to bez zdejmowania kapelusza!",

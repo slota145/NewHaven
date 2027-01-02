@@ -21,6 +21,13 @@ signal ventured
 ## To the captains of the other ships: SeaBattle.Orders.
 signal order_given(order: int)
 signal tapped(at: Vector2)
+## At the forge: the round button is let go; a finger on the picture itself (0 = down, 1 = moves, 2 = up); to the next place;
+## away from here; and a step to the left or right with the keys.
+signal let_up
+signal handled(at: Vector2, how: int)
+signal moved_on
+signal put_away
+signal nudged(by: int)
 
 const REACH := 74.0
 const KNOB := 34.0
@@ -115,6 +122,9 @@ var _lever_finger := -1
 ## The finger whose press has already done something.
 var _eaten := -1
 var _pressed: Knob
+## The fingers work (SmithWork): no joystick, and the one that is down on the piece.
+var hands_on := false
+var _hand := -1
 var _time := 0.0
 ## Seconds since the player has turned the look.
 var untouched := 10.0
@@ -135,6 +145,10 @@ func _ready() -> void:
 	for k: Knob in _knobs.slice(-2):
 		k.node.draw.connect(_draw_rest.bind(k))
 		k.node.hide()
+	_knob(moved_on, "fast", "", 92.0, Vector2(118, 128))
+	_knobs[-1].node.hide()
+	_knob(put_away, "wave", "Odejdź", 66.0, Vector2(105, 250))
+	_knobs[-1].node.hide()
 	_knob(left, "gull", "Z góry", 66.0, Vector2(105, 352))
 	_knob(acted, "bench", "", 92.0, Vector2(236, 128))
 	_act = _knobs[-1]
@@ -249,6 +263,30 @@ func man(yes: bool) -> void:
 			k.node.visible = not yes
 		elif k.emits == fired:
 			k.node.visible = yes
+
+
+## At the anvil: fingers work, other buttons.
+func smith(yes: bool) -> void:
+	let_go()
+	hands_on = yes
+	for k: Knob in _knobs:
+		if k.emits in [waved, wardrobe]:
+			k.node.visible = not yes
+		elif k.emits == put_away:
+			k.node.visible = yes
+		elif k.emits == moved_on:
+			k.node.hide()
+	queue_redraw()
+
+
+## Where the next step leads ("" = nowhere yet); now: it is time for it.
+func step_word(word: String, now := false) -> void:
+	for k: Knob in _knobs:
+		if k.emits == moved_on:
+			k.node.visible = word != ""
+			k.label.text = word
+			k.face.modulate = Color(1.4, 1.25, 0.75) if now else Color.WHITE
+			k.label.add_theme_color_override("font_color", Color("#ffd257") if now else Color("#f6e8c8"))
 
 
 ## The dash and the anchor: in a battle only.
@@ -612,6 +650,9 @@ func let_go() -> void:
 	_since.clear()
 	_held = -1
 	_eaten = -1
+	_hand = -1
+	if hands_on:
+		let_up.emit()
 	if _pressed:
 		_pressed.node.scale = Vector2.ONE
 	_pressed = null
@@ -655,6 +696,22 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif k.pressed and not k.echo and k.physical_keycode == KEY_F and _doing != "":
 				acted.emit()
+				get_viewport().set_input_as_handled()
+			return
+		if hands_on:
+			if k.echo:
+				return
+			if k.physical_keycode in [KEY_F, KEY_SPACE]:
+				if not k.pressed:
+					let_up.emit()
+				elif _doing != "":
+					acted.emit()
+				get_viewport().set_input_as_handled()
+			elif k.pressed and k.physical_keycode in [KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT]:
+				nudged.emit(-1 if k.physical_keycode in [KEY_A, KEY_LEFT] else 1)
+				get_viewport().set_input_as_handled()
+			elif k.pressed and k.physical_keycode in [KEY_R, KEY_ENTER] and _knobs.any(func(one: Knob) -> bool: return one.emits == moved_on and one.node.visible):
+				moved_on.emit()
 				get_viewport().set_input_as_handled()
 			return
 		if k.pressed and not k.echo and k.physical_keycode == KEY_B and _knobs.any(func(one: Knob) -> bool: return one.emits == boarded and one.node.visible):
@@ -705,6 +762,11 @@ func _down(index: int, at: Vector2) -> void:
 				_eaten = index
 				acted.emit()
 			return
+	if hands_on:
+		if _hand < 0:
+			_hand = index
+			handled.emit(at, 0)
+		return
 	_since[index] = _time
 	_began[index] = at
 	if _duels:
@@ -724,6 +786,8 @@ func _down(index: int, at: Vector2) -> void:
 func _drag(index: int, at: Vector2) -> void:
 	if index == _lever_finger:
 		_pull_lever(at)
+	elif index == _hand:
+		handled.emit(at, 1)
 	elif index == _thumb:
 		_thumb_at = at
 		_lead()
@@ -748,6 +812,12 @@ func _up(index: int, at: Vector2, lost: bool) -> void:
 		return
 	if index == _eaten:
 		_eaten = -1
+		if hands_on:
+			let_up.emit()
+		return
+	if index == _hand:
+		_hand = -1
+		handled.emit(at, 2)
 		return
 	if index == _held:
 		var k := _pressed
@@ -849,7 +919,7 @@ static func _key(code: Key) -> bool:
 
 
 func _draw() -> void:
-	if _duels:
+	if _duels or hands_on:
 		return
 	var middle := _thumb_from if _thumb >= 0 else _home()
 	var strong := 1.0 if _thumb >= 0 else 0.6

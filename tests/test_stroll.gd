@@ -205,7 +205,7 @@ func _words() -> void:
 			for poke: int in 6:
 				check(not chatter.line(c, poke) in SpeechLines.LINES[&"poked"], "no word of a finger from the sky")
 	check(greeted > 6, "people greet (%d)" % greeted)
-	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail_chopping", &"hail_felled", &"hail_streak", &"hail_wood", &"hail_crate", &"hail_gull", &"hail_helm", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
+	for tag: StringName in [&"hail_tail", &"hail_fishing", &"hail_fish", &"hail_chopping", &"hail_felled", &"hail_streak", &"hail_wood", &"hail_forge", &"hail_forged", &"hail_crate", &"hail_gull", &"hail_helm", &"hail", &"hail_wave", &"hail_child", &"hail_harbour", &"hail_rain", &"hail_winter"]:
 		check(SpeechLines.LINES.has(tag) and not SpeechLines.LINES[tag].is_empty(), "words for %s" % tag)
 
 

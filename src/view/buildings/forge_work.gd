@@ -34,8 +34,19 @@ const AT_HOOF := Vector3(3.62, 2.36, -90)
 const AT_HEAD := Vector3(4.25, 0.92, 8)
 ## Ticks in which the horse is led to its place and away from it.
 const LED := 6.0
+## The smiths while the governor works here: one watches, one files.
+const WATCHES := Vector3(1.05, 0.65, -90)
+const MOVED := Vector3(2.3, -3.1, 0)
 const TOOLS := &"tools"
 const FITTINGS := &"fittings"
+
+## The forge where the governor works right now (SmithWork), how far they are through a pull at the lever, how much breath is in
+## the fire, whether the grindstone turns; and the forge with a piece of theirs that is not finished. Only for the eye.
+static var lent := 0
+static var pull := 1.0
+static var blast := 0.0
+static var turns := false
+static var cold := 0
 
 
 static func place(turn: int, p: float) -> Vector3:
@@ -69,13 +80,14 @@ static func is_of_the_first(what: StringName) -> bool:
 static func things(b: Building, p: float, time: float) -> Array[Array]:
 	var out: Array[Array] = []
 	var y := BuildingModels.FLOOR_Y
-	var busy := b.cycle_active and b.status == ProductionSystem.Status.WORKING
+	var hers := b.id == lent
+	var busy := hers or b.cycle_active and b.status == ProductionSystem.Status.WORKING
 	if not b.cycle_active:
 		p = 0.0
 	_stock(out, b)
 	# the bellows, the lever and the fire breathe together
-	var pumps := busy and b.workers > 1 and p < PUMPED
-	var t := fposmod(time / PUMPS, 1.0) if pumps else 0.0
+	var pumps := hers or busy and b.workers > 1 and p < PUMPED
+	var t := pull if hers else fposmod(time / PUMPS, 1.0) if pumps else 0.0
 	var breath := 1.0 - down(t) if pumps else 0.15
 	var w := ForgeModels.BELLOWS
 	out.append([&"iron_bellows", Transform3D(Basis(Vector3.BACK, -0.08 - 0.38 * breath), w + Vector3(0.75, 0.05, 0))])
@@ -84,13 +96,14 @@ static func things(b: Building, p: float, time: float) -> Array[Array]:
 	var held := lever(t if pumps else 0.0)
 	out.append(IronWork._rod(&"iron_rod", Vector3(back.x, back.y + 0.08, back.z), Vector3(back.x, held.y + (held.y - back.y) * 0.1 + 0.1, 0.7)))
 	out.append(IronWork._rod(&"iron_rod", Vector3(back.x, held.y + (held.y - back.y) * 0.1 + 0.1, 0.7), held + (held - Vector3(back.x, held.y + 0.1, 0.7)).normalized() * 0.25))
+	out.append([&"mill_stone", Transform3D(Basis(Vector3.RIGHT, fposmod(time * 9.0, TAU) if hers and turns else 0.4), ForgeModels.WHEEL)])
 	# embers always glow a little
 	out.append([&"forge_embers", Transform3D.IDENTITY])
 	var h := ForgeModels.HEARTH
 	for i: int in 4 if busy else 0:
-		var flame := (0.45 + 0.7 * (1.0 - breath)) * (0.85 + 0.25 * sin(time * (5.0 + i) + i * 1.9))
+		var flame := (0.4 + 1.1 * blast if hers else 0.45 + 0.7 * (1.0 - breath)) * (0.85 + 0.25 * sin(time * (5.0 + i) + i * 1.9))
 		out.append([&"forge_flame", Transform3D(Basis(Vector3.UP, 0.7 * i).scaled(Vector3(1, flame * (0.75 + 0.35 * (i % 2)), 1)), Vector3(h.get_center().x - 0.3 + i * 0.2, ForgeModels.FIRE_Y + 0.03, h.position.y + 0.5))])
-	if not busy:
+	if not busy or hers:
 		return out
 	if p < HEATED or p >= HAMMERED and p < AGAIN:
 		out.append(IronWork._rod(&"forge_tongs", Vector3(AT_FIRE.x, 0.98, AT_FIRE.y - 0.45), Vector3(h.get_center().x, ForgeModels.FIRE_Y + 0.1, h.position.y + 0.62)))
@@ -148,6 +161,21 @@ static func lever(t: float) -> Vector3:
 	return Vector3(AT_LEVER.x, BuildingModels.FLOOR_Y, AT_LEVER.y) + middle.rotated(Vector3.UP, deg_to_rad(AT_LEVER.z))
 
 
+## The best the governor has made of each kind (kind -> marks), on the corner wall behind the barrel, with a stud for its grade.
+static func wall(best: Dictionary[int, int]) -> Array[Array]:
+	var out: Array[Array] = []
+	var wall_at := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(ForgeModels.BAY.position.x + 0.05, 1.5, -0.88))
+	if best.is_empty():
+		return out
+	out.append([&"forged_board", wall_at])
+	for kind: int in best:
+		var at := Vector3([-0.42, -0.14, 0.2, 0.0][kind], [0.16, 0.16, 0.2, -0.24][kind], 0.05)
+		var flat := Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, [PI * 0.5, PI * 0.5, 0.0, 0.0][kind])
+		out.append([FORGED[kind], wall_at * Transform3D(flat.scaled(Vector3.ONE * [0.62, 0.62, 0.5, 0.95][kind]), at)])
+		out.append([[&"forged_iron", &"forged_silver", &"forged_gold"][GovernorForge.grade(best[kind])], wall_at * Transform3D(Basis.IDENTITY, at + Vector3([0.0, 0.0, 0.3, 0.5][kind], [-0.2, -0.2, 0.0, 0.1][kind], 0.0))])
+	return out
+
+
 # --- a horse ----------------------------------------------------------------------------------------------------
 
 ## The visit by its share: how far the forefoot is lifted (0..1).
@@ -170,6 +198,9 @@ static func head(q: float, hat: bool, time: float) -> Vector2:
 ## 0 = the hat hangs on the post, 1 = in the mouth, 2 = gone.
 static func hat_state(q: float, hat: bool) -> int:
 	return 0 if not hat or q < 0.58 else 1 if q < 0.82 else 2
+
+
+const FORGED: Array[StringName] = [&"forged_hook", &"forged_shoe", &"forged_axe", &"forged_sword"]
 
 
 # --- the things -------------------------------------------------------------------------------------------------
@@ -234,6 +265,15 @@ static func thing(m: MeshBuilder, what: StringName) -> void:
 			var flat := MeshBuilder.new()
 			_hoop(flat, 0.11, 0.035, IronModels.BAR)
 			m.append(flat, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.05, 0.08)))
+		&"forged_hook", &"forged_shoe", &"forged_axe", &"forged_sword":
+			m.append(ForgedPiece.finished(FORGED.find(what)), Transform3D.IDENTITY)
+		&"forged_board":
+			for i: int in 4:
+				m.box(Vector3(-0.66, -0.42 + 0.21 * i, -0.02), Vector3(0.66, -0.22 + 0.21 * i, 0.02), WorkshopModels._tint(WorkshopModels.WOOD, 0.9 + 0.08 * (i % 2)), true)
+			for x: float in [-0.56, 0.5]:
+				m.box(Vector3(x, -0.44, 0.0), Vector3(x + 0.06, 0.44, 0.032), WorkshopModels.LIGHT, true)
+		&"forged_iron", &"forged_silver", &"forged_gold":
+			m.box(Vector3.ONE * -0.028, Vector3.ONE * 0.028, {&"forged_iron": IronModels.BAR, &"forged_silver": Color("#dfe6ee", 0.0), &"forged_gold": Color("#f2c342", 0.0)}[what], true)
 		&"horseshoe":
 			ForgeModels.horseshoe(m, 0.075, WorkshopModels._tint(STEEL, 0.85))
 		&"forge_embers":

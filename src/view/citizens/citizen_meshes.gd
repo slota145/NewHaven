@@ -48,9 +48,15 @@ static func _crated(good: StringName) -> ArrayMesh:
 	return out.commit()
 
 
+## Things at work with a left and a right side: in a mirrored building they are mirrored too ("flipped_" before the name).
+const SIDED: Array[StringName] = [&"forge_embers", &"iron_bellows", &"iron_folds", &"iron_fire", &"iron_stream", &"tar_turf0", &"tar_turf1", &"tar_turf2", &"tar_turf3"]
+
+
 static func load_of(good: StringName) -> ArrayMesh:
 	if good in [&"blue_coat", &"blue_coat_hanging", &"blue_coat_open", &"blue_coat_lap"]:
 		return DyeWork.in_blue(load_of(StringName(good.trim_prefix("blue_"))))
+	if good.begins_with("flipped_"):
+		return BuildingModels.mirrored(load_of(StringName(good.trim_prefix("flipped_"))), false)
 	if good.begins_with("crated_"):
 		return _crated(StringName(good.trim_prefix("crated_")))
 	var b := MeshBuilder.new()
@@ -476,7 +482,7 @@ static func load_of(good: StringName) -> ArrayMesh:
 			MineWork.thing(b, good)
 		&"iron", &"iron_bar", &"iron_fire", &"iron_hot", &"iron_warm", &"iron_set", &"iron_stream", &"iron_wheel", &"iron_bellows", &"iron_folds", &"iron_rod", &"iron_charge", &"toast_fork", &"toast", &"toast_done":
 			IronWork.thing(b, good)
-		&"tools", &"fittings", &"new_axe", &"new_spade", &"new_saw", &"new_hammer", &"new_axe_head", &"new_ring", &"horseshoe", &"forge_embers", &"forge_flame", &"forge_tongs", &"forge_spark", &"forge_steam", &"forge_nail", &"straw_hat":
+		&"tools", &"fittings", &"new_axe", &"new_spade", &"new_saw", &"new_hammer", &"new_axe_head", &"new_ring", &"horseshoe", &"forge_embers", &"forge_flame", &"forge_tongs", &"forge_spark", &"forge_steam", &"forge_nail", &"straw_hat", &"forged_hook", &"forged_shoe", &"forged_axe", &"forged_sword", &"forged_board", &"forged_iron", &"forged_silver", &"forged_gold":
 			ForgeWork.thing(b, good)
 		&"cider", &"beer", &"mead", &"cask_mead", &"cask_cider", &"cask_beer", &"apple_bar", &"apple_stone", &"mill_apples", &"mill_pulp", &"pulp_pail", &"tub_pulp", &"cider_press", &"juice_drop", &"wort_drop", &"mash", &"hop_bit":
 			BreweryWork.thing(b, good)
