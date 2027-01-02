@@ -57,7 +57,7 @@ func _generator() -> void:
 	check(rivers == 5, "a river from the north edge where there should be one (%d/5)" % rivers)
 	check(seas == 5, "every region has the sea along the south edge (%d/5)" % seas)
 	check(trees_ok, "trees grow only on meadows, in forests and marshes")
-	check(a.tree_cells.size() > 300, "a forested region has many trees (%d)" % a.tree_cells.size())
+	check(a.tree_cells.size() > 200, "a forested region has many trees (%d)" % a.tree_cells.size())
 
 
 ## A deep sea with a natural bay; regions of older games keep their land.

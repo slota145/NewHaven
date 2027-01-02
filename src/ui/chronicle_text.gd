@@ -327,6 +327,8 @@ static func line(entry: Dictionary) -> String:
 			return "Kosz ryb prosto z rąk gubernatora! Rybacy twierdzą, że to szczęście początkującego."
 		"first_deed_wood":
 			return "Gubernator porąbał kloc, z którym dwóch drwali kłóciło się od wiosny! Kloc przegrał."
+		"first_deed_tree":
+			return "Gubernator własnoręcznie powalił drzewo! Wiewiórka z trzeciej gałęzi złożyła skargę na piśmie."
 		"first_deed_crate":
 			return "Gubernator osobiście przyniósł skrzynię ze statku! Tragarze pytają, czy to już na stałe."
 		"first_catch":

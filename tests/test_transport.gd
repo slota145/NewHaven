@@ -65,7 +65,7 @@ func _all(sim: Simulation, good: StringName) -> int:
 	for id: int in sim.buildings.buildings:
 		var b: Building = sim.buildings.buildings[id]
 		n += b.input.get(good, 0) + b.output.get(good, 0)
-		n += 1 if good == &"wood" and b.felled_tick >= 0 else 0
+		n += sim.building_defs[b.def_id].recipe_outputs[good] if good == &"wood" and b.felled_tick >= 0 else 0
 	if good == &"wood":
 		for c: Citizen in sim.population.citizens.values():
 			n += c.wood
@@ -82,7 +82,7 @@ func _free_hands() -> void:
 	var seen := false
 	for i: int in 3 * DAY:
 		sim.step()
-		kept = kept and _all(sim, &"wood") == start + cut[0]
+		kept = kept and _all(sim, &"wood") == start + cut[0] * defs.buildings[&"woodcutter"].recipe_outputs[&"wood"]
 		for id: int in sim.logistics.hauls:
 			seen = seen or (sim.logistics.hauls[id].loaded and sim.population.citizens[id].workplace_id == 0)
 	check(kept and cut[0] > 5, "no wood is lost or made on the way (%d trees)" % cut[0])

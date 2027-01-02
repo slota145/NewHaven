@@ -125,7 +125,9 @@ func _walk() -> void:
 						if copy.truffles.of_building(b.id) == null:
 							break
 					check(copy.truffles.of_building(b.id) == null and copy.truffles.dug.size() > 0, "and goes on after loading")
-	check(dig > 0 and days.size() >= 3 and not late, "once a day, home before the evening (%d days)" % days.size())
+	# unless a river keeps her from all the rest
+	var rest := sim.truffles._places(b).filter(func(tree: int) -> bool: return sim.truffles.left_at(tree) and not sim.truffles._barred.has(tree)).size()
+	check(dig > 0 and (days.size() >= 3 or rest == 0) and not late, "once a day, home before the evening (%d days)" % days.size())
 	var walked := sim.truffles.of_building(b.id)
 	check(walked == null and _all(sim, b) == expected and expected > 0, "all that was found is there, and only that: %d of %d" % [_all(sim, b), expected])
 	check(sim.truffles.around(b).y < before.y, "every place gives only once a year")

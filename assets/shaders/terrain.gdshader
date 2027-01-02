@@ -30,6 +30,8 @@ uniform float gale = 0.0;
 // trees while somebody walks (RegionView.see_through): what stands between the eye and them fades, cube by cube
 uniform vec3 eye = vec3(0.0);
 uniform vec3 who = vec3(0.0);
+// how wide the hole is at the figure: small while they work at a tree
+uniform float room = 1.15;
 #endif
 
 varying vec3 world_pos;
@@ -79,8 +81,10 @@ void fragment() {
 		float along = dot(world_pos - eye, way) / max(dot(way, way), 0.01);
 		float off = distance(world_pos, eye + way * clamp(along, 0.0, 1.0));
 		// wide before the camera, narrow at the figure; the edge is ragged in cubes of 20 cm
-		float r = mix(1.9, 1.15, clamp(along, 0.0, 1.0));
-		if (off < r + 0.45 * hash(floor(world_pos * 5.0 - world_normal * 0.05))) discard;
+		float r = mix(1.9, room, clamp(along, 0.0, 1.0));
+		// the tree they work at stays whole: what lies low, and what is right beside them
+		bool stays = room < 1.0 && (along > 0.68 || world_pos.y < who.y - 0.3) || world_pos.y < who.y - 0.55;
+		if (!stays && off < r + 0.45 * hash(floor(world_pos * 5.0 - world_normal * 0.05))) discard;
 	}
 #endif
 	col *= 0.92 + 0.16 * h;

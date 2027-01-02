@@ -1150,6 +1150,7 @@ const LINES: Dictionary[StringName, Array] = {
 		"Rodzina {rodzina} przyjmie dom. Może być mały!",
 		"Najbardziej lubię deszcz, kiedy słucham go spod dachu.",
 	],
+	&"wood_kept": ["To drewno jest na budowę. Tylko na nie patrzę. Z daleka.", "Gubernator kazał zostawić trochę na domy. No to zostawiam.", "Kłody są, ale nie dla nas. Ostrzę piłę i cierpliwość."],
 	&"no_input": [
 		"Ręce gotowe, tylko nie mam z czego robić.",
 		"Czekam na surowce. Już je prawie słyszę.",
@@ -1417,6 +1418,12 @@ const LINES: Dictionary[StringName, Array] = {
 		"Dziękujemy, {gub}! Będzie kolacja.",
 		"Sam kosz aż pachnie portem. To komplement, {gub}.",
 		"{Kto} z rybami! A mówili, że od rządzenia ręce są za czyste.",
+	],
+	&"hail_felled": [
+		"Leciiii! …No i leży. Ładnie leży, {gub}!",
+		"Drzewo padło, a kapelusz ani drgnął. Szacunek!",
+		"Ja raz powalił[em|am] większe. Ale nikt nie widział.",
+		"Ziemia się zatrzęsła, zupa też. Dobra robota!",
 	],
 	&"hail_chopping": [
 		"Ten kloc leży tu od zeszłego roku. Mówiliśmy na niego Uparciuch.",

@@ -123,6 +123,8 @@ System projektowany pod wydajność i duże populacje. **Logika symulacji ekonom
 Budynki produkują i przetwarzają surowce.
 
 - Las → Drwal → Tartak → Deski → Stolarz → Meble
+  - Las (po graniu autora od początku, 2027-01-02): drzew jest ok. trzy razy mniej, za to są półtora raza wyższe, a drwal ma z jednego dwa drewna. Dwa drzewa nigdy nie stoją
+    obok siebie, więc wszędzie da się przejść. Tartak i smolarnia zostawiają w składach drewno na budowy gracza (domyślnie 20; do wyboru 0, 20, 40, 80).
 - Pole zboża → Młyn → Mąka → Piekarnia → Chleb
 
 Każdy budynek ma: koszt budowy, wymagane surowce, wymaganą liczbę pracowników, czas produkcji, produkowane towary, ewentualne wymagania technologiczne.
@@ -431,6 +433,10 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
     Zazdrosna mewa siada przy koszu i tylko patrzy.
   - **Zrobione: rąbanie drewna** na pieńku przy chacie drwala. Kółko zwęża się na klocu i trzeba trafić w moment; czysty cios rozłupuje od razu, słabszy nadpęka.
     Przy każdej chacie leży codziennie 5 sękatych kloców, których drwale nie chcą ruszyć, więc gubernator nie podbiera im drewna. Szczapy liczą się dopiero w składzie.
+  - **Zrobione (2027-01-02): własne drzewo od pnia do szczap.** Przycisk „Zetnij” przy drzewie: kilka ciosów w pień na kółko, „Uwaga, leci!”, potem szybkie obrąbywanie gałęzi
+    i dwa cięcia na kłody. Kłody niesie się do chaty drwala i rąbie na pieńku po staremu (z jednej dwie szczapy, czyli 6 drewna z drzewa) albo oddaje prosto do składu (3 drewna).
+    Drzewo odrasta jak po drwalu, drzew w parku i zajętych przez drwali gubernator nie rusza. Gdy przy pieńku nie da się rąbać, gra mówi dlaczego.
+  - **W planie (życzenie autora 2027-01-02): gubernator w kuźni**, najbardziej wciągająca z prac: miech i kolor żaru, kucie na kowadle, hartowanie, szlifowanie, własne dzieła.
   - **Zrobione: noszenie skrzyń ze statku.** Ładunek królewskiego statku (oprócz jedzenia) czeka w skrzyniach na nabrzeżu i liczy się dopiero w składzie. Noszą go tragarze i gubernator,
     który nosi też złoto i towary z naszych i obcych statków przy pomostach. Czego nikt nie zdąży zanieść, donoszą marynarze przed odpłynięciem. Na skrzyni czasem jedzie mewa na gapę.
   - **Zrobione: ster okrętu w zatoce.** Przy naszym zacumowanym statku (każdym, od kutra po galeon) gubernator wchodzi na pokład, załoga wraca z karczmy i wyprowadza statek, a gracz steruje:

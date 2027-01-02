@@ -7,6 +7,9 @@ const WAVES_WALKING := 280.0
 ## 282 = the axe is in the log, 282.98 = over the head.
 const CHOPS := 282.0
 const HAT_OFF := 222.0
+## At a tree that stands, and at one that lies.
+const FELLS := 24.0
+const CUTS := 3.0
 const STRIDE_RUN := 2.5
 const WAVE := 2.2
 const NOD := 1.3
@@ -91,7 +94,7 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 	_wave = maxf(_wave - delta, 0.0)
 	_nod = maxf(_nod - delta, 0.0)
 	var phase := fmod(_wave * 1.6, 1.0) * 0.98
-	_tool_node.visible = work >= CHOPS and work < CHOPS + 1.0 or work >= BoardingView.GUARD and work < BoardingView.FLIES
+	_tool_node.visible = work >= CHOPS and work < CHOPS + 1.0 or work >= FELLS and work < FELLS + 1.0 or work >= CUTS and work < CUTS + 1.0 or work >= BoardingView.GUARD and work < BoardingView.FLIES
 	if work >= 0.0:
 		_pose = work
 	elif seat != null:

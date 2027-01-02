@@ -11,10 +11,8 @@ const STALK := Color("#4f8a35", 0.0)
 ## Flowers around a tree of the park.
 const FLOWERS := 7
 const SOIL := Color("#6b4a2e", 0.0)
-## Tops of the crowns (leafy, conifer) before scaling.
-const TOPS: Array[float] = [3.2, 4.6]
 ## A sapling is so tall against a grown tree.
-const SMALLEST := 0.2
+const SMALLEST := 0.14
 ## The young trees are drawn again after so many ticks.
 const EVERY := 60
 
@@ -126,14 +124,14 @@ func _draw_marks() -> void:
 	var map := _sim.region
 	for cell: int in _sim.forestry.fell:
 		var tree := FellingView.tree_at(map, cell)
-		var wide := 0.15 * tree.basis.x.length() + 0.025
+		var wide := (TreeMeshes.THICK + 0.02) * tree.basis.x.length() + 0.025
 		var y := 0.72 * tree.basis.y.length()
 		var one := MeshBuilder.new()
 		one.box(Vector3(-wide, y, -wide), Vector3(wide, y + 0.14, wide), RIBBON, true)
 		one.box(Vector3(wide - 0.02, y - 0.24, -0.09), Vector3(wide + 0.03, y + 0.02, -0.01), RIBBON, true)
 		one.box(Vector3(wide - 0.02, y - 0.17, 0.02), Vector3(wide + 0.03, y + 0.02, 0.1), RIBBON.darkened(0.12), true)
 		# in a thick wood nobody sees the trunks
-		var top := TOPS[map.kind_of(cell)] * tree.basis.y.length()
+		var top := TreeMeshes.TOPS[map.kind_of(cell)] * tree.basis.y.length()
 		one.box(Vector3(-0.035, top - 0.1, -0.035), Vector3(0.035, top + 0.85, 0.035), STAKE)
 		one.box(Vector3(0.035, top + 0.45, -0.02), Vector3(0.4, top + 0.83, 0.02), RIBBON, true)
 		one.box(Vector3(0.4, top + 0.55, -0.02), Vector3(0.6, top + 0.73, 0.02), RIBBON.darkened(0.08), true)

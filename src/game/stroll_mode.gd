@@ -57,6 +57,7 @@ var _store_name := ""
 var _offer_wait := 0.0
 var ship: HelmMode
 var seat := EngineSeat.new(self)
+var trees := TreeWork.new(self)
 var drift := DriftView.new()
 var fleet: FleetView
 var look: GovernorLook
@@ -89,6 +90,7 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	world.add_child(tackle)
 	logs.setup(sim, citizens._wood)
 	world.add_child(logs)
+	trees.setup(world, citizens._wood)
 	ship = HelmMode.new(self, fleet)
 	drift.setup(sim, citizens._wood)
 	world.add_child(drift)
@@ -98,6 +100,7 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	crate.gull.called.connect(func() -> void: _hear(&"gull"))
 	if sim.governor.crate_count > 0:
 		sim.submit(GovernorPutsCommand.new(false))  # saved in the middle of the way
+	sim.submit(GovernorLogsCommand.new(GovernorLogsCommand.What.DROP))
 	chopping.told.connect(controls.note)
 	chopping.hit.connect(_struck)
 	chopping.split.connect(_split)
@@ -174,6 +177,8 @@ func leave() -> void:
 	tackle.hide_all()
 	logs.hide_all()
 	crate.hide_all()
+	trees.hide_all()
+	sim.submit(GovernorLogsCommand.new(GovernorLogsCommand.What.DROP))
 	if sim.governor.crate_count > 0:
 		sim.submit(GovernorPutsCommand.new(false))
 	on = false
@@ -275,6 +280,9 @@ func _tap(at: Vector2) -> void:
 	if chopping.state == Chopping.State.AIM:
 		chopping.strike()
 		return
+	if trees.on():
+		trees.work.strike()
+		return
 	var id := citizens.person_at(at, rig.camera)
 	if id:
 		figure.nod()
@@ -311,9 +319,9 @@ func step(delta: float) -> void:
 			seat.step(stick, delta)
 			walker.speed = 0.0
 			stick = Vector2.ZERO
-		if stick.length() > 0.25:
+		if stick.length() > 0.25 and not trees.work.falling():
 			get_up()
-		if seat.on():
+		if seat.on() or trees.on():
 			pass
 		elif sits.is_empty() and not angling.busy() and _hut == null:
 			walker.step(right * stick.x + ahead * stick.y, wish[1], delta)
@@ -330,9 +338,9 @@ func step(delta: float) -> void:
 
 
 func _place(delta: float) -> void:
-	var holds := angling.busy() or angling.fish > 0 or chopping.wood > 0
+	var holds := angling.busy() or angling.fish > 0 or chopping.wood > 0 or trees.carried() > 0
 	if not seat.on():
-		figure.work = GovernorView.CHOPS + 0.98 * chopping.lift() if _hut else -1.0
+		figure.work = GovernorView.CHOPS + 0.98 * chopping.lift() if _hut else trees.pose()
 	figure.show_at(walker, delta, _seat() if not sits.is_empty() else null, holds or _crate() > 0)
 	if _hut:
 		figure.position.y = _stand.y
@@ -341,10 +349,14 @@ func _place(delta: float) -> void:
 	if tackle.show_at(angling, body, citizens._water_y(), not sits.is_empty() or figure.waves() and walker.speed < 0.25, delta):
 		_hear(&"gull")
 	crate.show_at(sim.governor.crate_good, body, walker.speed, walker.running, PortLifeView.night_of(sim) < 0.5 and not sim.weather.rough(), delta)
+	trees.show_at(body)
 	logs.show_at(chopping, body, _block, _hut != null, delta)
 	controls.float_at = _block + Vector3(0, 0.3, 0) if chopping.state == Chopping.State.AIM else tackle.float_at
 	controls.ring = chopping.ring()
-	controls.ring_fits = chopping.would() == Chopping.Hit.CLEAN
+	if trees.on() and trees.work.ring() != INF and walker.speed == 0.0:
+		controls.float_at = trees.aims_at()
+		controls.ring = trees.work.ring()
+	controls.ring_fits = (trees.work.would() if trees.on() else chopping.would()) == Chopping.Hit.CLEAN
 	rig.target = at
 	_surroundings()
 
@@ -355,7 +367,7 @@ func _surroundings() -> void:
 	citizens.walker = at
 	gulls.walker = at
 	birds.walker = at
-	region.look_through(rig.camera.global_position, at + Vector3(0, 1.0, 0))
+	region.look_through(rig.camera.global_position, at + Vector3(0, 1.0, 0), 0.25 if trees.on() else 1.15)
 	citizens.roads.walls.towers.look_in(rig.camera.global_position, at)
 
 
@@ -374,11 +386,13 @@ func act() -> void:
 		seat.leave()
 	elif angling.busy():
 		angling.strike()
+	elif trees.on():
+		trees.work.strike()
 	elif _hut:
 		if chopping.busy():
 			chopping.strike()
 		else:
-			chopping.start()
+			_next_log()
 	elif not sits.is_empty():
 		get_up()
 	elif _windlass():
@@ -389,6 +403,8 @@ func act() -> void:
 		seat.man(seat.near())
 	elif _tower_way() != TowerWay.NONE:
 		_climb()
+	elif trees.at_hut():
+		_lay_logs()
 	elif _at_store():
 		_hand_over()
 	elif _landing and _load() == 0:
@@ -407,6 +423,10 @@ func act() -> void:
 		board_wanted.emit(false)
 	elif _can_chop():
 		_take_axe()
+	elif _load() == 0 and trees.trunk() >= 0:
+		_to_trunk(trees.trunk())
+	elif _load() == 0 and trees.tree(_tree_reach()) >= 0:
+		trees.begin(trees.tree(_tree_reach()))
 	elif not angling.full() and chopping.wood + _crate() == 0:
 		_fish()
 	_offer_wait = 0.0
@@ -417,6 +437,7 @@ func get_up() -> void:
 	sits = []
 	angling.stop()
 	chopping.stop()
+	trees.leave()
 	_hut = null
 	logs.hut = 0
 
@@ -492,10 +513,61 @@ func _climb() -> void:
 
 ## A block with logs is near, and the hands are free for it.
 func _can_chop() -> bool:
-	if angling.fish + _crate() > 0 or chopping.full():
-		return false
+	return logs.hut_near(walker.at, AT_BLOCK) != null and _why_not() == ""
+
+
+## At a block: why they cannot chop there now ("" = they can, or there is no block). Said aloud, or nobody knows what is wrong.
+func _why_not() -> String:
 	var b := logs.hut_near(walker.at, AT_BLOCK)
-	return b != null and sim.governor.knots(b.id) > 0 and _stand_at(b) != Vector3.INF
+	if b == null:
+		return ""
+	if angling.fish + _crate() + trees.carried() > 0:
+		return "Masz zajęte ręce. Najpierw zanieś to, co niesiesz."
+	chopping.gives = sim.governor.gives(b.id)
+	if chopping.full():
+		return "Więcej szczap nie uniesiesz. Zanieś je do składu."
+	if sim.governor.to_split(b.id) <= 0:
+		return "Kloce na dziś się skończyły. Zetnij drzewo i przynieś tu kłody albo zajrzyj jutro rano."
+	if _stand_at(b) == Vector3.INF:
+		return "Nie ma jak stanąć przy pieńku, coś zasłania dojście."
+	return ""
+
+
+## At the water a tree has to be right beside them: they may want to fish.
+func _tree_reach() -> float:
+	return 1.25 if _water() != INF else TreeWork.AT_TREE
+
+
+func _next_log() -> void:
+	chopping.gives = sim.governor.gives(_hut.id)
+	chopping.start()
+
+
+func _lay_logs() -> void:
+	if _asked == sim.tick:
+		return
+	_asked = sim.tick
+	sim.submit(GovernorLogsCommand.new(GovernorLogsCommand.What.LAY, logs.hut_near(walker.at, AT_BLOCK).id))
+	controls.note("Kłody leżą przy pieńku. Teraz je porąb: z jednej są dwie szczapy!")
+	_hear(&"load_down")
+	figure.nod()
+
+
+func _to_trunk(cell: int) -> void:
+	if trees.half_done(cell):
+		trees.go_on(cell)
+	elif _asked != sim.tick:
+		_asked = sim.tick
+		sim.submit(GovernorLogsCommand.new(GovernorLogsCommand.What.TAKE, cell))
+		walker.speed = 0.0
+		_hear(&"load_down")
+
+
+## Somebody near has something to say about it.
+func say_near(reach: float, what: StringName) -> void:
+	for id: int in _around(reach):
+		if speech.hail(id, false, what):
+			return
 
 
 ## The nearest place to stand at the block of a hut (INF = both are taken).
@@ -538,7 +610,7 @@ func _take_axe() -> void:
 			rig.yaw = wrapf(yaw, -PI, PI)
 	rig._shown_yaw = rig.yaw - wrapf(rig.yaw - rig._shown_yaw, -PI, PI)
 	rig.walk_pitch = maxf(rig.walk_pitch, 0.32)
-	chopping.start()
+	_next_log()
 
 
 func _struck(how: Chopping.Hit) -> void:
@@ -614,7 +686,7 @@ func _crate() -> int:
 
 ## All that is in their arms; it is always one kind.
 func _load() -> int:
-	return angling.fish + chopping.wood + _crate()
+	return angling.fish + chopping.wood + _crate() + trees.carried()
 
 
 ## The nearest place with goods from a ship within so many metres (0 = none).
@@ -655,6 +727,14 @@ func _at_store() -> bool:
 func _hand_over() -> void:
 	if _crate() > 0:
 		_put_crate()
+		return
+	if trees.carried() > 0:
+		if _asked != sim.tick:
+			_asked = sim.tick
+			controls.note("%s: drewno +%d. Dziękujemy!" % [_store_name, trees.carried()])
+			sim.submit(GovernorLogsCommand.new(GovernorLogsCommand.What.STORE))
+			trees.put_down(_before_the_feet())
+			_thanked(&"hail_wood")
 		return
 	var fish := angling.fish > 0
 	var count := angling.fish if fish else chopping.wood
@@ -743,6 +823,8 @@ func _work(delta: float) -> void:
 				for id: int in _around(9.0):
 					if sim.population.citizens[id].stage != Citizen.Stage.CHILD and speech.hail(id, false, &"hail_chopping"):
 						break
+	if not panel.visible and controls.visible:
+		trees.step(delta)
 	if angling.busy():
 		walker.yaw = lerp_angle(walker.yaw, _fish_yaw, 1.0 - exp(-delta * 8.0))
 		if not panel.visible and controls.visible:
@@ -760,7 +842,7 @@ func _work(delta: float) -> void:
 				if speech.hail(id, false, &"hail_gull"):
 					break
 	_offer_wait -= delta
-	if _offer_wait > 0.0 and not angling.busy() and _hut == null:
+	if _offer_wait > 0.0 and not angling.busy() and _hut == null and not trees.on():
 		return
 	_offer_wait = 0.2
 	_offer()
@@ -777,6 +859,9 @@ func _offer() -> void:
 	if _hut:
 		_offer_chopping()
 		return
+	if trees.on():
+		trees.offer()
+		return
 	if _load() > 0:
 		_find_store()
 	_landing = _cargo(AT_CARGO) if _load() == 0 else 0
@@ -791,6 +876,8 @@ func _offer() -> void:
 		controls.offer("Do machiny" if seat.near().kind != CastleEngine.Kind.CANNON else "Do działa", UiTheme.icon("good_cannon"))
 	elif _tower_way() != TowerWay.NONE:
 		controls.offer(TOWER_WORDS[_tower_way()], UiTheme.symbol("castle"))
+	elif trees.at_hut():
+		controls.offer("Połóż", UiTheme.symbol("axe"))
 	elif _at_store():
 		controls.offer("Oddaj", UiTheme.symbol("crate"))
 	elif _landing:
@@ -803,14 +890,25 @@ func _offer() -> void:
 		controls.offer("Zlecenia", UiTheme.symbol("sword"))
 	elif _can_chop():
 		controls.offer("Rąb", UiTheme.symbol("axe"))
+	elif _load() == 0 and trees.trunk() >= 0:
+		controls.offer("Obrób" if trees.half_done(trees.trunk()) else "Weź kłody", UiTheme.symbol("axe"))
+	elif _load() == 0 and trees.tree(_tree_reach()) >= 0:
+		controls.offer("Zetnij", UiTheme.symbol("axe"))
 	elif not angling.full() and chopping.wood + _crate() == 0 and _water() != INF:
 		controls.offer("Łów", fish)
 	else:
 		controls.offer("")
-	if _load() > 0 and _store >= 0:
+	var hut := trees.hut() if trees.carried() > 0 else null
+	if hut and not _at_store():
+		var to := hut.middle() - walker.at
+		var ahead := Vector2(-sin(rig.yaw), -cos(rig.yaw))
+		controls.task("Kłody: %d. Zanieś do chaty drwala, %d m (albo prosto do składu)" % [trees.carried(), roundi(to.length())], ahead.angle_to(to))
+	elif _load() > 0 and _store >= 0:
 		var to := Walk.centre(_store, sim.region.size) - walker.at
 		var ahead := Vector2(-sin(rig.yaw), -cos(rig.yaw))
-		controls.task("%s: %d. Zanieś: %s, %d m" % ["Ryby" if angling.fish else "Drewno" if chopping.wood else "Skrzynia (%s)" % _in_crate(), _load(), _store_name, roundi(to.length())], ahead.angle_to(to))
+		controls.task("%s: %d. Zanieś: %s, %d m" % ["Ryby" if angling.fish else "Kłody" if trees.carried() else "Drewno" if chopping.wood else "Skrzynia (%s)" % _in_crate(), _load(), _store_name, roundi(to.length())], ahead.angle_to(to))
+	elif controls.offered() == "" or controls.offered() in ["Łów", "Zetnij"]:
+		controls.task(_why_not())
 	else:
 		controls.task("")
 
@@ -823,15 +921,16 @@ func _at_board() -> bool:
 
 func _offer_chopping() -> void:
 	var axe := UiTheme.symbol("axe")
-	var left := sim.governor.knots(_hut.id)
+	var own: int = sim.governor.laid.get(_hut.id, 0)
+	var left := sim.governor.to_split(_hut.id)
 	if chopping.busy():
 		controls.offer("Rąb!", axe, false, true)
 		controls.task("Szczapy: %d z %d. Rąb, gdy kółka się zejdą." % [chopping.wood, GovernorDeeds.LOAD])
 	elif left > 0:
 		controls.offer("Następny", axe)
-		controls.task("Szczapy: %d. Sękatych kloców: %d. Odejdź, żeby je zanieść." % [chopping.wood, left])
+		controls.task("Szczapy: %d. %s: %d. Odejdź, żeby je zanieść." % [chopping.wood, "Twoich kłód" if own else "Sękatych kloców", left])
 	else:
-		controls.note("Koniec kloców na dziś. Rano drwale podrzucą nowe, bez obaw.")
+		controls.note("Koniec kloców na dziś. Rano drwale podrzucą nowe, a kłody możesz przynieść z lasu.")
 		get_up()
 
 

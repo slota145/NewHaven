@@ -7,7 +7,7 @@ extends RefCounted
 ## middle of the work it falls, then it is cut up, and somebody carries the logs to the hut: only there they
 ## count as wood. Trees grow back after some days. Fishers catch their fish themselves (RoutineSystem); here is only the state. Where the goods come from and go to is logistics' job, not this one.
 
-enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP, NO_PIGS, NO_COWS, WINTERING, NO_HORSES, SHIP_COMES }
+enum Status { NONE, WORKING, NO_INPUT, NO_TREES, OUTPUT_FULL, PAUSED, OFF_HOURS, NO_WORKERS, CLOSED, NO_ORDER, LAUNCH, NO_CUTTER, NO_PIER, SMALL_CREW, NO_GAME, OFF_SEASON, GROWING, FALLOW, NO_HENS, NO_SHEEP, NO_PIGS, NO_COWS, WINTERING, NO_HORSES, SHIP_COMES, WOOD_KEPT }
 const STATUS_TEXT := {
 	Status.NONE: "",
 	Status.WORKING: "Pracuje",
@@ -33,6 +33,7 @@ const STATUS_TEXT := {
 	Status.NO_COWS: "Czeka na pierwsze krowy",
 	Status.NO_HORSES: "Czeka na pierwsze konie",
 	Status.SHIP_COMES: "Czeka, aż okręt stanie na pochylni",
+	Status.WOOD_KEPT: "Zostawia drewno na budowę",
 	Status.WINTERING: "Pszczoły zimują w ulach",
 }
 ## Statuses that need the player's attention (the view marks the building).
@@ -169,6 +170,8 @@ static func wanted(b: Building, def: BuildingDef, good: StringName) -> int:
 		return def.third_inputs[good]
 	if not def.recipe_inputs.has(good):
 		return maxi(maxi(def.second_inputs.get(good, 0), def.third_inputs.get(good, 0)), def.fourth_inputs.get(good, 0)) * 3
+	if def.id == &"sawmill" and good == TimberReserve.WOOD:
+		return TimberReserve.AT_MILL
 	return buffer_limit(def, def.recipe_inputs, good)
 
 
@@ -303,7 +306,7 @@ func _make(b: Building, def: BuildingDef, working_hours: bool) -> Status:
 					b.recipe = next
 					break
 		if not _enough(b, recipe) or not def.second_inputs.is_empty() and _dug_enough(b, def, recipe, outputs(b, def)):
-			return Status.NO_INPUT
+			return Status.WOOD_KEPT if _sim.timber.holds_back(def) else Status.NO_INPUT
 		if not _output_room(b, def):
 			return Status.OUTPUT_FULL
 		for good: StringName in recipe:
@@ -386,13 +389,7 @@ func _cut(b: Building, def: BuildingDef, all: int) -> Status:
 		if _at_tree(b) == null:
 			return Status.WORKING
 		b.felled_tick = _sim.tick
-		var for_good := _sim.forestry.felled(b.target)
-		_sim.region.removed_trees[b.target] = true
-		_sim.paths.tree_changed(b.target)
-		_sim.events.trees_removed.emit(PackedInt32Array([b.target]))
-		if not for_good:
-			_sim.scheduler.schedule(_sim.tick + _sim.balance.tree_regrow_days * GameCalendar.MINUTES_PER_DAY,
-				REGROW_EVENT, {"cell": b.target})
+		fell(b.target)
 	if b.work < all:
 		return Status.WORKING
 	if not _output_room(b, def):
@@ -405,6 +402,17 @@ func _cut(b: Building, def: BuildingDef, all: int) -> Status:
 		release(b)
 		_sim.routine.bring_wood(c, b)
 	return Status.WORKING
+
+
+## A tree goes down; some days later there is a new one, unless the player wanted it away.
+func fell(cell: int) -> void:
+	var for_good := _sim.forestry.felled(cell)
+	_sim.region.removed_trees[cell] = true
+	_sim.paths.tree_changed(cell)
+	_sim.events.trees_removed.emit(PackedInt32Array([cell]))
+	if not for_good:
+		_sim.scheduler.schedule(_sim.tick + _sim.balance.tree_regrow_days * GameCalendar.MINUTES_PER_DAY,
+			REGROW_EVENT, {"cell": cell})
 
 
 ## Somebody of the building who stands at its tree now (null = nobody); turn: which one, when there are more.
@@ -427,7 +435,7 @@ static func cut_share(b: Building, def: BuildingDef) -> float:
 
 ## Keeps a tree to cut: the chosen one while it stands, else the nearest free one in range.
 func _has_target(b: Building, def: BuildingDef) -> bool:
-	if b.target >= 0 and b.felled_tick < 0 and _sim.region.has_tree(b.target) and not _sim.park.has(b.target):
+	if b.target >= 0 and b.felled_tick < 0 and b.target != _sim.governor.tree and _sim.region.has_tree(b.target) and not _sim.park.has(b.target):
 		return true
 	if b.felled_tick >= 0:
 		if b.target >= 0 and _sim.buildings.at(_pos(b.target)) == 0 and not _sim.roads.has(b.target):
@@ -534,7 +542,7 @@ func _on_regrow(event: Dictionary) -> void:
 	@warning_ignore("integer_division")
 	if _sim.buildings.at(Vector2i(cell % map.size, cell / map.size)) != 0 or _sim.roads.has(cell):
 		return  # something was built there meanwhile
-	if _sim.paths.levels.has(cell) or _reserved.has(cell) or _sim.gardens.cells.has(cell):  # a path leads there, somebody has a garden or the old one still lies there: look again tomorrow
+	if _sim.paths.levels.has(cell) or _reserved.has(cell) or _sim.gardens.cells.has(cell) or _sim.governor.trunks.has(cell):  # a path leads there, somebody has a garden or the old one still lies there: look again tomorrow
 		_sim.scheduler.schedule(_sim.tick + GameCalendar.MINUTES_PER_DAY,
 			REGROW_EVENT, {"cell": cell})
 		return

@@ -70,7 +70,7 @@ func _fell() -> void:
 	var wood := sim.stockpile.amount(&"wood")
 	sim.submit(OrderTreesCommand.new(Forestry.Kind.FELL, cells))
 	sim.step()
-	check(trees > 8 and sim.forestry.fell.size() == trees, "all trees there are marked (%d)" % trees)
+	check(trees >= 8 and sim.forestry.fell.size() == trees, "all trees there are marked (%d)" % trees)
 	var crew := 0
 	var stood := true
 	var saved := false
@@ -93,7 +93,7 @@ func _fell() -> void:
 	check(saved and stood, "a tree falls only under the axe")
 	check(crew > 1 and crew <= sim.forestry.most(), "some do it, not all (%d)" % crew)
 	check(_trees_in(sim, cells) == 0, "the place is clear (%d days)" % ((sim.tick - 480) / DAY))
-	check(sim.stockpile.amount(&"wood") - wood == trees, "their wood is in the store (%d of %d)" % [sim.stockpile.amount(&"wood") - wood, trees])
+	check(sim.stockpile.amount(&"wood") - wood == trees * 2, "their wood is in the store (%d of %d)" % [sim.stockpile.amount(&"wood") - wood, trees * 2])
 	for i: int in 4 * DAY:
 		sim.step()
 	check(_trees_in(sim, cells) == 0 and sim.production.stumps().is_empty(), "nothing grows back")

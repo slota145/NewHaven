@@ -18,8 +18,6 @@ const SCARE := 3.2
 const SCARECROW := 3.6
 const GEESE_HIGH := 24.0
 const SIZES: Array[float] = [0.42, 0.42, 0.4, 0.62, 1.15]
-## Top of a tree over its place, before scaling (leafy, conifer).
-const TOPS: Array[float] = [3.2, 4.6]
 
 enum State { SIT, FLY, PECK, AWAY }
 
@@ -400,7 +398,7 @@ func _scared(at: Vector2) -> bool:
 func _top(tree: int) -> Vector3:
 	var at := FellingView.tree_at(_sim.region, tree)
 	var i: int = _sim.region._tree_lookup().get(tree, 0)
-	return at.origin + Vector3(0, TOPS[_sim.region.tree_kinds[i]] * at.basis.y.length() + 0.07, 0)
+	return at.origin + Vector3(0, TreeMeshes.TOPS[_sim.region.tree_kinds[i]] * at.basis.y.length() + 0.07, 0)
 
 
 ## Top of what stands at the place: ground, water, a roof or a tree (m).

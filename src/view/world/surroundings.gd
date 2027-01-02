@@ -153,6 +153,6 @@ static func crown(b: MeshBuilder, world_seed: int, x: int, z: int, block: int, t
 	# no two alike, or a forest would look like a chessboard
 	var other := RegionGenerator.hash01(world_seed + 24, x, z)
 	var w := block * lerpf(0.3, 0.46, other) * clampf(sqrt(full), 0.5, 1.0)
-	var h := 2.2 + 2.4 * r
-	b.box(mid + Vector3(-w, 0.9, -w), mid + Vector3(w, h, w), color)
-	b.box(mid + Vector3(-w * 0.6, h, -w * 0.6), mid + Vector3(w * 0.6, h + (2.4 if conifer else 1.1), w * 0.6), color)
+	var h := 3.4 + 3.2 * r
+	b.box(mid + Vector3(-w, 1.3, -w), mid + Vector3(w, h, w), color)
+	b.box(mid + Vector3(-w * 0.6, h, -w * 0.6), mid + Vector3(w * 0.6, h + (3.2 if conifer else 1.5), w * 0.6), color)

@@ -90,6 +90,7 @@ static func generate(world_seed: int, size: int, version: int = RegionShape.LATE
 				var conifer := hash01(world_seed + 11, x, z) < (0.7 if h * STEP > 5.0 else 0.25)
 				map.tree_kinds.append(RegionMap.TREE_CONIFER if conifer else RegionMap.TREE_LEAFY)
 	map.terrain = terrain
+	_thin(map)
 	return map
 
 
@@ -162,6 +163,37 @@ static func _coast(map: RegionMap, shape: CoastShape) -> void:
 				var conifer := hash01(world_seed + 11, x, z) < clampf(0.12 + (h * STEP - 3.5) * 0.16, 0.12, 0.95)
 				map.tree_kinds.append(RegionMap.TREE_CONIFER if conifer else RegionMap.TREE_LEAFY)
 	map.terrain = terrain
+	_thin(map)
+
+
+## Trees have grown big, so fewer of them make a wood: of neighbours only one stays. So no two stand side by side, and one
+## can walk everywhere between them. This goes for old games too; what was there once: RegionMap.thinned_cells.
+static func _thin(map: RegionMap) -> void:
+	var size := map.size
+	var marks := PackedByteArray()
+	marks.resize(size * size)
+	var n := map.tree_cells.size()
+	for i: int in n:
+		var cell := map.tree_cells[i]
+		marks[cell] = 1 + ((cell * 40503 + (cell ^ map.world_seed) * 30011) >> 4) % 255
+	var cells := PackedInt32Array()
+	var kinds := PackedByteArray()
+	var last := size - 1
+	for i: int in n:
+		var cell := map.tree_cells[i]
+		var own := marks[cell]
+		var x := cell % size
+		# before it in the list only a greater mark wins, behind it an equal one does too
+		if x > 0 and marks[cell - 1] > own or x < last and marks[cell + 1] >= own \
+				or cell >= size and (marks[cell - size] > own or x > 0 and marks[cell - size - 1] > own or x < last and marks[cell - size + 1] > own) \
+				or cell < size * last and (marks[cell + size] >= own or x > 0 and marks[cell + size - 1] >= own or x < last and marks[cell + size + 1] >= own):
+			map.thinned_cells.append(cell)
+			map.thinned_kinds.append(map.tree_kinds[i])
+		else:
+			cells.append(cell)
+			kinds.append(map.tree_kinds[i])
+	map.tree_cells = cells
+	map.tree_kinds = kinds
 
 
 ## Whether the sea is within r cells: straight south, in newer regions (with bays) also to the sides.

@@ -11,8 +11,8 @@ enum Kind { FELL, PLANT, PARK }
 enum Sort { MIXED, LEAFY, CONIFER }
 
 ## Ticks until a tree falls, and to cut it up then. Planting takes so long.
-const FALL := 34
-const CUT_UP := 26
+const FALL := 40
+const CUT_UP := 32
 const PLANTING := 34
 ## Days until a planted tree is grown.
 const GROWS := 5
@@ -298,8 +298,12 @@ func _next(c: Citizen) -> bool:
 	return false
 
 
-## Somebody works there or goes there.
+## Somebody works there or goes there, the governor included.
 func claimed(cell: int) -> bool:
+	return cell == _sim.governor.tree or at_work(cell)
+
+
+func at_work(cell: int) -> bool:
 	for j: Job in jobs.values():
 		if j.cell == cell:
 			return true

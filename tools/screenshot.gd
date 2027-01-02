@@ -139,6 +139,19 @@ func _run() -> void:
 		await _stroll(game, out, part)
 		quit()
 		return
+	if part == "timber_ui":
+		var sim: Simulation = game.runner.simulation
+		var id := _place_apart(sim, &"sawmill")
+		sim.stockpile.amounts[&"wood"] = 18
+		for i: int in 300:
+			sim.step()
+		_arrive(game)
+		_look(game, sim.region.index(floori(sim.buildings.buildings[id].middle().x), floori(sim.buildings.buildings[id].middle().y)), -28.0, 20.0)
+		game.building_panel.show_building(id)
+		await _frames(20)
+		_save(out, "timber")
+		quit()
+		return
 	if part.begins_with("park"):
 		await _in_park(game, out, part)
 		return
@@ -3578,6 +3591,98 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		await _frames(3)
 		_save(out, "chop_carry")
 		print("triangles wood ", mode.chopping.wood, " ", mode._store_name)
+		return
+	if part.begins_with("stroll_lumber"):
+		# part: stroll_lumber (leafy) or stroll_lumber_fir
+		var hut: Building = sim.buildings.buildings[_place_apart(sim, &"woodcutter")]
+		_hour(sim, 11)
+		_arrive(game)
+		game._message_left = 0.0
+		var wanted := RegionMap.TREE_CONIFER if part.ends_with("fir") else RegionMap.TREE_LEAFY
+		var cells := Array(sim.region.tree_cells).filter(func(c: int) -> bool: return sim.region.kind_of(c) == wanted and sim.region.terrain[c] == RegionMap.FOREST and sim.region.has_tree(c))
+		cells.sort_custom(func(a: int, c: int) -> bool: return Walk.centre(a, sim.region.size).distance_to(hut.middle()) < Walk.centre(c, sim.region.size).distance_to(hut.middle()))
+		var tree := -1
+		for c: int in cells:
+			if mode.on:
+				mode.walker.start(Walk.centre(c, sim.region.size) + Vector2(0.9, 0.9))
+			else:
+				mode.enter(Walk.centre(c, sim.region.size) + Vector2(0.9, 0.9))
+			tree = mode.trees.tree()
+			if tree >= 0:
+				break
+		await go.call(Vector2.ZERO, false, 1.2)
+		await _frames(3)
+		_save(out, "a_offer")
+		print("offered ", mode.controls.offered(), " tree ", tree)
+		mode.act()
+		sim.step()
+		var seen: Dictionary[String, bool] = {}
+		for i: int in 1500:
+			var l := mode.trees.work
+			if not mode.trees.on():
+				break
+			var shot := ""
+			if l.state == Lumbering.State.AIM and l.would() == Chopping.Hit.CLEAN and mode.walker.speed == 0.0:
+				shot = "b_aim" if l.stage == Lumbering.Stage.STANDS else "g_cut"
+				if l.stage == Lumbering.Stage.STANDS and l.damage > 5:
+					shot = "c_notch"
+				if not seen.has(shot):
+					seen[shot] = true
+					await _frames(3)
+					_save(out, shot)
+				mode.act()
+			elif l.state == Lumbering.State.FALL:
+				shot = "d_falls" if l.part > 0.45 and l.part < 0.62 else "e_down" if l.part > 0.8 else ""
+			elif l.state == Lumbering.State.LIMB and mode.walker.speed == 0.0:
+				if l.gone >= 2:
+					shot = "f_limbs"
+				mode.act()
+			if i % 8 == 0:
+				sim.step()
+			mode.step(0.04)
+			game.rig._process(0.04)
+			if shot != "" and not seen.has(shot):
+				seen[shot] = true
+				await _frames(3)
+				_save(out, shot)
+		await go.call(Vector2.ZERO, false, 0.5)
+		await _frames(3)
+		_save(out, "h_logs")
+		print("offered ", mode.controls.offered(), " trunks ", sim.governor.trunks)
+		mode.act()
+		sim.step()
+		await go.call(Vector2(0, 1), false, 1.0)
+		await _frames(3)
+		_save(out, "i_carry")
+		var p := ChoppingView.stands(hut)[0]
+		mode.walker.start(Vector2(p.x, p.z) + Vector2(0.2, 0.5))
+		await go.call(Vector2.ZERO, false, 0.6)
+		print("offered ", mode.controls.offered(), " logs ", sim.governor.logs)
+		mode.act()
+		sim.step()
+		await go.call(Vector2.ZERO, false, 1.0)
+		await _frames(3)
+		_save(out, "j_laid")
+		print("offered ", mode.controls.offered(), " laid ", sim.governor.laid)
+		mode.act()
+		for i: int in 900:
+			var c := mode.chopping
+			if c.state == Chopping.State.AIM and c.would() == Chopping.Hit.CLEAN:
+				mode.act()
+			elif not c.busy() and mode._hut:
+				if c.wood >= 4:
+					break
+				mode.act()
+			if i % 6 == 0:
+				sim.step()
+			if c.state == Chopping.State.SPLIT and c.part > 0.5 and not seen.has("k"):
+				seen["k"] = true
+				await _frames(3)
+				_save(out, "k_split")
+			mode.step(0.04)
+			game.rig._process(0.04)
+		await _frames(3)
+		_save(out, "l_heap")
 		return
 	if part == "stroll_tail":
 		_hour(sim, 11)

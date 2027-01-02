@@ -56,7 +56,7 @@ func _until_minute(sim: Simulation, minute: int) -> void:
 func _defs() -> void:
 	var wc: BuildingDef = defs.building(&"woodcutter")
 	var sm: BuildingDef = defs.building(&"sawmill")
-	check(wc.produces() and wc.harvest == &"tree" and wc.recipe_outputs == {&"wood": 1}, "woodcutter: trees -> wood")
+	check(wc.produces() and wc.harvest == &"tree" and wc.recipe_outputs == {&"wood": 2}, "woodcutter: trees -> wood")
 	check(sm.produces() and sm.recipe_inputs == {&"wood": 1} and sm.recipe_outputs == {&"planks": 2}, "sawmill: 1 wood -> 2 planks")
 	check(not defs.building(&"house_small").produces(), "a house produces nothing")
 
@@ -100,7 +100,8 @@ func _sawmill() -> void:
 		sim.step()
 	check(b.work == night_work and b.status == ProductionSystem.Status.OFF_HOURS, "no work after hours")
 
-	# out of wood
+	# out of wood (nothing is kept for building here)
+	sim.timber.kept = 0
 	sim.stockpile.amounts[&"wood"] = 0
 	b.input.clear()
 	_until_minute(sim, sim.balance.work_start_minute)
@@ -152,9 +153,10 @@ func _woodcutter() -> void:
 	@warning_ignore("integer_division")
 	var per_day := (sim.balance.work_end_minute - sim.balance.work_start_minute) / def.recipe_time
 	# walking there and carrying the logs back takes the time of one tree
-	var made := _all_wood(sim, b) - wood
-	check(made == per_day or made == per_day - 1, "a day of work: about %d wood (%d)" % [per_day, made])
-	check(cut.size() + lay - made == (1 if b.felled_tick >= 0 else 0) and sim.production.trees_in_radius(c, def.work_radius) == trees - cut.size(), "one tree cut per wood")
+	@warning_ignore("integer_division")
+	var made := (_all_wood(sim, b) - wood) / def.recipe_outputs[&"wood"]
+	check(made == per_day or made == per_day - 1, "a day of work: about %d trees (%d)" % [per_day, made])
+	check(cut.size() + lay - made == (1 if b.felled_tick >= 0 else 0) and sim.production.trees_in_radius(c, def.work_radius) == trees - cut.size(), "each of them gives two wood")
 	per_day = cut.size()
 	var first := cut[0]
 	var map := sim.region
@@ -207,7 +209,7 @@ func _chain() -> void:
 	sim.stockpile.amounts[&"planks"] = 0
 	for i: int in GameCalendar.MINUTES_PER_DAY * 2:
 		sim.step()
-	check(sim.stockpile.amount(&"planks") > 10, "woodcutters + sawmill: planks from trees (%d)" % sim.stockpile.amount(&"planks"))
+	check(sim.stockpile.amount(&"planks") >= 6 and sim.stockpile.amount(&"wood") >= TimberReserve.USUAL - 4, "woodcutters + sawmill: planks from trees (%d), and wood is left for building (%d)" % [sim.stockpile.amount(&"planks"), sim.stockpile.amount(&"wood")])
 
 
 func _save_load() -> void:

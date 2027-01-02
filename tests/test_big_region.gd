@@ -35,7 +35,18 @@ func _same_land() -> void:
 	var h := 0
 	for v: int in [1, 2, 3]:
 		var m := RegionGenerator.generate(4242 + v, 128, v)
-		h = hash([h, m.heights, m.terrain, m.crags, m.tree_cells, m.tree_kinds])
+		# with the trees that are thinned out since then
+		var kinds: Dictionary[int, int] = {}
+		for i: int in m.tree_cells.size():
+			kinds[m.tree_cells[i]] = m.tree_kinds[i]
+		for i: int in m.thinned_cells.size():
+			kinds[m.thinned_cells[i]] = m.thinned_kinds[i]
+		var cells := PackedInt32Array(kinds.keys())
+		cells.sort()
+		var sorts := PackedByteArray()
+		for c: int in cells:
+			sorts.append(kinds[c])
+		h = hash([h, m.heights, m.terrain, m.crags, cells, sorts])
 	check(h == 477078393, "regions of older games are exactly what they were (%d)" % h)
 
 

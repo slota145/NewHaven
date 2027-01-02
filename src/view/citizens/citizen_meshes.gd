@@ -301,11 +301,11 @@ static func load_of(good: StringName) -> ArrayMesh:
 			b.box(Vector3(-0.1, -0.12, -0.1), Vector3(0.1, 0.03, 0.1), Color("#5d3d25", 0.0), true)
 			var small := MeshBuilder.new()
 			if good == &"sapling":
-				small.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, 1.5, 0.15), Color(TreeMeshes.TRUNK, 0.0))
+				small.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, TreeMeshes.LEAVES + 0.1, 0.15), Color(TreeMeshes.TRUNK, 0.0))
 				for box: Array in TreeMeshes.LEAFY_CROWN:
 					small.box(box[0], box[1], Color(TreeMeshes.LEAFY, 1.0), true)
 			else:
-				small.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, 1.0, 0.15), Color(TreeMeshes.TRUNK, 0.0))
+				small.box(Vector3(-0.15, 0.0, -0.15), Vector3(0.15, TreeMeshes.NEEDLES + 0.1, 0.15), Color(TreeMeshes.TRUNK, 0.0))
 				for i: int in TreeMeshes.CONIFER_WIDTHS.size():
 					var box := TreeMeshes._crown_box(RegionMap.TREE_CONIFER, i)
 					small.box(box[0], box[1], Color(TreeMeshes.CONIFER, 0.5), true)

@@ -815,6 +815,8 @@ func _process(delta: float) -> void:
 			_show_cat(cat[0], cat[1], cat[2])
 		_show_lodges()
 		_show_trays()
+		if felling and felling.governors:
+			_governor_fells()
 	_levels_hold = false
 	_carts.visible_instance_count = carts_shown
 	_horses.finish()
@@ -1374,6 +1376,21 @@ func _chop(c: Citizen, time: float, phase: float, at: Vector3, yaw: float) -> fl
 	return kind + phase
 
 
+## Seconds since the governor's axe hit, and where the chips fly from.
+var governor_hit := 9.0
+var governor_chips := Vector4.ZERO
+
+
+func _governor_fells() -> void:
+	var cut := felling.governors
+	if cut.felled >= 0:
+		_leaves(cut, cut.clock)
+		if ears:
+			ears.tree(cut.target, cut.clock, FellingView.tree_at(_sim.region, cut.target).origin)
+	if governor_hit < 0.7:
+		_chips(0, 0.79 + governor_hit / CHOP_SECONDS, Vector3(governor_chips.x, governor_chips.y, governor_chips.z), governor_chips.w)
+
+
 ## The tree somebody works on (null = none).
 func _cut_of(c: Citizen, time: float) -> FellingView.Cut:
 	if felling == null:
@@ -1733,7 +1750,7 @@ func _cranks(c: Citizen, b: Building) -> bool:
 
 ## The same one, when there is no wood and the lean-to has its grindstone.
 func _sharpens(c: Citizen, b: Building) -> bool:
-	return b.def_id == SawmillModels.MILL and _station.get(c.id, 0) == SawWork.STATION and b.status == ProductionSystem.Status.NO_INPUT \
+	return b.def_id == SawmillModels.MILL and _station.get(c.id, 0) == SawWork.STATION and b.status in [ProductionSystem.Status.NO_INPUT, ProductionSystem.Status.WOOD_KEPT] \
 		and AnnexModels.has(_sim.building_defs[b.def_id], b)
 
 

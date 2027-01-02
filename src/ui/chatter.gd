@@ -284,6 +284,8 @@ func _about_work(c: Citizen, out: Dictionary[StringName, float]) -> void:
 		if boat and boat.name != "":
 			out[&"boat_name"] = 2.5
 	match work.status as ProductionSystem.Status:
+		ProductionSystem.Status.WOOD_KEPT:
+			out[&"wood_kept"] = 4.0
 		ProductionSystem.Status.NO_INPUT:
 			out[&"no_input"] = 4.0
 		ProductionSystem.Status.NO_TREES:

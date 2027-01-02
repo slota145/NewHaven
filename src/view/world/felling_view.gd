@@ -5,13 +5,13 @@ extends Node3D
 ## (Building.target, felled_tick, work), so a loaded game looks the same. CitizensView asks here where to stand.
 
 ## Ticks a tree takes to fall.
-const FALL_TICKS := 6.0
-const STUMP := 0.4
+const FALL_TICKS := 7.0
+const STUMP := 0.45
 ## Part of cutting up during which the branches go; then the trunk is cut in two places.
 const BRANCHES := 0.5
 const CUTS: Array[float] = [0.75, 0.97]
 ## How long the trunk is above the stump, before scaling (leafy, conifer).
-const LENGTH: Array[float] = [2.3, 3.3]
+const LENGTH: Array[float] = [3.7, 5.1]
 
 ## A tree somebody works on: the woodcutters of a hut, or whoever clears a place (Forestry).
 class Cut:
@@ -20,10 +20,15 @@ class Cut:
 	## The tick when it fell (-1 = it stands), and how far it is cut through, or cut up (0..1).
 	var felled := -1
 	var share := 0.0
+	## The governor's tree has its own time (ticks since it fell; INF = the time of the game).
+	var clock := INF
 
 
 ## Draws the wood; it leaves out the trees that are drawn here (optional).
 var region_view: RegionView
+## The tree the governor is at (StrollMode; null = none), and how far those are cut up that they left lying (1 = three logs).
+var governors: Cut
+var left_lying: Dictionary[int, float] = {}
 var _sim: Simulation
 var _clock: SimClock
 var _material: Material
@@ -69,7 +74,7 @@ func _take_over() -> void:
 		return
 	var mine: Dictionary[int, bool] = {}
 	for cut: Cut in cuts(now()):
-		if cut.felled < 0 and cut.share > 0.04:
+		if cut.felled < 0 and cut.share > 0.04 or cut == governors and cut.felled >= 0 and _sim.region.has_tree(cut.target):
 			mine[cut.target] = true
 	var changed := PackedInt32Array()
 	for cell: int in mine:
@@ -94,6 +99,16 @@ func cuts(time: float) -> Array[Cut]:
 	for id: int in _sim.forestry.jobs:
 		var cut := cut_by(id, time)
 		if cut:
+			out.append(cut)
+	if governors:
+		out.append(governors)
+	for cell: int in _sim.governor.trunks:
+		if governors == null or governors.target != cell:
+			var cut := Cut.new()
+			cut.target = cell
+			cut.felled = 0
+			cut.clock = 1000.0
+			cut.share = left_lying.get(cell, 1.0)
 			out.append(cut)
 	return out
 
@@ -128,7 +143,7 @@ func now() -> float:
 static func fallen(b: Cut, time: float) -> float:
 	if b.felled < 0:
 		return 0.0
-	var t := (time - b.felled) / FALL_TICKS
+	var t := (time - b.felled if b.clock == INF else b.clock) / FALL_TICKS
 	if t < 1.0:
 		return pow(maxf(t, 0.0), 2.4)
 	return 1.0 - 0.05 * absf(sin((t - 1.0) * 5.0)) * exp(-(t - 1.0) * 3.0)
@@ -142,7 +157,7 @@ static func tree_at(map: RegionMap, cell: int) -> Transform3D:
 	var r1 := RegionGenerator.hash01(map.world_seed + 21, x, z)
 	var r2 := RegionGenerator.hash01(map.world_seed + 22, x, z)
 	var r3 := RegionGenerator.hash01(map.world_seed + 23, x, z)
-	var s := 0.75 + 0.6 * r1
+	var s := 0.85 + 0.42 * r1
 	return Transform3D(Basis(Vector3.UP, r2 * TAU).scaled(Vector3(s, s * (0.9 + 0.25 * r3), s)),
 		Vector3(x + 0.2 + 0.6 * r3, map.height_m(x, z), z + 0.2 + 0.6 * r2))
 
@@ -169,7 +184,7 @@ func way(cell: int) -> float:
 	for i: int in 8:
 		var angle := i * PI / 4.0
 		var cost := float(absi(hash(Vector2i(cell, i))) % 100) / 100.0
-		for step: int in range(1, 5):
+		for step: int in range(1, 7):
 			var x := floori(root.x + sin(angle) * step)
 			var z := floori(root.z + cos(angle) * step)
 			if not map.in_bounds(x, z):
@@ -210,7 +225,7 @@ func _lying(b: Cut, time: float) -> Transform3D:
 	var angle := way(b.target)
 	var ahead := Vector3(sin(angle), 0, cos(angle))
 	var part := fallen(b, time)
-	var thick := 0.15 * tree.basis.x.length()
+	var thick := TreeMeshes.THICK * tree.basis.x.length()
 	var long := length(b.target)
 	var low := maxf(_ground(tree.origin + ahead * 0.4), _ground(tree.origin + ahead * long * 0.5) * 0.5 + _ground(tree.origin + ahead * 0.4) * 0.5)
 	var end := maxf(_ground(tree.origin + ahead * long), low - long * 0.35)
@@ -258,7 +273,7 @@ func _draw(b: Cut, time: float) -> void:
 func _notch(b: Cut, share: float, tint: Color) -> void:
 	var tree := tree_at(_sim.region, b.target)
 	var angle := way(b.target)
-	var thick := 0.15 * tree.basis.x.length()
+	var thick := TreeMeshes.THICK * tree.basis.x.length()
 	# pale wood where the axe has been, on the side of the fall and wider and wider
 	var yaw := tree.basis.get_rotation_quaternion().get_euler().y
 	var side := roundf(wrapf(angle - yaw, -PI, PI) / (PI * 0.5)) * PI * 0.5 + yaw
@@ -278,7 +293,7 @@ func work_place(b: Cut, rank: int, time: float) -> Array:
 	if b.felled < 0 or time - b.felled < FALL_TICKS + 1.0:
 		# beside the trunk, never where it will fall; a step back when it goes
 		var back := 0.45 if b.felled >= 0 else 0.0
-		var from := (across * side - ahead * 0.35).normalized() * (1.0 + 0.1 * tree.basis.x.length() + back)
+		var from := (across * side - ahead * 0.35).normalized() * (1.0 + 0.16 * tree.basis.x.length() + back)
 		var at := tree.origin + from
 		return [Vector4(at.x, _ground(at), at.z, atan2(-from.x, -from.z)), 24.0 if b.felled < 0 and share < 1.0 else 0.0]
 	var long := length(b.target)
@@ -290,7 +305,7 @@ func work_place(b: Cut, rank: int, time: float) -> Array:
 	else:
 		along = 0.333 if share < CUTS[0] else 0.68
 		along += 0.1 * side
-	var at := tree.origin + ahead * (0.35 + long * along) + across * side * (0.95 if share < BRANCHES else 0.8)
+	var at := tree.origin + ahead * (0.35 + long * along) + across * side * (1.0 if share < BRANCHES else 0.86)
 	return [Vector4(at.x, _ground(at), at.z, atan2(-across.x * side, -across.z * side)), 3.0 if share < 1.0 else 0.0]
 
 

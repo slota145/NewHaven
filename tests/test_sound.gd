@@ -111,8 +111,8 @@ func _in_game() -> void:
 	runner.clock.set_speed_index(0)
 	s.tree(77, 0.2, near)
 	s.tree(77, 3.0, near)
-	s.tree(77, 5.5, near)
-	s.tree(77, 6.0, near)
+	s.tree(77, FellingView.FALL_TICKS - 0.5, near)
+	s.tree(77, FellingView.FALL_TICKS + 1.0, near)
 	check(s.heard.count(&"tree_falls") == 1 and s.heard.count(&"tree_lands") == 1, "a tree falls and lands once")
 	for i: int in 60:
 		s.play(StringName(SoundBook.SOUNDS.keys()[i % SoundBook.SOUNDS.size()]), near)

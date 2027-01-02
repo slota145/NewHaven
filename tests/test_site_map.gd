@@ -42,10 +42,17 @@ func _chart() -> void:
 		var facts := CoastChart.facts(card, 77, site, 256)
 		check((facts[&"river"] == 1.0) == CoastSites.has_river(77, site), "%s: with or without a river" % land)
 		check((facts[&"rocks"] == 1.0) if land == &"plain" else (facts[&"rocks"] >= 3.0), "%s: %d rocks" % [land, facts[&"rocks"]])
-	# a region of build 117 has not changed: a few places of it, as they were
+	# a region of build 117 has not changed: a few places of it, as they were (but many a tree has gone since, for bigger ones)
 	for old: Array in OLD:
 		var map := RegionGenerator.generate(77, 128, 4, old[0])
-		check(hash(map.heights) == old[1] and hash(map.terrain) == old[2] and hash(map.tree_cells) == old[3], "site %d looks as in build 117" % old[0])
+		check(hash(map.heights) == old[1] and hash(map.terrain) == old[2] and hash(_all_trees(map)) == old[3], "site %d looks as in build 117" % old[0])
+
+
+func _all_trees(map: RegionMap) -> PackedInt32Array:
+	var out := map.tree_cells.duplicate()
+	out.append_array(map.thinned_cells)
+	out.sort()
+	return out
 
 
 func _screen() -> void:

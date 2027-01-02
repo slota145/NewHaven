@@ -88,7 +88,7 @@ func _wood() -> void:
 			b.output.erase(&"wood")
 		got.append(float(made[1]) / maxi(made[0], 1))
 		check(made[0] >= 6, "%s: trees were cut (%d)" % [land, made[0]])
-	check(got.size() == 2 and got[0] > got[1] * 1.3 and got[1] <= 1.0, "a tree gives %.2f in the woods, %.2f elsewhere" % got)
+	check(got.size() == 2 and got[0] > got[1] * 1.3 and got[1] <= 2.0, "a tree gives %.2f in the woods, %.2f elsewhere" % got)
 
 
 func _wild() -> void:

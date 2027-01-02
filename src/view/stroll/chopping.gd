@@ -30,6 +30,8 @@ const WORDS: Array[Array] = [
 
 var state := State.IDLE
 var wood := 0
+## Pieces this log gives.
+var gives := 1
 var part := 0.0
 var cracked := 0
 ## Clean strokes in a row.
@@ -45,7 +47,7 @@ func busy() -> bool:
 
 
 func full() -> bool:
-	return wood >= GovernorDeeds.LOAD
+	return wood + gives > GovernorDeeds.LOAD
 
 
 ## A log comes on the block.
@@ -112,7 +114,7 @@ func step(delta: float) -> void:
 			told.emit(WORDS[how][rng.randi() % WORDS[how].size()])
 			_go(State.SPLIT, SPLIT_TIME) if cracked >= TOUGH else _go(State.HIT, HIT_TIME)
 		State.SPLIT:
-			wood += 1
+			wood += gives
 			state = State.IDLE
 			split.emit()
 

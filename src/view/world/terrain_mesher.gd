@@ -127,7 +127,7 @@ static func build_coarse(map: RegionMap, x0: int, z0: int, n: int, block: int, c
 		for at: int in crowns:
 			@warning_ignore("integer_division")
 			Surroundings.crown(ground, map.world_seed, x0 + at % wide * block, z0 + at / wide * block, block, tops[at],
-				kind == RegionMap.TREE_CONIFER, crowns[at] / float(block * block) * 3.0)
+				kind == RegionMap.TREE_CONIFER, crowns[at] / float(block * block) * 9.0)
 	return {"ground": ground, "water": water}
 
 

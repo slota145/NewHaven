@@ -81,6 +81,7 @@ var castle_ways: CastleWays
 var garrison: Garrison
 var gear: GearSystem
 var park: ParkLife
+var timber: TimberReserve
 var governor: GovernorDeeds
 var cow_keeping: CowKeeping
 var horse_keeping: HorseKeeping
@@ -150,6 +151,7 @@ func _init(p_balance: BalanceConfig = null, p_setup: GameSetup = null,
 	watch = NightWatch.new(self)
 	powder = BlackPowder.new(self)
 	battery = Battery.new(self)
+	timber = TimberReserve.new(self)
 	buildings = BuildingSystem.new(self)
 	moats = MoatSystem.new(self)
 	castle_ways = CastleWays.new(self)
@@ -301,6 +303,7 @@ func step() -> void:
 	garrison.step()
 	gear.step()
 	park.step()
+	governor.step()
 	cow_keeping.step()
 	horse_teams.step()
 	horse_keeping.step()
@@ -356,6 +359,7 @@ func to_dict() -> Dictionary:
 		"watch": watch.to_dict(),
 		"powder": powder.to_dict(),
 		"battery": battery.to_dict(),
+		"timber": timber.to_dict(),
 		"chores": chores.to_dict(),
 		"tarring": tarring.to_dict(),
 		"fitting": fitting.to_dict(),
@@ -428,6 +432,13 @@ func from_dict(d: Dictionary) -> void:
 	var planted: Array = d.get("added_trees", [])
 	for i: int in range(0, planted.size() - 1, 2):
 		region.set_tree(int(planted[i]), int(planted[i + 1]))
+	# a park keeps every tree it was made for
+	var park_trees: Dictionary = d.get("park", {})
+	for cell: Variant in park_trees.get("cells", []):
+		region.keep_old_tree(int(cell))
+	var seats: Array = park_trees.get("benches", [])
+	for i: int in range(1, seats.size(), 2):
+		region.keep_old_tree(int(seats[i]))
 	region.removed_trees.clear()
 	for cell: Variant in d.get("removed_trees", []):
 		region.removed_trees[int(cell)] = true
@@ -477,6 +488,7 @@ func from_dict(d: Dictionary) -> void:
 	watch.from_dict(d.get("watch", {}))
 	powder.from_dict(d.get("powder", {}))
 	battery.from_dict(d.get("battery", {}))
+	timber.from_dict(d.get("timber", {}))
 	chores.from_dict(d.get("chores", {}))
 	mending.from_dict(d.get("mending", {}))
 	tarring.from_dict(d.get("tarring", {}))

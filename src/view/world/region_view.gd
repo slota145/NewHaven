@@ -318,7 +318,8 @@ func see_through(on: bool) -> void:
 	tree_material.shader = _holes if on else TERRAIN_SHADER
 
 
-func look_through(eye: Vector3, who: Vector3) -> void:
+func look_through(eye: Vector3, who: Vector3, room := 1.15) -> void:
+	tree_material.set_shader_parameter("room", room)
 	tree_material.set_shader_parameter("eye", eye)
 	tree_material.set_shader_parameter("who", who)
 

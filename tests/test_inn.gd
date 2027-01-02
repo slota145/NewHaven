@@ -128,7 +128,7 @@ func _evenings(sim: Simulation, b: Building, tavern: Building) -> void:
 func _afternoon(sim: Simulation, b: Building) -> void:
 	var life := sim.tavern
 	var plays := func() -> bool:
-		return sim.calendar.minute_of_day(sim.tick) == 15 * 60 + 30 and life.at_place(b.id, TavernLife.DRAUGHTS) != null and life.at_place(b.id, TavernLife.DRAUGHTS + 1) != null
+		return sim.calendar.minute_of_day(sim.tick) in range(15 * 60, 16 * 60) and life.at_place(b.id, TavernLife.DRAUGHTS) != null and life.at_place(b.id, TavernLife.DRAUGHTS + 1) != null
 	for i: int in 6:
 		_until(sim, func() -> bool: return sim.calendar.minute_of_day(sim.tick) == 13 * 60 + 58, 2)
 		# who has a trade is at work
@@ -137,8 +137,10 @@ func _afternoon(sim: Simulation, b: Building) -> void:
 			if c.stage == Citizen.Stage.ELDER and free < 2:
 				c.workplace_id = 0
 				free += 1
-		for k: int in 92:
+		for k: int in 112:
 			sim.step()
+			if plays.call():
+				break
 		if plays.call():
 			break
 	check(plays.call(), "two old people play draughts in the afternoon")

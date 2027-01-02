@@ -8,6 +8,8 @@ const BLOCK := Vector3(-2.05, 0.61, 2.05)
 const STANDS: Array[Vector3] = [Vector3(-2.05, 0, 3.14), Vector3(-3.14, 0, 2.05)]
 const PILE: Array[Vector3] = [Vector3(-2.26, 0.25, 1.62), Vector3(-1.98, 0.25, 1.55), Vector3(-2.22, 0.25, 1.32), Vector3(-2.12, 0.6, 1.58), Vector3(-2.14, 0.6, 1.33)]
 const SHARE := 0.62
+## The governor's own logs (CitizenMeshes.load_of wood: three each) before the yard.
+const OWN: Array[Vector3] = [Vector3(0.75, 0.33, 2.2), Vector3(0.75, 0.68, 2.2)]
 const PUT_DOWN := 3.0
 const CHIPS := 7
 const MOST_HUTS := 64
@@ -18,6 +20,7 @@ var heap := Transform3D.IDENTITY
 var _sim: Simulation
 var _logs := MultiMesh.new()
 var _axes := MultiMesh.new()
+var _own: Array[MultiMesh] = [MultiMesh.new(), MultiMesh.new(), MultiMesh.new()]
 var _huts: Array[Building] = []
 var _version := -1
 var _wait := 0.0
@@ -38,6 +41,8 @@ func setup(sim: Simulation, wood: Material) -> void:
 	_sim = sim
 	_many(_logs, _whole_log(), wood, MOST_HUTS * GovernorDeeds.KNOTS)
 	_many(_axes, _axe(), wood, MOST_HUTS)
+	for i: int in 3:
+		_many(_own[i], own_logs(i + 1), wood, MOST_HUTS * OWN.size())
 	for i: int in 2:
 		_halves.append(_piece(_half(i), wood))
 	for i: int in GovernorDeeds.LOAD + 1:
@@ -92,6 +97,17 @@ static func _whole_log() -> ArrayMesh:
 	var m := MeshBuilder.new()
 	_half_into(m, 0)
 	_half_into(m, 1)
+	return m.build()
+
+
+## One to three logs on a heap.
+static func own_logs(n: int) -> ArrayMesh:
+	var m := MeshBuilder.new()
+	for at: Vector2 in ([Vector2(-0.18, 0.0), Vector2(0.18, 0.0), Vector2(0.0, 0.17)] as Array[Vector2]).slice(0, n):
+		m.box(Vector3(-0.55, at.y - 0.08, at.x - 0.16), Vector3(0.55, at.y + 0.08, at.x + 0.16), WorkshopModels.BARK, true)
+		m.box(Vector3(-0.55, at.y - 0.16, at.x - 0.08), Vector3(0.55, at.y + 0.16, at.x + 0.08), WorkshopModels.BARK, true)
+		m.box(Vector3(-0.56, at.y - 0.11, at.x - 0.11), Vector3(0.56, at.y + 0.11, at.x + 0.11), Color("#efd3a4", 0.0), true)
+		m.box(Vector3(-0.565, at.y - 0.05, at.x - 0.05), Vector3(0.565, at.y + 0.05, at.x + 0.05), Color("#c99a62", 0.0), true)
 	return m.build()
 
 
@@ -161,8 +177,16 @@ func refresh(on_block: bool) -> void:
 	_list()
 	var logs := 0
 	var axes := 0
+	var own := [0, 0, 0]
 	for b: Building in _huts:
-		var left := _sim.governor.knots(b.id) - int(on_block and b.id == hut)
+		var mine: int = _sim.governor.laid.get(b.id, 0)
+		var taken := int(on_block and b.id == hut)
+		var left := _sim.governor.knots(b.id) - (taken if mine == 0 else 0)
+		mine = maxi(mine - taken, 0)
+		for i: int in ceili(mine / 3.0):
+			var n := mini(mine - i * 3, 3) - 1
+			_own[n].set_instance_transform(own[n], BuildingModels.within(b, Transform3D(Basis.IDENTITY, OWN[i])))
+			own[n] += 1
 		for i: int in maxi(left, 0):
 			_logs.set_instance_transform(logs, BuildingModels.within(b, Transform3D(Basis(Vector3.UP, i * 1.9), PILE[i])))
 			logs += 1
@@ -171,6 +195,8 @@ func refresh(on_block: bool) -> void:
 			axes += 1
 	_logs.visible_instance_count = logs
 	_axes.visible_instance_count = axes
+	for n: int in 3:
+		_own[n].visible_instance_count = own[n]
 
 
 func put_down(at: Transform3D, count: int) -> void:
@@ -214,7 +240,7 @@ func show_at(c: Chopping, body: Transform3D, at_block: Vector3, on_step: bool, d
 			var t := minf(c.part / 0.45, 1.0)
 			var fall := at_block + turn * Vector3(s * (0.03 + 0.5 * t), -0.36 * t * t, 0)
 			var gather := smoothstep(0.55, 1.0, c.part)
-			fall = fall.lerp(heap * _slot(c.wood) + Vector3(0, 0.05, 0), gather) + Vector3(0, sin(gather * PI) * 0.35, 0)
+			fall = fall.lerp(heap * _slot(c.wood + (side if c.gives > 1 else 0)) + Vector3(0, 0.05, 0), gather) + Vector3(0, sin(gather * PI) * 0.35, 0)
 			spot = Transform3D(turn * Basis(Vector3.BACK, -s * 1.5 * minf(t * 1.3, 1.0)) * Basis.from_scale(Vector3.ONE * (1.0 - 0.35 * gather)), fall)
 		half.transform = spot
 	for i: int in CHIPS:
@@ -228,4 +254,4 @@ func show_at(c: Chopping, body: Transform3D, at_block: Vector3, on_step: bool, d
 
 
 static func _slot(i: int) -> Vector3:
-	return Vector3([-0.135, 0.135, -0.135, 0.135, 0.0, 0.0][i], [0.0, 0.0, 0.18, 0.18, 0.36, 0.5][i], 0.0)
+	return Vector3([-0.135, 0.135, -0.135, 0.135, -0.135, 0.135, 0.0][i], [0.0, 0.0, 0.18, 0.18, 0.36, 0.36, 0.54][i], 0.0)

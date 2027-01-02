@@ -62,6 +62,7 @@ var _soldiers: Stepper
 var _veteran: Button
 var _guards: Button
 var _reserve: Button
+var _timber: Button
 ## Adding a wing, tower, … to an older building: the question, its price, and the choice of the side.
 var _extend: Button
 var _annex_text: RichTextLabel
@@ -200,6 +201,10 @@ func _ready() -> void:
 	_reserve = UiStyle.button("", Vector2(0, 48), 17)
 	_reserve.pressed.connect(func() -> void: _sim.submit(ReserveCommand.new(not _sim.battery.reserve)))
 	stack.add_child(_reserve)
+	_timber = UiStyle.button("", Vector2(0, 48), 17)
+	_timber.tooltip_text = "Tartak i smolarnia biorą dopiero to, co jest ponad tym. Reszta czeka na Twoje budowy."
+	_timber.pressed.connect(func() -> void: _sim.submit(KeepTimberCommand.new(_sim.timber.next())))
+	stack.add_child(_timber)
 	_add_annex_rows(stack)
 	_add_roof_rows(stack)
 	var row := HBoxContainer.new()
@@ -587,6 +592,8 @@ func _refresh() -> void:
 	_salute.visible = b.done and def != null and def.battery
 	_salute.disabled = _salute.visible and not _sim.battery.ready(b)
 	_reserve.visible = b.done and def != null and def.third_outputs.has(Battery.GUN) and &"black_powder" in _sim.privileges.granted
+	_timber.visible = b.done and TimberReserve.eats(def)
+	_timber.text = "Drewno na budowę: zostaw %d" % _sim.timber.kept if _sim.timber.kept else "Drewno na budowę: nic nie zostawiaj"
 	_reserve.text = "Działa na zapas: tak" if _sim.battery.reserve else "Działa na zapas: nie"
 	_order_row.visible = b.done and def != null and def.slip and b.order == null
 	_cancel_ship.visible = b.done and b.order != null and b.order.launch_tick < 0
@@ -723,6 +730,8 @@ func _refresh() -> void:
 		_add_watch(lines, b)
 	elif def.battery:
 		_add_battery(lines, b)
+	elif status == ProductionSystem.Status.WOOD_KEPT:
+		lines.append("W składach jest %d drewna, a %d ma czekać na Twoje budowy. Ruszą, gdy będzie więcej." % [_sim.stockpile.amount(&"wood"), _sim.timber.kept])
 	elif def.id == &"winery" and status == ProductionSystem.Status.NO_INPUT:
 		lines.append("Winiarze biorą tylko nadwyżkę winogron: najpierw każdy ma co jeść, na ponad %d dni." % roundi(Letters.KEEP_FOOD_DAYS))
 	elif def.id == &"spice_house" and status == ProductionSystem.Status.NO_INPUT:

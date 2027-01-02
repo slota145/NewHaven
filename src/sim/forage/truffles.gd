@@ -12,8 +12,8 @@ const LEASH := &"leash"
 const NAMES: Array[String] = ["Balbina", "Kluska", "Malwina", "Pyza", "Róża", "Fiołka", "Hrabina"]
 ## How far from the pen (m), and under how many trees of a hundred, usually and in the land of the woods.
 const REACH := 60.0
-const OF_HUNDRED := 7
-const IN_WOODS := 11
+const OF_HUNDRED := 20
+const IN_WOODS := 31
 ## They set out between these minutes of the day and are back before the last one.
 const FROM := 9 * 60 + 30
 const TO := 14 * 60

@@ -467,6 +467,8 @@ func _load(h: Haul, b: Building, capacity: int) -> void:
 func to_spare(def: BuildingDef, good: StringName) -> int:
 	if good == BlackPowder.GOOD:
 		return maxi(_sim.stockpile.amount(good) - BlackPowder.KEPT, 0)
+	if good == TimberReserve.WOOD and TimberReserve.eats(def):
+		return _sim.timber.spare()
 	if not def.luxury:
 		return _sim.stockpile.amount(good)
 	if good == GRAIN:
@@ -628,7 +630,7 @@ func _move_all() -> void:
 			b.input[ToolKits.GOOD] = b.input.get(ToolKits.GOOD, 0) + kit
 		for good: StringName in ProductionSystem.needs(b, def):
 			var want: int = ProductionSystem.wanted(b, def, good) - b.input.get(good, 0)
-			var part := clampi(want, 0, stock.amount(good))
+			var part := clampi(want, 0, to_spare(def, good) if TimberReserve.eats(def) else stock.amount(good))
 			stock.add(good, -part)
 			b.input[good] = b.input.get(good, 0) + part
 

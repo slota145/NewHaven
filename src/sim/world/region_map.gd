@@ -31,6 +31,9 @@ var water_level: int
 ## Trees: cell index and kind (parallel arrays).
 var tree_cells := PackedInt32Array()
 var tree_kinds := PackedByteArray()
+## Trees of the older, thicker woods that gave way to bigger ones (in order of the cells, like the trees).
+var thinned_cells := PackedInt32Array()
+var thinned_kinds := PackedByteArray()
 ## Trees cut down or cleared for buildings (cell index -> true). Saved with the game: the region itself is
 ## generated again from the seed, then these changes are applied.
 var removed_trees: Dictionary[int, bool] = {}
@@ -163,6 +166,13 @@ func set_tree(cell: int, kind: int) -> void:
 		tree_cells.append(cell)
 		tree_kinds.append(kind)
 	added_trees[cell] = kind
+
+
+## Brings a tree of the old, thick woods back: somebody had grown fond of it.
+func keep_old_tree(cell: int) -> void:
+	var i := thinned_cells.bsearch(cell)
+	if i < thinned_cells.size() and thinned_cells[i] == cell and not added_trees.has(cell):
+		set_tree(cell, thinned_kinds[i])
 
 
 ## Only the trees nobody planted (before a saved game is read).

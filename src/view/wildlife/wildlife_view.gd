@@ -257,7 +257,7 @@ func _appear(model: AnimalMeshes.Model, around: Vector2) -> void:
 			AnimalMeshes.Model.OWL:
 				if not tree:
 					continue
-				e.up = 3.1
+				e.up = 5.0
 			AnimalMeshes.Model.SQUIRREL:
 				if not tree:
 					continue
