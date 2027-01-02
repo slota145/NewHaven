@@ -6,7 +6,7 @@ extends RefCounted
 ## keep; people choose by the time of the day, what they wear, and what they did last. Nothing bad happens without them.
 ## Settlers who have the evening off may sit down at the campfire or in the chapel too, and get what is left of the thick soup.
 
-enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL, TORCH, RELIEF, FLETCH, TEND, TEACH, ROYAL }
+enum Does { ENLIST, GUARD, TOP, PATROL, GATE, TERRACE, DUMMY, BOW, SPAR, PUSHUPS, SHARPEN, POLISH, WELL, SOUP, CARDS, FIRE, NAP, MAP, DRUM, DINNER, BUNK, BOOTS, WASH, PEW, BELL, TORCH, RELIEF, FLETCH, TEND, TEACH, ROYAL, POST }
 
 const KEEP := &"castle_keep"
 const WELL := &"castle_well"
@@ -33,7 +33,7 @@ const LASTS: Dictionary[int, Vector2i] = {Does.ENLIST: Vector2i(14, 1), Does.GUA
 	Does.DUMMY: Vector2i(36, 24), Does.BOW: Vector2i(40, 24), Does.SPAR: Vector2i(40, 16), Does.PUSHUPS: Vector2i(20, 10), Does.SHARPEN: Vector2i(30, 15), Does.POLISH: Vector2i(30, 20),
 	Does.WELL: Vector2i(18, 6), Does.SOUP: Vector2i(34, 12), Does.CARDS: Vector2i(50, 30), Does.FIRE: Vector2i(50, 60), Does.NAP: Vector2i(40, 30), Does.MAP: Vector2i(40, 30), Does.DRUM: Vector2i(60, 30),
 	Does.DINNER: Vector2i(30, 12), Does.BUNK: Vector2i(60, 30), Does.BOOTS: Vector2i(35, 20), Does.WASH: Vector2i(40, 15), Does.PEW: Vector2i(45, 40), Does.BELL: Vector2i(22, 6), Does.TORCH: Vector2i(2, 1), Does.RELIEF: Vector2i(60, 1),
-	Does.FLETCH: Vector2i(44, 24), Does.TEND: Vector2i(40, 20), Does.TEACH: Vector2i(90, 50), Does.ROYAL: Vector2i(60, 30)}
+	Does.FLETCH: Vector2i(44, 24), Does.TEND: Vector2i(40, 20), Does.TEACH: Vector2i(90, 50), Does.ROYAL: Vector2i(60, 30), Does.POST: Vector2i(110, 50)}
 ## Ticks from the door of a building to the place, where it is more than a step.
 const WAY_IN: Dictionary[int, int] = {Does.TERRACE: 72, Does.MAP: 34, Does.SOUP: 28, Does.CARDS: 28, Does.DRUM: 16, Does.DUMMY: 26, Does.BOW: 22, Does.SPAR: 20, Does.PUSHUPS: 18, Does.SHARPEN: 22, Does.WELL: 9, Does.POLISH: 12,
 	Does.DINNER: 34, Does.BUNK: 30, Does.BOOTS: 24, Does.WASH: 20, Does.PEW: 26, Does.BELL: 12, Does.FLETCH: 24, Does.TEACH: 18, Does.ROYAL: 76}
@@ -46,6 +46,9 @@ const LIKES: Dictionary[int, Vector3] = {Does.GUARD: Vector3(5, 0.7, 5), Does.TO
 const TRAINS: Array[int] = [Does.DUMMY, Does.BOW, Does.SPAR, Does.PUSHUPS]
 ## Not in the rain.
 const DRY: Array[int] = [Does.BOW, Does.SPAR, Does.PUSHUPS, Does.SOUP, Does.CARDS, Does.FIRE, Does.NAP, Does.SHARPEN, Does.POLISH, Does.WASH, Does.DINNER, Does.FLETCH, Does.TEND, Does.TEACH]
+## The keys of the places the player has chosen: this minus the id of each. Nobody chooses a place by themselves closer to one.
+const PLACES := -140000000
+const ASIDE := 4.0
 ## Metres between two guards on a wall, of a round along it, and how many posts there are at most.
 const APART := 14.0
 const ROUND := 44
@@ -144,6 +147,7 @@ var _spots_key := 0
 var torches: CastleTorches
 var relief: GuardRelief
 var veteran: KingsVeteran
+var places: GuardPlaces
 var _rounds_day := -1
 var _next_call := 0
 var _sergeant := 0
@@ -164,6 +168,7 @@ func _init(sim: Simulation) -> void:
 	torches = CastleTorches.new(sim)
 	relief = GuardRelief.new(sim)
 	veteran = KingsVeteran.new(sim)
+	places = GuardPlaces.new(sim)
 
 
 ## Belongs to the castle: a soldier, or the veteran of the king.
@@ -387,10 +392,14 @@ func sleeps_in(c: Citizen) -> bool:
 # --- what there is to do ------------------------------------------------------------------------------------
 
 func spots() -> Dictionary[int, Spot]:
-	var key := hash([_sim.walls.version, _sim.engines.version, _sim.roads.version, _sim.buildings.version, _sim.moats.version, relief.version])
+	var key := hash([_sim.walls.version, _sim.engines.version, _sim.roads.version, _sim.buildings.version, _sim.moats.version, relief.version, places.version])
 	if key != _spots_key:
 		_spots_key = key
 		_look_around()
+		# who is up there already keeps their way
+		for p: Post in posts.values():
+			if _spots.has(p.key):
+				_reached(_spots[p.key])
 	return _spots
 
 
@@ -414,6 +423,10 @@ func _look_around() -> void:
 	if keeps().is_empty():
 		torches.look_around([], outwards)
 		return
+	for p: GuardPlaces.Place in places.list.values():
+		var s := places.spot(p)
+		if s:
+			_add(s, PLACES - p.id)
 	var taken: Array[Vector2] = []
 	var gates: Dictionary[int, bool] = {}
 	for t: CastleTower in _sim.walls.towers.list.values():
@@ -432,7 +445,7 @@ func _look_around() -> void:
 		if out == Vector2i.ZERO:
 			continue
 		var at := Walk.centre(cell, _sim.region.size)
-		if taken.any(func(o: Vector2) -> bool: return o.distance_to(at) < APART) or _sim.engines.near(at, 1.8):
+		if taken.any(func(o: Vector2) -> bool: return o.distance_to(at) < APART) or _sim.engines.near(at, 1.8) or places.near(at, ASIDE):
 			continue
 		taken.append(at)
 		for what: int in [Does.GUARD, Does.PATROL]:
@@ -450,6 +463,8 @@ func _look_around() -> void:
 					continue
 				s.at = Walk.centre(inner, _sim.region.size)
 			_add(s, -(cell * 4 + 1 + (1 if what == Does.PATROL else 0)))
+	for p: GuardPlaces.Place in places.list.values():
+		taken.append(p.at)
 	torches.look_around(taken, outwards)
 	_on_parade()
 	_at_engines()
@@ -692,7 +707,7 @@ func _on_top(t: CastleTower, taken: Array[Vector2]) -> void:
 	var at := t.middle()
 	while t.depth(at + t.front() * 0.1) > 0.85:
 		at += t.front() * 0.1
-	if _sim.engines.near(at, 1.7):
+	if _sim.engines.near(at, 1.7) or places.near(at, ASIDE):
 		return
 	taken.append(at)
 	var s := Spot.new()
@@ -797,6 +812,8 @@ func next(c: Citizen, left: int) -> bool:
 		return true
 	if not night and soldiers.size() + volunteers.size() < wanted and minute < CALLS.y and _take(c, Does.DRUM, busy, left):
 		return true
+	if _to_place(c, busy, left):
+		return true
 	var day := _sim.calendar.day(_sim.tick)
 	if s.ready() and s.bent != SoldierCrafts.Craft.NONE and s.chore != day and not night and _take(c, SoldierCrafts.chore(s), busy, left):
 		s.chore = day
@@ -839,6 +856,126 @@ func _lighters() -> int:
 ## Something on this round is still dark.
 func _dark(s: Spot) -> bool:
 	return s.marks.any(func(m: Vector2) -> bool: return not torches.lit.has(torches.list[int(m.y)].key))
+
+
+# --- where the player wants somebody ------------------------------------------------------------------------
+
+## Somebody is at each of these for a while yet, or going there.
+func _held() -> Dictionary[int, bool]:
+	var out: Dictionary[int, bool] = {}
+	for p: Post in posts.values():
+		if p.does == Does.POST:
+			var s: Spot = spots().get(p.key)
+			if p.came < 0 or s and _sim.tick < p.ends - back(s) - travel(s) - GuardPlaces.OVERLAP:
+				out[p.key] = true
+	return out
+
+
+## So many of those on duty may stand at such places at the same time.
+func _most_guards() -> int:
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	var here := 0
+	for id: int in soldiers:
+		var o: Citizen = _sim.population.citizens.get(id)
+		here += 1 if o and on_duty(o, minute) else 0
+	return ceili(here * GuardPlaces.PART)
+
+
+## A place is empty and nobody is on the way: somebody who keeps watch by themselves or passes the time goes there.
+func _call_guards() -> void:
+	if places.list.is_empty():
+		return
+	var held := _held()
+	if held.size() >= _most_guards():
+		return
+	for p: GuardPlaces.Place in places.list.values():
+		if places.wanted(p) and spots().has(PLACES - p.id) and not held.has(PLACES - p.id):
+			hurry_to(p, false)
+			return
+
+
+## The place that has been empty the longest. Some of those on duty always stay for everything else.
+func _to_place(c: Citizen, busy: Dictionary[int, bool], left: int) -> bool:
+	if places.list.is_empty():
+		return false
+	var held := _held()
+	# not twice in a row, unless all places are empty
+	if held.size() >= _most_guards() or soldiers[c.id].last == Does.POST and not held.is_empty():
+		return false
+	var open: Array[GuardPlaces.Place] = []
+	for p: GuardPlaces.Place in places.list.values():
+		if places.wanted(p) and spots().has(PLACES - p.id) and not held.has(PLACES - p.id):
+			open.append(p)
+	open.sort_custom(func(a: GuardPlaces.Place, b: GuardPlaces.Place) -> bool: return a.empty < b.empty or a.empty == b.empty and a.id < b.id)
+	for p: GuardPlaces.Place in open:
+		var s: Spot = spots()[PLACES - p.id]
+		if not _reached(s) or c.cell != s.foot and not _sim.routine.dry_way(c.cell, s.foot):
+			continue
+		var span := LASTS[Does.POST]
+		var room := left - travel(s) - back(s)
+		if room < 15:
+			continue
+		_begin(c, s, mini(span.x + absi(hash(Vector2i(c.id, _sim.tick))) % span.y, room))
+		p.empty = _sim.tick
+		return true
+	return false
+
+
+## A new place: one of those who have the time is asked to hurry. Otherwise only those whose turn it is, and nobody who practises.
+func hurry_to(p: GuardPlaces.Place, new := true) -> void:
+	if not places.wanted(p):
+		return
+	var best := 0
+	var least := INF
+	var minute := _sim.calendar.minute_of_day(_sim.tick)
+	for id: int in soldiers:
+		var c: Citizen = _sim.population.citizens.get(id)
+		if c == null or not on_duty(c, minute) or _sim.engines.jobs.has(id):
+			continue
+		var post: Post = posts.get(id)
+		if post and post.does in [Does.POST, Does.DINNER, Does.SOUP, Does.BELL, Does.DRUM, Does.RELIEF, Does.TORCH, Does.TEND, Does.ENLIST]:
+			continue
+		if not new and (post == null or soldiers[id].last == Does.POST or post.does in TRAINS or post.does == Does.FLETCH or _sim.tick >= post.ends - 40):
+			continue
+		var s: Spot = spots().get(post.key) if post else null
+		var takes := (travel(s) if s else 0) + Walk.centre(c.cell, _sim.region.size).distance_to(p.at)
+		if takes < least:
+			least = takes
+			best = id
+	if best:
+		if soldiers[best].last == Does.POST:
+			soldiers[best].last = -1
+		_recall(best)
+		_sim.routine.replan(_sim.population.citizens[best])
+
+
+## Nobody has to stand there any more.
+func leaves_place(id: int) -> void:
+	for who: int in posts.keys():
+		if posts[who].key == PLACES - id:
+			_recall(who)
+
+
+## Who stands there just now (null = nobody yet).
+func guard_at(id: int) -> Citizen:
+	var s: Spot = spots().get(PLACES - id)
+	if s == null:
+		return null
+	# who has come first, when two are there
+	for who: int in posts:
+		var p := posts[who]
+		if p.key == s.key and p.came >= 0 and _sim.tick >= p.came + travel(s) and _sim.tick <= p.ends - back(s):
+			return _sim.population.citizens.get(who)
+	return null
+
+
+## Somebody is on the way there.
+func awaited_at(id: int) -> bool:
+	return _held().has(PLACES - id)
+
+
+func first_place() -> void:
+	_once(&"first_place")
 
 
 ## The first free place of that kind.
@@ -1090,6 +1227,11 @@ func step() -> void:
 	if _sim.calendar.minute_of_day(_sim.tick) == GuardRelief.PICKED and not soldiers.is_empty():
 		relief.choose()
 	if _sim.tick % 7 == 3:
+		places.clear_up()
+		for p: GuardPlaces.Place in places.list.values():
+			if not p.gone and not places.wanted(p):
+				leaves_place(p.id)  # the hours are over
+		_call_guards()
 		var out := far_away()
 		greets = (greets or out < _out) and _has(CHAPEL)
 		_out = out
@@ -1128,13 +1270,13 @@ func _once(kind: StringName, args: Array[String] = []) -> void:
 # --- save ---------------------------------------------------------------------------------------------------
 
 func to_dict() -> Dictionary:
-	if soldiers.is_empty() and rested.is_empty() and posts.is_empty() and wanted == 0 and fed.is_empty() and rung < 0 and not veteran.coming and veteran.id == 0:
+	if soldiers.is_empty() and rested.is_empty() and posts.is_empty() and wanted == 0 and fed.is_empty() and rung < 0 and not veteran.coming and veteran.id == 0 and places.list.is_empty():
 		return {}
 	var at: Array = []
 	for id: int in posts:
 		at.append([id, posts[id].key, posts[id].does, posts[id].lasts, posts[id].came, posts[id].ends])
 	return {"wanted": wanted, "soldiers": _people(soldiers), "rested": _people(rested), "volunteers": volunteers.keys(), "since": volunteers.values(), "posts": at, "told": _told.keys(),
-		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array(), "veteran": veteran.to_array()}
+		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array(), "veteran": veteran.to_array(), "places": places.to_array()}
 
 
 static func _people(from: Dictionary[int, Soldier]) -> Array:
@@ -1195,6 +1337,7 @@ func from_dict(d: Dictionary) -> void:
 	torches.from_array(d.get("lit", []))
 	relief.from_array(d.get("relief", []))
 	veteran.from_array(d.get("veteran", []))
+	places.from_array(d.get("places", []))
 	# settlements from before there were archers and gunners
 	for s: Soldier in soldiers.values():
 		if s.bent < 0:

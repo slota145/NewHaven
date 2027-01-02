@@ -195,6 +195,9 @@ func _go_home(frightened: bool) -> void:
 
 func _somebody_near() -> bool:
 	var me := at(_sim.tick)
+	if _sim.garrison.places.guarded(me, GuardPlaces.BEAR):
+		_sim.garrison._once(&"bear_guard")
+		return true
 	for id: int in _sim.population.citizens:
 		var c: Citizen = _sim.population.citizens[id]
 		if c.outside():

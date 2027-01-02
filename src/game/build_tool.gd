@@ -43,6 +43,7 @@ var roads: RoadTool
 var fields: FieldTool
 var woods: ForestTool
 var engines: EngineTool
+var guards: GuardTool
 var camera: Camera3D
 var def_id: StringName = &""
 var rotation_q := 0
@@ -195,7 +196,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if runner == null:
 		return
-	if (roads and roads.active()) or (fields and fields.active()) or (woods and woods.active()) or (engines and engines.active()):
+	if (roads and roads.active()) or (fields and fields.active()) or (woods and woods.active()) or (engines and engines.active()) or (guards and guards.active()):
 		_touches.clear()
 		return
 	if event is InputEventScreenTouch:

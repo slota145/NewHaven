@@ -215,6 +215,7 @@ func _run() -> void:
 		await _take([_castle_gate(one[2])], out.path_join("gate_%s.png" % one[0]), 30.0, 24.0)
 	for kind: int in 4:
 		await _take([_engine(kind)], out.path_join("engine_%s.png" % ["cannon", "ballista", "mangonel", "trebuchet"][kind]), 35.0, 22.0)
+	await _take([_guard_place()], out.path_join("guard_place.png"), -30.0, 22.0)
 	for what: String in ["moat", "stakes"]:
 		await _take([_moat(what == "stakes")], out.path_join("%s.png" % what), 30.0, 30.0)
 	for wood: String in ["fell", "plant", "park"]:
@@ -359,6 +360,35 @@ static func _engine(kind: int) -> ArrayMesh:
 
 
 ## A piece of a wet moat with a duck, or a row of stakes, as in the game.
+## In the game each settler has their own skin and hair; here they are painted on.
+static func _dressed(mesh: ArrayMesh) -> ArrayMesh:
+	var all := mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = all[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = all[Mesh.ARRAY_TEX_UV]
+	var paint: Dictionary[int, Color] = {PersonMeshes.Tint.SKIN: Color("#f0bd93"), PersonMeshes.Tint.HAIR: Color("#7a4a26"), PersonMeshes.Tint.EYE: Color("#3a2a20"),
+		PersonMeshes.Tint.EYE_WHITE: Color("#f6f1e6"), PersonMeshes.Tint.SHOE: Color("#5b3b24"), PersonMeshes.Tint.LOWER: Color("#6d5a45")}
+	for i: int in colors.size():
+		if paint.has(roundi(uv[i].x)):
+			colors[i] = paint[roundi(uv[i].x)]
+	all[Mesh.ARRAY_COLOR] = colors
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
+	return out
+
+
+## Somebody in a helmet on a piece of wall, and the peg with our colours.
+static func _guard_place() -> ArrayMesh:
+	var m := MeshBuilder.new()
+	m.box(Vector3(-0.85, -0.5, -0.6), Vector3(0.85, 0.0, 0.6), Color("#a9aaa6"))
+	for x: float in [-0.85, 0.35]:
+		m.box(Vector3(x, 0.0, 0.42), Vector3(x + 0.5, 0.55, 0.62), Color("#b8b9b4"))
+	var st := SurfaceTool.new()
+	st.append_from(m.build(), 0, Transform3D.IDENTITY)
+	st.append_from(GarrisonView._mesh(&"guard_peg"), 0, Transform3D(Basis.from_scale(Vector3.ONE * 1.25), Vector3(-0.45, 0, 0.1)))
+	st.append_from(_dressed(PersonMeshes.whole(PersonMeshes.SOLDIER, false, true)), 0, Transform3D(Basis(Vector3.UP, 0.25), Vector3(0.22, 0, 0)))
+	return st.commit()
+
+
 static func _moat(stakes: bool) -> ArrayMesh:
 	var setup := GameSetup.new()
 	setup.region_size = 64

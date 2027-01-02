@@ -1712,6 +1712,96 @@ func _keep(game: Node, out: String, part: String) -> void:
 
 ## The crew at work: garrison_<what>, every place of that kind, with the ranks one after the other, from two sides and at
 ## several moments.
+## The tool that says where somebody stands guard, and those who do, from two sides, and one relieving the other.
+func _guard_places(game: Node, out: String) -> void:
+	var sim: Simulation = game.runner.simulation
+	var g := sim.garrison
+	var craft := 0
+	for s: Garrison.Soldier in g.soldiers.values():
+		s.gambeson = true
+		s.arms = true
+		s.craft = craft % 3
+		s.bent = s.craft
+		craft += 1
+	g._find_sergeant()
+	var keep := g.keeps()[0].middle()
+	var spots: Array[Vector2] = []
+	for cell: int in sim.walls.cells:
+		@warning_ignore("integer_division")
+		var at := Vector2(cell % sim.region.size + 0.5, cell / sim.region.size + 0.5)
+		if sim.walls.cells[cell] == WallSystem.Kind.HIGH and g.places.plan(at).problem == "" and spots.all(func(o: Vector2) -> bool: return o.distance_to(at) > 9.0) and spots.size() < 2 and at.distance_to(keep) < 30.0:
+			spots.append(at)
+	for t: CastleTower in sim.walls.towers.list.values():
+		if g.places.plan(t.middle() + t.front()).problem == "" and spots.size() < 4:
+			spots.append(t.middle() + t.front())
+	for d: Vector2 in [Vector2(7, 6), Vector2(-7, 7), Vector2(3, 9)]:
+		if g.places.plan(keep + d).problem == "" and spots.size() < 5:
+			spots.append(keep + d)
+	for at: Vector2 in spots:
+		g.places.add(at)
+	print("places ", spots, " ", g.places.list.size())
+	var far := Vector3(keep.x, sim.castle_ways.ground(sim.region.index(floori(spots[-1].x), floori(spots[-1].y))) + 2.0, keep.y)
+	game._ui.visible = true
+	game.guard_tool.open()
+	_look_near(game, far + Vector3(0, 2, 0), 25.0, 30.0)
+	await _frames(40)
+	_save(out, "p_tool_0")
+	game.guard_tool.put(spots[0] + Vector2(5, 0))
+	await _frames(10)
+	_save(out, "p_tool_1")
+	game.guard_tool.chosen = g.places.list.keys()[0]
+	game.guard_tool._refresh()
+	for i: int in 200:
+		sim.step()
+	await _frames(40)
+	_save(out, "p_tool_2")
+	game.guard_tool.cancel()
+	game.build_bar.open(11)
+	await _frames(30)
+	_save(out, "p_chest")
+	game.build_bar.close()
+	game.building_panel.show_building(g.keeps()[0].id)
+	await _frames(30)
+	_save(out, "p_panel")
+	game.building_panel.show_building(0)
+	game._ui.visible = false
+	# who is there, and then one after the other at the first place
+	g.posts.clear()
+	var ids := g.soldiers.keys()
+	var n := 0
+	for id: int in g.places.list:
+		for late: int in 2:
+			var s: Garrison.Spot = g.spots()[Garrison.PLACES - id]
+			if not g._reached(s) or n >= ids.size():
+				continue
+			var p := Garrison.Post.new()
+			p.key = s.key
+			p.does = Garrison.Does.POST
+			p.lasts = 30 if late == 0 else 120
+			p.came = sim.tick - g.travel(s) - (20 if late == 0 else -2)
+			p.ends = p.came + g.travel(s) + g.back(s) + p.lasts
+			g.posts[ids[n]] = p
+			var c: Citizen = sim.population.citizens[ids[n]]
+			c.walk = null
+			c.act = Citizen.Act.SOLDIER
+			c.cell = s.foot
+			c.until_tick = sim.tick + 900
+			n += 1
+	var shown: Array = [g.places.list.values()[0], g.places.list.values()[-1]]
+	for step: int in 9:
+		if step == 4:
+			for k: int in 34:
+				sim.step()
+		for one: GuardPlaces.Place in shown:
+			var s: Garrison.Spot = g.spots()[Garrison.PLACES - one.id]
+			_look_near(game, Vector3(s.at.x, s.height + 1.0, s.at.y), rad_to_deg(atan2(s.out.x, s.out.y)) + [60.0, -70.0, 140.0, 20.0][step % 4], 5.0)
+			await _frames(24 if step == 0 else 8)
+			_save(out, "p_%d_%d" % [one.id, step])
+		for j: int in 2:
+			sim.step()
+			await _frames(3)
+
+
 ## Archers, gunners and the veteran of the king at all they do, from two sides and at several moments.
 func _masters(game: Node, out: String, part: String) -> void:
 	var sim: Simulation = game.runner.simulation
@@ -1961,6 +2051,9 @@ func _garrison(game: Node, out: String, part: String) -> void:
 		return
 	if part.begins_with("garrison_crafts") or part.begins_with("garrison_veteran"):
 		await _masters(game, out, part)
+		return
+	if part == "garrison_places" or part == "garrison_places_night":
+		await _guard_places(game, out)
 		return
 	# everybody to their places
 	var whats: Array = [part.trim_prefix("garrison_").trim_suffix("_night")]

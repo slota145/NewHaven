@@ -16,6 +16,7 @@ var road_tool: RoadTool
 var field_tool: FieldTool
 var forest_tool: ForestTool
 var engine_tool: EngineTool
+var guard_tool: GuardTool
 var roads_view: RoadsView
 var ship_view: ShipView
 var cargo: CargoView
@@ -573,7 +574,12 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	engine_tool.view = engines_view
 	world.add_child(engine_tool)
 	build_tool.engines = engine_tool
-	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or field_tool.claims_touch(at) or forest_tool.claims_touch(at) or engine_tool.claims_touch(at) or build_tool.claims_touch(at)
+	guard_tool = GuardTool.new()
+	guard_tool.runner = runner
+	guard_tool.camera = rig.camera
+	world.add_child(guard_tool)
+	build_tool.guards = guard_tool
+	input.touch_filter = func(at: Vector2) -> bool: return road_tool.claims_touch(at) or field_tool.claims_touch(at) or forest_tool.claims_touch(at) or engine_tool.claims_touch(at) or guard_tool.claims_touch(at) or build_tool.claims_touch(at)
 
 	_ui = CanvasLayer.new()
 	var ui := _ui
@@ -623,7 +629,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	goods.setup(sim)
 	build_bar = BuildBar.new()
 	ui.add_child(build_bar)
-	build_bar.setup(sim, build_tool, road_tool, field_tool, forest_tool, engine_tool, DefDatabase.goods)
+	build_bar.setup(sim, build_tool, road_tool, field_tool, forest_tool, engine_tool, guard_tool, DefDatabase.goods)
 	var panel := BuildingPanel.new()
 	building_panel = panel
 	ui.add_child(panel)
@@ -692,6 +698,10 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 	workshop_panel.setup(sim, DefDatabase.goods)
 	port_panel.workshop_wanted.connect(workshop_panel.open)
 	panel.workshop_wanted.connect(workshop_panel.open)
+	panel.guards_wanted.connect(func() -> void:
+		panel.show_building(0)
+		build_bar.close()
+		guard_tool.open())
 	trade_panel.workshop_wanted.connect(workshop_panel.open)
 	board_panel = BoardPanel.new()
 	ui.add_child(board_panel)
@@ -801,7 +811,7 @@ func _furnish(saved: Dictionary, testing: bool) -> void:
 			panel.show_building(0)
 			port_panel.hide()
 			guest_panel.hide())
-	for drawing: FieldTool in [field_tool, forest_tool, engine_tool] as Array[FieldTool]:
+	for drawing: FieldTool in [field_tool, forest_tool, engine_tool, guard_tool] as Array[FieldTool]:
 		drawing.changed.connect(func() -> void:
 			if drawing.active():
 				panel.show_building(0)
@@ -848,6 +858,7 @@ func _on_map_turned(on: bool) -> void:
 		field_tool.cancel()
 		forest_tool.cancel()
 		engine_tool.cancel()
+		guard_tool.cancel()
 		build_bar.close()
 	build_bar.visible = not on and not stroll.on
 	speech.visible = not on
@@ -868,7 +879,7 @@ func start_stroll() -> void:
 
 ## Everything that belongs to the view from above goes away: its cards, tools and panels.
 func _close_panels() -> void:
-	for tool: Variant in [build_tool, road_tool, field_tool, forest_tool, engine_tool]:
+	for tool: Variant in [build_tool, road_tool, field_tool, forest_tool, engine_tool, guard_tool]:
 		tool.cancel()
 	build_bar.close()
 	building_panel.show_building(0)
@@ -951,7 +962,7 @@ func _show_curtain() -> void:
 func _let_tools(listen: bool) -> void:
 	stroll.listen(listen)
 	_input.process_mode = Node.PROCESS_MODE_INHERIT if listen and not stroll.on else Node.PROCESS_MODE_DISABLED
-	for tool: Node in [build_tool, road_tool, field_tool, forest_tool, engine_tool]:
+	for tool: Node in [build_tool, road_tool, field_tool, forest_tool, engine_tool, guard_tool]:
 		tool.process_mode = Node.PROCESS_MODE_INHERIT if listen and not parchment.on and not stroll.on else Node.PROCESS_MODE_DISABLED
 
 
@@ -1241,6 +1252,8 @@ func _back() -> void:
 		forest_tool.cancel()
 	elif engine_tool.active():
 		engine_tool.cancel()
+	elif guard_tool.active():
+		guard_tool.cancel()
 	elif build_tool.active():
 		build_tool.cancel()
 	elif stock_panel.visible:

@@ -805,6 +805,13 @@ const LINES: Dictionary[StringName, Array] = {
 	&"castle_map": [
 		"A tu są smoki. Nie, to plama po zupie.",
 	],
+	&"castle_post": [
+		"Kazali stać tutaj, to stoję. Widok ładny, nie narzekam.",
+		"Nikt nie przejdzie! No, piekarka może. Ma bułki.",
+		"Liczę mewy. Przy czterdziestej zaczęły się ruszać.",
+		"Ten słupek i ja jesteśmy już na ty.",
+		"Zmiana będzie? Będzie. A zupa?",
+	],
 	&"castle_fletch": [
 		"Piórko, klej, piórko. Mewa daje po jednym i każe pokwitować.",
 		"Ta poleci prosto. A tamta... tamta będzie patykiem do zupy.",

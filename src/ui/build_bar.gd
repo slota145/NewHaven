@@ -56,6 +56,7 @@ const WOODS: Array[Array] = [
 	[ForestTool.PARK, "Park", "forest_park", "za darmo", "Zaznacz drzewa, których drwale mają nie ruszać. Pod nimi wyrosną kwiaty, a przy pięciu i więcej staną ławki, na których ludzie odpoczną po pracy."]]
 const WOODS_GROUP := 0
 const CASTLE_GROUP := 10
+const KEEP_GROUP := 11
 const SORTS: Array[String] = ["Las: mieszany", "Las: liściasty", "Las: iglasty"]
 
 ## By RoadSystem.Stairs.
@@ -73,6 +74,8 @@ var _roads: RoadTool
 var _fields: FieldTool
 var _woods: ForestTool
 var _engines: EngineTool
+var _guards: GuardTool
+var _hours: Button
 var _kinds: EnginePicker
 var _drill: Button
 var _take: Button
@@ -99,7 +102,7 @@ var _place: Button
 var _crops: CropPicker
 
 
-func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool, woods: ForestTool, engines: EngineTool, goods: Dictionary[StringName, GoodDef]) -> void:
+func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool, woods: ForestTool, engines: EngineTool, guards: GuardTool, goods: Dictionary[StringName, GoodDef]) -> void:
 	_sim = sim
 	_tool = tool
 	_roads = roads
@@ -107,6 +110,8 @@ func setup(sim: Simulation, tool: BuildTool, roads: RoadTool, fields: FieldTool,
 	_woods = woods
 	_engines = engines
 	engines.changed.connect(_refresh)
+	_guards = guards
+	guards.changed.connect(_refresh)
 	_goods = goods
 	sim.stockpile.changed.connect(_refresh_cards)
 	tool.changed.connect(_refresh)
@@ -216,6 +221,11 @@ func _fill() -> void:
 		_menu.add_child(card)
 		_menu.move_child(card, _cards.size() - 1)  # taking down comes last
 		_cards.append(card)
+	if group == KEEP_GROUP:
+		var guard := BuildCard.new(UiTheme.icon("guard_place"), "Miejsca warty", FREE, "gdzie chcesz")
+		guard.tooltip_text = "Wskaż, gdzie ma ktoś stać: na murze, wieży, przy bramie, na nabrzeżu albo w środku osady. Żołnierze zmieniają się tam sami, a reszta załogi żyje po swojemu."
+		guard.pressed.connect(func() -> void: _guards.open())
+		_add(guard)
 	_refresh_cards()
 
 
@@ -330,6 +340,8 @@ func _ready() -> void:
 			_roads.next_turn()
 		elif _engines.active():
 			_engines.turn_on()
+		elif _guards.active():
+			_guards.turn_on()
 		else:
 			_tool.rotate_building())
 	line.add_child(_turn)
@@ -351,13 +363,20 @@ func _ready() -> void:
 	_undo.tooltip_text = "Zrobić czy usunąć to, co już jest"
 	_undo.pressed.connect(func() -> void: _roads.next_undo())
 	line.add_child(_undo)
+	_hours = UiStyle.button("", Vector2(170, 52))
+	_hours.tooltip_text = "O jakiej porze ktoś ma tu stać. Nad ranem, od drugiej do szóstej, śpi cały zamek"
+	_hours.pressed.connect(func() -> void: _guards.next_hours())
+	line.add_child(_hours)
 	_drill = UiStyle.button("Ćwiczcie!", Vector2(120, 52))
 	_drill.tooltip_text = "Załoga przyjdzie i odda cztery strzały"
 	_drill.pressed.connect(func() -> void: _engines.drill())
 	line.add_child(_drill)
 	_take = UiStyle.button("Zabierz", Vector2(100, 52))
-	_take.tooltip_text = "Wraca połowa towarów, a działo całe"
-	_take.pressed.connect(func() -> void: _engines.take_away())
+	_take.pressed.connect(func() -> void:
+		if _guards.active():
+			_guards.take_away()
+		else:
+			_engines.take_away())
 	line.add_child(_take)
 	_sorts = UiStyle.button(SORTS[0], Vector2(150, 52))
 	_sorts.tooltip_text = "Jakie drzewa posadzić"
@@ -375,6 +394,8 @@ func _ready() -> void:
 			_woods.confirm()
 		elif _engines.active():
 			_engines.confirm()
+		elif _guards.active():
+			_guards.confirm()
 		else:
 			_tool.confirm())
 	_crops = CropPicker.new(52.0)
@@ -388,7 +409,8 @@ func _ready() -> void:
 		_roads.cancel()
 		_fields.cancel()
 		_woods.cancel()
-		_engines.cancel())
+		_engines.cancel()
+		_guards.cancel())
 	line.add_child(cancel)
 
 
@@ -432,7 +454,7 @@ static func _make_glow() -> TextureRect:
 
 
 func _refresh() -> void:
-	var placing := _tool.active() or _roads.active() or _fields.active() or _woods.active() or _engines.active()
+	var placing := _tool.active() or _roads.active() or _fields.active() or _woods.active() or _engines.active() or _guards.active()
 	_column.visible = not placing
 	_placing.visible = placing
 	if not placing:
@@ -447,10 +469,13 @@ func _write() -> void:
 	var engine := _engines.active()
 	_kinds.visible = engine
 	_drill.visible = engine and _engines.chosen >= 0
-	_take.visible = _drill.visible
-	_place.visible = not _drill.visible
-	_turn.visible = engine or _tool.active() or tower or gate and _roads.form != CastleTower.Form.POSTERN
-	_turn.disabled = (tower or gate) and _roads.plan == null or engine and _engines.spot == null and _engines.chosen < 0
+	var guard := _guards.active()
+	_hours.visible = guard
+	_take.visible = _drill.visible or guard and _guards.chosen >= 0
+	_take.tooltip_text = "Nikt już tu nie musi stać" if guard else "Wraca połowa towarów, a działo całe"
+	_place.visible = not _take.visible
+	_turn.visible = engine or guard or _tool.active() or tower or gate and _roads.form != CastleTower.Form.POSTERN
+	_turn.disabled = (tower or gate) and _roads.plan == null or engine and _engines.spot == null and _engines.chosen < 0 or guard and _guards.spot == null and _guards.chosen < 0
 	_gates.visible = gate
 	if gate:
 		_gates.choose(_roads.form, _roads.storeys, _roads.top, _roads.bridge)
@@ -470,6 +495,9 @@ func _write() -> void:
 	_sorts.visible = _woods.active() and _woods.def_id == ForestTool.PLANT
 	_sorts.text = SORTS[_woods.sort]
 	_place.text = "Postaw"
+	if guard:
+		_refresh_guard()
+		return
 	if engine:
 		_refresh_engine()
 		return
@@ -531,6 +559,44 @@ func _refresh_engine() -> void:
 		if p.waits:
 			parts.append("na razie brakuje: %s, więc miejsce poczeka" % UiStyle.cost_text(_sim.stockpile.missing(p.cost), _goods))
 	_info.text = " · ".join(parts)
+
+
+func _refresh_guard() -> void:
+	_info.add_theme_color_override("font_color", UiTheme.INK)
+	_place.text = "Ustaw"
+	_place.disabled = not _guards.ready_to_go()
+	var g := _sim.garrison
+	var p := _guards.place()
+	_hours.text = "Pora: %s" % GuardPlaces.HOURS[p.hours if p else _guards.hours]
+	if p:
+		var who := g.guard_at(p.id)
+		var what := "na razie nikogo nie ma"
+		if who:
+			what = "stoi tu %s" % who.full_name()
+		elif not g.places.wanted(p):
+			what = "teraz nikt tu nie stoi, taka pora"
+		elif g.spots().get(Garrison.PLACES - p.id) == null:
+			what = "nie ma na czym stanąć, miejsce poczeka"
+		elif g.awaited_at(p.id):
+			what = "ktoś już tu idzie"
+		elif g.soldiers.is_empty():
+			what = "nie ma jeszcze żołnierzy. Ogłoś nabór w donżonie"
+		_info.text = "Miejsce warty — " + what
+		return
+	var plan_ := _guards.spot
+	if plan_ == null:
+		_info.text = "Miejsca warty — dotknij muru, wieży albo ziemi. Dotknij złotego kółka, by je obrócić, zmienić porę albo zabrać (dwa palce przesuwają widok)"
+		return
+	if plan_.problem != "":
+		_info.text = plan_.problem
+		_info.add_theme_color_override("font_color", GoodsBar.RED)
+		return
+	var many := g.places.list.size() + 1
+	_info.text = "Ktoś będzie tu stał i patrzył tam, gdzie pokazuje strzałka"
+	if g.soldiers.is_empty():
+		_info.text += " · najpierw ogłoś nabór w donżonie"
+	elif many > floori(g.soldiers.size() * 0.5):
+		_info.text += " · miejsc będzie %d, a żołnierzy jest %d, więc czasem któreś postoi puste" % [many, g.soldiers.size()]
 
 
 static func _goals(e: CastleEngine) -> String:

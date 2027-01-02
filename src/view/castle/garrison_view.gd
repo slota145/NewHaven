@@ -54,6 +54,10 @@ var _sim: Simulation
 var _clock: SimClock
 var _lit: Material
 var _many: Dictionary[StringName, MultiMesh] = {}
+## Metres between two who hand over.
+const ROOM := 1.05
+## Who has come to a place where somebody still stands: how far behind them (1 = a step), and when that was.
+var _aside: Dictionary[int, Vector2] = {}
 var _count: Dictionary[StringName, int] = {}
 var _lamps: Array[OmniLight3D] = []
 var _flags: Dictionary[int, MeshInstance3D] = {}
@@ -188,12 +192,48 @@ func look(c: Citizen, time: float, tall := 1.0) -> Array:
 	if way and minf(since, left) < travel:
 		return _up_there(c, way, minf(since, left) * way.long / travel, left < since, p.does)
 	var t := (since - travel) * SECOND
-	if s.does == D.PATROL:
+	if s.does == D.PATROL and way:
 		# the far end of the round
 		var end := way.points[-1]
 		var on := end - way.points[-2]
 		return [Vector4(end.x, end.y, end.z, atan2(on.x, on.z) + 0.5 * sin(t * 0.4)), _watch(c, p, s, t), Basis.IDENTITY]
+	if s.does == D.POST:
+		return _posted(c, p, s, time, t)
 	return [Vector4(s.at.x, s.height, s.at.y, atan2(s.out.x, s.out.y) + 0.25 * sin(t * 0.21 + c.id)), _watch(c, p, s, t), Basis.IDENTITY]
+
+
+## Where the next one waits: behind, or beside where there is no room behind.
+func _step_aside(s: Garrison.Spot) -> Vector2:
+	var out := s.out.normalized()
+	if s.foot >= 0 and s.way == null:
+		return -out * ROOM
+	for way: Vector2 in [-out, out.orthogonal(), -out.orthogonal(), out]:
+		if _sim.engines.stone(s.at + way * (ROOM + 0.25)) == roundi(s.height * 100.0):
+			return way * ROOM
+	return -out * 0.7
+
+
+## Where the player wants somebody. When the next one comes, they stand behind the first, both salute, and then take the place.
+func _posted(c: Citizen, p: Garrison.Post, s: Garrison.Spot, time: float, t: float) -> Array:
+	var first := true
+	var two := false
+	var g := _sim.garrison
+	for id: int in g.posts:
+		var o := g.posts[id]
+		if id != c.id and o.key == p.key and o.came >= 0 and time >= o.came + g.travel(s) and time < o.ends - g.back(s):
+			two = true
+			first = first and p.came < o.came
+	var was: Vector2 = _aside.get(c.id, Vector2(0.0 if first else 1.0, time))
+	var behind := move_toward(was.x, 0.0 if first else 1.0, clampf(time - was.y, 0.0, 2.0) * SECOND * 0.9)
+	_aside[c.id] = Vector2(behind, time)
+	var at := s.at + _step_aside(s) * behind
+	var yaw := atan2(s.out.x, s.out.y)
+	if two:
+		var towards := _step_aside(s) * (1.0 if first else -1.0)
+		return [Vector4(at.x, s.height, at.y, atan2(towards.x, towards.y)), WatchView.SALUTE + fposmod(t / 7.0, 1.0) * 0.998, Basis.IDENTITY]
+	if behind > 0.02:
+		return [Vector4(at.x, s.height, at.y, yaw), 1.0 + fposmod(behind, 1.0) * 0.998, Basis.IDENTITY]
+	return [Vector4(at.x, s.height, at.y, yaw + 0.25 * sin(t * 0.21 + c.id)), _watch(c, p, s, t), Basis.IDENTITY]
 
 
 ## At the changing of the guard; whoever has just come takes the last step to their place.
@@ -295,7 +335,7 @@ func _watch(c: Citizen, p: Garrison.Post, s: Garrison.Spot, t: float) -> float:
 		return WatchView.DOZE + clampf((t - 21.0) / 21.0, 0.0, 0.998)
 	if night and dice < 45:
 		return WatchView.LAMP_UP + u
-	if s.does == D.GATE and dice < 35:
+	if (s.does == D.GATE or s.does == D.POST and s.way == null) and dice < (35 if s.does == D.GATE else 18):
 		return WatchView.SALUTE + u
 	if dice < 62 and s.does != D.GATE and not night:
 		return WatchView.FAR_LOOK + u
@@ -647,6 +687,7 @@ func step(time: float, delta := 0.016) -> void:
 	for what: StringName in _count:
 		_count[what] = 0
 	_who(time)
+	_pegs()
 	var fires: Array[Array] = []
 	for b: Building in _sim.buildings.buildings.values():
 		if not b.done or not Garrison.OFFERS.has(b.def_id):
@@ -697,6 +738,19 @@ func _who(time: float) -> void:
 		if s.building and time >= p.came + travel and time < p.ends - travel:
 			_here[Vector3i(s.building, s.does, s.index)] = p.came + travel
 			_people[Vector3i(s.building, s.does, s.index)] = id
+
+
+## Beside every place the player has chosen: a peg with our colours, so that everybody knows where to stand.
+func _pegs() -> void:
+	for id: int in _aside.keys():
+		if not _sim.garrison.posts.has(id) or _sim.garrison.posts[id].does != D.POST:
+			_aside.erase(id)
+	for p: GuardPlaces.Place in _sim.garrison.places.list.values():
+		var s: Garrison.Spot = _sim.garrison.spots().get(Garrison.PLACES - p.id)
+		if s == null or p.gone or rig and rig.target.distance_to(Vector3(s.at.x, s.height, s.at.y)) > FAR * 2.0 + rig.distance:
+			continue
+		var yaw := atan2(s.out.x, s.out.y)
+		_put(&"guard_peg", Transform3D(Basis(Vector3.UP, yaw), Vector3(s.at.x, s.height, s.at.y)) * Transform3D(Basis.IDENTITY, Vector3(-0.6, 0, 0.0)))
 
 
 ## Seconds somebody has been at it there, or -1.
@@ -1027,6 +1081,13 @@ static func _mesh(what: StringName) -> ArrayMesh:
 			CastleHouseModels.bell(m, Vector3.ZERO)
 		&"votive":
 			CastleHouseModels.votive(m)
+		&"guard_peg":
+			m.box(Vector3(-0.1, 0, -0.1), Vector3(0.1, 0.07, 0.1), Color("#8f9498", 0.0), true)
+			m.box(Vector3(-0.03, 0, -0.03), Vector3(0.03, 1.02, 0.03), HouseModels.WOOD_LIGHT, true)
+			m.box(Vector3(-0.045, 1.02, -0.045), Vector3(0.045, 1.11, 0.045), Color("#e3b23f", 0.0))
+			m.box(Vector3(-0.3, 0.74, -0.012), Vector3(-0.03, 0.98, 0.012), CastleHouseModels.BLUE)
+			m.box(Vector3(-0.38, 0.8, -0.01), Vector3(-0.3, 0.92, 0.01), CastleHouseModels.BLUE)
+			m.box(Vector3(-0.22, 0.81, -0.018), Vector3(-0.11, 0.91, 0.018), Color("#e3b23f", 0.0))
 		&"candle":
 			m.box(Vector3(-0.028, 0, -0.028), Vector3(0.028, 0.16, 0.028), Color("#f2e6c4", 0.0))
 		&"tongue_candle":

@@ -203,6 +203,8 @@ static func line(entry: Dictionary) -> String:
 			return "Pierwszy deszcz! Pola się cieszą, dzieci szukają kałuż, a dorośli sprawdzają, czy dach naprawdę jest dachem."
 		"first_bear":
 			return "Do pasieki przyszedł miś! Siedzi przy ulach i bardzo grzecznie wyjada jeden garnek miodu."
+		"bear_guard":
+			return "Miś szedł po miód, ale przy pasiece ktoś stał na warcie. Miś obejrzał włócznię, ukłonił się i przypomniał sobie o innych sprawach."
 		"bear":
 			return "Miś znowu odwiedził pasiekę. Wziął jeden garnek. Zna umiar."
 		"feast_today":
@@ -245,6 +247,8 @@ static func line(entry: Dictionary) -> String:
 			return "%s rozgląda się po donżonie i wybiera pokój. Ten z koroną nad łóżkiem. Kapcie pasują." % a
 		"first_lesson":
 			return "Pierwsza lekcja u weterana! Wszyscy ćwiczą dwa razy szybciej, głównie ze strachu przed opowieścią o kozie."
+		"first_place":
+			return "Na mapie w donżonie pojawił się pierwszy słupek z proporczykiem. Od dziś ktoś tam stoi i patrzy. Głównie na mewy."
 		"first_torch":
 			return "Na murach zapłonęła pierwsza pochodnia. Z morza wygląda to tak, jakby zamek otworzył oczy."
 		"first_relief":
@@ -405,7 +409,7 @@ static func symbol(kind: String) -> String:
 			return "letter"
 		"built", "extended", "first_tools", "first_shod", "hat_eaten", "first_beds", "first_powder", "first_puff", "first_blast", "first_cannon":
 			return "hammer"
-		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese", "first_recruit_f", "first_recruit_m", "first_soldier_f", "first_soldier_m", "first_sergeant_f", "first_sergeant_m", "first_archer_f", "first_archer_m", "first_gunner_f", "first_gunner_m", "veteran_landed_f", "veteran_landed_m", "veteran_home_f", "veteran_home_m", "first_lesson", "garrison_grown", "first_soup", "first_bell", "first_torch", "first_relief":
+		"first_battery_gun", "battery_full", "first_engine", "first_engine_hit", "flying_cheese", "first_recruit_f", "first_recruit_m", "first_soldier_f", "first_soldier_m", "first_sergeant_f", "first_sergeant_m", "first_archer_f", "first_archer_m", "first_gunner_f", "first_gunner_m", "veteran_landed_f", "veteran_landed_m", "veteran_home_f", "veteran_home_m", "first_lesson", "first_place", "garrison_grown", "first_soup", "first_bell", "first_torch", "first_relief":
 			return "shield"
 		"ship_arms", "ship_disarms", "ship_dressed":
 			return "anchor"
