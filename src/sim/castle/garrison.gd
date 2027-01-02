@@ -1025,12 +1025,12 @@ func _call_to(at: Vector2, new: bool) -> void:
 ## Whoever is still at something when they have to set out leaves it.
 func _call_to_drill() -> void:
 	var minute := _sim.calendar.minute_of_day(_sim.tick)
-	if minute < GuardDrill.GATHER - 60 or minute >= GuardDrill.DRILL.x or not drill.is_on() or _sim.weather.raining():
+	if minute >= GuardDrill.DRILL.x or not drill.is_on() or _sim.weather.raining():
 		return
 	for id: int in drill.parts:
 		var p: Post = posts.get(id)
 		var c: Citizen = _sim.population.citizens.get(id)
-		if p == null or c == null or p.does in [Does.DRILL, Does.HANG, Does.UNPEG] or p.ends >= 0 and p.ends < _sim.tick + 5:
+		if p == null or c == null or p.does in [Does.DRILL, Does.HANG, Does.UNPEG, Does.SOUP, Does.DINNER, Does.BELL] or p.ends >= 0 and p.ends < _sim.tick + 5:
 			continue
 		var s: Spot = spots().get(p.key)
 		var down := mini(_sim.tick - p.came, travel(s)) if s and p.came >= 0 else 0
@@ -1389,7 +1389,7 @@ func to_dict() -> Dictionary:
 	for id: int in posts:
 		at.append([id, posts[id].key, posts[id].does, posts[id].lasts, posts[id].came, posts[id].ends])
 	return {"wanted": wanted, "soldiers": _people(soldiers), "rested": _people(rested), "volunteers": volunteers.keys(), "since": volunteers.values(), "posts": at, "told": _told.keys(),
-		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array(), "drill": drill.to_array(), "laundry": laundry.to_array(), "veteran": veteran.to_array(), "places": places.to_array()}
+		"fed": fed.keys().filter(fed_today), "rung": rung, "greets": greets, "out": _out, "sergeant": _sergeant, "next": _next_call, "lit": torches.to_array(), "relief": relief.to_array(), "drill": drill.to_array(), "laundry": laundry.to_array(), "veteran": veteran.to_array(), "places": places.to_array()}
 
 
 static func _people(from: Dictionary[int, Soldier]) -> Array:
@@ -1460,4 +1460,6 @@ func from_dict(d: Dictionary) -> void:
 		if s.bent < 0:
 			s.bent = SoldierCrafts.bent_for(soldiers)
 	_spots_key = 0
-	_find_sergeant()
+	_sergeant = int(d.get("sergeant", 0))
+	if not soldiers.has(_sergeant):
+		_find_sergeant()

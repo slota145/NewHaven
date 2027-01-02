@@ -71,6 +71,11 @@ func _evening() -> void:
 	other.from_dict(d)
 	_until(other, 120, func() -> bool: return false)
 	_until(sim, 120, func() -> bool: return false)
+	var a := other.garrison.to_dict()
+	var b := g.to_dict()
+	for key: String in b:
+		if a.get(key) != b[key]:
+			print(key, " ", a.get(key), " / ", b[key])
 	check(other.garrison.to_dict() == g.to_dict(), "saved in the middle of it, and both go on in the same way")
 	# the next evening from the start
 	_until(sim, 1440, func() -> bool: return _minute(sim) == GuardRelief.PARADE.x + 5)

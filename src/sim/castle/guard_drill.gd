@@ -5,10 +5,10 @@ extends RefCounted
 
 ## When they are chosen, when nobody begins anything long any more, and when it takes place.
 const PICKED := 5 * 60
-const GATHER := 13 * 60 + 30
+const GATHER := 14 * 60 + 10
 const DRILL := Vector2i(14 * 60 + 30, 16 * 60 + 2)
 ## Ticks they would like to be there before it begins.
-const EARLY := 55
+const EARLY := 52
 const ROWS := 6
 const LEADER := 6
 ## With fewer it would be a walk.
@@ -69,7 +69,9 @@ func choose() -> void:
 		who.append(id)
 		if id != odd and (leader == 0 or g.is_sergeant(c) or not g.is_sergeant(_sim.population.citizens[leader]) and g.soldiers[id].practice > g.soldiers[leader].practice):
 			leader = id
-	if who.size() < LEAST or not g.relief.find_ground():
+	# the places the player has chosen are never empty because of a drill
+	var guards := mini(g.places.list.size() * 2, ceili(who.size() * 0.5))
+	if who.size() - guards < LEAST or not g.relief.find_ground():
 		return
 	who.erase(leader)
 	parts[leader] = LEADER
@@ -82,7 +84,7 @@ func choose() -> void:
 	if who.has(odd):
 		who.erase(odd)
 		who.push_front(odd)
-	for i: int in mini(who.size(), ROWS):
+	for i: int in mini(who.size() - guards, ROWS):
 		parts[who[i]] = i
 
 
