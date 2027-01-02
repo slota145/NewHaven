@@ -9,6 +9,7 @@ func run() -> void:
 	_free_hands()
 	_porters()
 	_own_workers()
+	_everyone_works()
 	_distance()
 	_demolish()
 	_save_load()
@@ -118,6 +119,42 @@ func _own_workers() -> void:
 	_steps(sim, 5 * DAY)
 	check(sim.workforce.unemployed() == 0 and sim.stockpile.amount(&"wood") > start,
 		"with nobody to carry the workers go themselves (%d)" % (sim.stockpile.amount(&"wood") - start))
+
+
+## No porters and nobody without a job: goods do not wait until a building is full, and nobody forgets a closed one.
+func _everyone_works() -> void:
+	var sim := _sim(4)  # eight people
+	var huts: Array[Building] = []
+	for i: int in 4:
+		huts.append(_build(sim, &"woodcutter" if i < 2 else &"sawmill", 22.0 + 5.0 * i))
+	sim.stockpile.add(&"wood", 300)
+	var closed := huts[3]
+	_steps(sim, DAY)
+	check(sim.workforce.unemployed() == 0 and sim.logistics.short_of_hands(), "everybody has a job and nobody carries")
+	closed.paused = true
+	closed.output[&"planks"] = 11
+	sim.workforce.mark_changed()
+	var most := 0
+	var nights: Array[int] = []
+	for i: int in 3 * DAY:
+		sim.step()
+		for b: Building in huts.slice(0, 3):
+			for good: StringName in b.output:
+				most = maxi(most, b.output[good])
+		if sim.calendar.minute_of_day(sim.tick) == 22 * 60:
+			var left := 0
+			for b: Building in huts:
+				for good: StringName in b.output:
+					left += b.output[good]
+			nights.append(left)
+	check(nights.max() <= 6 and closed.output[&"planks"] == 0, "in the evening everything is in the store, also from the closed one (%s left)" % str(nights))
+	check(most <= sim.balance.carry_capacity + 4, "and by day no more than a load waits (%d)" % most)
+	var crew := _build(sim, &"storehouse", 14.0)
+	crew.wanted_workers = 4
+	crew.priority = 2
+	sim.workforce.mark_changed()
+	_steps(sim, 10)
+	check(crew.workers == 0 or not sim.logistics.short_of_hands(), "porters relieve them (%d)" % crew.workers)
 
 
 func _distance() -> void:

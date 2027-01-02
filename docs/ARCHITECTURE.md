@@ -1285,6 +1285,8 @@ Uwaga: zapis gry jest w M9, ale **projektujemy pod niego od M1** (stan jako dane
   `KeepTimberCommand`), ile wolno im wziąć; wtedy mają status `WOOD_KEPT`.
   Własne drzewo gubernatora: `GovernorDeeds` trzyma wybrane drzewo (`tree`, drwale je omijają), leżące kłody (`trunks`), kłody w rękach i przy chatach; komendy `GovernorFellsCommand`, `GovernorLogsCommand`.
   Ruchy to `Lumbering` (czysta logika w sekundach), a `TreeWork` łączy ją ze spacerem i z `FellingView.governors` (drzewo z własnym czasem `Cut.clock`). Zrzuty: `stroll_lumber`, `stroll_lumber_fir`, `timber_ui`; testy: `test_lumber`.
+- **Gdy nie ma kto nosić** (2027-01-02, uwaga autora): gdy na jednego noszącego (tragarz, osoba bez pracy) przypada ponad 5 czynnych warsztatów, załogi nie czekają na zapchany budynek.
+  Odnoszą każde pełne naręcze, a przez ostatnie 80 minut pracy także resztki i towar z budynków, w których nikt nie pracuje (`LogisticsSystem.short_of_hands`, `own_load`, `forsaken`). Panel budynku o tym mówi. Test: `test_transport`.
 - **Gubernator w kuźni** (2027-01-02): `Smithing` (czysta logika w sekundach: żar, miech, młot, woda, kamień, oceny) i `ForgedPiece` (rzecz jako rząd odcinków z celem dla każdej części pracy; siatka rośnie z ich stanu).
   `SmithWork` łączy je ze spacerem i kamerą, `SmithView` rysuje żelazo (`hot_iron.gdshader`), iskry, parę i światło, `SmithPanel` wybór, termometr i oceny. Gdy gubernator kuje, kowale robią miejsce (`ForgeWork.lent` i sąsiednie zmienne, tylko dla widoku).
   Symulacja zna tylko wynik: `GovernorForgesCommand` → `GovernorForge` (`sim.governor.smith`): zużyte żelazo, rzecz w rękach, rekordy na tablicę. Zaczęta sztuka nie jest zapisywana w zapisie gry.

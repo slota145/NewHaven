@@ -808,6 +808,8 @@ func _refresh() -> void:
 			lines.append("%s: %s" % [_sim.horse_shoes.called(visit.shed, visit.horse), "ma już nowe podkowy" if visit.shod else "właśnie dostaje nowe podkowy" if visit.since >= 0 else "idzie po nowe podkowy"])
 	if _any(b.output):
 		lines.append("Czeka na odbiór: %s" % UiStyle.goods_text(b.output, _goods))
+		if b.workers > 0 and def.works() and _sim.logistics.short_of_hands(_sim.logistics.makes_food(b)):
+			lines.append("Mało kto nosi, więc załoga sama odnosi towar. Tragarze w magazynie ją odciążą.")
 	var way := _sim.logistics.store_distance(_sim.routine.door_cell(b), _sim.logistics.makes_food(b))
 	if not def.office and not def.watch and not def.battery and way >= 0.0:
 		lines.append("Do najbliższego składu: %d m" % roundi(way))

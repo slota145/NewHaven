@@ -313,8 +313,8 @@ func _carry(c: Citizen) -> bool:
 
 
 ## Takes on a trip if there is something to carry (only: for this building).
-func _new_haul(c: Citizen, only := 0, cart := false, food_only := false) -> bool:
-	return _sim.logistics.working_hours() and _sim.logistics.take_job(c, only, cart, food_only) and _carry(c)
+func _new_haul(c: Citizen, only := 0, cart := false, food_only := false, out_only := false) -> bool:
+	return _sim.logistics.working_hours() and _sim.logistics.take_job(c, only, cart, food_only, out_only) and _carry(c)
 
 
 func _worker(c: Citizen, work: Building, minute: int) -> void:
@@ -381,6 +381,12 @@ func _worker(c: Citizen, work: Building, minute: int) -> void:
 	var harvest := _sim.farming.busy(work, def)
 	if not harvest and _sim.logistics.needs_help(work) and _new_haul(c, work.id):
 		return
+	if not harvest and _sim.logistics.own_load(work) and _new_haul(c, work.id, false, false, true):
+		return
+	if not harvest:
+		var left_there := _sim.logistics.forsaken(c.cell)
+		if left_there and _new_haul(c, left_there, false, false, true):
+			return
 	if def.slip and work.order == null:
 		# nothing on the stocks: they carry goods for the others
 		if not _new_haul(c):

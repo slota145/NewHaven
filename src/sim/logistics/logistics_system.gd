@@ -4,6 +4,8 @@ extends RefCounted
 ## they need. The time is the time of the walk, so the distance to a store matters.
 ## Who carries: porters employed in storehouses, and grown-ups without a job. When a building stands because
 ## nobody comes, its own workers go themselves (and do not work meanwhile), so nothing is ever stuck for good.
+## When there are too few to carry, workers do not wait for that: they take every full load to the store, towards
+## the evening the rest, and what lies in buildings where nobody works.
 ## Drivers of a cart shed take much more at once and go faster, but only where a road leads to the door. What
 ## they can reach is left to them, unless a building is about to stand.
 ## Until there is a storehouse, the camp is the store; a granary takes only food, grain and flour. All stores share one stock of the settlement; goods in
@@ -19,6 +21,9 @@ const CROWDED := 0.7
 const TIDY_FROM := 17 * 60
 ## Ticks between looking at buildings that stand.
 const HELP_EVERY := 10
+## One who carries is enough for so many workshops; the last minutes of the working day are for the rest of the goods.
+const SHOPS_EACH := 5
+const LAST_TIDY := 80
 ## Metres of walking a load is worth more: by the building's priority, and when it stands.
 const PRIORITY_METRES := 20.0
 const URGENT_METRES := 60.0
@@ -66,6 +71,9 @@ var _places_version := -1
 var _open: Array[int] = []
 var _open_tick := -1
 var _quay_score := INF
+## Too few carry (food and other goods), for this tick.
+var _short: Array[bool] = [false, false]
+var _short_tick := -1
 
 
 func _init(sim: Simulation) -> void:
@@ -229,14 +237,14 @@ func _is_served(b: Building, food: bool) -> bool:
 # --- trips --------------------------------------------------------------------------------------------------
 
 ## Finds the best trip for the person and takes it on. only: the one building to help (0 = any). food_only: nothing else.
-func take_job(c: Citizen, only := 0, cart := false, food_only := false) -> bool:
+func take_job(c: Citizen, only := 0, cart := false, food_only := false, out_only := false) -> bool:
 	var h: Haul = null
 	if not instant:
 		var work: Building = _sim.buildings.buildings.get(c.workplace_id)
 		if only == 0 and work and (_sim.building_defs[work.def_id] as BuildingDef).docks:
 			h = _for_the_ships(c.cell, DOCKER_LOADS)
 		if h == null:
-			h = _best(c.cell, only, cart, food_only, _sim.horse_teams.capacity(c) if cart else 0)
+			h = _best(c.cell, only, cart, food_only, _sim.horse_teams.capacity(c) if cart else 0, out_only)
 	if h == null:
 		return false
 	h.cart = cart
@@ -480,7 +488,7 @@ func to_spare(def: BuildingDef, good: StringName) -> int:
 	return _sim.letters.spare(good)
 
 
-func _best(from: int, only: int, cart := false, food_only := false, takes := 0) -> Haul:
+func _best(from: int, only: int, cart := false, food_only := false, takes := 0, out_only := false) -> Haul:
 	var best: Haul = null
 	var best_score := INF
 	var late := _sim.calendar.minute_of_day(_sim.tick) >= TIDY_FROM
@@ -505,7 +513,7 @@ func _best(from: int, only: int, cart := false, food_only := false, takes := 0) 
 			continue
 		var seen := false
 		for deliver: bool in [false, true]:
-			if deliver and (b.paused or b.wanted_workers <= 0) or not deliver and not _holds(b):
+			if deliver and (out_only or b.paused or b.wanted_workers <= 0) or not deliver and not _holds(b):
 				continue
 			var recipe := ProductionSystem.needs(b, def) if deliver else ProductionSystem.made(b, def)
 			var kit: int = _sim.tool_kits.wanted(b) if deliver and tools and not cart else 0
@@ -599,7 +607,8 @@ func claimed(building_id: int, good: StringName) -> int:
 func _call_help() -> void:
 	for id: int in _sim.buildings.buildings:
 		var b: Building = _sim.buildings.buildings[id]
-		if not needs_help(b) or _best(_sim.routine.door_cell(b), id) == null:
+		var stands := needs_help(b)
+		if not stands and not own_load(b) or _best(_sim.routine.door_cell(b), id, false, false, 0, not stands) == null:
 			continue
 		for c: Citizen in _sim.workforce.workers_of(id):
 			if c.walk == null and not hauls.has(c.id) and c.act != Citizen.Act.HOME:
@@ -610,6 +619,54 @@ func _call_help() -> void:
 ## The building stands and its own people could do something about it.
 func needs_help(b: Building) -> bool:
 	return b.status == ProductionSystem.Status.OUTPUT_FULL or b.status == ProductionSystem.Status.NO_INPUT
+
+
+## Fewer people carry than the settlement needs: porters of the stores and everybody without a job.
+func short_of_hands(food := false) -> bool:
+	if _short_tick != _sim.tick:
+		_short_tick = _sim.tick
+		_update_places()
+		var carriers := _sim.workforce.unemployed()
+		var keepers := 0
+		for b: Building in _stores:
+			if (_sim.building_defs[b.def_id] as BuildingDef).food_only:
+				keepers += b.workers
+			else:
+				carriers += b.workers
+		var shops := 0
+		for id: int in _workshops:
+			shops += int(_sim.buildings.buildings[id].workers > 0)
+		_short = [carriers * SHOPS_EACH < shops, (carriers + keepers) * SHOPS_EACH < shops]
+	return _short[int(food)]
+
+
+## Its own people should take goods from there to a store now, though the building does not stand.
+func own_load(b: Building) -> bool:
+	if not b.done or not _holds(b):
+		return false
+	var evening := _sim.calendar.minute_of_day(_sim.tick) >= _sim.balance.work_end_minute - LAST_TIDY
+	for good: StringName in b.output:
+		if b.output[good] - _promised(b.id, good, false) >= (1 if evening else _sim.balance.carry_capacity):
+			var food := is_food(good)
+			if short_of_hands(food) and not _is_served(b, food):
+				return true
+	return false
+
+
+## A building where nobody works and goods are left, for somebody whose own work is done (0 = none).
+func forsaken(from: int) -> int:
+	if _sim.calendar.minute_of_day(_sim.tick) < _sim.balance.work_end_minute - LAST_TIDY or not short_of_hands():
+		return 0
+	_update_places()
+	var best := 0
+	var least := INF
+	for id: int in _workshops:
+		var b: Building = _sim.buildings.buildings[id]
+		if b.workers == 0 and own_load(b) and metres(from, _sim.routine.door_cell(b)) < least \
+				and _best(from, id, false, false, 0, true) != null:
+			least = metres(from, _sim.routine.door_cell(b))
+			best = id
+	return best
 
 
 func _move_all() -> void:
