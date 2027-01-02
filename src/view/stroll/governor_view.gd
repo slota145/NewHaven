@@ -17,6 +17,8 @@ const NOD := 1.3
 var look: GovernorLook
 ## A pose that work asks for (below 0 = none), and the tool in the hands.
 var work := -1.0
+## How wide what they carry is, when both hands go around it (m from the middle; 0 = it lies on the arms).
+var around := 0.0
 var _tool := MultiMesh.new()
 var _tool_node: MultiMeshInstance3D
 var _mesh := MultiMesh.new()
@@ -103,6 +105,8 @@ func show_at(who: Stroll, delta: float, seat: Variant = null, holds := false) ->
 		position = at.origin + Vector3(0, HomeYard.SEAT - CitizensView.SITTING * 1.04, 0)
 		rotation.y = atan2(at.basis.z.x, at.basis.z.z)
 		_pose = 11.0
+	elif holds and around > 0.0:
+		_pose = PersonPose.around(PersonPose.AROUND_WALKS, fmod(who.walked / CitizensView.STEP_LENGTH, 1.0), around) if who.speed > 0.25 else PersonPose.around(PersonPose.AROUND_STANDS, PersonPose.high(PersonPose.AROUND_HIGH), around)
 	elif holds and (who.speed > 0.25 or _wave <= 0.0):
 		_pose = 15.0 + (fmod(who.walked / CitizensView.STEP_LENGTH, 1.0) * 0.98 if who.speed > 0.25 else 0.0)
 	elif who.running:

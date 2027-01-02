@@ -28,6 +28,9 @@ const BOX := Rect2(1.15, 0.6, 1.1, 1.1)
 const TABLE := Rect2(-2.9, -2.95, 1.7, 0.75)
 const PAINTING := Rect2(3.0, 0.3, 0.7, 1.2)
 const HIGH := 0.85
+## Where the best pots of the governor stand (PotBench).
+const BENCH := Rect2(2.5, 1.75, 1.75, 0.42)
+const BENCH_HIGH := 0.55
 ## The rack for drying: two boards under a roof.
 const RACK := Rect2(-6.25, -4.7, 0.85, 4.1)
 const BOARDS: Array[float] = [0.62, 1.2]

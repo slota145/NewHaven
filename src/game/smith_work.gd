@@ -1,11 +1,9 @@
 class_name SmithWork
-extends RefCounted
+extends CraftWork
 ## The governor at the anvil of a forge (StrollMode): chooses a piece, works the bellows, hammers where the finger points, goes
 ## to the barrel and to the grindstone, and carries the piece away. The smiths make room meanwhile and have opinions.
 ## Smithing knows how iron behaves, SmithView and ForgeWork draw it, SmithPanel shows marks and heat; here they meet.
 
-## So near to its plot (m).
-const AT := 1.7
 ## [eye, where it looks] of each Smithing.Stage, in the building before it is turned.
 const LOOKS: Array[Array] = [
 	[Vector3(-3.55, 2.0, 3.35), Vector3(-3.95, 1.0, 0.2)],
@@ -23,12 +21,6 @@ const WELL: Array[String] = ["Kowal mruczy, że sam zaczynał gorzej. Dużo gorz
 var work := Smithing.new()
 var view := SmithView.new()
 var panel := SmithPanel.new()
-var building: Building
-var _choosing := false
-var _mode: StrollMode
-var _came := Vector2.ZERO
-var _pitch := 0.0
-var _eye := Vector3.ZERO
 var _kick := 0.0
 var _changed := true
 var _shift := 0.0
@@ -59,24 +51,16 @@ func setup(world: Node3D, ui: CanvasLayer, wood: Material) -> void:
 	ui.move_child(panel, _mode.controls.get_index() + 1)
 
 
-func on() -> bool:
-	return building != null
+func works_at() -> StringName:
+	return GovernorForge.FORGE
+
+
+func title() -> String:
+	return ForgedPiece.TITLES[maxi(_mode.sim.governor.smith.kind, 0)]
 
 
 func carried() -> int:
 	return _mode.sim.governor.smith.count
-
-
-## The forge they stand at (null = none).
-func near() -> Building:
-	var at := _mode.walker.at
-	for dz: int in [0, -1, 1]:
-		for dx: int in [0, -1, 1]:
-			var cell := Vector2i((at + Vector2(dx, dz) * AT).floor())
-			var b: Building = _mode.sim.buildings.buildings.get(_mode.sim.buildings.at(cell))
-			if b and b.done and b.def_id == GovernorForge.FORGE and absf(BuildingModels.within(b, Transform3D.IDENTITY).origin.y - _mode.walker.height) < 3.0:
-				return b
-	return null
 
 
 func half_done(b: Building) -> bool:
@@ -84,17 +68,12 @@ func half_done(b: Building) -> bool:
 
 
 func begin(b: Building) -> void:
-	building = b
-	_came = _mode.walker.at
-	_pitch = _mode.rig.walk_pitch
-	_eye = _mode.rig.camera.global_position
-	_mode.walker.speed = 0.0
-	_mode.walker.running = false
+	_arrive(b)
+	_mode.figure.hold(&"forge_hammer")
 	_finger = Vector2.INF
 	_sweep = 0.0
 	_changed = true
 	ForgeWork.lent = b.id
-	_mode.controls.smith(true)
 	if half_done(b):
 		_choosing = false
 		panel.begin()
@@ -103,7 +82,7 @@ func begin(b: Building) -> void:
 		return
 	_choosing = true
 	work.piece = null
-	panel.choose(_mode.sim.governor.smith.iron(b.id), _mode.sim.governor.smith.best)
+	panel.ask(_mode.sim.governor.smith.iron(b.id), _mode.sim.governor.smith.best)
 	_mode.controls.task("")
 
 
@@ -124,20 +103,12 @@ func leave() -> void:
 		work.piece = null
 	work.held = false
 	work.touch(-1.0)
-	building = null
-	_choosing = false
 	ForgeWork.lent = 0
 	ForgeWork.pull = 1.0
 	view.hide_all()
 	panel.close()
-	_mode.controls.smith(false)
-	_mode.controls.task("")
-	_mode.figure.work = -1.0
 	_mode.figure.hold(&"axe")
-	_mode.rig.eye_part = 0.0
-	_mode.rig.wider = 0.0
-	_mode.rig.walk_pitch = _pitch
-	_mode.walker.start(_came)
+	_depart()
 
 
 # --- fingers and keys -------------------------------------------------------------------------------------------
@@ -268,7 +239,7 @@ func _done() -> void:
 	_shown = 0.0
 	var good := GovernorForge.grade(all)
 	view.show_extras(work.piece)
-	panel.tell(work.piece.kind, all, work.marks(), WELL[good] + (" (Ze złomu, więc tylko dla wprawy.)" if practice else ""))
+	panel.tell(ForgedPiece.TITLES[work.piece.kind], all, work.marks(), WELL[good] + (" (Ze złomu, więc tylko dla wprawy.)" if practice else ""))
 	_mode._hear(&"done")
 	if good == 2:
 		_mode._hear(&"cheer", 0.5)
@@ -276,12 +247,6 @@ func _done() -> void:
 
 
 # --- every frame ------------------------------------------------------------------------------------------------
-
-## A place at the forge, looking somewhere; never mirrored, even when the building is.
-func _frame(at: Vector3, degrees: float) -> Transform3D:
-	var t := BuildingModels.within(building, Transform3D(Basis(Vector3.UP, deg_to_rad(degrees)), at))
-	return Transform3D(Basis(Vector3.UP, atan2(t.basis.z.x, t.basis.z.z)), t.origin)
-
 
 func step(delta: float) -> void:
 	if building == null:
@@ -359,21 +324,8 @@ func _stand(delta: float) -> void:
 
 
 func _look(delta: float) -> void:
-	var rig := _mode.rig
 	_kick = maxf(_kick - delta * 7.0, 0.0)
-	var eye := BuildingModels.within(building, Transform3D(Basis.IDENTITY, LOOKS[stage()][0])).origin
-	var to := BuildingModels.within(building, Transform3D(Basis.IDENTITY, LOOKS[stage()][1])).origin
-	var way := eye - to
-	var k := 1.0 - exp(-delta * 5.0)
-	_eye = _eye.lerp(eye, k)
-	rig.eye = _eye + Vector3(0, -0.012 * _kick * absf(sin(_kick * 9.0)), 0)
-	rig.eye_part = 1.0
-	rig.wider = lerpf(rig.wider, CLOSER[stage()], k)
-	view.light_up(to.lerp(eye, 0.75) + Vector3(0, 0.7, 0), PortLifeView.night_of(_mode.sim))
-	var yaw := atan2(way.x, way.z)
-	rig._shown_yaw = yaw + lerpf(wrapf(rig._shown_yaw - yaw, -PI, PI), 0.0, k)
-	rig.yaw = yaw + wrapf(rig._shown_yaw - yaw, -PI, PI) * 0.5
-	rig.walk_pitch = lerpf(rig.walk_pitch, atan2(way.y, Vector2(way.x, way.z).length()), k)
+	view.light_up(_watch(LOOKS[stage()][0], LOOKS[stage()][1], CLOSER[stage()], -0.012 * _kick * absf(sin(_kick * 9.0)), delta), PortLifeView.night_of(_mode.sim))
 
 
 ## Where the iron is now.
@@ -510,3 +462,10 @@ func offer() -> void:
 			c.offer("Zabierz", hammer)
 			c.step_word("")
 			c.task("")
+
+
+func store() -> String:
+	var made := _mode.sim.governor.smith
+	var words := "%s +%d. %s" % [_mode.goods[GovernorForge.GOODS[made.kind]].display_name.to_lower(), made.count, "Mistrzowska robota liczy się za dwie!" if made.count > 1 else "Dziękujemy!"]
+	_mode.sim.submit(GovernorForgesCommand.new())
+	return words

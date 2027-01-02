@@ -24,6 +24,8 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"bellows": [["bellows_a"], -9.0, SoundSettings.WORK],
 	&"quench": [["quench_a"], -5.0, SoundSettings.WORK],
 	&"grindstone": [["grindstone_a"], -11.0, SoundSettings.WORK],
+	&"potters_wheel": [["grindstone_a"], -25.0, SoundSettings.WORK],
+	&"wet_clay": [["mud_a"], -24.0, SoundSettings.WORK],
 	&"hoe": [["hoe_a", "hoe_b"], -12.0, SoundSettings.WORK],
 	&"scrape": [["hoe_a", "hoe_b"], -19.0, SoundSettings.WORK],
 	&"cobbler": [["mallet_b", "mallet_c"], -16.0, SoundSettings.WORK],

@@ -50,6 +50,7 @@
 //   342..343 = on the watch with a big ladle, 344 / 346 / 348 = a stroke from the side of the hand, from the other one, from above, 350 / 352 / 354 =
 //   parried at the other side, at the side of the hand, over the head, 356..357 = bonked, 358..359 = on a rope through the air (BoardingView),
 //   360..375 = in the castle: push-ups, cards, soup, a whetstone, the bell rope, boots, a kitchen knife, a helmet as a mirror (GarrisonView),
+//   384..389 = something round between both hands, sitting, standing, walking (PersonPose.around),
 //   306..307 = on tiptoe with a barrel, 308..309 = on one knee with the fingers in the ears, 310..311 = shaking a sieve,
 //   312..313 = black with soot: first stiff, then a cough, 314..315 = looking up at fireworks, 316..317 = standing with the
 //   fingers in the ears (PowderWork). 128 more in INSTANCE_CUSTOM.y = soot on everything but the eyes,
@@ -212,7 +213,39 @@ void vertex() {
 			float t = pose - float(kind);
 			float a = t * TAU;
 			float s = sin(a);
-			if (kind >= 342) {
+			if (kind >= 384) {
+				// both hands hold something round before the breast (PersonPose.around): in the whole 64ths is how high the
+				// hands are (for who walks: where the step is), in what is left how wide it is
+				float whole = floor(t * 64.0);
+				float wide = fract(t * 64.0) * 0.25;
+				float high = kind == 388 ? 0.93 : 0.5 + 0.8 * whole / 63.0;
+				float far = kind == 384 ? 0.48 : 0.36;
+				if (kind == 384) {
+					feet_down = false;
+					hip = vec2(-1.47, -1.4);
+					knee = vec2(1.4, 1.15 + 0.28 * sin(TIME * 14.0));
+					bend = 0.24;
+					nod = 0.1;
+				} else if (kind == 388) {
+					float go = whole / 64.0 * TAU;
+					hip = vec2(sin(go), -sin(go)) * 0.45 - 0.08;
+					knee = 0.15 + 0.8 * vec2(max(-cos(go), 0.0), max(cos(go), 0.0));
+				}
+				// from the shoulder to that hand, before the body bends
+				vec2 to = vec2(high - HIP, far);
+				to = vec2(to.x * cos(bend) + to.y * sin(bend), to.y * cos(bend) - to.x * sin(bend));
+				to.x += HIP - SHOULDER;
+				float in_ = ARM_X - wide;
+				float ahead = length(vec2(in_, to.y));
+				const float UPPER = 0.26;
+				const float FORE = 0.255;
+				float d = min(length(vec2(ahead, to.x)), 0.512);
+				float e = acos(clamp((d * d - UPPER * UPPER - FORE * FORE) / (2.0 * UPPER * FORE), -1.0, 1.0));
+				elbow = vec2(-e);
+				arm = vec2(-(atan(ahead, -to.x) - atan(FORE * sin(e), UPPER + FORE * cos(e))));
+				grip = atan(in_, to.y);
+				spread = vec2(0.0);
+			} else if (kind >= 342) {
 				// with a big ladle against another one (BoardingView)
 				float raise = smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.9, 1.0, t));
 				float hit = smoothstep(0.72, 0.9, t);

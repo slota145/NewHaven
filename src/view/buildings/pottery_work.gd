@@ -34,6 +34,14 @@ const BRICKS := &"bricks"
 ## How many lie on the rack, and how much of a good each of them stands for.
 const ON_RACK := 12
 const EACH := 2
+## The potters while the governor works here: one watches, the other one is at the rack.
+const WATCHES := Vector3(-0.35, -0.85, 124)
+## The pottery the governor works in, how far the wheel has turned and how high the fire is (view only), and where something
+## half done waits (PotterWork).
+static var lent := 0
+static var turn := 0.0
+static var fire := 0.0
+static var cold := 0
 const RAW := Color("#8d6f5c", 0.0)
 
 
@@ -88,17 +96,22 @@ static func things(b: Building, p: float, walking: bool, time: float) -> Array[A
 	var ready: int = b.input.get(&"clay", 0) + b.output.get(&"clay", 0)
 	if ready:
 		out.append([&"clay_heap", Transform3D(Basis.from_scale(Vector3.ONE * clampf(0.55 + ready * 0.06, 0.6, 1.2)), Vector3(1.75, y, 2.35))])
-	var throws := busy and recipe == 1 and p < THROWN
-	var spin := time * 7.0 if throws else 0.4
+	var hers := b.id == lent
+	var throws := busy and recipe == 1 and p < THROWN and not hers
+	var spin := time * 7.0 if throws else -turn if hers else 0.4
 	out.append([&"pot_wheel", Transform3D(Basis(Vector3.UP, spin), Vector3(PotteryModels.WHEEL.x, 0, PotteryModels.WHEEL.z))])
-	if not busy:
+	if not busy and not (hers and fire > 0.0):
 		return out
 	for i: int in 5:
 		# tongues of different height, each with its own rhythm
-		var flame := [0.35, 0.6, 0.85, 0.55, 0.4][i] * (1.0 + 0.22 * sin(time * (7.0 + i * 1.7) + i * 2.0)) as float
+		var flame := (0.4 + 1.5 * fire if hers and fire > 0.0 else 1.0) * [0.35, 0.6, 0.85, 0.55, 0.4][i] * (1.0 + 0.22 * sin(time * (7.0 + i * 1.7) + i * 2.0)) as float
 		out.append([&"glow", Transform3D(Basis.from_scale(Vector3(1.5, flame, 0.5)), Vector3(PotteryModels.KILN.x - 0.2 + i * 0.1, y + 0.05, PotteryModels.FIRE_Z + 0.05 + 0.02 * (i % 2)))])
-	if b.workers > 1 and p >= FED:
-		_plates(out, (p - FED) / (1.0 - FED))
+	if not busy:
+		return out
+	if b.workers > 1 and (p >= FED or hers):
+		_plates(out, maxf(p - FED, 0.0) / (1.0 - FED))
+	if hers:
+		return out
 	match recipe:
 		0:
 			if p < DUG:

@@ -1442,6 +1442,17 @@ const LINES: Dictionary[StringName, Array] = {
 		"No proszę! A mówili, że tylko do podpisywania papierów.",
 		"Gdyby to ode mnie zależało, młot byłby już twój.",
 	],
+	&"hail_pot": [
+		"Spokojnie, {gub}. Glina czuje nerwy.",
+		"Mój pierwszy dzban był naleśnikiem.",
+		"{Kto} ma glinę na nosie. Nikt nic nie mówi.",
+		"Kręci się, kręci… mnie też już w głowie.",
+	],
+	&"hail_potted": [
+		"Całe! I nawet stoi prosto!",
+		"W takim naczyniu to i woda smakuje.",
+		"Podpis na spodzie, {gub}, i na ławę z nim!",
+	],
 	&"hail_streak": [
 		"Trzy razy czysto! {Kto} minął się z powołaniem.",
 		"I to bez zdejmowania kapelusza!",

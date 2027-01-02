@@ -19,6 +19,7 @@ const MOST_TRUNKS := 3
 
 var helm: GovernorHelm
 var smith: GovernorForge
+var potter: GovernorPots
 var brought: Dictionary[StringName, int] = {}
 ## Split by the governor and not brought to a store yet.
 var split_wood := 0
@@ -46,6 +47,7 @@ func _init(sim: Simulation) -> void:
 	_sim = sim
 	helm = GovernorHelm.new(sim)
 	smith = GovernorForge.new(sim)
+	potter = GovernorPots.new(sim)
 
 
 ## Knotty logs that still lie at this hut.
@@ -245,6 +247,8 @@ func to_dict() -> Dictionary:
 		out["_helm"] = helm.to_dict()
 	if smith.made:
 		out["_smith"] = smith.to_dict()
+	if potter.made:
+		out["_potter"] = potter.to_dict()
 	if crates or crate_count:
 		out["_crates"] = {"n": crates, "good": String(crate_good), "has": crate_count}
 	return out
@@ -257,6 +261,7 @@ func from_dict(d: Dictionary) -> void:
 	split_wood = 0
 	helm.from_dict(d.get("_helm", {}))
 	smith.from_dict(d.get("_smith", {}))
+	potter.from_dict(d.get("_potter", {}))
 	tree = -1
 	trunks.clear()
 	laid.clear()
@@ -274,7 +279,7 @@ func from_dict(d: Dictionary) -> void:
 	crate_good = StringName(c.get("good", ""))
 	crate_count = int(c.get("has", 0))
 	for key: String in d:
-		if key in ["_crates", "_helm", "_trees", "_smith"]:
+		if key in ["_crates", "_helm", "_trees", "_smith", "_potter"]:
 			continue
 		if key != "_split":
 			brought[StringName(key)] = int(d[key])

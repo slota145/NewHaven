@@ -33,6 +33,25 @@ static func hand(side: int, a: Angles) -> Vector3:
 	return v.rotated(Vector3.RIGHT, a.bend) + Vector3(0, HIP, 0)
 
 
+## The pose with both hands around something round before the breast: sitting, standing (share: how high the hands are, from 0.5
+## to 1.3 m above the feet) or walking (share: where the step is). wide: from the middle to the palms, below 0.25 m.
+const AROUND_SITS := 384
+const AROUND_STANDS := 386
+const AROUND_WALKS := 388
+## How far before the body that is, and how high while one walks.
+const AHEAD_SITS := 0.48
+const AHEAD := 0.36
+const AROUND_HIGH := 0.93
+
+
+static func around(kind: int, share: float, wide: float) -> float:
+	return kind + (floorf(clampf(share, 0.0, 1.0) * 63.0) + clampf(wide / 0.25, 0.02, 0.96)) / 64.0
+
+
+static func high(y: float) -> float:
+	return (y - 0.5) / 0.8
+
+
 ## The foot of a side while somebody walks on stilts (172): where the step is and how it leans.
 static func stilt(side: int, t: float) -> Transform3D:
 	var s := side * 2.0 - 1.0

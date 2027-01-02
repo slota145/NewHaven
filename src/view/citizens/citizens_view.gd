@@ -2353,6 +2353,9 @@ func _place_inside(c: Citizen, how: Indoors) -> Vector4:
 	elif how == Indoors.WORK and b.id == ForgeWork.lent:
 		local = ForgeWork.MOVED if _turn_of(c, b.id) == 1 else ForgeWork.WATCHES
 		local.z = deg_to_rad(local.z)
+	elif how == Indoors.WORK and b.id == PotteryWork.lent:
+		local = PotteryWork.AT_RACK if _turn_of(c, b.id) == 1 else PotteryWork.WATCHES
+		local.z = deg_to_rad(local.z)
 	elif how == Indoors.WORK and LeatherWork.does(b.def_id) and b.status == ProductionSystem.Status.WORKING:
 		local = LeatherWork.place(b.def_id, maxi(_turn_of(c, b.id), 0), _progress(b), b.second, b.recipe)
 		if b.def_id == PotteryModels.WORKS:
@@ -2936,6 +2939,8 @@ func _work_pose(c: Citizen, beat: float, chop: float, at := Transform3D.IDENTITY
 		return ForgeWork.SHOE + fposmod(_seconds / 3.4, 1.0) * 0.998
 	if b.id == ForgeWork.lent:
 		return ForgeWork.FILE + fposmod(_seconds * 0.8, 1.0) * 0.998 if _turn_of(c, b.id) == 1 else 0.0
+	if b.id == PotteryWork.lent:
+		return PotteryWork.REACH + fposmod(_seconds / 1.8, 1.0) * 0.998 if _turn_of(c, b.id) == 1 else 0.0
 	if b.def_id == &"hunter_lodge" and b.status in [ProductionSystem.Status.WORKING, ProductionSystem.Status.NO_GAME]:
 		return _lodge_pose(b, spot, beat, at)
 	if def.pasture:

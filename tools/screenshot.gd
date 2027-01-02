@@ -3688,6 +3688,115 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		await _frames(10)
 		_save(out, "n_wall")
 		return
+	if part.begins_with("stroll_potter"):
+		# part: stroll_potter<kind> (0 bowl, 1 jug, 2 vase, 3 own), with _night: in the evening, with _flip: mirrored
+		sim.gifts.land = &"lakes"
+		var works: Building = sim.buildings.buildings[_place_apart(sim, &"pottery", part.ends_with("_flip"))]
+		sim.stockpile.add(&"clay", 9)
+		for k: int in 4:
+			if k != int(part.substr(13, 1)):
+				var old := ThrownPot.new(k, k < 3)
+				old.stamp(12, 12, ThrownPot.SHIP, 1 + k)
+				sim.governor.potter.best[k] = 70
+				sim.governor.potter.looks[k] = old.to_dict()
+				sim.governor.potter.version += 1
+		_hour(sim, 21 if part.ends_with("_night") else 11)
+		_arrive(game)
+		game._message_left = 0.0
+		game._message.hide()
+		var a := BuildingModels.within(works, Transform3D(Basis.IDENTITY, PotteryModels.WHEEL + Vector3(0.3, 0, 1.5))).origin
+		mode.enter(Vector2(a.x, a.z))
+		await go.call(Vector2.ZERO, false, 1.5)
+		await _frames(3)
+		_save(out, "a_offer")
+		print("offered ", mode.controls.offered())
+		mode.act()
+		await go.call(Vector2.ZERO, false, 4.0)
+		await _frames(3)
+		_save(out, "b_choose")
+		var craft: PotterWork = mode.potter
+		var w := craft.work
+		var kind := int(part.substr(13, 1))
+		craft._start(kind)
+		var pass_ := func(seconds: float, shot: String) -> void:
+			for i: int in ceili(seconds / 0.02):
+				mode.step(0.02)
+				game.rig._process(0.02)
+				if i % 15 == 0 and w.stage != Throwing.Stage.SHOWN:
+					sim.step()
+			if shot != "":
+				await _frames(2)
+				_save(out, shot)
+		## A finger on the screen, from one place beside the wheel to another.
+		var to_screen := func(p: Vector2, ahead: float) -> Vector2:
+			var axis := craft._frame(PotterWork.WHEEL, 0.0).origin
+			var front := craft._front()
+			return game.rig.camera.unproject_position(axis + front * ahead + front.cross(Vector3.UP) * -p.x + Vector3(0, p.y, 0)) * craft.panel.size / root.get_visible_rect().size
+		var drag := func(from: Vector2, to: Vector2, seconds: float, shot: String, ahead := 0.0) -> void:
+			mode.controls._down(3, to_screen.call(from, ahead))
+			var n := ceili(seconds / 0.02)
+			for i: int in n:
+				mode.controls._drag(3, to_screen.call(from.lerp(to, minf(i * 1.3 / n, 1.0)), ahead))
+				await pass_.call(0.02, shot if i == roundi(n * 0.7) else "")
+			mode.controls._up(3, to_screen.call(to, ahead), false)
+		await pass_.call(1.5, "c_lump")
+		await drag.call(Vector2(0.08, 0.06), Vector2(0.08, 0.06), 4.5, "d_centre")
+		print("stage ", w.stage, " askew ", w.askew)
+		var pot := w.pot
+		for n: int in 7:
+			if w.wet < 0.5:
+				mode.act()
+			var high := ThrownPot.HIGH[kind] if kind < 3 else 0.3
+			var wide := func(t: float) -> float: return ThrownPot.goal(kind, t) if kind < 3 else 0.09 + 0.035 * sin(t * 18.0)
+			await drag.call(Vector2(pot.radius(1.0), pot.high), Vector2(wide.call(1.0), high), 1.3, "e_rim%d" % n if n < 2 else "")
+			for k: int in 6:
+				var t := 0.08 + 0.16 * k
+				await drag.call(Vector2(pot.radius(t), pot.high * t), Vector2(wide.call(t), pot.high * t), 0.5, "f_wall%d" % n if k == 3 and n in [1, 4] else "")
+		print("like ", pot.likeness(), " slumps ", w.slumps, " high ", pot.high)
+		await pass_.call(0.1, "g_formed")
+		mode.controls.moved_on.emit()
+		await pass_.call(1.5, "h_paint")
+		for band: Array in [[2, 0.12], [2, 0.16], [1, 0.9], [4, 0.86]]:
+			w.colour = band[0]
+			var y: float = pot.high * band[1]
+			await drag.call(Vector2(0, y), Vector2(0, y), 4.6, "i_brush%d" % band[0], pot.radius(band[1]))
+		for s: int in 3:
+			w.tool = (Throwing.Tool.SHIP if s != 1 else Throwing.Tool.GULL) as Throwing.Tool
+			w.colour = 1 + s
+			await drag.call(Vector2(0, pot.high * 0.5), Vector2(0, pot.high * 0.5), 0.1, "", pot.radius(0.5))
+			await pass_.call(1.4, "j_stamp%d" % s)
+		print("painted ", pot.painted())
+		w.tool = Throwing.Tool.BRUSH
+		mode.controls.moved_on.emit()
+		await pass_.call(1.5, "k_kiln")
+		for i: int in 200:
+			if w.baked >= Throwing.BAKES:
+				break
+			if w.fuel < 0.42 and w.heat < 960.0:
+				mode.act()
+			await pass_.call(0.2, "l_bakes" if i == 30 else "")
+		await pass_.call(0.1, "m_ready")
+		mode.act()
+		await pass_.call(0.4, "n_glows")
+		await pass_.call(3.5, "o_shown")
+		print("marks ", w.marks(), " ", w.all_marks())
+		sim.step()
+		mode.act()
+		await go.call(Vector2.ZERO, false, 1.5)
+		await _frames(3)
+		_save(out, "p_carried")
+		for c: PotBench in mode.citizens.get_parent().find_children("PotBench", "", false, false):
+			c.refresh()
+		var b := BuildingModels.within(works, Transform3D(Basis.IDENTITY, Vector3(PotBench.AT.get_center().x, 0.6, PotBench.AT.end.y))).origin
+		var f := BuildingModels.within(works, Transform3D(Basis.IDENTITY, Vector3(PotBench.AT.get_center().x + 0.3, 1.7, PotBench.AT.end.y + 2.0))).origin
+		game.rig.set_process(false)
+		game.rig.camera.look_at_from_position(f, b)
+		await _frames(3)
+		_save(out, "q_bench")
+		game.rig.camera.look_at_from_position(f + (f - b) * 2.2 + Vector3(0, 2.0, 0), b)
+		await _frames(3)
+		_save(out, "r_wide")
+		return
 	if part.begins_with("stroll_lumber"):
 		# part: stroll_lumber (leafy) or stroll_lumber_fir
 		var hut: Building = sim.buildings.buildings[_place_apart(sim, &"woodcutter")]

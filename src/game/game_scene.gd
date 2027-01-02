@@ -1168,7 +1168,7 @@ func _process(delta: float) -> void:
 		region_view.show_wear(runner.simulation.paths.wear, runner.simulation.roads.kinds)
 	if _message_left > 0.0:
 		_message_left -= delta
-		_message.visible = _message_left > 0.0 and not stroll.at_war() and not stroll.smith.on() and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not ferry_panel.visible and not board_panel.visible and not commissions_panel.visible and not king_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
+		_message.visible = _message_left > 0.0 and not stroll.at_war() and not stroll.crafting() and not letters_panel.visible and not book_panel.visible and not trade_panel.visible and not ferry_panel.visible and not board_panel.visible and not commissions_panel.visible and not king_panel.visible and not explore_panel.visible and not town_panel.visible  # they have buttons there
 		_message.offset_bottom = _message_low()
 	if _debug.visible:
 		var sim := runner.simulation
