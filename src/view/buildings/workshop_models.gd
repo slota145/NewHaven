@@ -22,6 +22,7 @@ const CRUST := Color("#c78040", 0.0)
 const STEEL := Color("#a9b0b8", 0.0)
 const WATER := Color("#4fb3bf", 0.0)
 const FIRE := Color("#e8762c", 0.0)
+const SOOT := Color("#3c2620", 0.0)
 const GRASS := Color("#7ea83a", 0.75)
 const BRICKS: Array[Color] = [Color("#9c4a38", 0.0), Color("#ab5542", 0.0), Color("#8d4031", 0.0), Color("#b8644e", 0.0)]
 ## Top of the stone base of the walls, and how far roofs reach beyond the walls (m).
@@ -1771,12 +1772,24 @@ static func _shelf(m: MeshBuilder, side: float, wall: float, z0: float, z1: floa
 ## The domed brick oven; its mouth looks into the room (-x).
 static func _oven(m: MeshBuilder, at: Vector3, wall: float) -> void:
 	var y := BuildingModels.FLOOR_Y
+	# how deep it is, and half as wide
+	var deep := at.x + 0.06
+	const HALF := 0.34
 	for i: int in 9:
 		var k := 0.86 if i < 3 else 0.86 * sqrt(1.0 - pow((i - 2.0) / 7.2, 2.0))
 		for way: int in 2:
 			var x := k if way == 0 else k * 0.7
 			var z := k * 0.7 if way == 0 else k
-			m.box(Vector3(at.x - x, y + i * 0.24, at.z - z), Vector3(minf(at.x + x, wall), y + (i + 1) * 0.24, at.z + z), _tint(BRICKS[(i + way) % 4], 1.0))
+			var lo := Vector3(at.x - x, y + i * 0.24, at.z - z)
+			var hi := Vector3(minf(at.x + x, wall), y + (i + 1) * 0.24, at.z + z)
+			var brick := _tint(BRICKS[(i + way) % 4], 1.0)
+			if i in [3, 4]:
+				# around the hole
+				m.box(lo, Vector3(hi.x, hi.y, at.z - HALF), brick)
+				m.box(Vector3(lo.x, lo.y, at.z + HALF), hi, brick)
+				m.box(Vector3(deep, lo.y, at.z - HALF), Vector3(hi.x, hi.y, at.z + HALF), brick)
+			else:
+				m.box(lo, hi, brick)
 	m.box(Vector3(at.x - 0.3, y + 2.0, at.z - 0.3), Vector3(wall, 3.3, at.z + 0.3), BRICKS[1])
 	# the mouth: an arch of stone, embers, loaves
 	var front := at.x - 0.87
@@ -1784,9 +1797,15 @@ static func _oven(m: MeshBuilder, at: Vector3, wall: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		m.box(Vector3(front - 0.06, 0.98, at.z + side * 0.42 - 0.09), Vector3(front + 0.1, 1.45, at.z + side * 0.42 + 0.09), HouseModels.STONES[1])
 	m.box(Vector3(front - 0.06, 1.45, at.z - 0.42), Vector3(front + 0.1, 1.6, at.z + 0.42), HouseModels.STONES[3], true)
-	m.box(Vector3(front - 0.01, 0.98, at.z - 0.34), Vector3(front + 0.05, 1.45, at.z + 0.34), HOLE)
-	m.box(Vector3(front - 0.025, 0.98, at.z - 0.3), Vector3(front + 0.05, 1.12, at.z + 0.3), FIRE)
-	m.box(Vector3(front - 0.035, 0.98, at.z - 0.16), Vector3(front + 0.05, 1.2, at.z + 0.14), Color("#ffd05a", 0.0))
-	for i: int in 2:
-		m.box(Vector3(front - 0.18, 0.98, at.z - 0.42 + i * 0.6), Vector3(front - 0.03, 1.08, at.z - 0.2 + i * 0.6), CRUST)
+	# inside: soot, a floor of stone, and the fire at the back
+	for side: float in [-1.0, 1.0]:
+		m.box(Vector3(front + 0.02, 0.97, at.z + side * (HALF - 0.01) - 0.012), Vector3(deep, 1.45, at.z + side * (HALF - 0.01) + 0.012), SOOT)
+	m.box(Vector3(front + 0.02, 0.9, at.z - HALF), Vector3(deep, 0.985, at.z + HALF), Color("#6b4a3c", 0.0))
+	m.box(Vector3(front + 0.06, 1.44, at.z - HALF), Vector3(deep, 1.47, at.z + HALF), SOOT, true)
+	m.box(Vector3(deep - 0.02, 0.97, at.z - HALF), Vector3(deep, 1.45, at.z + HALF), SOOT)
+	for i: int in 5:
+		var z := at.z - HALF + 0.03 + i * 0.125
+		m.box(Vector3(deep - 0.22 + 0.03 * (i % 2), 0.98, z), Vector3(deep - 0.03, 1.07 + 0.05 * ((i * 2) % 3), z + 0.12), Color(FIRE, HouseModels.GLOWS))
+		m.box(Vector3(deep - 0.15, 1.0, z + 0.03), Vector3(deep - 0.05, 1.15 + 0.06 * ((i * 2) % 3), z + 0.09), Color("#ffd05a", HouseModels.GLOWS))
+	m.box(Vector3(front - 0.18, 0.98, at.z - 0.46), Vector3(front - 0.03, 1.08, at.z - 0.24), CRUST)
 	m.box(Vector3(front - 0.01, 0.35, at.z - 0.3), Vector3(front + 0.03, 0.72, at.z + 0.3), HOLE)

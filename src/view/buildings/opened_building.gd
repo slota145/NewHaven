@@ -14,6 +14,8 @@ var rig: CameraRig
 var amount := 0.0
 var closing := false
 var light: OmniLight3D
+## Less of it while somebody looks from very near (BakerWork).
+var dim := 1.0
 var _roof: MeshInstance3D
 var _walls: Array[MeshInstance3D] = []
 var _wall_down: Array[float] = [0.0, 0.0, 0.0, 0.0]

@@ -14,6 +14,13 @@ const TABLE := 1.056
 const TABLE_AT := Vector3(-1.3, 0, -0.68)
 const OVEN_AT := Vector3(-0.32, 0, -1.55)
 const LEAN_AT := Vector3(0.35, 0.25, -2.75)
+## The baker while the governor works here.
+const WATCHES := Vector3(-0.3, -2.45, -65)
+## The bakery the governor works in, how far they reach into the oven with the shovel (0..1; below 0 = it leans in the corner), and
+## where something half done waits (BakerWork). View only.
+static var lent := 0
+static var peel := -1.0
+static var cold := 0
 
 
 static func at_oven(p: float) -> bool:
@@ -22,6 +29,8 @@ static func at_oven(p: float) -> bool:
 
 ## Where the baker stands: x, z and the direction (degrees), as in BuildingDef.work_spots.
 static func place(b: Building, def: BuildingDef, _job: int) -> Vector3:
+	if b.id == lent:
+		return WATCHES
 	if at_oven(ProductionSystem.smooth_progress(b, def, 0.0)) and b.status == ProductionSystem.Status.WORKING:
 		return Vector3(OVEN_AT.x, OVEN_AT.z, 90)
 	return Vector3(TABLE_AT.x, TABLE_AT.z, 180)
@@ -35,6 +44,8 @@ static func reach(p: float) -> float:
 
 
 static func pose(b: Building, def: BuildingDef, alpha: float, beat: float) -> float:
+	if b.id == lent:
+		return 0.0
 	var p := ProductionSystem.smooth_progress(b, def, alpha)
 	if p < KNEAD:
 		return 26.0 + beat
@@ -54,9 +65,23 @@ static func hands(r: float) -> Vector3:
 	return Vector3(0, HIP + y * cos(bend) - z * sin(bend), y * sin(bend) + z * cos(bend))
 
 
+## How far the governor stands back from where the baker would.
+static func back(r: float) -> float:
+	return 0.24 + 0.3 * (1.0 - r)
+
+
+## The shovel in the hands of somebody at the oven who stands so far back.
+static func shovel_at(back: float, r: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI * 0.5), OVEN_AT + Vector3(-back, BuildingModels.FLOOR_Y + 0.02, 0)) * Transform3D(Basis(Vector3.RIGHT, 0.04), hands(r))
+
+
 ## What to draw now: [name of CitizenMeshes.load_of, place in the building].
 static func things(b: Building, def: BuildingDef, alpha: float, baker: bool, time: float) -> Array[Array]:
 	var out: Array[Array] = []
+	if b.id == lent:
+		# the table is free for the governor
+		out.append([&"shovel", shovel_at(back(peel), peel) if peel >= 0.0 else Transform3D(Basis(Vector3.RIGHT, -PI * 0.5 + 0.2), LEAN_AT + Vector3(0, 0.18, 0))])
+		return out
 	var p := ProductionSystem.smooth_progress(b, def, alpha)
 	var busy := baker and b.status == ProductionSystem.Status.WORKING
 	# finished bread that waits to be fetched, at the back of the table
@@ -94,15 +119,17 @@ static func things(b: Building, def: BuildingDef, alpha: float, baker: bool, tim
 				out.append([done, Transform3D(Basis.IDENTITY, Vector3(TABLE_AT.x + 0.02 + (i % 2) * 0.26, TABLE, -1.56 + (i / 2) * 0.16))])
 	if busy and at_oven(p):
 		var r := reach(p)
-		var shovel := Transform3D(Basis(Vector3.UP, PI * 0.5), OVEN_AT + Vector3(0, BuildingModels.FLOOR_Y + 0.02, 0)) * Transform3D(Basis(Vector3.RIGHT, 0.04), hands(r))
+		var shovel := shovel_at(0.0, r)
 		out.append([&"shovel", shovel])
 		# loaves slide off inside, and lie on it again when it comes out
 		var full := p < IN and r > 0.0 or p < LOAD + 0.04
 		full = full and p < (LOAD + IN) * 0.5 + 0.01
-		if full or p > (BAKED + OUT) * 0.5:
+		# on it, or on the floor of the oven
+		var on := shovel if full or p > (BAKED + OUT) * 0.5 else shovel_at(0.0, 1.0)
+		if full or p > LOAD + 0.04:
 			for i: int in 6:
 				@warning_ignore("integer_division")
-				out.append([raw if full else done, shovel * Transform3D(Basis.IDENTITY, Vector3(-0.1 + (i % 2) * 0.205, 0.01, 0.86 + (i / 2) * 0.155))])
+				out.append([raw if p < (IN + BAKED) * 0.5 else done, on * Transform3D(Basis.IDENTITY, Vector3(-0.1 + (i % 2) * 0.205, 0.01, 0.86 + (i / 2) * 0.155))])
 	else:
 		# leans in the corner
 		out.append([&"shovel", Transform3D(Basis(Vector3.RIGHT, -PI * 0.5 + 0.2), LEAN_AT + Vector3(0, 0.18, 0))])

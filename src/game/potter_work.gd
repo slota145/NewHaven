@@ -109,7 +109,7 @@ func begin(b: Building) -> void:
 		return
 	_choosing = true
 	work.pot = null
-	panel.ask(_mode.sim.governor.potter.clay(b.id), _mode.sim.governor.potter.best)
+	panel.ask(_mode.sim.governor.potter.stock(b.id), _mode.sim.governor.potter.best)
 	_mode.controls.task("")
 
 
@@ -258,7 +258,7 @@ func _take() -> void:
 func _done() -> void:
 	var s := _mode.sim
 	var all := work.all_marks()
-	var practice := s.governor.potter.clay(building.id) <= 0
+	var practice := s.governor.potter.stock(building.id) <= 0
 	s.submit(GovernorPotsCommand.new(building.id, work.pot.kind, all, work.pot.to_dict()))
 	_shown = 0.0
 	_changed = true
@@ -428,8 +428,9 @@ func show_carried(body: Transform3D) -> void:
 		return
 	var has := _mode.sim.governor.potter
 	if has.count <= 0:
-		_arms = null
-		_mode.figure.around = 0.0
+		if _arms:
+			_arms = null
+			_mode.figure.around = 0.0
 		view.hide()
 		return
 	if _arms == null or _arms_of != has.made:

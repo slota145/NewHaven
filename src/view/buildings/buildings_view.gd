@@ -107,7 +107,7 @@ func _process(delta: float) -> void:
 		if _opened[id].light:
 			var hours := _sim.calendar.minute_of_day(_sim.tick) / 60.0
 			var dark := maxf(1.0 - smoothstep(5.5, 8.0, hours), smoothstep(16.5, 19.0, hours))
-			_opened[id].light.light_energy = (0.3 + 1.7 * dark) * _opened[id].amount
+			_opened[id].light.light_energy = (0.3 + 1.7 * dark) * _opened[id].amount * _opened[id].dim
 	_bow(delta)
 	for id: int in _nodes:
 		var b: Building = _sim.buildings.buildings.get(id)

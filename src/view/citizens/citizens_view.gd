@@ -3289,6 +3289,8 @@ func _look(c: Citizen, inside: Indoors) -> Look:
 
 
 func _show_person(c: Citizen, at: Transform3D, pose: float, inside: Indoors) -> void:
+	if Bakery.lent and not _near_all and absf(_eye.y - at.origin.y - 1.0) < 1.2 and Vector2(_eye.x - at.origin.x, _eye.z - at.origin.z).length() < 0.75:
+		return  # whoever comes in walks through the picture
 	shown += 1
 	heads[c.id] = at.origin + at.basis.y * (1.75 if pose != 23.0 else 1.5)
 	if ears:

@@ -3785,7 +3785,7 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		await go.call(Vector2.ZERO, false, 1.5)
 		await _frames(3)
 		_save(out, "p_carried")
-		for c: PotBench in mode.citizens.get_parent().find_children("PotBench", "", false, false):
+		for c: PotBench in mode.citizens.get_parent().get_children().filter(func(n: Node) -> bool: return n is PotBench):
 			c.refresh()
 		var b := BuildingModels.within(works, Transform3D(Basis.IDENTITY, Vector3(PotBench.AT.get_center().x, 0.6, PotBench.AT.end.y))).origin
 		var f := BuildingModels.within(works, Transform3D(Basis.IDENTITY, Vector3(PotBench.AT.get_center().x + 0.3, 1.7, PotBench.AT.end.y + 2.0))).origin
@@ -3793,6 +3793,142 @@ func _stroll(game: Node, out: String, part: String) -> void:
 		game.rig.camera.look_at_from_position(f, b)
 		await _frames(3)
 		_save(out, "q_bench")
+		game.rig.camera.look_at_from_position(f + (f - b) * 2.2 + Vector3(0, 2.0, 0), b)
+		await _frames(3)
+		_save(out, "r_wide")
+		return
+	if part == "stroll_oven":
+		# the baker at the oven: in with it, baking, out again
+		var bakery: Building = sim.buildings.buildings[_place_apart(sim, &"bakery")]
+		sim.stockpile.add(&"flour", 30)
+		bakery.input[&"flour"] = 12
+		_hour(sim, 9)
+		_arrive(game)
+		game.build_tool.selected.emit(bakery.id)
+		var def := sim.building_defs[bakery.def_id]
+		game.rig.set_process(false)
+		for i: int in 240:
+			bakery.input[&"flour"] = 12
+			sim.step()
+			if i % 8 == 0:
+				await _frames(1)
+		for p: float in [0.55, 0.57, 0.7, 0.82, 0.86] as Array[float]:
+			for i: int in 3000:
+				var now := ProductionSystem.smooth_progress(bakery, def, 0.0)
+				if now >= p and now < p + 0.03 and bakery.status == ProductionSystem.Status.WORKING:
+					break
+				bakery.input[&"flour"] = 12
+				bakery.output.clear()
+				sim.step()
+			var to := BuildingModels.within(bakery, Transform3D(Basis.IDENTITY, Vector3(0.7, 1.1, -1.55))).origin
+			game.rig.camera.look_at_from_position(BuildingModels.within(bakery, Transform3D(Basis.IDENTITY, Vector3(-1.3, 2.7, 0.3))).origin, to)
+			await _frames(25)
+			_save(out, "p%d" % roundi(p * 100.0))
+		return
+	if part.begins_with("stroll_baker"):
+		# part: stroll_baker<kind> (0 loaf, 1 braid, 2 pretzel, 3 own), with _night: in the evening, with _flip: mirrored
+		var works: Building = sim.buildings.buildings[_place_apart(sim, &"bakery", part.ends_with("_flip"))]
+		sim.stockpile.add(&"flour", 9)
+		var anchor: Array[PackedVector2Array] = load("res://tools/make_bread_icons.gd").anchor()
+		for k: int in 4:
+			if k != int(part.substr(12, 1)):
+				var old := BakedLoaf.new(k, k < 3)
+				if k == 3:
+					old.brown = Vector2.ONE
+					for line: PackedVector2Array in anchor:
+						old.begin_stroke()
+						for p: Vector2 in line:
+							old.extend(p)
+				sim.governor.baker.best[k] = 70
+				sim.governor.baker.looks[k] = old.to_dict()
+				sim.governor.baker.version += 1
+		_hour(sim, 21 if part.ends_with("_night") else 11)
+		_arrive(game)
+		game._message_left = 0.0
+		game._message.hide()
+		var a := BuildingModels.within(works, Transform3D(Basis.IDENTITY, Vector3(-0.6, 0, 4.6))).origin
+		mode.enter(Vector2(a.x, a.z))
+		await go.call(Vector2.ZERO, false, 1.5)
+		await _frames(3)
+		_save(out, "a_offer")
+		print("offered ", mode.controls.offered())
+		mode.act()
+		await go.call(Vector2.ZERO, false, 2.0)
+		await _frames(3)
+		_save(out, "b_choose")
+		var craft := mode.bakes
+		var w := craft.work
+		var kind := int(part.substr(12, 1))
+		craft._start(kind)
+		var pass_ := func(seconds: float, shot: String) -> void:
+			for i: int in ceili(seconds / 0.02):
+				mode.step(0.02)
+				game.rig._process(0.02)
+				if i % 15 == 0 and w.stage != Baking.Stage.SHOWN:
+					sim.step()
+			if shot != "":
+				await _frames(2)
+				_save(out, shot)
+		## A finger on the screen along a line on the table.
+		var along := func(line: PackedVector2Array, each: float, high: float, shot: String) -> void:
+			mode.controls._down(3, craft.on_screen(line[0], high))
+			for i: int in line.size():
+				mode.controls._drag(3, craft.on_screen(line[i], high))
+				@warning_ignore("integer_division")
+				await pass_.call(each, shot if i == line.size() * 2 / 3 else "")
+			mode.controls._up(3, craft.on_screen(line[-1], high), false)
+		await pass_.call(1.2, "c_lump")
+		for n: int in 12:
+			if w.sticks > 0.6:
+				mode.act()
+			await along.call(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(n * 2.2) * 0.07, Vector2.from_angle(n * 2.2) * 0.13]), 0.16, 0.07, "d_knead%d" % n if n in [0, 1, 2, 8] else "")
+			await pass_.call(0.2, "")
+		print("smooth ", w.smooth, " sticks ", w.sticks)
+		mode.controls.moved_on.emit()
+		await pass_.call(2.0, "e_rises")
+		while w.size < 1.85:
+			await pass_.call(0.2, "")
+		await pass_.call(0.02, "f_risen")
+		mode.act()
+		await pass_.call(1.2, "g_lines")
+		var lines := BakedLoaf.goals(kind) if kind < 3 else anchor
+		for i: int in lines.size():
+			var wobbly := PackedVector2Array()
+			for p: Vector2 in lines[i]:
+				wobbly.append(p + Vector2(0.004 * sin(p.y * 60.0), 0.004 * sin(p.x * 50.0)))
+			await along.call(wobbly, 0.06, w.loaf.surface(Vector2.ZERO) if kind == 0 else BakedLoaf.THICK, "h_shape%d" % i)
+		print("strokes ", w.loaf.strokes.size(), " like ", w.loaf.likeness())
+		await pass_.call(0.5, "i_shaped")
+		mode.controls.moved_on.emit()
+		await pass_.call(1.0, "")
+		w.what = [2, 0, 1, 0][kind]
+		await along.call(PackedVector2Array([Vector2(-0.15, 0), Vector2(-0.07, 0.03), Vector2(0, 0), Vector2(0.07, 0.03), Vector2(0.15, 0)]), 0.5, 0.05, "j_strewn")
+		mode.controls.moved_on.emit()
+		await pass_.call(0.5, "k_into")
+		while maxf(w.loaf.brown.x, w.loaf.brown.y) < 0.68:
+			await pass_.call(0.1, "")
+		await pass_.call(0.02, "l_half")
+		mode.act()
+		await pass_.call(0.25, "m_turns")
+		while minf(w.loaf.brown.x, w.loaf.brown.y) < 0.95:
+			await pass_.call(0.1, "")
+		await pass_.call(0.02, "n_golden")
+		mode.controls.moved_on.emit()
+		await pass_.call(1.5, "o_shown")
+		print("marks ", w.marks(), " ", w.all_marks())
+		sim.step()
+		mode.act()
+		await go.call(Vector2.ZERO, false, 1.5)
+		await _frames(3)
+		_save(out, "p_carried")
+		for c: LoafStall in mode.citizens.get_parent().get_children().filter(func(n: Node) -> bool: return n is LoafStall):
+			c.refresh()
+		var b := BuildingModels.within(works, Transform3D(Basis.IDENTITY, LoafStall.AT)).origin
+		var f := BuildingModels.within(works, Transform3D(Basis.IDENTITY, LoafStall.AT + Vector3(-0.4, 1.5, 2.0))).origin
+		game.rig.set_process(false)
+		game.rig.camera.look_at_from_position(f, b)
+		await _frames(3)
+		_save(out, "q_stall")
 		game.rig.camera.look_at_from_position(f + (f - b) * 2.2 + Vector3(0, 2.0, 0), b)
 		await _frames(3)
 		_save(out, "r_wide")

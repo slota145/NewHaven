@@ -1453,6 +1453,17 @@ const LINES: Dictionary[StringName, Array] = {
 		"W takim naczyniu to i woda smakuje.",
 		"Podpis na spodzie, {gub}, i na ławę z nim!",
 	],
+	&"hail_bake": [
+		"Nie bój się ciasta, {gub}. Ono boi się ciebie bardziej.",
+		"Mąka na nosie to znak fachowca.",
+		"Babcia mówiła: gniećcie, aż przejdzie złość.",
+		"{Kto} piecze? To ja dziś nie jem śniadania. Poczekam.",
+	],
+	&"hail_baked": [
+		"Ale pachnie! Stałem przypadkiem, naprawdę.",
+		"Chrupie! Słyszycie, jak chrupie?",
+		"{Kto} może zostać na stałe, {gub}. Zaczynamy o trzeciej w nocy!",
+	],
 	&"hail_streak": [
 		"Trzy razy czysto! {Kto} minął się z powołaniem.",
 		"I to bez zdejmowania kapelusza!",

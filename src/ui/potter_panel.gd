@@ -5,15 +5,11 @@ extends CraftPanel
 
 signal washed
 
-const PAINT_SIZE := 58.0
-
 var work: Throwing
 ## The stage that is drawn (-1 = none), and the lines of the goal on the screen.
 var stage := -1
 var goal_left := PackedVector2Array()
 var goal_right := PackedVector2Array()
-var _bar := PanelContainer.new()
-var _tools: Array[Button] = []
 
 
 func _init() -> void:
@@ -29,10 +25,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	super()
-	_bar.add_theme_stylebox_override("panel", UiTheme.parchment(Vector2(16, 10)))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_bar.add_child(row)
+	var row := tools()
 	for i: int in range(1, ThrownPot.PAINTS.size()):
 		row.add_child(_tool(func() -> void: work.colour = i, func(b: Button) -> void: _blot(b, i)))
 	row.add_child(VSeparator.new())
@@ -41,25 +34,6 @@ func _ready() -> void:
 	row.add_child(VSeparator.new())
 	row.add_child(_tool(func() -> void: work.spins = not work.spins, _turns))
 	row.add_child(_tool(func() -> void: washed.emit(), _sponge))
-	add_child(_bar)
-	_bar.hide()
-
-
-func _tool(does: Callable, draws: Callable) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2.ONE * PAINT_SIZE
-	b.focus_mode = Control.FOCUS_NONE
-	TowerPicker.mark(b, false)
-	b.pressed.connect(func() -> void:
-		UiSound.tap()
-		does.call())
-	b.draw.connect(draws.bind(b))
-	_tools.append(b)
-	return b
-
-
-func _chosen(b: Button) -> void:
-	b.draw_rect(Rect2(Vector2(3, 3), b.size - Vector2(6, 6)), Color("#c98a1e"), false, 4.0)
 
 
 func _blot(b: Button, i: int) -> void:
@@ -116,30 +90,11 @@ func ask(clay: int, best: Dictionary[int, int]) -> void:
 func close() -> void:
 	super()
 	stage = -1
-	_bar.hide()
-
-
-## The finger is on the paints, not on the pot.
-func covers(at: Vector2) -> bool:
-	return _bar.visible and _bar.get_rect().grow(8.0).has_point(at)
 
 
 func _process(delta: float) -> void:
 	super(delta)
-	var paints := visible and stage == Throwing.Stage.PAINT
-	if _bar.visible != paints:
-		_bar.visible = paints
-		_arrange()
-	if paints:
-		for b: Button in _tools:
-			b.queue_redraw()
-
-
-func _arrange() -> void:
-	super()
-	_bar.reset_size()
-	# beside the round buttons on the right
-	_bar.position = Vector2(minf((size.x - _bar.size.x) * 0.5, size.x - 330.0 - _bar.size.x), size.y - _bar.size.y - 18.0)
+	show_tools(visible and stage == Throwing.Stage.PAINT)
 
 
 func _draw() -> void:
@@ -150,7 +105,6 @@ func _draw() -> void:
 				draw_line(line[i], line[i + 1], DARK, 8.0, true)
 				draw_line(line[i], line[i + 1], Color("#ffd257"), 4.0, true)
 		_water()
-		# the other circle: where the finger works
 	elif stage == Throwing.Stage.CENTRE:
 		var g := gauge()
 		_column(g, 1.0 - work.askew, Color("#9fd36a"), "Środek")
@@ -161,12 +115,3 @@ func _draw() -> void:
 func _water() -> void:
 	var low := work.wet < Throwing.DRY + 0.1
 	_column(gauge(), work.wet, Color("#e0563a") if low and fposmod(_time, 0.6) < 0.3 else Color("#5aa7d6"), "Woda")
-
-
-func _column(g: Rect2, full: float, c: Color, word: String) -> void:
-	draw_rect(g.grow(7.0), DARK)
-	draw_rect(Rect2(g.position.x, g.end.y - g.size.y * full, g.size.x, g.size.y * full), c)
-	var font := get_theme_default_font()
-	var at := Vector2(g.position.x - 20, g.end.y + 30)
-	draw_string_outline(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, g.size.x + 40, 18, 7, DARK)
-	draw_string(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, g.size.x + 40, 18, Color("#f6e8c8"))

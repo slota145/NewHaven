@@ -51,6 +51,7 @@
 //   parried at the other side, at the side of the hand, over the head, 356..357 = bonked, 358..359 = on a rope through the air (BoardingView),
 //   360..375 = in the castle: push-ups, cards, soup, a whetstone, the bell rope, boots, a kitchen knife, a helmet as a mirror (GarrisonView),
 //   384..389 = something round between both hands, sitting, standing, walking (PersonPose.around),
+//   390..395 = leaning over a table, with both hands, the right or the left one at work (PersonPose.over),
 //   306..307 = on tiptoe with a barrel, 308..309 = on one knee with the fingers in the ears, 310..311 = shaking a sieve,
 //   312..313 = black with soot: first stiff, then a cough, 314..315 = looking up at fireworks, 316..317 = standing with the
 //   fingers in the ears (PowderWork). 128 more in INSTANCE_CUSTOM.y = soot on everything but the eyes,
@@ -121,6 +122,20 @@ void turn_z(inout vec3 v, inout vec3 n, float angle, float x, float y) {
 	vec2 d = v.xy - vec2(x, y);
 	v = vec3(x + d.x * c - d.y * s, y + d.x * s + d.y * c, v.z);
 	n = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
+}
+
+// The angles that bring a hand to a height and so far ahead: of the upper arm, of the elbow, and towards the middle (in_: how far
+// the hand is inside of the shoulder). Before the body bends.
+vec3 reach_to(float high, float far, float in_, float bend) {
+	vec2 to = vec2(high - HIP, far);
+	to = vec2(to.x * cos(bend) + to.y * sin(bend), to.y * cos(bend) - to.x * sin(bend));
+	to.x += HIP - SHOULDER;
+	float ahead = length(vec2(in_, to.y));
+	const float UPPER = 0.26;
+	const float FORE = 0.255;
+	float d = min(length(vec2(ahead, to.x)), 0.512);
+	float e = acos(clamp((d * d - UPPER * UPPER - FORE * FORE) / (2.0 * UPPER * FORE), -1.0, 1.0));
+	return vec3(-(atan(ahead, -to.x) - atan(FORE * sin(e), UPPER + FORE * cos(e))), -e, atan(in_, to.y));
 }
 
 void vertex() {
@@ -231,20 +246,30 @@ void vertex() {
 					hip = vec2(sin(go), -sin(go)) * 0.45 - 0.08;
 					knee = 0.15 + 0.8 * vec2(max(-cos(go), 0.0), max(cos(go), 0.0));
 				}
-				// from the shoulder to that hand, before the body bends
-				vec2 to = vec2(high - HIP, far);
-				to = vec2(to.x * cos(bend) + to.y * sin(bend), to.y * cos(bend) - to.x * sin(bend));
-				to.x += HIP - SHOULDER;
-				float in_ = ARM_X - wide;
-				float ahead = length(vec2(in_, to.y));
-				const float UPPER = 0.26;
-				const float FORE = 0.255;
-				float d = min(length(vec2(ahead, to.x)), 0.512);
-				float e = acos(clamp((d * d - UPPER * UPPER - FORE * FORE) / (2.0 * UPPER * FORE), -1.0, 1.0));
-				elbow = vec2(-e);
-				arm = vec2(-(atan(ahead, -to.x) - atan(FORE * sin(e), UPPER + FORE * cos(e))));
-				grip = atan(in_, to.y);
+				if (kind >= 390) {
+					// leaning over a table: both hands (390), or the right (392) or the left one (394) is at work and the other one
+					// rests; in the whole 64ths is how far it is, in what is left where to the side (PersonPose.over)
+					high = 0.86;
+					far = 0.3 + 0.4 * whole / 63.0;
+					bend = 0.36;
+					nod = 0.1;
+					hip = vec2(-0.06, 0.12);
+					knee = vec2(0.1, 0.04);
+				}
+				vec3 one = reach_to(high, far, ARM_X - wide, bend);
+				arm = vec2(one.x);
+				elbow = vec2(one.y);
+				grip = one.z;
 				spread = vec2(0.0);
+				if (kind >= 392) {
+					float x = fract(t * 64.0) * 0.5 - 0.25;
+					one = reach_to(high, far, kind == 392 ? ARM_X - x : ARM_X + x, bend);
+					vec3 rests = reach_to(0.8, 0.36, ARM_X - 0.24, bend);
+					arm = kind == 392 ? vec2(rests.x, one.x) : vec2(one.x, rests.x);
+					elbow = kind == 392 ? vec2(rests.y, one.y) : vec2(one.y, rests.y);
+					grip = kind == 392 ? rests.z : one.z;
+					swing = kind == 392 ? one.z - rests.z : rests.z - one.z;
+				}
 			} else if (kind >= 342) {
 				// with a big ladle against another one (BoardingView)
 				float raise = smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.9, 1.0, t));

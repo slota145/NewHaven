@@ -1,11 +1,12 @@
 class_name CraftPanel
 extends Control
-## What the governor makes in a workshop, on the screen (SmithPanel, PotterPanel): four cards to choose from, a gauge for the
+## What the governor makes in a workshop, on the screen (SmithPanel, PotterPanel, BakerPanel): four cards to choose from, a gauge for the
 ## heat, and at the end what they have made.
 
 signal chosen(kind: int)
 
 const GAUGE := Vector2(30, 250)
+const TOOL_SIZE := 58.0
 const DARK := Color(0.12, 0.08, 0.05, 0.8)
 
 var question := ""
@@ -22,6 +23,9 @@ var _result_box := VBoxContainer.new()
 var _buttons: Array[Button] = []
 var _bests: Array[Label] = []
 var _words: Label
+## Paints or what is strewn, below on the screen.
+var _bar := PanelContainer.new()
+var _tools: Array[Button] = []
 
 
 func _init() -> void:
@@ -88,6 +92,9 @@ func _arrange() -> void:
 		p.reset_size()
 	_cards.position = Vector2((size.x - _cards.size.x) * 0.5, maxf(size.y - _cards.size.y - 26.0, 100.0))
 	_result.position = Vector2((size.x - _result.size.x) * 0.5, size.y - _result.size.y - 24.0)
+	_bar.reset_size()
+	# beside the round buttons on the right
+	_bar.position = Vector2(minf((size.x - _bar.size.x) * 0.5, size.x - 330.0 - _bar.size.x), size.y - _bar.size.y - 18.0)
 
 
 ## words: below the cards; best: kind -> marks.
@@ -141,12 +148,55 @@ func close() -> void:
 	hide()
 	_cards.hide()
 	_result.hide()
+	_bar.hide()
 
 
 func _process(delta: float) -> void:
 	if visible and not _cards.visible:
 		_time += delta
 		queue_redraw()
+
+
+## The row for tools; only for those who have some.
+func tools() -> HBoxContainer:
+	_bar.add_theme_stylebox_override("panel", UiTheme.parchment(Vector2(16, 10)))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_bar.add_child(row)
+	add_child(_bar)
+	_bar.hide()
+	return row
+
+
+func show_tools(yes: bool) -> void:
+	if _bar.visible != yes:
+		_bar.visible = yes
+		_arrange()
+	if yes:
+		for b: Button in _tools:
+			b.queue_redraw()
+
+
+func _tool(does: Callable, draws: Callable) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2.ONE * TOOL_SIZE
+	b.focus_mode = Control.FOCUS_NONE
+	TowerPicker.mark(b, false)
+	b.pressed.connect(func() -> void:
+		UiSound.tap()
+		does.call())
+	b.draw.connect(draws.bind(b))
+	_tools.append(b)
+	return b
+
+
+func _chosen(b: Button) -> void:
+	b.draw_rect(Rect2(Vector2(3, 3), b.size - Vector2(6, 6)), Color("#c98a1e"), false, 4.0)
+
+
+## The finger is on the tools, not on the work.
+func covers(at: Vector2) -> bool:
+	return _bar.visible and _bar.get_rect().grow(8.0).has_point(at)
 
 
 func gauge() -> Rect2:
@@ -178,3 +228,13 @@ func draw_heat(heat: float, wanted: Vector2, low: float, high: float) -> void:
 	var words := "%d°" % (roundi(heat / 10.0) * 10)
 	draw_string_outline(font, Vector2(g.end.x + 30, at + 7), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 7, DARK)
 	draw_string(font, Vector2(g.end.x + 30, at + 7), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("#f6e8c8"))
+
+
+## A gauge that is full or empty (0..1).
+func _column(g: Rect2, full: float, c: Color, word: String) -> void:
+	draw_rect(g.grow(7.0), DARK)
+	draw_rect(Rect2(g.position.x, g.end.y - g.size.y * full, g.size.x, g.size.y * full), c)
+	var font := get_theme_default_font()
+	var at := Vector2(g.position.x - 20, g.end.y + 30)
+	draw_string_outline(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, g.size.x + 40, 18, 7, DARK)
+	draw_string(font, at, word, HORIZONTAL_ALIGNMENT_CENTER, g.size.x + 40, 18, Color("#f6e8c8"))

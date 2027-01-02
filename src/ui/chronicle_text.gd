@@ -337,6 +337,10 @@ static func line(entry: Dictionary) -> String:
 			return "Gubernator usiadł przy kole garncarskim! Glina była wszędzie, ale dzbanek też był."
 		"master_pot":
 			return "Naczynie godne króla wyszło spod ręki gubernatora: %s! Stoi na ławie przed garncarnią, a mewom zakazano tam siadać." % ["miska", "dzban", "wazon", "coś, czego nikt nie umie nazwać"][clampi(int(a), 0, 3)]
+		"first_deed_bread":
+			return "Gubernator zakasał rękawy i upiekł coś własnymi rękami! Mąka jest wszędzie, nawet na kocie."
+		"master_bread":
+			return "Wypiek godny królewskiego stołu z rąk gubernatora: %s! Leży na straganie przed piekarnią. Nie na sprzedaż, na zazdrość." % ["bochen", "chałka", "precel", "coś, co piekarz nazwał „odważnym”"][clampi(int(a), 0, 3)]
 		"first_deed_crate":
 			return "Gubernator osobiście przyniósł skrzynię ze statku! Tragarze pytają, czy to już na stałe."
 		"first_catch":

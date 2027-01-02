@@ -444,7 +444,17 @@ Zapisane jako kierunek na później; szczegóły i kolejność do ustalenia z au
     potem palec ciągnie brzeg w górę i ugina ścianki do złotych linii, a glinę trzeba zwilżać. Za szybkie ręce: klap, naczynie siada i podnosi się je od nowa. Potem malowanie (cztery farby, pędzel na obracającym się kole, stempel mewy i okrętu), którego nikt nie ocenia,
     i wypał: dokładanie drewna tak, by żar został w złotej ramce. Oceny: kształt, ręka, wypał. Jedna glina to jedno naczynie, mistrzowskie liczy się za dwa, liczy się w składzie; bez gliny lepi się dla wprawy.
     Najlepsze naczynie każdego rodzaju stoi na ławie przed garncarnią dokładnie takie, jakie wyszło: z kształtem i malunkiem gracza.
-  - **Pomysły na następne prace gubernatora:** piekarz, doktor koni albo działonowy na ćwiczeniach.
+  - **Zrobione (2027-01-02, życzenie autora): gubernator w piekarni.** Przy gotowej piekarni przycisk „Piecz”: bochen, chałka, precel albo własny wypiek bez wzoru. Ciasto odpycha się palcem za każdym razem z innej strony, a gdy się klei, trzeba podsypać mąki.
+    Potem rośnie (złapać w złotej ramce), i palec układa wałki na stole albo nacina bochen nożem. Ciasto leży dokładnie tam, gdzie przeszedł palec. Mak, ziarna albo mąka z wierzchu dla ozdoby, nikt tego nie ocenia. W piecu od ognia piecze się szybciej, więc w połowie trzeba obrócić.
+    Oceny: ciasto, kształt, skórka. Jedna mąka to jeden wypiek, mistrzowski liczy się za dwa, liczy się w składzie; bez mąki piecze się dla wprawy. Najlepszy wypiek każdego rodzaju leży na pochyłej ladzie przed straganem piekarni, taki, jaki wyszedł.
+    Piec ma prawdziwe wnętrze z ogniem, także wtedy, gdy piecze piekarz.
+  - **Pomysły na następne prace gubernatora:** doktor koni albo działonowy na ćwiczeniach.
+  - **W planach (pomysł autora, 2027-01-02): walka bronią białą na arenie w zamku.** Ćwiczymy z naszymi żołnierzami, a później to samo przyda się w bitwach lądowych.
+    - Dwa przyciski: atak i blok. Kolejne naciśnięcia ataku robią serię ciosów zależną od broni w ręku; miecz, halabarda, włócznia i rapier mają każde inną animację.
+    - Przytrzymany blok zasłania sam. Naciśnięty w idealnym momencie daje kontratak. Przeciwnik też czasem się odsłania i wtedy atak w dobrej chwili to szybki cios.
+    - Odsłonięcie i szansa na kontratak pokazuje ikonka nad przeciwnikiem i dźwięk.
+    - Propozycje do uzgodnienia: broń ćwiczebna i nikomu nic się nie dzieje (przegrany siada na piasku i się śmieje); każda broń ma też inny charakter, nie tylko ruch; ciągły blok męczy ręce; dwie różne ikonki i dwa różne dźwięki; żołnierze mają własne style i imiona,
+      weteran uczy, kucharz walczy chochlą; widzowie na ławach; drabinka pojedynków z nagrodą do powieszenia, bez kar i bez wpływu na siłę załogi. Najpierw jedna broń i jeden przeciwnik na próbę na telefonie, potem reszta.
   - **Zrobione: noszenie skrzyń ze statku.** Ładunek królewskiego statku (oprócz jedzenia) czeka w skrzyniach na nabrzeżu i liczy się dopiero w składzie. Noszą go tragarze i gubernator,
     który nosi też złoto i towary z naszych i obcych statków przy pomostach. Czego nikt nie zdąży zanieść, donoszą marynarze przed odpłynięciem. Na skrzyni czasem jedzie mewa na gapę.
   - **Zrobione: ster okrętu w zatoce.** Przy naszym zacumowanym statku (każdym, od kutra po galeon) gubernator wchodzi na pokład, załoga wraca z karczmy i wyprowadza statek, a gracz steruje:

@@ -289,6 +289,8 @@ func _look() -> void:
 		fires[1] = feast.fire_at()
 	if citizens and citizens.has_campfire():
 		fires[2] = citizens.campfire_at()
+	if Bakery.peel >= 0.0 and _sim.buildings.buildings.has(Bakery.lent):
+		fires[3] = BuildingModels.within(_sim.buildings.buildings[Bakery.lent], Transform3D(Basis.IDENTITY, Vector3(1.2, 1.2, -1.55))).origin
 	_choose(&"fire", fires)
 	var talk := tavern.murmur() if tavern else ({} as Dictionary[int, Vector3])
 	if bath:

@@ -60,7 +60,8 @@ var seat := EngineSeat.new(self)
 var trees := TreeWork.new(self)
 var smith := SmithWork.new(self)
 var potter := PotterWork.new(self)
-var crafts: Array[CraftWork] = [smith, potter]
+var bakes := BakerWork.new(self)
+var crafts: Array[CraftWork] = [smith, potter, bakes]
 var drift := DriftView.new()
 var fleet: FleetView
 var look: GovernorLook
@@ -108,6 +109,8 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 		sim.submit(GovernorForgesCommand.new())
 	if sim.governor.potter.count > 0:
 		sim.submit(GovernorPotsCommand.new())
+	if sim.governor.baker.count > 0:
+		sim.submit(GovernorLoavesCommand.new())
 	chopping.told.connect(controls.note)
 	chopping.hit.connect(_struck)
 	chopping.split.connect(_split)
@@ -123,9 +126,10 @@ func setup(world: Node3D, ui: CanvasLayer) -> void:
 	ui.add_child(controls)
 	smith.setup(world, ui, citizens._wood)
 	potter.setup(world, ui, citizens._wood)
-	var bench := PotBench.new()
-	bench.setup(sim, citizens._wood)
-	world.add_child(bench)
+	bakes.setup(world, ui, citizens._wood)
+	for show_: WaresShow in [PotBench.new(), LoafStall.new()] as Array[WaresShow]:
+		show_.setup(sim, citizens._wood)
+		world.add_child(show_)
 	shouts.name = "ShipShouts"
 	shouts.camera = rig.camera
 	ui.add_child(shouts)
@@ -195,7 +199,10 @@ func leave() -> void:
 		sim.submit(GovernorForgesCommand.new())
 	if sim.governor.potter.count > 0:
 		sim.submit(GovernorPotsCommand.new())
+	if sim.governor.baker.count > 0:
+		sim.submit(GovernorLoavesCommand.new())
 	potter.view.hide()
+	bakes.view.hide()
 	smith.view.carry(-1, Transform3D.IDENTITY)
 	seat.leave()
 	ship.leave()
@@ -751,7 +758,7 @@ func _crate() -> int:
 
 ## All that is in their arms; it is always one kind.
 func _load() -> int:
-	return angling.fish + chopping.wood + _crate() + trees.carried() + smith.carried() + potter.carried()
+	return angling.fish + chopping.wood + _crate() + trees.carried() + smith.carried() + potter.carried() + bakes.carried()
 
 
 ## The nearest place with goods from a ship within so many metres (0 = none).
@@ -804,7 +811,7 @@ func _hand_over() -> void:
 	if _made_by():
 		if _asked != sim.tick:
 			_asked = sim.tick
-			var tag: StringName = &"hail_forged" if _made_by() == smith else &"hail_potted"
+			var tag: StringName = &"hail_forged" if _made_by() == smith else &"hail_potted" if _made_by() == potter else &"hail_baked"
 			controls.note("%s: %s" % [_store_name, _made_by().store()])
 			_thanked(tag)
 		return
@@ -967,7 +974,7 @@ func _offer() -> void:
 		controls.offer("Rąb", UiTheme.symbol("axe"))
 	elif _load() == 0 and _craft_near() != null:
 		var one := _craft_near()
-		controls.offer("Dokończ" if one.half_done(one.near()) else "Kuj" if one == smith else "Tocz", UiTheme.symbol("hammer") if one == smith else UiTheme.icon("good_pots"))
+		controls.offer("Dokończ" if one.half_done(one.near()) else "Kuj" if one == smith else "Tocz" if one == potter else "Piecz", UiTheme.symbol("hammer") if one == smith else UiTheme.icon("good_pots" if one == potter else "good_bread"))
 	elif _load() == 0 and trees.trunk() >= 0:
 		controls.offer("Obrób" if trees.half_done(trees.trunk()) else "Weź kłody", UiTheme.symbol("axe"))
 	elif _load() == 0 and trees.tree(_tree_reach()) >= 0:

@@ -48,6 +48,13 @@ static func around(kind: int, share: float, wide: float) -> float:
 	return kind + (floorf(clampf(share, 0.0, 1.0) * 63.0) + clampf(wide / 0.25, 0.02, 0.96)) / 64.0
 
 
+## Leaning over a table. far: how far before the feet the hands are (0.3..0.7 m). side: 0 = both, so wide apart (at, m from the middle);
+## 1 = the right one, -1 = the left one is at that place (at, m to the right), the other one rests.
+static func over(side: int, far: float, at: float) -> float:
+	var share := floorf(clampf((far - 0.3) / 0.4, 0.0, 1.0) * 63.0)
+	return (390 if side == 0 else 392 if side > 0 else 394) + (share + clampf(at / 0.25 if side == 0 else at * 2.0 + 0.5, 0.02, 0.96)) / 64.0
+
+
 static func high(y: float) -> float:
 	return (y - 0.5) / 0.8
 
