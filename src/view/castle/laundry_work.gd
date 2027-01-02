@@ -67,7 +67,7 @@ static func draw(v: GarrisonView, l: CastleLaundry.Line, share: float, seconds: 
 	for end: int in 2:
 		var at := l.from if end == 0 else l.to
 		v._put(&"wash_post", Transform3D(along if end == 0 else along * Basis(Vector3.UP, PI), at - Vector3(0, CastleLaundry.HIGH, 0)))
-		v._put(&"wash_wheel", Transform3D(along * Basis(Vector3.RIGHT, on * CastleLaundry.SPACE / 0.11), at + Vector3(0, 0.11, 0)))
+		v._put(&"wash_wheel", Transform3D(along * Basis(Vector3.RIGHT, on * CastleLaundry.SPACE / 0.11), at + Vector3(0, 0.11, 0) + flat * (0.14 if end == 0 else -0.14)))
 	var n := maxi(ceili(long / 1.6), 4)
 	for over: int in 2:
 		for i: int in n:
@@ -107,9 +107,8 @@ static func garment(m: MeshBuilder, name: StringName) -> void:
 			m.box(Vector3(-0.06, 0, -0.06), Vector3(0.06, 2.5, 0.06), Color("#6b4526", 0.0))
 			m.box(Vector3(-0.16, 0, -0.16), Vector3(0.16, 0.14, 0.16), Color("#8d8a82", 0.0))
 			m.box(Vector3(-0.08, 2.5, -0.08), Vector3(0.08, 2.57, 0.08), CastleHouseModels.GOLD)
-			m.beam(Vector3(0, 1.45, -0.05), Vector3(0, 2.36, -0.42), 0.06, HouseModels.WOOD)
-			for x: float in [-0.09, 0.06]:
-				m.box(Vector3(x, 2.02, -0.04), Vector3(x + 0.03, 2.34, 0.14), HouseModels.IRON)
+			for x: float in [-0.095, 0.07]:
+				m.box(Vector3(x, 2.11, -0.04), Vector3(x + 0.025, 2.21, 0.2), HouseModels.IRON)
 		&"wash_wheel":
 			for i: int in 2:
 				var b := Basis(Vector3.RIGHT, i * PI * 0.25)

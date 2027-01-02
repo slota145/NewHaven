@@ -324,7 +324,7 @@ func _washing(time: float) -> void:
 		var share := _out(l, time)
 		var basket := share > 0.0
 		var alone := true
-		var at := Transform3D(Basis(Vector3.UP, atan2(l.flat().x, l.flat().y) + 0.2), Vector3(l.stand.x, l.floor_, l.stand.y) + Vector3(l.flat().y, 0, -l.flat().x) * 0.55 + Vector3(l.flat().x, 0, l.flat().y) * 0.1)
+		var at := Transform3D(Basis(Vector3.UP, atan2(l.flat().x, l.flat().y) + 0.12), Vector3(l.stand.x, l.floor_, l.stand.y) + Vector3(l.flat().y, 0, -l.flat().x) * 0.06 + Vector3(l.flat().x, 0, l.flat().y) * 0.56)
 		for id: int in g.posts:
 			var p := g.posts[id]
 			var s: Garrison.Spot = g.spots().get(p.key)

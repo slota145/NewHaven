@@ -13,6 +13,8 @@ const MOST := 3
 const HIGH := 2.05
 const POLE := 0.95
 const STANDS := 1.5
+## And so far beside the pole.
+const BESIDE := 0.5
 ## What hangs down from it, and what it hangs clear of: people on a wall, trees, roofs (m).
 const HANGS := 1.5
 const OVER_WALL := 2.1
@@ -117,7 +119,7 @@ func _between(a: CastleTower, b: CastleTower) -> Line:
 	var q := _inside(b, -way, POLE)
 	l.from = Vector3(p.x, l.floor_ + HIGH, p.y)
 	l.to = Vector3(q.x, b.top_cm() / 100.0 + HIGH, q.y)
-	l.stand = _inside(a, way, STANDS)
+	l.stand = _inside(a, way, STANDS) + Vector2(way.y, -way.x) * BESIDE
 	var long := p.distance_to(q)
 	var gap := long - 2.0 * POLE
 	if gap < NEAR or gap > FAR or l.stand.distance_to(a.place(a.trapdoor())) < 0.75:

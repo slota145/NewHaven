@@ -1886,6 +1886,9 @@ func _drill_and_washing(game: Node, out: String, part: String) -> void:
 	if part == "garrison_drill":
 		until.call(4 * 60)
 		until.call(GuardDrill.DRILL.x - 8)
+		for id: int in g.drill.parts:
+			if g.drill.parts[id] == GuardDrill.ODD:
+				g.drill.odd = id
 		print("drill ", g.relief.ground, " ", g.drill.parts, " odd ", g.drill.odd)
 		var mid := g.relief.middle()
 		var y := sim.castle_ways.ground(g.relief.cell(Vector2.ZERO))
@@ -1895,9 +1898,9 @@ func _drill_and_washing(game: Node, out: String, part: String) -> void:
 		for t: float in [-1.0, 1.0, 3.5, 6.3, 9.0, 11.3, 12.3, 13.7, 15.8, 20.5, 25.0]:
 			until.call(GuardDrill.DRILL.x + floori(t / DrillShow.SECOND))
 			for side: int in 2:
-				var eye := g.relief.place(Vector2(-5.4, 3.6) if side == 0 else Vector2(6.2, 3.8))
+				var eye := g.relief.place(Vector2(-5.6, 2.6) if side == 0 else Vector2(5.0, 4.4))
 				await _frames(4)
-				root.get_camera_3d().look_at_from_position(Vector3(eye.x, y + 3.0, eye.y), Vector3(mid.x, y + 0.7, mid.y))
+				root.get_camera_3d().look_at_from_position(Vector3(eye.x, y + 3.6, eye.y), Vector3(mid.x, y + 0.7, mid.y))
 				await _frames(6)
 				_save(out, "d%02d_%s" % [n, "ab"[side]])
 			n += 1
@@ -2097,7 +2100,7 @@ func _garrison(game: Node, out: String, part: String) -> void:
 	if not (part.contains("houses") or part.contains("cook")):
 		sim.walls.build(camp + Vector2i(-20, 24), camp + Vector2i(30, 24), WallSystem.Kind.HIGH)
 		sim.walls.towers.build_gate(camp + Vector2i(5, 24), 0, 1, CastleTower.Top.BATTLEMENTS)
-	for one: Array in [[&"castle_keep", 0, 0], [&"castle_well", 15, 9], [&"long_table", 15, 3], [&"campfire", 15, -4], [&"castle_armoury" if part.contains("armoury") else &"training_yard", -14, 2],
+	for one: Array in [[&"castle_keep", 0, 0]] if part == "garrison_drill" else [[&"castle_keep", 0, 0], [&"castle_well", 15, 9], [&"long_table", 15, 3], [&"campfire", 15, -4], [&"castle_armoury" if part.contains("armoury") else &"training_yard", -14, 2],
 			[&"castle_barracks", -17, 13], [&"castle_kitchen", -3, 13], [&"castle_chapel", 22, 9]]:
 		print("triangles ", one[0], " ", sim.buildings.place(one[0], _near(sim, one[0], camp + Vector2i(one[1], one[2])), 0))
 	var G := sim.garrison
