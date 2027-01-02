@@ -687,8 +687,8 @@ func step(time: float, delta := 0.016) -> void:
 	for what: StringName in _count:
 		_count[what] = 0
 	_who(time)
-	_pegs()
 	var fires: Array[Array] = []
+	_pegs(time, fires)
 	for b: Building in _sim.buildings.buildings.values():
 		if not b.done or not Garrison.OFFERS.has(b.def_id):
 			continue
@@ -741,7 +741,8 @@ func _who(time: float) -> void:
 
 
 ## Beside every place the player has chosen: a peg with our colours, so that everybody knows where to stand.
-func _pegs() -> void:
+func _pegs(time: float, fires: Array[Array]) -> void:
+	var night := TorchesView.night_at(fposmod(_sim.calendar.minute_of_day(_sim.tick) + time - floorf(time), 1440.0))
 	for id: int in _aside.keys():
 		if not _sim.garrison.posts.has(id) or _sim.garrison.posts[id].does != D.POST:
 			_aside.erase(id)
@@ -750,7 +751,12 @@ func _pegs() -> void:
 		if s == null or p.gone or rig and rig.target.distance_to(Vector3(s.at.x, s.height, s.at.y)) > FAR * 2.0 + rig.distance:
 			continue
 		var yaw := atan2(s.out.x, s.out.y)
-		_put(&"guard_peg", Transform3D(Basis(Vector3.UP, yaw), Vector3(s.at.x, s.height, s.at.y)) * Transform3D(Basis.IDENTITY, Vector3(-0.6, 0, 0.0)))
+		var peg := Transform3D(Basis(Vector3.UP, yaw), Vector3(s.at.x, s.height, s.at.y)) * Transform3D(Basis.IDENTITY, Vector3(-0.6, 0, 0.0))
+		_put(&"guard_peg", peg)
+		# they light its little lantern for the night, whoever comes by
+		if night > 0.3:
+			_put(&"peg_glow", peg)
+			fires.append([peg * Vector3(0.1, 1.3, 0.35), 0.5 * night])
 
 
 ## Seconds somebody has been at it there, or -1.
@@ -1042,7 +1048,7 @@ func _put(what: StringName, at: Transform3D) -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = _lit
-		if what.begins_with("tongue") or what == &"spark":
+		if what.begins_with("tongue") or what == &"spark" or what == &"peg_glow":
 			var ink := StandardMaterial3D.new()
 			ink.vertex_color_use_as_albedo = true
 			ink.albedo_color = Color(0.82, 0.7, 0.6)
@@ -1084,7 +1090,16 @@ static func _mesh(what: StringName) -> ArrayMesh:
 		&"guard_peg":
 			m.box(Vector3(-0.1, 0, -0.1), Vector3(0.1, 0.07, 0.1), Color("#8f9498", 0.0), true)
 			m.box(Vector3(-0.03, 0, -0.03), Vector3(0.03, 1.02, 0.03), HouseModels.WOOD_LIGHT, true)
-			m.box(Vector3(-0.045, 1.02, -0.045), Vector3(0.045, 1.11, 0.045), Color("#e3b23f", 0.0))
+			# the lantern on top
+			m.box(Vector3(-0.085, 1.02, -0.085), Vector3(0.085, 1.05, 0.085), TorchesView.IRON)
+			m.box(Vector3(-0.06, 1.05, -0.06), Vector3(0.06, 1.2, 0.06), Color("#e9dcae", 0.0))
+			for x: float in [-0.085, 0.06]:
+				for z: float in [-0.085, 0.06]:
+					m.box(Vector3(x, 1.05, z), Vector3(x + 0.025, 1.2, z + 0.025), TorchesView.IRON)
+			m.box(Vector3(-0.095, 1.2, -0.095), Vector3(0.095, 1.235, 0.095), TorchesView.IRON)
+			m.box(Vector3(-0.04, 1.235, -0.04), Vector3(0.04, 1.28, 0.04), Color("#e3b23f", 0.0))
+		&"peg_glow":
+			m.box(Vector3(-0.066, 1.052, -0.066), Vector3(0.066, 1.198, 0.066), Color("#ffe08a", 0.0))
 			m.box(Vector3(-0.3, 0.74, -0.012), Vector3(-0.03, 0.98, 0.012), CastleHouseModels.BLUE)
 			m.box(Vector3(-0.38, 0.8, -0.01), Vector3(-0.3, 0.92, 0.01), CastleHouseModels.BLUE)
 			m.box(Vector3(-0.22, 0.81, -0.018), Vector3(-0.11, 0.91, 0.018), Color("#e3b23f", 0.0))
