@@ -545,7 +545,7 @@ func offered() -> String:
 ## Said for a moment.
 func note(words: String) -> void:
 	_note_text.text = words
-	_note_left = 2.0 + words.length() * 0.045
+	_note_left = 2.0 + words.length() * 0.045 if words else 0.0  # nothing to say: no empty box
 	_show_note()
 
 
