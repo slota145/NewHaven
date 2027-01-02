@@ -3,7 +3,7 @@ extends SimCommand
 ## The governor finished a piece at the forge, or brought it to a store.
 
 var building: int
-## ForgedPiece.kind (-1 = it is brought to a store), and its marks (0..100).
+## The kind of piece as in GovernorForge.GOODS (-1 = it is brought to a store), and its marks (0..100).
 var kind: int
 var marks: int
 

@@ -6,7 +6,7 @@ extends RefCounted
 
 const FORGE := &"forge"
 const IRON := &"iron"
-## By ForgedPiece.kind: a hook, a horseshoe, an axe, a sword.
+## By the kind of piece: 0.. = a hook, a horseshoe, an axe, a sword.
 const GOODS: Array[StringName] = [&"fittings", &"fittings", &"tools", &"arms"]
 ## From so many marks of 100 on it is a fair piece, and a masterpiece.
 const FAIR := 62
