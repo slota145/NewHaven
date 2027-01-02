@@ -83,7 +83,7 @@ void fragment() {
 		// wide before the camera, narrow at the figure; the edge is ragged in cubes of 20 cm
 		float r = mix(1.9, room, clamp(along, 0.0, 1.0));
 		// the tree they work at stays whole: what lies low, and what is right beside them
-		bool stays = room < 1.0 && (along > 0.68 || world_pos.y < who.y - 0.3) || world_pos.y < who.y - 0.55;
+		bool stays = room < 1.0 && (along > 0.68 || world_pos.y < who.y - 0.3) || world_pos.y < who.y - 0.15;
 		if (!stays && off < r + 0.45 * hash(floor(world_pos * 5.0 - world_normal * 0.05))) discard;
 	}
 #endif
